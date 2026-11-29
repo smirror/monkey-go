@@ -72,19 +72,23 @@ func (e *Environment) ReassignSymbol(symbol ast.Symbol, val Object) (Object, boo
 // none was executed, its free name resolves in the top-level definition scope,
 // never in a caller's unrelated local scope. Macros are top-level declarations.
 func (e *Environment) resolve(symbol ast.Symbol) (*Environment, ast.Symbol) {
+	if owner := e.findBinding(symbol); owner != nil {
+		return owner, symbol
+	}
+	if symbol.Context == nil {
+		return nil, symbol
+	}
+	global := ast.Symbol{Name: symbol.Name}
+	return e.root().findBinding(global), global
+}
+
+func (e *Environment) findBinding(symbol ast.Symbol) *Environment {
 	for env := e; env != nil; env = env.outer {
 		if _, ok := env.store[symbol]; ok {
-			return env, symbol
+			return env
 		}
 	}
-	if symbol.Context != nil {
-		global := ast.Symbol{Name: symbol.Name}
-		root := e.root()
-		if _, ok := root.store[global]; ok {
-			return root, global
-		}
-	}
-	return nil, symbol
+	return nil
 }
 
 func (e *Environment) root() *Environment {

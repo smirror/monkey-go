@@ -10,6 +10,10 @@ type templateArgument struct {
 	identifier bool
 }
 
+func (a templateArgument) canSubstitute(shadowed bool) bool {
+	return a.identifier || !shadowed
+}
+
 // substituteMacroBody preserves the context of inserted arguments and marks
 // every template identifier with this expansion's context. Identifier parameters
 // explicitly substitute binding positions as well as references.
@@ -26,7 +30,7 @@ func substituteMacroBody(macro *object.Macro, arguments []ast.Expression, contex
 				return node, true
 			}
 			argument, found := bindings[identifier.Symbol()]
-			if found && (argument.identifier || !scope[identifier.Symbol()]) {
+			if found && argument.canSubstitute(scope[identifier.Symbol()]) {
 				return cloneMacroSyntax(argument.expression), false
 			}
 			return contextualIdentifier(identifier, context), false
