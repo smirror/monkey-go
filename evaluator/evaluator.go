@@ -355,6 +355,9 @@ func evalIdentifier(
 	env *object.Environment,
 ) object.Object {
 	if val, ok := env.Get(node.Value); ok {
+		if deferred, ok := val.(*deferredArgument); ok {
+			return deferred.force()
+		}
 		return val
 	}
 
@@ -369,16 +372,7 @@ func evalExpressions(
 	exp []ast.Expression,
 	env *object.Environment,
 ) []object.Object {
-	var result []object.Object
-
-	for _, e := range exp {
-		evaluated := eval(e, env)
-		if isEvaluationExit(evaluated) {
-			return []object.Object{evaluated}
-		}
-		result = append(result, evaluated)
-	}
-	return result
+	return evalArguments(exp, nil, env)
 }
 
 func evalStringInfixExpression(

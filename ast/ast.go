@@ -131,13 +131,22 @@ func (es *ExpressionStatement) String() string {
 // Expressions
 type Identifier struct {
 	SourceLocation
-	Token token.Token // token/IDENT
-	Value string
+	Token  token.Token // token/IDENT
+	Value  string
+	ByName bool // Only set on function parameters declared with lazy.
 }
 
 func (i *Identifier) expressionNode()      {}
 func (i *Identifier) TokenLiteral() string { return i.Token.Literal }
 func (i *Identifier) String() string       { return i.Value }
+
+// ParameterString includes the evaluation strategy when rendering a declaration.
+func (i *Identifier) ParameterString() string {
+	if i.ByName {
+		return "lazy " + i.Value
+	}
+	return i.Value
+}
 
 type IntegerLiteral struct {
 	SourceLocation
@@ -285,7 +294,7 @@ func (fl *FunctionLiteral) String() string {
 
 	var params []string
 	for _, p := range fl.Parameters {
-		params = append(params, p.String())
+		params = append(params, p.ParameterString())
 	}
 
 	out.WriteString(fl.TokenLiteral())

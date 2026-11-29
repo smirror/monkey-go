@@ -269,6 +269,48 @@ let factorial = fn(n) {
 };
 ```
 
+### Lazy function parameters (call by name)
+
+Function arguments are evaluated left to right by default, before the function
+body runs. Prefix a parameter with `lazy` to defer evaluation of its argument
+until the parameter is read. Every read evaluates the expression again (call
+by name, not memoized call by need). An unused argument is never evaluated.
+
+```monkey
+let ignore = fn(lazy x) { 42 };
+ignore(1 / 0)  // 42
+
+let n = 0;
+let twice = fn(lazy x) { x + x };
+twice(n = n + 1)  // 3; n is now 2
+
+let unless = fn(condition, lazy body) {
+    if (!condition) { body; }
+};
+unless(true, 1 / 0)  // null; no division occurs
+
+let repeat = fn(count, lazy body) {
+    for i in range(count) { body; }
+};
+repeat(3, n = n + 1)  // n is now 5
+```
+
+The deferred expression is evaluated in its original caller environment, not
+the callee's local scope, and observes changes to captured bindings. Escaping
+closures may retain these bindings. Forwarding a lazy argument to another
+lazy parameter does not force it. Assigning to a lazy parameter replaces its
+local binding; it does not assign back to the caller's expression.
+
+A deferred expression has a control-flow boundary: its own `return` completes
+that expression, and an escaping `break` or `continue` produces a runtime
+error instead of controlling the forcing function's loops.
+
+`lazy` is contextual: `fn(lazy x)` declares a by-name parameter, while
+`fn(lazy)` declares an ordinary parameter called lazy. Builtins and macros
+keep their existing semantics. Macros are expanded before runtime, including
+macro calls within lazy arguments; lazy evaluation only defers execution, not
+macro expansion. Unlike macro substitution, it does not rewrite caller syntax.
+
 ### Macros (experimental)
 
 The body of a `macro` is a syntax template. Before runtime evaluation, each

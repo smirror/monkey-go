@@ -102,7 +102,7 @@ func (f *Function) Inspect() string {
 
 	var params []string
 	for _, p := range f.Parameters {
-		params = append(params, p.String())
+		params = append(params, p.ParameterString())
 	}
 
 	out.WriteString("fn")
