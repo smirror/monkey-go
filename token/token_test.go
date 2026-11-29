@@ -37,6 +37,7 @@ func TestTokenTypeUniqueness(t *testing.T) {
 		{"LBRACKET", LBRACKET},
 		{"RBRACKET", RBRACKET},
 		{"FUNCTION", FUNCTION},
+		{"MACRO", MACRO},
 		{"LET", LET},
 		{"TRUE", TRUE},
 		{"FALSE", FALSE},
@@ -58,5 +59,26 @@ func TestTokenTypeUniqueness(t *testing.T) {
 			t.Errorf("token %s has same value %q as %s", tt.name, tt.value, prev)
 		}
 		seen[tt.value] = tt.name
+	}
+}
+
+func TestLookupIdentDistinguishesControlAndMacroKeywords(t *testing.T) {
+	tests := []struct {
+		input string
+		want  TokenType
+	}{
+		{"macro", MACRO},
+		{"break", BREAK},
+		{"continue", CONTINUE},
+		{"macroValue", IDENT},
+		{"breaker", IDENT},
+		{"continuation", IDENT},
+		{"quote", IDENT},
+		{"unquote", IDENT},
+	}
+	for _, tt := range tests {
+		if got := LookupIdent(tt.input); got != tt.want {
+			t.Errorf("LookupIdent(%q) = %q, want %q", tt.input, got, tt.want)
+		}
 	}
 }

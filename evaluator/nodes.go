@@ -44,6 +44,8 @@ func evalExpression(node ast.Expression, env *object.Environment) object.Object 
 		return evalIdentifier(node, env)
 	case *ast.CallExpression:
 		return evalCallExpression(node, env)
+	case *ast.MacroExpansion:
+		return evalMacroExpansion(node, env)
 	case *ast.IndexExpression:
 		return evalIndexExpressionNode(node, env)
 	default:
@@ -61,6 +63,8 @@ func evalLiteral(node ast.Expression, env *object.Environment) object.Object {
 		return &object.String{Value: node.Value}
 	case *ast.FunctionLiteral:
 		return &object.Function{Parameters: node.Parameters, Env: env, Body: node.Body}
+	case *ast.MacroLiteral:
+		return newError("macro literals are only supported in top-level declarations")
 	case *ast.ArrayLiteral:
 		return evalArrayLiteral(node, env)
 	case *ast.HashMapLiteral:
@@ -129,4 +133,10 @@ func evalIndexExpressionNode(node *ast.IndexExpression, env *object.Environment)
 		return index
 	}
 	return evalIndexExpression(left, index)
+}
+
+func evalMacroExpansion(node *ast.MacroExpansion, env *object.Environment) object.Object {
+	// A template executes in its caller: loop control and return must reach the
+	// enclosing runtime construct, without creating another evaluation boundary.
+	return withCallFrame(eval(node.Body, env), node.Call)
 }

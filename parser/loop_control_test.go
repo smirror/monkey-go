@@ -45,6 +45,9 @@ func TestLoopControlAcceptsLoopBodiesAndOptionalTerminators(t *testing.T) {
 		"for i in [] { for j in [] { continue; } break; }",
 		"for i in [] { let f = fn() { for j in [] { break; } }; continue; }",
 		"let f = fn() { for i in [] { break; } }; for j in [] { continue; }",
+		"let m = macro(xs) { for i in xs { if (true) { continue; } break; } };",
+		"for i in [] { let m = macro() { for j in [] { break; } }; continue; }",
+		"let m = macro(xs) { for i in xs { let f = fn() { for j in [] { break; } }; continue; } };",
 	}
 	for _, input := range inputs {
 		t.Run(input, func(t *testing.T) { parseForTest(t, input) })
@@ -61,6 +64,9 @@ func TestLoopControlRejectsOutsideAndCrossFunctionUse(t *testing.T) {
 		"for i in [] { let f = fn() { CONTROL; }; }",
 		"let f = fn() { for i in [] {} CONTROL; };",
 		"for i in [] { let f = fn() { let g = fn() { CONTROL; }; }; }",
+		"let m = macro() { CONTROL; };",
+		"for i in [] { let m = macro() { CONTROL; }; }",
+		"let m = macro(xs) { for i in xs { let f = fn() { CONTROL; }; } };",
 	}
 	for _, keyword := range []string{"break", "continue"} {
 		for _, template := range templates {
@@ -95,6 +101,8 @@ func TestLoopControlRejectsValuesLabelsAndParameterNames(t *testing.T) {
 		"for i in [] { continue outer; }",
 		"fn(break) {}",
 		"fn(x, continue) {}",
+		"macro(break) {}",
+		"macro(x, continue) {}",
 	}
 	for _, input := range inputs {
 		t.Run(input, func(t *testing.T) {
