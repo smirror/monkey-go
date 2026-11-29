@@ -2,6 +2,7 @@ package ast_test
 
 import (
 	"monkey-go/ast"
+	"monkey-go/token"
 	"reflect"
 	"testing"
 )
@@ -63,4 +64,54 @@ func bindingParameters(node ast.Expression) []*ast.Identifier {
 		return node.Parameters
 	}
 	return nil
+}
+
+func TestASTRewritersCopyLoopControl(t *testing.T) {
+	rewriters := []struct {
+		name string
+		copy ast.Modifier
+	}{
+		{"Modify", func(node ast.Node) ast.Node {
+			return ast.Modify(node, func(current ast.Node) ast.Node { return current })
+		}},
+		{"Rewrite", func(node ast.Node) ast.Node {
+			return ast.Rewrite(node, func(current ast.Node) (ast.Node, bool) { return current, true })
+		}},
+	}
+	for _, rewriter := range rewriters {
+		t.Run(rewriter.name, func(t *testing.T) {
+			checkLoopControlCopies(t, rewriter.copy)
+		})
+	}
+}
+
+func checkLoopControlCopies(t *testing.T, copyTree ast.Modifier) {
+	t.Helper()
+	for _, keyword := range []string{"break", "continue"} {
+		source := "macro() { for i in range(2) { " + keyword + "; } }"
+		original := parseMacroDefinition(t, "macros.mk", source)
+		control := macroLoopControl(original)
+		span := control.Span()
+		copied := copyTree(original).(*ast.MacroLiteral)
+		clonedControl := macroLoopControl(copied)
+		if clonedControl == control {
+			t.Fatalf("rewriting reused a mutable %s statement", keyword)
+		}
+		if !reflect.DeepEqual(original, copied) {
+			t.Fatalf("rewriting lost %s syntax or source locations", keyword)
+		}
+		ast.SetSpan(clonedControl, token.Span{})
+		if control.Span() != span {
+			t.Fatalf("rewriting shared the %s statement's source location", keyword)
+		}
+		again := copyTree(original).(*ast.MacroLiteral)
+		if macroLoopControl(again).Span() != span {
+			t.Fatalf("reusing the definition lost the %s source location", keyword)
+		}
+	}
+}
+
+func macroLoopControl(macro *ast.MacroLiteral) ast.Statement {
+	loop := macro.Body.Statements[0].(*ast.ForInStatement)
+	return loop.Body.Statements[0]
 }

@@ -52,6 +52,7 @@ type Parser struct {
 
 	errors      []string
 	diagnostics []Diagnostic
+	loopDepth   int
 
 	curToken  token.Token
 	peekToken token.Token
@@ -167,6 +168,8 @@ func (p *Parser) parseStatementNode() ast.Statement {
 		return p.parseReturnStatement()
 	case token.FOR:
 		return p.parseForStatement()
+	case token.BREAK, token.CONTINUE:
+		return p.parseLoopControlStatement()
 	default:
 		return p.parseExpressionStatement()
 	}
@@ -440,7 +443,12 @@ func (p *Parser) parseCallableLiteral() ast.Expression {
 	if !p.expectPeek(token.LBRACE) {
 		return nil
 	}
+	// A definition cannot inherit the surrounding loop context. Macros may be
+	// expanded elsewhere, so their loop-control syntax is checked independently.
+	enclosingLoopDepth := p.loopDepth
+	p.loopDepth = 0
 	body := p.parseBlockStatement()
+	p.loopDepth = enclosingLoopDepth
 	if literalToken.Type == token.MACRO {
 		return &ast.MacroLiteral{Token: literalToken, Parameters: parameters, Body: body}
 	}
@@ -455,14 +463,17 @@ func (p *Parser) parseFunctionParameters() []*ast.Identifier {
 		return identifiers
 	}
 
-	p.nextToken()
-
+	if !p.expectPeek(token.IDENT) {
+		return nil
+	}
 	ident := identifier(p.curToken)
 	identifiers = append(identifiers, ident)
 
 	for p.peekTokenIs(token.COMMA) {
 		p.nextToken()
-		p.nextToken()
+		if !p.expectPeek(token.IDENT) {
+			return nil
+		}
 		ident := identifier(p.curToken)
 		identifiers = append(identifiers, ident)
 	}

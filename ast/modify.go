@@ -60,6 +60,10 @@ func modifyStatementChildren(node Statement, visit Modifier) Statement {
 		copyNode := *n
 		copyNode.ReturnValue = modifyExpression(n.ReturnValue, visit)
 		return &copyNode
+	case *BreakStatement:
+		return copyValue(n)
+	case *ContinueStatement:
+		return copyValue(n)
 	case *ForInStatement:
 		copyNode := *n
 		copyNode.Variable = copyValue(n.Variable)
