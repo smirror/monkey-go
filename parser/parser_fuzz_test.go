@@ -18,38 +18,57 @@ func FuzzParser(f *testing.F) {
 	} {
 		f.Add(input)
 	}
-	f.Fuzz(func(t *testing.T, input string) {
-		// Bound nesting and diagnostic rendering work without excluding malformed syntax.
-		if len(input) > 4096 {
-			t.Skip()
-		}
-		p := New(lexer.NewWithFilename("errors.mk", input))
-		program := p.ParseProgram()
-		if program == nil {
-			t.Fatal("parser returned a nil program")
-		}
-		checkSpanBounds(t, program.Span())
-		checkDiagnosticSource(t, program.Span().Source, input)
-		for _, statement := range program.Statements {
-			if statement == nil {
-				t.Fatal("parser retained a nil statement")
-			}
-			checkSpanBounds(t, statement.Span())
-			if expression, ok := statement.(*ast.ExpressionStatement); ok && expression.Expression == nil {
-				t.Fatal("parser retained a nil expression statement")
-			}
-		}
-		diagnostics := p.Diagnostics()
-		checkDiagnosticMessages(t, p.Errors(), diagnostics)
-		for _, d := range diagnostics {
-			checkSpanBounds(t, d.Span)
-			checkDiagnosticSource(t, d.Span.Source, input)
-			if d.Kind != diagnostic.Syntax || d.Message == "" {
-				t.Fatalf("invalid syntax diagnostic: %+v", d)
-			}
-			if rendered := diagnostic.Format(d); rendered == "" {
-				t.Fatal("syntax diagnostic rendered as empty output")
-			}
-		}
-	})
+	f.Fuzz(fuzzParser)
+}
+
+func fuzzParser(t *testing.T, input string) {
+	// Bound nesting and diagnostic rendering work without excluding malformed syntax.
+	if len(input) > 4096 {
+		t.Skip()
+	}
+	p := New(lexer.NewWithFilename("errors.mk", input))
+	checkFuzzProgram(t, p.ParseProgram(), input)
+	diagnostics := p.Diagnostics()
+	checkDiagnosticMessages(t, p.Errors(), diagnostics)
+	for _, d := range diagnostics {
+		checkFuzzSyntaxDiagnostic(t, d, input)
+	}
+}
+
+func checkFuzzProgram(t *testing.T, program *ast.Program, input string) {
+	t.Helper()
+	if program == nil {
+		t.Fatal("parser returned a nil program")
+	}
+	checkSpanBounds(t, program.Span())
+	checkDiagnosticSource(t, program.Span().Source, input)
+	for _, statement := range program.Statements {
+		checkFuzzStatement(t, statement)
+	}
+}
+
+func checkFuzzStatement(t *testing.T, statement ast.Statement) {
+	t.Helper()
+	if statement == nil {
+		t.Fatal("parser retained a nil statement")
+	}
+	checkSpanBounds(t, statement.Span())
+	if expression, ok := statement.(*ast.ExpressionStatement); ok && expression.Expression == nil {
+		t.Fatal("parser retained a nil expression statement")
+	}
+}
+
+func checkFuzzSyntaxDiagnostic(t *testing.T, d Diagnostic, input string) {
+	t.Helper()
+	checkSpanBounds(t, d.Span)
+	checkDiagnosticSource(t, d.Span.Source, input)
+	if d.Kind != diagnostic.Syntax {
+		t.Fatalf("invalid syntax diagnostic kind: %+v", d)
+	}
+	if d.Message == "" {
+		t.Fatalf("syntax diagnostic has no message: %+v", d)
+	}
+	if rendered := diagnostic.Format(d); rendered == "" {
+		t.Fatal("syntax diagnostic rendered as empty output")
+	}
 }
