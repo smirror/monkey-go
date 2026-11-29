@@ -277,7 +277,7 @@ func evalAssignmentExpression(node *ast.InfixExpression, env *object.Environment
 	}
 
 	if _, ok := env.Reassign(ident.Value, val); !ok {
-		return withErrorSpan(newError("identifier not found: "+ident.Value), ident.Span())
+		return withErrorSpan(newError("identifier not found: %s", ident.Value), ident.Span())
 	}
 	return val
 }
@@ -362,7 +362,7 @@ func evalIdentifier(
 		return builtin
 	}
 
-	return newError("identifier not found: " + node.Value)
+	return newError("identifier not found: %s", node.Value)
 }
 
 func evalExpressions(

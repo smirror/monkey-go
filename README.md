@@ -11,7 +11,7 @@ monkey-go is based on "
 ".
 
 ## Environment
- - go version >= 1.18
+ - Go 1.27.4 or later (see `go.mod`)
 
 ## Usage
 
@@ -35,6 +35,35 @@ the REPL uses a `.. ` continuation prompt until the delimiters close.
 ```sh
 go test ./...
 ```
+
+The normal test run includes the native fuzz seed corpus and 100 generated
+macro property cases. The macro tests use [rapid](https://github.com/flyingmutant/rapid)
+to generate bounded arithmetic syntax, check its evaluation against an
+independent expected value, and verify that expansion does not mutate reusable
+definitions, original arguments, or sibling substitutions.
+
+To run more generated cases without the test cache:
+
+```sh
+go test ./evaluator -run='^TestMacroReuseProperty$' -count=1 -rapid.checks=1000
+```
+
+Native fuzzing explores malformed source and integer boundaries. Each command
+selects one target; adjust `-fuzztime` for a longer local run:
+
+```sh
+go test ./lexer -run='^$' -fuzz='^FuzzLexer$' -fuzztime=30s -parallel=2
+go test ./parser -run='^$' -fuzz='^FuzzParser$' -fuzztime=30s -parallel=2
+go test ./evaluator -run='^$' -fuzz='^FuzzIntegerArithmetic$' -fuzztime=30s -parallel=2
+```
+
+The lexer/parser targets accept up to 4 KiB per input and check progress, source
+spans, and diagnostics without evaluating arbitrary programs. Integer operations
+are compared with `math/big`, including checked overflow and zero-divisor errors.
+CI runs each fuzz target for 15 seconds alongside the regular race/coverage suite.
+Failures save minimized cases under the package's `testdata/fuzz` or
+`testdata/rapid` directory; CI uploads them as artifacts. Keep those cases with
+the corresponding fix so ordinary `go test` runs replay the regression.
 
 ## Syntax
 
@@ -494,8 +523,10 @@ An empty `⟦⟧` marks a zero-width position such as EOF. Tabs render as four s
 and control characters are escaped. Multi-line ranges show their first line.
 Hand-built ASTs without positions still produce message-only diagnostics.
 
-The interpreter and its tests use only the Go standard library. Prefer the
-standard library and justify any future external module by a concrete need.
+The interpreter uses only the Go standard library. Tests additionally use rapid
+for structured syntax generation and automatic shrinking of failing property
+cases. Prefer the standard library and justify any future external module by a
+concrete need.
 
 ## Feature
 - [x] Unicode support
