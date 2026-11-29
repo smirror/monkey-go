@@ -77,7 +77,7 @@ func extendFunctionEnv(
 	env := object.NewEnclosedEnvironment(fn.Env)
 
 	for paramIdx, param := range fn.Parameters {
-		env.Set(param.Value, args[paramIdx])
+		env.SetSymbol(param.Symbol(), args[paramIdx])
 	}
 
 	return env
@@ -276,7 +276,7 @@ func evalAssignmentExpression(node *ast.InfixExpression, env *object.Environment
 		return val
 	}
 
-	if _, ok := env.Reassign(ident.Value, val); !ok {
+	if _, ok := env.ReassignSymbol(ident.Symbol(), val); !ok {
 		return withErrorSpan(newError("identifier not found: %s", ident.Value), ident.Span())
 	}
 	return val
@@ -354,7 +354,7 @@ func evalIdentifier(
 	node *ast.Identifier,
 	env *object.Environment,
 ) object.Object {
-	if val, ok := env.Get(node.Value); ok {
+	if val, ok := env.GetSymbol(node.Symbol()); ok {
 		if deferred, ok := val.(*deferredArgument); ok {
 			return deferred.force()
 		}

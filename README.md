@@ -339,10 +339,10 @@ let counter = 0;
 twice(counter = counter + 1)  // 3; counter is incremented twice and ends at 2
 ```
 
-Templates can contain multiple statements, `if`, `for`, and `fn`. Their bodies
-run in the caller's scope. A `let` in a template creates a binding in that scope,
-and a free name is resolved there. A `return` exits the enclosing caller
-function; the macro does not introduce a separate function call boundary.
+Templates can contain multiple statements, `if`, `for`, and `fn`. A `return`
+exits the enclosing caller function; the macro does not introduce a separate
+function call boundary. Argument evaluation and control flow are independent
+of the name-resolution rules below.
 
 Loops written inside a template support `break` and `continue`. These keywords
 must belong to a loop in the parsed source: a template cannot contain a bare
@@ -352,22 +352,70 @@ the innermost loop where that argument is inserted. If a template inserts it
 inside a function, it cannot cross that function's boundary to control an outer
 loop.
 
-```monkey
-let remember = macro(value) { let saved = value; saved + 1; };
-remember(40)  // 41
-saved         // 40; the binding remains in the caller's scope
+#### Hygienic names
 
-let addOffset = macro(value) { value + offset; };
-let calculate = fn(offset) { addOffset(2); };
-calculate(40)  // 42; offset belongs to calculate's call
+Names introduced by a template are private to that expansion. Argument syntax
+keeps its original name-resolution context, including through nested macro
+calls. Internal names do not capture caller variables or escape into the
+caller's namespace:
+
+```monkey
+let temp = 10;
+let addOne = macro(value) { let temp = 1; value + temp; };
+addOne(temp)  // 11
+temp          // still 10
 ```
 
-Macro declarations are currently top-level only. They persist between REPL
-inputs and are not runtime function values. Parameter substitution respects
-bindings introduced by `let`, function parameters, and loop variables.
-Expansion is not hygienic: names introduced by the template can capture or
-overwrite caller bindings. Expansion performs syntax substitution only; there
-is no expansion-time evaluation of arithmetic, conditions, or helper functions.
+Free names in the template resolve at the definition site. Macro declarations
+are currently top-level only, so this means the runtime session's top-level
+environment, followed by builtins. A caller's local variable cannot replace a
+template's helper function or builtin. Values are looked up at runtime, rather
+than frozen when the macro is defined:
+
+```monkey
+let offset = 3;
+let addOffset = macro(value) { value + offset; };
+let calculate = fn(offset) { addOffset(2); };
+calculate(40)  // 5; uses the top-level offset, not the function parameter
+offset = 8;
+calculate(40)  // 10
+```
+
+Each execution has its own storage for introduced bindings. Returned closures
+retain that storage; later executions do not overwrite it. `let` inside an
+executed `if` still updates the same template scope, while functions and loops
+have their usual child scopes. None of this adds a return or loop-control
+boundary. Internally, identifiers carry syntax contexts; their displayed names
+and source locations are unchanged.
+
+#### Explicit identifier parameters
+
+Use `name: ident` when a macro should deliberately refer to or declare a name
+supplied by its caller. The argument must be an identifier, not an expression
+or string. It is substituted in references **and binding positions** (`let`,
+function parameters, and loop variables), keeping the supplied name's context:
+
+```monkey
+let remember = macro(name: ident, value) { let name = value; name + 1; };
+remember(saved, 40)  // 41
+saved                // 40; explicitly declared in the caller's scope
+
+let increment = macro(target: ident) { target = target + 1; };
+let calculate = fn(local) { increment(local); local; };
+calculate(7)  // 8; explicitly updates the caller's local binding
+```
+
+The annotation describes the argument's syntax, not a runtime type. Other
+parameters remain ordinary expression templates. Identifier arguments are
+validated even if unused; unused expression arguments remain unexpanded and
+unevaluated. `ident` is not a reserved word, and function parameter declarations
+do not accept this annotation. Macro parameter names must be distinct.
+
+Macros persist between REPL inputs and are not runtime function values.
+Expression-parameter substitution respects bindings introduced by `let`,
+function parameters, and loop variables. Expansion performs syntax substitution
+only; there is no expansion-time evaluation of arithmetic, conditions, or
+helper functions.
 
 Binding analysis follows the syntax being expanded. A declaration within an
 `if` branch shadows template parameters and macro names within that branch;
@@ -376,8 +424,13 @@ bindings from earlier REPL inputs are also outside this analysis. Use distinct
 names for macros and runtime values, and avoid conditionally rebinding template
 parameters or macro names.
 
-This is a breaking change from the earlier `quote` / `unquote` macro syntax.
-The wrappers must be removed when migrating a template:
+Hygiene changes the previous implicit sharing behavior: replace a template's
+exported `let saved = ...` with an identifier parameter, and pass caller-local
+dependencies as arguments instead of relying on free names. Ordinary
+`macro(...) { ... }` definitions and calls keep their syntax.
+
+For code using the still older `quote` / `unquote` macro syntax, remove the
+wrappers when migrating a template:
 
 ```monkey
 // Before: obsolete syntax
@@ -390,8 +443,9 @@ let twice = macro(x) { x + x; };
 `quote` and `unquote` no longer have special behavior. They are ordinary
 identifiers and can be used as names for user-defined functions.
 
-Incorrect argument counts and the 32-level nested expansion limit produce
-macro expansion errors. Errors in the expanded body, such as division by zero,
+Incorrect argument counts, non-identifier arguments for `: ident` parameters,
+and the 32-level nested expansion limit produce macro expansion errors.
+Errors in the expanded body, such as division by zero,
 are runtime errors. Both use the REPL diagnostic stream, and the REPL can
 accept another submission afterward. Template nodes retain the definition's
 source locations, substituted arguments retain their caller's source, and

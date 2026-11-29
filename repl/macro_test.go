@@ -89,13 +89,13 @@ func TestTemplateMacroREPLBehavior(t *testing.T) {
 			"1",
 		},
 		{
-			"multiple statements use the caller scope",
-			"let remember = macro(value) { let saved = value; saved + 1; };\nremember(40);\nsaved;\n",
+			"multiple statements explicitly share a caller binding",
+			"let remember = macro(name: ident, value) { let name = value; name + 1; };\nremember(saved, 40);\nsaved;\n",
 			"41\n" + PROMPT + "40",
 		},
 		{
-			"free names use the caller function scope",
-			"let add = macro(value) { value + offset; };\nlet run = fn(offset) { add(2); };\nrun(40);\n",
+			"free names use the definition scope",
+			"let offset = 40;\nlet add = macro(value) { value + offset; };\nlet run = fn(offset) { add(2); };\nrun(100);\n",
 			"42",
 		},
 		{

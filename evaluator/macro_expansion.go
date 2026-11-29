@@ -32,8 +32,8 @@ func DefineMacros(program *ast.Program, env *object.Environment) {
 // Templates expand from the outside in, so unused arguments are never visited.
 // A depth limit prevents unbounded self-expanding macros.
 func ExpandMacros(program ast.Node, env *object.Environment) (ast.Node, error) {
-	expander := &macroExpander{env: env}
-	result := expander.expand(program, make(macroScope), 0)
+	expander := &macroExpander{env: env, root: make(macroScope)}
+	result := expander.expand(program, expander.root, 0)
 	if expander.failure != nil {
 		return nil, expander.failure
 	}
@@ -42,6 +42,7 @@ func ExpandMacros(program ast.Node, env *object.Environment) (ast.Node, error) {
 
 type macroExpander struct {
 	env     *object.Environment
+	root    macroScope
 	failure error
 }
 
@@ -56,7 +57,7 @@ func (e *macroExpander) expand(program ast.Node, scope macroScope, depth int) as
 			if !ok {
 				return current, true
 			}
-			macro := lookupMacro(call, e.env, scope)
+			macro := e.lookupMacro(call, scope)
 			if macro == nil {
 				return current, true
 			}
@@ -81,12 +82,17 @@ func (e *macroExpander) expandCall(call *ast.CallExpression, macro *object.Macro
 	return e.expand(replacement, scope, depth+1)
 }
 
-func lookupMacro(call *ast.CallExpression, env *object.Environment, scope macroScope) *object.Macro {
+func (e *macroExpander) lookupMacro(call *ast.CallExpression, scope macroScope) *object.Macro {
 	identifier, ok := call.Function.(*ast.Identifier)
-	if !ok || scope[identifier.Value] {
+	if !ok || scope[identifier.Symbol()] {
 		return nil
 	}
-	value, _ := env.Get(identifier.Value)
+	// A template's free macro name belongs to the definition's top-level
+	// scope, never to a same-spelled parameter or local at the call site.
+	if identifier.Context != nil && e.root[ast.Symbol{Name: identifier.Value}] {
+		return nil
+	}
+	value, _ := e.env.Get(identifier.Value)
 	macro, _ := value.(*object.Macro)
 	return macro
 }
@@ -95,9 +101,18 @@ func expandMacroCall(call *ast.CallExpression, macro *object.Macro) (ast.Express
 	if len(call.Arguments) != len(macro.Parameters) {
 		return nil, newMacroExpansionError(call.Span(), "macro %s expects %d arguments, got %d", call.Function.String(), len(macro.Parameters), len(call.Arguments))
 	}
+	for i, parameter := range macro.Parameters {
+		if parameter.IdentifierParameter {
+			if _, ok := call.Arguments[i].(*ast.Identifier); !ok {
+				return nil, newMacroExpansionError(call.Arguments[i].Span(), "macro %s expects identifier for parameter %s", call.Function.String(), parameter.Value)
+			}
+		}
+	}
+	context := ast.NewSyntaxContext()
 	expanded := &ast.MacroExpansion{
-		Body: substituteMacroBody(macro, call.Arguments),
-		Call: cloneMacroSyntax(call).(*ast.CallExpression),
+		Body:    substituteMacroBody(macro, call.Arguments, context),
+		Call:    cloneMacroSyntax(call).(*ast.CallExpression),
+		Context: context,
 	}
 	ast.SetSpan(expanded, call.Span())
 	return expanded, nil

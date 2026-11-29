@@ -14,6 +14,8 @@ func FuzzParser(f *testing.F) {
 		"[1,]", "f(,)", "if (;) {}", "\x00let x = 1", "\xff+1",
 		"\"あ\n🙂", "// あ🙂\r\nlet x = @;", "{\"key\": [1, 2]}",
 		"let twice = macro(x) { x + x; }; twice(3 + 1);",
+		"macro(name: ident, value) { let name = value; name; }",
+		"macro(name: expr) {}", "macro(name: ident, name) {}", "fn(name: ident) {}",
 		"fn(lazy x, y) { x + y }(1, 2)", "fn(lazy x,) {}", "fn(lazy) { lazy }",
 		"for i in range(3) { if (i == 1) { continue; } break; }", "break; continue;",
 	} {

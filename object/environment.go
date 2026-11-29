@@ -1,8 +1,11 @@
 package object
 
+import "monkey-go/ast"
+
 type Environment struct {
-	store map[string]Object
-	outer *Environment
+	store        map[ast.Symbol]Object
+	outer        *Environment
+	macroContext *ast.SyntaxContext
 }
 
 func NewEnclosedEnvironment(outer *Environment) *Environment {
@@ -12,29 +15,81 @@ func NewEnclosedEnvironment(outer *Environment) *Environment {
 }
 
 func NewEnvironment() *Environment {
-	s := make(map[string]Object)
+	s := make(map[ast.Symbol]Object)
 	return &Environment{store: s}
 }
 
+// NewMacroEnvironment isolates a template's own bindings for this execution.
+// Declarations originating in argument syntax pass through to the caller.
+func NewMacroEnvironment(outer *Environment, context *ast.SyntaxContext) *Environment {
+	env := NewEnclosedEnvironment(outer)
+	env.macroContext = context
+	return env
+}
+
 func (e *Environment) Get(name string) (Object, bool) {
-	obj, ok := e.store[name]
-	if !ok && e.outer != nil {
-		obj, ok = e.outer.Get(name)
-	}
-	return obj, ok
+	return e.GetSymbol(ast.Symbol{Name: name})
 }
 
 func (e *Environment) Set(name string, val Object) Object {
-	e.store[name] = val
-	return val
+	return e.SetSymbol(ast.Symbol{Name: name}, val)
 }
 
 func (e *Environment) Reassign(name string, val Object) (Object, bool) {
+	return e.ReassignSymbol(ast.Symbol{Name: name}, val)
+}
+
+func (e *Environment) GetSymbol(symbol ast.Symbol) (Object, bool) {
+	owner, key := e.resolve(symbol)
+	if owner == nil {
+		return nil, false
+	}
+	return owner.store[key], true
+}
+
+func (e *Environment) SetSymbol(symbol ast.Symbol, val Object) Object {
+	owner := e
+	for owner.outer != nil {
+		if owner.macroContext == nil || symbol.Context == owner.macroContext {
+			break
+		}
+		owner = owner.outer
+	}
+	owner.store[symbol] = val
+	return val
+}
+
+func (e *Environment) ReassignSymbol(symbol ast.Symbol, val Object) (Object, bool) {
+	owner, key := e.resolve(symbol)
+	if owner == nil {
+		return nil, false
+	}
+	owner.store[key] = val
+	return val, true
+}
+
+// A template reference first sees bindings from the same syntax origin. If
+// none was executed, its free name resolves in the top-level definition scope,
+// never in a caller's unrelated local scope. Macros are top-level declarations.
+func (e *Environment) resolve(symbol ast.Symbol) (*Environment, ast.Symbol) {
 	for env := e; env != nil; env = env.outer {
-		if _, ok := env.store[name]; ok {
-			env.store[name] = val
-			return val, true
+		if _, ok := env.store[symbol]; ok {
+			return env, symbol
 		}
 	}
-	return nil, false
+	if symbol.Context != nil {
+		global := ast.Symbol{Name: symbol.Name}
+		root := e.root()
+		if _, ok := root.store[global]; ok {
+			return root, global
+		}
+	}
+	return nil, symbol
+}
+
+func (e *Environment) root() *Environment {
+	for e.outer != nil {
+		e = e.outer
+	}
+	return e
 }
