@@ -103,12 +103,16 @@ func evalCallExpression(node *ast.CallExpression, env *object.Environment) objec
 	if isEvaluationExit(function) {
 		return function
 	}
-	args := evalExpressions(node.Arguments, env)
+	fn, entered := function.(*object.Function)
+	var parameters []*ast.Identifier
+	if entered {
+		parameters = fn.Parameters
+	}
+	args := evalArguments(node.Arguments, parameters, env)
 	if len(args) == 1 && isEvaluationExit(args[0]) {
 		return args[0]
 	}
 	value := applyFunction(function, args)
-	fn, entered := function.(*object.Function)
 	if !entered || len(args) != len(fn.Parameters) {
 		return value
 	}

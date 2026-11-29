@@ -439,7 +439,7 @@ func (p *Parser) parseCallableLiteral() ast.Expression {
 	if !p.expectPeek(token.LPAREN) {
 		return nil
 	}
-	parameters := p.parseFunctionParameters()
+	parameters := p.parseFunctionParameters(literalToken.Type == token.FUNCTION)
 	if !p.expectPeek(token.LBRACE) {
 		return nil
 	}
@@ -455,7 +455,7 @@ func (p *Parser) parseCallableLiteral() ast.Expression {
 	return &ast.FunctionLiteral{Token: literalToken, Parameters: parameters, Body: body}
 }
 
-func (p *Parser) parseFunctionParameters() []*ast.Identifier {
+func (p *Parser) parseFunctionParameters(allowLazy bool) []*ast.Identifier {
 	var identifiers []*ast.Identifier
 
 	if p.peekTokenIs(token.RPAREN) {
@@ -463,19 +463,22 @@ func (p *Parser) parseFunctionParameters() []*ast.Identifier {
 		return identifiers
 	}
 
-	if !p.expectPeek(token.IDENT) {
-		return nil
-	}
-	ident := identifier(p.curToken)
-	identifiers = append(identifiers, ident)
-
-	for p.peekTokenIs(token.COMMA) {
-		p.nextToken()
+	for {
 		if !p.expectPeek(token.IDENT) {
 			return nil
 		}
 		ident := identifier(p.curToken)
+		// Contextual modifier: fn(lazy) still binds a normal parameter named lazy.
+		if allowLazy && ident.Value == "lazy" && p.peekTokenIs(token.IDENT) {
+			p.nextToken()
+			ident = identifier(p.curToken)
+			ident.ByName = true
+		}
 		identifiers = append(identifiers, ident)
+		if !p.peekTokenIs(token.COMMA) {
+			break
+		}
+		p.nextToken()
 	}
 
 	if !p.expectPeek(token.RPAREN) {
