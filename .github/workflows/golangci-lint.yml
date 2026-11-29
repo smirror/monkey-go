@@ -18,9 +18,6 @@ on:
       - '.gitattributes'
       - '.github/**/*'
 
-env:
-  GO_VERSION: 1.18.x
-
 jobs:
   # Check if there any dirty change for go mod tidy
 #  go-mod:
@@ -30,7 +27,7 @@ jobs:
 #        uses: actions/setup-go@v3
 #        with:
 #          # stable: 'false' # Keep this line to be able to use rc and beta version of Go (ex: 1.18.0-rc1).
-#          go-version: ${{ env.GO_VERSION }}
+#          go-version-file: go.mod
 #      - name: Checkout code
 #        uses: actions/checkout@v3
 #      - name: Check go mod
@@ -48,7 +45,7 @@ jobs:
         uses: actions/setup-go@v7
         with:
           # stable: 'false'  # Keep this line to be able to use rc and beta version of Go (ex: 1.18.0-rc1).
-          go-version: ${{ env.GO_VERSION }}
+          go-version-file: go.mod
       - name: lint
         uses: golangci/golangci-lint-action@v9.3.0
         with:
