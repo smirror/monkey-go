@@ -42,7 +42,7 @@ go build -o monkey .
 ```monkey
 // program.mk
 print(args()); // [hello, two words]
-print(args()[0]); // hello
+print(unwrap_or(args()[0], "")); // hello
 ```
 
 Running without a subcommand still starts the REPL. `run` executes the whole
@@ -328,8 +328,8 @@ A valid position returns `Some(character)`; an index outside
 `[-len(s), len(s))` (including any index into an empty string) returns `None`.
 A non-Integer index remains a type diagnostic, not an absent value.
 This API does not introduce implicit NULLs or exceptions for absence.
-Existing array and hash map lookups retain their temporary compatibility
-contracts; their explicit Option migration is tracked in #241.
+Array and hash map lookups use the same Option contract. Array indices
+also accept negative positions; hash maps treat negative integers as keys.
 
 ### String functions
 
@@ -740,18 +740,45 @@ let earlyReturn = fn(x) {
 
 ```monkey
 let a = [1, 2, 3, "four", true];
-a[0]   // 1
-a[3]   // "four"
+a[0]    // Some(1)
+a[-1]   // Some(true)
+a[3]    // Some(four)
+a[5]    // None
+unwrap_or(a[0], 0) // 1
 ```
 
 ### Hashes
 
 ```monkey
 let h = {"key": "value", 1: "one", true: "yes"};
-h["key"]  // "value"
-h[1]      // "one"
-h[true]   // "yes"
+h["key"]  // Some(value)
+h[1]      // Some(one)
+h[true]   // Some(yes)
+h["missing"] // None
+unwrap_or(h["key"], "") // "value"
 ```
+
+Array subscripting, hash lookup, `first` and `last` always return an
+Option, even when the value exists. Array indices accept the same
+`[-len(a), len(a))` range as string indices and take O(1) time.
+A negative integer hash key is just a key, not a position.
+Non-Integer array indices and unhashable map keys are runtime diagnostics.
+An explicitly stored None is a present payload: `[none()][0]` is Some(None),
+while `[][0]` is None. For-in still iterates raw elements, not Options.
+
+This is a breaking change from legacy direct-value lookups. Use
+`is_some(a[i])` to test presence or `unwrap_or(a[i], fallback)` to obtain
+a value. For nested indexing, handle each level explicitly, for example
+`unwrap_or([[42]][0], [])[0]` returns Some(42). No automatic unwrapping
+or truthiness-based presence check is added.
+
+During the staged NULL migration, existing code or host-created containers
+may still contain a legacy NULL. Looking up such a present payload reports
+a diagnostic rather than manufacturing Some(NULL) or falsely returning None.
+Use an explicit `none()` if absence is intentional. This transitional
+boundary does not change array/hash construction, iteration or push.
+`rest` returns a new array with the first element removed; empty and singleton
+inputs both return an empty array.
 
 ### Built-in Functions
 
@@ -767,9 +794,9 @@ h[true]   // "yes"
 | `some(value)` / `none()` | Construct an Option |
 | `is_some(option)` | Test whether a value is present |
 | `unwrap_or(option, fallback)` | Return the contained value or explicit fallback |
-| `first(arr)` | First element of array |
-| `last(arr)` | Last element of array |
-| `rest(arr)` | New array without the first element |
+| `first(arr)` | Some(first element) or None |
+| `last(arr)` | Some(last element) or None |
+| `rest(arr)` | New array without the first element (empty if input is empty) |
 | `push(arr, val)` | New array with val appended |
 | `print(...)` | Print values to the session's output stream |
 | `args()` | Return the source file's command-line arguments as strings |
@@ -778,9 +805,11 @@ h[true]   // "yes"
 ```monkey
 let arr = [1, 2, 3];
 len(arr)        // 3
-first(arr)      // 1
-last(arr)       // 3
+first(arr)      // Some(1)
+last(arr)       // Some(3)
+first([])       // None
 rest(arr)       // [2, 3]
+rest([])        // []
 push(arr, 4)    // [1, 2, 3, 4]
 
 len("hello")    // 5
@@ -796,8 +825,8 @@ print("Hello!", 42, true)
 There is no `null` literal or keyword; `null` remains an ordinary identifier.
 The interpreter still returns a legacy internal null value for empty function
 or block bodies, a false `if` without `else`, completed loops, and `print`.
-Out-of-bounds array indexing, missing hash keys, and `first([])`, `last([])`,
-and `rest([])` also return it. `rest([x])` instead returns an empty array.
+Array/string indexing, missing hash keys, and empty `first` / `last` now
+return explicit Options. `rest([])` and `rest([x])` return empty arrays.
 Functions with no explicit `return` still return their last evaluated value.
 
 This legacy value can be stored and passed to functions, but cannot be a hash
@@ -811,17 +840,18 @@ immediately as diagnostics. These behaviors remain compatible during migration.
 The adopted direction in [#197](https://github.com/smirror/monkey-go/issues/197)
 is non-null ordinary values: `Option<T>` represents absence, `Unit` represents
 no meaningful result, and `Result<T, E>` represents a recoverable failure.
-The runtime Option representation and string indexing are implemented.
+The runtime Option representation, string/array/hash lookup, and first/last
+are implemented.
 Unit, Result, static type checking and the remaining legacy NULL migrations
 are **not implemented yet**.
 
 | Current behavior | Target or decision for a follow-up task |
 |------------------|-----------------------------------------|
 | Empty bodies, `print`, completed loops | `Unit`; define its display and use in conditions |
-| Empty `first` / `last`, missing hash keys | Migrate successful and absent lookups to Option (#241) |
-| Out-of-bounds indexing | String indexing returns None; migrate array indexing to the same Option and negative-index contract (#241) |
+| Empty `first` / `last`, missing hash keys | Option; present values are wrapped, missing values are None (#241) |
+| Out-of-bounds indexing | String and array indexing return None; negative indices count from the end (#241) |
 | `if` without `else` | Decide statement/`Unit` behavior versus value-returning expressions that require `else` or return `Option<T>` |
-| `rest([])` | Decide whether it returns an empty array or an explicit absence |
+| `rest([])` | Returns an empty array (#241) |
 | Runtime errors | Separate recoverable `Result` values from terminating diagnostics in [#210](https://github.com/smirror/monkey-go/issues/210) |
 
 First, equality and the existing compatibility rules are fixed. Follow-up work
