@@ -427,43 +427,52 @@ func TestBuiltinFunctions(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		evaluated := testEval(tt.input)
+		t.Run(tt.input, func(t *testing.T) {
+			checkBuiltinTestResult(t, testEval(tt.input), tt.expected)
+		})
+	}
+}
 
-		switch expected := tt.expected.(type) {
-		case int:
-			testIntegerObject(t, evaluated, int64(expected))
-		case nil:
-			testNullObject(t, evaluated)
-		case string:
-			errObj, ok := evaluated.(*object.Error)
-			if !ok {
-				t.Errorf("object is not Error. got=%T (%+v)",
-					evaluated, evaluated)
-				continue
-			}
-			if errObj.Message != expected {
-				t.Errorf("wrong error message. expected=%q, got=%q",
-					expected, errObj.Message)
-			}
-		case expectedIntegerOption:
-			assertIntegerOption(t, evaluated, expected)
-		case []int:
-			array, ok := evaluated.(*object.Array)
-			if !ok {
-				t.Errorf("obj not Array. got=%T (%+v)", evaluated, evaluated)
-				continue
-			}
+func checkBuiltinTestResult(t *testing.T, evaluated object.Object, expected any) {
+	t.Helper()
+	switch want := expected.(type) {
+	case int:
+		testIntegerObject(t, evaluated, int64(want))
+	case nil:
+		testNullObject(t, evaluated)
+	case string:
+		checkBuiltinError(t, evaluated, want)
+	case expectedIntegerOption:
+		assertIntegerOption(t, evaluated, want)
+	case []int:
+		checkBuiltinArray(t, evaluated, want)
+	default:
+		t.Fatalf("unsupported expected value: %T", expected)
+	}
+}
 
-			if len(array.Elements) != len(expected) {
-				t.Errorf("wrong num of elements. want=%d, got=%d",
-					len(expected), len(array.Elements))
-				continue
-			}
+func checkBuiltinError(t *testing.T, evaluated object.Object, want string) {
+	t.Helper()
+	errObj, ok := evaluated.(*object.Error)
+	if !ok {
+		t.Fatalf("object is not Error. got=%T (%+v)", evaluated, evaluated)
+	}
+	if errObj.Message != want {
+		t.Fatalf("wrong error message. expected=%q, got=%q", want, errObj.Message)
+	}
+}
 
-			for i, expectedElem := range expected {
-				testIntegerObject(t, array.Elements[i], int64(expectedElem))
-			}
-		}
+func checkBuiltinArray(t *testing.T, evaluated object.Object, want []int) {
+	t.Helper()
+	array, ok := evaluated.(*object.Array)
+	if !ok {
+		t.Fatalf("obj not Array. got=%T (%+v)", evaluated, evaluated)
+	}
+	if len(array.Elements) != len(want) {
+		t.Fatalf("wrong num of elements. want=%d, got=%d", len(want), len(array.Elements))
+	}
+	for i, elem := range want {
+		testIntegerObject(t, array.Elements[i], int64(elem))
 	}
 }
 
