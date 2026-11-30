@@ -1,11 +1,17 @@
 package evaluator
 
 import (
+	"fmt"
+	"monkey-go/builtin"
 	"monkey-go/object"
 	"os"
 )
 
 var builtins = map[string]*object.Builtin{
+	"type":   {Fn: builtin.TypeOf},
+	"int":    {Fn: builtin.Int},
+	"float":  {Fn: builtin.Float},
+	"string": {Fn: builtin.String},
 	"range": {
 		Fn: func(args ...object.Object) object.Object {
 			if len(args) < 1 || len(args) > 3 {

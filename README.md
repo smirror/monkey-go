@@ -190,7 +190,49 @@ operator. `.5` and `1.` are not accepted; write `0.5` and `1.0`.
   values. REPL output uses shortest round-tripping decimal notation, adding
   `.0` when needed to retain Float syntax.
 - Float values are not hash keys or array indices. `range()` remains
-  integer-only. Explicit type conversion functions are deferred to #203.
+  integer-only. Explicit conversions use the functions below.
+
+### Type inspection and explicit conversions
+
+```monkey
+type(1)          // "INTEGER"
+type(1.0)        // "FLOAT"
+int(-3.9)        // -3
+int("0012")      // 12
+float("1.25e2")  // 125.0
+float(true)      // 1.0
+string(1.0)      // "1.0"
+string(false)    // "false"
+```
+
+All four functions take exactly one argument. `type(value)` returns the
+stable uppercase runtime type name (for example, `INTEGER`, `FLOAT`,
+`BOOLEAN`, `STRING`, `ARRAY`, `HASHMAP`, `FUNCTION`, `BUILTIN`,
+`RANGE`, or legacy `NULL`). It does not create type objects or perform
+static type checking.
+
+| Input | `int(value)` | `float(value)` | `string(value)` |
+|---|---|---|---|
+| Integer | Same value | binary64 rounding (nearest, ties to even) | Signed decimal |
+| Float | Truncate toward zero; checked int64 bounds | Same finite value | Shortest round-tripping decimal, retaining Float syntax |
+| Boolean | false → 0, true → 1 | false → 0.0, true → 1.0 | `"false"` or `"true"` |
+| String | Signed decimal integer | Signed decimal number with optional fraction and exponent | Same string |
+| Legacy internal NULL or other types | Runtime error | Runtime error | Runtime error |
+
+Numeric strings use ASCII digits and an optional leading sign; leading
+zeros are accepted and interpreted as decimal. `int("1.0")` and
+`int("1e3")` are rejected, as are whitespace, hexadecimal notation,
+underscores and empty strings. `float()` uses the decimal grammar
+described above, also accepting integer text and an optional sign.
+`.5`, `1.`, NaN and infinities are rejected. Overflow and invalid
+conversions are runtime errors, not NULL results. Float underflow and
+signed zero follow the normal binary64 rules.
+
+`string()` is scalar formatting, not general serialization; collections,
+functions and the legacy NULL value are not silently stringified.
+These explicit conversions do not change implicit arithmetic, equality,
+truthiness, hash-key or range rules. Builtins share the engine-independent
+`object.BuiltinFunction` contract in the `builtin` package.
 
 ### Operator Precedence
 
@@ -646,6 +688,8 @@ h[true]   // "yes"
 
 | Function | Description |
 |----------|-------------|
+| `type(value)` | Runtime type name as a string |
+| `int(value)` / `float(value)` / `string(value)` | Explicit checked scalar conversions |
 | `len(s)` | Length of string (Unicode-aware) or array |
 | `first(arr)` | First element of array |
 | `last(arr)` | Last element of array |
@@ -803,14 +847,14 @@ concrete need.
 - [x] `break` / `continue` within loops
 - [x] `while` loops
 - [x] Variable reassignment (`x = 10`)
-- [ ] `type()` function
+- [x] `type()` function
 
 ### Medium Priority
 - [x] Escape sequences (`\n`, `\t`, `\\`)
 - [x] Compound assignment operators (`+=`, `-=`, `*=`, `/=`)
 - [ ] String functions (split, replace, trim, upper/lower)
 - [ ] Array/Hash functions (map, filter, sort, reverse, keys, values)
-- [ ] Type conversion functions (`int()`, `string()`, `float()`)
+- [x] Type conversion functions (`int()`, `string()`, `float()`)
 - [ ] String indexing (`str[0]`)
 
 ### Language design (future)
