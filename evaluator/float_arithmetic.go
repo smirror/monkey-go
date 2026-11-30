@@ -49,7 +49,7 @@ func evalFloatInfixExpression(operator string, left, right object.Object) object
 	}
 	switch operator {
 	case "==", "!=", "<", ">", "<=", ">=":
-		return evalNumericComparison(operator, compareNumbers(left, right))
+		return evalNumericComparison(operator, object.CompareNumbers(left, right))
 	default:
 		return evalFloatArithmetic(operator, left, right)
 	}
@@ -93,47 +93,4 @@ func evalNumericComparison(operator string, order int) object.Object {
 	default:
 		return nativeBoolToBooleanObject(order >= 0)
 	}
-}
-
-// Both operands are finite and at least one is a Float.
-func compareNumbers(left, right object.Object) int {
-	if i, ok := left.(*object.Integer); ok {
-		return compareIntFloat(i.Value, right.(*object.Float).Value)
-	}
-	if i, ok := right.(*object.Integer); ok {
-		return -compareIntFloat(i.Value, left.(*object.Float).Value)
-	}
-	l, r := left.(*object.Float).Value, right.(*object.Float).Value
-	if l < r {
-		return -1
-	}
-	if l > r {
-		return 1
-	}
-	return 0
-}
-
-// Avoid rounding the integer to float64 before comparing. Converting a
-// finite float to int64 is safe only in [-2^63, 2^63).
-func compareIntFloat(i int64, f float64) int {
-	if f >= 0x1p63 {
-		return -1
-	}
-	if f < -0x1p63 {
-		return 1
-	}
-	truncated := int64(f)
-	if i < truncated {
-		return -1
-	}
-	if i > truncated {
-		return 1
-	}
-	if f > math.Trunc(f) {
-		return -1
-	}
-	if f < math.Trunc(f) {
-		return 1
-	}
-	return 0
 }

@@ -810,6 +810,11 @@ inputs both return an empty array.
 | `last(arr)` | Some(last element) or None |
 | `rest(arr)` | New array without the first element (empty if input is empty) |
 | `push(arr, val)` | New array with val appended |
+| `map(arr, fn)` | Transform each element |
+| `filter(arr, fn)` | Keep elements for which the predicate returns true |
+| `sort(arr)` / `sort(arr, less)` | Stable, non-mutating sort |
+| `reverse(arr)` | New array in reverse order |
+| `keys(hash)` / `values(hash)` | Corresponding arrays in canonical key order |
 | `print(...)` | Print values to the session's output stream |
 | `args()` | Return the source file's command-line arguments as strings |
 | `range(...)` | Lazy numeric range: `range(end)`, `range(start, end)`, or `range(start, end, step)` |
@@ -829,6 +834,46 @@ len("こんにちは")  // 5
 
 print("Hello!", 42, true)
 ```
+
+### Collection functions
+
+```monkey
+let a = [3, 1, 2];
+map(a, fn(x) { x * 2 })          // [6, 2, 4]
+filter(a, fn(x) { x > 1 })       // [3, 2]
+sort(a)                          // [1, 2, 3]
+sort(a, fn(x, y) { x > y })      // [3, 2, 1]
+reverse(a)                       // [2, 1, 3]
+a                                // [3, 1, 2]
+keys({"b": 2, "a": 1})           // [a, b]
+values({"b": 2, "a": 1})         // [1, 2]
+```
+
+All six functions return fresh arrays, including empty results. They do not
+mutate the input container or deep-copy its elements. Map and filter call
+their callback once per element, in input order. Callbacks receive evaluated
+element values, even if their parameters are by-name. A callback may be a
+user function or builtin. User-function arity is checked even for empty input;
+builtin arity is checked when called. Filter requires a Boolean predicate.
+Map requires a non-null result; explicit Options (including None) are values.
+Callback errors propagate immediately with the original diagnostic; prior
+side effects are not rolled back and no partial result is returned.
+
+Sort is stable and accepts either all numbers (Integer and finite Float
+may mix, using exact numeric comparison) or all Strings (lexicographic UTF-8
+byte order, without normalization). Other element types or number/string
+mixtures require a comparator. `sort(arr, fn(a, b) { ... })` takes a two-argument
+Boolean predicate returning true when a must precede b. It must define a
+strict weak order; consistency is the caller's responsibility. Equal elements
+retain input order. Sorting takes O(n log n) comparisons and O(n) auxiliary
+storage and stops immediately on a callback diagnostic.
+
+Keys and values use the same deterministic order: Boolean (false then true),
+Integer (signed ascending), String (lexicographic). This is canonical order,
+not insertion order; it does not change hash literal evaluation or the
+existing hash display. The same unmodified hash produces corresponding key
+and value arrays. These functions share the engine-independent builtin
+implementation, with callable resolution supplied by the execution engine.
 
 ## Null compatibility and planned types
 
@@ -974,7 +1019,7 @@ concrete need.
 - [x] Escape sequences (`\n`, `\t`, `\\`)
 - [x] Compound assignment operators (`+=`, `-=`, `*=`, `/=`)
 - [x] String functions (split, replace, trim, upper/lower)
-- [ ] Array/Hash functions (map, filter, sort, reverse, keys, values)
+- [x] Array/Hash functions (map, filter, sort, reverse, keys, values)
 - [x] Type conversion functions (`int()`, `string()`, `float()`)
 - [x] String indexing (`str[0]`); None for absence, explicit Option via `get`
 
