@@ -135,3 +135,35 @@ func TestREPLNormalEOFIsSilent(t *testing.T) {
 		t.Fatalf("normal EOF was reported as an error: %q", errOut.String())
 	}
 }
+
+func TestREPLPrintUsesSessionWriter(t *testing.T) {
+	var out, errOut bytes.Buffer
+	StartWithErrorWriter(strings.NewReader("print(\"hello\")\nexit\n"), &out, &errOut)
+	if got := out.String(); got != PROMPT+"hello\nnull\n"+PROMPT {
+		t.Fatalf("unexpected REPL output: %q", got)
+	}
+	if errOut.Len() != 0 {
+		t.Fatalf("unexpected diagnostic: %s", errOut.String())
+	}
+}
+
+func TestREPLStopsWhenPrintFails(t *testing.T) {
+	var errOut bytes.Buffer
+	out := &failAfterPrompt{}
+	ok := Run(strings.NewReader("print(42)\n99\n"), out, &errOut)
+	if ok {
+		t.Fatal("REPL reported success after print failed")
+	}
+	if !strings.Contains(errOut.String(), "io error: result output failed") {
+		t.Fatalf("missing print diagnostic: %q", errOut.String())
+	}
+	if out.writes != 2 {
+		t.Fatalf("REPL continued after print failed: %d writes", out.writes)
+	}
+}
+
+func TestREPLParserHeadingWriteFailure(t *testing.T) {
+	if Run(strings.NewReader("let = 1\n"), io.Discard, failedWriter{}) {
+		t.Fatal("REPL reported success after failing to write parser diagnostics")
+	}
+}

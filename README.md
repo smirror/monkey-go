@@ -651,7 +651,8 @@ h[true]   // "yes"
 | `last(arr)` | Last element of array |
 | `rest(arr)` | New array without the first element |
 | `push(arr, val)` | New array with val appended |
-| `print(...)` | Print values to stdout |
+| `print(...)` | Print values to the session's output stream |
+| `args()` | Return the source file's command-line arguments as strings |
 | `range(...)` | Lazy numeric range: `range(end)`, `range(start, end)`, or `range(start, end, step)` |
 
 ```monkey
@@ -742,8 +743,8 @@ and `diagnostic.Format` / `diagnostic.Write` to render it.
 The command-line REPL writes diagnostics to stderr, and prompts/results to
 stdout. `repl.Start(in, out)` retains combined output for compatibility;
 `repl.StartWithErrorWriter(in, out, errOut)` separates diagnostics. The `print`
-builtin still writes to process stdout; routing all builtin IO through a host
-writer is tracked separately in #208.
+builtin uses the session's output writer in CLI, REPL and embedded execution.
+Program input and a shared input-stream contract are tracked in #208.
 
 Each complete REPL submission has a source name such as `<repl:1>`. A function
 keeps the source that defined it, even when it is called by a later submission:
