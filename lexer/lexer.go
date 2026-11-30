@@ -96,20 +96,29 @@ func (l *Lexer) NextToken() token.Token {
 func (l *Lexer) skipIgnored() *token.Token {
 	for {
 		l.skipWhitespace()
-		if l.r != '/' {
+		if !l.atComment() {
 			return nil
 		}
-		switch l.peekRune() {
-		case '/':
-			l.skipLineComment()
-		case '*':
-			if invalid := l.skipBlockComment(); invalid != nil {
-				return invalid
-			}
-		default:
-			return nil
+		if invalid := l.skipComment(); invalid != nil {
+			return invalid
 		}
 	}
+}
+
+func (l *Lexer) atComment() bool {
+	if l.r != '/' {
+		return false
+	}
+	next := l.peekRune()
+	return next == '/' || next == '*'
+}
+
+func (l *Lexer) skipComment() *token.Token {
+	if l.peekRune() == '/' {
+		l.skipLineComment()
+		return nil
+	}
+	return l.skipBlockComment()
 }
 
 func (l *Lexer) readToken() token.Token {
