@@ -270,3 +270,23 @@ func TestLineCommentsWithForLoops(t *testing.T) {
 		}
 	}
 }
+
+func TestFloatAndIntegerTokenBoundaries(t *testing.T) {
+	l := New("1.25+2e3-4/5")
+	want := []token.Token{
+		{Type: token.FLOAT, Literal: "1.25"},
+		{Type: token.PLUS, Literal: "+"},
+		{Type: token.FLOAT, Literal: "2e3"},
+		{Type: token.MINUS, Literal: "-"},
+		{Type: token.INT, Literal: "4"},
+		{Type: token.SLASH, Literal: "/"},
+		{Type: token.INT, Literal: "5"},
+		{Type: token.EOF},
+	}
+	for _, expected := range want {
+		got := l.NextToken()
+		if got.Type != expected.Type || got.Literal != expected.Literal {
+			t.Fatalf("got %+v, want %+v", got, expected)
+		}
+	}
+}

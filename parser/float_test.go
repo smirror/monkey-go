@@ -13,11 +13,21 @@ func TestFloatLiteral(t *testing.T) {
 		t.Fatal(p.Errors())
 	}
 	literal, ok := program.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.FloatLiteral)
-	if !ok || literal.Value != 0.0125 || literal.String() != "1.25e-2" {
+	if !ok {
 		t.Fatalf("unexpected literal: %#v", literal)
 	}
-	if span := literal.Span(); span.Start.Offset != 0 || span.End.Offset != 7 || span.Source.Name != "float.mk" {
-		t.Fatalf("unexpected span: %+v", span)
+	if literal.Value != 0.0125 {
+		t.Fatalf("unexpected value: %g", literal.Value)
+	}
+	if literal.String() != "1.25e-2" {
+		t.Fatalf("unexpected syntax: %q", literal.String())
+	}
+	span := literal.Span()
+	if span.Start.Offset != 0 || span.End.Offset != 7 {
+		t.Fatalf("unexpected range: %+v", span)
+	}
+	if span.Source.Name != "float.mk" {
+		t.Fatalf("unexpected source: %+v", span.Source)
 	}
 }
 

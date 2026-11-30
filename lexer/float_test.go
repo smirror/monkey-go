@@ -20,8 +20,11 @@ func TestMalformedFloatTokens(t *testing.T) {
 	for _, input := range []string{"1e", "1e+", "1.2E-"} {
 		l := New(input)
 		tok := l.NextToken()
-		if tok.Type != token.ILLEGAL || tok.Literal != input || l.NextToken().Type != token.EOF {
+		if tok.Type != token.ILLEGAL || tok.Literal != input {
 			t.Fatalf("invalid exponent %q: %+v", input, tok)
+		}
+		if next := l.NextToken(); next.Type != token.EOF {
+			t.Fatalf("expected EOF, got %+v", next)
 		}
 	}
 }

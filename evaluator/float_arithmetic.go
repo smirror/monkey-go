@@ -7,19 +7,21 @@ import (
 
 func usesFloatArithmetic(left, right object.Object) bool {
 	l, r := left.Type(), right.Type()
-	return l == object.FLOAT_OBJ && (r == object.FLOAT_OBJ || r == object.INTEGER_OBJ) ||
-		r == object.FLOAT_OBJ && l == object.INTEGER_OBJ
+	if !isNumericType(l) || !isNumericType(r) {
+		return false
+	}
+	return l == object.FLOAT_OBJ || r == object.FLOAT_OBJ
+}
+
+func isNumericType(kind object.ObjectType) bool {
+	return kind == object.INTEGER_OBJ || kind == object.FLOAT_OBJ
 }
 
 func numericFloat(value object.Object) float64 {
-	switch value := value.(type) {
-	case *object.Integer:
-		return float64(value.Value)
-	case *object.Float:
-		return value.Value
-	default:
-		panic("numericFloat requires a number")
+	if integer, ok := value.(*object.Integer); ok {
+		return float64(integer.Value)
 	}
+	return value.(*object.Float).Value
 }
 
 func isFinite(value float64) bool {
@@ -39,6 +41,15 @@ func evalFloatInfixExpression(operator string, left, right object.Object) object
 		return newError("non-finite float value")
 	}
 	switch operator {
+	case "==", "!=", "<", ">", "<=", ">=":
+		return evalNumericComparison(operator, compareNumbers(left, right))
+	default:
+		return evalFloatArithmetic(operator, l, r, left.Type(), right.Type())
+	}
+}
+
+func evalFloatArithmetic(operator string, l, r float64, leftType, rightType object.ObjectType) object.Object {
+	switch operator {
 	case "+":
 		return finiteFloat(l + r)
 	case "-":
@@ -46,15 +57,17 @@ func evalFloatInfixExpression(operator string, left, right object.Object) object
 	case "*":
 		return finiteFloat(l * r)
 	case "/":
-		if r == 0 {
-			return newError("division by zero")
-		}
-		return finiteFloat(l / r)
-	case "==", "!=", "<", ">", "<=", ">=":
-		return evalNumericComparison(operator, compareNumbers(left, right))
+		return evalFloatDivide(l, r)
 	default:
-		return newError("unknown operator: %s %s %s", left.Type(), operator, right.Type())
+		return newError("unknown operator: %s %s %s", leftType, operator, rightType)
 	}
+}
+
+func evalFloatDivide(left, right float64) object.Object {
+	if right == 0 {
+		return newError("division by zero")
+	}
+	return finiteFloat(left / right)
 }
 
 func evalNumericComparison(operator string, order int) object.Object {

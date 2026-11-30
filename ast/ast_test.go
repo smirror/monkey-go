@@ -26,3 +26,14 @@ func TestString(t *testing.T) {
 		t.Errorf("program.String() wrong. got=%q", program.String())
 	}
 }
+
+func TestFloatLiteralSyntax(t *testing.T) {
+	literal := &FloatLiteral{Token: token.Token{Type: token.FLOAT, Literal: "1.250e+2"}, Value: 125}
+	literal.expressionNode()
+	if got := literal.TokenLiteral(); got != "1.250e+2" {
+		t.Fatalf("token literal = %q", got)
+	}
+	if got := literal.String(); got != "1.250e+2" {
+		t.Fatalf("string = %q", got)
+	}
+}

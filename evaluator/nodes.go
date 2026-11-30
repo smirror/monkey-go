@@ -65,6 +65,13 @@ func evalLiteral(node ast.Expression, env *object.Environment) object.Object {
 		return nativeBoolToBooleanObject(node.Value)
 	case *ast.StringLiteral:
 		return &object.String{Value: node.Value}
+	default:
+		return evalCompositeLiteral(node, env)
+	}
+}
+
+func evalCompositeLiteral(node ast.Expression, env *object.Environment) object.Object {
+	switch node := node.(type) {
 	case *ast.FunctionLiteral:
 		return &object.Function{Parameters: node.Parameters, Env: env, Body: node.Body}
 	case *ast.MacroLiteral:

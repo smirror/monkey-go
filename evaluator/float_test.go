@@ -131,3 +131,16 @@ func TestFloatInspectRoundTrip(t *testing.T) {
 		checkFloatValue(t, evalOperatorInput(t, s), v)
 	}
 }
+
+func TestNonFiniteHostFloatOperands(t *testing.T) {
+	for _, value := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
+		env := object.NewEnvironment()
+		env.Set("bad", &object.Float{Value: value})
+		for _, input := range []string{"bad + 1", "1 + bad", "bad == 1", "1 < bad", "-bad"} {
+			err := runtimeError(t, evalNamed(t, "host.mk", input, env))
+			if err.Message != "non-finite float value" {
+				t.Fatalf("%s: %s", input, err.Message)
+			}
+		}
+	}
+}

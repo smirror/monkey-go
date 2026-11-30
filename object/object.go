@@ -57,10 +57,14 @@ func (f *Float) Type() ObjectType { return FLOAT_OBJ }
 func (f *Float) Inspect() string {
 	result := strconv.FormatFloat(f.Value, 'g', -1, 64)
 	// Preserve the float type when a finite integral value is printed.
-	if !strings.ContainsAny(result, ".eE") && result != "NaN" && result != "+Inf" && result != "-Inf" {
-		result += ".0"
+	switch result {
+	case "NaN", "+Inf", "-Inf":
+		return result
 	}
-	return result
+	if strings.ContainsAny(result, ".eE") {
+		return result
+	}
+	return result + ".0"
 }
 
 type Boolean struct {
