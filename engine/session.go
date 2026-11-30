@@ -1,0 +1,87 @@
+// Package engine provides the execution boundary shared by CLI and REPL.
+// It keeps parsing and macro expansion separate from the interpreter backend.
+package engine
+
+import (
+	"io"
+	"monkey-go/ast"
+	"monkey-go/diagnostic"
+	"monkey-go/evaluator"
+	"monkey-go/lexer"
+	"monkey-go/object"
+	"monkey-go/parser"
+)
+
+// Options supplies host capabilities. A nil Stdout discards program output.
+// Args excludes the source filename and is copied when a session is created.
+type Options struct {
+	Stdout io.Writer
+	Args   []string
+}
+
+// Session owns persistent runtime and macro definitions. Separate sessions
+// are independent. Calls to one Session must be serialized by its caller.
+type Session struct {
+	env      *object.Environment
+	macroEnv *object.Environment
+}
+
+// Result contains either a language value (nil for empty input) or diagnostics.
+// Values and diagnostic source snapshots remain available to the Go host.
+type Result struct {
+	Value       object.Object
+	Diagnostics []diagnostic.Diagnostic
+}
+
+func NewSession(options Options) *Session {
+	if options.Stdout == nil {
+		options.Stdout = io.Discard
+	}
+	return &Session{
+		env:      evaluator.NewRuntimeEnvironment(options.Stdout, options.Args),
+		macroEnv: object.NewEnvironment(),
+	}
+}
+
+// Execute parses, expands and evaluates source with this session's bindings.
+// Like the original REPL, it does not roll back executed statements or macro
+// definitions on errors. A parse error prevents any evaluation or registration.
+func (s *Session) Execute(filename, source string) Result {
+	program, diagnostics := prepare(filename, source, s.macroEnv)
+	if len(diagnostics) != 0 {
+		return Result{Diagnostics: diagnostics}
+	}
+	value := evaluator.Eval(program, s.env)
+	if err, ok := value.(*object.Error); ok {
+		return Result{Diagnostics: []diagnostic.Diagnostic{err.Diagnostic()}}
+	}
+	return Result{Value: value}
+}
+
+// Check parses and expands source in a fresh macro environment, without
+// evaluating it. It does not perform static type or runtime name checking.
+func Check(filename, source string) []diagnostic.Diagnostic {
+	_, diagnostics := prepare(filename, source, object.NewEnvironment())
+	return diagnostics
+}
+
+func prepare(filename, source string, macros *object.Environment) (ast.Node, []diagnostic.Diagnostic) {
+	p := parser.New(lexer.NewWithFilename(filename, source))
+	program := p.ParseProgram()
+	if diagnostics := p.Diagnostics(); len(diagnostics) != 0 {
+		return nil, diagnostics
+	}
+	evaluator.DefineMacros(program, macros)
+	expanded, err := evaluator.ExpandMacros(program, macros)
+	if err != nil {
+		return nil, []diagnostic.Diagnostic{macroDiagnostic(err)}
+	}
+	return expanded, nil
+}
+
+func macroDiagnostic(err error) diagnostic.Diagnostic {
+	if located, ok := err.(*evaluator.MacroExpansionError); ok {
+		return located.Diagnostic()
+	}
+	return diagnostic.Diagnostic{Kind: diagnostic.Macro, Message: err.Error()}
+}

@@ -3,7 +3,6 @@ package builtin
 import (
 	"math"
 	"monkey-go/object"
-	"strconv"
 	"testing"
 	"unicode/utf8"
 )
@@ -24,7 +23,7 @@ func TestStringIndex(t *testing.T) {
 		{"\xffあ", 0, "\xff"},
 		{"\xffあ", 1, "あ"},
 	} {
-		assertValue(t, StringIndex(stringValue(tc.text), &object.Integer{Value: tc.i}), object.STRING_OBJ, tc.want)
+		assertSome(t, StringIndex(stringValue(tc.text), &object.Integer{Value: tc.i}), object.STRING_OBJ, tc.want)
 	}
 }
 
@@ -36,8 +35,7 @@ func TestStringIndexBounds(t *testing.T) {
 		{"", 0}, {"a", -1}, {"日", 1},
 		{"🙂", math.MaxInt64}, {"🙂", math.MinInt64},
 	} {
-		assertError(t, StringIndex(stringValue(tc.text), &object.Integer{Value: tc.i}),
-			"string index out of bounds: "+strconv.FormatInt(tc.i, 10))
+		assertNone(t, StringIndex(stringValue(tc.text), &object.Integer{Value: tc.i}))
 	}
 }
 
@@ -57,7 +55,7 @@ func TestIndexMatchesSplitAndRuneCount(t *testing.T) {
 		}
 		for i, part := range parts {
 			index := &object.Integer{Value: int64(i)}
-			assertValue(t, StringIndex(stringValue(text), index), object.STRING_OBJ, part.Inspect())
+			assertSome(t, StringIndex(stringValue(text), index), object.STRING_OBJ, part.Inspect())
 		}
 	}
 }

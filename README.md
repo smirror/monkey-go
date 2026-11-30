@@ -30,6 +30,57 @@ Feel free to type in commands
 Type `exit` to quit. Multi-line `for`, `while`, `if`, and function bodies are supported;
 the REPL uses a `.. ` continuation prompt until the delimiters close.
 
+### Execute a source file
+
+```sh
+go build -o monkey .
+./monkey repl
+./monkey run program.mk hello "two words"
+./monkey check program.mk
+```
+
+```monkey
+// program.mk
+print(args()); // [hello, two words]
+print(args()[0]); // hello
+```
+
+Running without a subcommand still starts the REPL. `run` executes the whole
+file with a fresh session; it prints only explicit program output, not the
+last expression. `args()` returns a new array of strings (excluding the file
+name); the REPL has no program arguments. `check` parses and expands macros
+without evaluating the program. It is not a static type checker and does
+not detect runtime-only errors.
+
+Exit status: 0 on success, 1 on runtime or IO failure, 2 on invalid command
+usage, syntax errors or macro-expansion errors. Program output goes to stdout;
+diagnostics go to stderr with the original filename and source coordinates.
+
+### Embed the interpreter in Go
+
+```go
+session := engine.NewSession(engine.Options{
+    Stdout: os.Stdout,
+    Args:   []string{"hello"},
+})
+result := session.Execute("example.mk", "let x = 40; x + 2")
+if len(result.Diagnostics) == 0 {
+    fmt.Println(result.Value.Inspect()) // 42
+}
+```
+
+Import `monkey-go/engine`. The Go host receives the value and structured
+diagnostics independently of output. A session retains its variables,
+functions and macro definitions across calls, like the REPL. Independent
+sessions have independent arguments and output streams; a nil `Stdout`
+discards program output. Calls to a single session must be serialized by its
+host. Parse errors prevent execution, but executed side effects and registered
+macros are not rolled back after later errors. Use `engine.Check(filename,
+source)` for non-evaluating checks with a fresh macro environment.
+
+`engine` is the shared execution boundary for REPL and CLI; future VM and JIT
+backends can be selected there without duplicating file loading or diagnostics.
+
 ### Run tests
 
 ```sh
@@ -255,22 +306,24 @@ operate on the decoded contents, without Unicode normalization.
 let s = "Hello, World!";
 let greeting = "こんにちは";
 s + " Goodbye!"  // concatenation
-"こんにちは"[1]   // "ん"
-"日🙂本"[1]       // "🙂"
+"こんにちは"[1]   // Some(ん)
+"日🙂本"[1]       // Some(🙂)
+"日🙂本"[3]       // None
 ```
 
-String subscripts are zero-based Integer indices and return a one-code-point
-String, not a byte or a separate character type. They count the same UTF-8
+String subscripts are zero-based Integer indices and return an Option
+containing a one-code-point String, not a byte or a separate character type. They count the same UTF-8
 decoding units as `len` and `split(s, "")`: combining marks, regional
 indicators, and ZWJ sequences are not grouped into grapheme clusters.
 There is no normalization; malformed UTF-8 bytes count individually and are
 preserved by indexing. String indexing scans to the requested position in
 O(n) time and uses O(1) auxiliary space, rather than building a rune array.
-A negative or out-of-range index (including indexing an empty string), or a
-non-Integer index, raises a runtime error. Unlike the existing array indexing
-compatibility behavior, this new API does not introduce another implicit NULL
-result. Arrays and hash maps retain their existing contracts pending the
-Option/Result migration.
+A valid position returns `Some(character)`; a negative or out-of-range
+Integer index (including indexing an empty string) returns `None`.
+A non-Integer index remains a type diagnostic, not an absent value.
+This API does not introduce implicit NULLs or exceptions for absence.
+Existing array and hash map lookups retain their temporary compatibility
+contracts; their explicit Option migration is tracked in #241.
 
 ### String functions
 
@@ -294,6 +347,29 @@ UTF-8 decoding units, and `split("", "")` returns an empty array.
 mapping (Go's standard library); they do not implement locale-specific or
 multi-code-point case mappings. No normalization is performed.
 
+### Option values
+
+```monkey
+let ch = "日本"[1];        // Some(本)
+is_some(ch)                // true
+unwrap_or(ch, "?")         // "本"
+unwrap_or("日本"[2], "?")   // "?"
+"日本"[2] == none()         // true
+some(false) == none()       // false
+type(ch)                   // "OPTION"
+```
+
+`some(value)` and `none()` construct present and absent Options.
+`is_some(option)` tests the presence tag, and `unwrap_or(option, fallback)`
+explicitly returns the payload or fallback. Like other builtins, arguments
+are eager; the fallback is evaluated even when the value is present.
+There is no implicit extraction or panicking unwrap operation.
+`some` rejects the legacy NULL value; `some(none())` remains a distinct
+present nested Option. Both Some and None are truthy under the existing
+truthiness rules; test presence with `is_some`, not `if (option)`.
+Option values cannot be hash keys. `type` reports `OPTION`; static
+`Option<T>` checking and exhaustive pattern matching are not implemented.
+
 ### Equality
 
 `==` and `!=` return Booleans. Operands are evaluated once, left to right;
@@ -306,6 +382,7 @@ an operand error propagates immediately. `!=` is the negation of `==`.
 | Two strings | Compare their exact contents, without Unicode normalization or case folding |
 | Different types other than mixed numeric operands | `false`, without implicit conversion |
 | Two arrays, hashes, functions, builtins, or ranges | `true` only for the same object; contents are not compared recursively |
+| Two Options | Compare the presence tag and, if both are present, their payloads using ordinary equality |
 | Legacy internal null values | The same internal null singleton compares equal |
 
 ```monkey
@@ -681,11 +758,15 @@ h[true]   // "yes"
 | `replace(s, old, new)` | Replace all non-overlapping matches |
 | `trim(s)` | Trim surrounding Unicode whitespace |
 | `upper(s)` / `lower(s)` | Simple Unicode case conversion |
+| `some(value)` / `none()` | Construct an Option |
+| `is_some(option)` | Test whether a value is present |
+| `unwrap_or(option, fallback)` | Return the contained value or explicit fallback |
 | `first(arr)` | First element of array |
 | `last(arr)` | Last element of array |
 | `rest(arr)` | New array without the first element |
 | `push(arr, val)` | New array with val appended |
-| `print(...)` | Print values to stdout |
+| `print(...)` | Print values to the session's output stream |
+| `args()` | Return the source file's command-line arguments as strings |
 | `range(...)` | Lazy numeric range: `range(end)`, `range(start, end)`, or `range(start, end, step)` |
 
 ```monkey
@@ -724,13 +805,15 @@ immediately as diagnostics. These behaviors remain compatible during migration.
 The adopted direction in [#197](https://github.com/smirror/monkey-go/issues/197)
 is non-null ordinary values: `Option<T>` represents absence, `Unit` represents
 no meaningful result, and `Result<T, E>` represents a recoverable failure.
-These types and static checking are **not implemented yet**.
+The runtime Option representation and string indexing are implemented.
+Unit, Result, static type checking and the remaining legacy NULL migrations
+are **not implemented yet**.
 
 | Current behavior | Target or decision for a follow-up task |
 |------------------|-----------------------------------------|
 | Empty bodies, `print`, completed loops | `Unit`; define its display and use in conditions |
-| Empty `first` / `last`, missing hash keys | `Option<T>` with explicit presence handling |
-| Out-of-bounds indexing | Decide the contract for optional lookup versus an error or `Result` |
+| Empty `first` / `last`, missing hash keys | Migrate successful and absent lookups to Option (#241) |
+| Out-of-bounds indexing | String indexing returns None; migrate array indexing to the same Option contract (#241) |
 | `if` without `else` | Decide statement/`Unit` behavior versus value-returning expressions that require `else` or return `Option<T>` |
 | `rest([])` | Decide whether it returns an empty array or an explicit absence |
 | Runtime errors | Separate recoverable `Result` values from terminating diagnostics in [#210](https://github.com/smirror/monkey-go/issues/210) |
@@ -776,8 +859,8 @@ and `diagnostic.Format` / `diagnostic.Write` to render it.
 The command-line REPL writes diagnostics to stderr, and prompts/results to
 stdout. `repl.Start(in, out)` retains combined output for compatibility;
 `repl.StartWithErrorWriter(in, out, errOut)` separates diagnostics. The `print`
-builtin still writes to process stdout; routing all builtin IO through a host
-writer is tracked separately in #208.
+builtin uses the session's output writer in CLI, REPL and embedded execution.
+Program input and a shared input-stream contract are tracked in #208.
 
 Each complete REPL submission has a source name such as `<repl:1>`. A function
 keeps the source that defined it, even when it is called by a later submission:
@@ -844,7 +927,7 @@ concrete need.
 - [x] String functions (split, replace, trim, upper/lower)
 - [ ] Array/Hash functions (map, filter, sort, reverse, keys, values)
 - [x] Type conversion functions (`int()`, `string()`, `float()`)
-- [x] String indexing (`str[0]`)
+- [x] String indexing (`str[0]`) with Option
 
 ### Language design (future)
 - [ ] Methods on structs without class inheritance (Go/Rust)

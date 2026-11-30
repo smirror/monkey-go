@@ -85,16 +85,7 @@ func extendFunctionEnv(
 }
 
 func evalBangOperatorExpression(right object.Object) object.Object {
-	switch right {
-	case TRUE:
-		return FALSE
-	case FALSE:
-		return TRUE
-	case NULL:
-		return TRUE
-	default:
-		return FALSE
-	}
+	return nativeBoolToBooleanObject(!isTruthy(right))
 }
 
 func nativeBoolToBooleanObject(input bool) object.Object {
@@ -167,10 +158,8 @@ func evalInfixExpression(operator string, left, right object.Object) object.Obje
 		return evalFloatInfixExpression(operator, left, right)
 	}
 	switch operator {
-	case "==":
-		return nativeBoolToBooleanObject(objectsEqual(left, right))
-	case "!=":
-		return nativeBoolToBooleanObject(!objectsEqual(left, right))
+	case "==", "!=":
+		return evalEqualityExpression(operator, left, right)
 	default:
 		return evalNonEqualityInfixExpression(operator, left, right)
 	}
@@ -346,16 +335,10 @@ func evalLogicalExpression(operator string, left, right ast.Expression, env *obj
 }
 
 func isTruthy(obj object.Object) bool {
-	switch obj {
-	case NULL:
-		return false
-	case TRUE:
-		return true
-	case FALSE:
-		return false
-	default:
-		return true
+	if value, ok := obj.(*object.Boolean); ok {
+		return value.Value
 	}
+	return obj != NULL
 }
 
 func newError(format string, a ...any) *object.Error {
@@ -377,11 +360,17 @@ func evalIdentifier(
 		return forceBinding(val)
 	}
 
-	if builtin, ok := builtins[node.Value]; ok {
+	return lookupBuiltin(node.Value, env)
+}
+
+func lookupBuiltin(name string, env *object.Environment) object.Object {
+	if builtin, ok := env.LookupBuiltin(name); ok {
 		return builtin
 	}
-
-	return newError("identifier not found: %s", node.Value)
+	if builtin, ok := builtins[name]; ok {
+		return builtin
+	}
+	return newError("identifier not found: %s", name)
 }
 
 func evalExpressions(

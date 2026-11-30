@@ -14,15 +14,20 @@ func TestStringOperationsInPrograms(t *testing.T) {
 		"trim(\"\\t\\n　abc \") == \"abc\"",
 		"upper(\"école\") == \"ÉCOLE\"",
 		"lower(\"ÉCOLE\") == \"école\"",
-		"\"こんにちは\"[1] == \"ん\"",
-		"\"日🙂本\"[1] == \"🙂\"",
-		"\"é\"[1] == \"́\"",
-		"\"abc\"[len(\"abc\") - 1] == \"c\"",
-		"{\"日\": 42}[\"日本\"[0]] == 42",
+		"\"こんにちは\"[1] == some(\"ん\")",
+		"\"日🙂本\"[1] == some(\"🙂\")",
+		"\"é\"[1] == some(\"́\")",
+		"\"abc\"[len(\"abc\") - 1] == some(\"c\")",
+		"{\"日\": 42}[unwrap_or(\"日本\"[0], \"?\")] == 42",
+		"\"日\"[1] == none()",
+		"\"\"[0] == none()",
+		"\"a\"[-1] == none()",
+		"unwrap_or(\"日\"[1], \"?\") == \"?\"",
+		"let ch = \"日\"[2]; if (!is_some(ch)) { true } else { false }",
 		"let s = \"ab\"; let f = upper; f(s) == \"AB\" && s == \"ab\"",
 		"let n = 0; let next = fn() { n += 1; 1 }; \"abc\"[next()]; n == 1",
 		"let split = fn(a, b) { a }; split(\"x\", \"y\") == \"x\"",
-		"let s = \"abc\"; let f = fn(lazy value) { value }; f(s[1]) == \"b\"",
+		"let s = \"abc\"; let f = fn(lazy value) { value }; f(s[1]) == some(\"b\")",
 	} {
 		t.Run(source, func(t *testing.T) {
 			testBooleanObject(t, evalOperatorInput(t, source), true)
@@ -35,9 +40,6 @@ func TestStringOperationsErrors(t *testing.T) {
 		{"split(\"a\")", "wrong number of arguments to `split`. got=1, want=2"},
 		{"replace(\"a\", 1, \"b\")", "argument 2 to `replace` must be STRING, got INTEGER"},
 		{"upper(first([]))", "argument 1 to `upper` must be STRING, got NULL"},
-		{"\"日\"[1]", "string index out of bounds: 1"},
-		{"\"\"[0]", "string index out of bounds: 0"},
-		{"\"a\"[-1]", "string index out of bounds: -1"},
 		{"\"a\"[0.0]", "string index must be INTEGER, got FLOAT"},
 		{"\"a\"[true]", "string index must be INTEGER, got BOOLEAN"},
 		{"\"a\"[1 / 0]", "division by zero"},
@@ -51,7 +53,7 @@ func TestStringOperationsErrors(t *testing.T) {
 
 func TestStringIndexDiagnostic(t *testing.T) {
 	env := object.NewEnvironment()
-	err := runtimeError(t, evalNamed(t, "index.mk", "\"日本\"[2]", env))
+	err := runtimeError(t, evalNamed(t, "index.mk", "\"日本\"[true]", env))
 	if err.Kind != diagnostic.Runtime {
 		t.Fatalf("unexpected kind: %s", err.Kind)
 	}

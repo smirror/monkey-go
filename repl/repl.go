@@ -5,10 +5,8 @@ import (
 	"fmt"
 	"io"
 	"monkey-go/diagnostic"
-	"monkey-go/evaluator"
-	"monkey-go/lexer"
+	"monkey-go/engine"
 	"monkey-go/object"
-	"monkey-go/parser"
 	"strings"
 )
 
@@ -20,29 +18,40 @@ func Start(in io.Reader, out io.Writer) {
 	StartWithErrorWriter(in, out, out)
 }
 
-// StartWithErrorWriter sends parser, runtime and input diagnostics to errOut.
-// Prompts and evaluated values use out. The print builtin retains its existing
-// process-stdout behavior; builtin IO routing is a separate runtime facility.
+// StartWithErrorWriter sends diagnostics to errOut and all program output to out.
 func StartWithErrorWriter(in io.Reader, out, errOut io.Writer) {
+	Run(in, out, errOut)
+}
+
+// Run reports diagnostics and returns false if an IO failure stops the REPL.
+// Syntax, macro and runtime errors do not terminate an interactive session.
+func Run(in io.Reader, out, errOut io.Writer) bool {
 	scanner := bufio.NewScanner(in)
-	session := replSession{env: object.NewEnvironment(), out: out, errOut: errOut}
+	session := replSession{
+		execution: engine.NewSession(engine.Options{Stdout: out}),
+		out:       out,
+		errOut:    errOut,
+	}
 	var input strings.Builder
 	for {
 		source, done, err := nextREPLSource(scanner, out, &input)
 		if err != nil {
 			session.reportIOError(err)
-			return
+			return false
 		}
-		if !session.evaluateREPLSource(source) || done {
-			return
+		if !session.evaluateREPLSource(source) {
+			return false
+		}
+		if done {
+			return true
 		}
 	}
 }
 
 type replSession struct {
-	env, macroEnv *object.Environment
-	out, errOut   io.Writer
-	submission    int
+	execution   *engine.Session
+	out, errOut io.Writer
+	submission  int
 }
 
 func (s *replSession) evaluateREPLSource(source string) bool {
@@ -51,34 +60,34 @@ func (s *replSession) evaluateREPLSource(source string) bool {
 	}
 	s.submission++
 	name := fmt.Sprintf("<repl:%d>", s.submission)
-	p := parser.New(lexer.NewWithFilename(name, source))
-	program := p.ParseProgram()
-	if len(p.Diagnostics()) != 0 {
-		return printParserErrors(s.errOut, p.Diagnostics())
+	result := s.execution.Execute(name, source)
+	if len(result.Diagnostics) != 0 {
+		return s.printDiagnostics(result.Diagnostics)
 	}
-	if s.macroEnv == nil {
-		s.macroEnv = object.NewEnvironment()
-	}
-	evaluator.DefineMacros(program, s.macroEnv)
-	expanded, err := evaluator.ExpandMacros(program, s.macroEnv)
-	if err != nil {
-		return s.printMacroError(err)
-	}
-	return s.printValue(evaluator.Eval(expanded, s.env))
+	return s.printValue(result.Value)
 }
 
-func (s *replSession) printMacroError(err error) bool {
-	report := diagnostic.Diagnostic{Kind: diagnostic.Macro, Message: err.Error()}
-	if located, ok := err.(*evaluator.MacroExpansionError); ok {
-		report = located.Diagnostic()
+func (s *replSession) printDiagnostics(reports []diagnostic.Diagnostic) bool {
+	if !s.writeDiagnosticHeading(reports[0].Kind) {
+		return false
 	}
-	return diagnostic.Write(s.errOut, report) == nil
+	for _, report := range reports {
+		if diagnostic.Write(s.errOut, report) != nil {
+			return false
+		}
+	}
+	return reports[0].Kind != diagnostic.IO
+}
+
+func (s *replSession) writeDiagnosticHeading(kind diagnostic.Kind) bool {
+	if kind != diagnostic.Syntax {
+		return true
+	}
+	_, err := io.WriteString(s.errOut, "parser errors:\n")
+	return err == nil
 }
 
 func (s *replSession) printValue(value object.Object) bool {
-	if err, ok := value.(*object.Error); ok {
-		return diagnostic.Write(s.errOut, err.Diagnostic()) == nil
-	}
 	if value == nil {
 		return true
 	}
@@ -91,18 +100,6 @@ func (s *replSession) printValue(value object.Object) bool {
 
 func (s *replSession) reportIOError(err error) {
 	_ = diagnostic.Write(s.errOut, diagnostic.Diagnostic{Kind: diagnostic.IO, Message: err.Error()})
-}
-
-func printParserErrors(out io.Writer, errors []parser.Diagnostic) bool {
-	if _, err := io.WriteString(out, "parser errors:\n"); err != nil {
-		return false
-	}
-	for _, item := range errors {
-		if err := diagnostic.Write(out, item); err != nil {
-			return false
-		}
-	}
-	return true
 }
 
 const MONKEY_FACE = `            __,__

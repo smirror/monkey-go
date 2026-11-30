@@ -1,21 +1,25 @@
 package evaluator
 
 import (
-	"fmt"
 	"monkey-go/builtin"
 	"monkey-go/object"
+	"os"
 )
 
 var builtins = map[string]*object.Builtin{
-	"type":    {Fn: builtin.TypeOf},
-	"int":     {Fn: builtin.Int},
-	"float":   {Fn: builtin.Float},
-	"string":  {Fn: builtin.String},
-	"split":   {Fn: builtin.Split},
-	"replace": {Fn: builtin.Replace},
-	"trim":    {Fn: builtin.Trim},
-	"upper":   {Fn: builtin.Upper},
-	"lower":   {Fn: builtin.Lower},
+	"type":      {Fn: builtin.TypeOf},
+	"int":       {Fn: builtin.Int},
+	"float":     {Fn: builtin.Float},
+	"string":    {Fn: builtin.String},
+	"split":     {Fn: builtin.Split},
+	"replace":   {Fn: builtin.Replace},
+	"trim":      {Fn: builtin.Trim},
+	"upper":     {Fn: builtin.Upper},
+	"lower":     {Fn: builtin.Lower},
+	"some":      {Fn: builtin.Some},
+	"none":      {Fn: builtin.None},
+	"is_some":   {Fn: builtin.IsSome},
+	"unwrap_or": {Fn: builtin.UnwrapOr},
 	"range": {
 		Fn: func(args ...object.Object) object.Object {
 			if len(args) < 1 || len(args) > 3 {
@@ -142,13 +146,10 @@ var builtins = map[string]*object.Builtin{
 			return &object.Array{Elements: newElements}
 		},
 	},
-	"print": &object.Builtin{
+	"args": newArgsBuiltin(nil),
+	"print": {
 		Fn: func(args ...object.Object) object.Object {
-			for _, arg := range args {
-				fmt.Println(arg.Inspect())
-			}
-
-			return NULL
+			return writePrint(os.Stdout, args)
 		},
 	},
 }
