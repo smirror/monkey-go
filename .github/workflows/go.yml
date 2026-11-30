@@ -34,7 +34,7 @@ jobs:
 
       - name: Preserve failing property cases
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: property-failures
           path: '**/testdata/rapid/'
@@ -69,7 +69,7 @@ jobs:
         run: go test ./${{ matrix.directory }} -run='^$' -fuzz='^${{ matrix.target }}$' -fuzztime=15s -parallel=2 -timeout=2m
       - name: Preserve failing fuzz inputs
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: fuzz-${{ matrix.target }}
           path: ${{ matrix.directory }}/testdata/fuzz/
