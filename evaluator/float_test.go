@@ -119,7 +119,7 @@ func TestMixedComparisonAgainstExactRational(t *testing.T) {
 			continue
 		}
 		want := new(big.Rat).SetInt64(integer).Cmp(new(big.Rat).SetFloat64(floating))
-		if got := compareIntFloat(integer, floating); got != want {
+		if got := object.CompareNumbers(&object.Integer{Value: integer}, &object.Float{Value: floating}); got != want {
 			t.Fatalf("compare %d to %g: got %d, want %d", integer, floating, got, want)
 		}
 	}

@@ -1,0 +1,37 @@
+package evaluator
+
+import (
+	"monkey-go/builtin"
+	"monkey-go/object"
+)
+
+// Register after initialization: callback invocation re-enters Eval, which
+// itself resolves builtins. The runtime registry retains stable identities.
+func init() {
+	builtins["map"] = &object.Builtin{Fn: func(args ...object.Object) object.Object {
+		return builtin.Map(resolveCallback, args...)
+	}}
+	builtins["filter"] = &object.Builtin{Fn: func(args ...object.Object) object.Object {
+		return builtin.Filter(resolveCallback, args...)
+	}}
+	builtins["sort"] = &object.Builtin{Fn: func(args ...object.Object) object.Object {
+		return builtin.Sort(resolveCallback, args...)
+	}}
+}
+
+// The array elements are already evaluated, including when the callback's
+// parameters are by-name. Only the host adapter knows interpreter functions.
+func resolveCallback(value object.Object, arity int) (builtin.Callback, *object.Error) {
+	switch fn := value.(type) {
+	case *object.Function:
+		if len(fn.Parameters) != arity {
+			return nil, newError("wrong number of callback arguments. got=%d, want=%d", arity, len(fn.Parameters))
+		}
+	case *object.Builtin:
+	default:
+		return nil, newError("callback must be a function, got %s", value.Type())
+	}
+	return func(args ...object.Object) object.Object {
+		return applyFunction(value, args)
+	}, nil
+}
