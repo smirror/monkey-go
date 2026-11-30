@@ -8,15 +8,17 @@ import "monkey-go/object"
 type Callback func(...object.Object) object.Object
 type ResolveCallback func(object.Object, int) (Callback, *object.Error)
 
+type elementTransform func(original, result object.Object) (object.Object, bool, *object.Error)
+
 func Map(resolve ResolveCallback, args ...object.Object) object.Object {
-	return withArrayCallback("map", resolve, args, mapElements)
+	return withArrayCallback("map", resolve, args, mapResult)
 }
 
 func Filter(resolve ResolveCallback, args ...object.Object) object.Object {
-	return withArrayCallback("filter", resolve, args, filterElements)
+	return withArrayCallback("filter", resolve, args, filterResult)
 }
 
-func withArrayCallback(name string, resolve ResolveCallback, args []object.Object, operation func(*object.Array, Callback) object.Object) object.Object {
+func withArrayCallback(name string, resolve ResolveCallback, args []object.Object, transform elementTransform) object.Object {
 	if len(args) != 2 {
 		return runtimeError("wrong number of arguments to `%s`. got=%d, want=2", name, len(args))
 	}
@@ -28,19 +30,25 @@ func withArrayCallback(name string, resolve ResolveCallback, args []object.Objec
 	if err != nil {
 		return err
 	}
-	return operation(array, call)
+	return collectElements(array, call, transform)
 }
 
-func mapElements(array *object.Array, call Callback) object.Object {
+func collectElements(array *object.Array, call Callback, transform elementTransform) object.Object {
 	elements := make([]object.Object, 0, len(array.Elements))
 	for _, value := range array.Elements {
-		result := call(value)
-		if err := mappedValueError(result); err != nil {
+		result, keep, err := transform(value, call(value))
+		if err != nil {
 			return err
 		}
-		elements = append(elements, result)
+		if keep {
+			elements = append(elements, result)
+		}
 	}
 	return &object.Array{Elements: elements}
+}
+
+func mapResult(_ object.Object, result object.Object) (object.Object, bool, *object.Error) {
+	return result, true, mappedValueError(result)
 }
 
 func mappedValueError(result object.Object) *object.Error {
@@ -53,18 +61,9 @@ func mappedValueError(result object.Object) *object.Error {
 	return nil
 }
 
-func filterElements(array *object.Array, call Callback) object.Object {
-	elements := make([]object.Object, 0, len(array.Elements))
-	for _, value := range array.Elements {
-		keep, err := predicateResult("filter", call(value))
-		if err != nil {
-			return err
-		}
-		if keep {
-			elements = append(elements, value)
-		}
-	}
-	return &object.Array{Elements: elements}
+func filterResult(value, result object.Object) (object.Object, bool, *object.Error) {
+	keep, err := predicateResult("filter", result)
+	return value, keep, err
 }
 
 func predicateResult(name string, result object.Object) (bool, *object.Error) {
