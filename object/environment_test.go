@@ -189,3 +189,23 @@ func TestResolvedBindingKeepsOriginalSlot(t *testing.T) {
 		t.Fatal("resolved missing symbol")
 	}
 }
+
+func TestSessionBuiltinRegistryIsIndependent(t *testing.T) {
+	first := &Builtin{}
+	replacement := &Builtin{}
+	registry := map[string]*Builtin{"custom": first}
+	root := NewEnvironmentWithBuiltins(registry)
+	child := NewEnclosedEnvironment(root)
+	registry["custom"] = replacement
+	for _, env := range []*Environment{root, child} {
+		if got, ok := env.LookupBuiltin("custom"); !ok || got != first {
+			t.Fatalf("builtin registry changed: %v, %v", got, ok)
+		}
+		if _, ok := env.Get("custom"); ok {
+			t.Fatal("builtin registered as ordinary binding")
+		}
+	}
+	if _, ok := NewEnvironment().LookupBuiltin("custom"); ok {
+		t.Fatal("builtin leaked into another environment")
+	}
+}

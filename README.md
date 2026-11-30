@@ -30,6 +30,57 @@ Feel free to type in commands
 Type `exit` to quit. Multi-line `for`, `while`, `if`, and function bodies are supported;
 the REPL uses a `.. ` continuation prompt until the delimiters close.
 
+### Execute a source file
+
+```sh
+go build -o monkey .
+./monkey repl
+./monkey run program.mk hello "two words"
+./monkey check program.mk
+```
+
+```monkey
+// program.mk
+print(args()); // [hello, two words]
+print(args()[0]); // hello
+```
+
+Running without a subcommand still starts the REPL. `run` executes the whole
+file with a fresh session; it prints only explicit program output, not the
+last expression. `args()` returns a new array of strings (excluding the file
+name); the REPL has no program arguments. `check` parses and expands macros
+without evaluating the program. It is not a static type checker and does
+not detect runtime-only errors.
+
+Exit status: 0 on success, 1 on runtime or IO failure, 2 on invalid command
+usage, syntax errors or macro-expansion errors. Program output goes to stdout;
+diagnostics go to stderr with the original filename and source coordinates.
+
+### Embed the interpreter in Go
+
+```go
+session := engine.NewSession(engine.Options{
+    Stdout: os.Stdout,
+    Args:   []string{"hello"},
+})
+result := session.Execute("example.mk", "let x = 40; x + 2")
+if len(result.Diagnostics) == 0 {
+    fmt.Println(result.Value.Inspect()) // 42
+}
+```
+
+Import `monkey-go/engine`. The Go host receives the value and structured
+diagnostics independently of output. A session retains its variables,
+functions and macro definitions across calls, like the REPL. Independent
+sessions have independent arguments and output streams; a nil `Stdout`
+discards program output. Calls to a single session must be serialized by its
+host. Parse errors prevent execution, but executed side effects and registered
+macros are not rolled back after later errors. Use `engine.Check(filename,
+source)` for non-evaluating checks with a fresh macro environment.
+
+`engine` is the shared execution boundary for REPL and CLI; future VM and JIT
+backends can be selected there without duplicating file loading or diagnostics.
+
 ### Run tests
 
 ```sh
@@ -644,7 +695,8 @@ h[true]   // "yes"
 | `last(arr)` | Last element of array |
 | `rest(arr)` | New array without the first element |
 | `push(arr, val)` | New array with val appended |
-| `print(...)` | Print values to stdout |
+| `print(...)` | Print values to the session's output stream |
+| `args()` | Return the source file's command-line arguments as strings |
 | `range(...)` | Lazy numeric range: `range(end)`, `range(start, end)`, or `range(start, end, step)` |
 
 ```monkey
@@ -735,8 +787,8 @@ and `diagnostic.Format` / `diagnostic.Write` to render it.
 The command-line REPL writes diagnostics to stderr, and prompts/results to
 stdout. `repl.Start(in, out)` retains combined output for compatibility;
 `repl.StartWithErrorWriter(in, out, errOut)` separates diagnostics. The `print`
-builtin still writes to process stdout; routing all builtin IO through a host
-writer is tracked separately in #208.
+builtin uses the session's output writer in CLI, REPL and embedded execution.
+Program input and a shared input-stream contract are tracked in #208.
 
 Each complete REPL submission has a source name such as `<repl:1>`. A function
 keeps the source that defined it, even when it is called by a later submission:

@@ -1,9 +1,9 @@
 package evaluator
 
 import (
-	"fmt"
 	"monkey-go/builtin"
 	"monkey-go/object"
+	"os"
 )
 
 var builtins = map[string]*object.Builtin{
@@ -137,13 +137,10 @@ var builtins = map[string]*object.Builtin{
 			return &object.Array{Elements: newElements}
 		},
 	},
-	"print": &object.Builtin{
+	"args": newArgsBuiltin(nil),
+	"print": {
 		Fn: func(args ...object.Object) object.Object {
-			for _, arg := range args {
-				fmt.Println(arg.Inspect())
-			}
-
-			return NULL
+			return writePrint(os.Stdout, args)
 		},
 	},
 }
