@@ -3,6 +3,8 @@ package repl
 import (
 	"bufio"
 	"io"
+	"monkey-go/lexer"
+	"monkey-go/token"
 	"strings"
 )
 
@@ -38,65 +40,43 @@ func nextREPLSource(scanner *bufio.Scanner, out io.Writer, input *strings.Builde
 	return source, false, nil
 }
 
-// Keep reading when an unclosed delimiter requires another input line.
-// Braces inside strings and // comments do not affect the balance.
+// Use the same lexer as the parser so string escapes and nested comments
+// cannot disagree with the REPL's multiline input detection.
 func needsMoreInput(source string) bool {
+	l := lexer.New(source)
 	var balance inputBalance
-	for i := 0; i < len(source); i++ {
-		var next byte
-		if i+1 < len(source) {
-			next = source[i+1]
+	for tok := l.NextToken(); tok.Type != token.EOF; tok = l.NextToken() {
+		if tok.Incomplete {
+			return true
 		}
-		if balance.consume(source[i], next) {
-			i++ // Skip the second '/' in a line-comment marker.
-		}
+		balance.trackDelimiter(tok.Type)
 	}
-	return balance.braces > 0 || balance.parens > 0 || balance.brackets > 0 || balance.inString
+	return balance.needsMore()
 }
 
 type inputBalance struct {
-	braces      int
-	parens      int
-	brackets    int
-	inString    bool
-	lineComment bool
+	braces   int
+	parens   int
+	brackets int
 }
 
-// consume returns true when it consumed both bytes of a // comment marker.
-func (b *inputBalance) consume(ch, next byte) bool {
-	if b.lineComment {
-		b.lineComment = ch != '\n' && ch != '\r'
-		return false
-	}
-	if b.inString {
-		b.inString = ch != '"'
-		return false
-	}
-	if ch == '"' {
-		b.inString = true
-		return false
-	}
-	if ch == '/' && next == '/' {
-		b.lineComment = true
-		return true
-	}
-	b.trackDelimiter(ch)
-	return false
+func (b inputBalance) needsMore() bool {
+	return b.braces > 0 || b.parens > 0 || b.brackets > 0
 }
 
-func (b *inputBalance) trackDelimiter(ch byte) {
-	switch ch {
-	case '{':
+func (b *inputBalance) trackDelimiter(kind token.TokenType) {
+	switch kind {
+	case token.LBRACE:
 		b.braces++
-	case '}':
+	case token.RBRACE:
 		b.braces--
-	case '(':
+	case token.LPAREN:
 		b.parens++
-	case ')':
+	case token.RPAREN:
 		b.parens--
-	case '[':
+	case token.LBRACKET:
 		b.brackets++
-	case ']':
+	case token.RBRACKET:
 		b.brackets--
 	}
 }

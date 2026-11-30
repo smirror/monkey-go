@@ -111,7 +111,10 @@ func checkLocatedTokens(t *testing.T, input string, want []locatedToken) {
 			Literal: expected.literal,
 			Span:    token.Span{Source: source, Start: expected.start, End: expected.end},
 		}
-		if got != wantToken {
+		// This helper checks token identity and coordinates; lexical error
+		// details are verified by the dedicated malformed-input tests.
+		actual := token.Token{Type: got.Type, Literal: got.Literal, Span: got.Span}
+		if actual != wantToken {
 			t.Fatalf("token[%d]: got %+v, want %+v", i, got, wantToken)
 		}
 	}

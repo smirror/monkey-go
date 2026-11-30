@@ -84,18 +84,31 @@ var twoCharacterTokens = map[rune]struct {
 }
 
 func (l *Lexer) NextToken() token.Token {
-	l.skipIgnored()
+	if invalid := l.skipIgnored(); invalid != nil {
+		return *invalid
+	}
 	start := l.current
 	tok := l.readToken()
 	tok.Span = token.Span{Source: l.source, Start: start, End: l.current}
 	return tok
 }
 
-func (l *Lexer) skipIgnored() {
-	l.skipWhitespace()
-	for l.r == '/' && l.peekRune() == '/' {
-		l.skipLineComment()
+func (l *Lexer) skipIgnored() *token.Token {
+	for {
 		l.skipWhitespace()
+		if l.r != '/' {
+			return nil
+		}
+		switch l.peekRune() {
+		case '/':
+			l.skipLineComment()
+		case '*':
+			if invalid := l.skipBlockComment(); invalid != nil {
+				return invalid
+			}
+		default:
+			return nil
+		}
 	}
 }
 
@@ -183,18 +196,4 @@ func (l *Lexer) peekRune() rune {
 	}
 	r, _ := utf8.DecodeRuneInString(l.input[l.readPosition:])
 	return r
-}
-
-func (l *Lexer) readString() token.Token {
-	position := l.position
-	l.readRune()
-	for !l.atEnd() && l.r != '"' {
-		l.readRune()
-	}
-	if l.atEnd() {
-		return token.Token{Type: token.ILLEGAL, Literal: l.input[position:l.position]}
-	}
-	literal := l.input[position+1 : l.position]
-	l.readRune()
-	return token.Token{Type: token.STRING, Literal: literal}
 }

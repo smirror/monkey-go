@@ -9,6 +9,7 @@ import (
 
 func FuzzParser(f *testing.F) {
 	for _, input := range []string{
+		"\"あ\\n\\\"🙂\\\\\"", "\"bad\\q\"\n42", "/* /* nested */", "/* ok */ 42",
 		"", "let x = 1; x + 2;", "let = 1;", "let x = ;", "return ;", "1 + ;",
 		"for i in range(3) {", "if (true) { 10", "fn(x) { return x", "(",
 		"[1,]", "f(,)", "if (;) {}", "\x00let x = 1", "\xff+1",
