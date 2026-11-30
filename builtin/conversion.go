@@ -31,12 +31,12 @@ func TypeOf(args ...object.Object) object.Object {
 
 // Int explicitly converts scalar values to a signed 64-bit integer.
 func Int(args ...object.Object) object.Object {
-	return unary("int", args, toInteger)
+	return unary("int", args, integerConversion.convert)
 }
 
 // Float explicitly converts scalar values to a finite binary64 value.
 func Float(args ...object.Object) object.Object {
-	return unary("float", args, toFloat)
+	return unary("float", args, floatConversion.convert)
 }
 
 // String formats a scalar value. It is not a general serialization operation.

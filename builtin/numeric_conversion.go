@@ -11,36 +11,52 @@ import (
 // Decimal strings accept an optional sign, digits, an optional fractional
 // part, and an optional exponent. Go-specific hexadecimal, underscores,
 // non-finite values and whitespace are deliberately not accepted.
-var decimalFloat = regexp.MustCompile("^[+-]?[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?$")
+var decimalFloat = regexp.MustCompile(`^[+-]?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?$`)
 
-func toInteger(value object.Object) object.Object {
+// numericConversion dispatches the supported input types once. Each target
+// specifies its numeric construction, rounding, and string parsing rules.
+type numericConversion struct {
+	target   object.ObjectType
+	integer  func(int64) object.Object
+	floating func(float64) object.Object
+	text     func(string) object.Object
+}
+
+var integerConversion = numericConversion{
+	target:   object.INTEGER_OBJ,
+	integer:  integerValue,
+	floating: floatToInteger,
+	text:     parseInteger,
+}
+
+var floatConversion = numericConversion{
+	target:   object.FLOAT_OBJ,
+	integer:  promoteInteger,
+	floating: checkedFloat,
+	text:     parseFloat,
+}
+
+func (c numericConversion) convert(value object.Object) object.Object {
 	switch value := value.(type) {
 	case *object.Integer:
-		return value
+		return c.integer(value.Value)
 	case *object.Float:
-		return floatToInteger(value.Value)
+		return c.floating(value.Value)
 	case *object.Boolean:
-		return &object.Integer{Value: booleanInteger(value.Value)}
+		return c.integer(booleanInteger(value.Value))
 	case *object.String:
-		return parseInteger(value.Value)
+		return c.text(value.Value)
 	default:
-		return unsupportedConversion(object.INTEGER_OBJ, value)
+		return unsupportedConversion(c.target, value)
 	}
 }
 
-func toFloat(value object.Object) object.Object {
-	switch value := value.(type) {
-	case *object.Float:
-		return checkedFloat(value.Value)
-	case *object.Integer:
-		return checkedFloat(float64(value.Value))
-	case *object.Boolean:
-		return checkedFloat(float64(booleanInteger(value.Value)))
-	case *object.String:
-		return parseFloat(value.Value)
-	default:
-		return unsupportedConversion(object.FLOAT_OBJ, value)
-	}
+func integerValue(value int64) object.Object {
+	return &object.Integer{Value: value}
+}
+
+func promoteInteger(value int64) object.Object {
+	return checkedFloat(float64(value))
 }
 
 func booleanInteger(value bool) int64 {
@@ -69,13 +85,13 @@ func floatToInteger(value float64) object.Object {
 	if value < -0x1p63 || value >= 0x1p63 {
 		return conversionError("integer conversion overflow")
 	}
-	return &object.Integer{Value: int64(value)}
+	return integerValue(int64(value))
 }
 
 func parseInteger(text string) object.Object {
 	value, err := strconv.ParseInt(text, 10, 64)
 	if err == nil {
-		return &object.Integer{Value: value}
+		return integerValue(value)
 	}
 	if errors.Is(err, strconv.ErrRange) {
 		return conversionError("integer conversion overflow")
