@@ -108,3 +108,19 @@ func TestMacroExpansionString(t *testing.T) {
 	}
 	assertNodeString(t, &ast.MacroExpansion{}, "{}")
 }
+
+func TestRewriteCopiesWhileConditionAndBody(t *testing.T) {
+	original := parseModifyProgram(t, "while 1 < 1 { 1; }")
+	before := original.String()
+	rewritten := ast.Rewrite(original, func(node ast.Node) (ast.Node, bool) {
+		return replaceOneWith(2)(node), true
+	}).(*ast.Program)
+	want := parseModifyProgram(t, "while 2 < 2 { 2; }")
+	assertNodeString(t, rewritten, want.String())
+	assertNodeString(t, original, before)
+
+	loop := rewritten.Statements[0].(*ast.WhileStatement)
+	loop.Condition = integerNode(3)
+	loop.Body.Statements[0] = &ast.ReturnStatement{ReturnValue: integerNode(4)}
+	assertNodeString(t, original, before)
+}

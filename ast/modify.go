@@ -70,6 +70,11 @@ func modifyStatementChildren(node Statement, visit Modifier) Statement {
 		copyNode.Iterable = modifyExpression(n.Iterable, visit)
 		copyNode.Body = modifyBlock(n.Body, visit)
 		return &copyNode
+	case *WhileStatement:
+		copyNode := *n
+		copyNode.Condition = modifyExpression(n.Condition, visit)
+		copyNode.Body = modifyBlock(n.Body, visit)
+		return &copyNode
 	case *BlockStatement:
 		copyNode := *n
 		copyNode.Statements = modifyNodes(n.Statements, visit)

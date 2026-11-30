@@ -44,6 +44,8 @@ func (w macroSyntaxWalker) walkBindings(node ast.Node) (ast.Node, bool) {
 		return &copyNode, false
 	case *ast.ForInStatement:
 		return w.forStatement(node), false
+	case *ast.WhileStatement:
+		return w.whileStatement(node), false
 	case *ast.IfExpression:
 		return w.ifExpression(node), false
 	}
@@ -122,6 +124,14 @@ func (w macroSyntaxWalker) binding(identifier *ast.Identifier) *ast.Identifier {
 		return w.bind(identifier)
 	}
 	return cloneMacroSyntax(identifier).(*ast.Identifier)
+}
+
+func (w macroSyntaxWalker) whileStatement(node *ast.WhileStatement) *ast.WhileStatement {
+	copyNode := *node
+	copyNode.Condition = w.expression(node.Condition)
+	// Match the runtime: the body has its own scope, unlike the condition.
+	copyNode.Body = w.child().block(node.Body)
+	return &copyNode
 }
 
 func (w macroSyntaxWalker) ifExpression(node *ast.IfExpression) *ast.IfExpression {

@@ -31,6 +31,7 @@ func TestModifyTraversesChildrenWithoutChangingOriginal(t *testing.T) {
 		{"[1][1]", "[2][2]"},
 		{"{1: 1}", "{2: 2}"},
 		{"for item in [1] { item + 1; }", "for item in [2] { item + 2; }"},
+		{"while 1 < 1 { 1; }", "while 2 < 2 { 2; }"},
 		{"true; false; \"text\"; name;", "true; false; \"text\"; name;"},
 	}
 	for _, tc := range cases {
