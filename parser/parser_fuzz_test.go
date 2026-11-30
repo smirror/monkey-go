@@ -19,6 +19,7 @@ func FuzzParser(f *testing.F) {
 		"macro(name: expr) {}", "macro(name: ident, name) {}", "fn(name: ident) {}",
 		"fn(lazy x, y) { x + y }(1, 2)", "fn(lazy x,) {}", "fn(lazy) { lazy }",
 		"for i in range(3) { if (i == 1) { continue; } break; }", "break; continue;",
+		"\"あ\\n\\\"🙂\\\\\"", "\"bad\\q\"\n42", "/* /* nested */", "/* ok */ 42",
 	} {
 		f.Add(input)
 	}

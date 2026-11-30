@@ -19,6 +19,8 @@ type diagnosticCase struct {
 
 func TestSyntaxDiagnosticsIdentifyTheOffendingToken(t *testing.T) {
 	tests := []diagnosticCase{
+		{"\"\\q\"", "invalid string escape \"\\\\q\"", position(0, 1, 1), position(4, 1, 5)},
+		{"/* x", "unterminated block comment", position(0, 1, 1), position(4, 1, 5)},
 		{"let = 1", "expected next token to be IDENT, got = instead.", position(4, 1, 5), position(5, 1, 6)},
 		{"let x = @;", "illegal token \"@\"", position(8, 1, 9), position(9, 1, 10)},
 		{"fn(@) {}", "illegal token \"@\"", position(3, 1, 4), position(4, 1, 5)},

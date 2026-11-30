@@ -179,7 +179,12 @@ operators return a Boolean (`true` or `false`), not the original operand.
 
 ### Strings
 
-Strings support Unicode (including multibyte characters).
+Strings support Unicode (including multibyte characters). Double-quoted strings
+decode five escapes: `\n`, `\t`, `\r`, `\\`, and `\"`.
+Unknown escapes are syntax errors, not silent substitutions. Raw newlines in
+quoted strings remain supported. The lexer retains the full raw source span
+while the token value contains the decoded string. Equality and hash keys
+operate on the decoded contents, without Unicode normalization.
 
 ```monkey
 let s = "Hello, World!";
@@ -317,7 +322,11 @@ A loop's control context covers its body. Its iterable (`for`) or condition
 inside an `if` block, that control belongs to an enclosing loop body, if any;
 otherwise it is a syntax error.
 
-Single-line `//` comments are supported; `/* ... */` comments are not.
+Single-line `//` comments end at the next newline. Block comments `/* ... */`
+can span lines and nest (for example, `/* outer /* inner */ outer */`).
+Comment markers inside strings are literal text; quotes and `//` inside a
+block comment have no special meaning. An unfinished block comment is a located
+syntax diagnostic at EOF. The REPL continues reading until the comment closes.
 
 ### Functions
 
@@ -710,7 +719,7 @@ concrete need.
 
 ### High Priority
 - [x] Single-line comments (`//`)
-- [ ] Block comments (`/* */`)
+- [x] Block comments (`/* */`)
 - [x] Float type
 - [x] Logical operators (`&&`, `||`)
 - [x] Comparison operators (`<=`, `>=`)
@@ -722,7 +731,7 @@ concrete need.
 - [ ] `type()` function
 
 ### Medium Priority
-- [ ] Escape sequences (`\n`, `\t`, `\\`)
+- [x] Escape sequences (`\n`, `\t`, `\\`)
 - [ ] Compound assignment operators (`+=`, `-=`, `*=`, `/=`)
 - [ ] String functions (split, replace, trim, upper/lower)
 - [ ] Array/Hash functions (map, filter, sort, reverse, keys, values)

@@ -3,9 +3,11 @@ package token
 type TokenType string
 
 type Token struct {
-	Type    TokenType
-	Literal string
-	Span    Span
+	Type         TokenType
+	Literal      string
+	Span         Span
+	LexicalError string // Optional diagnostic for ILLEGAL tokens.
+	Incomplete   bool   // The token could be completed by extending the source.
 }
 
 const (

@@ -16,7 +16,7 @@ let add = fn(x,y){
 };
 
 let result = add(five, ten);
-!-/*5;
+!-/ *5;
 5 < 10 > 5;
 
 if (5<10){
@@ -211,6 +211,23 @@ func TestInvalidLogicalOperators(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestStringEscapesAndCommentBoundaries(t *testing.T) {
+	l := New("\"あ\\n\\t\\r\\\"\\\\🙂/* // */\" /* outer /* inner */ } */ 42 // /*\n / *")
+	want := []token.Token{
+		{Type: token.STRING, Literal: "あ\n\t\r\"\\🙂/* // */"},
+		{Type: token.INT, Literal: "42"},
+		{Type: token.SLASH, Literal: "/"},
+		{Type: token.ASTERISK, Literal: "*"},
+		{Type: token.EOF},
+	}
+	for _, expected := range want {
+		got := l.NextToken()
+		if got.Type != expected.Type || got.Literal != expected.Literal {
+			t.Fatalf("got %+v, want %+v", got, expected)
+		}
 	}
 }
 

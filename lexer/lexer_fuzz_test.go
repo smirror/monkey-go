@@ -12,6 +12,7 @@ func FuzzLexer(f *testing.F) {
 		"a\x00b", "\xff+1", "\"unterminated\n🙂", "== != && || & |",
 		"for i in range(3) { print(i); }", "\r\n\r\n", "\"\x00\xff\"",
 		"for i in range(3) { if (i == 1) { continue; } break; }",
+		"\"あ\\n\\\"🙂\\\\\"", "\"bad\\q\"", "\"unfinished\\", "/* /* nested */", "/* ok */ // /*",
 	} {
 		f.Add(input)
 	}
