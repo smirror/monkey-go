@@ -15,7 +15,7 @@ func TestMacroTemplates(t *testing.T) {
 		{"reverse", `let reverse = macro(a, b) { b - a; }; reverse(2 + 2, 10 - 5);`, 1},
 		{"arithmetic", `let twice = macro(x) { x + x; }; twice(3 + 1);`, 8},
 		{"multiple statements", `let next = macro(x) { let value = x; value + 1; }; next(6);`, 7},
-		{"caller bindings", `let bind = macro(x) { let value = x; }; bind(6); value;`, 6},
+		{"explicit caller bindings", `let bind = macro(name: ident, x) { let name = x; }; bind(value, 6); value;`, 6},
 		{"runtime conditional", `let unless = macro(condition, body) { if (!condition) { body; } }; let calls = 0; unless(true, calls = calls + 1); calls;`, 0},
 		{"repeated effects", `let calls = 0; let tick = fn() { calls = calls + 1; calls; }; let twice = macro(x) { x + x; }; let value = twice(tick()); value * 10 + calls;`, 32},
 		{"simultaneous substitution", `let x = 7; let y = 12; let sub = macro(x, y) { x - y; }; sub(y, x);`, 5},
@@ -64,8 +64,8 @@ func TestRuntimeBindingsShadowMacroNames(t *testing.T) {
 		`let m = macro() { 99; }; let f = fn(m) { m(); }; f(fn() { 7; });`,
 		`let m = macro() { 99; }; let f = fn() { let m = fn() { 7; }; m(); }; f();`,
 		`let m = macro() { 99; }; let value = 0; for m in [fn() { 7; }] { value = m(); } value;`,
-		`let m = macro() { 99; }; let define = macro() { let m = fn() { 7; }; }; define(); m();`,
-		`let m = macro() { 99; }; let define = macro() { let m = fn() { 7; }; }; let nested = macro() { define(); }; nested(); m();`,
+		`let m = macro() { 99; }; let define = macro(name: ident) { let name = fn() { 7; }; }; define(m); m();`,
+		`let m = macro() { 99; }; let define = macro(name: ident) { let name = fn() { 7; }; }; let nested = macro(name: ident) { define(name); }; nested(m); m();`,
 	}
 	for _, source := range cases {
 		t.Run(source, func(t *testing.T) {
@@ -76,9 +76,9 @@ func TestRuntimeBindingsShadowMacroNames(t *testing.T) {
 }
 
 func TestGeneratedBindingsApplyBeforeLaterMacroArityChecks(t *testing.T) {
-	input := `let define = macro() { let inc = fn(x) { x * 2; }; };
+	input := `let define = macro(name: ident) { let name = fn(x) { x * 2; }; };
 let inc = macro() { 1; };
-define(); inc(2);`
+define(inc); inc(2);`
 	expanded := expandMacroProgram(t, input, object.NewEnvironment())
 	testIntegerObject(t, Eval(expanded, object.NewEnvironment()), 4)
 }

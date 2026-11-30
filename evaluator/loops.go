@@ -38,7 +38,7 @@ func evalForInStatement(stmt *ast.ForInStatement, outer *object.Environment) obj
 		if !more {
 			return NULL
 		}
-		env.Set(stmt.Variable.Value, element)
+		env.SetSymbol(stmt.Variable.Symbol(), element)
 		result, exit := evalLoopBody(stmt.Body, env)
 		if exit {
 			return result
