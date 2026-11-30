@@ -125,6 +125,29 @@ let greeting = "こんにちは";
 s + " Goodbye!"  // concatenation
 ```
 
+### Equality
+
+`==` and `!=` return Booleans. Operands are evaluated once, left to right;
+an operand error propagates immediately. `!=` is the negation of `==`.
+
+| Operands | Rule for `==` |
+|----------|---------------|
+| Two integers or two booleans | Compare their values |
+| Two strings | Compare their exact contents, without Unicode normalization or case folding |
+| Different types | `false`, without implicit conversion |
+| Two arrays, hashes, functions, builtins, or ranges | `true` only for the same object; contents are not compared recursively |
+| Legacy internal null values | The same internal null singleton compares equal |
+
+```monkey
+"日" + "本" == "日本"  // true
+1 == "1"             // false
+[1] == [1]           // false
+let a = [1];
+let b = a;
+a == b               // true
+range(3) == range(3)  // false
+```
+
 ### If / Else
 
 ```monkey
@@ -258,6 +281,97 @@ let factorial = fn(n) {
 };
 ```
 
+### Macros (experimental)
+
+The body of a `macro` is a syntax template. Before runtime evaluation, each
+macro call substitutes its argument expressions for uses of the corresponding
+parameters in that template. Calls use the same `name(arguments)` syntax as
+ordinary functions.
+
+```monkey
+let twice = macro(x) { x + x; };
+twice(3 + 1)  // expands to ((3 + 1) + (3 + 1)), yielding 8
+
+let reverse = macro(a, b) { b - a; };
+reverse(2 + 2, 10 - 5)  // evaluates (10 - 5) - (2 + 2), yielding 1
+```
+
+Arguments are syntax, so their evaluation depends on where the template uses
+them. An unused argument is neither expanded nor evaluated. An argument used
+twice is evaluated twice when both occurrences run. Runtime control flow still
+applies: an expression in an untaken `if` branch is not evaluated.
+
+```monkey
+let ignore = macro(unused) { 42; };
+ignore(missing)  // 42; missing is never evaluated
+
+let counter = 0;
+twice(counter = counter + 1)  // 3; counter is incremented twice and ends at 2
+```
+
+Templates can contain multiple statements, `if`, `for`, and `fn`. Their bodies
+run in the caller's scope. A `let` in a template creates a binding in that scope,
+and a free name is resolved there. A `return` exits the enclosing caller
+function; the macro does not introduce a separate function call boundary.
+
+Loops written inside a template support `break` and `continue`. These keywords
+must belong to a loop in the parsed source: a template cannot contain a bare
+`break` or `continue` that relies on a loop at its eventual call site. Control
+inside a caller-supplied argument passes through macro expansion and affects
+the innermost loop where that argument is inserted. If a template inserts it
+inside a function, it cannot cross that function's boundary to control an outer
+loop.
+
+```monkey
+let remember = macro(value) { let saved = value; saved + 1; };
+remember(40)  // 41
+saved         // 40; the binding remains in the caller's scope
+
+let addOffset = macro(value) { value + offset; };
+let calculate = fn(offset) { addOffset(2); };
+calculate(40)  // 42; offset belongs to calculate's call
+```
+
+Macro declarations are currently top-level only. They persist between REPL
+inputs and are not runtime function values. Parameter substitution respects
+bindings introduced by `let`, function parameters, and loop variables.
+Expansion is not hygienic: names introduced by the template can capture or
+overwrite caller bindings. Expansion performs syntax substitution only; there
+is no expansion-time evaluation of arithmetic, conditions, or helper functions.
+
+Binding analysis follows the syntax being expanded. A declaration within an
+`if` branch shadows template parameters and macro names within that branch;
+neither branch is executed to decide bindings after the conditional. Runtime
+bindings from earlier REPL inputs are also outside this analysis. Use distinct
+names for macros and runtime values, and avoid conditionally rebinding template
+parameters or macro names.
+
+This is a breaking change from the earlier `quote` / `unquote` macro syntax.
+The wrappers must be removed when migrating a template:
+
+```monkey
+// Before: obsolete syntax
+let twice = macro(x) { quote(unquote(x) + unquote(x)); };
+
+// After
+let twice = macro(x) { x + x; };
+```
+
+`quote` and `unquote` no longer have special behavior. They are ordinary
+identifiers and can be used as names for user-defined functions.
+
+Incorrect argument counts and the 32-level nested expansion limit produce
+macro expansion errors. Errors in the expanded body, such as division by zero,
+are runtime errors. Both use the REPL diagnostic stream, and the REPL can
+accept another submission afterward. Template nodes retain the definition's
+source locations, substituted arguments retain their caller's source, and
+runtime diagnostics include the macro call site. Expansion does not overwrite
+the locations in a reusable definition.
+
+For embedding, `evaluator.ExpandMacros` still returns `(ast.Node, error)`.
+An `*evaluator.MacroExpansionError` exposes `Diagnostic()` with kind `macro`,
+while its `Error()` method preserves the message-only form.
+
 ### Return
 
 ```monkey
@@ -311,6 +425,48 @@ len("こんにちは")  // 5
 
 print("Hello!", 42, true)
 ```
+
+## Null compatibility and planned types
+
+### Current interpreter behavior
+
+There is no `null` literal or keyword; `null` remains an ordinary identifier.
+The interpreter still returns a legacy internal null value for empty function
+or block bodies, a false `if` without `else`, completed loops, and `print`.
+Out-of-bounds array indexing, missing hash keys, and `first([])`, `last([])`,
+and `rest([])` also return it. `rest([x])` instead returns an empty array.
+Functions with no explicit `return` still return their last evaluated value.
+
+This legacy value can be stored and passed to functions, but cannot be a hash
+key. It compares equal to other internal null results, and unequal to every
+other type. It and `false` are falsey; `0`, empty strings, and empty collections
+are truthy. The REPL displays it as `null`. Runtime errors still propagate
+immediately as diagnostics. These behaviors remain compatible during migration.
+
+### Target design and staged migration
+
+The adopted direction in [#197](https://github.com/smirror/monkey-go/issues/197)
+is non-null ordinary values: `Option<T>` represents absence, `Unit` represents
+no meaningful result, and `Result<T, E>` represents a recoverable failure.
+These types and static checking are **not implemented yet**.
+
+| Current behavior | Target or decision for a follow-up task |
+|------------------|-----------------------------------------|
+| Empty bodies, `print`, completed loops | `Unit`; define its display and use in conditions |
+| Empty `first` / `last`, missing hash keys | `Option<T>` with explicit presence handling |
+| Out-of-bounds indexing | Decide the contract for optional lookup versus an error or `Result` |
+| `if` without `else` | Decide statement/`Unit` behavior versus value-returning expressions that require `else` or return `Option<T>` |
+| `rest([])` | Decide whether it returns an empty array or an explicit absence |
+| Runtime errors | Separate recoverable `Result` values from terminating diagnostics in [#210](https://github.com/smirror/monkey-go/issues/210) |
+
+First, equality and the existing compatibility rules are fixed. Follow-up work
+will introduce the runtime types and explicit handling one step at a time, with
+migration examples and conformance tests for each changed API. A later static
+checking stage must address types, exhaustive branching, and unhandled failures;
+runtime `Option` / `Result` values alone do not prevent handling mistakes before
+execution. The shared specification and conformance suite are tracked in
+[#211](https://github.com/smirror/monkey-go/issues/211) and
+[#212](https://github.com/smirror/monkey-go/issues/212).
 
 ## Source Locations
 
@@ -386,6 +542,7 @@ standard library and justify any future external module by a concrete need.
 - [x] Unicode support
 - [x] for-in loops
 - [x] while loops
+- [x] Syntax-template macros (`macro`, with ordinary call syntax)
 - [x] logical operators
 
 ## Roadmap
@@ -411,10 +568,15 @@ standard library and justify any future external module by a concrete need.
 - [ ] Type conversion functions (`int()`, `string()`, `float()`)
 - [ ] String indexing (`str[0]`)
 
+### Language design (future)
+- [ ] Methods on structs without class inheritance (Go/Rust)
+- [ ] Structural interfaces and explicit traits (`impl`-style)
+- [ ] Function decorators as composition, not AST rewrites
+
 ### Low Priority
 - [ ] switch / case
 - [ ] File I/O
-- [ ] Error handling (try/catch)
+- [ ] Explicit error handling (`Result`; migration tracked in #210)
 - [ ] import / module system
 - [ ] Standard input (`input()`)
 
@@ -423,6 +585,7 @@ standard library and justify any future external module by a concrete need.
 ## main text
 
 - [Writing An Interpreter In Go](https://interpreterbook.com/)
+- [The Lost Chapter: A Macro System For Monkey](https://interpreterbook.com/lost/)
 - [Writing A Compiler In Go](https://compilerbook.com/)
 - [monkey.org](https://monkeylang.org/)
 - [official-code](https://interpreterbook.com/waiig_code_1.7.zip)

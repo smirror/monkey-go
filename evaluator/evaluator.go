@@ -160,18 +160,35 @@ func evalMinusPrefixOperatorExpression(right object.Object) object.Object {
 
 func evalInfixExpression(operator string, left, right object.Object) object.Object {
 	switch {
+	case operator == "==":
+		return nativeBoolToBooleanObject(objectsEqual(left, right))
+	case operator == "!=":
+		return nativeBoolToBooleanObject(!objectsEqual(left, right))
 	case left.Type() == object.INTEGER_OBJ && right.Type() == object.INTEGER_OBJ:
 		return evalIntegerInfixExpression(operator, left, right)
 	case left.Type() == object.STRING_OBJ && right.Type() == object.STRING_OBJ:
 		return evalStringInfixExpression(operator, left, right)
-	case operator == "==":
-		return nativeBoolToBooleanObject(left == right)
-	case operator == "!=":
-		return nativeBoolToBooleanObject(left != right)
 	case left.Type() != right.Type():
 		return newError("type mismatch: %s %s %s", left.Type(), operator, right.Type())
 	default:
 		return newError("unknown operator: %s %s %s", left.Type(), operator, right.Type())
+	}
+}
+
+func objectsEqual(left, right object.Object) bool {
+	if left.Type() != right.Type() {
+		return false
+	}
+	switch left := left.(type) {
+	case *object.Integer:
+		return left.Value == right.(*object.Integer).Value
+	case *object.Boolean:
+		return left.Value == right.(*object.Boolean).Value
+	case *object.String:
+		return left.Value == right.(*object.String).Value
+	default:
+		// Reference values and the legacy NULL singleton retain identity comparison.
+		return left == right
 	}
 }
 
@@ -205,10 +222,6 @@ func evalIntegerComparison(operator string, left, right int64) object.Object {
 		return nativeBoolToBooleanObject(left <= right)
 	case ">=":
 		return nativeBoolToBooleanObject(left >= right)
-	case "==":
-		return nativeBoolToBooleanObject(left == right)
-	case "!=":
-		return nativeBoolToBooleanObject(left != right)
 	default:
 		return newError("unknown operator: %s %s %s", object.INTEGER_OBJ, operator, object.INTEGER_OBJ)
 	}
@@ -253,7 +266,7 @@ func evalInfixExpressionNode(node *ast.InfixExpression, env *object.Environment)
 }
 
 func evalAssignmentExpression(node *ast.InfixExpression, env *object.Environment) object.Object {
-	ident, ok := node.Left.(*ast.Identifier)
+	ident, ok := assignmentIdentifier(node.Left)
 	if !ok {
 		return newError("left side of assignment must be an identifier")
 	}
@@ -267,6 +280,24 @@ func evalAssignmentExpression(node *ast.InfixExpression, env *object.Environment
 		return withErrorSpan(newError("identifier not found: "+ident.Value), ident.Span())
 	}
 	return val
+}
+
+func assignmentIdentifier(expression ast.Expression) (*ast.Identifier, bool) {
+	for {
+		expansion, ok := expression.(*ast.MacroExpansion)
+		if !ok {
+			identifier, found := expression.(*ast.Identifier)
+			return identifier, found
+		}
+		if len(expansion.Body.Statements) != 1 {
+			return nil, false
+		}
+		statement, ok := expansion.Body.Statements[0].(*ast.ExpressionStatement)
+		if !ok {
+			return nil, false
+		}
+		expression = statement.Expression
+	}
 }
 
 func evalLogicalExpression(operator string, left, right ast.Expression, env *object.Environment) object.Object {

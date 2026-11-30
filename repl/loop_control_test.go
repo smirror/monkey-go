@@ -47,3 +47,22 @@ func TestREPLUnfinishedLoopControlBodyReportsEOF(t *testing.T) {
 		}
 	}
 }
+
+func TestREPLLoopControlPassesThroughPersistedMacro(t *testing.T) {
+	tests := []struct {
+		keyword string
+		want    string
+	}{
+		{"break", "1"},
+		{"continue", "8"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.keyword, func(t *testing.T) {
+			source := "let pass = macro(body) { body; };\n" +
+				"let sum = 0;\nfor i in range(5) {\n" +
+				"  pass(if (i == 2) { " + tt.keyword + "; });\n" +
+				"  sum = sum + i;\n}\nsum;\n"
+			checkTemplateREPL(t, source, tt.want)
+		})
+	}
+}
