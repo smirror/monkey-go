@@ -72,18 +72,18 @@ func isFinite(value float64) bool {
 
 func checkedFloat(value float64) object.Object {
 	if !isFinite(value) {
-		return conversionError("non-finite float value")
+		return runtimeError("non-finite float value")
 	}
 	return &object.Float{Value: value}
 }
 
 func floatToInteger(value float64) object.Object {
 	if !isFinite(value) {
-		return conversionError("non-finite float value")
+		return runtimeError("non-finite float value")
 	}
 	// The upper bound is exclusive: float64(MaxInt64) rounds to 2^63.
 	if value < -0x1p63 || value >= 0x1p63 {
-		return conversionError("integer conversion overflow")
+		return runtimeError("integer conversion overflow")
 	}
 	return integerValue(int64(value))
 }
@@ -94,18 +94,18 @@ func parseInteger(text string) object.Object {
 		return integerValue(value)
 	}
 	if errors.Is(err, strconv.ErrRange) {
-		return conversionError("integer conversion overflow")
+		return runtimeError("integer conversion overflow")
 	}
-	return conversionError("invalid integer string: %q", text)
+	return runtimeError("invalid integer string: %q", text)
 }
 
 func parseFloat(text string) object.Object {
 	if !decimalFloat.MatchString(text) {
-		return conversionError("invalid float string: %q", text)
+		return runtimeError("invalid float string: %q", text)
 	}
 	value, err := strconv.ParseFloat(text, 64)
 	if err != nil {
-		return conversionError("float conversion overflow")
+		return runtimeError("float conversion overflow")
 	}
 	return checkedFloat(value)
 }

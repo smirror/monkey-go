@@ -3,6 +3,7 @@ package evaluator
 import (
 	"fmt"
 	"monkey-go/ast"
+	"monkey-go/builtin"
 	"monkey-go/diagnostic"
 	"monkey-go/object"
 	"monkey-go/token"
@@ -84,16 +85,7 @@ func extendFunctionEnv(
 }
 
 func evalBangOperatorExpression(right object.Object) object.Object {
-	switch right {
-	case TRUE:
-		return FALSE
-	case FALSE:
-		return TRUE
-	case NULL:
-		return TRUE
-	default:
-		return FALSE
-	}
+	return nativeBoolToBooleanObject(!isTruthy(right))
 }
 
 func nativeBoolToBooleanObject(input bool) object.Object {
@@ -166,10 +158,8 @@ func evalInfixExpression(operator string, left, right object.Object) object.Obje
 		return evalFloatInfixExpression(operator, left, right)
 	}
 	switch operator {
-	case "==":
-		return nativeBoolToBooleanObject(objectsEqual(left, right))
-	case "!=":
-		return nativeBoolToBooleanObject(!objectsEqual(left, right))
+	case "==", "!=":
+		return evalEqualityExpression(operator, left, right)
 	default:
 		return evalNonEqualityInfixExpression(operator, left, right)
 	}
@@ -345,16 +335,10 @@ func evalLogicalExpression(operator string, left, right ast.Expression, env *obj
 }
 
 func isTruthy(obj object.Object) bool {
-	switch obj {
-	case NULL:
-		return false
-	case TRUE:
-		return true
-	case FALSE:
-		return false
-	default:
-		return true
+	if value, ok := obj.(*object.Boolean); ok {
+		return value.Value
 	}
+	return obj != NULL
 }
 
 func newError(format string, a ...any) *object.Error {
@@ -416,6 +400,8 @@ func evalIndexExpression(left, index object.Object) object.Object {
 		return evalArrayIndexExpression(left, index)
 	case left.Type() == object.HASHMAP_OBJ:
 		return evalHashMapIndexExpression(left, index)
+	case left.Type() == object.STRING_OBJ:
+		return builtin.StringIndex(left.(*object.String), index)
 	default:
 		return newError("index operator not supported: %s", left.Type())
 	}

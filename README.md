@@ -306,7 +306,69 @@ operate on the decoded contents, without Unicode normalization.
 let s = "Hello, World!";
 let greeting = "こんにちは";
 s + " Goodbye!"  // concatenation
+"こんにちは"[1]   // Some(ん)
+"日🙂本"[1]       // Some(🙂)
+"日🙂本"[3]       // None
 ```
+
+String subscripts are zero-based Integer indices and return an Option
+containing a one-code-point String, not a byte or a separate character type. They count the same UTF-8
+decoding units as `len` and `split(s, "")`: combining marks, regional
+indicators, and ZWJ sequences are not grouped into grapheme clusters.
+There is no normalization; malformed UTF-8 bytes count individually and are
+preserved by indexing. String indexing scans to the requested position in
+O(n) time and uses O(1) auxiliary space, rather than building a rune array.
+A valid position returns `Some(character)`; a negative or out-of-range
+Integer index (including indexing an empty string) returns `None`.
+A non-Integer index remains a type diagnostic, not an absent value.
+This API does not introduce implicit NULLs or exceptions for absence.
+Existing array and hash map lookups retain their temporary compatibility
+contracts; their explicit Option migration is tracked in #241.
+
+### String functions
+
+```monkey
+split("a,,b", ",")           // ["a", "", "b"]
+split("日本🙂", "")          // ["日", "本", "🙂"]
+replace("猫と猫", "猫", "犬") // "犬と犬"
+trim("  text  ")             // "text"
+upper("école")               // "ÉCOLE"
+lower("ÉCOLE")               // "école"
+```
+
+All string functions are non-mutating, require exactly the documented number
+of String arguments, and return runtime errors for invalid argument types or
+arity. `split(s, sep)` retains empty fields; an empty separator splits into
+UTF-8 decoding units, and `split("", "")` returns an empty array.
+`replace(s, old, new)` replaces all non-overlapping matches. An empty
+`old` inserts the replacement before, between and after decoding units.
+`trim(s)` removes leading and trailing Unicode whitespace.
+`upper(s)` and `lower(s)` use locale-independent simple Unicode case
+mapping (Go's standard library); they do not implement locale-specific or
+multi-code-point case mappings. No normalization is performed.
+
+### Option values
+
+```monkey
+let ch = "日本"[1];        // Some(本)
+is_some(ch)                // true
+unwrap_or(ch, "?")         // "本"
+unwrap_or("日本"[2], "?")   // "?"
+"日本"[2] == none()         // true
+some(false) == none()       // false
+type(ch)                   // "OPTION"
+```
+
+`some(value)` and `none()` construct present and absent Options.
+`is_some(option)` tests the presence tag, and `unwrap_or(option, fallback)`
+explicitly returns the payload or fallback. Like other builtins, arguments
+are eager; the fallback is evaluated even when the value is present.
+There is no implicit extraction or panicking unwrap operation.
+`some` rejects the legacy NULL value; `some(none())` remains a distinct
+present nested Option. Both Some and None are truthy under the existing
+truthiness rules; test presence with `is_some`, not `if (option)`.
+Option values cannot be hash keys. `type` reports `OPTION`; static
+`Option<T>` checking and exhaustive pattern matching are not implemented.
 
 ### Equality
 
@@ -320,6 +382,7 @@ an operand error propagates immediately. `!=` is the negation of `==`.
 | Two strings | Compare their exact contents, without Unicode normalization or case folding |
 | Different types other than mixed numeric operands | `false`, without implicit conversion |
 | Two arrays, hashes, functions, builtins, or ranges | `true` only for the same object; contents are not compared recursively |
+| Two Options | Compare the presence tag and, if both are present, their payloads using ordinary equality |
 | Legacy internal null values | The same internal null singleton compares equal |
 
 ```monkey
@@ -691,6 +754,13 @@ h[true]   // "yes"
 | `type(value)` | Runtime type name as a string |
 | `int(value)` / `float(value)` / `string(value)` | Explicit checked scalar conversions |
 | `len(s)` | Length of string (Unicode-aware) or array |
+| `split(s, sep)` | Split a string into an array of strings |
+| `replace(s, old, new)` | Replace all non-overlapping matches |
+| `trim(s)` | Trim surrounding Unicode whitespace |
+| `upper(s)` / `lower(s)` | Simple Unicode case conversion |
+| `some(value)` / `none()` | Construct an Option |
+| `is_some(option)` | Test whether a value is present |
+| `unwrap_or(option, fallback)` | Return the contained value or explicit fallback |
 | `first(arr)` | First element of array |
 | `last(arr)` | Last element of array |
 | `rest(arr)` | New array without the first element |
@@ -735,13 +805,15 @@ immediately as diagnostics. These behaviors remain compatible during migration.
 The adopted direction in [#197](https://github.com/smirror/monkey-go/issues/197)
 is non-null ordinary values: `Option<T>` represents absence, `Unit` represents
 no meaningful result, and `Result<T, E>` represents a recoverable failure.
-These types and static checking are **not implemented yet**.
+The runtime Option representation and string indexing are implemented.
+Unit, Result, static type checking and the remaining legacy NULL migrations
+are **not implemented yet**.
 
 | Current behavior | Target or decision for a follow-up task |
 |------------------|-----------------------------------------|
 | Empty bodies, `print`, completed loops | `Unit`; define its display and use in conditions |
-| Empty `first` / `last`, missing hash keys | `Option<T>` with explicit presence handling |
-| Out-of-bounds indexing | Decide the contract for optional lookup versus an error or `Result` |
+| Empty `first` / `last`, missing hash keys | Migrate successful and absent lookups to Option (#241) |
+| Out-of-bounds indexing | String indexing returns None; migrate array indexing to the same Option contract (#241) |
 | `if` without `else` | Decide statement/`Unit` behavior versus value-returning expressions that require `else` or return `Option<T>` |
 | `rest([])` | Decide whether it returns an empty array or an explicit absence |
 | Runtime errors | Separate recoverable `Result` values from terminating diagnostics in [#210](https://github.com/smirror/monkey-go/issues/210) |
@@ -852,10 +924,10 @@ concrete need.
 ### Medium Priority
 - [x] Escape sequences (`\n`, `\t`, `\\`)
 - [x] Compound assignment operators (`+=`, `-=`, `*=`, `/=`)
-- [ ] String functions (split, replace, trim, upper/lower)
+- [x] String functions (split, replace, trim, upper/lower)
 - [ ] Array/Hash functions (map, filter, sort, reverse, keys, values)
 - [x] Type conversion functions (`int()`, `string()`, `float()`)
-- [ ] String indexing (`str[0]`)
+- [x] String indexing (`str[0]`) with Option
 
 ### Language design (future)
 - [ ] Methods on structs without class inheritance (Go/Rust)

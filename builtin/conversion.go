@@ -7,19 +7,19 @@ import (
 	"monkey-go/object"
 )
 
-func conversionError(format string, args ...any) *object.Error {
+func runtimeError(format string, args ...any) *object.Error {
 	return &object.Error{Kind: diagnostic.Runtime, Message: fmt.Sprintf(format, args...)}
 }
 
 func unary(name string, args []object.Object, convert func(object.Object) object.Object) object.Object {
 	if len(args) != 1 {
-		return conversionError("wrong number of arguments to `%s`. got=%d, want=1", name, len(args))
+		return runtimeError("wrong number of arguments to `%s`. got=%d, want=1", name, len(args))
 	}
 	return convert(args[0])
 }
 
 func unsupportedConversion(target object.ObjectType, value object.Object) object.Object {
-	return conversionError("cannot convert %s to %s", value.Type(), target)
+	return runtimeError("cannot convert %s to %s", value.Type(), target)
 }
 
 // TypeOf returns the stable runtime type name, not a new type object.
@@ -59,7 +59,7 @@ func toString(value object.Object) object.Object {
 
 func formatFloat(value *object.Float) object.Object {
 	if !isFinite(value.Value) {
-		return conversionError("non-finite float value")
+		return runtimeError("non-finite float value")
 	}
 	return &object.String{Value: value.Inspect()}
 }
