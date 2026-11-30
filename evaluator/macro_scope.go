@@ -2,7 +2,7 @@ package evaluator
 
 import "monkey-go/ast"
 
-type macroScope map[string]bool
+type macroScope map[ast.Symbol]bool
 type scopedMacroRewrite func(ast.Node, macroScope) (ast.Node, bool)
 
 // macroSyntaxWalker keeps binder names out of template substitution and macro
@@ -11,11 +11,7 @@ type scopedMacroRewrite func(ast.Node, macroScope) (ast.Node, bool)
 type macroSyntaxWalker struct {
 	scope   macroScope
 	rewrite scopedMacroRewrite
-}
-
-func rewriteMacroSyntax(node ast.Node, rewrite scopedMacroRewrite) ast.Node {
-	walker := macroSyntaxWalker{scope: make(macroScope), rewrite: rewrite}
-	return walker.walk(node)
+	bind    func(*ast.Identifier) *ast.Identifier
 }
 
 func (w macroSyntaxWalker) walk(node ast.Node) ast.Node {
@@ -83,19 +79,19 @@ func (w macroSyntaxWalker) expression(expression ast.Expression) ast.Expression 
 }
 
 func (w macroSyntaxWalker) child(names ...*ast.Identifier) macroSyntaxWalker {
-	child := macroSyntaxWalker{scope: make(macroScope, len(w.scope)+len(names)), rewrite: w.rewrite}
+	child := macroSyntaxWalker{scope: make(macroScope, len(w.scope)+len(names)), rewrite: w.rewrite, bind: w.bind}
 	for name := range w.scope {
 		child.scope[name] = true
 	}
 	for _, name := range names {
-		child.scope[name.Value] = true
+		child.scope[name.Symbol()] = true
 	}
 	return child
 }
 
 func (w macroSyntaxWalker) letStatement(node *ast.LetStatement) *ast.LetStatement {
 	copyNode := *node
-	copyNode.Name = cloneMacroSyntax(node.Name).(*ast.Identifier)
+	copyNode.Name = w.binding(node.Name)
 	initializer := w
 	switch node.Value.(type) {
 	case *ast.FunctionLiteral, *ast.MacroLiteral:
@@ -103,24 +99,31 @@ func (w macroSyntaxWalker) letStatement(node *ast.LetStatement) *ast.LetStatemen
 		initializer = w.child(node.Name)
 	}
 	copyNode.Value = initializer.expression(node.Value)
-	w.scope[node.Name.Value] = true
+	w.scope[node.Name.Symbol()] = true
 	return &copyNode
 }
 
 func (w macroSyntaxWalker) functionBody(parameters []*ast.Identifier, body *ast.BlockStatement) ([]*ast.Identifier, *ast.BlockStatement) {
 	copied := make([]*ast.Identifier, len(parameters))
 	for i, parameter := range parameters {
-		copied[i] = cloneMacroSyntax(parameter).(*ast.Identifier)
+		copied[i] = w.binding(parameter)
 	}
 	return copied, w.child(parameters...).block(body)
 }
 
 func (w macroSyntaxWalker) forStatement(node *ast.ForInStatement) *ast.ForInStatement {
 	copyNode := *node
-	copyNode.Variable = cloneMacroSyntax(node.Variable).(*ast.Identifier)
+	copyNode.Variable = w.binding(node.Variable)
 	copyNode.Iterable = w.expression(node.Iterable)
 	copyNode.Body = w.child(node.Variable).block(node.Body)
 	return &copyNode
+}
+
+func (w macroSyntaxWalker) binding(identifier *ast.Identifier) *ast.Identifier {
+	if w.bind != nil {
+		return w.bind(identifier)
+	}
+	return cloneMacroSyntax(identifier).(*ast.Identifier)
 }
 
 func (w macroSyntaxWalker) whileStatement(node *ast.WhileStatement) *ast.WhileStatement {

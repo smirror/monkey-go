@@ -131,13 +131,27 @@ func (es *ExpressionStatement) String() string {
 // Expressions
 type Identifier struct {
 	SourceLocation
-	Token token.Token // token/IDENT
-	Value string
+	Token               token.Token // token/IDENT
+	Value               string
+	Context             *SyntaxContext
+	ByName              bool // Only set on function parameters declared with lazy.
+	IdentifierParameter bool // Only set on macro parameters declared with : ident.
 }
 
 func (i *Identifier) expressionNode()      {}
 func (i *Identifier) TokenLiteral() string { return i.Token.Literal }
 func (i *Identifier) String() string       { return i.Value }
+
+// ParameterString includes modifiers and syntax annotations in a declaration.
+func (i *Identifier) ParameterString() string {
+	if i.ByName {
+		return "lazy " + i.Value
+	}
+	if i.IdentifierParameter {
+		return i.Value + ": ident"
+	}
+	return i.Value
+}
 
 type IntegerLiteral struct {
 	SourceLocation
@@ -308,7 +322,7 @@ func (fl *FunctionLiteral) String() string {
 
 	var params []string
 	for _, p := range fl.Parameters {
-		params = append(params, p.String())
+		params = append(params, p.ParameterString())
 	}
 
 	out.WriteString(fl.TokenLiteral())
@@ -333,17 +347,18 @@ func (ml *MacroLiteral) TokenLiteral() string { return ml.Token.Literal }
 func (ml *MacroLiteral) String() string {
 	var params []string
 	for _, p := range ml.Parameters {
-		params = append(params, p.String())
+		params = append(params, p.ParameterString())
 	}
 	return ml.TokenLiteral() + "(" + strings.Join(params, ", ") + ") {" + ml.Body.String() + "}"
 }
 
-// MacroExpansion holds an expanded template evaluated in its caller's environment.
+// MacroExpansion holds a hygienic template without a new control-flow boundary.
 // Call is diagnostic metadata and is not part of the executable child tree.
 type MacroExpansion struct {
 	SourceLocation
-	Body *BlockStatement
-	Call *CallExpression
+	Body    *BlockStatement
+	Call    *CallExpression
+	Context *SyntaxContext
 }
 
 func (me *MacroExpansion) expressionNode()      {}

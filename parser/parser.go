@@ -441,7 +441,7 @@ func (p *Parser) parseCallableLiteral() ast.Expression {
 	if !p.expectPeek(token.LPAREN) {
 		return nil
 	}
-	parameters := p.parseFunctionParameters()
+	parameters := p.parseFunctionParameters(literalToken.Type)
 	if !p.expectPeek(token.LBRACE) {
 		return nil
 	}
@@ -457,7 +457,7 @@ func (p *Parser) parseCallableLiteral() ast.Expression {
 	return &ast.FunctionLiteral{Token: literalToken, Parameters: parameters, Body: body}
 }
 
-func (p *Parser) parseFunctionParameters() []*ast.Identifier {
+func (p *Parser) parseFunctionParameters(callable token.TokenType) []*ast.Identifier {
 	var identifiers []*ast.Identifier
 
 	if p.peekTokenIs(token.RPAREN) {
@@ -465,19 +465,22 @@ func (p *Parser) parseFunctionParameters() []*ast.Identifier {
 		return identifiers
 	}
 
-	if !p.expectPeek(token.IDENT) {
-		return nil
-	}
-	ident := identifier(p.curToken)
-	identifiers = append(identifiers, ident)
-
-	for p.peekTokenIs(token.COMMA) {
-		p.nextToken()
-		if !p.expectPeek(token.IDENT) {
+	names := make(map[string]bool)
+	for {
+		ident := p.parseCallableParameter(callable)
+		if ident == nil {
 			return nil
 		}
-		ident := identifier(p.curToken)
+		if callable == token.MACRO && names[ident.Value] {
+			p.addError(fmt.Sprintf("duplicate macro parameter %q", ident.Value), ident.Token)
+			return nil
+		}
+		names[ident.Value] = true
 		identifiers = append(identifiers, ident)
+		if !p.peekTokenIs(token.COMMA) {
+			break
+		}
+		p.nextToken()
 	}
 
 	if !p.expectPeek(token.RPAREN) {
@@ -485,6 +488,42 @@ func (p *Parser) parseFunctionParameters() []*ast.Identifier {
 	}
 
 	return identifiers
+}
+
+func (p *Parser) parseCallableParameter(callable token.TokenType) *ast.Identifier {
+	if !p.expectPeek(token.IDENT) {
+		return nil
+	}
+	ident := identifier(p.curToken)
+	if callable == token.FUNCTION {
+		// Contextual modifier: fn(lazy) still binds a normal parameter named lazy.
+		if ident.Value == "lazy" && p.peekTokenIs(token.IDENT) {
+			p.nextToken()
+			ident = identifier(p.curToken)
+			ident.ByName = true
+		}
+	}
+	if p.peekTokenIs(token.COLON) {
+		return p.parseParameterAnnotation(ident, callable)
+	}
+	return ident
+}
+
+func (p *Parser) parseParameterAnnotation(ident *ast.Identifier, callable token.TokenType) *ast.Identifier {
+	if callable != token.MACRO {
+		p.addError("parameter annotations are only allowed in macros", p.peekToken)
+		return nil
+	}
+	p.nextToken()
+	if !p.expectPeek(token.IDENT) {
+		return nil
+	}
+	if p.curToken.Literal != "ident" {
+		p.addError(fmt.Sprintf("unknown macro parameter annotation %q: expected ident", p.curToken.Literal), p.curToken)
+		return nil
+	}
+	ident.IdentifierParameter = true
+	return ident
 }
 
 func (p *Parser) parseCallExpression(function ast.Expression) ast.Expression {

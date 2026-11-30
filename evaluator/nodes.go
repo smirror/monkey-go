@@ -96,7 +96,7 @@ func evalLetStatement(node *ast.LetStatement, env *object.Environment) object.Ob
 	if isEvaluationExit(value) {
 		return value
 	}
-	env.Set(node.Name.Value, value)
+	env.SetSymbol(node.Name.Symbol(), value)
 	return value
 }
 
@@ -105,12 +105,16 @@ func evalCallExpression(node *ast.CallExpression, env *object.Environment) objec
 	if isEvaluationExit(function) {
 		return function
 	}
-	args := evalExpressions(node.Arguments, env)
+	fn, entered := function.(*object.Function)
+	var parameters []*ast.Identifier
+	if entered {
+		parameters = fn.Parameters
+	}
+	args := evalArguments(node.Arguments, parameters, env)
 	if len(args) == 1 && isEvaluationExit(args[0]) {
 		return args[0]
 	}
 	value := applyFunction(function, args)
-	fn, entered := function.(*object.Function)
 	if !entered || len(args) != len(fn.Parameters) {
 		return value
 	}
@@ -138,7 +142,8 @@ func evalIndexExpressionNode(node *ast.IndexExpression, env *object.Environment)
 }
 
 func evalMacroExpansion(node *ast.MacroExpansion, env *object.Environment) object.Object {
-	// A template executes in its caller: loop control and return must reach the
-	// enclosing runtime construct, without creating another evaluation boundary.
-	return withCallFrame(eval(node.Body, env), node.Call)
+	// Only introduced names belong to this frame. Caller syntax and explicit
+	// exports still bind in the caller. This is not a control-flow boundary.
+	local := object.NewMacroEnvironment(env, node.Context)
+	return withCallFrame(eval(node.Body, local), node.Call)
 }

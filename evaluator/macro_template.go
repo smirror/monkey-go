@@ -5,25 +5,56 @@ import (
 	"monkey-go/object"
 )
 
-// substituteMacroBody only replaces references to the macro's parameters.
-// Argument syntax is copied without visiting it again as part of the template.
-func substituteMacroBody(macro *object.Macro, arguments []ast.Expression) *ast.BlockStatement {
-	bindings := make(map[string]ast.Expression, len(arguments))
+type templateArgument struct {
+	expression ast.Expression
+	identifier bool
+}
+
+func (a templateArgument) canSubstitute(shadowed bool) bool {
+	return a.identifier || !shadowed
+}
+
+// substituteMacroBody preserves the context of inserted arguments and marks
+// every template identifier with this expansion's context. Identifier parameters
+// explicitly substitute binding positions as well as references.
+func substituteMacroBody(macro *object.Macro, arguments []ast.Expression, context *ast.SyntaxContext) *ast.BlockStatement {
+	bindings := make(map[ast.Symbol]templateArgument, len(arguments))
 	for i, parameter := range macro.Parameters {
-		bindings[parameter.Value] = arguments[i]
+		bindings[parameter.Symbol()] = templateArgument{arguments[i], parameter.IdentifierParameter}
 	}
-	result := rewriteMacroSyntax(macro.Body, func(node ast.Node, scope macroScope) (ast.Node, bool) {
-		identifier, ok := node.(*ast.Identifier)
-		if !ok || scope[identifier.Value] {
-			return node, true
-		}
-		replacement, found := bindings[identifier.Value]
-		if !found {
-			return node, true
-		}
-		return cloneMacroSyntax(replacement), false
-	})
-	return result.(*ast.BlockStatement)
+	walker := macroSyntaxWalker{
+		scope: make(macroScope),
+		rewrite: func(node ast.Node, scope macroScope) (ast.Node, bool) {
+			identifier, ok := node.(*ast.Identifier)
+			if !ok {
+				return node, true
+			}
+			argument, found := bindings[identifier.Symbol()]
+			if found && argument.canSubstitute(scope[identifier.Symbol()]) {
+				return cloneMacroSyntax(argument.expression), false
+			}
+			return contextualIdentifier(identifier, context), false
+		},
+		bind: func(identifier *ast.Identifier) *ast.Identifier {
+			argument, found := bindings[identifier.Symbol()]
+			if !found || !argument.identifier {
+				return contextualIdentifier(identifier, context)
+			}
+			// Argument validation guarantees the shape. Preserve declaration-only
+			// metadata, particularly lazy function parameters, from the template.
+			binding := cloneMacroSyntax(argument.expression).(*ast.Identifier)
+			binding.ByName = identifier.ByName
+			binding.IdentifierParameter = identifier.IdentifierParameter
+			return binding
+		},
+	}
+	return walker.walk(macro.Body).(*ast.BlockStatement)
+}
+
+func contextualIdentifier(identifier *ast.Identifier, context *ast.SyntaxContext) *ast.Identifier {
+	copyNode := *identifier
+	copyNode.Context = context
+	return &copyNode
 }
 
 func cloneMacroSyntax(node ast.Node) ast.Node {

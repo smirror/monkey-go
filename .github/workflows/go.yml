@@ -15,9 +15,6 @@ on:
       - '.gitattributes'
       - '.github/**/*'
 
-env:
-  GO_VERSION: 1.19
-
 jobs:
   coverage:
     runs-on: ubuntu-latest
@@ -27,7 +24,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version: ${{ env.GO_VERSION }}
+          go-version-file: go.mod
 
       - name: Build
         run: go build -v ./...
@@ -35,7 +32,45 @@ jobs:
       - name: Run coverage
         run: go test -race -coverprofile=coverage.out -covermode=atomic ./...
 
+      - name: Preserve failing property cases
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: property-failures
+          path: '**/testdata/rapid/'
+          if-no-files-found: ignore
+
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
+
+  fuzz:
+    name: Fuzz ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - directory: lexer
+            target: FuzzLexer
+          - directory: parser
+            target: FuzzParser
+          - directory: evaluator
+            target: FuzzIntegerArithmetic
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Fuzz
+        run: go test ./${{ matrix.directory }} -run='^$' -fuzz='^${{ matrix.target }}$' -fuzztime=15s -parallel=2 -timeout=2m
+      - name: Preserve failing fuzz inputs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-${{ matrix.target }}
+          path: ${{ matrix.directory }}/testdata/fuzz/
+          if-no-files-found: ignore

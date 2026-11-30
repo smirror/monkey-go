@@ -11,7 +11,7 @@ monkey-go is based on "
 ".
 
 ## Environment
- - go version >= 1.18
+ - Go 1.27.4 or later (see `go.mod`)
 
 ## Usage
 
@@ -35,6 +35,35 @@ the REPL uses a `.. ` continuation prompt until the delimiters close.
 ```sh
 go test ./...
 ```
+
+The normal test run includes the native fuzz seed corpus and 100 generated
+macro property cases. The macro tests use [rapid](https://github.com/flyingmutant/rapid)
+to generate bounded arithmetic syntax, check its evaluation against an
+independent expected value, and verify that expansion does not mutate reusable
+definitions, original arguments, or sibling substitutions.
+
+To run more generated cases without the test cache:
+
+```sh
+go test ./evaluator -run='^TestMacroReuseProperty$' -count=1 -rapid.checks=1000
+```
+
+Native fuzzing explores malformed source and integer boundaries. Each command
+selects one target; adjust `-fuzztime` for a longer local run:
+
+```sh
+go test ./lexer -run='^$' -fuzz='^FuzzLexer$' -fuzztime=30s -parallel=2
+go test ./parser -run='^$' -fuzz='^FuzzParser$' -fuzztime=30s -parallel=2
+go test ./evaluator -run='^$' -fuzz='^FuzzIntegerArithmetic$' -fuzztime=30s -parallel=2
+```
+
+The lexer/parser targets accept up to 4 KiB per input and check progress, source
+spans, and diagnostics without evaluating arbitrary programs. Integer operations
+are compared with `math/big`, including checked overflow and zero-divisor errors.
+CI runs each fuzz target for 15 seconds alongside the regular race/coverage suite.
+Failures save minimized cases under the package's `testdata/fuzz` or
+`testdata/rapid` directory; CI uploads them as artifacts. Keep those cases with
+the corresponding fix so ordinary `go test` runs replay the regression.
 
 ## Syntax
 
@@ -281,6 +310,48 @@ let factorial = fn(n) {
 };
 ```
 
+### Lazy function parameters (call by name)
+
+Function arguments are evaluated left to right by default, before the function
+body runs. Prefix a parameter with `lazy` to defer evaluation of its argument
+until the parameter is read. Every read evaluates the expression again (call
+by name, not memoized call by need). An unused argument is never evaluated.
+
+```monkey
+let ignore = fn(lazy x) { 42 };
+ignore(1 / 0)  // 42
+
+let n = 0;
+let twice = fn(lazy x) { x + x };
+twice(n = n + 1)  // 3; n is now 2
+
+let unless = fn(condition, lazy body) {
+    if (!condition) { body; }
+};
+unless(true, 1 / 0)  // null; no division occurs
+
+let repeat = fn(count, lazy body) {
+    for i in range(count) { body; }
+};
+repeat(3, n = n + 1)  // n is now 5
+```
+
+The deferred expression is evaluated in its original caller environment, not
+the callee's local scope, and observes changes to captured bindings. Escaping
+closures may retain these bindings. Forwarding a lazy argument to another
+lazy parameter does not force it. Assigning to a lazy parameter replaces its
+local binding; it does not assign back to the caller's expression.
+
+A deferred expression has a control-flow boundary: its own `return` completes
+that expression, and an escaping `break` or `continue` produces a runtime
+error instead of controlling the forcing function's loops.
+
+`lazy` is contextual: `fn(lazy x)` declares a by-name parameter, while
+`fn(lazy)` declares an ordinary parameter called lazy. Builtins and macros
+keep their existing semantics. Macros are expanded before runtime, including
+macro calls within lazy arguments; lazy evaluation only defers execution, not
+macro expansion. Unlike macro substitution, it does not rewrite caller syntax.
+
 ### Macros (experimental)
 
 The body of a `macro` is a syntax template. Before runtime evaluation, each
@@ -309,10 +380,10 @@ let counter = 0;
 twice(counter = counter + 1)  // 3; counter is incremented twice and ends at 2
 ```
 
-Templates can contain multiple statements, `if`, `for`, and `fn`. Their bodies
-run in the caller's scope. A `let` in a template creates a binding in that scope,
-and a free name is resolved there. A `return` exits the enclosing caller
-function; the macro does not introduce a separate function call boundary.
+Templates can contain multiple statements, `if`, `for`, and `fn`. A `return`
+exits the enclosing caller function; the macro does not introduce a separate
+function call boundary. Argument evaluation and control flow are independent
+of the name-resolution rules below.
 
 Loops written inside a template support `break` and `continue`. These keywords
 must belong to a loop in the parsed source: a template cannot contain a bare
@@ -322,22 +393,70 @@ the innermost loop where that argument is inserted. If a template inserts it
 inside a function, it cannot cross that function's boundary to control an outer
 loop.
 
-```monkey
-let remember = macro(value) { let saved = value; saved + 1; };
-remember(40)  // 41
-saved         // 40; the binding remains in the caller's scope
+#### Hygienic names
 
-let addOffset = macro(value) { value + offset; };
-let calculate = fn(offset) { addOffset(2); };
-calculate(40)  // 42; offset belongs to calculate's call
+Names introduced by a template are private to that expansion. Argument syntax
+keeps its original name-resolution context, including through nested macro
+calls. Internal names do not capture caller variables or escape into the
+caller's namespace:
+
+```monkey
+let temp = 10;
+let addOne = macro(value) { let temp = 1; value + temp; };
+addOne(temp)  // 11
+temp          // still 10
 ```
 
-Macro declarations are currently top-level only. They persist between REPL
-inputs and are not runtime function values. Parameter substitution respects
-bindings introduced by `let`, function parameters, and loop variables.
-Expansion is not hygienic: names introduced by the template can capture or
-overwrite caller bindings. Expansion performs syntax substitution only; there
-is no expansion-time evaluation of arithmetic, conditions, or helper functions.
+Free names in the template resolve at the definition site. Macro declarations
+are currently top-level only, so this means the runtime session's top-level
+environment, followed by builtins. A caller's local variable cannot replace a
+template's helper function or builtin. Values are looked up at runtime, rather
+than frozen when the macro is defined:
+
+```monkey
+let offset = 3;
+let addOffset = macro(value) { value + offset; };
+let calculate = fn(offset) { addOffset(2); };
+calculate(40)  // 5; uses the top-level offset, not the function parameter
+offset = 8;
+calculate(40)  // 10
+```
+
+Each execution has its own storage for introduced bindings. Returned closures
+retain that storage; later executions do not overwrite it. `let` inside an
+executed `if` still updates the same template scope, while functions and loops
+have their usual child scopes. None of this adds a return or loop-control
+boundary. Internally, identifiers carry syntax contexts; their displayed names
+and source locations are unchanged.
+
+#### Explicit identifier parameters
+
+Use `name: ident` when a macro should deliberately refer to or declare a name
+supplied by its caller. The argument must be an identifier, not an expression
+or string. It is substituted in references **and binding positions** (`let`,
+function parameters, and loop variables), keeping the supplied name's context:
+
+```monkey
+let remember = macro(name: ident, value) { let name = value; name + 1; };
+remember(saved, 40)  // 41
+saved                // 40; explicitly declared in the caller's scope
+
+let increment = macro(target: ident) { target = target + 1; };
+let calculate = fn(local) { increment(local); local; };
+calculate(7)  // 8; explicitly updates the caller's local binding
+```
+
+The annotation describes the argument's syntax, not a runtime type. Other
+parameters remain ordinary expression templates. Identifier arguments are
+validated even if unused; unused expression arguments remain unexpanded and
+unevaluated. `ident` is not a reserved word, and function parameter declarations
+do not accept this annotation. Macro parameter names must be distinct.
+
+Macros persist between REPL inputs and are not runtime function values.
+Expression-parameter substitution respects bindings introduced by `let`,
+function parameters, and loop variables. Expansion performs syntax substitution
+only; there is no expansion-time evaluation of arithmetic, conditions, or
+helper functions.
 
 Binding analysis follows the syntax being expanded. A declaration within an
 `if` branch shadows template parameters and macro names within that branch;
@@ -346,8 +465,13 @@ bindings from earlier REPL inputs are also outside this analysis. Use distinct
 names for macros and runtime values, and avoid conditionally rebinding template
 parameters or macro names.
 
-This is a breaking change from the earlier `quote` / `unquote` macro syntax.
-The wrappers must be removed when migrating a template:
+Hygiene changes the previous implicit sharing behavior: replace a template's
+exported `let saved = ...` with an identifier parameter, and pass caller-local
+dependencies as arguments instead of relying on free names. Ordinary
+`macro(...) { ... }` definitions and calls keep their syntax.
+
+For code using the still older `quote` / `unquote` macro syntax, remove the
+wrappers when migrating a template:
 
 ```monkey
 // Before: obsolete syntax
@@ -360,8 +484,9 @@ let twice = macro(x) { x + x; };
 `quote` and `unquote` no longer have special behavior. They are ordinary
 identifiers and can be used as names for user-defined functions.
 
-Incorrect argument counts and the 32-level nested expansion limit produce
-macro expansion errors. Errors in the expanded body, such as division by zero,
+Incorrect argument counts, non-identifier arguments for `: ident` parameters,
+and the 32-level nested expansion limit produce macro expansion errors.
+Errors in the expanded body, such as division by zero,
 are runtime errors. Both use the REPL diagnostic stream, and the REPL can
 accept another submission afterward. Template nodes retain the definition's
 source locations, substituted arguments retain their caller's source, and
@@ -535,8 +660,10 @@ An empty `⟦⟧` marks a zero-width position such as EOF. Tabs render as four s
 and control characters are escaped. Multi-line ranges show their first line.
 Hand-built ASTs without positions still produce message-only diagnostics.
 
-The interpreter and its tests use only the Go standard library. Prefer the
-standard library and justify any future external module by a concrete need.
+The interpreter uses only the Go standard library. Tests additionally use rapid
+for structured syntax generation and automatic shrinking of failing property
+cases. Prefer the standard library and justify any future external module by a
+concrete need.
 
 ## Feature
 - [x] Unicode support

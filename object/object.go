@@ -102,7 +102,7 @@ func (f *Function) Inspect() string {
 
 	var params []string
 	for _, p := range f.Parameters {
-		params = append(params, p.String())
+		params = append(params, p.ParameterString())
 	}
 
 	out.WriteString("fn")
@@ -116,7 +116,8 @@ func (f *Function) Inspect() string {
 }
 
 // Macro holds a syntax template; its body is substituted, never evaluated
-// during expansion. Free identifiers resolve in the caller's runtime scope.
+// during expansion. Definitions are top-level, so free identifiers resolve in
+// the runtime session's root environment, independently of caller locals.
 type Macro struct {
 	Parameters []*ast.Identifier
 	Body       *ast.BlockStatement

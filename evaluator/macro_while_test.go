@@ -58,3 +58,21 @@ n;`, 1},
 		})
 	}
 }
+
+func TestWhileHygieneAndLazyParameters(t *testing.T) {
+	checkMacroHygieneCases(t, []macroHygieneCase{
+		{"while template binding stays private", `let n = 100;
+let run = macro(limit) { let n = 0; while n < limit { n = n + 1; } n; };
+run(3) + n;`, 103},
+		{"while explicit identifier parameter", `let n = 0;
+let run = macro(name: ident, limit) { while name < limit { name = name + 1; } };
+run(n, 3); n;`, 3},
+		{"while lazy condition and body", `let n = 0;
+let run = fn(lazy ready, lazy step) { while ready { step; } };
+run(n < 3, n = n + 1); n;`, 3},
+		{"while template with lazy function", `let make = macro() { fn(lazy ready, lazy step) { while ready { step; } }; };
+let run = make();
+let n = 0;
+run(n < 3, n = n + 1); n;`, 3},
+	})
+}
