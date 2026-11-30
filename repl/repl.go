@@ -68,10 +68,8 @@ func (s *replSession) evaluateREPLSource(source string) bool {
 }
 
 func (s *replSession) printDiagnostics(reports []diagnostic.Diagnostic) bool {
-	if reports[0].Kind == diagnostic.Syntax {
-		if _, err := io.WriteString(s.errOut, "parser errors:\n"); err != nil {
-			return false
-		}
+	if !s.writeDiagnosticHeading(reports[0].Kind) {
+		return false
 	}
 	for _, report := range reports {
 		if diagnostic.Write(s.errOut, report) != nil {
@@ -79,6 +77,14 @@ func (s *replSession) printDiagnostics(reports []diagnostic.Diagnostic) bool {
 		}
 	}
 	return reports[0].Kind != diagnostic.IO
+}
+
+func (s *replSession) writeDiagnosticHeading(kind diagnostic.Kind) bool {
+	if kind != diagnostic.Syntax {
+		return true
+	}
+	_, err := io.WriteString(s.errOut, "parser errors:\n")
+	return err == nil
 }
 
 func (s *replSession) printValue(value object.Object) bool {

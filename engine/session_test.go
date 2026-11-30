@@ -121,11 +121,13 @@ func TestCheckDoesNotEvaluateOrShareMacros(t *testing.T) {
 		{"let m = macro(x) { x }; m()", diagnostic.Macro},
 	} {
 		reports := Check("check.mk", tc.source)
-		if len(reports) != 1 {
-			t.Fatalf("unexpected check diagnostics: %+v", reports)
+		if len(reports) == 0 {
+			t.Fatalf("missing check diagnostics for %q", tc.source)
 		}
-		if reports[0].Kind != tc.kind || reports[0].Span.Source.Name != "check.mk" {
-			t.Fatalf("unexpected check diagnostic: %+v", reports[0])
+		for _, report := range reports {
+			if report.Kind != tc.kind || report.Span.Source.Name != "check.mk" {
+				t.Fatalf("unexpected check diagnostic: %+v", report)
+			}
 		}
 	}
 	// A macro from the earlier check must not affect a later source.

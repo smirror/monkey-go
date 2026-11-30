@@ -40,8 +40,11 @@ func TestRunFileWithArguments(t *testing.T) {
 func TestCheckFileDoesNotExecute(t *testing.T) {
 	path := writeProgram(t, "print(42); 1 / 0;")
 	code, out, errOut := invoke([]string{"check", path}, "")
-	if code != ExitOK || out != "" || errOut != "" {
-		t.Fatalf("check executed or failed: %d, %q, %q", code, out, errOut)
+	if code != ExitOK || errOut != "" {
+		t.Fatalf("check failed: %d, %q", code, errOut)
+	}
+	if out != "" {
+		t.Fatalf("check executed program: %q", out)
 	}
 }
 
