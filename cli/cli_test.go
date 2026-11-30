@@ -98,8 +98,11 @@ func TestUsageErrors(t *testing.T) {
 func TestHelp(t *testing.T) {
 	for _, arg := range []string{"help", "-h", "--help"} {
 		code, out, errOut := invoke([]string{arg}, "")
-		if code != ExitOK || out != usage || errOut != "" {
-			t.Fatalf("help failed: %d, %q, %q", code, out, errOut)
+		if code != ExitOK || errOut != "" {
+			t.Fatalf("help failed: %d, %q", code, errOut)
+		}
+		if out != usage {
+			t.Fatalf("unexpected help: %q", out)
 		}
 	}
 }

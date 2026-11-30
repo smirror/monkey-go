@@ -107,12 +107,15 @@ func TestSessionPrintFailureProducesLocatedDiagnostic(t *testing.T) {
 	}
 }
 
-func TestCheckDoesNotEvaluateOrShareMacros(t *testing.T) {
+func TestCheckDoesNotEvaluate(t *testing.T) {
 	for _, source := range []string{"print(1); 1 / 0", "unknown()", "let m = macro(x) { x }; m(1)"} {
 		if got := Check("check.mk", source); len(got) != 0 {
 			t.Fatalf("unexpected check errors: %+v", got)
 		}
 	}
+}
+
+func TestCheckReportsLocatedDiagnostics(t *testing.T) {
 	for _, tc := range []struct {
 		source string
 		kind   diagnostic.Kind
@@ -121,16 +124,26 @@ func TestCheckDoesNotEvaluateOrShareMacros(t *testing.T) {
 		{"let m = macro(x) { x }; m()", diagnostic.Macro},
 	} {
 		reports := Check("check.mk", tc.source)
-		if len(reports) == 0 {
-			t.Fatalf("missing check diagnostics for %q", tc.source)
-		}
-		for _, report := range reports {
-			if report.Kind != tc.kind || report.Span.Source.Name != "check.mk" {
-				t.Fatalf("unexpected check diagnostic: %+v", report)
-			}
+		assertCheckDiagnostics(t, reports, tc.kind)
+	}
+}
+
+func assertCheckDiagnostics(t *testing.T, reports []diagnostic.Diagnostic, kind diagnostic.Kind) {
+	t.Helper()
+	if len(reports) == 0 {
+		t.Fatal("missing check diagnostics")
+	}
+	for _, report := range reports {
+		if report.Kind != kind || report.Span.Source.Name != "check.mk" {
+			t.Fatalf("unexpected check diagnostic: %+v", report)
 		}
 	}
-	// A macro from the earlier check must not affect a later source.
+}
+
+func TestCheckDoesNotShareMacros(t *testing.T) {
+	if got := Check("check.mk", "let m = macro(x) { x }; m(1)"); len(got) != 0 {
+		t.Fatalf("unexpected check errors: %+v", got)
+	}
 	if got := Check("next.mk", "m()"); len(got) != 0 {
 		t.Fatalf("macro state leaked into fresh check: %+v", got)
 	}
