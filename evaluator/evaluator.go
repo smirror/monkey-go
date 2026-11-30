@@ -151,25 +151,39 @@ func evalPrefixExpression(operator string, right object.Object) object.Object {
 }
 
 func evalMinusPrefixOperatorExpression(right object.Object) object.Object {
-	if right.Type() != object.INTEGER_OBJ {
+	switch value := right.(type) {
+	case *object.Integer:
+		return evalIntegerNegate(value.Value)
+	case *object.Float:
+		return finiteFloat(-value.Value)
+	default:
 		return newError("unknown operator: -%s", right.Type())
 	}
-
-	return evalIntegerNegate(right.(*object.Integer).Value)
 }
 
 func evalInfixExpression(operator string, left, right object.Object) object.Object {
-	switch {
-	case operator == "==":
+	if usesFloatArithmetic(left, right) {
+		return evalFloatInfixExpression(operator, left, right)
+	}
+	switch operator {
+	case "==":
 		return nativeBoolToBooleanObject(objectsEqual(left, right))
-	case operator == "!=":
+	case "!=":
 		return nativeBoolToBooleanObject(!objectsEqual(left, right))
-	case left.Type() == object.INTEGER_OBJ && right.Type() == object.INTEGER_OBJ:
-		return evalIntegerInfixExpression(operator, left, right)
-	case left.Type() == object.STRING_OBJ && right.Type() == object.STRING_OBJ:
-		return evalStringInfixExpression(operator, left, right)
-	case left.Type() != right.Type():
+	default:
+		return evalNonEqualityInfixExpression(operator, left, right)
+	}
+}
+
+func evalNonEqualityInfixExpression(operator string, left, right object.Object) object.Object {
+	if left.Type() != right.Type() {
 		return newError("type mismatch: %s %s %s", left.Type(), operator, right.Type())
+	}
+	switch left.Type() {
+	case object.INTEGER_OBJ:
+		return evalIntegerInfixExpression(operator, left, right)
+	case object.STRING_OBJ:
+		return evalStringInfixExpression(operator, left, right)
 	default:
 		return newError("unknown operator: %s %s %s", left.Type(), operator, right.Type())
 	}
