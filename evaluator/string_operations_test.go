@@ -8,7 +8,7 @@ import (
 
 func TestStringOperationsInPrograms(t *testing.T) {
 	for _, source := range []string{
-		"split(\"a,,b\", \",\")[1] == \"\"",
+		"split(\"a,,b\", \",\")[1] == some(\"\")",
 		"len(split(\"日本🙂\", \"\")) == len(\"日本🙂\")",
 		"replace(\"猫と猫\", \"猫\", \"犬\") == \"犬と犬\"",
 		"trim(\"\\t\\n　abc \") == \"abc\"",
@@ -18,7 +18,7 @@ func TestStringOperationsInPrograms(t *testing.T) {
 		"\"日🙂本\"[1] == some(\"🙂\")",
 		"\"é\"[1] == some(\"́\")",
 		"\"abc\"[len(\"abc\") - 1] == some(\"c\")",
-		"{\"日\": 42}[unwrap_or(\"日本\"[0], \"?\")] == 42",
+		"{\"日\": 42}[unwrap_or(\"日本\"[0], \"?\")] == some(42)",
 		"\"日\"[1] == none()",
 		"\"\"[0] == none()",
 		"\"abc\"[-1] == some(\"c\")",
@@ -46,7 +46,7 @@ func TestStringOperationsErrors(t *testing.T) {
 	for _, tc := range []struct{ source, want string }{
 		{"split(\"a\")", "wrong number of arguments to `split`. got=1, want=2"},
 		{"replace(\"a\", 1, \"b\")", "argument 2 to `replace` must be STRING, got INTEGER"},
-		{"upper(first([]))", "argument 1 to `upper` must be STRING, got NULL"},
+		{"upper(first([]))", "argument 1 to `upper` must be STRING, got OPTION"},
 		{"\"a\"[0.0]", "string index must be INTEGER, got FLOAT"},
 		{"\"a\"[true]", "string index must be INTEGER, got BOOLEAN"},
 		{"\"a\"[1 / 0]", "division by zero"},

@@ -12,7 +12,7 @@ func TestRuntimeEnvironmentBuiltins(t *testing.T) {
 	arguments := []string{"日本", "two words"}
 	env := NewRuntimeEnvironment(&out, arguments)
 	arguments[0] = "changed"
-	got := evalNamed(t, "runtime.mk", "let emit = fn() { print(args()[0], len(args())); }; emit()", env)
+	got := evalNamed(t, "runtime.mk", "let emit = fn() { print(unwrap_or(args()[0], \"\"), len(args())); }; emit()", env)
 	if got != NULL {
 		t.Fatalf("print returned %v", got)
 	}

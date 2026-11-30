@@ -23,7 +23,7 @@ func TestRuntimeBoundaryErrors(t *testing.T) {
 		{"missing argument", "fn(a, b) { a + b }(1)", "wrong number of arguments. got=1, want=2"},
 		{"extra argument", "fn(a) { a }(1, 2)", "wrong number of arguments. got=2, want=1"},
 		{"extra argument to zero-arg function", "fn() { 42 }(1)", "wrong number of arguments. got=1, want=0"},
-		{"invalid array index type", "[1][true]", "index operator not supported: ARRAY"},
+		{"invalid array index type", "[1][true]", "array index must be INTEGER, got BOOLEAN"},
 		{"null in arithmetic", "let f = fn() {}; f() + 1", "type mismatch: NULL + INTEGER"},
 	}
 	for _, tt := range tests {
@@ -49,7 +49,6 @@ func TestEmptyBlockReturnsNullObject(t *testing.T) {
 	inputs := []string{
 		"fn() {}()",
 		"if (true) {}",
-		"let f = fn() {}; [f()][0]",
 	}
 	for _, input := range inputs {
 		t.Run(input, func(t *testing.T) {
