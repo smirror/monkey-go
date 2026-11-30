@@ -309,17 +309,23 @@ s + " Goodbye!"  // concatenation
 "こんにちは"[1]   // Some(ん)
 "日🙂本"[1]       // Some(🙂)
 "日🙂本"[3]       // None
+"abc"[-1]         // Some(c)
+"abc"[-3]         // Some(a)
+"abc"[-4]         // None
 ```
 
-String subscripts are zero-based Integer indices and return an Option
-containing a one-code-point String, not a byte or a separate character type. They count the same UTF-8
-decoding units as `len` and `split(s, "")`: combining marks, regional
-indicators, and ZWJ sequences are not grouped into grapheme clusters.
-There is no normalization; malformed UTF-8 bytes count individually and are
-preserved by indexing. String indexing scans to the requested position in
-O(n) time and uses O(1) auxiliary space, rather than building a rune array.
-A valid position returns `Some(character)`; a negative or out-of-range
-Integer index (including indexing an empty string) returns `None`.
+String subscripts accept zero-based Integer indices and return an Option
+containing a one-code-point String, not a byte or a separate character type.
+Negative indices count from the end: -1 is the last decoding unit, and
+`-len(s)` is the first when the string is not empty.
+They count the same UTF-8 decoding units as `len` and `split(s, "")`:
+combining marks, regional indicators, and ZWJ sequences are not grouped into
+grapheme clusters. There is no normalization; malformed UTF-8 bytes count
+individually and are preserved by indexing. Indexing scans directly from the
+appropriate end in O(n) worst-case time and O(1) auxiliary space; -1 does
+not require counting the entire string or building a rune array.
+A valid position returns `Some(character)`; an index outside
+`[-len(s), len(s))` (including any index into an empty string) returns `None`.
 A non-Integer index remains a type diagnostic, not an absent value.
 This API does not introduce implicit NULLs or exceptions for absence.
 Existing array and hash map lookups retain their temporary compatibility
@@ -813,7 +819,7 @@ are **not implemented yet**.
 |------------------|-----------------------------------------|
 | Empty bodies, `print`, completed loops | `Unit`; define its display and use in conditions |
 | Empty `first` / `last`, missing hash keys | Migrate successful and absent lookups to Option (#241) |
-| Out-of-bounds indexing | String indexing returns None; migrate array indexing to the same Option contract (#241) |
+| Out-of-bounds indexing | String indexing returns None; migrate array indexing to the same Option and negative-index contract (#241) |
 | `if` without `else` | Decide statement/`Unit` behavior versus value-returning expressions that require `else` or return `Option<T>` |
 | `rest([])` | Decide whether it returns an empty array or an explicit absence |
 | Runtime errors | Separate recoverable `Result` values from terminating diagnostics in [#210](https://github.com/smirror/monkey-go/issues/210) |
