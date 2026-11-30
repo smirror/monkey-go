@@ -3,6 +3,7 @@ package evaluator
 import (
 	"fmt"
 	"monkey-go/ast"
+	"monkey-go/builtin"
 	"monkey-go/diagnostic"
 	"monkey-go/object"
 	"monkey-go/token"
@@ -410,6 +411,8 @@ func evalIndexExpression(left, index object.Object) object.Object {
 		return evalArrayIndexExpression(left, index)
 	case left.Type() == object.HASHMAP_OBJ:
 		return evalHashMapIndexExpression(left, index)
+	case left.Type() == object.STRING_OBJ:
+		return builtin.StringIndex(left.(*object.String), index)
 	default:
 		return newError("index operator not supported: %s", left.Type())
 	}

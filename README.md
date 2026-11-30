@@ -255,7 +255,44 @@ operate on the decoded contents, without Unicode normalization.
 let s = "Hello, World!";
 let greeting = "こんにちは";
 s + " Goodbye!"  // concatenation
+"こんにちは"[1]   // "ん"
+"日🙂本"[1]       // "🙂"
 ```
+
+String subscripts are zero-based Integer indices and return a one-code-point
+String, not a byte or a separate character type. They count the same UTF-8
+decoding units as `len` and `split(s, "")`: combining marks, regional
+indicators, and ZWJ sequences are not grouped into grapheme clusters.
+There is no normalization; malformed UTF-8 bytes count individually and are
+preserved by indexing. String indexing scans to the requested position in
+O(n) time and uses O(1) auxiliary space, rather than building a rune array.
+A negative or out-of-range index (including indexing an empty string), or a
+non-Integer index, raises a runtime error. Unlike the existing array indexing
+compatibility behavior, this new API does not introduce another implicit NULL
+result. Arrays and hash maps retain their existing contracts pending the
+Option/Result migration.
+
+### String functions
+
+```monkey
+split("a,,b", ",")           // ["a", "", "b"]
+split("日本🙂", "")          // ["日", "本", "🙂"]
+replace("猫と猫", "猫", "犬") // "犬と犬"
+trim("  text  ")             // "text"
+upper("école")               // "ÉCOLE"
+lower("ÉCOLE")               // "école"
+```
+
+All string functions are non-mutating, require exactly the documented number
+of String arguments, and return runtime errors for invalid argument types or
+arity. `split(s, sep)` retains empty fields; an empty separator splits into
+UTF-8 decoding units, and `split("", "")` returns an empty array.
+`replace(s, old, new)` replaces all non-overlapping matches. An empty
+`old` inserts the replacement before, between and after decoding units.
+`trim(s)` removes leading and trailing Unicode whitespace.
+`upper(s)` and `lower(s)` use locale-independent simple Unicode case
+mapping (Go's standard library); they do not implement locale-specific or
+multi-code-point case mappings. No normalization is performed.
 
 ### Equality
 
@@ -640,6 +677,10 @@ h[true]   // "yes"
 | `type(value)` | Runtime type name as a string |
 | `int(value)` / `float(value)` / `string(value)` | Explicit checked scalar conversions |
 | `len(s)` | Length of string (Unicode-aware) or array |
+| `split(s, sep)` | Split a string into an array of strings |
+| `replace(s, old, new)` | Replace all non-overlapping matches |
+| `trim(s)` | Trim surrounding Unicode whitespace |
+| `upper(s)` / `lower(s)` | Simple Unicode case conversion |
 | `first(arr)` | First element of array |
 | `last(arr)` | Last element of array |
 | `rest(arr)` | New array without the first element |
@@ -800,10 +841,10 @@ concrete need.
 ### Medium Priority
 - [x] Escape sequences (`\n`, `\t`, `\\`)
 - [x] Compound assignment operators (`+=`, `-=`, `*=`, `/=`)
-- [ ] String functions (split, replace, trim, upper/lower)
+- [x] String functions (split, replace, trim, upper/lower)
 - [ ] Array/Hash functions (map, filter, sort, reverse, keys, values)
 - [x] Type conversion functions (`int()`, `string()`, `float()`)
-- [ ] String indexing (`str[0]`)
+- [x] String indexing (`str[0]`)
 
 ### Language design (future)
 - [ ] Methods on structs without class inheritance (Go/Rust)

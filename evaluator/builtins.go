@@ -7,10 +7,15 @@ import (
 )
 
 var builtins = map[string]*object.Builtin{
-	"type":   {Fn: builtin.TypeOf},
-	"int":    {Fn: builtin.Int},
-	"float":  {Fn: builtin.Float},
-	"string": {Fn: builtin.String},
+	"type":    {Fn: builtin.TypeOf},
+	"int":     {Fn: builtin.Int},
+	"float":   {Fn: builtin.Float},
+	"string":  {Fn: builtin.String},
+	"split":   {Fn: builtin.Split},
+	"replace": {Fn: builtin.Replace},
+	"trim":    {Fn: builtin.Trim},
+	"upper":   {Fn: builtin.Upper},
+	"lower":   {Fn: builtin.Lower},
 	"range": {
 		Fn: func(args ...object.Object) object.Object {
 			if len(args) < 1 || len(args) > 3 {
