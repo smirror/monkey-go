@@ -39,6 +39,29 @@ func (e *Environment) Reassign(name string, val Object) (Object, bool) {
 	return e.ReassignSymbol(ast.Symbol{Name: name}, val)
 }
 
+// Binding identifies an existing storage slot, even if later declarations
+// shadow its name. It is obtained from ResolveBinding, not constructed directly.
+type Binding struct {
+	owner  *Environment
+	symbol ast.Symbol
+}
+
+func (b Binding) Value() Object {
+	return b.owner.store[b.symbol]
+}
+
+func (b Binding) Set(value Object) Object {
+	b.owner.store[b.symbol] = value
+	return value
+}
+
+// ResolveBinding resolves a symbol once for operations that read and update
+// the same slot. The returned Binding is valid only if ok is true.
+func (e *Environment) ResolveBinding(symbol ast.Symbol) (binding Binding, ok bool) {
+	owner, key := e.resolve(symbol)
+	return Binding{owner: owner, symbol: key}, owner != nil
+}
+
 func (e *Environment) GetSymbol(symbol ast.Symbol) (Object, bool) {
 	owner, key := e.resolve(symbol)
 	if owner == nil {

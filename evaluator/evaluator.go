@@ -257,15 +257,19 @@ func evalIfExpression(ie *ast.IfExpression, env *object.Environment) object.Obje
 }
 
 func evalInfixExpressionNode(node *ast.InfixExpression, env *object.Environment) object.Object {
-	// 代入式を個別に処理
-	if node.Operator == token.ASSIGN {
+	switch node.Operator {
+	case token.ASSIGN:
 		return evalAssignmentExpression(node, env)
-	}
-
-	if node.Operator == token.AND || node.Operator == token.OR {
+	case token.PLUS_ASSIGN, token.MINUS_ASSIGN, token.ASTERISK_ASSIGN, token.SLASH_ASSIGN:
+		return evalCompoundAssignment(node, env)
+	case token.AND, token.OR:
 		return evalLogicalExpression(node.Operator, node.Left, node.Right, env)
+	default:
+		return evalBinaryOperands(node, env)
 	}
+}
 
+func evalBinaryOperands(node *ast.InfixExpression, env *object.Environment) object.Object {
 	left := eval(node.Left, env)
 	if isEvaluationExit(left) {
 		return left
@@ -369,10 +373,7 @@ func evalIdentifier(
 	env *object.Environment,
 ) object.Object {
 	if val, ok := env.GetSymbol(node.Symbol()); ok {
-		if deferred, ok := val.(*deferredArgument); ok {
-			return deferred.force()
-		}
-		return val
+		return forceBinding(val)
 	}
 
 	if builtin, ok := builtins[node.Value]; ok {

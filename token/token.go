@@ -29,6 +29,11 @@ const (
 	SLASH    = "/"
 	MODULO   = "%"
 
+	PLUS_ASSIGN     = "+="
+	MINUS_ASSIGN    = "-="
+	ASTERISK_ASSIGN = "*="
+	SLASH_ASSIGN    = "/="
+
 	LT  = "<"
 	GT  = ">"
 	LTE = "<="

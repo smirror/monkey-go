@@ -44,3 +44,18 @@ func TestMalformedComparisonAndModuloDiagnostics(t *testing.T) {
 		t.Run(tt.input, func(t *testing.T) { checkDiagnostic(t, tt) })
 	}
 }
+
+func TestCompoundAssignmentPrecedence(t *testing.T) {
+	for _, tc := range []struct{ input, want string }{
+		{"a += b *= 2 + 3", "(a += (b *= (2 + 3)))"},
+		{"a = b -= 3", "(a = (b -= 3))"},
+		{"a /= b = c", "(a /= (b = c))"},
+		{"a += b * c", "(a += (b * c))"},
+	} {
+		program := parseLocatedProgram(t, tc.input)
+		if got := program.String(); got != tc.want {
+			t.Fatalf("%q parsed as %q, want %q", tc.input, got, tc.want)
+		}
+	}
+	checkDiagnostic(t, diagnosticCase{"x += ", "no prefix parse function for EOF found", position(5, 1, 6), position(5, 1, 6)})
+}

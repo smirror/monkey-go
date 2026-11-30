@@ -154,6 +154,20 @@ if (5<10){
 	}
 }
 
+func TestCompoundAssignmentTokens(t *testing.T) {
+	checkLocatedTokens(t, "+= -= *= /= + - * /", []locatedToken{
+		{token.PLUS_ASSIGN, "+=", pos(0, 1, 1), pos(2, 1, 3)},
+		{token.MINUS_ASSIGN, "-=", pos(3, 1, 4), pos(5, 1, 6)},
+		{token.ASTERISK_ASSIGN, "*=", pos(6, 1, 7), pos(8, 1, 9)},
+		{token.SLASH_ASSIGN, "/=", pos(9, 1, 10), pos(11, 1, 12)},
+		{token.PLUS, "+", pos(12, 1, 13), pos(13, 1, 14)},
+		{token.MINUS, "-", pos(14, 1, 15), pos(15, 1, 16)},
+		{token.ASTERISK, "*", pos(16, 1, 17), pos(17, 1, 18)},
+		{token.SLASH, "/", pos(18, 1, 19), pos(19, 1, 20)},
+		{token.EOF, "", pos(19, 1, 20), pos(19, 1, 20)},
+	})
+}
+
 func TestLogicalOperators(t *testing.T) {
 	input := `true && false;
 true || false;`
