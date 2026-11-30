@@ -7,6 +7,7 @@ import (
 	"monkey-go/ast"
 	"monkey-go/diagnostic"
 	"monkey-go/token"
+	"strconv"
 	"strings"
 )
 
@@ -14,6 +15,7 @@ type ObjectType string
 
 const (
 	INTEGER_OBJ      = "INTEGER"
+	FLOAT_OBJ        = "FLOAT"
 	BOOLEAN_OBJ      = "BOOLEAN"
 	NULL_OBJ         = "NULL"
 	RETURN_VALUE_OBJ = "RETURN_VALUE"
@@ -42,6 +44,27 @@ func (i *Integer) Type() ObjectType { return INTEGER_OBJ }
 func (i *Integer) Inspect() string  { return fmt.Sprintf("%d", i.Value) }
 func (i *Integer) HashKey() HashKey {
 	return HashKey{Type: i.Type(), Value: uint64(i.Value)}
+}
+
+// Float is a binary64 value. The language evaluator only produces finite values.
+// Floats intentionally do not implement Hashable.
+type Float struct {
+	Value float64
+}
+
+func (f *Float) Type() ObjectType { return FLOAT_OBJ }
+
+func (f *Float) Inspect() string {
+	result := strconv.FormatFloat(f.Value, 'g', -1, 64)
+	// Preserve the float type when a finite integral value is printed.
+	switch result {
+	case "NaN", "+Inf", "-Inf":
+		return result
+	}
+	if strings.ContainsAny(result, ".eE") {
+		return result
+	}
+	return result + ".0"
 }
 
 type Boolean struct {

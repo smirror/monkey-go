@@ -16,7 +16,7 @@ let add = fn(x,y){
 };
 
 let result = add(five, ten);
-!-/*5;
+!-/ *5;
 5 < 10 > 5;
 
 if (5<10){
@@ -228,6 +228,23 @@ func TestInvalidLogicalOperators(t *testing.T) {
 	}
 }
 
+func TestStringEscapesAndCommentBoundaries(t *testing.T) {
+	l := New("\"あ\\n\\t\\r\\\"\\\\🙂/* // */\" /* outer /* inner */ } */ 42 // /*\n / *")
+	want := []token.Token{
+		{Type: token.STRING, Literal: "あ\n\t\r\"\\🙂/* // */"},
+		{Type: token.INT, Literal: "42"},
+		{Type: token.SLASH, Literal: "/"},
+		{Type: token.ASTERISK, Literal: "*"},
+		{Type: token.EOF},
+	}
+	for _, expected := range want {
+		got := l.NextToken()
+		if got.Type != expected.Type || got.Literal != expected.Literal {
+			t.Fatalf("got %+v, want %+v", got, expected)
+		}
+	}
+}
+
 func TestForInTokens(t *testing.T) {
 	input := `for i in range(2, 10) { print(i); }
 for value in [1, 2] { print(value) }`
@@ -281,6 +298,26 @@ func TestLineCommentsWithForLoops(t *testing.T) {
 		got := l.NextToken()
 		if got.Type != expected.Type || got.Literal != expected.Literal {
 			t.Fatalf("token[%d]: got %+v, want %+v", i, got, expected)
+		}
+	}
+}
+
+func TestFloatAndIntegerTokenBoundaries(t *testing.T) {
+	l := New("1.25+2e3-4/5")
+	want := []token.Token{
+		{Type: token.FLOAT, Literal: "1.25"},
+		{Type: token.PLUS, Literal: "+"},
+		{Type: token.FLOAT, Literal: "2e3"},
+		{Type: token.MINUS, Literal: "-"},
+		{Type: token.INT, Literal: "4"},
+		{Type: token.SLASH, Literal: "/"},
+		{Type: token.INT, Literal: "5"},
+		{Type: token.EOF},
+	}
+	for _, expected := range want {
+		got := l.NextToken()
+		if got.Type != expected.Type || got.Literal != expected.Literal {
+			t.Fatalf("got %+v, want %+v", got, expected)
 		}
 	}
 }

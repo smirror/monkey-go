@@ -5,7 +5,6 @@ import (
 	"monkey-go/ast"
 	"monkey-go/diagnostic"
 	"monkey-go/token"
-	"strings"
 )
 
 // Diagnostic is a syntax error paired with its source snapshot and range.
@@ -25,9 +24,9 @@ func (p *Parser) addLexicalError(tok token.Token) {
 	if tok.Type != token.ILLEGAL {
 		return
 	}
-	message := fmt.Sprintf("illegal token %q", tok.Literal)
-	if strings.HasPrefix(tok.Literal, "\"") {
-		message = "unterminated string literal"
+	message := tok.LexicalError
+	if message == "" {
+		message = fmt.Sprintf("illegal token %q", tok.Literal)
 	}
 	p.addError(message, tok)
 }

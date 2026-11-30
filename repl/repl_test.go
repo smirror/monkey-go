@@ -45,3 +45,26 @@ func TestInputBalanceIgnoresStringsAndComments(t *testing.T) {
 		}
 	}
 }
+
+func TestREPLStringsAndNestedBlockComments(t *testing.T) {
+	input := "/* outer {\n/* inner ] */\n*/ let text = \"a\\\"{\";\nlen(text)\n\"bad\\q\"\n42\nexit\n"
+	var out, errOut bytes.Buffer
+	StartWithErrorWriter(strings.NewReader(input), &out, &errOut)
+	if !strings.Contains(out.String(), CONTINUATION_PROMPT) {
+		t.Fatalf("missing continuation prompt: %q", out.String())
+	}
+	if !strings.Contains(out.String(), "3\n") || !strings.Contains(out.String(), "42\n") {
+		t.Fatalf("missing evaluated values: %q", out.String())
+	}
+	if !strings.Contains(errOut.String(), "invalid string escape") {
+		t.Fatalf("missing diagnostic: %q", errOut.String())
+	}
+}
+
+func TestREPLEOFInsideBlockComment(t *testing.T) {
+	var out, errOut bytes.Buffer
+	StartWithErrorWriter(strings.NewReader("/* unfinished\n"), &out, &errOut)
+	if !strings.Contains(errOut.String(), "unterminated block comment") {
+		t.Fatalf("missing EOF diagnostic: %q", errOut.String())
+	}
+}

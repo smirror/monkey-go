@@ -3,9 +3,11 @@ package token
 type TokenType string
 
 type Token struct {
-	Type    TokenType
-	Literal string
-	Span    Span
+	Type         TokenType
+	Literal      string
+	Span         Span
+	LexicalError string // Optional diagnostic for ILLEGAL tokens.
+	Incomplete   bool   // The token could be completed by extending the source.
 }
 
 const (
@@ -15,6 +17,7 @@ const (
 	// 演算子＋リテラル
 	IDENT  = "IDENT"  // add, foobar, x, y, ...
 	INT    = "INT"    // 1234567890
+	FLOAT  = "FLOAT"  // 3.14, 1e3
 	STRING = "STRING" // Unicode
 
 	// 演算子

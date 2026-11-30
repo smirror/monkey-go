@@ -87,19 +87,41 @@ var twoCharacterTokens = map[rune]struct {
 }
 
 func (l *Lexer) NextToken() token.Token {
-	l.skipIgnored()
+	if invalid := l.skipIgnored(); invalid != nil {
+		return *invalid
+	}
 	start := l.current
 	tok := l.readToken()
 	tok.Span = token.Span{Source: l.source, Start: start, End: l.current}
 	return tok
 }
 
-func (l *Lexer) skipIgnored() {
-	l.skipWhitespace()
-	for l.r == '/' && l.peekRune() == '/' {
-		l.skipLineComment()
+func (l *Lexer) skipIgnored() *token.Token {
+	for {
 		l.skipWhitespace()
+		if !l.atComment() {
+			return nil
+		}
+		if invalid := l.skipComment(); invalid != nil {
+			return invalid
+		}
 	}
+}
+
+func (l *Lexer) atComment() bool {
+	if l.r != '/' {
+		return false
+	}
+	next := l.peekRune()
+	return next == '/' || next == '*'
+}
+
+func (l *Lexer) skipComment() *token.Token {
+	if l.peekRune() == '/' {
+		l.skipLineComment()
+		return nil
+	}
+	return l.skipBlockComment()
 }
 
 func (l *Lexer) readToken() token.Token {
@@ -119,7 +141,7 @@ func (l *Lexer) readToken() token.Token {
 		return token.Token{Type: token.LookupIdent(literal), Literal: literal}
 	}
 	if isDigit(l.r) {
-		return token.Token{Type: token.INT, Literal: l.readNumber()}
+		return l.readNumber()
 	}
 	kind, ok := singleCharacterTokens[l.r]
 	if !ok {
@@ -154,12 +176,33 @@ func isLetter(r rune) bool {
 	return 'a' <= r && r <= 'z' || 'A' <= r && r <= 'Z' || r == '_'
 }
 
-func (l *Lexer) readNumber() string {
+func (l *Lexer) readNumber() token.Token {
 	position := l.position
+	kind := token.TokenType(token.INT)
+	l.readDigits()
+	if l.r == '.' && isDigit(l.peekRune()) {
+		kind = token.FLOAT
+		l.readRune()
+		l.readDigits()
+	}
+	if l.r == 'e' || l.r == 'E' {
+		kind = token.FLOAT
+		l.readRune()
+		if l.r == '+' || l.r == '-' {
+			l.readRune()
+		}
+		if !isDigit(l.r) {
+			return token.Token{Type: token.ILLEGAL, Literal: l.input[position:l.position]}
+		}
+		l.readDigits()
+	}
+	return token.Token{Type: kind, Literal: l.input[position:l.position]}
+}
+
+func (l *Lexer) readDigits() {
 	for isDigit(l.r) {
 		l.readRune()
 	}
-	return l.input[position:l.position]
 }
 
 func isDigit(r rune) bool {
@@ -186,18 +229,4 @@ func (l *Lexer) peekRune() rune {
 	}
 	r, _ := utf8.DecodeRuneInString(l.input[l.readPosition:])
 	return r
-}
-
-func (l *Lexer) readString() token.Token {
-	position := l.position
-	l.readRune()
-	for !l.atEnd() && l.r != '"' {
-		l.readRune()
-	}
-	if l.atEnd() {
-		return token.Token{Type: token.ILLEGAL, Literal: l.input[position:l.position]}
-	}
-	literal := l.input[position+1 : l.position]
-	l.readRune()
-	return token.Token{Type: token.STRING, Literal: literal}
 }
