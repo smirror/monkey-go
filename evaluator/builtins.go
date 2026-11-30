@@ -1,7 +1,6 @@
 package evaluator
 
 import (
-	"fmt"
 	"monkey-go/builtin"
 	"monkey-go/object"
 	"os"
