@@ -93,7 +93,7 @@ func TestFloatErrorsAndControlFlow(t *testing.T) {
 		{"range(3.0)", "argument 1 to `range` must be INTEGER, got FLOAT"},
 		{"{1.0: 2}", "unusable as hash key: FLOAT"},
 		{"{}[1.0]", "unusable as hash key: FLOAT"},
-		{"[1][0.0]", "index operator not supported: ARRAY"},
+		{"[1][0.0]", "array index must be INTEGER, got FLOAT"},
 	} {
 		t.Run(tc.input, func(t *testing.T) { checkOperatorError(t, tc.input, tc.message) })
 	}

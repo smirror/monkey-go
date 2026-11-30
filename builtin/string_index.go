@@ -5,8 +5,8 @@ import (
 	"unicode/utf8"
 )
 
-// StringIndex implements string subscripting for the interpreter and future
-// engines. It walks UTF-8 without allocating a []rune copy. Invalid UTF-8
+// StringIndex implements optional string lookup for the interpreter and
+// future engines. It walks UTF-8 without allocating a []rune copy. Invalid UTF-8
 // bytes count as single decoding units, as in len, and retain their bytes.
 // Negative indices count from the end (-1 is the last decoding unit).
 // A valid Integer index produces Some(String) or None, never NULL or an

@@ -99,18 +99,21 @@ To run more generated cases without the test cache:
 go test ./evaluator -run='^TestMacroReuseProperty$' -count=1 -rapid.checks=1000
 ```
 
-Native fuzzing explores malformed source and integer boundaries. Each command
+Native fuzzing explores malformed source, integer boundaries, and collection indexing. Each command
 selects one target; adjust `-fuzztime` for a longer local run:
 
 ```sh
 go test ./lexer -run='^$' -fuzz='^FuzzLexer$' -fuzztime=30s -parallel=2
 go test ./parser -run='^$' -fuzz='^FuzzParser$' -fuzztime=30s -parallel=2
 go test ./evaluator -run='^$' -fuzz='^FuzzIntegerArithmetic$' -fuzztime=30s -parallel=2
+go test ./builtin -run='^$' -fuzz='^FuzzStringIndexDirections$' -fuzztime=30s -parallel=2
+go test ./builtin -run='^$' -fuzz='^FuzzArrayIndex$' -fuzztime=30s -parallel=2
 ```
 
 The lexer/parser targets accept up to 4 KiB per input and check progress, source
 spans, and diagnostics without evaluating arbitrary programs. Integer operations
 are compared with `math/big`, including checked overflow and zero-divisor errors.
+Indexing fuzz tests compare forward/reverse UTF-8 units and array indices against independent enumeration.
 CI runs each fuzz target for 15 seconds alongside the regular race/coverage suite.
 Failures save minimized cases under the package's `testdata/fuzz` or
 `testdata/rapid` directory; CI uploads them as artifacts. Keep those cases with
@@ -306,16 +309,16 @@ operate on the decoded contents, without Unicode normalization.
 let s = "Hello, World!";
 let greeting = "こんにちは";
 s + " Goodbye!"  // concatenation
-"こんにちは"[1]   // Some(ん)
-"日🙂本"[1]       // Some(🙂)
+"こんにちは"[1]   // "ん"
+"日🙂本"[1]       // "🙂"
 "日🙂本"[3]       // None
-"abc"[-1]         // Some(c)
-"abc"[-3]         // Some(a)
+"abc"[-1]         // "c"
+"abc"[-3]         // "a"
 "abc"[-4]         // None
 ```
 
-String subscripts accept zero-based Integer indices and return an Option
-containing a one-code-point String, not a byte or a separate character type.
+String subscripts accept zero-based Integer indices and return a
+one-code-point String directly, not a byte or a separate character type.
 Negative indices count from the end: -1 is the last decoding unit, and
 `-len(s)` is the first when the string is not empty.
 They count the same UTF-8 decoding units as `len` and `split(s, "")`:
@@ -324,12 +327,13 @@ grapheme clusters. There is no normalization; malformed UTF-8 bytes count
 individually and are preserved by indexing. Indexing scans directly from the
 appropriate end in O(n) worst-case time and O(1) auxiliary space; -1 does
 not require counting the entire string or building a rune array.
-A valid position returns `Some(character)`; an index outside
+A valid position returns the character directly; an index outside
 `[-len(s), len(s))` (including any index into an empty string) returns `None`.
 A non-Integer index remains a type diagnostic, not an absent value.
 This API does not introduce implicit NULLs or exceptions for absence.
-Existing array and hash map lookups retain their temporary compatibility
-contracts; their explicit Option migration is tracked in #241.
+Array and hash map subscripts follow the same direct-value-or-None contract.
+Use `get(s, i)` for an always-Option lookup. Array indices also accept
+negative positions; hash maps treat negative integers as keys.
 
 ### String functions
 
@@ -356,10 +360,10 @@ multi-code-point case mappings. No normalization is performed.
 ### Option values
 
 ```monkey
-let ch = "日本"[1];        // Some(本)
+let ch = get("日本", 1);   // Some(本)
 is_some(ch)                // true
 unwrap_or(ch, "?")         // "本"
-unwrap_or("日本"[2], "?")   // "?"
+unwrap_or(get("日本", 2), "?")   // "?"
 "日本"[2] == none()         // true
 some(false) == none()       // false
 type(ch)                   // "OPTION"
@@ -740,8 +744,12 @@ let earlyReturn = fn(x) {
 
 ```monkey
 let a = [1, 2, 3, "four", true];
-a[0]   // 1
-a[3]   // "four"
+a[0]    // 1
+a[-1]   // true
+a[3]    // "four"
+a[5]    // None
+a[0] + 2 // 3
+get(a, 0) // Some(1)
 ```
 
 ### Hashes
@@ -751,7 +759,37 @@ let h = {"key": "value", 1: "one", true: "yes"};
 h["key"]  // "value"
 h[1]      // "one"
 h[true]   // "yes"
+h["missing"] // None
+unwrap_or(get(h, "key"), "") // "value"
 ```
+
+Array, string and hash subscripting return the found value directly, or
+None on absence. Array indices accept the same `[-len(a), len(a))` range
+as string indices and take O(1) time. A negative integer hash key is just
+a key, not a position. Non-Integer array indices and unhashable map keys
+are runtime diagnostics. Nested indexing can be written as `[[42]][0][0]`.
+For-in still iterates raw elements.
+
+Use `get(collection, index)` for an explicit Option: Some(value) on success,
+None on absence. `first` and `last` also return explicit Options.
+Direct subscripting cannot distinguish a stored None from an absent entry:
+both evaluate to None. `get([none()], 0)` is Some(None), whereas
+`get([], 0)` is None. A stored Some is returned as-is; there is no general
+implicit unwrapping. Use `is_some(get(a, i))` for presence checks or
+`unwrap_or(get(a, i), fallback)` to supply a fallback.
+
+Direct subscripting has a value-or-None runtime contract, not a uniform
+`Option<T>` signature. Missing values do not stop evaluation by themselves,
+but using None in an operation requiring another type is a type diagnostic.
+Static checking of this union-like result remains a future design task.
+
+During the staged NULL migration, existing code or host-created containers
+may still contain a legacy NULL. Looking up such a present payload reports
+a diagnostic rather than manufacturing Some(NULL) or falsely returning None.
+Use an explicit `none()` if absence is intentional. This transitional
+boundary does not change array/hash construction, iteration or push.
+`rest` returns a new array with the first element removed; empty and singleton
+inputs both return an empty array.
 
 ### Built-in Functions
 
@@ -767,9 +805,10 @@ h[true]   // "yes"
 | `some(value)` / `none()` | Construct an Option |
 | `is_some(option)` | Test whether a value is present |
 | `unwrap_or(option, fallback)` | Return the contained value or explicit fallback |
-| `first(arr)` | First element of array |
-| `last(arr)` | Last element of array |
-| `rest(arr)` | New array without the first element |
+| `get(collection, index)` | Explicit Option for array, string or hash lookup |
+| `first(arr)` | Some(first element) or None |
+| `last(arr)` | Some(last element) or None |
+| `rest(arr)` | New array without the first element (empty if input is empty) |
 | `push(arr, val)` | New array with val appended |
 | `print(...)` | Print values to the session's output stream |
 | `args()` | Return the source file's command-line arguments as strings |
@@ -778,9 +817,11 @@ h[true]   // "yes"
 ```monkey
 let arr = [1, 2, 3];
 len(arr)        // 3
-first(arr)      // 1
-last(arr)       // 3
+first(arr)      // Some(1)
+last(arr)       // Some(3)
+first([])       // None
 rest(arr)       // [2, 3]
+rest([])        // []
 push(arr, 4)    // [1, 2, 3, 4]
 
 len("hello")    // 5
@@ -796,8 +837,9 @@ print("Hello!", 42, true)
 There is no `null` literal or keyword; `null` remains an ordinary identifier.
 The interpreter still returns a legacy internal null value for empty function
 or block bodies, a false `if` without `else`, completed loops, and `print`.
-Out-of-bounds array indexing, missing hash keys, and `first([])`, `last([])`,
-and `rest([])` also return it. `rest([x])` instead returns an empty array.
+Array/string/hash subscripting returns a direct value or None; `get`,
+`first` and `last` return explicit Options. `rest([])` and `rest([x])`
+return empty arrays.
 Functions with no explicit `return` still return their last evaluated value.
 
 This legacy value can be stored and passed to functions, but cannot be a hash
@@ -811,17 +853,18 @@ immediately as diagnostics. These behaviors remain compatible during migration.
 The adopted direction in [#197](https://github.com/smirror/monkey-go/issues/197)
 is non-null ordinary values: `Option<T>` represents absence, `Unit` represents
 no meaningful result, and `Result<T, E>` represents a recoverable failure.
-The runtime Option representation and string indexing are implemented.
+The runtime Option representation, string/array/hash lookup, and first/last
+are implemented.
 Unit, Result, static type checking and the remaining legacy NULL migrations
 are **not implemented yet**.
 
 | Current behavior | Target or decision for a follow-up task |
 |------------------|-----------------------------------------|
 | Empty bodies, `print`, completed loops | `Unit`; define its display and use in conditions |
-| Empty `first` / `last`, missing hash keys | Migrate successful and absent lookups to Option (#241) |
-| Out-of-bounds indexing | String indexing returns None; migrate array indexing to the same Option and negative-index contract (#241) |
+| Empty `first` / `last`, missing hash keys | `first` / `last` / `get` return Option; direct subscripting returns the value or None (#241) |
+| Out-of-bounds indexing | String and array indexing return None; negative indices count from the end (#241) |
 | `if` without `else` | Decide statement/`Unit` behavior versus value-returning expressions that require `else` or return `Option<T>` |
-| `rest([])` | Decide whether it returns an empty array or an explicit absence |
+| `rest([])` | Returns an empty array (#241) |
 | Runtime errors | Separate recoverable `Result` values from terminating diagnostics in [#210](https://github.com/smirror/monkey-go/issues/210) |
 
 First, equality and the existing compatibility rules are fixed. Follow-up work
@@ -933,7 +976,7 @@ concrete need.
 - [x] String functions (split, replace, trim, upper/lower)
 - [ ] Array/Hash functions (map, filter, sort, reverse, keys, values)
 - [x] Type conversion functions (`int()`, `string()`, `float()`)
-- [x] String indexing (`str[0]`) with Option
+- [x] String indexing (`str[0]`); None for absence, explicit Option via `get`
 
 ### Language design (future)
 - [ ] Methods on structs without class inheritance (Go/Rust)

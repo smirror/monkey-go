@@ -68,3 +68,16 @@ func TestREPLEOFInsideBlockComment(t *testing.T) {
 		t.Fatalf("missing EOF diagnostic: %q", errOut.String())
 	}
 }
+
+func TestREPLIndexDisplaysDirectValues(t *testing.T) {
+	var out, errOut bytes.Buffer
+	input := "[10, 20, 30][-1]\n\"abc\"[-1]\n[1][0] + 2\n[][0]\nget([1], 0)\nexit\n"
+	StartWithErrorWriter(strings.NewReader(input), &out, &errOut)
+	want := PROMPT + "30\n" + PROMPT + "c\n" + PROMPT + "3\n" + PROMPT + "None\n" + PROMPT + "Some(1)\n" + PROMPT
+	if out.String() != want {
+		t.Fatalf("unexpected REPL output: %q", out.String())
+	}
+	if errOut.Len() != 0 {
+		t.Fatalf("unexpected diagnostic: %s", errOut.String())
+	}
+}

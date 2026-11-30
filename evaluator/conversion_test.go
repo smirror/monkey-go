@@ -10,7 +10,8 @@ func TestConversionBuiltinsInPrograms(t *testing.T) {
 	for _, input := range []string{
 		"type(1) == \"INTEGER\"",
 		"type(1.0) == \"FLOAT\"",
-		"type(first([])) == \"NULL\"",
+		"type(fn() {}()) == \"NULL\"",
+		"type(first([])) == \"OPTION\"",
 		"int(-3.9) == -3",
 		"float(\"1.25e2\") == 125.0",
 		"string(true) == \"true\"",
@@ -27,9 +28,9 @@ func TestConversionBuiltinsInPrograms(t *testing.T) {
 
 func TestConversionErrorsInPrograms(t *testing.T) {
 	for _, tc := range []struct{ input, want string }{
-		{"int(first([]))", "cannot convert NULL to INTEGER"},
-		{"float(first([]))", "cannot convert NULL to FLOAT"},
-		{"string(first([]))", "cannot convert NULL to STRING"},
+		{"int(fn() {}())", "cannot convert NULL to INTEGER"},
+		{"float(fn() {}())", "cannot convert NULL to FLOAT"},
+		{"string(fn() {}())", "cannot convert NULL to STRING"},
 		{"int(1 / 0)", "division by zero"},
 		{"int(missing)", "identifier not found: missing"},
 		{"float(\"NaN\")", "invalid float string: \"NaN\""},

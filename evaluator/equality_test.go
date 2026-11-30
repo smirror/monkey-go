@@ -43,13 +43,13 @@ func TestEqualityValuesAndReferences(t *testing.T) {
 		{"range alias", "let a = range(3); let b = a;", "a", "b", true},
 		{"separate ranges", "", "range(3)", "range(3)", false},
 		{"array and range", "", "[0, 1, 2]", "range(3)", false},
-		{"null and integer", "", "first([])", "0", false},
-		{"null and false", "", "first([])", "false", false},
-		{"null and string", "", "first([])", `""`, false},
-		{"null and array", "", "first([])", "[]", false},
-		{"null in an array", "let a = [first([])];", "a[0]", "first([])", true},
-		{"null in a hash", `let a = {"key": first([])};`, `a["key"]`, `a["missing"]`, true},
-		{"null through a call", "let f = fn(x) { x };", "f(first([]))", "first([])", true},
+		{"null and integer", "", "fn() {}()", "0", false},
+		{"null and false", "", "fn() {}()", "false", false},
+		{"null and string", "", "fn() {}()", `""`, false},
+		{"null and array", "", "fn() {}()", "[]", false},
+		{"explicit None in an array", "let a = [none()];", "a[0]", "none()", true},
+		{"present None versus missing key", `let a = {"key": none()};`, `get(a, "key")`, `get(a, "missing")`, false},
+		{"null through a call", "let f = fn(x) { x };", "f(fn() {}())", "fn() {}()", true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -148,8 +148,6 @@ func TestImplicitNullCompatibility(t *testing.T) {
 	inputs := []string{
 		"fn() {}()", "if (true) {}", "if (false) { 1 }", "print()",
 		"fn() { for i in [] {} }()", "fn() { for i in [1] { i; } }()",
-		"[1][-1]", "[1][1]", "[][0]", `{}["missing"]`,
-		"first([])", "last([])", "rest([])",
 	}
 	for _, input := range inputs {
 		t.Run(input, func(t *testing.T) {
@@ -175,7 +173,7 @@ func TestImplicitNullCompatibility(t *testing.T) {
 func TestNullRemainsAnIdentifierAndUnhashableValue(t *testing.T) {
 	testIntegerObject(t, evalOperatorInput(t, "let null = 42; null"), 42)
 	checkOperatorError(t, "null", "identifier not found: null")
-	checkOperatorError(t, "{first([]): 1}", "unusable as hash key: NULL")
-	checkOperatorError(t, "{}[first([])]", "unusable as hash key: NULL")
-	checkOperatorError(t, "len(first([]))", "argument to `len` not supported NULL")
+	checkOperatorError(t, "{fn() {}(): 1}", "unusable as hash key: NULL")
+	checkOperatorError(t, "{}[fn() {}()]", "unusable as hash key: NULL")
+	checkOperatorError(t, "len(fn() {}())", "argument to `len` not supported NULL")
 }

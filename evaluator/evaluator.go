@@ -395,28 +395,7 @@ func evalStringInfixExpression(
 }
 
 func evalIndexExpression(left, index object.Object) object.Object {
-	switch {
-	case left.Type() == object.ARRAY_OBJ && index.Type() == object.INTEGER_OBJ:
-		return evalArrayIndexExpression(left, index)
-	case left.Type() == object.HASHMAP_OBJ:
-		return evalHashMapIndexExpression(left, index)
-	case left.Type() == object.STRING_OBJ:
-		return builtin.StringIndex(left.(*object.String), index)
-	default:
-		return newError("index operator not supported: %s", left.Type())
-	}
-}
-
-func evalArrayIndexExpression(array, index object.Object) object.Object {
-	arrayObject := array.(*object.Array)
-	idx := index.(*object.Integer).Value
-	lastIndex := int64(len(arrayObject.Elements) - 1)
-
-	if idx < 0 || idx > lastIndex {
-		return NULL
-	}
-
-	return arrayObject.Elements[idx]
+	return builtin.Index(left, index)
 }
 
 func evalHashMapLiteral(
@@ -446,20 +425,4 @@ func evalHashMapLiteral(
 	}
 
 	return &object.HashMap{Pairs: pairs}
-}
-
-func evalHashMapIndexExpression(hash, index object.Object) object.Object {
-	hashObject := hash.(*object.HashMap)
-
-	key, ok := index.(object.Hashable)
-	if !ok {
-		return newError("unusable as hash key: %s", index.Type())
-	}
-
-	pair, ok := hashObject.Pairs[key.HashKey()]
-	if !ok {
-		return NULL
-	}
-
-	return pair.Value
 }

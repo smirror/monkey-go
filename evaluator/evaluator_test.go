@@ -414,54 +414,65 @@ func TestBuiltinFunctions(t *testing.T) {
 		{`len([1, 2, 3])`, 3},
 		{`len([])`, 0},
 		{`print("hello", "world!")`, nil},
-		{`first([1, 2, 3])`, 1},
-		{`first([])`, nil},
+		{`first([1, 2, 3])`, expectedIntegerOption{present: true, value: 1}},
+		{`first([])`, expectedIntegerOption{}},
 		{`first(1)`, "argument to `first` must be ARRAY, got INTEGER"},
-		{`last([1, 2, 3])`, 3},
-		{`last([])`, nil},
+		{`last([1, 2, 3])`, expectedIntegerOption{present: true, value: 3}},
+		{`last([])`, expectedIntegerOption{}},
 		{`last(1)`, "argument to `last` must be ARRAY, got INTEGER"},
 		{`rest([1, 2, 3])`, []int{2, 3}},
-		{`rest([])`, nil},
+		{`rest([])`, []int{}},
 		{`push([], 1)`, []int{1}},
 		{`push(1, 1)`, "argument to `push` must be ARRAY, got INTEGER"},
 	}
 
 	for _, tt := range tests {
-		evaluated := testEval(tt.input)
+		t.Run(tt.input, func(t *testing.T) {
+			checkBuiltinTestResult(t, testEval(tt.input), tt.expected)
+		})
+	}
+}
 
-		switch expected := tt.expected.(type) {
-		case int:
-			testIntegerObject(t, evaluated, int64(expected))
-		case nil:
-			testNullObject(t, evaluated)
-		case string:
-			errObj, ok := evaluated.(*object.Error)
-			if !ok {
-				t.Errorf("object is not Error. got=%T (%+v)",
-					evaluated, evaluated)
-				continue
-			}
-			if errObj.Message != expected {
-				t.Errorf("wrong error message. expected=%q, got=%q",
-					expected, errObj.Message)
-			}
-		case []int:
-			array, ok := evaluated.(*object.Array)
-			if !ok {
-				t.Errorf("obj not Array. got=%T (%+v)", evaluated, evaluated)
-				continue
-			}
+func checkBuiltinTestResult(t *testing.T, evaluated object.Object, expected any) {
+	t.Helper()
+	switch want := expected.(type) {
+	case int:
+		testIntegerObject(t, evaluated, int64(want))
+	case nil:
+		testNullObject(t, evaluated)
+	case string:
+		checkBuiltinError(t, evaluated, want)
+	case expectedIntegerOption:
+		assertIntegerOption(t, evaluated, want)
+	case []int:
+		checkBuiltinArray(t, evaluated, want)
+	default:
+		t.Fatalf("unsupported expected value: %T", expected)
+	}
+}
 
-			if len(array.Elements) != len(expected) {
-				t.Errorf("wrong num of elements. want=%d, got=%d",
-					len(expected), len(array.Elements))
-				continue
-			}
+func checkBuiltinError(t *testing.T, evaluated object.Object, want string) {
+	t.Helper()
+	errObj, ok := evaluated.(*object.Error)
+	if !ok {
+		t.Fatalf("object is not Error. got=%T (%+v)", evaluated, evaluated)
+	}
+	if errObj.Message != want {
+		t.Fatalf("wrong error message. expected=%q, got=%q", want, errObj.Message)
+	}
+}
 
-			for i, expectedElem := range expected {
-				testIntegerObject(t, array.Elements[i], int64(expectedElem))
-			}
-		}
+func checkBuiltinArray(t *testing.T, evaluated object.Object, want []int) {
+	t.Helper()
+	array, ok := evaluated.(*object.Array)
+	if !ok {
+		t.Fatalf("obj not Array. got=%T (%+v)", evaluated, evaluated)
+	}
+	if len(array.Elements) != len(want) {
+		t.Fatalf("wrong num of elements. want=%d, got=%d", len(want), len(array.Elements))
+	}
+	for i, elem := range want {
+		testIntegerObject(t, array.Elements[i], int64(elem))
 	}
 }
 
@@ -484,62 +495,66 @@ func TestArrayLiterals(t *testing.T) {
 	testIntegerObject(t, result.Elements[2], 6)
 }
 
+type expectedIntegerOption struct {
+	present bool
+	value   int64
+}
+
+func assertIntegerOption(t *testing.T, result object.Object, want expectedIntegerOption) {
+	t.Helper()
+	option, ok := result.(*object.Option)
+	if !ok {
+		t.Fatalf("expected Option, got %T (%+v)", result, result)
+	}
+	value, present := option.Get()
+	if present != want.present {
+		t.Fatalf("presence = %v, want %v", present, want.present)
+	}
+	if present {
+		testIntegerObject(t, value, want.value)
+	}
+}
+
+func assertDirectIntegerLookup(t *testing.T, result object.Object, want expectedIntegerOption) {
+	t.Helper()
+	if want.present {
+		testIntegerObject(t, result, want.value)
+		return
+	}
+	assertIntegerOption(t, result, want)
+}
+
 func TestArrayIndexExpressions(t *testing.T) {
 	tests := []struct {
-		input    string
-		expected interface{}
+		input string
+		want  expectedIntegerOption
 	}{
-		{
-			"[1, 2, 3][0]",
-			1,
-		},
-		{
-			"[1, 2, 3][1]",
-			2,
-		},
-		{
-			"[1, 2, 3][2]",
-			3,
-		},
-		{
-			"let i = 0; [1][i];",
-			1,
-		},
-		{
-			"[1, 2, 3][1 + 1];",
-			3,
-		},
-		{
-			"let myArray = [1, 2, 3]; myArray[2];",
-			3,
-		},
-		{
-			"let myArray = [1, 2, 3]; myArray[0] + myArray[1] + myArray[2];",
-			6,
-		},
-		{
-			"let myArray = [1, 2, 3]; let i = myArray[0]; myArray[i]",
-			2,
-		},
-		{
-			"[1, 2, 3][3]",
-			nil,
-		},
-		{
-			"[1, 2, 3][-1]",
-			nil,
-		},
+		{"[1, 2, 3][0]", expectedIntegerOption{true, 1}},
+		{"[1, 2, 3][1]", expectedIntegerOption{true, 2}},
+		{"[1, 2, 3][2]", expectedIntegerOption{true, 3}},
+		{"let i = 0; [1][i];", expectedIntegerOption{true, 1}},
+		{"[1, 2, 3][1 + 1];", expectedIntegerOption{true, 3}},
+		{"let myArray = [1, 2, 3]; myArray[2];", expectedIntegerOption{true, 3}},
+		{"let myArray = [1, 2, 3]; let i = myArray[0]; myArray[i]", expectedIntegerOption{true, 2}},
+		{"[1, 2, 3][3]", expectedIntegerOption{}},
+		{"[1, 2, 3][-1]", expectedIntegerOption{true, 3}},
+		{"[1, 2, 3][-3]", expectedIntegerOption{true, 1}},
+		{"[1, 2, 3][-4]", expectedIntegerOption{}},
+		{"[][0]", expectedIntegerOption{}},
+		{"[][-1]", expectedIntegerOption{}},
+		{"[1][" + minInt64Expression + "]", expectedIntegerOption{}},
+		{"[1][" + maxInt64Expression + "]", expectedIntegerOption{}},
 	}
-
 	for _, tt := range tests {
-		evaluated := testEval(tt.input)
-		integer, ok := tt.expected.(int)
-		if ok {
-			testIntegerObject(t, evaluated, int64(integer))
-		} else {
-			testNullObject(t, evaluated)
-		}
+		t.Run(tt.input, func(t *testing.T) {
+			assertDirectIntegerLookup(t, testEval(tt.input), tt.want)
+		})
 	}
+}
+
+func TestExplicitIndexArithmetic(t *testing.T) {
+	input := "let a = [1, 2, 3]; a[0] + a[1] + a[2];"
+	testIntegerObject(t, testEval(input), 6)
 }
 
 func TestHashMapLiterals(t *testing.T) {
@@ -584,47 +599,23 @@ func TestHashMapLiterals(t *testing.T) {
 
 func TestHashMapIndexExpressions(t *testing.T) {
 	tests := []struct {
-		input    string
-		expected interface{}
+		input string
+		want  expectedIntegerOption
 	}{
-		{
-			`{"foo": 5}["foo"]`,
-			5,
-		},
-		{
-			`{"foo": 5}["bar"]`,
-			nil,
-		},
-		{
-			`let key = "foo"; {"foo": 5}[key]`,
-			5,
-		},
-		{
-			`{}["foo"]`,
-			nil,
-		},
-		{
-			`{5: 5}[5]`,
-			5,
-		},
-		{
-			`{true: 5}[true]`,
-			5,
-		},
-		{
-			`{false: 5}[false]`,
-			5,
-		},
+		{"{\"foo\": 5}[\"foo\"]", expectedIntegerOption{true, 5}},
+		{"{\"foo\": 5}[\"bar\"]", expectedIntegerOption{}},
+		{"let key = \"foo\"; {\"foo\": 5}[key]", expectedIntegerOption{true, 5}},
+		{"{}[\"foo\"]", expectedIntegerOption{}},
+		{"{5: 5}[5]", expectedIntegerOption{true, 5}},
+		{"{true: 5}[true]", expectedIntegerOption{true, 5}},
+		{"{false: 5}[false]", expectedIntegerOption{true, 5}},
+		{"{-1: 7}[-1]", expectedIntegerOption{true, 7}},
+		{"{1: 7}[-1]", expectedIntegerOption{}},
 	}
-
 	for _, tt := range tests {
-		evaluated := testEval(tt.input)
-		integer, ok := tt.expected.(int)
-		if ok {
-			testIntegerObject(t, evaluated, int64(integer))
-		} else {
-			testNullObject(t, evaluated)
-		}
+		t.Run(tt.input, func(t *testing.T) {
+			assertDirectIntegerLookup(t, testEval(tt.input), tt.want)
+		})
 	}
 }
 
