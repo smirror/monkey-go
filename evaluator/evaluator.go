@@ -395,16 +395,7 @@ func evalStringInfixExpression(
 }
 
 func evalIndexExpression(left, index object.Object) object.Object {
-	switch value := left.(type) {
-	case *object.Array:
-		return builtin.ArrayIndex(value, index)
-	case *object.HashMap:
-		return builtin.HashIndex(value, index)
-	case *object.String:
-		return builtin.StringIndex(value, index)
-	default:
-		return newError("index operator not supported: %s", left.Type())
-	}
+	return builtin.Index(left, index)
 }
 
 func evalHashMapLiteral(

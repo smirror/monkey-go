@@ -20,6 +20,7 @@ var builtins = map[string]*object.Builtin{
 	"none":      {Fn: builtin.None},
 	"is_some":   {Fn: builtin.IsSome},
 	"unwrap_or": {Fn: builtin.UnwrapOr},
+	"get":       {Fn: builtin.Get},
 	"range": {
 		Fn: func(args ...object.Object) object.Object {
 			if len(args) < 1 || len(args) > 3 {

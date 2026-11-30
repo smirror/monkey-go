@@ -45,3 +45,37 @@ func presentElement(value object.Object) object.Object {
 	}
 	return option
 }
+
+// Index returns the found value directly or None when the position or key
+// is absent. It removes only the lookup's outer Option, never a stored Option.
+func Index(collection, index object.Object) object.Object {
+	result := lookup(collection, index)
+	if option, ok := result.(*object.Option); ok {
+		if value, present := option.Get(); present {
+			return value
+		}
+	}
+	return result
+}
+
+// Get provides an explicitly optional lookup, distinguishing a stored None
+// from an absent position or key.
+func Get(args ...object.Object) object.Object {
+	if len(args) != 2 {
+		return runtimeError("wrong number of arguments to `get`. got=%d, want=2", len(args))
+	}
+	return lookup(args[0], args[1])
+}
+
+func lookup(collection, index object.Object) object.Object {
+	switch value := collection.(type) {
+	case *object.Array:
+		return ArrayIndex(value, index)
+	case *object.HashMap:
+		return HashIndex(value, index)
+	case *object.String:
+		return StringIndex(value, index)
+	default:
+		return runtimeError("index operator not supported: %s", collection.Type())
+	}
+}

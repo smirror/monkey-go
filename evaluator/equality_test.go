@@ -29,7 +29,7 @@ func TestEqualityValuesAndReferences(t *testing.T) {
 		{"array alias", "let a = [1]; let b = a;", "a", "b", true},
 		{"separate arrays", "", "[1]", "[1]", false},
 		{"empty arrays", "", "[]", "[]", false},
-		{"nested array alias", "let a = [1];", "[a][0]", "some(a)", true},
+		{"nested array alias", "let a = [1];", "[a][0]", "a", true},
 		{"hash alias", `let a = {"key": 1}; let b = a;`, "a", "b", true},
 		{"separate hashes", "", `{"key": 1}`, `{"key": 1}`, false},
 		{"empty hashes", "", "{}", "{}", false},
@@ -47,8 +47,8 @@ func TestEqualityValuesAndReferences(t *testing.T) {
 		{"null and false", "", "fn() {}()", "false", false},
 		{"null and string", "", "fn() {}()", `""`, false},
 		{"null and array", "", "fn() {}()", "[]", false},
-		{"explicit None in an array", "let a = [none()];", "a[0]", "some(none())", true},
-		{"present None versus missing key", `let a = {"key": none()};`, `a["key"]`, `a["missing"]`, false},
+		{"explicit None in an array", "let a = [none()];", "a[0]", "none()", true},
+		{"present None versus missing key", `let a = {"key": none()};`, `get(a, "key")`, `get(a, "missing")`, false},
 		{"null through a call", "let f = fn(x) { x };", "f(fn() {}())", "fn() {}()", true},
 	}
 	for _, tt := range tests {

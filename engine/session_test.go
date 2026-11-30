@@ -36,8 +36,8 @@ func TestSessionArgumentsAndOutputAreIsolated(t *testing.T) {
 	first := NewSession(Options{Stdout: &firstOut, Args: args})
 	second := NewSession(Options{Stdout: &secondOut, Args: []string{"second"}})
 	args[0] = "changed"
-	assertValue(t, first.Execute("first.mk", "let emit = fn() { print(unwrap_or(args()[0], \"\")); }; emit()"), "null")
-	assertValue(t, second.Execute("second.mk", "print(unwrap_or(args()[0], \"\"))"), "null")
+	assertValue(t, first.Execute("first.mk", "let emit = fn() { print(args()[0]); }; emit()"), "null")
+	assertValue(t, second.Execute("second.mk", "print(args()[0])"), "null")
 	assertValue(t, first.Execute("first.mk", "len(args())"), "3")
 	if firstOut.String() != "日本\n" || secondOut.String() != "second\n" {
 		t.Fatalf("output leaked or args aliased: %q, %q", firstOut.String(), secondOut.String())

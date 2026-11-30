@@ -2,7 +2,7 @@ package builtin
 
 import "monkey-go/object"
 
-// First and Last share the exact same Option contract as indexing.
+// First and Last return explicit Options, like get(array, index).
 func First(args ...object.Object) object.Object {
 	return arrayUnary("first", args, func(array *object.Array) object.Object {
 		return arrayAt(array, 0)

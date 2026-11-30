@@ -515,6 +515,15 @@ func assertIntegerOption(t *testing.T, result object.Object, want expectedIntege
 	}
 }
 
+func assertDirectIntegerLookup(t *testing.T, result object.Object, want expectedIntegerOption) {
+	t.Helper()
+	if want.present {
+		testIntegerObject(t, result, want.value)
+		return
+	}
+	assertIntegerOption(t, result, want)
+}
+
 func TestArrayIndexExpressions(t *testing.T) {
 	tests := []struct {
 		input string
@@ -526,7 +535,7 @@ func TestArrayIndexExpressions(t *testing.T) {
 		{"let i = 0; [1][i];", expectedIntegerOption{true, 1}},
 		{"[1, 2, 3][1 + 1];", expectedIntegerOption{true, 3}},
 		{"let myArray = [1, 2, 3]; myArray[2];", expectedIntegerOption{true, 3}},
-		{"let myArray = [1, 2, 3]; let i = unwrap_or(myArray[0], 99); myArray[i]", expectedIntegerOption{true, 2}},
+		{"let myArray = [1, 2, 3]; let i = myArray[0]; myArray[i]", expectedIntegerOption{true, 2}},
 		{"[1, 2, 3][3]", expectedIntegerOption{}},
 		{"[1, 2, 3][-1]", expectedIntegerOption{true, 3}},
 		{"[1, 2, 3][-3]", expectedIntegerOption{true, 1}},
@@ -538,13 +547,13 @@ func TestArrayIndexExpressions(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
-			assertIntegerOption(t, testEval(tt.input), tt.want)
+			assertDirectIntegerLookup(t, testEval(tt.input), tt.want)
 		})
 	}
 }
 
 func TestExplicitIndexArithmetic(t *testing.T) {
-	input := "let a = [1, 2, 3]; unwrap_or(a[0], -100) + unwrap_or(a[1], -100) + unwrap_or(a[2], -100);"
+	input := "let a = [1, 2, 3]; a[0] + a[1] + a[2];"
 	testIntegerObject(t, testEval(input), 6)
 }
 
@@ -605,7 +614,7 @@ func TestHashMapIndexExpressions(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
-			assertIntegerOption(t, testEval(tt.input), tt.want)
+			assertDirectIntegerLookup(t, testEval(tt.input), tt.want)
 		})
 	}
 }

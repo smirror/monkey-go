@@ -32,8 +32,8 @@ func TestFloatExpressions(t *testing.T) {
 		{"let total = 0.0; for i in range(4) { total = total + i * 0.5; } total", 3},
 		{"let x = 0.0; while x < 2 { x = x + 0.5; } x", 2},
 		{"fn(x) { x / 2 }(3.0)", 1.5},
-		{"unwrap_or([1.25, 2.5][0], -1.0)", 1.25},
-		{`unwrap_or({"pi": 3.14}["pi"], -1.0)`, 3.14},
+		{"[1.25, 2.5][0]", 1.25},
+		{`{"pi": 3.14}["pi"]`, 3.14},
 	} {
 		t.Run(tc.input, func(t *testing.T) {
 			checkFloatValue(t, evalOperatorInput(t, tc.input), tc.want)
