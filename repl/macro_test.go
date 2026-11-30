@@ -3,7 +3,7 @@ package repl
 import (
 	"bytes"
 	"io"
-	"monkey-go/object"
+	"monkey-go/engine"
 	"strings"
 	"testing"
 )
@@ -37,7 +37,7 @@ exit
 
 func TestMacroErrorStopsOnWriteFailure(t *testing.T) {
 	source := `let invalid = macro(x) { x; }; invalid();`
-	session := replSession{env: object.NewEnvironment(), out: io.Discard, errOut: failingMacroWriter{}}
+	session := replSession{execution: engine.NewSession(engine.Options{}), out: io.Discard, errOut: failingMacroWriter{}}
 	if session.evaluateREPLSource(source) {
 		t.Fatal("REPL continued after failing to write a macro error")
 	}
@@ -148,17 +148,6 @@ func checkTemplateREPL(t *testing.T, source, want string) {
 	}
 	if !strings.HasSuffix(out.String(), want+"\n"+PROMPT) {
 		t.Fatalf("REPL output = %q, want final result %q", out.String(), want)
-	}
-}
-
-func TestUnlocatedMacroErrorStillUsesDiagnosticStream(t *testing.T) {
-	var out, errOut bytes.Buffer
-	session := replSession{out: &out, errOut: &errOut}
-	if !session.printMacroError(io.ErrUnexpectedEOF) {
-		t.Fatal("failed to write an unlocated macro error")
-	}
-	if out.Len() != 0 || errOut.String() != "macro error: unexpected EOF\n" {
-		t.Fatalf("incorrect diagnostic routing: out=%q, err=%q", out.String(), errOut.String())
 	}
 }
 

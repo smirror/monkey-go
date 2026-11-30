@@ -1,9 +1,13 @@
 package object
 
-import "monkey-go/ast"
+import (
+	"maps"
+	"monkey-go/ast"
+)
 
 type Environment struct {
 	store        map[ast.Symbol]Object
+	builtins     map[string]*Builtin
 	outer        *Environment
 	macroContext *ast.SyntaxContext
 }
@@ -11,12 +15,27 @@ type Environment struct {
 func NewEnclosedEnvironment(outer *Environment) *Environment {
 	env := NewEnvironment()
 	env.outer = outer
+	env.builtins = outer.builtins
 	return env
 }
 
 func NewEnvironment() *Environment {
 	s := make(map[ast.Symbol]Object)
 	return &Environment{store: s}
+}
+
+// NewEnvironmentWithBuiltins creates a root environment with session-local
+// builtin overrides. The registry is copied and shared read-only by its children.
+func NewEnvironmentWithBuiltins(builtins map[string]*Builtin) *Environment {
+	env := NewEnvironment()
+	env.builtins = maps.Clone(builtins)
+	return env
+}
+
+// LookupBuiltin does not consult or modify ordinary variable bindings.
+func (e *Environment) LookupBuiltin(name string) (*Builtin, bool) {
+	builtin, ok := e.builtins[name]
+	return builtin, ok
 }
 
 // NewMacroEnvironment isolates a template's own bindings for this execution.

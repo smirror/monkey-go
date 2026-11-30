@@ -30,6 +30,57 @@ Feel free to type in commands
 Type `exit` to quit. Multi-line `for`, `while`, `if`, and function bodies are supported;
 the REPL uses a `.. ` continuation prompt until the delimiters close.
 
+### Execute a source file
+
+```sh
+go build -o monkey .
+./monkey repl
+./monkey run program.mk hello "two words"
+./monkey check program.mk
+```
+
+```monkey
+// program.mk
+print(args()); // [hello, two words]
+print(args()[0]); // hello
+```
+
+Running without a subcommand still starts the REPL. `run` executes the whole
+file with a fresh session; it prints only explicit program output, not the
+last expression. `args()` returns a new array of strings (excluding the file
+name); the REPL has no program arguments. `check` parses and expands macros
+without evaluating the program. It is not a static type checker and does
+not detect runtime-only errors.
+
+Exit status: 0 on success, 1 on runtime or IO failure, 2 on invalid command
+usage, syntax errors or macro-expansion errors. Program output goes to stdout;
+diagnostics go to stderr with the original filename and source coordinates.
+
+### Embed the interpreter in Go
+
+```go
+session := engine.NewSession(engine.Options{
+    Stdout: os.Stdout,
+    Args:   []string{"hello"},
+})
+result := session.Execute("example.mk", "let x = 40; x + 2")
+if len(result.Diagnostics) == 0 {
+    fmt.Println(result.Value.Inspect()) // 42
+}
+```
+
+Import `monkey-go/engine`. The Go host receives the value and structured
+diagnostics independently of output. A session retains its variables,
+functions and macro definitions across calls, like the REPL. Independent
+sessions have independent arguments and output streams; a nil `Stdout`
+discards program output. Calls to a single session must be serialized by its
+host. Parse errors prevent execution, but executed side effects and registered
+macros are not rolled back after later errors. Use `engine.Check(filename,
+source)` for non-evaluating checks with a fresh macro environment.
+
+`engine` is the shared execution boundary for REPL and CLI; future VM and JIT
+backends can be selected there without duplicating file loading or diagnostics.
+
 ### Run tests
 
 ```sh

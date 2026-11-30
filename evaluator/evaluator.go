@@ -376,11 +376,17 @@ func evalIdentifier(
 		return forceBinding(val)
 	}
 
-	if builtin, ok := builtins[node.Value]; ok {
+	return lookupBuiltin(node.Value, env)
+}
+
+func lookupBuiltin(name string, env *object.Environment) object.Object {
+	if builtin, ok := env.LookupBuiltin(name); ok {
 		return builtin
 	}
-
-	return newError("identifier not found: %s", node.Value)
+	if builtin, ok := builtins[name]; ok {
+		return builtin
+	}
+	return newError("identifier not found: %s", name)
 }
 
 func evalExpressions(

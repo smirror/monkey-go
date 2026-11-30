@@ -1,0 +1,135 @@
+// Package cli translates command-line requests into engine and REPL operations.
+package cli
+
+import (
+	"fmt"
+	"io"
+	"monkey-go/diagnostic"
+	"monkey-go/engine"
+	"monkey-go/repl"
+	"os"
+	"os/user"
+)
+
+const (
+	ExitOK      = 0
+	ExitFailure = 1
+	ExitUsage   = 2
+)
+
+const usage = "Usage: monkey [repl | run <file> [args...] | check <file> | help]\n"
+
+// Streams separates the process boundary from the command implementation.
+// Callers supply non-nil readers and writers.
+type Streams struct {
+	In       io.Reader
+	Out, Err io.Writer
+}
+
+// Run is a testable command entry point. Only main calls os.Exit.
+func Run(args []string, streams Streams) int {
+	if len(args) == 0 {
+		return runREPL(nil, streams)
+	}
+	switch args[0] {
+	case "repl":
+		return runREPL(args[1:], streams)
+	case "run":
+		return executeFile(args[1:], streams, false)
+	case "check":
+		return executeFile(args[1:], streams, true)
+	case "help", "-h", "--help":
+		return showHelp(args[1:], streams)
+	default:
+		return usageError(streams.Err, "unknown command: "+args[0])
+	}
+}
+
+func showHelp(args []string, streams Streams) int {
+	if len(args) != 0 {
+		return usageError(streams.Err, "help takes no arguments")
+	}
+	if _, err := io.WriteString(streams.Out, usage); err != nil {
+		return ioFailure(streams.Err, err)
+	}
+	return ExitOK
+}
+
+func runREPL(args []string, streams Streams) int {
+	if len(args) != 0 {
+		return usageError(streams.Err, "repl takes no arguments")
+	}
+	current, _ := user.Current()
+	name := username(current)
+	if _, err := fmt.Fprintf(streams.Out, "Hello %s! This is the Monkey programming language!\nFeel free to type in commands\n", name); err != nil {
+		return ioFailure(streams.Err, err)
+	}
+	return finishREPL(streams, name)
+}
+
+func username(current *user.User) string {
+	if current == nil {
+		return "user"
+	}
+	return current.Username
+}
+
+func finishREPL(streams Streams, name string) int {
+	if !repl.Run(streams.In, streams.Out, streams.Err) {
+		return ExitFailure
+	}
+	if _, err := fmt.Fprintf(streams.Out, "Goodbye %s!\nSee you again!\n", name); err != nil {
+		return ioFailure(streams.Err, err)
+	}
+	return ExitOK
+}
+
+func executeFile(args []string, streams Streams, checkOnly bool) int {
+	if len(args) == 0 {
+		return usageError(streams.Err, "missing source file")
+	}
+	if checkOnly && len(args) != 1 {
+		return usageError(streams.Err, "check takes exactly one source file")
+	}
+	source, err := os.ReadFile(args[0])
+	if err != nil {
+		return ioFailure(streams.Err, err)
+	}
+	return processSource(args, string(source), streams, checkOnly)
+}
+
+func processSource(args []string, source string, streams Streams, checkOnly bool) int {
+	if checkOnly {
+		return reportDiagnostics(streams.Err, engine.Check(args[0], source))
+	}
+	session := engine.NewSession(engine.Options{Stdout: streams.Out, Args: args[1:]})
+	result := session.Execute(args[0], source)
+	return reportDiagnostics(streams.Err, result.Diagnostics)
+}
+
+func reportDiagnostics(out io.Writer, reports []diagnostic.Diagnostic) int {
+	for _, report := range reports {
+		if err := diagnostic.Write(out, report); err != nil {
+			return ExitFailure
+		}
+	}
+	if len(reports) == 0 {
+		return ExitOK
+	}
+	switch reports[0].Kind {
+	case diagnostic.Syntax, diagnostic.Macro:
+		return ExitUsage
+	default:
+		return ExitFailure
+	}
+}
+
+func usageError(out io.Writer, message string) int {
+	_, _ = io.WriteString(out, message+"\n"+usage)
+	return ExitUsage
+}
+
+func ioFailure(out io.Writer, err error) int {
+	_ = diagnostic.Write(out, diagnostic.Diagnostic{Kind: diagnostic.IO, Message: err.Error()})
+	return ExitFailure
+}
