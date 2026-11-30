@@ -35,20 +35,28 @@ func finiteFloat(value float64) object.Object {
 	return &object.Float{Value: value}
 }
 
+// Integers are always finite; only host-supplied Float values need validation.
+func isFiniteNumber(value object.Object) bool {
+	if floating, ok := value.(*object.Float); ok {
+		return isFinite(floating.Value)
+	}
+	return true
+}
+
 func evalFloatInfixExpression(operator string, left, right object.Object) object.Object {
-	l, r := numericFloat(left), numericFloat(right)
-	if !isFinite(l) || !isFinite(r) {
+	if !isFiniteNumber(left) || !isFiniteNumber(right) {
 		return newError("non-finite float value")
 	}
 	switch operator {
 	case "==", "!=", "<", ">", "<=", ">=":
 		return evalNumericComparison(operator, compareNumbers(left, right))
 	default:
-		return evalFloatArithmetic(operator, l, r, left.Type(), right.Type())
+		return evalFloatArithmetic(operator, left, right)
 	}
 }
 
-func evalFloatArithmetic(operator string, l, r float64, leftType, rightType object.ObjectType) object.Object {
+func evalFloatArithmetic(operator string, left, right object.Object) object.Object {
+	l, r := numericFloat(left), numericFloat(right)
 	switch operator {
 	case "+":
 		return finiteFloat(l + r)
@@ -59,7 +67,7 @@ func evalFloatArithmetic(operator string, l, r float64, leftType, rightType obje
 	case "/":
 		return evalFloatDivide(l, r)
 	default:
-		return newError("unknown operator: %s %s %s", leftType, operator, rightType)
+		return newError("unknown operator: %s %s %s", left.Type(), operator, right.Type())
 	}
 }
 
