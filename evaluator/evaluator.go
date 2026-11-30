@@ -151,15 +151,20 @@ func evalPrefixExpression(operator string, right object.Object) object.Object {
 }
 
 func evalMinusPrefixOperatorExpression(right object.Object) object.Object {
-	if right.Type() != object.INTEGER_OBJ {
+	switch value := right.(type) {
+	case *object.Integer:
+		return evalIntegerNegate(value.Value)
+	case *object.Float:
+		return finiteFloat(-value.Value)
+	default:
 		return newError("unknown operator: -%s", right.Type())
 	}
-
-	return evalIntegerNegate(right.(*object.Integer).Value)
 }
 
 func evalInfixExpression(operator string, left, right object.Object) object.Object {
 	switch {
+	case usesFloatArithmetic(left, right):
+		return evalFloatInfixExpression(operator, left, right)
 	case operator == "==":
 		return nativeBoolToBooleanObject(objectsEqual(left, right))
 	case operator == "!=":

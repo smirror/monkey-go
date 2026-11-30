@@ -7,6 +7,7 @@ import (
 
 func FuzzLexer(f *testing.F) {
 	for _, input := range []string{
+		"1.5 1e-3 1e+ 1.2.3",
 		"", "let x = 1; x <= 2 && x != 0;", "// comment\r\n\tlet s = \"あ🙂\";",
 		"a\x00b", "\xff+1", "\"unterminated\n🙂", "== != && || & |",
 		"for i in range(3) { print(i); }", "\r\n\r\n", "\"\x00\xff\"",

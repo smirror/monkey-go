@@ -104,9 +104,42 @@ A nonzero remainder has the left operand's sign: `-5 % 3` is `-2`, while
 `MinInt64 % -1` is safely `0`, even though `MinInt64 / -1` returns an overflow
 error. These remainder rules follow the [Go integer operator specification](https://go.dev/ref/spec#Integer_operators).
 
-`<`, `<=`, `>`, `>=`, and `%` require integer operands; strings, booleans, and
-other types are rejected. Comparisons return a Boolean. Comparisons are binary:
-write `a <= b && b <= c` to check a range, rather than chaining `a <= b <= c`.
+`%` requires integer operands. Ordered comparisons accept integers and floats,
+but reject strings, booleans, and other types. Comparisons return a Boolean and
+are binary: write `a <= b && b <= c`, rather than chaining `a <= b <= c`.
+
+### Floats
+
+```monkey
+let x = 3.14;
+let y = 1.25e-3;
+2 + 0.5       // 2.5
+5 / 2.0       // 2.5 (5 / 2 is still integer division: 2)
+1 == 1.0      // true
+9007199254740993 > 9007199254740992.0 // true
+```
+
+Floats use IEEE 754 binary64 (`float64`). A decimal literal consists of digits
+with a fractional part (`.` followed by digits), an exponent (`e` or `E`,
+optional sign, then digits), or both. A sign before the literal is a unary
+operator. `.5` and `1.` are not accepted; write `0.5` and `1.0`.
+
+- `+`, `-`, `*`, `/` produce Float when either operand is Float; the integer
+  operand is converted to binary64, which may round large integers (not all
+  integers beyond 2^53 are exactly representable). Integer-only operations
+  retain their existing checked int64 semantics. `%` remains integer-only.
+- Equality and ordered comparisons between Integer and Float compare the exact
+  represented numeric values without rounding the integer to binary64. Float
+  equality is exact, not approximate (`0.1 + 0.2 != 0.3`). Both signed zeros
+  compare equal; Float zero is truthy, like Integer zero.
+- Decimal parsing and floating arithmetic round to nearest (ties to even).
+  Literal overflow is a syntax diagnostic; non-finite arithmetic results are
+  runtime errors. Division by either signed zero is an error. Subnormal values
+  and underflow to signed zero are allowed. NaN and infinity are not language
+  values. REPL output uses shortest round-tripping decimal notation, adding
+  `.0` when needed to retain Float syntax.
+- Float values are not hash keys or array indices. `range()` remains
+  integer-only. Explicit type conversion functions are deferred to #203.
 
 ### Operator Precedence
 
@@ -161,9 +194,10 @@ an operand error propagates immediately. `!=` is the negation of `==`.
 
 | Operands | Rule for `==` |
 |----------|---------------|
-| Two integers or two booleans | Compare their values |
+| Two numbers (Integer or Float, including mixed types) | Compare their exact represented numeric values |
+| Two booleans | Compare their values |
 | Two strings | Compare their exact contents, without Unicode normalization or case folding |
-| Different types | `false`, without implicit conversion |
+| Different types other than mixed numeric operands | `false`, without implicit conversion |
 | Two arrays, hashes, functions, builtins, or ranges | `true` only for the same object; contents are not compared recursively |
 | Legacy internal null values | The same internal null singleton compares equal |
 
@@ -677,7 +711,7 @@ concrete need.
 ### High Priority
 - [x] Single-line comments (`//`)
 - [ ] Block comments (`/* */`)
-- [ ] Float type
+- [x] Float type
 - [x] Logical operators (`&&`, `||`)
 - [x] Comparison operators (`<=`, `>=`)
 - [x] Modulo operator (`%`)
