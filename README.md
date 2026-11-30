@@ -123,10 +123,33 @@ than these binary operators; parentheses can override the grouping.
 | `==`, `!=` | Equality comparisons |
 | `&&` | Logical AND |
 | `\|\|` | Logical OR |
-| `=` | Assignment |
+| `=`, `+=`, `-=`, `*=`, `/=` | Assignment |
 
 For example, `20 % 6 * 3` evaluates to `6`, and `1 + 2 <= 7 % 4` evaluates
 to `true`.
+
+### Compound assignment
+
+```monkey
+let x = 10;
+x += 2;  // 12
+x *= 3;  // 36
+x /= 4;  // 9
+x -= 1;  // 8
+```
+
+`+=`, `-=`, `*=`, and `/=` require an existing identifier, use the
+corresponding binary operator's type and error rules, and return the assigned
+value. Like `=`, they associate right to left: `x += y *= 2` updates
+`y` before storing the result in `x`.
+
+The target binding and old value are captured before the right-hand side is
+evaluated once. Even if that expression shadows the name or assigns to the
+same variable, the final store targets the original slot. A lazy parameter
+is forced once and updated locally, not in the caller. A missing binding
+fails before evaluating the right-hand side. Errors and control-flow exits
+prevent the final store but do not roll back earlier side effects. Index
+assignment and `%=` are not part of this feature.
 
 ### Booleans
 
@@ -689,7 +712,7 @@ concrete need.
 
 ### Medium Priority
 - [ ] Escape sequences (`\n`, `\t`, `\\`)
-- [ ] Compound assignment operators (`+=`, `-=`, `*=`, `/=`)
+- [x] Compound assignment operators (`+=`, `-=`, `*=`, `/=`)
 - [ ] String functions (split, replace, trim, upper/lower)
 - [ ] Array/Hash functions (map, filter, sort, reverse, keys, values)
 - [ ] Type conversion functions (`int()`, `string()`, `float()`)

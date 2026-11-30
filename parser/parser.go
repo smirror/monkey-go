@@ -11,7 +11,7 @@ import (
 const (
 	_ int = iota
 	LOWEST
-	ASSIGN_PREC // =
+	ASSIGN_PREC // =, +=, -=, *=, /=
 	OR_PREC     // ||
 	AND_PREC    // &&
 	EQUALS      // ==
@@ -24,22 +24,26 @@ const (
 )
 
 var precedencs = map[token.TokenType]int{
-	token.ASSIGN:   ASSIGN_PREC, // =
-	token.OR:       OR_PREC,     // ||
-	token.AND:      AND_PREC,    // &&
-	token.EQ:       EQUALS,      // ==
-	token.NOT_EQ:   EQUALS,      // !=
-	token.LT:       LESSGREATER, // <
-	token.GT:       LESSGREATER, // >
-	token.LTE:      LESSGREATER, // <=
-	token.GTE:      LESSGREATER, // >=
-	token.PLUS:     SUM,         // +
-	token.MINUS:    SUM,         // -
-	token.SLASH:    PRODUCT,     // /
-	token.ASTERISK: PRODUCT,     // *
-	token.MODULO:   PRODUCT,     // %
-	token.LPAREN:   CALL,        // (
-	token.LBRACKET: INDEX,       // [
+	token.ASSIGN:          ASSIGN_PREC, // =
+	token.PLUS_ASSIGN:     ASSIGN_PREC, // +=
+	token.MINUS_ASSIGN:    ASSIGN_PREC, // -=
+	token.ASTERISK_ASSIGN: ASSIGN_PREC, // *=
+	token.SLASH_ASSIGN:    ASSIGN_PREC, // /=
+	token.OR:              OR_PREC,     // ||
+	token.AND:             AND_PREC,    // &&
+	token.EQ:              EQUALS,      // ==
+	token.NOT_EQ:          EQUALS,      // !=
+	token.LT:              LESSGREATER, // <
+	token.GT:              LESSGREATER, // >
+	token.LTE:             LESSGREATER, // <=
+	token.GTE:             LESSGREATER, // >=
+	token.PLUS:            SUM,         // +
+	token.MINUS:           SUM,         // -
+	token.SLASH:           PRODUCT,     // /
+	token.ASTERISK:        PRODUCT,     // *
+	token.MODULO:          PRODUCT,     // %
+	token.LPAREN:          CALL,        // (
+	token.LBRACKET:        INDEX,       // [
 }
 
 type (
@@ -107,6 +111,10 @@ func New(l *lexer.Lexer) *Parser {
 	p.registerInfix(token.LPAREN, p.parseCallExpression)
 	p.registerInfix(token.LBRACKET, p.parseIndexExpression)
 	p.registerInfix(token.ASSIGN, p.parseAssignExpression)
+	p.registerInfix(token.PLUS_ASSIGN, p.parseAssignExpression)
+	p.registerInfix(token.MINUS_ASSIGN, p.parseAssignExpression)
+	p.registerInfix(token.ASTERISK_ASSIGN, p.parseAssignExpression)
+	p.registerInfix(token.SLASH_ASSIGN, p.parseAssignExpression)
 
 	//2つトークンに読み込む。curTokenとpeekTokenの両方がセットされる。
 	p.nextToken()

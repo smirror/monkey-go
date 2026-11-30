@@ -163,3 +163,29 @@ func assertEnvironmentMissing(t *testing.T, env *Environment, name ast.Symbol) {
 		t.Fatalf("unexpected binding %q: %v", name.Name, value)
 	}
 }
+
+func TestResolvedBindingKeepsOriginalSlot(t *testing.T) {
+	root := NewEnvironment()
+	child := NewEnclosedEnvironment(root)
+	name := ast.Symbol{Name: "value"}
+	first := &Integer{Value: 1}
+	second := &Integer{Value: 2}
+	third := &Integer{Value: 3}
+	root.SetSymbol(name, first)
+	binding, ok := child.ResolveBinding(name)
+	if !ok {
+		t.Fatal("missing outer binding")
+	}
+	if got := binding.Value(); got != first {
+		t.Fatalf("binding value = %v", got)
+	}
+	child.SetSymbol(name, second)
+	if got := binding.Set(third); got != third {
+		t.Fatalf("stored value = %v", got)
+	}
+	assertEnvironmentBinding(t, root, name, third)
+	assertEnvironmentBinding(t, child, name, second)
+	if _, ok := child.ResolveBinding(ast.Symbol{Name: "missing"}); ok {
+		t.Fatal("resolved missing symbol")
+	}
+}
