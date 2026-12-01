@@ -41,7 +41,8 @@ bottom, union membership/widening, and None to Option[T]. Containers and
 Ref are invariant initially. Numeric assignment does not perform implicit
 conversion; the checker can fit integer literals exactly to an expected f64.
 The first checker slice generalizes only direct immutable top-level function
-declarations; each call has a fresh solver instantiation. Wider generalization,
+declarations; each call has a fresh solver instantiation with rigid caller
+variables. Wider generalization,
 generic recursion, overload constraints, control-flow narrowing, record/enum
 identity and typed imports are subsequent work. Never and unsupported numeric widths must not acquire runtime values
 merely because a descriptor exists.

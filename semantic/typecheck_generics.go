@@ -50,11 +50,11 @@ func (c *checker) schemeFor(node *ast.Identifier) (types.Scheme, bool) {
 
 func (c *checker) identifierExpected(node *ast.Identifier, expected *types.Type) *types.Type {
 	scheme, ok := c.schemeFor(node)
-	if !ok || expected.Kind() != types.Function || !types.Concrete(expected) {
+	if !ok || expected.Kind() != types.Function {
 		return c.identifier(node)
 	}
-	var solver types.Solver
-	if err := solver.Unify(scheme.Instantiate(), expected); err != nil {
+	instance, solver := scheme.InstantiateScoped()
+	if err := solver.Unify(instance, expected); err != nil || solver.HasUnresolved(instance) {
 		return c.error(node, "cannot instantiate %s as %s", scheme.String(), types.SourceString(expected))
 	}
 	return expected
@@ -62,7 +62,7 @@ func (c *checker) identifierExpected(node *ast.Identifier, expected *types.Type)
 
 func resultHint(solver *types.Solver, signature, expected *types.Type) {
 	result := signature.Arguments()[0]
-	if !types.Concrete(result) && types.Concrete(expected) {
+	if solver.HasUnresolved(result) && expected.Kind() != types.Invalid {
 		// Equality fitting is an optional bidirectional hint. Unify is
 		// transactional; if it fails the argument constraints still apply.
 		_ = solver.Unify(result, expected)
@@ -74,12 +74,8 @@ func (c *checker) constrainGeneric(node ast.Node, solver *types.Solver, actual, 
 		return
 	}
 	formal = solver.Resolve(formal)
-	if types.Concrete(formal) {
+	if !solver.HasUnresolved(formal) {
 		c.require(node, actual, formal)
-		return
-	}
-	if !types.Concrete(actual) {
-		c.error(node, "generic argument requires a concrete type")
 		return
 	}
 	if err := solver.Unify(formal, actual); err != nil {
@@ -89,27 +85,26 @@ func (c *checker) constrainGeneric(node ast.Node, solver *types.Solver, actual, 
 
 func (c *checker) finishInstantiation(node ast.Node, solver *types.Solver, signature *types.Type) *types.Type {
 	resolved := solver.Resolve(signature)
-	if !types.Concrete(resolved) {
+	if solver.HasUnresolved(resolved) {
 		return c.error(node, "generic type arguments are unresolved; add a concrete type annotation")
 	}
 	return resolved
 }
 
 func (c *checker) genericCall(node *ast.CallExpression, scheme types.Scheme, expected *types.Type, scope *returnTypes) *types.Type {
-	signature := scheme.Instantiate()
+	signature, solver := scheme.InstantiateScoped()
 	params := signature.Parameters()
 	c.recordCallModes(node, params)
 	if len(node.Arguments) != len(params) {
 		return c.error(node, "expected %d arguments, got %d", len(params), len(node.Arguments))
 	}
-	var solver types.Solver
-	resultHint(&solver, signature, expected)
+	resultHint(solver, signature, expected)
 	exit := false
 	for i, arg := range node.Arguments {
 		param := params[i]
 		formal := solver.Resolve(param.Type)
 		var hint *types.Type
-		if types.Concrete(formal) {
+		if !solver.HasUnresolved(formal) {
 			hint = formal
 		}
 		argScope := scope
@@ -122,9 +117,9 @@ func (c *checker) genericCall(node *ast.CallExpression, scheme types.Scheme, exp
 		} else {
 			exit = exit || actual.Kind() == types.Never
 		}
-		c.constrainGeneric(arg, &solver, actual, formal)
+		c.constrainGeneric(arg, solver, actual, formal)
 	}
-	resolved := c.finishInstantiation(node, &solver, signature)
+	resolved := c.finishInstantiation(node, solver, signature)
 	if resolved == nil {
 		return nil
 	}
@@ -136,17 +131,16 @@ func (c *checker) genericCall(node *ast.CallExpression, scheme types.Scheme, exp
 }
 
 func (c *checker) genericCallback(node ast.Expression, scheme types.Scheme, inputs []*types.Type, expected *types.Type) *types.Type {
-	signature := scheme.Instantiate()
+	signature, solver := scheme.InstantiateScoped()
 	params := signature.Parameters()
 	if len(inputs) != len(params) {
 		return c.error(node, "callback expects %d parameters, got %d", len(inputs), len(params))
 	}
-	var solver types.Solver
-	resultHint(&solver, signature, expected)
+	resultHint(solver, signature, expected)
 	for i, input := range inputs {
-		c.constrainGeneric(node, &solver, input, params[i].Type)
+		c.constrainGeneric(node, solver, input, params[i].Type)
 	}
-	resolved := c.finishInstantiation(node, &solver, signature)
+	resolved := c.finishInstantiation(node, solver, signature)
 	if resolved == nil {
 		return nil
 	}

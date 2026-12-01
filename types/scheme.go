@@ -56,12 +56,23 @@ func collectVariables(t *Type, seen map[ID]bool, variables *[]*Type) {
 // Instantiate allocates new variables for every use. Solver state from one
 // call cannot specialize the scheme or leak into a later call.
 func (s Scheme) Instantiate() *Type {
+	body, _ := s.InstantiateScoped()
+	return body
+}
+
+// InstantiateScoped returns the fresh signature and a solver that may bind
+// only its new variables. Any variables in the caller are rigid: inferring
+// a callee must never silently specialize the enclosing generic function.
+func (s Scheme) InstantiateScoped() (*Type, *Solver) {
 	bindings := make(map[ID]*Type, len(s.variables))
+	flexible := make(map[ID]bool, len(s.variables))
 	for _, v := range s.variables {
-		bindings[v.ID()] = FreshVariable()
+		fresh := FreshVariable()
+		bindings[v.ID()] = fresh
+		flexible[fresh.ID()] = true
 	}
-	solver := Solver{bindings: bindings}
-	return solver.Resolve(s.body)
+	renaming := Solver{bindings: bindings}
+	return renaming.Resolve(s.body), &Solver{flexible: flexible}
 }
 
 func (s Scheme) String() string {

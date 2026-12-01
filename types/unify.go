@@ -10,13 +10,14 @@ import (
 // checker, not to unification. A failed Unify is transactional.
 type Solver struct {
 	bindings map[ID]*Type
+	flexible map[ID]bool // nil for an unrestricted solver; scoped instances bind only these variables
 }
 
 func (s *Solver) Unify(left, right *Type) error {
 	if left.Kind() == Invalid || right.Kind() == Invalid {
 		return fmt.Errorf("cannot unify invalid types")
 	}
-	trial := Solver{bindings: maps.Clone(s.bindings)}
+	trial := Solver{bindings: maps.Clone(s.bindings), flexible: s.flexible}
 	if trial.bindings == nil {
 		trial.bindings = make(map[ID]*Type)
 	}
@@ -32,10 +33,10 @@ func (s *Solver) unify(left, right *Type) error {
 	if Equal(left, right) {
 		return nil
 	}
-	if left.Kind() == Variable {
+	if s.canBind(left) {
 		return s.bind(left, right)
 	}
-	if right.Kind() == Variable {
+	if s.canBind(right) {
 		return s.bind(right, left)
 	}
 	if !sameShape(left, right) {
@@ -143,4 +144,25 @@ func (s *Solver) resolveParameters(params []Parameter) []Parameter {
 		resolved[i] = Parameter{Type: s.Resolve(param.Type), ByName: param.ByName}
 	}
 	return resolved
+}
+
+
+func (s *Solver) canBind(t *Type) bool {
+	return t.Kind() == Variable && (s.flexible == nil || s.flexible[t.ID()])
+}
+
+// HasUnresolved reports whether a resolved type still contains an unbound
+// flexible variable. Rigid variables from an enclosing quantified function
+// are legitimate abstract types, not missing constraints.
+func (s *Solver) HasUnresolved(t *Type) bool {
+	return s.hasUnresolved(s.Resolve(t))
+}
+
+func (s *Solver) hasUnresolved(t *Type) bool {
+	if t.Kind() == Invalid || s.canBind(t) {
+		return true
+	}
+	return t.anyChild(func(child *Type) bool {
+		return s.hasUnresolved(child)
+	})
 }

@@ -35,3 +35,39 @@ func TestFunctionSchemeRejectsResultOnlyVariable(t *testing.T) {
 		t.Fatal("result-only variable accepted")
 	}
 }
+
+
+func TestScopedInstantiationDoesNotSpecializeCaller(t *testing.T) {
+	v := FreshVariable()
+	body, _ := Callable([]Parameter{{Type: v}}, v)
+	scheme, err := QuantifyFunction(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, solver := scheme.InstantiateScoped()
+	rigid := FreshVariable()
+	if !solver.HasUnresolved(instance) {
+		t.Fatal("fresh scheme variable was not reported")
+	}
+	flexible := instance.Parameters()[0].Type
+	if err := solver.Unify(flexible, rigid); err != nil {
+		t.Fatal(err)
+	}
+	if solver.HasUnresolved(instance) {
+		t.Fatal("rigid caller type was mistaken for an unsolved callee")
+	}
+	if err := solver.Unify(flexible, I64); err == nil {
+		t.Fatal("callee specialized a rigid caller variable")
+	}
+	if !Equal(solver.Resolve(flexible), rigid) || !Equal(solver.Resolve(rigid), rigid) {
+		t.Fatal("failed unification modified the rigid caller")
+	}
+	option, _ := Apply(Option, rigid)
+	if !AssignableRigid(NoneType, option) || AssignableRigid(I64, rigid) {
+		t.Fatal("abstract assignability is not conservative")
+	}
+	union, _ := Join(rigid, Text)
+	if !AssignableRigid(rigid, union) || !AssignableRigid(Text, union) {
+		t.Fatal("abstract union membership failed")
+	}
+}

@@ -64,8 +64,10 @@ with a separate return boundary. The checker does not force their evaluation.
 The first rank-1 inference slice generalizes direct, immutable, unannotated
 top-level function declarations. Unannotated parameters become distinct type
 variables, and a scheme explicitly quantifies variables appearing in parameters.
-Every call uses a fresh instantiation and the structural equality solver;
-a concrete expected result can provide a fitting hint. For example,
+Every call uses a fresh instantiation and the structural equality solver.
+The callee's fresh variables are flexible, but enclosing generic variables
+are rigid: generic-to-generic calls compose without specializing the caller.
+An expected result can provide a fitting hint. For example,
 `let id = fn(x) { x }; id(1); id("text")` checks both calls independently.
 A polymorphic function may also be specialized by a concrete callable
 annotation or a typed callback. `BindingSchemes`, `State.LookupScheme` and
@@ -77,9 +79,11 @@ frames are deliberately not relocated by this pass.
 The initial value restriction excludes mutable bindings, non-top-level
 generalization and arbitrary function-valued expressions. Unsupported
 overload constraints (such as `fn(x, y) { x + y }`) require annotations;
-generic recursion, explicit generic declaration syntax, generic-to-generic
-unresolved calls, flow narrowing, typed module imports, first-class
-polymorphic builtins and candidate-frame lowering remain future work.
+generic recursion, explicit generic declaration syntax, flow narrowing,
+typed module imports, first-class polymorphic builtins and candidate-frame
+lowering remain future work. General forward declarations are not added:
+mutual recursion is expressible via explicitly typed mutable callable cells,
+consistent with the existing lexical/runtime rules.
 Unsupported constructs receive diagnostics rather than falling back to Any.
 The full engine and Compiler/VM integration is intentionally separate.
 

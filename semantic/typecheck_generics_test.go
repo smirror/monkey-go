@@ -22,6 +22,10 @@ func TestStaticGenericCalls(t *testing.T) {
 		{"let id = fn(x) { x }; let a: Array[i64] = id([]); a", "Array[i64]"},
 		{"let id = fn(lazy x) { x }; id(1)", "i64"},
 		{"let keep = fn(x) { let mut y = x; y = x; y }; keep(\"x\")", "String"},
+		{"let id = fn(x) { x }; let wrap = fn(x) { some(id(x)) }; wrap(1)", "Option[i64]"},
+		{"let id = fn(x) { x }; let f = fn(x) { [id(x), id(\"x\")] }; f(1)", "Array[String | i64]"},
+		{"let id = fn(x) { x }; let f = fn(x) { map([x], id) }; f(true)", "Array[Bool]"},
+		{"let id = fn(x) { x }; let f = fn(x) { id([x]) }; f(1)", "Array[i64]"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.source, func(t *testing.T) {
@@ -43,6 +47,7 @@ func TestStaticGenericValueRestriction(t *testing.T) {
 		{"let f = fn(x) { x + 1 }; f(1)", "requires a type annotation"},
 		{"let mut n = 1; let set = fn(x) { n = x; }; set(\"x\")", "expected i64"},
 		{"let f = fn(x) { f(x) }; f(1)", "type of f is unavailable"},
+		{"let id = fn(x) { x }; let f = fn(x) { let y: i64 = id(x); y }; f(\"x\")", "expected i64"},
 		{"let id = fn(x) { x }; let f: fn(i64) -> String = id;", "cannot instantiate"},
 	}
 	for _, tc := range cases {

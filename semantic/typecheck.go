@@ -79,7 +79,7 @@ func (c *checker) require(node ast.Node, actual, expected *types.Type) bool {
 	if actual == nil || expected == nil {
 		return false
 	}
-	if !types.Equal(actual, expected) && actual.Kind() != types.Never && !types.Assignable(actual, expected) {
+	if !types.AssignableRigid(actual, expected) {
 		c.error(node, "expected %s, got %s", types.SourceString(expected), types.SourceString(actual))
 		return false
 	}

@@ -63,6 +63,7 @@ func TestStaticInference(t *testing.T) {
 		{"let f = fn(n: i64) -> i64 { if (n == 0) { 1 } else { n * f(n - 1) } }; f(3)", "i64"},
 		{"let f = fn(x: i64) -> i64 { if (x > 0) { return x; } else { return 0; }; \"unreachable\" }; f(1)", "i64"},
 		{"let mut n = 0; let f = fn() { n += 1 }; f()", "i64"},
+		{"let mut even: fn(i64) -> Bool = fn(n) { false }; let odd = fn(n: i64) -> Bool { if (n == 0) { false } else { even(n - 1) } }; even = fn(n: i64) -> Bool { if (n == 0) { true } else { odd(n - 1) } }; even(4)", "Bool"},
 		{"let f = fn(lazy x: i64) -> i64 { 0 }; f(1 / 0)", "i64"},
 		{"let f = fn(lazy x: i64) -> i64 { x }; f(if (true) { return 1; } else { 2 })", "i64"},
 		{"let m = macro(x) { x; }; m(1 + 2)", "i64"},

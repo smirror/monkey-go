@@ -92,6 +92,16 @@ func Assignable(from, to *Type) bool {
 	return assignConcrete(from, to)
 }
 
+// AssignableRigid applies the same conservative widening rules while treating
+// inference variables as opaque, universally quantified types. It is for a
+// generic body or a resolved scoped instantiation, not for solving variables.
+func AssignableRigid(from, to *Type) bool {
+	if from.Kind() == Invalid || to.Kind() == Invalid {
+		return false
+	}
+	return assignConcrete(from, to)
+}
+
 func assignConcrete(from, to *Type) bool {
 	if Equal(from, to) || from.Kind() == Never {
 		return true
