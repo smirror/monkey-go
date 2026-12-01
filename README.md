@@ -38,6 +38,7 @@ go build -o monkey .
 ./monkey repl
 ./monkey run program.mk hello "two words"
 ./monkey check program.mk
+./monkey check --types program.mk
 ```
 
 ```monkey
@@ -50,8 +51,9 @@ Running without a subcommand still starts the REPL. `run` executes the whole
 file with a fresh session; it prints only explicit program output, not the
 last expression. `args()` returns a new array of strings (excluding the file
 name); the REPL has no program arguments. `check` parses and expands macros
-without evaluating the program. It is not a static type checker and does
-not detect runtime-only errors.
+without evaluating the program. Add `--types` to also resolve names and run
+the static type checker, without changing the syntax-only default. Neither
+mode detects every runtime-only error. See [static analysis and sessions](docs/type-analysis-session.md).
 
 Exit status: 0 on success, 1 on runtime or IO failure, 2 on invalid command
 usage, syntax errors or macro-expansion errors. Program output goes to stdout;
@@ -323,7 +325,7 @@ General forward references are not supported yet. `mut` is contextual:
 Static type checking remains a separate step; immutability is not a
 compile-time constant or a deep-freeze operation.
 
-### Type annotation syntax (front-end only)
+### Type annotation syntax (parsing and static analysis)
 
 ```monkey
 let value: i64 = 42;
@@ -339,8 +341,9 @@ numeric names remain unchanged. Identifiers can now contain digits after their
 first character. The type model uses Rust-style numeric names such as
 `i64` and `f64`. This is syntax support only: the unchecked interpreter
 rejects an annotated declaration or function when evaluated rather than
-silently discarding its annotation. `check` still performs syntax and
-macro checks only. Static type checking will be integrated in subsequent PRs.
+silently discarding its annotation. `check --types` invokes the independent
+static checker; ordinary `check` still performs syntax and macro checks only.
+Execution of checked annotations is tracked by #259.
 
 ### Integers
 
@@ -1222,8 +1225,8 @@ non-null language guarantee.
 The adopted direction in [#197](https://github.com/smirror/monkey-go/issues/197)
 separates the roles of Unit, Option, Result and terminating diagnostics.
 The runtime representations and explicit handling APIs are implemented.
-Static type checking, generic type arguments, exhaustiveness, and automatic
-propagation syntax remain future work. The shared specification and conformance
+Generic type arguments and static checking are available for analysis;
+typed execution, exhaustiveness, and automatic propagation syntax remain future work. The shared specification and conformance
 suite are tracked in [#211](https://github.com/smirror/monkey-go/issues/211)
 and [#212](https://github.com/smirror/monkey-go/issues/212).
 
