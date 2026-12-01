@@ -7,6 +7,7 @@ import (
 	"monkey-go/ast"
 	"monkey-go/diagnostic"
 	"monkey-go/evaluator"
+	"monkey-go/fileio"
 	"monkey-go/lexer"
 	"monkey-go/object"
 	"monkey-go/parser"
@@ -17,6 +18,8 @@ import (
 type Options struct {
 	Stdout io.Writer
 	Args   []string
+	// Files is a host-owned, rooted filesystem grant. Zero denies access.
+	Files fileio.Access
 }
 
 // Session owns persistent runtime and macro definitions. Separate sessions
@@ -38,7 +41,7 @@ func NewSession(options Options) *Session {
 		options.Stdout = io.Discard
 	}
 	return &Session{
-		env:      evaluator.NewRuntimeEnvironment(options.Stdout, options.Args),
+		env:      evaluator.NewRuntimeEnvironmentWithFiles(options.Stdout, options.Args, options.Files),
 		macroEnv: object.NewEnvironment(),
 	}
 }

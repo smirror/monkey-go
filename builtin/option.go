@@ -37,18 +37,27 @@ func optionPresence(value object.Object) object.Object {
 	return &object.Boolean{Value: present}
 }
 
-// UnwrapOr explicitly obtains the payload or the supplied fallback. As with
-// other builtins, both arguments are evaluated eagerly.
+// UnwrapOr explicitly obtains a present Option or successful Result payload,
+// or the supplied fallback. Both arguments are evaluated eagerly.
 func UnwrapOr(args ...object.Object) object.Object {
 	if len(args) != 2 {
 		return runtimeError("wrong number of arguments to `unwrap_or`. got=%d, want=2", len(args))
 	}
-	option, ok := args[0].(*object.Option)
-	if !ok {
-		return runtimeError("argument 1 to `unwrap_or` must be OPTION, got %s", args[0].Type())
+	switch value := args[0].(type) {
+	case *object.Option:
+		payload, present := value.Get()
+		return payloadOr(payload, present, args[1])
+	case *object.Result:
+		payload, success := value.Get()
+		return payloadOr(payload, success, args[1])
+	default:
+		return runtimeError("argument 1 to `unwrap_or` must be OPTION or RESULT, got %s", args[0].Type())
 	}
-	if value, present := option.Get(); present {
+}
+
+func payloadOr(value object.Object, present bool, fallback object.Object) object.Object {
+	if present {
 		return value
 	}
-	return args[1]
+	return fallback
 }

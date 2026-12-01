@@ -6,6 +6,7 @@ import (
 	"io"
 	"monkey-go/diagnostic"
 	"monkey-go/engine"
+	"monkey-go/fileio"
 	"monkey-go/repl"
 	"os"
 	"os/user"
@@ -17,7 +18,7 @@ const (
 	ExitUsage   = 2
 )
 
-const usage = "Usage: monkey [repl | run <file> [args...] | check <file> | help]\n"
+const usage = "Usage: monkey [repl | run [--fs-root DIR] [--fs-write] <file> [args...] | check <file> | help]\n"
 
 // Streams separates the process boundary from the command implementation.
 // Callers supply non-nil readers and writers.
@@ -35,9 +36,9 @@ func Run(args []string, streams Streams) int {
 	case "repl":
 		return runREPL(args[1:], streams)
 	case "run":
-		return executeFile(args[1:], streams, false)
+		return runFile(args[1:], streams)
 	case "check":
-		return executeFile(args[1:], streams, true)
+		return executeFile(args[1:], streams, true, fileio.Access{})
 	case "help", "-h", "--help":
 		return showHelp(args[1:], streams)
 	default:
@@ -84,7 +85,7 @@ func finishREPL(streams Streams, name string) int {
 	return ExitOK
 }
 
-func executeFile(args []string, streams Streams, checkOnly bool) int {
+func executeFile(args []string, streams Streams, checkOnly bool, access fileio.Access) int {
 	if len(args) == 0 {
 		return usageError(streams.Err, "missing source file")
 	}
@@ -95,14 +96,14 @@ func executeFile(args []string, streams Streams, checkOnly bool) int {
 	if err != nil {
 		return ioFailure(streams.Err, err)
 	}
-	return processSource(args, string(source), streams, checkOnly)
+	return processSource(args, string(source), streams, checkOnly, access)
 }
 
-func processSource(args []string, source string, streams Streams, checkOnly bool) int {
+func processSource(args []string, source string, streams Streams, checkOnly bool, access fileio.Access) int {
 	if checkOnly {
 		return reportDiagnostics(streams.Err, engine.Check(args[0], source))
 	}
-	session := engine.NewSession(engine.Options{Stdout: streams.Out, Args: args[1:]})
+	session := engine.NewSession(engine.Options{Stdout: streams.Out, Args: args[1:], Files: access})
 	result := session.Execute(args[0], source)
 	return reportDiagnostics(streams.Err, result.Diagnostics)
 }
