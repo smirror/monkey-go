@@ -1,15 +1,15 @@
 package repl
 
 import (
-	"bufio"
 	"io"
 	"monkey-go/lexer"
+	"monkey-go/programio"
 	"monkey-go/token"
 	"strings"
 )
 
 // Read one complete REPL input, including optional multiline constructs.
-func nextREPLSource(scanner *bufio.Scanner, out io.Writer, input *strings.Builder) (string, bool, error) {
+func nextREPLSource(lines *programio.Lines, out io.Writer, input *strings.Builder) (string, bool, error) {
 	prompt := PROMPT
 	if input.Len() > 0 {
 		prompt = CONTINUATION_PROMPT
@@ -18,14 +18,14 @@ func nextREPLSource(scanner *bufio.Scanner, out io.Writer, input *strings.Builde
 		return "", true, err
 	}
 
-	if !scanner.Scan() {
-		if err := scanner.Err(); err != nil {
-			return "", true, err
-		}
+	line, present, err := lines.Next()
+	if err != nil {
+		return "", true, err
+	}
+	if !present {
 		// Let the parser diagnose unfinished input at EOF with a source span.
 		return input.String(), true, nil
 	}
-	line := scanner.Text()
 	if input.Len() == 0 && strings.EqualFold(strings.TrimSpace(line), "exit") {
 		return "", true, nil
 	}

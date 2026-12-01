@@ -1,12 +1,12 @@
 package repl
 
 import (
-	"bufio"
 	"fmt"
 	"io"
 	"monkey-go/diagnostic"
 	"monkey-go/engine"
 	"monkey-go/object"
+	"monkey-go/programio"
 	"strings"
 )
 
@@ -26,15 +26,15 @@ func StartWithErrorWriter(in io.Reader, out, errOut io.Writer) {
 // Run reports diagnostics and returns false if an IO failure stops the REPL.
 // Syntax, macro and runtime errors do not terminate an interactive session.
 func Run(in io.Reader, out, errOut io.Writer) bool {
-	scanner := bufio.NewScanner(in)
+	lines := programio.NewLines(in)
 	session := replSession{
-		execution: engine.NewSession(engine.Options{Stdout: out}),
+		execution: engine.NewSession(engine.Options{Stdout: out, Stdin: lines}),
 		out:       out,
 		errOut:    errOut,
 	}
 	var input strings.Builder
 	for {
-		source, done, err := nextREPLSource(scanner, out, &input)
+		source, done, err := nextREPLSource(lines, out, &input)
 		if err != nil {
 			session.reportIOError(err)
 			return false
