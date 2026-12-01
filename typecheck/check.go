@@ -1,0 +1,194 @@
+// Package typecheck performs static analysis of expanded Monkey programs.
+// It does not evaluate source or invoke host capabilities.
+package typecheck
+
+import (
+	"fmt"
+	"maps"
+	"monkey-go/ast"
+	"monkey-go/diagnostic"
+	"monkey-go/semantic"
+	"monkey-go/token"
+	"monkey-go/types"
+	"slices"
+)
+
+const DiagnosticKind diagnostic.Kind = "type"
+
+// State owns both lexical and type identities for accepted submissions.
+type State struct {
+	names *semantic.State
+	bindings map[semantic.BindingID]*types.Type
+	schemes map[semantic.BindingID]scheme
+}
+
+func NewState(options semantic.Options) *State {
+	return &State{
+		names: semantic.NewState(options),
+		bindings: make(map[semantic.BindingID]*types.Type),
+		schemes: make(map[semantic.BindingID]scheme),
+	}
+}
+
+func (s *State) Lookup(name string) (*types.Type, bool) {
+	binding, ok := s.names.Lookup(name)
+	if !ok {
+		return nil, false
+	}
+	typ, ok := s.bindings[binding.ID]
+	return typ, ok
+}
+
+type Result struct {
+	Analysis *semantic.Analysis
+	Type *types.Type
+	Diagnostics []diagnostic.Diagnostic
+	Operations map[*ast.InfixExpression]types.Operation
+	CallModes map[*ast.CallExpression][]semantic.ArgumentMode
+	Quantified map[semantic.BindingID][]types.ID
+	Next *State
+}
+
+type checker struct {
+	result *Result
+	bindings map[semantic.BindingID]*types.Type
+	schemes map[semantic.BindingID]scheme
+	nodes map[ast.Node]*types.Type
+	order []ast.Node
+	solver types.Solver
+	generalized map[types.ID]bool
+}
+
+type returns struct {
+	expected *types.Type
+	values []*types.Type
+}
+
+// Check resolves and checks a successfully parsed, macro-expanded program.
+// A failed submission cannot mutate the prior lexical or type state.
+func Check(program *ast.Program, previous *State) *Result {
+	if previous == nil || previous.names == nil {
+		previous = NewState(semantic.Options{})
+	}
+	analysis := semantic.Resolve(program, previous.names)
+	result := &Result{
+		Analysis: analysis, Diagnostics: slices.Clone(analysis.Diagnostics),
+		Operations: make(map[*ast.InfixExpression]types.Operation),
+		CallModes: make(map[*ast.CallExpression][]semantic.ArgumentMode),
+		Quantified: make(map[semantic.BindingID][]types.ID),
+	}
+	if len(result.Diagnostics) != 0 {
+		return result
+	}
+	c := &checker{
+		result: result, bindings: maps.Clone(previous.bindings), schemes: maps.Clone(previous.schemes),
+		nodes: make(map[ast.Node]*types.Type), generalized: make(map[types.ID]bool),
+	}
+	for id, scheme := range c.schemes {
+		c.rememberScheme(id, scheme)
+	}
+	ret := &returns{}
+	normal := c.statements(program.Statements, ret)
+	result.Type = c.join(append(ret.values, normal)...)
+	c.finish()
+	if len(result.Diagnostics) == 0 {
+		c.commit()
+	}
+	return result
+}
+
+func (c *checker) errorAt(span token.Span, format string, args ...any) {
+	c.result.Diagnostics = append(c.result.Diagnostics, diagnostic.Diagnostic{
+		Kind: DiagnosticKind, Message: fmt.Sprintf(format, args...), Span: span,
+	})
+}
+
+func (c *checker) note(node ast.Node, typ *types.Type) *types.Type {
+	if _, exists := c.nodes[node]; !exists {
+		c.order = append(c.order, node)
+	}
+	c.nodes[node] = typ
+	return typ
+}
+
+func (c *checker) binding(id *ast.Identifier) semantic.BindingID {
+	return c.result.Analysis.Declarations[id]
+}
+
+func (c *checker) bind(name *ast.Identifier, typ *types.Type) {
+	c.bindings[c.binding(name)] = typ
+	c.note(name, typ)
+}
+
+func (c *checker) read(name *ast.Identifier) *types.Type {
+	id := c.result.Analysis.References[name].Binding
+	if scheme, ok := c.schemes[id]; ok {
+		return scheme.instantiate()
+	}
+	typ := c.bindings[id]
+	if typ == nil {
+		c.errorAt(name.Span(), "no static type for %s", name.Value)
+	}
+	return c.solver.Resolve(typ)
+}
+
+func (c *checker) finish() {
+	if len(c.result.Diagnostics) != 0 {
+		return
+	}
+	for _, node := range c.order {
+		resolved := c.solver.Resolve(c.nodes[node])
+		if c.hasUnbound(resolved) {
+			c.errorAt(node.Span(), "cannot infer type; provide an annotation")
+			return
+		}
+		c.nodes[node] = resolved
+	}
+	for id, typ := range c.bindings {
+		c.bindings[id] = c.solver.Resolve(typ)
+	}
+	c.result.Type = c.solver.Resolve(c.result.Type)
+}
+
+func (c *checker) commit() {
+	analysis := c.result.Analysis
+	analysis.Types = c.nodes
+	analysis.BindingTypes = c.bindings
+	next := &State{
+		names: analysis.Next, bindings: maps.Clone(c.bindings), schemes: maps.Clone(c.schemes),
+	}
+	maps.DeleteFunc(next.bindings, func(id semantic.BindingID, _ *types.Type) bool {
+		binding := analysis.Bindings[id]
+		scope := analysis.Scopes[binding.Scope]
+		return scope.Kind != semantic.RootScope || binding.Scope == 0
+	})
+	maps.DeleteFunc(next.schemes, func(id semantic.BindingID, _ scheme) bool {
+		_, ok := next.bindings[id]
+		return !ok
+	})
+	c.result.Next = next
+}
+
+func (c *checker) join(values ...*types.Type) *types.Type {
+	resolved := make([]*types.Type, 0, len(values))
+	for _, value := range values {
+		if value != nil {
+			resolved = append(resolved, c.solver.Resolve(value))
+		}
+	}
+	if len(resolved) == 0 {
+		return nil
+	}
+	result, _ := types.Join(resolved...)
+	return result
+}
+
+func construct(kind types.Kind, args ...*types.Type) *types.Type {
+	result, _ := types.Apply(kind, args...)
+	return result
+}
+
+func functionType(params []types.Parameter, result *types.Type) *types.Type {
+	fn, _ := types.Callable(params, result)
+	return fn
+}
