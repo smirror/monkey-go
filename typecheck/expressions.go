@@ -2,7 +2,6 @@ package typecheck
 
 import (
 	"monkey-go/ast"
-	"monkey-go/token"
 	"monkey-go/types"
 )
 
@@ -99,86 +98,6 @@ func (c *checker) conditional(node *ast.IfExpression, expected *types.Type, ret 
 		c.require(right, expected, node.Alternative.Span())
 	}
 	return c.join(left, right)
-}
-
-func (c *checker) infix(node *ast.InfixExpression, ret *returns) *types.Type {
-	switch node.Operator {
-	case token.ASSIGN, token.PLUS_ASSIGN, token.MINUS_ASSIGN, token.ASTERISK_ASSIGN, token.SLASH_ASSIGN:
-		return c.assignment(node, ret)
-	default:
-		left := c.expression(node.Left, nil, ret)
-		right := c.expression(node.Right, nil, ret)
-		return c.binary(node, node.Operator, left, right)
-	}
-}
-
-func (c *checker) binary(node *ast.InfixExpression, operator string, left, right *types.Type) *types.Type {
-	if left == nil || right == nil {
-		return nil
-	}
-	if left.Kind() == types.Never {
-		return left
-	}
-	switch operator {
-	case "&&", "||":
-		c.result.Operations[node] = types.Operation{Result: types.Bool, Evaluation: types.ShortCircuit}
-		return types.Bool
-	}
-	if right.Kind() == types.Never {
-		return right
-	}
-	switch operator {
-	case "==", "!=":
-		// Runtime equality covers all ordinary values, including unions.
-		if !types.Concrete(left) || !types.Concrete(right) {
-			c.result.Operations[node] = types.Operation{Result: types.Bool}
-			return types.Bool
-		}
-	}
-	op, err := types.Binary(operator, left, right)
-	if err != nil {
-		c.errorAt(node.Span(), "operator %s is not defined for %s and %s; annotate ambiguous operands", operator, Display(left), Display(right))
-		return nil
-	}
-	c.result.Operations[node] = op
-	return op.Result
-}
-
-func assignmentIdentifier(node ast.Expression) *ast.Identifier {
-	switch value := node.(type) {
-	case *ast.Identifier:
-		return value
-	case *ast.MacroExpansion:
-		if len(value.Body.Statements) == 1 {
-			if stmt, ok := value.Body.Statements[0].(*ast.ExpressionStatement); ok {
-				return assignmentIdentifier(stmt.Expression)
-			}
-		}
-	}
-	return nil
-}
-
-func (c *checker) assignment(node *ast.InfixExpression, ret *returns) *types.Type {
-	name := assignmentIdentifier(node.Left)
-	if name == nil {
-		return nil // Name resolver reports invalid targets.
-	}
-	target := c.read(name)
-	c.note(name, target)
-	if node.Operator == token.ASSIGN {
-		right := c.expression(node.Right, target, ret)
-		if right.Kind() == types.Never {
-			return right
-		}
-		return target
-	}
-	right := c.expression(node.Right, nil, ret)
-	value := c.binary(node, node.Operator[:1], target, right)
-	c.require(value, target, node.Span())
-	if value.Kind() == types.Never {
-		return value
-	}
-	return target
 }
 
 func definitelyExits(condition ast.Expression, branch *types.Type) bool {

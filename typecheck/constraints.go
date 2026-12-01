@@ -18,25 +18,26 @@ func (c *checker) require(from, to *types.Type, span token.Span) bool {
 
 func (c *checker) assignable(from, to *types.Type) bool {
 	from, to = c.solver.Resolve(from), c.solver.Resolve(to)
-	if types.Equal(from, to) || from.Kind() == types.Never {
-		return true
-	}
-	if types.Assignable(from, to) {
-		return true
-	}
-	if from.Kind() == types.None && to.Kind() == types.Option {
+	if directlyAssignable(from, to) {
 		return true
 	}
 	if taggedPair(from, to) {
 		return c.assignPayloads(from.Arguments(), to.Arguments())
 	}
-	if from.Kind() == types.Variable || to.Kind() == types.Variable {
-		return c.solver.Unify(from, to) == nil
-	}
 	if !types.Concrete(from) || !types.Concrete(to) {
 		return c.solver.Unify(from, to) == nil
 	}
 	return false
+}
+
+func directlyAssignable(from, to *types.Type) bool {
+	if types.Equal(from, to) || from.Kind() == types.Never {
+		return true
+	}
+	if from.Kind() == types.None && to.Kind() == types.Option {
+		return true
+	}
+	return types.Assignable(from, to)
 }
 
 func taggedPair(from, to *types.Type) bool {

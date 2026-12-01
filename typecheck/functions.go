@@ -12,32 +12,42 @@ type functionShape struct {
 }
 
 func (c *checker) shape(node *ast.FunctionLiteral, expected *types.Type) functionShape {
-	var contextual []types.Parameter
-	var result *types.Type
-	if expected.Kind() == types.Function {
-		contextual = expected.Parameters()
-		result = expected.Arguments()[0]
-	if len(contextual) != len(node.Parameters) {
-			c.errorAt(node.Span(), "function parameter count does not match annotation")
-			contextual = nil
-		}
-	}
-	params := make([]types.Parameter, len(node.Parameters))
-	for i, param := range node.Parameters {
-		var context *types.Type
-		if i < len(contextual) {
-			context = contextual[i].Type
-		}
-		params[i] = types.Parameter{Type: c.parameterType(param, context), ByName: param.ByName}
-	}
+	contextual, result := c.contextualSignature(node, expected)
+	params := c.functionParameters(node, contextual)
 	if annotation := c.annotation(node.ReturnType); annotation != nil {
 		result = annotation
 	}
-	explicit := result != nil && result.Kind() != types.Variable
 	if result == nil {
 		result = types.FreshVariable()
 	}
-	return functionShape{params: params, result: result, explicitResult: explicit}
+	return functionShape{params: params, result: result, explicitResult: result.Kind() != types.Variable}
+}
+
+func (c *checker) contextualSignature(node *ast.FunctionLiteral, expected *types.Type) ([]types.Parameter, *types.Type) {
+	if expected.Kind() != types.Function {
+		return nil, nil
+	}
+	params := expected.Parameters()
+	if len(params) != len(node.Parameters) {
+		c.errorAt(node.Span(), "function parameter count does not match annotation")
+		return nil, expected.Arguments()[0]
+	}
+	return params, expected.Arguments()[0]
+}
+
+func (c *checker) functionParameters(node *ast.FunctionLiteral, contextual []types.Parameter) []types.Parameter {
+	params := make([]types.Parameter, len(node.Parameters))
+	for i, param := range node.Parameters {
+		params[i] = types.Parameter{Type: c.parameterType(param, contextualParameter(contextual, i)), ByName: param.ByName}
+	}
+	return params
+}
+
+func contextualParameter(params []types.Parameter, index int) *types.Type {
+	if index < len(params) {
+		return params[index].Type
+	}
+	return nil
 }
 
 func (c *checker) parameterType(param *ast.Identifier, expected *types.Type) *types.Type {

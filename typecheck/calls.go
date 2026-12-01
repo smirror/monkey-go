@@ -99,9 +99,16 @@ func (c *checker) argument(expr ast.Expression, expected *types.Type, mode seman
 
 func (c *checker) arity(node *ast.CallExpression, minimum, maximum int) bool {
 	count := len(node.Arguments)
-	if count >= minimum && (maximum < 0 || count <= maximum) {
+	if validArity(count, minimum, maximum) {
 		return true
 	}
 	c.errorAt(node.Span(), "wrong number of arguments: got %d, want %d..%d", count, minimum, maximum)
 	return false
+}
+
+func validArity(count, minimum, maximum int) bool {
+	if count < minimum {
+		return false
+	}
+	return maximum < 0 || count <= maximum
 }

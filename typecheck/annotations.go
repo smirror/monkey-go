@@ -56,25 +56,33 @@ func (c *checker) annotationArguments(nodes []*ast.TypeExpression) []*types.Type
 func (c *checker) namedType(node *ast.TypeExpression) *types.Type {
 	name := node.Token.Literal
 	if primitive, ok := primitiveTypes[name]; ok {
-		if len(node.Arguments) != 0 {
-			c.errorAt(node.Span(), "primitive type %s takes no type arguments", name)
-		}
-		return primitive
+		return c.primitiveAnnotation(node, primitive)
 	}
 	if kind, ok := constructors[name]; ok {
-		args := c.annotationArguments(node.Arguments)
-		typ, err := types.Apply(kind, args...)
-		if err != nil {
-			c.errorAt(node.Span(), "invalid type arguments for %s", name)
-			return nil
-		}
-		if kind == types.HashMap && !hashable(args[0]) {
-			c.errorAt(node.Arguments[0].Span(), "HashMap key type must be hashable")
-		}
-		return typ
+		return c.constructorAnnotation(node, kind)
 	}
 	c.errorAt(node.Span(), "unknown or unsupported type: %s", name)
 	return nil
+}
+
+func (c *checker) primitiveAnnotation(node *ast.TypeExpression, typ *types.Type) *types.Type {
+	if len(node.Arguments) != 0 {
+		c.errorAt(node.Span(), "primitive type %s takes no type arguments", node.Token.Literal)
+	}
+	return typ
+}
+
+func (c *checker) constructorAnnotation(node *ast.TypeExpression, kind types.Kind) *types.Type {
+	args := c.annotationArguments(node.Arguments)
+	typ, err := types.Apply(kind, args...)
+	if err != nil {
+		c.errorAt(node.Span(), "invalid type arguments for %s", node.Token.Literal)
+		return nil
+	}
+	if !validHashKeys(typ) {
+		c.errorAt(node.Span(), "HashMap key type must be hashable")
+	}
+	return typ
 }
 
 func (c *checker) functionAnnotation(node *ast.TypeExpression) *types.Type {
