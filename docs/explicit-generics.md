@@ -3,7 +3,8 @@
 The front-end parses `fn[T, U](x: T, y: U) -> T { x }`. A type parameter
 list is nonempty, contains distinct identifier names, and has its own
 source-located AST. Macro expansion copies type names, not value substitutions.
-Constraint syntax and explicit type arguments at call sites are not included.
+Constraint syntax remains on hold. Declared generic parameters can be
+supplied explicitly with square brackets at named call sites.
 
 ## Checked declarations
 
@@ -43,10 +44,19 @@ variables are recorded as the binding's scheme; each use instantiates them
 fresh. Type variables are displayed by source name inside the definition,
 but their internal IDs remain distinct.
 
+Explicit calls such as identity[i64](42), repeat[String]("text", 3) and
+empty[i64]() use the declared parameter order. Both nested and union
+type arguments are accepted. The parser retains the value-index alternative
+when possible. A known immutable function binding selects type arguments
+during name resolution; otherwise a valid value index keeps its meaning.
+Type-only syntax with no value alternative requires a generic function.
+Recursive calls may explicitly pass their current rigid parameters but
+cannot change the instantiation. Inferred-only schemes do not yet have a
+source-declared type parameter order.
+
 Unconstrained arithmetic on a type parameter is rejected. Operator
-constraints, polymorphic recursion, explicit call-site type arguments,
-generic function literals as first-class polymorphic values, mutable
-generic bindings, and partially annotated explicit declarations require
-further design. Existing implicit inference is unchanged. The unchecked
+constraints and partially annotated explicit declarations are on hold.
+Polymorphic recursion, higher-rank generic values and mutable generic
+bindings require additional type-system work. Existing implicit inference is unchanged. The unchecked
 interpreter rejects explicit generic declarations; typed execution remains
 #259.

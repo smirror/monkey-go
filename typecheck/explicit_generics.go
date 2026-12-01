@@ -41,7 +41,13 @@ func (c *checker) namedGenericFunction(node *ast.LetStatement, fn *ast.FunctionL
 		return nil
 	}
 	c.bind(node.Name, provisional)
+	id := c.binding(node.Name)
+	if c.activeGenericCalls == nil {
+		c.activeGenericCalls = make(map[semantic.BindingID]scheme)
+	}
+	c.activeGenericCalls[id] = scheme{typ: provisional, vars: vars, explicit: true}
 	typ := c.functionBody(fn, shape)
+	delete(c.activeGenericCalls, id)
 	c.bind(node.Name, typ)
 	if typ == nil {
 		return nil
@@ -49,8 +55,7 @@ func (c *checker) namedGenericFunction(node *ast.LetStatement, fn *ast.FunctionL
 	if !c.noRigidEscape(fn, outerBindings, vars) || !c.usedGenericParameters(fn, vars, typ) {
 		return nil
 	}
-	id := c.binding(node.Name)
-	s := scheme{typ: typ, vars: vars}
+	s := scheme{typ: typ, vars: vars, explicit: true}
 	c.schemes[id] = s
 	c.rememberScheme(id, s)
 	return typ

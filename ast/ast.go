@@ -478,7 +478,8 @@ type IndexExpression struct {
 	SourceLocation
 	Token token.Token // The [ token
 	Left  Expression
-	Index Expression
+	Index Expression // nil when the bracket is type-only syntax
+	TypeArguments []*TypeExpression // candidate before a named call
 }
 
 func (ie *IndexExpression) expressionNode()      {}
@@ -489,7 +490,11 @@ func (ie *IndexExpression) String() string {
 	out.WriteString("(")
 	out.WriteString(ie.Left.String())
 	out.WriteString("[")
-	out.WriteString(ie.Index.String())
+	if ie.Index != nil {
+		out.WriteString(ie.Index.String())
+	} else {
+		out.WriteString(typeStrings(ie.TypeArguments, ", "))
+	}
 	out.WriteString("])")
 
 	return out.String()

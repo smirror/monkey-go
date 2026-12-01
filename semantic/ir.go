@@ -140,6 +140,7 @@ type Analysis struct {
 	Loops          map[ast.Statement]Loop
 	Controls       map[ast.Statement]LoopID
 	Calls          map[*ast.CallExpression]Call
+	TypeApplications map[*ast.IndexExpression]bool // selected type, not value index
 	Types          map[ast.Node]*types.Type
 	BindingTypes   map[BindingID]*types.Type
 	Diagnostics    []diagnostic.Diagnostic

@@ -10,6 +10,7 @@ import (
 type scheme struct {
 	typ *types.Type
 	vars []types.ID
+	explicit bool // vars follow source declaration order
 }
 
 // Only direct immutable function values are generalized. Captured variables

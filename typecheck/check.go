@@ -52,6 +52,7 @@ type Result struct {
 type checker struct {
 	typeNames map[string]*types.Type // lexical explicit type parameters
 	activeRigids map[types.ID]bool
+	activeGenericCalls map[semantic.BindingID]scheme
 	result *Result
 	bindings map[semantic.BindingID]*types.Type
 	schemes map[semantic.BindingID]scheme
