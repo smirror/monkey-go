@@ -1,0 +1,124 @@
+package types
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+)
+
+// Callable constructs a function type. The sole argument in Type.Arguments
+// is its result type; Parameters carries argument types and evaluation modes.
+func Callable(params []Parameter, result *Type) (*Type, error) {
+	if result.Kind() == Invalid {
+		return nil, fmt.Errorf("invalid function result")
+	}
+	names := make([]string, len(params))
+	for i, param := range params {
+		if param.Type.Kind() == Invalid {
+			return nil, fmt.Errorf("invalid parameter %d", i)
+		}
+		names[i] = param.Type.String()
+		if param.ByName {
+			names[i] = "lazy " + names[i]
+		}
+	}
+	id := ID("fn(" + strings.Join(names, ",") + ")->" + result.String())
+	return &Type{kind: Function, id: id, params: slices.Clone(params), args: []*Type{result}}, nil
+}
+
+// Join flattens, deduplicates, sorts and removes Never. Empty unions are
+// Never; singleton unions collapse. Option and None are not implicitly
+// unwrapped. This is normalization, not general subtyping.
+func Join(members ...*Type) (*Type, error) {
+	if !validTypes(members) {
+		return nil, fmt.Errorf("invalid union member")
+	}
+	unique := make(map[ID]*Type)
+	for _, member := range members {
+		collectMembers(unique, member)
+	}
+	return normalizedUnion(unique), nil
+}
+
+func collectMembers(unique map[ID]*Type, member *Type) {
+	switch member.Kind() {
+	case Never:
+	case Union:
+		for _, child := range member.args {
+			collectMembers(unique, child)
+		}
+	default:
+		unique[member.ID()] = member
+	}
+}
+
+func normalizedUnion(unique map[ID]*Type) *Type {
+	members := make([]*Type, 0, len(unique))
+	for _, member := range unique {
+		members = append(members, member)
+	}
+	slices.SortFunc(members, func(a, b *Type) int {
+		return strings.Compare(a.String(), b.String())
+	})
+	switch len(members) {
+	case 0:
+		return Bottom
+	case 1:
+		return members[0]
+	default:
+		return &Type{kind: Union, id: ID("Union<" + typeList(members) + ">"), args: members}
+	}
+}
+
+// Concrete distinguishes resolved types from inference placeholders. This
+// deliberately does not use Any or an error type to conceal unresolved terms.
+func Concrete(t *Type) bool {
+	switch t.Kind() {
+	case Invalid, Variable:
+		return false
+	}
+	for _, arg := range t.args {
+		if !Concrete(arg) {
+			return false
+		}
+	}
+	for _, param := range t.params {
+		if !Concrete(param.Type) {
+			return false
+		}
+	}
+	return true
+}
+
+// Assignable is intentionally conservative. Mutable composites and Ref are
+// invariant; no implicit numeric conversion is performed on assignment.
+// Union membership and None -> Option<T> are the initial widening rules.
+func Assignable(from, to *Type) bool {
+	if !Concrete(from) || !Concrete(to) {
+		return false
+	}
+	return assignConcrete(from, to)
+}
+
+func assignConcrete(from, to *Type) bool {
+	if Equal(from, to) || from.Kind() == Never {
+		return true
+	}
+	if from.Kind() == Union {
+		for _, member := range from.args {
+			if !assignConcrete(member, to) {
+				return false
+			}
+		}
+		return true
+	}
+	if to.Kind() == Union {
+		for _, member := range to.args {
+			if assignConcrete(from, member) {
+				return true
+			}
+		}
+		return false
+	}
+	return from.Kind() == None && to.Kind() == Option
+}
