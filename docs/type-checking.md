@@ -43,10 +43,33 @@ lexical/type snapshots, committed only on success.
   By-name arguments check their deferred result, including local returns.
 - Builtin signatures are checked without executing callbacks or I/O. Dynamic
   imports, general overloaded builtin values/aliases, explicit user generic
-  declarations, broad overload solving, full definite-return analysis and
-  flow-sensitive narrowing are not implemented in this slice. Typed direct
+  declarations, broad overload solving, and full definite-return analysis
+  are not implemented in this slice. Typed direct
   callback literals and callable bindings are supported; builtin-as-value
   signatures need further work.
+
+## Flow-sensitive narrowing (#258, first slice)
+
+Stable immutable, eager bindings may acquire a narrower read type from
+`x == none()`, `x != none()`, `is_some(x)`, or `is_ok(x)` using the
+resolved builtin identities. Negation, short-circuit and/or, both if branches,
+early exits, and the true path of while conditions propagate those facts.
+At a normal control-flow join only facts supported by all remaining paths
+survive. These facts do not alter a binding's declared type or persist
+across submissions. Unordered hash pairs, function and thunk bodies,
+and loop bodies do not leak their path assumptions into their enclosing flow.
+
+A direct lookup of type `T | None` can be used as T after a successful
+presence guard. A tagged Option remains tagged; presence checks do not
+implicitly extract its payload. A failed presence test narrows it to None.
+Result tag guards narrow the inactive payload to Never. Predicates and
+unwrap_or also accept unions of their supported tagged alternatives.
+
+Mutable bindings, by-name parameters, recursive cells, repeated index or
+call expressions, and unresolved generic types are deliberately excluded
+from refinement. Full mutation/capture invalidation, user-defined type
+predicates, explicit payload extraction syntax and match/exhaustiveness
+are separate steps. Contradictory branches are still checked.
 
 ## Compiler interface and limits
 
