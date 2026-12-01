@@ -70,8 +70,11 @@ Examples: i64, Array[Option[i64]], i64 | None, fn(lazy i64) -> String,
 (fn(i64) -> i64) | None. Empty parentheses denote Unit; named Tuple
 constructors are representable, but tuple expression syntax is future work.
 A function result consumes a full type expression. Square brackets introduce
-type arguments only in annotation contexts, and indexing/array literals in
-value expressions retain their meaning. Angle-bracket type arguments are not
+type arguments in annotation contexts and type parameter names immediately
+after a function literal's fn keyword: fn[T, U](x: T, y: U) -> T { x }.
+Indexing/array literals in other value expressions retain their meaning.
+See [explicit generic functions](explicit-generics.md) for the supported
+static subset; explicit type argument calls are not added by this grammar. Angle-bracket type arguments are not
 accepted; ordinary >=, ||, and comparison expressions keep their meaning.
 Type names are not value identifiers; macro identifier parameters do not
 substitute type names. Macro parameter : ident remains a syntax annotation,

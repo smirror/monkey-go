@@ -478,6 +478,14 @@ func (p *Parser) parseMacroLiteral() ast.Expression {
 // Functions and macros share their parameter-list and block syntax.
 func (p *Parser) parseCallableLiteral() ast.Expression {
 	literalToken := p.curToken
+	var typeParameters []*ast.TypeExpression
+	if literalToken.Type == token.FUNCTION && p.peekTokenIs(token.LBRACKET) {
+		var ok bool
+		typeParameters, ok = p.parseGenericParameterNames()
+		if !ok {
+			return nil
+		}
+	}
 	if !p.expectPeek(token.LPAREN) {
 		return nil
 	}
@@ -503,7 +511,7 @@ func (p *Parser) parseCallableLiteral() ast.Expression {
 	if literalToken.Type == token.MACRO {
 		return &ast.MacroLiteral{Token: literalToken, Parameters: parameters, Body: body}
 	}
-	return &ast.FunctionLiteral{Token: literalToken, Parameters: parameters, ReturnType: result, Body: body}
+	return &ast.FunctionLiteral{Token: literalToken, TypeParameters: typeParameters, Parameters: parameters, ReturnType: result, Body: body}
 }
 
 func (p *Parser) parseFunctionParameters(callable token.TokenType) []*ast.Identifier {

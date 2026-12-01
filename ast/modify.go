@@ -122,6 +122,9 @@ func modifyLiteralChildren(node Expression, visit Modifier) Expression {
 	switch n := node.(type) {
 	case *FunctionLiteral:
 		copyNode := *n
+		if n.TypeParameters != nil {
+			copyNode.TypeParameters = modifyNodes(n.TypeParameters, visit)
+		}
 		copyNode.Parameters = copyIdentifiers(n.Parameters, visit)
 		copyNode.ReturnType = modifyType(n.ReturnType, visit)
 		copyNode.Body = modifyBlock(n.Body, visit)
