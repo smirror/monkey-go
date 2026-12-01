@@ -40,7 +40,7 @@ func TestNarrowingRejectsUnstableOrUnguardedReads(t *testing.T) {
 		"if ([1][0] != none()) { [1][0] + 1 } else { 0 }",
 		"let x = [1][0]; let none = fn() { 1 }; if (x != none()) { x + 1 } else { 0 }",
 		"let x = [1][0]; if (x != none()) { let x = [2][0]; x + 1 } else { 0 }",
-		"let x = [1][0]; while x != none() { x + 1; break; }; x + 1",
+		"let x = [1][0]; while x != none() { x + 1; break; } x + 1",
 		"let x = [1][0]; let f = fn() { if (x == none()) { return 0; }; x + 1 }; x + 1",
 		"let x = [1][0]; let f = fn(lazy y: i64) { 0 }; f(if (x == none()) { return 0; } else { 1 }); x + 1",
 		"let x = [1][0]; let y = [2][0]; if (x != none() || y != none()) { x + y } else { 0 }",
