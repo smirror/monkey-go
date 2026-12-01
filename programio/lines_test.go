@@ -13,18 +13,31 @@ func (brokenReader) Read([]byte) (int, error) { return 0, errors.New("read faile
 func TestLines(t *testing.T) {
 	lines := NewLines(strings.NewReader("日本\r\n\nlast\r"))
 	for _, want := range []string{"日本", "", "last"} {
-		got, present, err := lines.Next()
-		if err != nil || !present {
-			t.Fatalf("unexpected end: %v", err)
-		}
-		if got != want {
-			t.Fatalf("got %q, want %q", got, want)
-		}
+		assertLine(t, lines, want)
 	}
+}
+
+func assertLine(t *testing.T, lines *Lines, want string) {
+	t.Helper()
+	got, present, err := lines.Next()
+	if err != nil || !present {
+		t.Fatalf("unexpected end: %v", err)
+	}
+	if got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}
+
+func TestRepeatedEOF(t *testing.T) {
+	lines := NewLines(strings.NewReader("last"))
+	assertLine(t, lines, "last")
 	for range 2 {
 		got, present, err := lines.Next()
-		if got != "" || present || err != nil {
-			t.Fatalf("EOF = %q, %v, %v", got, present, err)
+		if err != nil || present {
+			t.Fatalf("EOF = %v, %v", present, err)
+		}
+		if got != "" {
+			t.Fatalf("EOF has unexpected data: %q", got)
 		}
 	}
 }
