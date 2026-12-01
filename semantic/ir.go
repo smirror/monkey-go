@@ -25,6 +25,7 @@ const (
 	IterationBinding
 	BuiltinBinding
 	ModuleBinding
+	PatternBinding
 )
 
 type ArgumentMode uint8
@@ -102,6 +103,7 @@ const (
 	IterationScope
 	MacroScope
 	ArgumentScope
+	MatchScope
 )
 
 type Scope struct {

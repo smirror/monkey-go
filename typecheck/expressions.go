@@ -56,6 +56,8 @@ func (c *checker) composite(node ast.Expression, expected *types.Type, ret *retu
 	switch n := node.(type) {
 	case *ast.IfExpression:
 		return c.conditional(n, expected, ret)
+	case *ast.MatchExpression:
+		return c.matchExpression(n, expected, ret)
 	case *ast.ArrayLiteral:
 		return c.array(n, expected, ret)
 	case *ast.HashMapLiteral:

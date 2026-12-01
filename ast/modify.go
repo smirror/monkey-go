@@ -39,6 +39,14 @@ func copyChildren(node Node, visit Modifier) Node {
 		return &copyNode
 	case *TypeExpression:
 		return modifyTypeChildren(n, visit)
+	case *Pattern:
+		copyNode := *n
+		copyNode.Name = copyIdentifier(n.Name, visit)
+		if n.Payload != nil {
+			copyNode.Payload = visit(n.Payload).(*Pattern)
+		}
+		copyNode.Literal = modifyExpression(n.Literal, visit)
+		return &copyNode
 	case Statement:
 		return modifyStatementChildren(n, visit)
 	case Expression:
@@ -95,6 +103,14 @@ func modifyExpressionChildren(node Expression, visit Modifier) Expression {
 		copyNode := *n
 		copyNode.Left = modifyExpression(n.Left, visit)
 		copyNode.Right = modifyExpression(n.Right, visit)
+		return &copyNode
+	case *MatchExpression:
+		copyNode := *n
+		copyNode.Subject = modifyExpression(n.Subject, visit)
+		copyNode.Arms = make([]MatchArm, len(n.Arms))
+		for i, arm := range n.Arms {
+			copyNode.Arms[i] = MatchArm{Pattern: visit(arm.Pattern).(*Pattern), Body: modifyBlock(arm.Body, visit)}
+		}
 		return &copyNode
 	case *IfExpression:
 		copyNode := *n

@@ -55,6 +55,8 @@ func (w macroSyntaxWalker) walkBindings(node ast.Node) (ast.Node, bool) {
 		return w.whileStatement(node), false
 	case *ast.IfExpression:
 		return w.ifExpression(node), false
+	case *ast.MatchExpression:
+		return w.matchExpression(node), false
 	}
 	return node, true
 }
@@ -148,5 +150,33 @@ func (w macroSyntaxWalker) ifExpression(node *ast.IfExpression) *ast.IfExpressio
 	// its syntax so an untaken branch cannot hide references in its sibling.
 	copyNode.Consequence = w.child().block(node.Consequence)
 	copyNode.Alternative = w.child().block(node.Alternative)
+	return &copyNode
+}
+
+
+func (w macroSyntaxWalker) matchExpression(node *ast.MatchExpression) *ast.MatchExpression {
+	copyNode := *node
+	copyNode.Subject = w.expression(node.Subject)
+	copyNode.Arms = make([]ast.MatchArm, len(node.Arms))
+	for i, arm := range node.Arms {
+		copyNode.Arms[i] = ast.MatchArm{
+			Pattern: w.matchPattern(arm.Pattern),
+			Body: w.child(arm.Pattern.Binders()...).block(arm.Body),
+		}
+	}
+	return &copyNode
+}
+
+func (w macroSyntaxWalker) matchPattern(pattern *ast.Pattern) *ast.Pattern {
+	copyNode := *pattern
+	if pattern.Name != nil {
+		copyNode.Name = w.binding(pattern.Name)
+	}
+	if pattern.Payload != nil {
+		copyNode.Payload = w.matchPattern(pattern.Payload)
+	}
+	if pattern.Literal != nil {
+		copyNode.Literal = cloneMacroSyntax(pattern.Literal).(ast.Expression)
+	}
 	return &copyNode
 }

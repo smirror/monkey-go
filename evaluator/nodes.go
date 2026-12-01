@@ -42,6 +42,8 @@ func evalExpression(node ast.Expression, env *object.Environment) object.Object 
 		return evalInfixExpressionNode(node, env)
 	case *ast.IfExpression:
 		return evalIfExpression(node, env)
+	case *ast.MatchExpression:
+		return evalMatchExpression(node, env)
 	case *ast.Identifier:
 		return evalIdentifier(node, env)
 	case *ast.CallExpression:

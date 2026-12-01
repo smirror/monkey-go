@@ -46,6 +46,7 @@ const (
 	OR    = "||"
 	PIPE  = "|"
 	ARROW = "->"
+	FAT_ARROW = "=>"
 
 	// デリミタ
 	COMMA     = ","
@@ -66,6 +67,7 @@ const (
 	TRUE     = "TRUE"
 	FALSE    = "FALSE"
 	IF       = "IF"
+	MATCH    = "MATCH"
 	ELSE     = "ELSE"
 	RETURN   = "RETURN"
 	FOR      = "FOR"
@@ -82,6 +84,7 @@ var keyword = map[string]TokenType{
 	"true":     TRUE,
 	"false":    FALSE,
 	"if":       IF,
+	"match":    MATCH,
 	"else":     ELSE,
 	"return":   RETURN,
 	"for":      FOR,
