@@ -1,0 +1,145 @@
+package engine
+
+import (
+	"fmt"
+	"monkey-go/diagnostic"
+	"monkey-go/evaluator"
+	"monkey-go/fileio"
+	"monkey-go/object"
+	"unicode/utf8"
+)
+
+// ModuleSource reads a root-relative logical .mk path. The implementation
+// is a host capability, not a process-global filesystem. fileio.Access with
+// a read grant and os.Root is the standard filesystem adapter.
+type ModuleSource interface {
+	ReadText(name string) (string, fileio.Failure)
+}
+
+type ModuleOptions struct {
+	Source ModuleSource
+	// Entry identifies the main source relative to Source's logical root.
+	// Empty means imports in the main session resolve from the root (REPL).
+	// Execute's filename remains diagnostic metadata, never a filesystem grant.
+	Entry string
+}
+
+// modulePath is a normalized logical path relative to the module root.
+type modulePath string
+
+const maxModuleDepth = 64
+
+type moduleLoader struct {
+	options ModuleOptions
+	runtime evaluator.RuntimeOptions
+	ready   map[modulePath]*object.HashMap
+	loading map[modulePath]bool
+}
+
+func newModuleLoader(options ModuleOptions, runtime evaluator.RuntimeOptions) *moduleLoader {
+	return &moduleLoader{
+		options: options,
+		runtime: runtime,
+		ready:   make(map[modulePath]*object.HashMap),
+		loading: make(map[modulePath]bool),
+	}
+}
+
+func (l *moduleLoader) environment(importer modulePath) *object.Environment {
+	options := l.runtime
+	if l.options.Source != nil {
+		options.Import = func(name string) object.Object {
+			return l.load(importer, name)
+		}
+	}
+	return evaluator.NewRuntimeEnvironmentWithOptions(options)
+}
+
+func (l *moduleLoader) load(importer modulePath, name string) object.Object {
+	resolved, ok := resolveModulePath(importer, name)
+	if !ok {
+		return moduleError("invalid module path: %q", name)
+	}
+	if cached, ok := l.ready[resolved]; ok {
+		return cached
+	}
+	return l.initialize(resolved)
+}
+
+func (l *moduleLoader) initialize(name modulePath) object.Object {
+	if l.loading[name] || name == modulePath(l.options.Entry) {
+		return moduleError("cyclic module import: %s", name)
+	}
+	if len(l.loading) >= maxModuleDepth {
+		return moduleError("module import depth exceeds %d", maxModuleDepth)
+	}
+	l.loading[name] = true
+	defer delete(l.loading, name)
+	namespace := l.evaluate(name)
+	if exports, ok := namespace.(*object.HashMap); ok {
+		l.ready[name] = exports
+	}
+	return namespace
+}
+
+func (l *moduleLoader) evaluate(name modulePath) object.Object {
+	source, failure := l.options.Source.ReadText(string(name))
+	if failure != "" {
+		return moduleError("cannot import %s: %s", name, failure)
+	}
+	if err := validateModuleSource(source); err != nil {
+		return err
+	}
+	program, reports := prepare(string(name), source, object.NewEnvironment())
+	if len(reports) != 0 {
+		// The existing evaluator carries one diagnostic; preserve the first
+		// report's source and frames instead of replacing them with a string.
+		report := reports[0]
+		return &object.Error{Kind: report.Kind, Message: report.Message, Span: report.Span, Stack: report.Stack}
+	}
+	return moduleExports(evaluator.Eval(program, l.environment(name)))
+}
+
+func validateModuleSource(source string) *object.Error {
+	if len(source) > fileio.MaxTextBytes {
+		return moduleError("module source exceeds size limit")
+	}
+	if !utf8.ValidString(source) {
+		return moduleError("module source must be UTF-8")
+	}
+	return nil
+}
+
+func moduleExports(value object.Object) object.Object {
+	switch result := value.(type) {
+	case *object.Error:
+		return result
+	case *object.HashMap:
+		if err := validateExports(result); err != nil {
+			return err
+		}
+		return result
+	default:
+		return moduleError("module must return a HashMap of exports")
+	}
+}
+
+func validateExports(exports *object.HashMap) *object.Error {
+	for _, pair := range exports.Pairs {
+		if _, ok := pair.Key.(*object.String); !ok {
+			return moduleError("module export names must be strings")
+		}
+		if invalidExport(pair.Value) {
+			return moduleError("module exports must be non-null values")
+		}
+	}
+	return nil
+}
+
+func invalidExport(value object.Object) bool {
+	return value == nil || value.Type() == object.NULL_OBJ
+}
+
+func moduleError(format string, args ...any) *object.Error {
+	return &object.Error{Kind: diagnostic.Runtime, Message: fmt.Sprintf(format, args...)}
+}

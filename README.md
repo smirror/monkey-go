@@ -56,6 +56,68 @@ Exit status: 0 on success, 1 on runtime or IO failure, 2 on invalid command
 usage, syntax errors or macro-expansion errors. Program output goes to stdout;
 diagnostics go to stderr with the original filename and source coordinates.
 
+### Modules
+
+`import(path)` loads a source module in its own runtime and macro scope.
+A module explicitly returns a HashMap with String keys as its public
+namespace. All other bindings remain private, and exported functions retain
+the module's own lexical environment.
+
+```monkey
+// math.mk
+let offset = 1;
+let add = fn(a, b) { a + b + offset };
+{"add": add}
+```
+
+```monkey
+// main.mk
+let math = import("math.mk");
+print(math["add"](20, 21)); // 42
+```
+
+```sh
+./monkey run --module-root . main.mk
+./monkey repl --module-root .
+```
+
+Module loading is disabled by default. The module-root grant is independent
+of --fs-root and never grants read_file or write_file access. In file
+execution, the selected main file must be inside the module root. In REPL,
+imports initially resolve relative to the root. Inside a module, paths
+resolve relative to its own logical source file, even inside exported
+closures called later. Imports require a relative .mk path; ./ and ../
+are normalized, but the resulting path must remain inside the root.
+Absolute paths, backslashes, colons and NULs are rejected. The filesystem
+adapter uses the same rooted UTF-8 regular-file access and 16 MiB source
+limit as fileio. Grant only trusted dedicated module directories.
+
+Imports are ordinary runtime calls, not keywords. The first successful
+import initializes a module and caches its namespace by normalized logical
+path within the session. Dependencies initialize when imported. Subsequent
+imports return the identical namespace; lexical aliases such as ./lib.mk
+share the cache. Symlink/hardlink aliases are not canonicalized to physical
+file identity. Cycles (including importing the entry source) and depth
+beyond 64 simultaneously initializing modules are diagnostics. Failed
+initializations are not cached; prior side effects and successfully loaded
+dependencies are not rolled back. Missing modules, invalid exports and
+parse/runtime/macro failures are terminating module diagnostics rather than
+ordinary file-I/O Results; the first imported-source diagnostic keeps its
+source location and direct import call sites are traced. Export names must
+be Strings and exports must be non-null ordinary values. An absent export
+returns None using existing HashMap indexing. The namespace is a regular
+HashMap; there are no implicit public declarations or dot access yet.
+Module macros are private to their module. check does not execute imports
+or recursively validate dependencies.
+
+For embedded use, configure `engine.Options.Modules` with a host-owned
+`ModuleSource` (a ReadText implementation), such as
+`fileio.Access{Root: root, Read: true}`. Set `Entry` to the root-relative
+logical entry filename, or leave it empty for root-relative session imports.
+The filename passed to Execute is diagnostic metadata, not a capability.
+Imports share the session's explicitly granted I/O and original arguments,
+but do not share its runtime or macro bindings.
+
 ### Standard input
 
 `input()` and `input("prompt")` read one line from the session's input.
@@ -959,6 +1021,7 @@ inputs both return an empty array.
 | `error_value(result)` | Option containing the failure payload |
 | `and_then(result, fn)` | Chain a Result-returning success callback |
 | `or_else(result, fn)` | Recover from an Err using a Result-returning callback |
+| `import(path)` | Load a cached module export HashMap with a module-source grant |
 | `read_file(path)` | Result containing UTF-8 file text |
 | `write_file(path, text)` | Result containing UTF-8 bytes written |
 | `get(collection, index)` | Explicit Option for array, string or hash lookup |
@@ -1190,7 +1253,7 @@ concrete need.
 - [ ] switch / case
 - [x] File I/O (explicit rooted host grants and Result)
 - [x] Explicit Result handling (`and_then`, `or_else`; #210)
-- [ ] import / module system
+- [x] import / module system (explicit namespace and module-root grant)
 - [x] Standard input (`input()`, explicit Result and Option)
 
 # Reference

@@ -9,8 +9,11 @@ import (
 	"io"
 	"monkey-go/diagnostic"
 	"monkey-go/engine"
+	"monkey-go/fileio"
+	"monkey-go/programio"
 	"monkey-go/token"
 	"reflect"
+	"strings"
 )
 
 //go:embed cases.json
@@ -22,11 +25,14 @@ type Session interface {
 	Execute(filename, source string) engine.Result
 }
 
-type Factory func(io.Writer) Session
+type Factory func(engine.Options) Session
 
 type Case struct {
-	Name  string `json:"name"`
-	Steps []Step `json:"steps"`
+	Name    string            `json:"name"`
+	Steps   []Step            `json:"steps"`
+	Modules map[string]string `json:"modules,omitempty"`
+	Entry   string            `json:"entry,omitempty"`
+	Stdin   *string           `json:"stdin,omitempty"`
 }
 
 type Step struct {
@@ -74,7 +80,7 @@ func Cases() ([]Case, error) {
 // across that case's steps. Output is compared per submission.
 func (c Case) Run(factory Factory) error {
 	var out bytes.Buffer
-	session := factory(&out)
+	session := factory(c.options(&out))
 	for i, step := range c.Steps {
 		out.Reset()
 		result := session.Execute(step.File, step.Source)
@@ -84,6 +90,26 @@ func (c Case) Run(factory Factory) error {
 		}
 	}
 	return nil
+}
+
+type fixtureModules map[string]string
+
+func (m fixtureModules) ReadText(name string) (string, fileio.Failure) {
+	if source, ok := m[name]; ok {
+		return source, ""
+	}
+	return "", fileio.NotFound
+}
+
+func (c Case) options(out io.Writer) engine.Options {
+	options := engine.Options{Stdout: out}
+	if c.Modules != nil {
+		options.Modules = engine.ModuleOptions{Source: fixtureModules(c.Modules), Entry: c.Entry}
+	}
+	if c.Stdin != nil {
+		options.Stdin = programio.NewLines(strings.NewReader(*c.Stdin))
+	}
+	return options
 }
 
 func snapshot(result engine.Result, stdout string) Outcome {

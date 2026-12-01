@@ -28,6 +28,7 @@ var builtins = map[string]*object.Builtin{
 	"read_file":    {Fn: builtin.ReadFile(fileio.Access{})},
 	"write_file":   {Fn: builtin.WriteFile(fileio.Access{})},
 	"input":        {Fn: builtin.Input(nil, os.Stdout)},
+	"import":       {Fn: builtin.Import(nil), TraceCall: true},
 	"get":          {Fn: builtin.Get},
 	"reverse":      {Fn: builtin.Reverse},
 	"keys":         {Fn: builtin.Keys},

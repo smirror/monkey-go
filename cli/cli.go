@@ -19,7 +19,7 @@ const (
 	ExitUsage   = 2
 )
 
-const usage = "Usage: monkey [repl | run [--fs-root DIR] [--fs-write] <file> [args...] | check <file> | help]\n"
+const usage = "Usage: monkey [repl [--module-root DIR] | run [--module-root DIR] [--fs-root DIR] [--fs-write] <file> [args...] | check <file> | help]\n"
 
 // Streams separates the process boundary from the command implementation.
 // Callers supply non-nil readers and writers.
@@ -57,16 +57,13 @@ func showHelp(args []string, streams Streams) int {
 	return ExitOK
 }
 
-func runREPL(args []string, streams Streams) int {
-	if len(args) != 0 {
-		return usageError(streams.Err, "repl takes no arguments")
-	}
+func startREPL(streams Streams, modules engine.ModuleOptions) int {
 	current, _ := user.Current()
 	name := username(current)
 	if _, err := fmt.Fprintf(streams.Out, "Hello %s! This is the Monkey programming language!\nFeel free to type in commands\n", name); err != nil {
 		return ioFailure(streams.Err, err)
 	}
-	return finishREPL(streams, name)
+	return finishREPL(streams, name, modules)
 }
 
 func username(current *user.User) string {
@@ -76,8 +73,8 @@ func username(current *user.User) string {
 	return current.Username
 }
 
-func finishREPL(streams Streams, name string) int {
-	if !repl.Run(streams.In, streams.Out, streams.Err) {
+func finishREPL(streams Streams, name string, modules engine.ModuleOptions) int {
+	if !repl.RunWithModules(streams.In, streams.Out, streams.Err, modules) {
 		return ExitFailure
 	}
 	if _, err := fmt.Fprintf(streams.Out, "Goodbye %s!\nSee you again!\n", name); err != nil {
@@ -89,6 +86,7 @@ func finishREPL(streams Streams, name string) int {
 type fileExecution struct {
 	checkOnly bool
 	files     fileio.Access
+	modules   engine.ModuleOptions
 }
 
 func executeFile(args []string, streams Streams, mode fileExecution) int {
@@ -111,7 +109,7 @@ func processSource(args []string, source string, streams Streams, mode fileExecu
 	}
 	session := engine.NewSession(engine.Options{
 		Stdout: streams.Out, Args: args[1:], Files: mode.files,
-		Stdin: programio.NewLines(streams.In),
+		Stdin: programio.NewLines(streams.In), Modules: mode.modules,
 	})
 	result := session.Execute(args[0], source)
 	return reportDiagnostics(streams.Err, result.Diagnostics)

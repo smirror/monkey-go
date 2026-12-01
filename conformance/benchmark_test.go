@@ -20,7 +20,7 @@ func BenchmarkInterpreter(b *testing.B) {
 			b.ReportAllocs()
 			var result engine.Result
 			for b.Loop() {
-				result = interpreter(io.Discard).Execute("bench.mk", tc.source)
+				result = interpreter(engine.Options{Stdout: io.Discard}).Execute("bench.mk", tc.source)
 			}
 			if len(result.Diagnostics) != 0 {
 				b.Fatalf("unexpected diagnostic: %+v", result.Diagnostics)

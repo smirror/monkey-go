@@ -124,10 +124,21 @@ func evalCallExpression(node *ast.CallExpression, env *object.Environment) objec
 		return args[0]
 	}
 	value := applyFunction(function, args)
-	if !entered || len(args) != len(fn.Parameters) {
-		return value
+	if traceFunctionCall(function, len(args)) {
+		return withCallFrame(value, node)
 	}
-	return withCallFrame(value, node)
+	return value
+}
+
+func traceFunctionCall(function object.Object, argc int) bool {
+	switch fn := function.(type) {
+	case *object.Function:
+		return argc == len(fn.Parameters)
+	case *object.Builtin:
+		return fn.TraceCall
+	default:
+		return false
+	}
 }
 
 func evalArrayLiteral(node *ast.ArrayLiteral, env *object.Environment) object.Object {
