@@ -323,7 +323,7 @@ General forward references are not supported yet. `mut` is contextual:
 Static type checking remains a separate step; immutability is not a
 compile-time constant or a deep-freeze operation.
 
-### Type annotation syntax (front-end only)
+### Type annotation syntax (front-end and static analysis)
 
 ```monkey
 let value: i64 = 42;
@@ -340,7 +340,7 @@ first character. The type model uses Rust-style numeric names such as
 `i64` and `f64`. This is syntax support only: the unchecked interpreter
 rejects an annotated declaration or function when evaluated rather than
 silently discarding its annotation. `check` still performs syntax and
-macro checks only. Static type checking will be integrated in subsequent PRs.
+macro checks only. An independent static checker is available through `semantic.Check` for Go hosts. See the [static checker](docs/static-checker.md) for its supported subset; typed execution is separate.
 
 ### Integers
 
@@ -1222,8 +1222,8 @@ non-null language guarantee.
 The adopted direction in [#197](https://github.com/smirror/monkey-go/issues/197)
 separates the roles of Unit, Option, Result and terminating diagnostics.
 The runtime representations and explicit handling APIs are implemented.
-Static type checking, generic type arguments, exhaustiveness, and automatic
-propagation syntax remain future work. The shared specification and conformance
+Generic type argument syntax and an independent static checking pass are available;
+typed execution, exhaustiveness, and automatic propagation syntax remain future work. The shared specification and conformance
 suite are tracked in [#211](https://github.com/smirror/monkey-go/issues/211)
 and [#212](https://github.com/smirror/monkey-go/issues/212).
 

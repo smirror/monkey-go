@@ -72,6 +72,10 @@ func (c *checker) builtinType(node *ast.CallExpression, name string, expected *t
 		return c.unwrapBuiltin(node, expected, scope)
 	case "push":
 		return c.pushBuiltin(node, expected, scope)
+	case "map", "filter", "sort":
+		return c.arrayCallbackBuiltin(node, name, expected, scope)
+	case "and_then", "or_else":
+		return c.resultCallbackBuiltin(node, name, scope)
 	case "input":
 		if !c.arity(node, name, 0, 1) {
 			return nil
@@ -173,6 +177,12 @@ func (c *checker) pushBuiltin(node *ast.CallExpression, expected *types.Type, sc
 	if !c.arity(node, "push", 2, 2) {
 		return nil
 	}
+	if empty, ok := node.Arguments[0].(*ast.ArrayLiteral); ok && len(empty.Elements) == 0 && expected.Kind() != types.Array {
+		value := c.expression(node.Arguments[1], nil, scope)
+		array := applyType(types.Array, value)
+		c.result.Types[empty] = array
+		return array
+	}
 	array := c.expression(node.Arguments[0], expected, scope)
 	if array.Kind() != types.Array {
 		c.expression(node.Arguments[1], nil, scope)
@@ -184,6 +194,9 @@ func (c *checker) pushBuiltin(node *ast.CallExpression, expected *types.Type, sc
 	element := array.Arguments()[0]
 	value := c.expression(node.Arguments[1], element, scope)
 	// push returns a fresh array; the input binding retains its original type.
+	if types.Assignable(value, element) {
+		return array
+	}
 	return applyType(types.Array, joinTypes(element, value))
 }
 
@@ -229,12 +242,12 @@ func (c *checker) unaryBuiltin(node *ast.CallExpression, name string, scope *ret
 			return types.Bool
 		}
 	case "is_ok":
-		if value.Kind() == types.Result {
+		if _, _, ok := resultPayloads(value); ok {
 			return types.Bool
 		}
 	case "error_value":
-		if value.Kind() == types.Result {
-			return applyType(types.Option, value.Arguments()[1])
+		if _, failure, ok := resultPayloads(value); ok {
+			return applyType(types.Option, failure)
 		}
 	}
 	return c.error(arg, "%s does not accept %s", name, types.SourceString(value))

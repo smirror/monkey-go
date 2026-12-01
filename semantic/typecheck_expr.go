@@ -85,9 +85,10 @@ func (c *checker) identifier(node *ast.Identifier) *types.Type {
 
 func (c *checker) prefix(node *ast.PrefixExpression, expected *types.Type, scope *returnTypes) *types.Type {
 	var operandExpected *types.Type
-	if node.Operator == token.BANG {
+	switch node.Operator {
+	case token.BANG:
 		operandExpected = types.Bool
-	} else if node.Operator == token.MINUS {
+	case token.MINUS:
 		operandExpected = expected
 	}
 	right := c.expression(node.Right, operandExpected, scope)

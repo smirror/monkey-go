@@ -173,8 +173,8 @@ branch's last evaluated statement. Without else, it discards ordinary body
 results and returns Unit on either condition; all control-flow exits still
 propagate. false and Unit are falsey; all other ordinary values are truthy,
 including zero, empty strings, empty collections, None and Err. Tests of
-presence/success use explicit predicates rather than truthiness. Boolean-only
-conditions are a future static type-checking decision.
+presence/success use explicit predicates rather than truthiness. The independent static checker requires Boolean conditions; the dynamic runtime
+continues to use the truthiness rules above. See [static checker](static-checker.md).
 
 for evaluates its iterable once in the outer scope, then iterates Array or
 Range values. A Range is lazy; range(stop), range(start, stop), and
@@ -322,10 +322,10 @@ A parse failure prevents runtime evaluation and macro registration.
 Normal source evaluation no longer constructs legacy Null. The deprecated
 Go object.Null and evaluator.NULL remain for host API compatibility only;
 host-injected Null is outside the language guarantee and is falsey. Empty
-submission and internal nil remain distinct from Unit. Static type checking,
-exhaustiveness, generic type representations, automatic propagation syntax and
-migration of existing recoverable errors are future design work. Direct index success has a value-or-None contract,
-not a statically uniform Option[T] result.
+submission and internal nil remain distinct from Unit. The independent static checker supports a subset of annotations and inference;
+exhaustiveness, typed execution, automatic propagation syntax and migration of
+existing recoverable errors remain future work. Direct indexing has the static
+T | None contract, not a uniform Option[T] result.
 
 ## 7. Host capabilities and standard library
 

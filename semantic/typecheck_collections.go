@@ -88,8 +88,11 @@ func (c *checker) hashMap(node *ast.HashMapLiteral, expected *types.Type, scope 
 func (c *checker) index(node *ast.IndexExpression, scope *returnTypes) *types.Type {
 	collection := c.expression(node.Left, nil, scope)
 	payload := c.lookupPayload(collection, node.Index, scope)
-	if payload == nil || payload.Kind() == types.Never {
-		return payload
+	if payload == nil {
+		return nil
+	}
+	if c.result.Types[node.Left].Kind() == types.Never || c.result.Types[node.Index].Kind() == types.Never {
+		return types.NeverType
 	}
 	return joinTypes(payload, types.NoneType)
 }

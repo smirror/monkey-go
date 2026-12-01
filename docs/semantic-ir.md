@@ -84,5 +84,6 @@ exit codes is claimed yet.
 The resolver does not perform type inference, evaluate truthiness of
 general expressions, infer arbitrary call modes, or provide a complete
 CFG/definite-return analysis. The semantic boundary tests are deliberately
-separate from dynamic conformance fixtures. Type checking, flow refinement,
+separate from dynamic conformance fixtures. The independent `semantic.Check` pass now populates type and operation side
+tables; see [static checker](static-checker.md). Remaining flow refinement,
 and integration are #255–#259; bytecode lowering is #213–#216.
