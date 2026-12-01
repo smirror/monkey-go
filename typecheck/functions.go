@@ -105,5 +105,6 @@ func (c *checker) functionBody(node *ast.FunctionLiteral, shape functionShape) *
 		}
 	}
 	typ := c.solver.Resolve(functionType(shape.params, shape.result))
+	c.checkRigidScope(typ, node.Span())
 	return c.note(node, typ)
 }

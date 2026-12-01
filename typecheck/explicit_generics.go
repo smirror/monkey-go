@@ -3,7 +3,10 @@ package typecheck
 import (
 	"maps"
 	"monkey-go/ast"
+	"monkey-go/semantic"
+	"monkey-go/token"
 	"monkey-go/types"
+	"slices"
 )
 
 // Explicit parameters are rigid in the definition and fresh flexible
@@ -14,11 +17,20 @@ func (c *checker) namedGenericFunction(node *ast.LetStatement, fn *ast.FunctionL
 		return nil
 	}
 	outer := c.typeNames
+	outerRigids := c.activeRigids
+	outerBindings := maps.Clone(c.bindings)
 	c.typeNames = maps.Clone(outer)
 	if c.typeNames == nil {
 		c.typeNames = make(map[string]*types.Type)
 	}
-	defer func() { c.typeNames = outer }()
+	c.activeRigids = maps.Clone(outerRigids)
+	if c.activeRigids == nil {
+		c.activeRigids = make(map[types.ID]bool)
+	}
+	defer func() {
+		c.typeNames = outer
+		c.activeRigids = outerRigids
+	}()
 	vars := c.declareGenericParameters(fn)
 	if len(vars) != len(fn.TypeParameters) {
 		return nil
@@ -34,7 +46,7 @@ func (c *checker) namedGenericFunction(node *ast.LetStatement, fn *ast.FunctionL
 	if typ == nil {
 		return nil
 	}
-	if !c.usedGenericParameters(fn, vars, typ) {
+	if !c.noRigidEscape(fn, outerBindings, vars) || !c.usedGenericParameters(fn, vars, typ) {
 		return nil
 	}
 	id := c.binding(node.Name)
@@ -74,6 +86,7 @@ func (c *checker) declareGenericParameters(fn *ast.FunctionLiteral) []types.ID {
 		seen[name] = true
 		typ := c.solver.NewRigidVariable(name)
 		c.typeNames[name] = typ
+		c.activeRigids[typ.ID()] = true
 		c.note(parameter, typ)
 		vars = append(vars, typ.ID())
 	}
@@ -90,4 +103,34 @@ func (c *checker) usedGenericParameters(fn *ast.FunctionLiteral, vars []types.ID
 		}
 	}
 	return valid
+}
+
+
+// A flexible variable in a captured binding might otherwise unify with an
+// inner rigid parameter. That is a skolem escape, not a valid generalization.
+func (c *checker) noRigidEscape(fn *ast.FunctionLiteral, outer map[semantic.BindingID]*types.Type, vars []types.ID) bool {
+	for _, id := range slices.Sorted(maps.Keys(outer)) {
+		free := freeVariables(c.solver.Resolve(outer[id]))
+		for _, v := range vars {
+			if free[v] {
+				binding := c.result.Analysis.Bindings[id]
+				c.errorAt(fn.Span(), "generic type parameter escapes into enclosing binding %s; annotate the captured type", binding.Symbol.Name)
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// Raw quantified declaration types cannot be stored or returned as ordinary
+// values outside their scope. Reading a generalized binding instantiates it;
+// the resulting fresh flexible variables do not violate this rule.
+func (c *checker) checkRigidScope(typ *types.Type, span token.Span) {
+	free := freeVariables(c.solver.Resolve(typ))
+	for id := range free {
+		if c.solver.IsRigid(id) && !c.activeRigids[id] {
+			c.errorAt(span, "generic declaration type escapes its scope; use a specialized function value")
+			return
+		}
+	}
 }

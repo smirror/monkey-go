@@ -17,6 +17,9 @@ func TestExplicitGenericFunctions(t *testing.T) {
 		{"let f = fn[T](lazy x: T) -> T { x }; f(1)", "i64"},
 		{"let id = fn[T](x: T) -> T { x }; let f: fn(i64) -> i64 = id; f(1)", "i64"},
 		{"let make = macro(name: ident) { let name = fn[T](x: T) -> T { x }; }; make(id); id(1)", "i64"},
+		{"let id = fn[T](x: T) -> T { x };", "fn(T)->T"},
+		{"let outer = fn(x: i64) { let keep = fn[T](y: T) -> i64 { x }; keep(true) }; outer(1)", "i64"},
+		{"let outer = fn[T](x: T) -> T { let inner = fn[T](y: T) -> T { y }; let get = fn() { x }; get() }; outer(1)", "i64"},
 	} {
 		t.Run(tc.source, func(t *testing.T) { checkType(t, tc.source, tc.want) })
 	}
@@ -40,6 +43,10 @@ func TestExplicitGenericFunctionRejections(t *testing.T) {
 		{"fn[T](x: T) -> T { x }", "require a direct immutable let"},
 		{"fn[T](x: T) -> T { x }(1)", "require a direct immutable let"},
 		{"let empty = fn[T]() -> Array[T] { [] }; empty()", "cannot infer type"},
+		{"let outer = fn(x) { let f = fn[T](y: T) -> T { x }; f(1) };", "escapes into enclosing binding"},
+		{"let mut xs = []; let put = fn[T](x: T) -> Unit { xs = push(xs, x); () };", "escapes into enclosing binding"},
+		{"let make = fn() { let id = fn[T](x: T) -> T { x }; };", "escapes its scope"},
+		{"let f = if (true) { let id = fn[T](x: T) -> T { x }; } else { none() };", "escapes its scope"},
 	} {
 		t.Run(tc.source, func(t *testing.T) { reject(t, tc.source, tc.message) })
 	}

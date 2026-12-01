@@ -34,7 +34,10 @@ and source spans without substituting value arguments into type syntax.
 Explicit type parameters are rigid while checking the definition: a
 generic function must be valid for every instantiation, not just the first
 call. An inner ordinary function cannot generalize an enclosing explicit
-type parameter. A named recursive call uses the same provisional signature
+type parameter. Constraints may not specialize an enclosing inferred
+binding to an inner rigid parameter (skolem escape). Raw declaration
+types are not first-class polymorphic values outside their declaration
+scope; reads instantiate the binding normally. A named recursive call uses the same provisional signature
 and type parameters (monomorphic recursion). After checking, the declared
 variables are recorded as the binding's scheme; each use instantiates them
 fresh. Type variables are displayed by source name inside the definition,

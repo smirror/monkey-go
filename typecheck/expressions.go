@@ -13,7 +13,9 @@ func (c *checker) expression(node ast.Expression, expected *types.Type, ret *ret
 	if expected != nil {
 		c.require(typ, expected, node.Span())
 	}
-	return c.note(node, c.solver.Resolve(typ))
+	typ = c.solver.Resolve(typ)
+	c.checkRigidScope(typ, node.Span())
+	return c.note(node, typ)
 }
 
 func (c *checker) infer(node ast.Expression, expected *types.Type, ret *returns) *types.Type {
