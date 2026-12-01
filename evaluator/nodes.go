@@ -27,9 +27,9 @@ func evalControlStatement(node ast.Statement, env *object.Environment) object.Ob
 	case *ast.ReturnStatement:
 		return evalReturnStatement(node, env)
 	case *ast.BreakStatement:
-		return &loopControl{keyword: "break", span: node.Span()}
+		return &loopControl{keyword: "break", span: node.Span(), label: node.Label}
 	case *ast.ContinueStatement:
-		return &loopControl{keyword: "continue", span: node.Span()}
+		return &loopControl{keyword: "continue", span: node.Span(), label: node.Label}
 	}
 	return nil
 }

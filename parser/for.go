@@ -6,16 +6,16 @@ import (
 	"monkey-go/token"
 )
 
-// The only for syntax is: for identifier in iterable { ... }.
-func (p *Parser) parseForStatement() ast.Statement {
+// The only for syntax is: [label:] for [mut] identifier in iterable { ... }.
+func (p *Parser) parseForStatement(label ast.LoopLabel) ast.Statement {
 	forToken := p.curToken
 	if !p.expectPeek(token.IDENT) {
 		return nil
 	}
-	return p.parseForInStatement(forToken)
+	return p.parseForInStatement(forToken, label)
 }
 
-func (p *Parser) parseForInStatement(forToken token.Token) ast.Statement {
+func (p *Parser) parseForInStatement(forToken token.Token, label ast.LoopLabel) ast.Statement {
 	mutable := p.curToken.Literal == "mut" && p.peekTokenIs(token.IDENT)
 	if mutable {
 		p.nextToken()
@@ -37,27 +37,35 @@ func (p *Parser) parseForInStatement(forToken token.Token) ast.Statement {
 
 	return &ast.ForInStatement{
 		Token:    forToken,
+		Label:    label,
 		Variable: variable,
 		Iterable: iterable,
-		Body:     p.parseLoopBody(),
+		Body:     p.parseLoopBody(label),
 	}
 }
 
 // A while condition is an ordinary expression; parentheses are optional.
-func (p *Parser) parseWhileStatement() ast.Statement {
-	stmt := &ast.WhileStatement{Token: p.curToken}
+func (p *Parser) parseWhileStatement(label ast.LoopLabel) ast.Statement {
+	stmt := &ast.WhileStatement{Token: p.curToken, Label: label}
 	p.nextToken()
 	stmt.Condition = p.parseExpression(LOWEST)
 	if stmt.Condition == nil || !p.expectPeek(token.LBRACE) {
 		return nil
 	}
-	stmt.Body = p.parseLoopBody()
+	stmt.Body = p.parseLoopBody(label)
 	return stmt
 }
 
-func (p *Parser) parseLoopBody() *ast.BlockStatement {
+func (p *Parser) parseLoopBody(label ast.LoopLabel) *ast.BlockStatement {
+	saved := p.loopLabels
+	if label.Present() {
+		p.loopLabels = append(p.loopLabels, label)
+	}
 	p.loopDepth++
-	defer func() { p.loopDepth-- }()
+	defer func() {
+		p.loopDepth--
+		p.loopLabels = saved
+	}()
 	return p.parseBlockStatement()
 }
 
@@ -66,15 +74,16 @@ func (p *Parser) parseLoopControlStatement() ast.Statement {
 	if p.loopDepth == 0 {
 		p.addError(keyword.Literal+" outside loop", keyword)
 	}
+	label := p.parseControlLabel()
 	if p.peekTokenIs(token.SEMICOLON) {
 		p.nextToken()
 	} else if !p.loopControlEndsHere() {
-		p.addError(fmt.Sprintf("%s does not take a value or label", keyword.Literal), p.peekToken)
+		p.addError(fmt.Sprintf("%s does not take a value", keyword.Literal), p.peekToken)
 	}
 	if keyword.Type == token.BREAK {
-		return &ast.BreakStatement{Token: keyword}
+		return &ast.BreakStatement{Token: keyword, Label: label}
 	}
-	return &ast.ContinueStatement{Token: keyword}
+	return &ast.ContinueStatement{Token: keyword, Label: label}
 }
 
 func (p *Parser) loopControlEndsHere() bool {

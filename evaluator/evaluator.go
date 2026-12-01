@@ -21,7 +21,7 @@ var (
 func Eval(node ast.Node, env *object.Environment) object.Object {
 	value := eval(node, env)
 	if control, ok := value.(*loopControl); ok {
-		return withErrorSpan(newError("%s outside loop", control.keyword), control.span)
+		return control.boundaryError()
 	}
 	return value
 }

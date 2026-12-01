@@ -1,7 +1,7 @@
 # Monkey language — normative interpreter baseline
 
 Status: reference behavior through M3 standard input, Result chaining and module
-loading (#208, #209, #210), Unit (#250), and explicit mutable bindings (#251). This specification is a versioned
+loading (#208, #209, #210), Unit (#250), explicit mutable bindings (#251), and labeled loops (#277). This specification is a versioned
 baseline, not a static type-system design. Normative requirements below are
 shared by the interpreter and future VM/JIT; examples are illustrative. Changes
 to these requirements MUST update the conformance fixtures and relevant unit
@@ -40,7 +40,8 @@ Float tokens use digits, optional fractional part with digits on both sides of
 the dot, and/or exponent e/E with optional sign and mandatory digits. They
 are decimal. Overflowing or invalid literals are syntax diagnostics.
 
-The only for syntax is 'for [mut] name in expression { statements }'. while takes an
+The only for syntax is '[label:] for [mut] name in expression { statements }'. A
+while loop may also have a label. while takes an
 ordinary expression, optionally parenthesized. if requires a parenthesized
 condition, with a block and optional else block. Function parameters are
 comma-separated identifiers, optionally prefixed with lazy, mut, or lazy mut
@@ -144,12 +145,24 @@ child scope per iteration. Assignments to mutable outer bindings remain
 visible. Body-local names do not persist into the next iteration. Both loops discard
 body results and return Unit on normal completion or break.
 
-break exits the innermost loop, continue proceeds to its next iteration,
-and neither takes a value/label. The loop's condition or iterable is not in
-that loop's own control context. Loop control cannot escape a function or
-deferred argument; invalid control is a syntax diagnostic when detectable
-during parsing and a runtime diagnostic at the evaluation boundary otherwise.
-Return and diagnostics propagate through loops.
+Bare break exits the innermost loop and bare continue proceeds to its next
+iteration. A loop may have a label (identifier followed by colon before for
+or while). break label exits that enclosing loop; continue label proceeds to
+its next element (for) or condition evaluation (while). Neither takes a value.
+The optional target identifier is on the keyword's line. Labels have a
+separate namespace from values and are only visible inside their loop body.
+A loop's own condition/iterable is not in its control scope, although an
+enclosing loop may be targeted there. Duplicate simultaneously active label
+names in source, unknown targets and labels on non-loop statements are syntax
+diagnostics; names can be reused in non-overlapping scopes.
+
+The parser binds each explicit control reference to an immutable loop
+identity, not a runtime variable. AST copies preserve it. Only the matching
+loop consumes a targeted control signal; inner loops propagate it unchanged.
+The target loop's normal completion or break yields Unit. Neither bare nor
+targeted control may cross a function or deferred-argument boundary; control
+inserted by macro expansion that violates this boundary is diagnosed if
+evaluated. Return and diagnostics propagate through all loops.
 
 Functions are first-class closures over the lexical bindings visible when
 created. Mutable captured cells are shared; later declarations, including
@@ -186,6 +199,10 @@ resolve at the top-level definition environment. Macro expansion does not
 create a function control boundary. Recursive expansion is bounded (32
 nested expansions), and invalid arity/identifier arguments produce macro
 diagnostics. The runtime session retains macro definitions across submissions.
+Introduced loop labels and their control references share a distinct macro
+expansion context; inserted caller arguments retain their resolved identities,
+so a same-spelled label in a macro cannot capture caller control. Labels are
+literal private syntax, not value or ident-parameter substitution sites.
 Mutability of introduced declarations and parameter/loop binders survives
 expansion. Assignments, including explicit identifier parameters, respect
 mutability at the resolved runtime binding. See macro hygiene tests for

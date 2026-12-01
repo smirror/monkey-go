@@ -751,7 +751,7 @@ loop; it may use them in a loop of its own. Use outside a loop is a syntax
 error, including code in a nested function. The evaluator also rejects invalid
 control in ASTs supplied directly by a host, preserving its source location.
 
-`break` and `continue` take no value or label. The trailing semicolon may be
+`break` and `continue` may take an optional loop label, but no value. The trailing semicolon may be
 omitted before a newline, a closing brace, or EOF. A control statement stops
 evaluation immediately, including when it occurs inside an `if` expression
 used as an argument or assignment value. `return` and errors still propagate
@@ -767,6 +767,32 @@ can span lines and nest (for example, `/* outer /* inner */ outer */`).
 Comment markers inside strings are literal text; quotes and `//` inside a
 block comment have no special meaning. An unfinished block comment is a located
 syntax diagnostic at EOF. The REPL continues reading until the comment closes.
+
+#### Labeled loops
+
+Use a label before `for` or `while` to target an enclosing loop directly.
+
+```monkey
+let mut visits = 0;
+outer: for i in range(3) {
+    for j in range(5) {
+        if (j == 2) { break outer; }
+        visits += 1;
+    }
+}
+visits // 2
+```
+
+`break outer` exits the named loop; `continue outer` starts its next
+iteration. A bare control statement still targets the innermost loop.
+Labels are separate from variable names and must name an enclosing
+loop in the same function. The label must be on the same line as the
+control keyword. Reuse of a label in sequential loops is allowed, but
+nested active labels with the same name in source are rejected.
+A loop's own iterable/condition is outside its control scope.
+Macro-introduced labels are hygienic; labels themselves are not
+substituted by macro parameters. Control cannot escape a lazy argument
+or a function. Arbitrary goto and numeric break depths are not supported.
 
 ### Functions
 

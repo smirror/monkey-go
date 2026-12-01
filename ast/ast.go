@@ -108,20 +108,22 @@ type ExpressionStatement struct {
 type BreakStatement struct {
 	SourceLocation
 	Token token.Token
+	Label LoopLabel
 }
 
 func (bs *BreakStatement) statementNode()       {}
 func (bs *BreakStatement) TokenLiteral() string { return bs.Token.Literal }
-func (bs *BreakStatement) String() string       { return "break;" }
+func (bs *BreakStatement) String() string       { return bs.Label.controlString("break") }
 
 type ContinueStatement struct {
 	SourceLocation
 	Token token.Token
+	Label LoopLabel
 }
 
 func (cs *ContinueStatement) statementNode()       {}
 func (cs *ContinueStatement) TokenLiteral() string { return cs.Token.Literal }
-func (cs *ContinueStatement) String() string       { return "continue;" }
+func (cs *ContinueStatement) String() string       { return cs.Label.controlString("continue") }
 
 func (es *ExpressionStatement) statementNode()       {}
 func (es *ExpressionStatement) TokenLiteral() string { return es.Token.Literal }
@@ -272,6 +274,7 @@ func (ie *IfExpression) String() string {
 type ForInStatement struct {
 	SourceLocation
 	Token    token.Token // for
+	Label    LoopLabel
 	Variable *Identifier
 	Iterable Expression
 	Body     *BlockStatement
@@ -281,7 +284,7 @@ func (fs *ForInStatement) statementNode()       {}
 func (fs *ForInStatement) TokenLiteral() string { return fs.Token.Literal }
 func (fs *ForInStatement) String() string {
 	var out bytes.Buffer
-	out.WriteString("for ")
+	out.WriteString(fs.Label.prefix() + "for ")
 	if fs.Variable != nil {
 		out.WriteString(fs.Variable.ParameterString())
 	}
@@ -300,6 +303,7 @@ func (fs *ForInStatement) String() string {
 type WhileStatement struct {
 	SourceLocation
 	Token     token.Token // while
+	Label     LoopLabel
 	Condition Expression
 	Body      *BlockStatement
 }
@@ -308,7 +312,7 @@ func (ws *WhileStatement) statementNode()       {}
 func (ws *WhileStatement) TokenLiteral() string { return ws.Token.Literal }
 func (ws *WhileStatement) String() string {
 	var out bytes.Buffer
-	out.WriteString("while ")
+	out.WriteString(ws.Label.prefix() + "while ")
 	if ws.Condition != nil {
 		out.WriteString(ws.Condition.String())
 	}
