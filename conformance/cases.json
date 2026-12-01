@@ -1,0 +1,1152 @@
+[
+  {
+    "name": "integer-precedence",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "1 + 2 * 3 - 4",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "3"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "integer-left-associativity",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "20 % 6 * 3",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "6"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "integer-negative-division",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "-7 / 3",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "-2"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "integer-negative-remainder",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "-7 % 3",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "-1"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "min-int-remainder",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "(-9223372036854775807 - 1) % -1",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "0"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "leading-zero-literal",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "010",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "8"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "decimal-conversion",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "int(\"010\")",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "10"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "float-promotion",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "5 / 2.0",
+        "want": {
+          "value": {
+            "type": "FLOAT",
+            "inspect": "2.5"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "exact-mixed-order",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "9007199254740993 > 9007199254740992.0",
+        "want": {
+          "value": {
+            "type": "BOOLEAN",
+            "inspect": "true"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "float-equality",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "1.0 == 1 && -0.0 == 0.0",
+        "want": {
+          "value": {
+            "type": "BOOLEAN",
+            "inspect": "true"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "float-rounding",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "0.1 + 0.2 == 0.3",
+        "want": {
+          "value": {
+            "type": "BOOLEAN",
+            "inspect": "false"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "float-truncation",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "int(-3.9)",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "-3"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "string-escape",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "\"日\\n本\"",
+        "want": {
+          "value": {
+            "type": "STRING",
+            "inspect": "日\n本"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "unicode-codepoint",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "\"日🙂本\"[-2]",
+        "want": {
+          "value": {
+            "type": "STRING",
+            "inspect": "🙂"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "unicode-length",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "len(\"é\")",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "2"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "string-absence",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "\"日本\"[2]",
+        "want": {
+          "value": {
+            "type": "OPTION",
+            "inspect": "None"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "string-explicit-option",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "get(\"日本\", 1)",
+        "want": {
+          "value": {
+            "type": "OPTION",
+            "inspect": "Some(本)"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "array-direct-index",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "[10, 20, 30][-1] + 1",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "31"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "array-nested-index",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "[[1, 2]][0][1]",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "2"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "array-missing",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "[][0]",
+        "want": {
+          "value": {
+            "type": "OPTION",
+            "inspect": "None"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "hash-negative-key",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "{-1: 42}[-1]",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "hash-missing",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "{\"key\": 1}[\"other\"]",
+        "want": {
+          "value": {
+            "type": "OPTION",
+            "inspect": "None"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "present-none",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "get([none()], 0) == some(none()) && get([], 0) == none()",
+        "want": {
+          "value": {
+            "type": "BOOLEAN",
+            "inspect": "true"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "rest-empty",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "rest([])",
+        "want": {
+          "value": {
+            "type": "ARRAY",
+            "inspect": "[]"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "first-empty",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "first([])",
+        "want": {
+          "value": {
+            "type": "OPTION",
+            "inspect": "None"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "reference-equality",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let a = [1]; a == a && a != [1]",
+        "want": {
+          "value": {
+            "type": "BOOLEAN",
+            "inspect": "true"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "result-equality",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "ok(1) == ok(1.0) && err(1) != ok(1)",
+        "want": {
+          "value": {
+            "type": "BOOLEAN",
+            "inspect": "true"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "result-not-diagnostic",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let r = err(\"x\"); r; is_ok(r)",
+        "want": {
+          "value": {
+            "type": "BOOLEAN",
+            "inspect": "false"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "unwrap-result",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "unwrap_or(err(\"x\"), 42)",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "truthiness",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "!0 == false && !none() == false && !err(1) == false",
+        "want": {
+          "value": {
+            "type": "BOOLEAN",
+            "inspect": "true"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "short-circuit",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "false && missing || true",
+        "want": {
+          "value": {
+            "type": "BOOLEAN",
+            "inspect": "true"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "if-no-else",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "if (false) { 1 }",
+        "want": {
+          "value": {
+            "type": "NULL",
+            "inspect": "null"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "if-scope",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "if (true) { let x = 3; }; x",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "3"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "reassignment",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let a = 0; let b = 0; a = b = 5; a + b",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "10"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "compound-assignment",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let x = 3; let y = 2; x += y *= 4; x + y",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "19"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "dynamic-binding",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let x = 1; x = \"text\"; type(x)",
+        "want": {
+          "value": {
+            "type": "STRING",
+            "inspect": "STRING"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "loop-shadowing",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let i = 99; let sum = 0; for i in range(1, 4) { sum += i; } sum + i",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "105"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "descending-range",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let sum = 0; for i in range(5, 0, -2) { sum += i; } sum",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "9"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "range-overflow-guard",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let n = 0; for i in range(9223372036854775806, 9223372036854775807, 2) { n += 1; } n",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "1"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "loop-control",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let s = 0; for i in range(1, 8) { if (i == 2) { continue; } if (i == 5) { break; } s += i; } s",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "8"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "while-condition",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let n = 0; while n < 3 { n += 1; } n",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "3"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "closure",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let make = fn(x) { fn(y) { x + y } }; let f = make(40); f(2)",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "recursive-call",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let fact = fn(n) { if (n == 0) { 1 } else { n * fact(n - 1) } }; fact(5)",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "120"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "return-in-loop",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let f = fn() { for i in range(3) { return i + 42; } 0 }; f()",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "lazy-unused",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "fn(lazy x) { 42 }(1 / 0)",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "lazy-repeated",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let n = 0; let twice = fn(lazy x) { x + x }; twice(n += 1) + n",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "5"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "macro-hygiene",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let temp = 10; let add = macro(x) { let temp = 1; x + temp }; add(temp) + temp",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "21"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "macro-unused",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let ignore = macro(x) { 42 }; ignore(missing)",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "nested-comments",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "/* one /* two */ three */ 42",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "map-closure",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "map([1, 2, 3], fn(x) { x * 2 })",
+        "want": {
+          "value": {
+            "type": "ARRAY",
+            "inspect": "[2, 4, 6]"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "filter-predicate",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "filter([3, 1, 2], fn(x) { x > 1 })",
+        "want": {
+          "value": {
+            "type": "ARRAY",
+            "inspect": "[3, 2]"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "stable-sort",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "sort([[1, \"a\"], [0, \"b\"], [1, \"c\"]], fn(a, b) { a[0] < b[0] })",
+        "want": {
+          "value": {
+            "type": "ARRAY",
+            "inspect": "[[0, b], [1, a], [1, c]]"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "hash-order",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "keys({\"b\": 2, -1: 3, true: 4, \"a\": 1})",
+        "want": {
+          "value": {
+            "type": "ARRAY",
+            "inspect": "[true, -1, a, b]"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "hash-value-order",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "values({\"b\": 2, -1: 3, true: 4, \"a\": 1})",
+        "want": {
+          "value": {
+            "type": "ARRAY",
+            "inspect": "[4, 3, 1, 2]"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "stdout-and-value",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "print(\"日本\", 42); 7",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "7"
+          },
+          "stdout": "日本\n42\n"
+        }
+      }
+    ]
+  },
+  {
+    "name": "print-null",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "print(\"hello\")",
+        "want": {
+          "value": {
+            "type": "NULL",
+            "inspect": "null"
+          },
+          "stdout": "hello\n"
+        }
+      }
+    ]
+  },
+  {
+    "name": "default-args",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "args()",
+        "want": {
+          "value": {
+            "type": "ARRAY",
+            "inspect": "[]"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "default-file-denied",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "read_file(\"x\")",
+        "want": {
+          "value": {
+            "type": "RESULT",
+            "inspect": "Err(permission_denied)"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "no-value",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "// comment only",
+        "want": {}
+      }
+    ]
+  },
+  {
+    "name": "divide-by-zero",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "1 / 0",
+        "want": {
+          "diagnostics": [
+            {
+              "kind": "runtime",
+              "message": "division by zero",
+              "file": "case.mk",
+              "line": 1,
+              "column": 3
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "modulo-by-zero",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "1 % 0",
+        "want": {
+          "diagnostics": [
+            {
+              "kind": "runtime",
+              "message": "modulo by zero",
+              "file": "case.mk",
+              "line": 1,
+              "column": 3
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "integer-overflow",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "9223372036854775807 + 1",
+        "want": {
+          "diagnostics": [
+            {
+              "kind": "runtime",
+              "message": "integer overflow: 9223372036854775807 + 1",
+              "file": "case.mk",
+              "line": 1,
+              "column": 21
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "unicode-diagnostic",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "\"日本\" + 1",
+        "want": {
+          "diagnostics": [
+            {
+              "kind": "runtime",
+              "message": "type mismatch: STRING + INTEGER",
+              "file": "case.mk",
+              "line": 1,
+              "column": 6
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "unknown-identifier",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "missing",
+        "want": {
+          "diagnostics": [
+            {
+              "kind": "runtime",
+              "message": "identifier not found: missing",
+              "file": "case.mk",
+              "line": 1,
+              "column": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "invalid-index-type",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "[1][true]",
+        "want": {
+          "diagnostics": [
+            {
+              "kind": "runtime",
+              "message": "array index must be INTEGER, got BOOLEAN",
+              "file": "case.mk",
+              "line": 1,
+              "column": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "break-outside-loop",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "break",
+        "want": {
+          "diagnostics": [
+            {
+              "kind": "syntax",
+              "message": "break outside loop",
+              "file": "case.mk",
+              "line": 1,
+              "column": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "persistent-session",
+    "steps": [
+      {
+        "file": "setup.mk",
+        "source": "let x = 40; x",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "40"
+          }
+        }
+      },
+      {
+        "file": "next.mk",
+        "source": "x += 2",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          }
+        }
+      },
+      {
+        "file": "last.mk",
+        "source": "x",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "macro-session",
+    "steps": [
+      {
+        "file": "def.mk",
+        "source": "let twice = macro(x) { x + x };",
+        "want": {}
+      },
+      {
+        "file": "call.mk",
+        "source": "twice(21)",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "diagnostic-stack-and-recovery",
+    "steps": [
+      {
+        "file": "def.mk",
+        "source": "let x = 1; let fail = fn() {\n    10 / x\n}; 0",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "0"
+          }
+        }
+      },
+      {
+        "file": "call.mk",
+        "source": "x = 0; fail()",
+        "want": {
+          "diagnostics": [
+            {
+              "kind": "runtime",
+              "message": "division by zero",
+              "file": "def.mk",
+              "line": 2,
+              "column": 8,
+              "stack": [
+                {
+                  "name": "fail",
+                  "file": "call.mk",
+                  "line": 1,
+                  "column": 8
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "file": "after.mk",
+        "source": "x",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "0"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "macro-arity-diagnostic",
+    "steps": [
+      {
+        "file": "definition.mk",
+        "source": "let m = macro(x) { x };",
+        "want": {}
+      },
+      {
+        "file": "call.mk",
+        "source": "m()",
+        "want": {
+          "diagnostics": [
+            {
+              "kind": "macro",
+              "message": "macro m expects 1 arguments, got 0",
+              "file": "call.mk",
+              "line": 1,
+              "column": 1
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

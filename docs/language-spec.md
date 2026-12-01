@@ -1,0 +1,273 @@
+# Monkey language — normative interpreter baseline
+
+Status: reference behavior of the implementation at the end of M3 collection and
+file-I/O work (main cf32d160, including #245). This specification is a versioned
+baseline, not a static type-system design. Normative requirements below are
+shared by the interpreter and future VM/JIT; examples are illustrative. Changes
+to these requirements MUST update the conformance fixtures and relevant unit
+tests in the same PR. See [conformance](../conformance/cases.json).
+
+## 1. Source, tokens and syntax
+
+Source spans preserve the original source snapshot. A span is a half-open range
+with zero-based UTF-8 byte offsets, one-based lines and rune columns. CRLF is a
+single line break; lone CR and LF also start a line. Tabs count as one column.
+Malformed tokens, incomplete strings/comments and parser errors are syntax
+diagnostics, and a submission with any syntax diagnostics MUST NOT evaluate.
+
+Identifiers currently consist of one or more ASCII letters or underscores
+(including subsequent characters; digits are not accepted as part of names).
+Reserved words are fn, macro, let, true, false, if, else, return, for, in, while,
+break and continue. lazy and ident are contextual in parameter syntax, not
+reserved globally. null is an ordinary identifier, not a literal.
+
+Line comments begin with // and terminate at a newline. Nested block comments
+begin with /* and end with */. Comment syntax inside a string is literal; string
+syntax inside a block comment has no effect. Double-quoted strings decode
+backslash-n, backslash-t, backslash-r, escaped backslash and escaped double
+quote. Unknown escapes are syntax errors. Raw newlines are accepted.
+
+Integer tokens contain ASCII digits, interpreted by the current parser as
+signed int64 via Go base-0 parsing: leading zero denotes octal (010 is 8, 08 is
+invalid). This is an explicit compatibility rule, not a recommendation for
+future syntax. int("010") instead parses decimal 10. Hex prefixes and digit
+separators are not single numeric literal tokens. A negative sign is a unary
+operator; MinInt64 can be expressed as (-9223372036854775807 - 1).
+
+Float tokens use digits, optional fractional part with digits on both sides of
+the dot, and/or exponent e/E with optional sign and mandatory digits. They
+are decimal. Overflowing or invalid literals are syntax diagnostics.
+
+The only for syntax is 'for name in expression { statements }'. while takes an
+ordinary expression, optionally parenthesized. if requires a parenthesized
+condition, with a block and optional else block. Function parameters are
+comma-separated identifiers, optionally prefixed with lazy. Function and macro
+bodies use braces. Array and hash literals use brackets and braces respectively.
+Statements may have trailing semicolons; break/continue without semicolons
+require a newline, closing brace or EOF. This is not an exhaustive grammar;
+parser recovery messages and malformed-source edge cases are covered by the
+parser tests.
+
+## 2. Evaluation and operators
+
+The runtime is dynamically typed. A value's type is not fixed by a let binding.
+Expressions normally evaluate once, left to right; logical short circuit,
+lazy parameters, and macro expansion are explicit exceptions. Array elements
+and ordinary call arguments are evaluated in source order. Hash literal pairs
+have unspecified evaluation order because the current AST uses a map; programs
+MUST NOT rely on pair evaluation order or duplicate-key resolution.
+
+Precedence, highest first:
+
+| Level | Syntax | Associativity |
+|---|---|---|
+| Subscript | a[i] | Left |
+| Call | f(args) | Left |
+| Prefix | !, unary - | Prefix |
+| Multiplicative | *, /, % | Left |
+| Additive | +, - | Left |
+| Ordered comparison | <, <=, >, >= | Left |
+| Equality | ==, != | Left |
+| Logical AND | && | Left |
+| Logical OR | logical OR (two vertical bars) | Left |
+| Assignment | =, +=, -=, *=, /= | Right |
+
+Parentheses override grouping. Ordered comparisons are binary, not mathematical
+comparison chains. && and logical OR return Boolean results and do not evaluate
+an unnecessary right operand. ! returns the negation of truthiness.
+
+Integer is signed 64-bit. Arithmetic is checked: addition, subtraction,
+multiplication, division and negation overflow, division by zero, and remainder
+by zero are terminating runtime diagnostics. Integer division truncates toward
+zero; a nonzero remainder has the dividend's sign. MinInt64 % -1 is zero.
+
+Float is finite IEEE 754 binary64, with nearest-even rounding. Mixed Integer/
+Float arithmetic promotes Integer to Float (which may lose precision). Float
+and mixed numeric comparisons compare represented values exactly, not via
+rounded integer promotion. +0.0 and -0.0 compare equal; non-finite results
+and division by signed zero are diagnostics. Subnormal values and signed-zero
+underflow are allowed. % takes Integer operands only. + concatenates two
+Strings; other ordered or arithmetic String operators are not defined.
+
+Equality: numbers compare numeric values (including mixed numeric types);
+Booleans and Strings compare contents; no normalization or case folding;
+different nonnumeric types compare unequal. Arrays, HashMaps, functions,
+builtins and ranges compare reference identity, not deep contents. Options
+compare presence and ordinary payload equality; Results compare success tag
+and ordinary payload equality. != negates ==, including recursively compared
+payloads. No implicit unwrapping of Option or Result.
+
+## 3. Bindings, scopes and control flow
+
+let introduces or replaces a binding in the current scope and returns its
+value. A name resolves to the nearest lexical binding, then builtins. Ordinary
+declarations may shadow builtins. Assignment requires an existing identifier;
+it evaluates the right side and updates the resolved binding, returning the
+assigned value. Compound assignment resolves the storage slot and captures
+its old value before evaluating the right side once. It uses the corresponding
+binary operator and does not store a new value if evaluation fails. Already
+executed side effects are not rolled back. Subscript assignment and %= are
+not supported.
+
+if selects only one branch; a branch block executes in the surrounding scope
+(not an implicit new lexical scope). Its value is its last evaluated statement.
+A false condition without else produces legacy NULL. false and legacy NULL
+are falsey; all other ordinary values are truthy, including zero, empty
+strings, empty collections, None and Err. Tests of presence/success use the
+explicit predicates rather than truthiness.
+
+for evaluates its iterable once in the outer scope, then iterates Array or
+Range values. A Range is lazy; range(stop), range(start, stop), and
+range(start, stop, step) use integer arguments, default start 0 and step 1,
+exclusive stop and a nonzero signed step. Iteration does not wrap at int64
+bounds. A for body has a child scope reused across iterations, with its loop
+variable local to that scope. while tests the condition in the outer scope
+before each iteration and uses a separate, reused child scope for its body.
+Assignments to existing outer bindings remain visible. Both loops discard
+body results and return legacy NULL on normal completion or break.
+
+break exits the innermost loop, continue proceeds to its next iteration,
+and neither takes a value/label. The loop's condition or iterable is not in
+that loop's own control context. Loop control cannot escape a function or
+deferred argument; invalid control is a syntax diagnostic when detectable
+during parsing and a runtime diagnostic at the evaluation boundary otherwise.
+Return and diagnostics propagate through loops.
+
+Functions are first-class closures over their defining environments. Each
+call creates a child scope with exact-arity parameters. Normal arguments are
+evaluated before the body; by-name arguments capture the original caller
+expression/environment and evaluate on every read, never memoize, and do
+not execute when unused. Assignment to a lazy parameter updates its own
+binding, not the caller's expression. A deferred argument has its own
+control-flow boundary. An explicit return exits the function; absent return,
+the last evaluated statement is its value (empty body yields legacy NULL).
+Top-level return completes the current submission.
+
+## 4. Macros
+
+Top-level let name = macro(parameters) { ... } definitions are registered
+before runtime evaluation and removed from the executable program. Macro
+calls are expanded as syntax templates, outside-in, before evaluation; an
+unused argument is neither expanded nor executed. Repeated occurrences
+execute independently. Parameters marked name: ident accept identifier
+syntax and can explicitly substitute binding positions. Other parameters
+substitute expressions. Introduced names are hygienic, private to the
+expansion; caller argument syntax keeps its context; free template names
+resolve at the top-level definition environment. Macro expansion does not
+create a function control boundary. Recursive expansion is bounded (32
+nested expansions), and invalid arity/identifier arguments produce macro
+diagnostics. The runtime session retains macro definitions across submissions.
+See macro hygiene tests for shadowing and source-location contracts.
+Macro syntax is still experimental; quotation/AST transformation is not
+part of this baseline.
+
+## 5. Values and collections
+
+Runtime type names include INTEGER, FLOAT, BOOLEAN, STRING, ARRAY, HASHMAP,
+FUNCTION, BUILTIN, RANGE, OPTION, RESULT and transitional NULL. type(value)
+returns a String name, not a static type object.
+
+String length/indexing count UTF-8 decoding units, not grapheme clusters.
+Negative Integer indices count from the end (-1 is last). Indexing returns a
+one-unit String directly, preserving its bytes. Array indices use the same
+negative-index convention and return the actual element. HashMap subscripting
+uses hashable Boolean, Integer and String keys; negative integer keys are
+ordinary keys. Floats and other values cannot be keys. For all three,
+absence returns None, and index type misuse produces a diagnostic.
+Stored Options/Results are returned as-is, not automatically unwrapped.
+get(collection, index) returns Some(value) or None, distinguishing a present
+None from a missing entry. first/last likewise return explicit Options.
+Existing legacy NULL payloads in collections trigger a migration diagnostic
+when retrieved; they are not manufactured into Some(NULL) or silently lost.
+
+rest and push return fresh arrays; rest([]) and rest([x]) return empty arrays.
+map, filter, sort, reverse, keys and values are non-mutating, shallow
+operations on the input collection. map/filter visit each element once in
+input order; filter requires Boolean callback results; map rejects legacy
+NULL results but accepts explicit Option/Result values. Callback diagnostics
+propagate, without rolling back earlier side effects. Already-evaluated
+values are passed even to by-name callback parameters. Known user-function
+arity is validated even for empty input. Sort is stable, requires all finite
+numbers or all Strings without a comparator, and otherwise accepts a
+two-argument Boolean strict-weak-order comparator. Mixed numeric sort uses
+exact numeric comparison. String sort is lexicographic byte order. keys
+and values share canonical ordering: Boolean (false first), signed Integer,
+String (byte lexicographic), in that type order. Hash display/pair evaluation
+order is not specified.
+
+## 6. Explicit absence, recoverable failure and diagnostics
+
+Option represents presence or absence. some(value) rejects legacy NULL;
+none() is distinct from it. is_some tests presence. Result represents Ok
+or Err with an ordinary non-null payload; ok/err construct those tags.
+is_ok tests success; error_value returns Some(payload) for Err and None for
+Ok. unwrap_or accepts either tagged type and returns the present/success
+payload or fallback, eagerly evaluating both arguments. Tagged values are not
+hashable, and no general implicit extraction or automatic error propagation
+is defined. Err is an ordinary language value, not an evaluator diagnostic.
+
+Runtime diagnostics stop the current submission and propagate through
+functions, loops, operators, macros and builtin callbacks. They carry
+kind, message, location and entered user-function/macro call frames ordered
+innermost first. Operand errors preserve their original location and stack.
+The host distinguishes syntax, macro, runtime and IO diagnostics from values.
+No Go panic is a language-level failure mechanism. A failed submission does
+not roll back earlier executed statements or registered macro definitions.
+A parse failure prevents runtime evaluation and macro registration.
+
+Legacy NULL is temporarily retained for empty bodies, missing else, completed
+loops and print; no null literal or unrestricted nullable type is introduced.
+Unit, static type checking, exhaustiveness, generic type representations,
+automatic propagation syntax and migration of existing recoverable errors
+are future design work. Direct index success has a value-or-None contract,
+not a statically uniform Option<T> result.
+
+## 7. Host capabilities and standard library
+
+A session owns its runtime and macro environments. Separate sessions are
+independent; the host serializes calls to the same session. Empty or
+comment-only input has no language value (host nil is not language NULL).
+Source parsing and macro expansion precede evaluation. check performs
+only parsing and expansion, not static type checking or program execution.
+CLI run emits explicit print output, not the last expression; REPL displays
+the last value, and reports diagnostics separately. args returns a fresh
+array of program arguments, excluding the source filename. print uses the
+session's writer and yields legacy NULL; output failure is an IO diagnostic.
+
+int, float and string implement checked explicit scalar conversions as
+specified in the README: decimal strings, int64 range, finite binary64,
+truncation toward zero, Boolean 0/1, and round-tripping float formatting.
+Invalid conversions are currently runtime diagnostics. split/replace/trim/
+upper/lower operate on Strings as described in the README (Unicode simple
+case mappings, Unicode whitespace, exact non-overlapping replacement and
+empty separator splitting into decoding units). Arity and type errors are
+diagnostics, not implicit coercions.
+
+read_file and write_file require explicit session-owned rooted file grants.
+Read/write are independent; zero grants deny. Only relative localized slash
+paths within the trusted root are accepted, UTF-8 regular-file text only,
+at most 16 MiB per operation. Read returns Ok(text); write returns Ok(byte
+count). Recoverable failures return Err(stable code), never raw OS paths or
+error strings. File writes are non-atomic. This capability is not a complete
+process sandbox; restrictions and grant flags are documented in README.
+
+## 8. Observable conformance and intentionally unspecified behavior
+
+The engine adapter must return a typed value (or no value), stdout, and
+structured diagnostics. Conformance tests compare type and stable Inspect
+representation, stdout bytes, diagnostic kinds/messages, source locations and
+stack frames. HashMap display ordering, address identity across executions,
+timing, allocation, host OS error details and unspecified evaluation order
+must not be used as portable conformance expectations. Identity-sensitive
+cases compare values within a single submission rather than host addresses.
+
+Known compatibility boundaries: leading-zero integer literal parsing differs
+from int(string); if-block scope differs from loop/function scope; legacy
+NULL and absence are distinct; hash literal pair order is unspecified.
+These are deliberately recorded instead of silently changed by the VM.
+Input (#208), Result chaining (#210), module loading (#209), switch/match,
+static types and VM/JIT behavior beyond this baseline require subsequent
+specification amendments. Current interpreter semantics are not a claim of
+static safety. The baseline covers all implemented core semantics, but the
+full grammar and host-specific failure mapping still use the implementation
+and unit tests as supplementary reference.
