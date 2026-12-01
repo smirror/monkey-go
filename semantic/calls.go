@@ -1,0 +1,45 @@
+package semantic
+
+import "monkey-go/ast"
+
+func (r *resolver) call(node *ast.CallExpression, ctx context) {
+	r.expression(node.Function, ctx)
+	sig := r.callableSignature(node.Function)
+	call := Call{Arguments: make([]Argument, len(node.Arguments))}
+	for i, expr := range node.Arguments {
+		call.Arguments[i] = r.argument(expr, sig.mode(i), ctx)
+	}
+	r.result.Calls[node] = call
+}
+
+func (sig signature) mode(index int) ArgumentMode {
+	if !sig.known {
+		return UnresolvedMode
+	}
+	if index >= len(sig.modes) {
+		return Eager // builtins and unmatched extra arguments evaluate eagerly
+	}
+	return sig.modes[index]
+}
+
+func (r *resolver) argument(expr ast.Expression, mode ArgumentMode, ctx context) Argument {
+	switch mode {
+	case Eager:
+		r.expression(expr, ctx)
+		return Argument{Mode: Eager}
+	case ByName:
+		return r.argumentFrame(expr, mode, DeferredFrame, ctx)
+	default:
+		return r.argumentFrame(expr, mode, CandidateFrame, ctx)
+	}
+}
+
+// An unresolved callable's argument gets a candidate thunk frame. The
+// checker must settle the evaluation mode and lower or discard this frame;
+// unresolved calls are not compiler-ready. Escaping declarations or return
+// in a candidate are rejected rather than assuming eager/lazy semantics.
+func (r *resolver) argumentFrame(expr ast.Expression, mode ArgumentMode, kind FrameKind, ctx context) Argument {
+	local := r.enterFrame(ctx, kind, ArgumentScope)
+	r.expression(expr, local)
+	return Argument{Mode: mode, Frame: local.scope.info.Frame}
+}
