@@ -24,7 +24,7 @@ func TestRuntimeBoundaryErrors(t *testing.T) {
 		{"extra argument", "fn(a) { a }(1, 2)", "wrong number of arguments. got=2, want=1"},
 		{"extra argument to zero-arg function", "fn() { 42 }(1)", "wrong number of arguments. got=1, want=0"},
 		{"invalid array index type", "[1][true]", "array index must be INTEGER, got BOOLEAN"},
-		{"null in arithmetic", "let f = fn() {}; f() + 1", "type mismatch: NULL + INTEGER"},
+		{"unit in arithmetic", "let f = fn() {}; f() + 1", "type mismatch: UNIT + INTEGER"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -45,15 +45,15 @@ func assertMonkeyError(t *testing.T, input, want string) {
 	}
 }
 
-func TestEmptyBlockReturnsNullObject(t *testing.T) {
+func TestEmptyBlockReturnsUnitObject(t *testing.T) {
 	inputs := []string{
 		"fn() {}()",
 		"if (true) {}",
 	}
 	for _, input := range inputs {
 		t.Run(input, func(t *testing.T) {
-			if result := testEval(input); result != NULL {
-				t.Fatalf("expected NULL, got %T (%+v)", result, result)
+			if result := testEval(input); result != UNIT {
+				t.Fatalf("expected UNIT, got %T (%+v)", result, result)
 			}
 		})
 	}

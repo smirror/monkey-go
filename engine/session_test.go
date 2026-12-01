@@ -36,8 +36,8 @@ func TestSessionArgumentsAndOutputAreIsolated(t *testing.T) {
 	first := NewSession(Options{Stdout: &firstOut, Args: args})
 	second := NewSession(Options{Stdout: &secondOut, Args: []string{"second"}})
 	args[0] = "changed"
-	assertValue(t, first.Execute("first.mk", "let emit = fn() { print(args()[0]); }; emit()"), "null")
-	assertValue(t, second.Execute("second.mk", "print(args()[0])"), "null")
+	assertValue(t, first.Execute("first.mk", "let emit = fn() { print(args()[0]); }; emit()"), "()")
+	assertValue(t, second.Execute("second.mk", "print(args()[0])"), "()")
 	assertValue(t, first.Execute("first.mk", "len(args())"), "3")
 	if firstOut.String() != "日本\n" || secondOut.String() != "second\n" {
 		t.Fatalf("output leaked or args aliased: %q, %q", firstOut.String(), secondOut.String())
@@ -51,7 +51,7 @@ func TestSessionArgumentsAndOutputAreIsolated(t *testing.T) {
 func TestSessionWithDefaultOptions(t *testing.T) {
 	s := NewSession(Options{})
 	assertValue(t, s.Execute("empty.mk", "args()"), "[]")
-	assertValue(t, s.Execute("empty.mk", "print(1)"), "null")
+	assertValue(t, s.Execute("empty.mk", "print(1)"), "()")
 	checkDiagnostic(t, s.Execute("args.mk", "args(1)"), diagnostic.Runtime, "wrong number of arguments")
 	checkDiagnostic(t, s.Execute("args.mk", "args = 1"), diagnostic.Runtime, "identifier not found: args")
 	result := s.Execute("empty.mk", "// empty")

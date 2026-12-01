@@ -30,8 +30,8 @@ func TestMacroTemplates(t *testing.T) {
 
 func TestEmptyMacroTemplate(t *testing.T) {
 	expanded := expandMacroProgram(t, `let empty = macro() {}; empty();`, object.NewEnvironment())
-	if got := Eval(expanded, object.NewEnvironment()); got != NULL {
-		t.Fatalf("empty template = %v, want null", got)
+	if got := Eval(expanded, object.NewEnvironment()); got != UNIT {
+		t.Fatalf("empty template = %v, want Unit", got)
 	}
 }
 

@@ -37,7 +37,7 @@ func TestParserInvalidInputDoesNotAppendNilStatements(t *testing.T) {
 	inputs := []string{
 		"let = 1;",
 		"let x = ;",
-		"return ;",
+		"return +;",
 		"1 + ;",
 		"for x in range(3) {",
 		"if (true) { 10",
