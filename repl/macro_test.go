@@ -110,12 +110,12 @@ func TestTemplateMacroREPLBehavior(t *testing.T) {
 		},
 		{
 			"unused arguments are not evaluated",
-			"let ignore = macro(value) { 42; };\nlet counter = 0;\nignore(counter = counter + 1);\ncounter;\n",
+			"let ignore = macro(value) { 42; };\nlet mut counter = 0;\nignore(counter = counter + 1);\ncounter;\n",
 			"42\n" + PROMPT + "0",
 		},
 		{
 			"each inserted argument is evaluated",
-			"let twice = macro(value) { value + value; };\nlet counter = 0;\ntwice(counter = counter + 1);\ncounter;\n",
+			"let twice = macro(value) { value + value; };\nlet mut counter = 0;\ntwice(counter = counter + 1);\ncounter;\n",
 			"3\n" + PROMPT + "2",
 		},
 		{

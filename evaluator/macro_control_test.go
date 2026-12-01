@@ -106,7 +106,7 @@ func TestTemplateIdentifiersCanBeAssignmentTargets(t *testing.T) {
 	input := `let identity = macro(x) { x; };
 let nested = macro(x) { identity(x); };
 let assign = macro(x, value) { x = value; };
-let value = 1;
+let mut value = 1;
 nested(value) = 2;
 assign(value, value + 1);
 value;`

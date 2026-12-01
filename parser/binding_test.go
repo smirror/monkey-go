@@ -25,27 +25,39 @@ func TestMutableDeclarationSyntax(t *testing.T) {
 	}
 }
 
-func TestMutableParameterAndLoopSyntax(t *testing.T) {
-	p := New(lexer.New("fn(mut x, lazy mut y, mut, lazy) { x }; for mut item in [1] { item } for mut in [2] { mut }"))
+func TestMutableParameterSyntax(t *testing.T) {
+	p := New(lexer.New("fn(mut x, lazy mut y, mut, lazy) { x }"))
 	program := p.ParseProgram()
 	checkParserErrors(t, p)
 	fn := program.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.FunctionLiteral)
 	for i, want := range []struct {
-		name     string
+		name      string
 		mut, lazy bool
 	}{{"x", true, false}, {"y", true, true}, {"mut", false, false}, {"lazy", false, false}} {
 		param := fn.Parameters[i]
-		if param.Value != want.name || param.Mutable != want.mut || param.ByName != want.lazy {
-			t.Fatalf("incorrect parameter: %+v", param)
+		if param.Value != want.name {
+			t.Fatalf("incorrect parameter name: %+v", param)
+		}
+		if param.Mutable != want.mut || param.ByName != want.lazy {
+			t.Fatalf("incorrect parameter modifiers: %+v", param)
 		}
 	}
 	if !strings.HasPrefix(fn.String(), "fn(mut x, lazy mut y, mut, lazy)") {
 		t.Fatalf("rendering lost modifiers: %s", fn.String())
 	}
-	first := program.Statements[1].(*ast.ForInStatement)
-	second := program.Statements[2].(*ast.ForInStatement)
-	if !first.Variable.Mutable || second.Variable.Mutable || second.Variable.Value != "mut" {
-		t.Fatal("incorrect for binder")
+}
+
+func TestMutableLoopSyntax(t *testing.T) {
+	p := New(lexer.New("for mut item in [1] { item } for mut in [2] { mut }"))
+	program := p.ParseProgram()
+	checkParserErrors(t, p)
+	first := program.Statements[0].(*ast.ForInStatement)
+	second := program.Statements[1].(*ast.ForInStatement)
+	if !first.Variable.Mutable || first.Variable.Value != "item" {
+		t.Fatal("incorrect mutable for binder")
+	}
+	if second.Variable.Mutable || second.Variable.Value != "mut" {
+		t.Fatal("incorrect contextual mut binder")
 	}
 	if !strings.HasPrefix(first.String(), "for mut item in") {
 		t.Fatalf("rendering lost loop modifier: %s", first.String())

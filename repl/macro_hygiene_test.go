@@ -21,32 +21,32 @@ temp;
 let run = fn(temp) { identity(temp); };
 run(7);
 `, "7"},
-		{"redefined global remains a live binding", `let offset = 1;
+		{"redefined global does not replace captured binding", `let offset = 1;
 let add = macro(value) { value + offset; };
 let run = fn(offset) { add(2); };
 let first = run(100);
 let offset = 40;
 first * 100 + run(100);
-`, "342"},
+`, "303"},
 		{"assignment reaches definition environment", `let mut count = 0;
 let tick = macro() { count = count + 1; };
 let run = fn(count) { tick(); count; };
 run(9);
 count;
 `, "9\n" + PROMPT + "1"},
-		{"definition environment can later override builtin", `let size = macro(value) { len(value); };
+		{"later definition does not shadow a captured builtin", `let size = macro(value) { len(value); };
 let run = fn(len) { size([1, 2, 3]); };
 let first = run(fn(value) { 99; });
 let len = fn(value) { 7; };
 first * 10 + run(fn(value) { 99; });
-`, "37"},
+`, "33"},
 		{"helper macro redefinition affects future expansions", `let helper = macro(value) { value + 1; };
 let outer = macro(value) { helper(value); };
 let before = fn() { outer(2); };
 let helper = macro(value) { value + 10; };
 before() * 100 + outer(2);
 `, "312"},
-		{"explicit identifier is shared across submissions", `let define = macro(name: ident, value) { let name = value; };
+		{"explicit identifier is shared across submissions", `let define = macro(name: ident, value) { let mut name = value; };
 let forward = macro(name: ident, value) { define(name, value); };
 forward(answer, 40);
 answer = answer + 2;
