@@ -13,18 +13,18 @@ func validModulePath(name string) bool {
 
 // Resolve relative to the importing logical source file, not process cwd.
 // Normalize before applying the root boundary; ../ is allowed only inside it.
-func resolveModulePath(importer, name string) (string, bool) {
+func resolveModulePath(importer modulePath, name string) (modulePath, bool) {
 	if !validImportName(name) {
 		return "", false
 	}
-	if importer != "" && !validModulePath(importer) {
+	if importer != "" && !validModulePath(string(importer)) {
 		return "", false
 	}
-	resolved := path.Join(path.Dir(importer), name)
+	resolved := path.Join(path.Dir(string(importer)), name)
 	if !validModulePath(resolved) || path.Ext(resolved) != ".mk" {
 		return "", false
 	}
-	return resolved, true
+	return modulePath(resolved), true
 }
 
 func validImportName(name string) bool {

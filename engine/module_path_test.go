@@ -10,8 +10,8 @@ func TestResolveModulePath(t *testing.T) {
 		{"sub/main.mk", "child/lib.mk", "sub/child/lib.mk"},
 		{"sub/main.mk", "../other/./lib.mk", "other/lib.mk"},
 	} {
-		got, ok := resolveModulePath(tc.importer, tc.name)
-		if !ok || got != tc.want {
+		got, ok := resolveModulePath(modulePath(tc.importer), tc.name)
+		if !ok || string(got) != tc.want {
 			t.Fatalf("resolve %q from %q = %q, %v", tc.name, tc.importer, got, ok)
 		}
 	}
@@ -24,7 +24,7 @@ func TestRejectModulePath(t *testing.T) {
 		{"", "C:/lib.mk"}, {"", "a\x00.mk"}, {"", "\xff/../lib.mk"},
 		{"../main.mk", "lib.mk"}, {"", "."},
 	} {
-		if _, ok := resolveModulePath(tc.importer, tc.name); ok {
+		if _, ok := resolveModulePath(modulePath(tc.importer), tc.name); ok {
 			t.Fatalf("invalid path accepted: %+v", tc)
 		}
 	}

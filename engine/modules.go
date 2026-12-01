@@ -24,25 +24,28 @@ type ModuleOptions struct {
 	Entry string
 }
 
+// modulePath is a normalized logical path relative to the module root.
+type modulePath string
+
 const maxModuleDepth = 64
 
 type moduleLoader struct {
 	options ModuleOptions
 	runtime evaluator.RuntimeOptions
-	ready   map[string]*object.HashMap
-	loading map[string]bool
+	ready   map[modulePath]*object.HashMap
+	loading map[modulePath]bool
 }
 
 func newModuleLoader(options ModuleOptions, runtime evaluator.RuntimeOptions) *moduleLoader {
 	return &moduleLoader{
 		options: options,
 		runtime: runtime,
-		ready:   make(map[string]*object.HashMap),
-		loading: make(map[string]bool),
+		ready:   make(map[modulePath]*object.HashMap),
+		loading: make(map[modulePath]bool),
 	}
 }
 
-func (l *moduleLoader) environment(importer string) *object.Environment {
+func (l *moduleLoader) environment(importer modulePath) *object.Environment {
 	options := l.runtime
 	if l.options.Source != nil {
 		options.Import = func(name string) object.Object {
@@ -52,7 +55,7 @@ func (l *moduleLoader) environment(importer string) *object.Environment {
 	return evaluator.NewRuntimeEnvironmentWithOptions(options)
 }
 
-func (l *moduleLoader) load(importer, name string) object.Object {
+func (l *moduleLoader) load(importer modulePath, name string) object.Object {
 	resolved, ok := resolveModulePath(importer, name)
 	if !ok {
 		return moduleError("invalid module path: %q", name)
@@ -63,8 +66,8 @@ func (l *moduleLoader) load(importer, name string) object.Object {
 	return l.initialize(resolved)
 }
 
-func (l *moduleLoader) initialize(name string) object.Object {
-	if l.loading[name] || name == l.options.Entry {
+func (l *moduleLoader) initialize(name modulePath) object.Object {
+	if l.loading[name] || name == modulePath(l.options.Entry) {
 		return moduleError("cyclic module import: %s", name)
 	}
 	if len(l.loading) >= maxModuleDepth {
@@ -79,15 +82,15 @@ func (l *moduleLoader) initialize(name string) object.Object {
 	return namespace
 }
 
-func (l *moduleLoader) evaluate(name string) object.Object {
-	source, failure := l.options.Source.ReadText(name)
+func (l *moduleLoader) evaluate(name modulePath) object.Object {
+	source, failure := l.options.Source.ReadText(string(name))
 	if failure != "" {
 		return moduleError("cannot import %s: %s", name, failure)
 	}
 	if err := validateModuleSource(source); err != nil {
 		return err
 	}
-	program, reports := prepare(name, source, object.NewEnvironment())
+	program, reports := prepare(string(name), source, object.NewEnvironment())
 	if len(reports) != 0 {
 		// The existing evaluator carries one diagnostic; preserve the first
 		// report's source and frames instead of replacing them with a string.

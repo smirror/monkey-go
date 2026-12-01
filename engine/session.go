@@ -52,7 +52,7 @@ func NewSession(options Options) *Session {
 	}
 	loader := newModuleLoader(options.Modules, runtime)
 	return &Session{
-		env:      loader.environment(options.Modules.Entry),
+		env:      loader.environment(modulePath(options.Modules.Entry)),
 		macroEnv: object.NewEnvironment(),
 	}
 }
