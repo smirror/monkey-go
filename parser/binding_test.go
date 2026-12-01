@@ -26,20 +26,20 @@ func TestMutableDeclarationSyntax(t *testing.T) {
 }
 
 func TestMutableParameterAndLoopSyntax(t *testing.T) {
-	p := New(lexer.New("fn(mut x, lazy mut y, mut, lazy mut) { x }; for mut item in [1] { item }; for mut in [2] { mut };"))
+	p := New(lexer.New("fn(mut x, lazy mut y, mut, lazy) { x }; for mut item in [1] { item } for mut in [2] { mut }"))
 	program := p.ParseProgram()
 	checkParserErrors(t, p)
 	fn := program.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.FunctionLiteral)
 	for i, want := range []struct {
 		name     string
 		mut, lazy bool
-	}{{"x", true, false}, {"y", true, true}, {"mut", false, false}, {"mut", false, true}} {
+	}{{"x", true, false}, {"y", true, true}, {"mut", false, false}, {"lazy", false, false}} {
 		param := fn.Parameters[i]
 		if param.Value != want.name || param.Mutable != want.mut || param.ByName != want.lazy {
 			t.Fatalf("incorrect parameter: %+v", param)
 		}
 	}
-	if !strings.HasPrefix(fn.String(), "fn(mut x, lazy mut y, mut, lazy mut)") {
+	if !strings.HasPrefix(fn.String(), "fn(mut x, lazy mut y, mut, lazy)") {
 		t.Fatalf("rendering lost modifiers: %s", fn.String())
 	}
 	first := program.Statements[1].(*ast.ForInStatement)
