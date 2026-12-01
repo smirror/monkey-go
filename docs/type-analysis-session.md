@@ -25,11 +25,9 @@ discard the tentative state. Previously returned states remain unchanged.
 Calls on one session must be serialized. Macro expansion retains its
 existing cross-submission name-shadowing rules.
 
-These changes establish a reusable checking boundary, not typed execution.
-`run`, interactive REPL and ordinary `engine.Session.Execute` retain their
-current dynamic semantics. Choosing the future default execution mode,
-reconciling runtime errors and partially executed submissions, and typed
-module imports are separate steps. Compiler clients can consume the same
-analysis result; checked generic/candidate-frame lowering remains open.
+This analysis-only API is also the basis for opt-in typed execution.
+Ordinary `run`, REPL and `engine.Session.Execute` remain dynamic unless
+typed mode is explicitly selected. See [typed execution](typed-execution.md)
+for interpreter lowering, runtime reconciliation, and remaining limits.
 
 See [type checking](type-checking.md) for inference and representation rules.

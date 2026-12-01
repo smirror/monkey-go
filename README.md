@@ -39,6 +39,8 @@ go build -o monkey .
 ./monkey run program.mk hello "two words"
 ./monkey check program.mk
 ./monkey check --types program.mk
+./monkey run --types program.mk
+./monkey repl --types
 ```
 
 ```monkey
@@ -341,9 +343,10 @@ numeric names remain unchanged. Identifiers can now contain digits after their
 first character. The type model uses Rust-style numeric names such as
 `i64` and `f64`. This is syntax support only: the unchecked interpreter
 rejects an annotated declaration or function when evaluated rather than
-silently discarding its annotation. `check --types` invokes the independent
+silently discarding its annotation. Opt-in typed run and REPL check before
+execution and lower checked annotations, generic calls and numeric literals. `check --types` invokes the independent
 static checker; ordinary `check` still performs syntax and macro checks only.
-Execution of checked annotations is tracked by #259.
+See [typed execution](docs/typed-execution.md) for the migration and state rules.
 
 ### Integers
 

@@ -12,6 +12,7 @@ import (
 	"monkey-go/object"
 	"monkey-go/parser"
 	"monkey-go/programio"
+	"monkey-go/typecheck"
 	"slices"
 )
 
@@ -26,6 +27,9 @@ type Options struct {
 	Stdin *programio.Lines
 	// Modules grants module source loading independently of file I/O.
 	Modules ModuleOptions
+	// Typed opts in to static checking before execution. Dynamic is the
+	// compatibility default during the migration.
+	Typed bool
 }
 
 // Session owns persistent runtime and macro definitions. Separate sessions
@@ -33,6 +37,8 @@ type Options struct {
 type Session struct {
 	env      *object.Environment
 	macroEnv *object.Environment
+	typedState *typecheck.State
+	typedFailure error
 }
 
 // Result contains either a language value (nil for empty input) or diagnostics.
@@ -51,16 +57,23 @@ func NewSession(options Options) *Session {
 		Files: options.Files, Stdin: options.Stdin,
 	}
 	loader := newModuleLoader(options.Modules, runtime)
-	return &Session{
+	session := &Session{
 		env:      loader.environment(modulePath(options.Modules.Entry)),
 		macroEnv: object.NewEnvironment(),
 	}
+	if options.Typed {
+		session.typedState = newTypeState()
+	}
+	return session
 }
 
 // Execute parses, expands and evaluates source with this session's bindings.
 // Like the original REPL, it does not roll back executed statements or macro
 // definitions on errors. A parse error prevents any evaluation or registration.
 func (s *Session) Execute(filename, source string) Result {
+	if s.typedState != nil {
+		return s.executeTyped(filename, source)
+	}
 	program, diagnostics := prepare(filename, source, s.macroEnv)
 	if len(diagnostics) != 0 {
 		return Result{Diagnostics: diagnostics}

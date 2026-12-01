@@ -11,6 +11,7 @@ type runFlags struct {
 	fileRoot   string
 	moduleRoot string
 	write      bool
+	typed      bool
 }
 
 func runFile(args []string, streams Streams) int {
@@ -20,6 +21,7 @@ func runFile(args []string, streams Streams) int {
 	flags.StringVar(&grants.fileRoot, "fs-root", "", "grant read access within this directory")
 	flags.BoolVar(&grants.write, "fs-write", false, "add write access within the granted root")
 	flags.StringVar(&grants.moduleRoot, "module-root", "", "grant module loading within this directory")
+	flags.BoolVar(&grants.typed, "types", false, "check types before executing")
 	if err := flags.Parse(args); err != nil {
 		return usageError(streams.Err, err.Error())
 	}
@@ -38,18 +40,18 @@ func runWithRoots(args []string, streams Streams, grants runFlags) int {
 		return ioFailure(streams.Err, err)
 	}
 	defer closeRoot(root)
-	return runWithModules(args, streams, grants.moduleRoot, fileio.Access{
+	return runWithModules(args, streams, grants.moduleRoot, grants.typed, fileio.Access{
 		Root: root, Read: root != nil, Write: grants.write,
 	})
 }
 
-func runWithModules(args []string, streams Streams, moduleRoot string, files fileio.Access) int {
+func runWithModules(args []string, streams Streams, moduleRoot string, typed bool, files fileio.Access) int {
 	modules, root, err := moduleGrant(moduleRoot, args[0])
 	if err != nil {
 		return ioFailure(streams.Err, err)
 	}
 	defer closeRoot(root)
-	return executeFile(args, streams, fileExecution{files: files, modules: modules})
+	return executeFile(args, streams, fileExecution{files: files, modules: modules, typed: typed})
 }
 
 func optionalRoot(path string) (*os.Root, error) {
