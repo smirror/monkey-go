@@ -40,7 +40,7 @@ func assertError(t *testing.T, value object.Object, want string) {
 func TestTypeOf(t *testing.T) {
 	for _, value := range []object.Object{
 		&object.Integer{}, &object.Float{}, &object.Boolean{}, &object.String{},
-		&object.Null{}, &object.Array{}, &object.HashMap{}, &object.Range{},
+		&object.Null{}, &object.Unit{}, &object.Array{}, &object.HashMap{}, &object.Range{},
 		&object.Function{}, &object.Builtin{}, &object.Macro{},
 	} {
 		assertValue(t, TypeOf(value), object.STRING_OBJ, string(value.Type()))
@@ -158,7 +158,7 @@ func TestNonFiniteHostValues(t *testing.T) {
 
 func TestUnsupportedConversions(t *testing.T) {
 	for _, value := range []object.Object{
-		&object.Null{}, &object.Array{}, &object.HashMap{},
+		&object.Null{}, &object.Unit{}, &object.Array{}, &object.HashMap{},
 		&object.Function{}, &object.Builtin{}, &object.Range{},
 	} {
 		assertError(t, Int(value), "cannot convert "+string(value.Type())+" to INTEGER")

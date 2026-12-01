@@ -43,13 +43,13 @@ func TestEqualityValuesAndReferences(t *testing.T) {
 		{"range alias", "let a = range(3); let b = a;", "a", "b", true},
 		{"separate ranges", "", "range(3)", "range(3)", false},
 		{"array and range", "", "[0, 1, 2]", "range(3)", false},
-		{"null and integer", "", "fn() {}()", "0", false},
-		{"null and false", "", "fn() {}()", "false", false},
-		{"null and string", "", "fn() {}()", `""`, false},
-		{"null and array", "", "fn() {}()", "[]", false},
+		{"unit and integer", "", "fn() {}()", "0", false},
+		{"unit and false", "", "fn() {}()", "false", false},
+		{"unit and string", "", "fn() {}()", `""`, false},
+		{"unit and array", "", "fn() {}()", "[]", false},
 		{"explicit None in an array", "let a = [none()];", "a[0]", "none()", true},
 		{"present None versus missing key", `let a = {"key": none()};`, `get(a, "key")`, `get(a, "missing")`, false},
-		{"null through a call", "let f = fn(x) { x };", "f(fn() {}())", "fn() {}()", true},
+		{"unit through a call", "let f = fn(x) { x };", "f(fn() {}())", "fn() {}()", true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

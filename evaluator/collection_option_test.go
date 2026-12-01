@@ -50,19 +50,20 @@ func TestExplicitOptionDoesNotUnwrapImplicitly(t *testing.T) {
 	}
 }
 
-func TestCollectionLegacyNullLookup(t *testing.T) {
-	const want = "collection lookup found a legacy null or nil payload; store an explicit Option or non-null value"
+func TestCollectionUnitLookup(t *testing.T) {
 	for _, input := range []string{
-		"[fn() {}()][0]",
-		"first([fn() {}()])",
-		"last(push([], fn() {}()))",
-		"{\"key\": fn() {}()}[\"key\"]",
+		"[fn() {}()][0] == ()",
+		"first([fn() {}()]) == some(())",
+		"last(push([], fn() {}())) == some(())",
+		"{\"key\": fn() {}()}[\"key\"] == ()",
+		"[fn() {}()][1] == none()",
+		"get([()], 0) == some(())",
+		"get([], 0) == none()",
 	} {
 		t.Run(input, func(t *testing.T) {
-			checkOperatorError(t, input, want)
+			testBooleanObject(t, evalOperatorInput(t, input), true)
 		})
 	}
-	testBooleanObject(t, evalOperatorInput(t, "[fn() {}()][1] == none()"), true)
 }
 
 func TestMacroCollectionLookup(t *testing.T) {

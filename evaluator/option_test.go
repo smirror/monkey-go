@@ -14,7 +14,7 @@ func TestOptionEquality(t *testing.T) {
 		{"nested", "", "some(none())", "some(none())", true},
 		{"nested and absent", "", "some(none())", "none()", false},
 		{"no implicit unwrapping", "", "some(1)", "1", false},
-		{"legacy null", "", "none()", "fn() {}()", false},
+		{"unit differs from absence", "", "none()", "fn() {}()", false},
 		{"reference alias", "let a = [1];", "some(a)", "some(a)", true},
 		{"reference identity", "", "some([1])", "some([1])", false},
 	} {
@@ -27,6 +27,7 @@ func TestOptionEquality(t *testing.T) {
 func TestOptionPresenceAndControlFlow(t *testing.T) {
 	for _, source := range []string{
 		"is_some(some(false))",
+		"some(fn() {}()) == some(())",
 		"!is_some(none())",
 		"if (is_some(none())) { false } else { true }",
 		"let n = 0; while is_some(none()) { n += 1; break; } n == 0",
@@ -46,7 +47,6 @@ func TestOptionPresenceAndControlFlow(t *testing.T) {
 
 func TestOptionErrors(t *testing.T) {
 	for _, tc := range []struct{ source, want string }{
-		{"some(fn() {}())", "some requires a non-null value"},
 		{"some(1) + 2", "type mismatch: OPTION + INTEGER"},
 		{"{none(): 1}", "unusable as hash key: OPTION"},
 		{"unwrap_or(some(1), 1 / 0)", "division by zero"},

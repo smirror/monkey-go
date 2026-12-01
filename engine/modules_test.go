@@ -83,7 +83,6 @@ func TestModuleFailures(t *testing.T) {
 		"b.mk": "import(\"./a.mk\")",
 		"wrong.mk": "42",
 		"key.mk": "{1: 42}",
-		"null.mk": "{\"x\": fn() {}()}",
 		"empty.mk": "// no exports",
 		"bad.mk": "\xff",
 		"large.mk": strings.Repeat(" ", fileio.MaxTextBytes+1),
@@ -95,7 +94,6 @@ func TestModuleFailures(t *testing.T) {
 		{"a.mk", "cyclic module import: a.mk"},
 		{"wrong.mk", "module must return a HashMap of exports"},
 		{"key.mk", "module export names must be strings"},
-		{"null.mk", "module exports must be non-null values"},
 		{"empty.mk", "module must return a HashMap of exports"},
 		{"bad.mk", "module source must be UTF-8"},
 		{"large.mk", "module source exceeds size limit"},
@@ -180,4 +178,9 @@ func TestModuleSharesExplicitCapabilities(t *testing.T) {
 	args[0] = "changed"
 	assertValue(t, s.Execute("main.mk", "import(\"lib.mk\")[\"arg\"]"), "original")
 	assertValue(t, s.Execute("main.mk", "import(\"lib.mk\")[\"data\"]"), "Err(permission_denied)")
+}
+
+func TestModuleCanExportUnit(t *testing.T) {
+	s := moduleSession(memoryModules{"unit.mk": "{\"value\": fn() {}()}"})
+	assertValue(t, s.Execute("main.mk", "import(\"unit.mk\")[\"value\"]"), "()")
 }
