@@ -8,7 +8,7 @@ import (
 
 // Display uses source notation rather than internal structural ID encoding.
 func Display(t *types.Type) string {
-	return strings.NewReplacer("<", "[", ">", "]", "-]", "->").Replace(t.String())
+	return strings.NewReplacer("->", "->", "<", "[", ">", "]").Replace(t.String())
 }
 
 var primitiveTypes = map[string]*types.Type{

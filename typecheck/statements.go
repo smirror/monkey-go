@@ -6,9 +6,13 @@ import (
 )
 
 func (c *checker) statements(nodes []ast.Statement, ret *returns) *types.Type {
+	return c.statementsExpected(nodes, nil, ret)
+}
+
+func (c *checker) statementsExpected(nodes []ast.Statement, expected *types.Type, ret *returns) *types.Type {
 	result := types.UnitType
-	for _, stmt := range nodes {
-		current := c.statement(stmt, ret)
+	for i, stmt := range nodes {
+		current := c.statementExpected(stmt, lastExpected(i, len(nodes), expected), ret)
 		if result.Kind() != types.Never {
 			result = current
 		}
@@ -16,22 +20,36 @@ func (c *checker) statements(nodes []ast.Statement, ret *returns) *types.Type {
 	return result
 }
 
+func lastExpected(index, count int, expected *types.Type) *types.Type {
+	if index == count-1 {
+		return expected
+	}
+	return nil
+}
+
 func (c *checker) block(node *ast.BlockStatement, ret *returns) *types.Type {
+	return c.blockExpected(node, nil, ret)
+}
+
+func (c *checker) blockExpected(node *ast.BlockStatement, expected *types.Type, ret *returns) *types.Type {
 	if node == nil {
 		return types.UnitType
 	}
-	return c.note(node, c.statements(node.Statements, ret))
+	return c.note(node, c.statementsExpected(node.Statements, expected, ret))
 }
 
-func (c *checker) statement(node ast.Statement, ret *returns) *types.Type {
+func (c *checker) statementExpected(node ast.Statement, expected *types.Type, ret *returns) *types.Type {
 	var typ *types.Type
 	switch n := node.(type) {
 	case *ast.ExpressionStatement:
-		typ = c.expression(n.Expression, nil, ret)
+		typ = c.expression(n.Expression, expected, ret)
 	case *ast.LetStatement:
 		typ = c.let(n, ret)
 	case *ast.ReturnStatement:
 		value := c.expression(n.ReturnValue, ret.expected, ret)
+		if n.ReturnValue == nil && ret.expected != nil {
+			c.require(value, ret.expected, n.Span())
+		}
 		ret.values = append(ret.values, value)
 		typ = types.NeverType
 	case *ast.BlockStatement:
@@ -49,6 +67,7 @@ func (c *checker) let(node *ast.LetStatement, ret *returns) *types.Type {
 	}
 	actual := c.expression(node.Value, expected, ret)
 	if actual.Kind() == types.Never {
+		c.bind(node.Name, actual)
 		return actual
 	}
 	if expected != nil {

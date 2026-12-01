@@ -8,7 +8,6 @@ import (
 
 func (c *checker) expression(node ast.Expression, expected *types.Type, ret *returns) *types.Type {
 	if node == nil {
-		c.require(types.UnitType, expected, token.Span{})
 		return types.UnitType
 	}
 	typ := c.infer(node, c.solver.Resolve(expected), ret)
@@ -56,9 +55,9 @@ func (c *checker) composite(node ast.Expression, expected *types.Type, ret *retu
 	case *ast.CallExpression:
 		return c.call(n, expected, ret)
 	case *ast.FunctionLiteral:
-		return c.function(n, expected, nil)
+		return c.function(n, expected)
 	case *ast.MacroExpansion:
-		return c.block(n.Body, ret)
+		return c.blockExpected(n.Body, expected, ret)
 	default:
 		c.errorAt(node.Span(), "unsupported expression %T", node)
 		return nil
@@ -83,18 +82,21 @@ func (c *checker) prefix(node *ast.PrefixExpression, ret *returns) *types.Type {
 
 func (c *checker) conditional(node *ast.IfExpression, expected *types.Type, ret *returns) *types.Type {
 	condition := c.expression(node.Condition, nil, ret)
-	left := c.block(node.Consequence, ret)
+	if node.Alternative == nil {
+		left := c.block(node.Consequence, ret)
+		if condition.Kind() == types.Never || definitelyExits(node.Condition, left) {
+			return types.NeverType
+		}
+		return types.UnitType
+	}
+	left := c.blockExpected(node.Consequence, expected, ret)
+	right := c.blockExpected(node.Alternative, expected, ret)
 	if condition.Kind() == types.Never {
 		return condition
 	}
-	if node.Alternative == nil {
-		return types.UnitType
-	}
-	right := c.block(node.Alternative, ret)
 	if expected != nil {
 		c.require(left, expected, node.Consequence.Span())
 		c.require(right, expected, node.Alternative.Span())
-		return expected
 	}
 	return c.join(left, right)
 }
@@ -177,4 +179,9 @@ func (c *checker) assignment(node *ast.InfixExpression, ret *returns) *types.Typ
 		return value
 	}
 	return target
+}
+
+func definitelyExits(condition ast.Expression, branch *types.Type) bool {
+	literal, ok := condition.(*ast.Boolean)
+	return ok && literal.Value && branch.Kind() == types.Never
 }
