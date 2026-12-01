@@ -82,10 +82,12 @@ func (c *checker) control(node ast.Statement, ret *returns) *types.Type {
 	case *ast.ForInStatement:
 		return c.forLoop(n, ret)
 	case *ast.WhileStatement:
-		condition := c.expression(n.Condition, nil, ret)
+		c.flow = c.withoutMutableFacts(c.flow)
+		condition := c.expression(n.Condition, types.Bool, ret)
 		_, _ = c.inFlow(c.refineCondition(n.Condition, true, c.flow), func() *types.Type {
 			return c.block(n.Body, ret)
 		})
+		c.flow = c.withoutMutableFacts(c.flow)
 		if condition.Kind() == types.Never {
 			return condition
 		}
@@ -112,6 +114,7 @@ func (c *checker) forLoop(node *ast.ForInStatement, ret *returns) *types.Type {
 		c.errorAt(node.Iterable.Span(), "cannot iterate %s", Display(iterable))
 	}
 	c.bind(node.Variable, element)
+	c.flow = c.withoutMutableFacts(c.flow)
 	_, _ = c.inFlow(c.flow, func() *types.Type {
 		return c.block(node.Body, ret)
 	})

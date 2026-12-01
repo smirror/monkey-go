@@ -78,8 +78,13 @@ func (c *checker) assignment(node *ast.InfixExpression, ret *returns) *types.Typ
 	if name == nil {
 		return nil // Name resolver reports invalid targets.
 	}
-	target := c.read(name)
-	c.note(name, target)
+	id := c.result.Analysis.References[name].Binding
+	target := c.solver.Resolve(c.bindings[id])
+	read := c.read(name)
+	c.note(name, read)
+	// Assignment uses the declared type, not a refined read type. Always
+	// discard any fact after the RHS; it may have changed the same cell.
+	defer delete(c.flow, id)
 	if node.Operator == token.ASSIGN {
 		right := c.expression(node.Right, target, ret)
 		if right.Kind() == types.Never {
@@ -88,7 +93,7 @@ func (c *checker) assignment(node *ast.InfixExpression, ret *returns) *types.Typ
 		return target
 	}
 	right := c.expression(node.Right, nil, ret)
-	value := c.binary(node, node.Operator[:1], target, right)
+	value := c.binary(node, node.Operator[:1], read, right)
 	c.require(value, target, node.Span())
 	if value.Kind() == types.Never {
 		return value
@@ -98,12 +103,12 @@ func (c *checker) assignment(node *ast.InfixExpression, ret *returns) *types.Typ
 
 
 func (c *checker) logical(node *ast.InfixExpression, ret *returns) *types.Type {
-	left := c.expression(node.Left, nil, ret)
+	left := c.expression(node.Left, types.Bool, ret)
 	take := node.Operator == token.AND
 	evaluate := c.refineCondition(node.Left, take, c.flow)
 	skip := c.refineCondition(node.Left, !take, c.flow)
 	right, after := c.inFlow(evaluate, func() *types.Type {
-		return c.expression(node.Right, nil, ret)
+		return c.expression(node.Right, types.Bool, ret)
 	})
 	if literal, ok := node.Left.(*ast.Boolean); ok {
 		if literal.Value == take {

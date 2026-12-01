@@ -12,12 +12,15 @@ lexical/type snapshots, committed only on success.
 
 - Annotation syntax uses square brackets (Python style): `let xs: Array[i64] = []`,
   `let m: HashMap[String, i64] = {}`, `fn(x: i64) -> i64 { x }`. Unannotated
-  literals infer i64, f64, Bool, String or Unit. Numeric assignment does not
-  implicitly convert i64 to f64; write a float literal or explicit conversion.
+  literals infer i64, f64, Bool, String or Unit. A direct integer literal
+  (including unary minus on a literal) may fit an expected f64 only when
+  exactly representable. Other numeric assignments need explicit conversion.
+  The typed evaluator must honor the recorded literal type.
   Other fixed widths and new runtime types are deferred.
 - Mutable bindings retain their declared/inferred type. Shadowing creates a
-  new binding ID. Existing truthiness and arithmetic promotion/comparison
-  behavior are preserved; the analysis does not execute conditions.
+  new binding ID. Static conditions and logical operators require Bool.
+  Existing dynamic execution retains truthiness during migration. Arithmetic
+  promotion/comparison behavior is unchanged.
 - A branch with else joins normal result types; an if without else has Unit
   on normal completion. Return and loop controls have Never as their local
   result. Return types are joined with normal completion, conservatively
@@ -65,11 +68,13 @@ implicitly extract its payload. A failed presence test narrows it to None.
 Result tag guards narrow the inactive payload to Never. Predicates and
 unwrap_or also accept unions of their supported tagged alternatives.
 
-Mutable bindings, by-name parameters, recursive cells, repeated index or
-call expressions, and unresolved generic types are deliberately excluded
-from refinement. Full mutation/capture invalidation, user-defined type
-predicates, explicit payload extraction syntax and match/exhaustiveness
-are separate steps. Contradictory branches are still checked.
+Non-global, uncaptured mutable local cells may also narrow. Assignment
+invalidates the fact and checks the original declared type; loop backedges
+and unordered hash pairs conservatively discard mutable facts. Guards with
+writes cannot reintroduce facts from before those writes. Globals,
+captured/deferred cells, recursive cells, repeated index or call expressions,
+and unresolved generic types remain excluded. Contradictory branches
+are still checked. Pattern matching and broader effect analysis are separate.
 
 ## Compiler interface and limits
 

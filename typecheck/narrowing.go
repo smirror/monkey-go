@@ -55,6 +55,13 @@ func (c *checker) afterBranches(condition ast.Expression, left *types.Type, l fl
 }
 
 func (c *checker) refineCondition(node ast.Expression, truth bool, base flowFacts) flowFacts {
+	facts := c.conditionFacts(node, truth, base)
+	// A later subexpression may write a cell mentioned by an earlier
+	// guard. Never resurrect a fact from before a write in this condition.
+	return c.withoutWrittenFacts(node, facts)
+}
+
+func (c *checker) conditionFacts(node ast.Expression, truth bool, base flowFacts) flowFacts {
 	switch n := node.(type) {
 	case *ast.PrefixExpression:
 		if n.Operator == token.BANG {
@@ -129,8 +136,9 @@ func (c *checker) refinePredicate(node *ast.CallExpression, truth bool, base flo
 func (c *checker) refineBinding(name *ast.Identifier, base flowFacts, refine func(*types.Type) *types.Type) flowFacts {
 	id := c.result.Analysis.References[name].Binding
 	binding, ok := c.result.Analysis.Bindings[id]
-	if !ok || binding.Mutable || binding.ByName || binding.Recursive ||
-		binding.Kind == semantic.BuiltinBinding || binding.Kind == semantic.ModuleBinding {
+	if !ok || binding.ByName || binding.Recursive ||
+		binding.Kind == semantic.BuiltinBinding || binding.Kind == semantic.ModuleBinding ||
+		(binding.Mutable && !c.uncapturedLocal(binding)) {
 		return base
 	}
 	typ := base[id]
@@ -193,5 +201,46 @@ func refineUnion(typ *types.Type, refine func(*types.Type) *types.Type) *types.T
 		members[i] = refine(member)
 	}
 	result, _ := types.Join(members...)
+	return result
+}
+
+
+// Only non-global mutable cells that cannot be reached by closures or
+// deferred/candidate argument frames are eligible for refinement.
+func (c *checker) uncapturedLocal(binding semantic.Binding) bool {
+	switch binding.Kind {
+	case semantic.LocalBinding, semantic.ParameterBinding, semantic.IterationBinding:
+	default:
+		return false
+	}
+	for _, frame := range c.result.Analysis.Frames {
+		if _, captured := frame.Captures[binding.ID]; captured {
+			return false
+		}
+	}
+	return true
+}
+
+func (c *checker) withoutMutableFacts(base flowFacts) flowFacts {
+	result := maps.Clone(base)
+	for id := range result {
+		if c.result.Analysis.Bindings[id].Mutable {
+			delete(result, id)
+		}
+	}
+	return result
+}
+
+func (c *checker) withoutWrittenFacts(node ast.Expression, base flowFacts) flowFacts {
+	result := maps.Clone(base)
+	ast.Rewrite(node, func(n ast.Node) (ast.Node, bool) {
+		if name, ok := n.(*ast.Identifier); ok {
+			ref := c.result.Analysis.References[name]
+			if ref.Use == semantic.Write || ref.Use == semantic.ReadWrite {
+				delete(result, ref.Binding)
+			}
+		}
+		return n, true
+	})
 	return result
 }
