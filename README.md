@@ -56,6 +56,42 @@ Exit status: 0 on success, 1 on runtime or IO failure, 2 on invalid command
 usage, syntax errors or macro-expansion errors. Program output goes to stdout;
 diagnostics go to stderr with the original filename and source coordinates.
 
+### Standard input
+
+`input()` and `input("prompt")` read one line from the session's input.
+The optional prompt is written without a newline to the same output as
+`print`, before reading. The return value is a Result containing an Option:
+`Ok(Some(line))` for a line, `Ok(None)` for EOF, or `Err(code)` for failure.
+
+```monkey
+let response = input("Name: ");
+if (is_ok(response)) {
+    let line = unwrap_or(response, none());
+    if (is_some(line)) {
+        print("Hello, " + unwrap_or(line, ""));
+    }
+} else {
+    print(error_value(response));
+}
+```
+
+LF and CRLF delimiters are removed; a final unterminated line is accepted
+(and a final CR is removed by Go's ScanLines). Empty lines are Some(""),
+not EOF. Invalid UTF-8 returns Err(invalid_utf8); unavailable input returns
+Err(input_unavailable). Reader errors, oversized lines (scanner buffer limit
+1 MiB including delimiter), and prompt write failures return Err(io_error).
+A reader/scanner failure is terminal for that stream. Invalid argument type
+or arity is a runtime diagnostic, not a Result. The existing print diagnostic
+contract is unchanged.
+
+CLI scripts receive standard input. REPL source collection and program
+input consume the same buffered line stream sequentially: while a program
+calls input, the next line is data, even if it spells exit. Only the REPL
+source collector recognizes exit and multiline syntax. Embedded sessions
+deny input unless the host sets `engine.Options.Stdin` to
+`programio.NewLines(reader)` (import `monkey-go/programio`). The host
+retains ownership of the reader; no process-global input is used.
+
 ### File access
 
 File I/O is disabled by default, including in embedded sessions and the REPL.
@@ -895,6 +931,7 @@ inputs both return an empty array.
 | `sort(arr)` / `sort(arr, less)` | Stable, non-mutating sort |
 | `reverse(arr)` | New array in reverse order |
 | `keys(hash)` / `values(hash)` | Corresponding arrays in canonical key order |
+| `input()` / `input(prompt)` | Result containing an optional line of input |
 | `print(...)` | Print values to the session's output stream |
 | `args()` | Return the source file's command-line arguments as strings |
 | `range(...)` | Lazy numeric range: `range(end)`, `range(start, end)`, or `range(start, end, step)` |
@@ -1035,7 +1072,7 @@ The command-line REPL writes diagnostics to stderr, and prompts/results to
 stdout. `repl.Start(in, out)` retains combined output for compatibility;
 `repl.StartWithErrorWriter(in, out, errOut)` separates diagnostics. The `print`
 builtin uses the session's output writer in CLI, REPL and embedded execution.
-Program input and a shared input-stream contract are tracked in #208.
+Program input uses the session's shared line reader; source collection and program reads are separate operations (#208).
 
 Each complete REPL submission has a source name such as `<repl:1>`. A function
 keeps the source that defined it, even when it is called by a later submission:
@@ -1114,7 +1151,7 @@ concrete need.
 - [x] File I/O (explicit rooted host grants and Result)
 - [ ] Explicit error handling (`Result`; migration tracked in #210)
 - [ ] import / module system
-- [ ] Standard input (`input()`)
+- [x] Standard input (`input()`, explicit Result and Option)
 
 # Reference
 

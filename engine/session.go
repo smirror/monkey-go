@@ -11,6 +11,7 @@ import (
 	"monkey-go/lexer"
 	"monkey-go/object"
 	"monkey-go/parser"
+	"monkey-go/programio"
 )
 
 // Options supplies host capabilities. A nil Stdout discards program output.
@@ -20,6 +21,8 @@ type Options struct {
 	Args   []string
 	// Files is a host-owned, rooted filesystem grant. Zero denies access.
 	Files fileio.Access
+	// Stdin is the optional shared program input stream. Nil denies input().
+	Stdin *programio.Lines
 }
 
 // Session owns persistent runtime and macro definitions. Separate sessions
@@ -41,7 +44,9 @@ func NewSession(options Options) *Session {
 		options.Stdout = io.Discard
 	}
 	return &Session{
-		env:      evaluator.NewRuntimeEnvironmentWithFiles(options.Stdout, options.Args, options.Files),
+		env:      evaluator.NewRuntimeEnvironmentWithOptions(evaluator.RuntimeOptions{
+			Out: options.Stdout, Args: options.Args, Files: options.Files, Stdin: options.Stdin,
+		}),
 		macroEnv: object.NewEnvironment(),
 	}
 }

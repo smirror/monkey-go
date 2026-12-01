@@ -7,6 +7,7 @@ import (
 	"monkey-go/fileio"
 	"monkey-go/diagnostic"
 	"monkey-go/object"
+	"monkey-go/programio"
 	"slices"
 )
 
@@ -19,15 +20,28 @@ func NewRuntimeEnvironment(out io.Writer, args []string) *object.Environment {
 
 // NewRuntimeEnvironmentWithFiles adds session-local file capabilities.
 func NewRuntimeEnvironmentWithFiles(out io.Writer, args []string, access fileio.Access) *object.Environment {
+	return NewRuntimeEnvironmentWithOptions(RuntimeOptions{Out: out, Args: args, Files: access})
+}
+
+// RuntimeOptions contains the explicitly supplied session capabilities.
+type RuntimeOptions struct {
+	Out   io.Writer
+	Args  []string
+	Files fileio.Access
+	Stdin *programio.Lines
+}
+
+func NewRuntimeEnvironmentWithOptions(options RuntimeOptions) *object.Environment {
 	return object.NewEnvironmentWithBuiltins(map[string]*object.Builtin{
 		"print": {
 			Fn: func(values ...object.Object) object.Object {
-				return writePrint(out, values)
+				return writePrint(options.Out, values)
 			},
 		},
-		"args":       newArgsBuiltin(args),
-		"read_file":  {Fn: builtin.ReadFile(access)},
-		"write_file": {Fn: builtin.WriteFile(access)},
+		"args":       newArgsBuiltin(options.Args),
+		"read_file":  {Fn: builtin.ReadFile(options.Files)},
+		"write_file": {Fn: builtin.WriteFile(options.Files)},
+		"input":      {Fn: builtin.Input(options.Stdin, options.Out)},
 	})
 }
 

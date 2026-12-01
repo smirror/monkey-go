@@ -7,6 +7,7 @@ import (
 	"monkey-go/diagnostic"
 	"monkey-go/engine"
 	"monkey-go/fileio"
+	"monkey-go/programio"
 	"monkey-go/repl"
 	"os"
 	"os/user"
@@ -108,7 +109,10 @@ func processSource(args []string, source string, streams Streams, mode fileExecu
 	if mode.checkOnly {
 		return reportDiagnostics(streams.Err, engine.Check(args[0], source))
 	}
-	session := engine.NewSession(engine.Options{Stdout: streams.Out, Args: args[1:], Files: mode.files})
+	session := engine.NewSession(engine.Options{
+		Stdout: streams.Out, Args: args[1:], Files: mode.files,
+		Stdin: programio.NewLines(streams.In),
+	})
 	result := session.Execute(args[0], source)
 	return reportDiagnostics(streams.Err, result.Diagnostics)
 }
