@@ -1,0 +1,132 @@
+package types
+
+import "fmt"
+
+type Evaluation uint8
+
+const (
+	Direct Evaluation = iota
+	PromoteLeftToFloat
+	PromoteRightToFloat
+	ExactNumericComparison
+	ShortCircuit
+)
+
+type Operation struct {
+	Result     *Type
+	Evaluation Evaluation
+}
+
+// Binary describes currently supported operators, independently of execution.
+// Mixed arithmetic may round; comparisons must not round an integer to f64.
+func Binary(operator string, left, right *Type) (Operation, error) {
+	if !runtimeOperand(left) || !runtimeOperand(right) {
+		return Operation{}, fmt.Errorf("unresolved or unsupported operand type")
+	}
+	switch operator {
+	case "==", "!=":
+		return equalityOperation(left, right), nil
+	case "&&", "||":
+		return Operation{Bool, ShortCircuit}, nil
+	default:
+		return valueOperation(operator, left, right)
+	}
+}
+
+func equalityOperation(left, right *Type) Operation {
+	if RuntimeNumeric(left) && RuntimeNumeric(right) {
+		return Operation{Bool, ExactNumericComparison}
+	}
+	return Operation{Bool, Direct}
+}
+
+func valueOperation(operator string, left, right *Type) (Operation, error) {
+	if RuntimeNumeric(left) && RuntimeNumeric(right) {
+		return numericBinary(operator, left, right)
+	}
+	if operator == "+" && stringPair(left, right) {
+		return Operation{Text, Direct}, nil
+	}
+	return unsupportedOperator(operator, left, right)
+}
+
+func stringPair(left, right *Type) bool {
+	return Equal(left, Text) && Equal(right, Text)
+}
+
+func runtimeOperand(t *Type) bool {
+	return t.Kind() != Never && availableDescriptor(t)
+}
+
+// Never may appear inside a descriptor (for example fn()->Never) even
+// though it is not an operand value. Unsupported widths are not available.
+func availableDescriptor(t *Type) bool {
+	switch t.Kind() {
+	case Invalid, Variable:
+		return false
+	case Integer, Float:
+		return RuntimeNumeric(t)
+	default:
+		return !t.anyChild(func(child *Type) bool {
+			return !availableDescriptor(child)
+		})
+	}
+}
+
+func numericBinary(operator string, left, right *Type) (Operation, error) {
+	switch operator {
+	case "<", "<=", ">", ">=":
+		return Operation{Bool, ExactNumericComparison}, nil
+	case "%":
+		if Equal(left, I64) && Equal(right, I64) {
+			return Operation{I64, Direct}, nil
+		}
+	case "+", "-", "*", "/":
+		return arithmetic(left, right), nil
+	}
+	return unsupportedOperator(operator, left, right)
+}
+
+func arithmetic(left, right *Type) Operation {
+	if Equal(left, I64) && Equal(right, I64) {
+		return Operation{I64, Direct}
+	}
+	if Equal(left, I64) {
+		return Operation{F64, PromoteLeftToFloat}
+	}
+	if Equal(right, I64) {
+		return Operation{F64, PromoteRightToFloat}
+	}
+	return Operation{F64, Direct}
+}
+
+func unsupportedOperator(operator string, left, right *Type) (Operation, error) {
+	return Operation{}, fmt.Errorf("operator %s is not defined for %s and %s", operator, left, right)
+}
+
+func Unary(operator string, operand *Type) (Operation, error) {
+	if runtimeOperand(operand) {
+		switch operator {
+		case "!":
+			return Operation{Bool, Direct}, nil
+		case "-":
+			if RuntimeNumeric(operand) {
+				return Operation{operand, Direct}, nil
+			}
+		}
+	}
+	return Operation{}, fmt.Errorf("operator %s is not defined for %s", operator, operand)
+}
+
+// ExplicitConversion describes the existing int/float/string conversions.
+// Parsing, checked range/finite validation and rounding remain runtime
+// operations; the type rule does not promise a particular value succeeds.
+func ExplicitConversion(from, to *Type) bool {
+	if !runtimeOperand(from) {
+		return false
+	}
+	if !RuntimeNumeric(to) && !Equal(to, Text) {
+		return false
+	}
+	return RuntimeNumeric(from) || Equal(from, Text) || Equal(from, Bool)
+}
