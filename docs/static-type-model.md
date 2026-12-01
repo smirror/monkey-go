@@ -1,15 +1,16 @@
 # Static type model (design baseline, #252)
 
-This is a design and implementation foundation, not a claim that the interpreter
-already performs static checking. The normative runtime language specification
-remains unchanged until the checker and syntax are integrated (#253–#259).
+This is the shared descriptor foundation of the implemented static checker
+and opt-in typed interpreter. See [type checking](type-checking.md) and
+[typed execution](typed-execution.md) for the supported boundaries.
 
 ## Model
 The independent `types` package represents immutable structural descriptors.
 Type IDs encode constructor structure and argument identity. Internal IDs retain
 an angle-bracket encoding (for example Array<i64>); source annotations use
 square brackets (Array[i64]). The encoding is not source syntax. Equality is
-structural, not pointer identity or `object.Object.Type()`. Built-in integer
+structural (alpha-equivalent for quantified types), not pointer identity or
+`object.Object.Type()`. Built-in integer
 and float types use Rust-style names; unannotated literals default to i64 and
 f64 unless contextual literal inference provides another supported width.
 Only i64/f64 have existing numeric runtime representations; descriptors for
@@ -21,10 +22,12 @@ the current uppercase object tag. No source syntax or tag is changed here.
 
 Array[T], HashMap[K,V], Option[T], Result[T,E], nonempty Tuple, Ref[T],
 function signatures (including by-name evaluation mode), and normalized
-unions are representable. These are planned static constructors, not new
-source-level features; nominal user declarations and recursive named types
-are subsequent work. None is the absent tag and may widen to Option[T];
-direct indexing has the planned T | None contract; get has Option[T].
+unions are representable. Tuple/Ref runtime semantics, nominal declarations
+and recursive named types are subsequent work. None is the absent tag and
+may widen to Option[T]; direct indexing has the T | None contract; get has
+Option[T]. Quantified callable descriptors support explicit higher-rank
+annotations; instantiation uses fresh variables and capture-avoiding
+substitution.
 A present Some(None) or Some(Unit) is not absence. Function parameter
 mutability is local, not a signature component.
 
@@ -38,13 +41,14 @@ not silently default unresolved variables to Any. Normalized unions flatten,
 deduplicate, remove Never and sort structurally. Unordered union-variable
 matching is deferred; use explicit annotations or checker constraints where
 necessary. Assignability is separate: identical concrete types, Never as
-bottom, union membership/widening, and None to Option[T]. Containers and
-Ref are invariant initially. Numeric assignment does not perform implicit
-conversion; expected-type literal fitting is a later checker operation.
-Generalization and instantiation of user generics, value restrictions for
-mutable bindings and closure effects, recursive function signatures,
-control-flow narrowing, record/enum identity and typed imports are subsequent
-issues. Never and unsupported numeric widths must not acquire runtime values
+bottom, union membership/widening, None to Option[T], and payload widening
+for immutable tagged values. Array, HashMap and Ref remain invariant.
+Numeric assignment permits only exact contextual integer-literal fitting to
+f64, not implicit conversion of variables. Proven function polymorphism uses
+value restriction and rigid explicit variables, including higher-rank
+annotations. Flow-sensitive narrowing excludes unsafe captured/deferred cells.
+Constraint inference and broader annotation omission remain provisional;
+record/enum identity and typed imports are subsequent issues. Never and unsupported numeric widths must not acquire runtime values
 merely because a descriptor exists.
 
 ## Operator contracts
@@ -54,9 +58,8 @@ i64 and f64 promotes the i64 operand (may round); mixed comparisons instead
 compare represented values exactly. Remainder is integer-only. String
 addition concatenates; ordered string comparison is not currently defined.
 Equality is allowed across ordinary concrete types and uses the shared runtime equality contract, including structural arrays
-and maps after #260. Logical operators and ! use existing
-truthiness; &&/|| short circuit. Strict Bool-only conditions remain a separate
-decision in #255. Union arithmetic needs narrowing or a future all-members
+and maps after #260. Logical operators and ! use existing truthiness in
+compatibility mode, but typed mode requires Bool; &&/|| short circuit. Union arithmetic needs narrowing or a future all-members
 rule; it cannot assume the successful variant. The operator query reports
 result and required evaluation mode, not calculated values.
 
@@ -67,10 +70,10 @@ occur at runtime. Unsupported widths are rejected by the operator and
 conversion queries until #267. No implicit transitive conversion graph.
 
 ## Integration
-Parser and evaluator are deliberately unchanged. #253 consumes the descriptor
-names for type syntax; #254 provides stable lexical/loop IDs; #255 builds
-constraints and emits source-positioned diagnostics; #256–#259 extend the
-checker and its use in execution. Compiler/VM should consume checked types
+The parser consumes descriptor names for type syntax; the semantic pass
+provides stable lexical/loop IDs, and the checker emits source-positioned
+diagnostics and checked types. Typed execution lowers the checked AST to the
+existing interpreter representation. Compiler/VM should consume checked types
 and operation modes, not infer types independently. Resolved structural IDs
 can be serialized; unresolved variable IDs are session/process-local and
 must not appear in exported signatures. A full HM algorithm, Any fallback,

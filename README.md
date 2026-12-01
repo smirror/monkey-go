@@ -327,7 +327,7 @@ General forward references are not supported yet. `mut` is contextual:
 Static type checking remains a separate step; immutability is not a
 compile-time constant or a deep-freeze operation.
 
-### Type annotation syntax (parsing and static analysis)
+### Type annotations and opt-in typed execution
 
 ```monkey
 let value: i64 = 42;
@@ -341,12 +341,31 @@ The parser and AST support these annotations, including Python-style square-brac
 unions and callable types. The binding keywords and Rust-style fixed-width
 numeric names remain unchanged. Identifiers can now contain digits after their
 first character. The type model uses Rust-style numeric names such as
-`i64` and `f64`. This is syntax support only: the unchecked interpreter
+`i64` and `f64`. The compatibility-mode interpreter
 rejects an annotated declaration or function when evaluated rather than
 silently discarding its annotation. Opt-in typed run and REPL check before
-execution and lower checked annotations, generic calls and numeric literals. `check --types` invokes the independent
-static checker; ordinary `check` still performs syntax and macro checks only.
+execution and lower checked annotations, generic calls and numeric literals.
+`check --types` invokes the same static checker; ordinary `check` still
+performs syntax and macro checks only.
 See [typed execution](docs/typed-execution.md) for the migration and state rules.
+
+### Generics and higher-rank functions
+
+```monkey
+let identity = fn[T](x: T) -> T { x };
+identity[i64](42);
+let use = fn(f: fn[T](T) -> T) -> String {
+    f(1);
+    f("text")
+};
+use(identity);
+```
+
+Explicit generic definitions currently require parameter/result annotations.
+Higher-rank boundaries use quantified callable annotations. Operator constraint
+inference and broader annotation omission are provisional design topics, not
+final syntax. See [generics](docs/explicit-generics.md),
+[higher-rank types](docs/higher-rank-types.md), and [decisions](docs/m4-decisions.md).
 
 ### Integers
 
@@ -596,8 +615,8 @@ There is no implicit extraction or panicking unwrap operation.
 `some(())` is a present Unit payload; `some(none())` remains a distinct
 present nested Option. Legacy host Null/nil payloads are rejected. Both Some and None are truthy under the existing
 truthiness rules; test presence with `is_some`, not `if (option)`.
-Option values cannot be hash keys. `type` reports `OPTION`; static
-`Option[T]` checking and exhaustive pattern matching are not implemented.
+Option values cannot be hash keys. `type` reports `OPTION`. In typed mode,
+`Option[T]` is checked statically and match arms must cover the subject type.
 
 ### Result values
 
@@ -641,7 +660,26 @@ Callback diagnostics are not caught or converted to Err; they retain
 their original diagnostic information. No implicit unwrapping, Go panic
 capture, try/catch, or automatic function-return propagation is provided.
 Explicit Result chains distinguish recoverable failures from terminating
-diagnostics (#210). Static type checking and exhaustiveness remain future work.
+diagnostics (#210). Typed matching checks payload types and exhaustiveness.
+
+### Pattern matching
+
+```monkey
+match get([1, 2], 0) {
+    Some(value) => value + 1,
+    None => 0,
+};
+match err("missing") {
+    Ok(value) => value,
+    Err(message) => { print(message); 0 },
+};
+```
+
+Use the first example in typed mode or compatibility mode. The second example
+illustrates dynamic matching; in typed mode a statically impossible arm is
+rejected. Tagged patterns can nest; every arm has its own immutable bindings.
+A match subject is evaluated once. `match` is a reserved keyword. See
+[pattern matching](docs/pattern-matching.md) for the supported subset.
 
 ### Equality
 
@@ -744,8 +782,8 @@ total // 13: 1 + 3 + 4 + 5
 The condition is evaluated before the first iteration and again before each
 later iteration, including after `continue`. A false initial condition skips
 the body. `break` exits without another condition evaluation. Conditions use
-the same truthiness as `if`: `false` and Unit (`()`) are falsey;
-other values, including `0`, empty strings, and empty arrays, are true.
+the same condition rules as `if`: typed mode requires Bool; compatibility
+mode treats `false` and Unit (`()`) as falsey and other values as true.
 
 Each condition is evaluated in the surrounding scope. The body uses a separate
 fresh loop-local child scope for each iteration, just as in `for`. A `let`
@@ -1219,7 +1257,7 @@ value; trailing semicolons do not discard that value. The REPL displays
 Unit as `()`. A completely empty or comment-only submission has no result
 (Go nil), which is distinct from a submission evaluating to Unit.
 Unit and false are falsey under the current dynamic condition rules;
-static Boolean-only conditions will be considered during type checking.
+typed mode requires Bool for conditions and logical operators.
 No `null` literal or keyword exists. The Go host's deprecated Null object
 and evaluator.NULL remain solely for backwards compatibility, not normal
 Monkey evaluation. Explicitly host-injected Null values are outside the
@@ -1228,8 +1266,9 @@ non-null language guarantee.
 The adopted direction in [#197](https://github.com/smirror/monkey-go/issues/197)
 separates the roles of Unit, Option, Result and terminating diagnostics.
 The runtime representations and explicit handling APIs are implemented.
-Generic type arguments and static checking are available for analysis;
-typed execution, exhaustiveness, and automatic propagation syntax remain future work. The shared specification and conformance
+Generic type arguments, opt-in typed execution and tagged-pattern exhaustiveness
+are implemented. Automatic propagation syntax, additional pattern forms and
+general constraint inference remain future work. The shared specification and conformance
 suite are tracked in [#211](https://github.com/smirror/monkey-go/issues/211)
 and [#212](https://github.com/smirror/monkey-go/issues/212).
 

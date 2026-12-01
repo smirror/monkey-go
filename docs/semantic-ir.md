@@ -1,10 +1,10 @@
 # Shared semantic IR (#254)
 
-This phase adds an independent analysis pass; the dynamic interpreter and CLI
-retain their current behavior. Pass a successfully parsed, macro-expanded
+This independent analysis pass is shared by static checking and opt-in typed
+execution; compatibility-mode execution retains its dynamic behavior. Pass a successfully parsed, macro-expanded
 program to `semantic.Resolve`. This package never calls the interpreter,
-a host builtin, module source or I/O. Both the future checker and Compiler
-will consume the same analysis, rather than resolve names separately.
+a host builtin, module source or I/O. The checker consumes this analysis; the Compiler will consume it rather
+than resolve names separately.
 
 ```go
 state := semantic.NewState(semantic.Options{Builtins: evaluator.BuiltinNames()})
@@ -23,8 +23,9 @@ lazy parameter and recursive initialization metadata. Builtins use a
 separate registry, not mutable cells. Module imports are distinguished
 when the original builtin is statically recognizable; dynamic export types
 and static import signatures remain #271. Hosts may explicitly supply
-external globals/modules. Type side tables are initially empty; #255
-and subsequent checkers populate them using the #252 type model.
+external globals/modules. Type side tables are initially empty; the checker populates them using
+the shared type model. Resolved type applications are distinguished from value
+indices in TypeApplications. Match arms have distinct lexical scopes.
 
 Frames distinguish root, functions, by-name argument thunks and candidates
 whose evaluation mode is not yet known. Slots are numbered per frame,
@@ -59,9 +60,9 @@ diagnosed; per-iteration/local declarations are supported. HashMap pairs
 are analyzed in source-span order (synthetic equal spans are not a
 portable ordering). This does not change their runtime evaluation order.
 
-Direct functions, known immutable aliases and builtins have known
-argument modes. For mutable or higher-order callable values, modes are
-explicitly unresolved; the resolver produces candidate thunk frames.
+Direct functions, known immutable aliases, annotated callable bindings and
+builtins can supply known argument modes. For other callable values, modes
+are unresolved; the resolver produces candidate thunk frames.
 A later type checker must finalize modes and eager lowering before VM
 compilation. Declarations escaping a candidate argument, return and
 cross-boundary loop control require a definite mode; the initial pass
@@ -76,10 +77,10 @@ A successful analysis produces Next; a failing analysis does not mutate the
 input state or offer a commit. Root IDs persist across accepted submissions;
 each new binding, frame, scope and loop receives a new identity. The maps
 in Analysis are tied to that expanded AST and not a wire serialization.
-The caller must serialize use of a session. #259 will reconcile compile-time
-state with runtime/macro state (including partially executed submissions).
-Diagnostics are source-located semantic errors; no integration into CLI
-exit codes is claimed yet.
+The caller must serialize use of a session. Typed interpreter sessions
+reconcile compile-time state against actual visible runtime binding IDs,
+including partially executed submissions. Diagnostics are source-located
+and reported by the opt-in typed CLI.
 
 The resolver does not perform type inference, evaluate truthiness of
 general expressions, infer arbitrary call modes, or provide a complete

@@ -25,6 +25,7 @@ ever reports an unknown executed ID, the typed session fails closed rather
 than inventing a type or resetting its runtime environment.
 
 Typed imports remain unsupported; they are diagnosed before module loading.
-Full pattern matching, higher-rank inference, operator constraints and VM
-lowering are separate work. The staged opt-in mode is not a claim that
+Tagged/literal pattern matching and annotation-directed higher-rank callable
+types are supported. Broader patterns and higher-rank inference/subsumption,
+operator constraints and VM lowering remain separate work. The staged opt-in mode is not a claim that
 all dynamic programs are accepted or that all runtime errors are prevented.

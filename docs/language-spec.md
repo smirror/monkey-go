@@ -2,7 +2,7 @@
 
 Status: reference behavior through M3 standard input, Result chaining and module
 loading (#208, #209, #210), Unit (#250), explicit mutable bindings (#251), labeled loops (#277), and structural value equality (#260). This specification is a versioned
-baseline, not a static type-system design. Normative requirements below are
+baseline with an opt-in typed execution path. See [static checking](type-checking.md). Normative requirements below are
 shared by the interpreter and future VM/JIT; examples are illustrative. Changes
 to these requirements MUST update the conformance fixtures and relevant unit
 tests in the same PR. See [conformance](../conformance/cases.json).
@@ -18,7 +18,7 @@ diagnostics, and a submission with any syntax diagnostics MUST NOT evaluate.
 Identifiers start with an ASCII letter or underscore; subsequent characters may
 also be ASCII digits (#253).
 Reserved words are fn, macro, let, true, false, if, else, return, for, in, while,
-break and continue. lazy, ident and mut are contextual modifiers/annotations, not
+break, continue and match. lazy, ident and mut are contextual modifiers/annotations, not
 reserved globally. null is an ordinary identifier, not a literal. The
 empty parenthesized expression () is the Unit literal, including whitespace
 or comments between delimiters. It is not an empty tuple.
@@ -62,7 +62,8 @@ a function may specify its result after ->. The separate type grammar is:
 type       = atom { "|" atom }
 atom       = name [ "[" type { "," type } "]" ]
            | "(" [ type ] ")"
-           | "fn" "(" [ parameter { "," parameter } ] ")" "->" type
+           | "fn" [ "[" name { "," name } "]" ]
+             "(" [ parameter { "," parameter } ] ")" "->" type
 parameter  = [ "lazy" ] type
 ```
 
@@ -74,8 +75,10 @@ type arguments in annotation contexts and type parameter names immediately
 after a function literal's fn keyword: fn[T, U](x: T, y: U) -> T { x }.
 Indexing/array literals in other value expressions retain their meaning.
 See [explicit generic functions](explicit-generics.md) for the supported
-static subset; explicit type argument calls are not added by this grammar. Angle-bracket type arguments are not
-accepted; ordinary >=, ||, and comparison expressions keep their meaning.
+static subset. Explicit calls use f[T](x), with type application distinguished
+from ordinary indexing by semantic resolution. Quantified callable types such as
+fn[T](T) -> T may occur in type annotations. Angle-bracket type arguments are
+not accepted; ordinary >=, ||, and comparison expressions keep their meaning.
 Type names are not value identifiers; macro identifier parameters do not
 substitute type names. Macro parameter : ident remains a syntax annotation,
 not a type. All type syntax nodes retain source positions and are copied
@@ -84,15 +87,29 @@ during AST rewrites and macro expansion.
 The parser records syntax without resolving names, validating constructor
 arity, or inferring types. The current unchecked evaluator explicitly
 rejects annotated declarations or function literals when evaluated, before
-initializing a binding or creating the function. Check still parses and
-expands only, and must not be interpreted as a type-safety guarantee.
-#255 and #259 will integrate semantic checks and typed execution.
-See [static type model](static-type-model.md).
+initializing a binding or creating the function. Opt-in typed execution checks
+and lowers the program before evaluation. Plain check still parses and expands
+only; check --types also checks types. See [static type model](static-type-model.md)
+and [typed execution](typed-execution.md).
+
+### Match expressions
+
+A match evaluates its subject once, then tries comma-separated arms in source
+order. An arm has the form pattern => expression or pattern => { statements }.
+Each matching arm creates its own lexical scope with immutable bindings; its
+normal result is the match result. Return, break, continue and diagnostics
+propagate. Supported patterns are Some(p), None, Ok(p), Err(p), scalar literals,
+_, and a binding identifier. Tagged patterns can nest. Uncovered subjects
+produce a runtime diagnostic in compatibility mode. Typed mode rejects
+non-exhaustive, unreachable or incompatible arms before execution. See
+[pattern matching](pattern-matching.md).
 
 ## 2. Evaluation and operators
 
-The runtime is dynamically typed. A mutable binding may still change its value's
-type; static type enforcement is a separate future stage.
+Compatibility-mode execution is dynamically typed. Typed mode fixes each
+binding's static type and checks the program before execution; it does not
+fall back to dynamic execution on errors. Exact contextual integer-to-f64
+literal fitting is permitted, not implicit variable conversion.
 Expressions normally evaluate once, left to right; logical short circuit,
 lazy parameters, and macro expansion are explicit exceptions. Array elements
 and ordinary call arguments are evaluated in source order. Hash literal pairs
@@ -176,8 +193,8 @@ branch's last evaluated statement. Without else, it discards ordinary body
 results and returns Unit on either condition; all control-flow exits still
 propagate. false and Unit are falsey; all other ordinary values are truthy,
 including zero, empty strings, empty collections, None and Err. Tests of
-presence/success use explicit predicates rather than truthiness. Boolean-only
-conditions are a future static type-checking decision.
+presence/success use explicit predicates rather than truthiness. Typed mode
+requires Bool for if/while conditions, ! and both logical operands.
 
 for evaluates its iterable once in the outer scope, then iterates Array or
 Range values. A Range is lazy; range(stop), range(start, stop), and
@@ -325,9 +342,9 @@ A parse failure prevents runtime evaluation and macro registration.
 Normal source evaluation no longer constructs legacy Null. The deprecated
 Go object.Null and evaluator.NULL remain for host API compatibility only;
 host-injected Null is outside the language guarantee and is falsey. Empty
-submission and internal nil remain distinct from Unit. Static type checking,
-exhaustiveness, generic type representations, automatic propagation syntax and
-migration of existing recoverable errors are future design work. Direct index success has a value-or-None contract,
+submission and internal nil remain distinct from Unit. Typed mode supports
+static checking, generic types and tagged match exhaustiveness. Automatic
+propagation syntax and migration of existing recoverable errors are future work. Direct index success has a value-or-None contract,
 not a statically uniform Option[T] result.
 
 ## 7. Host capabilities and standard library
@@ -335,8 +352,9 @@ not a statically uniform Option[T] result.
 A session owns its runtime and macro environments. Separate sessions are
 independent; the host serializes calls to the same session. Empty or
 comment-only input has no language value (host nil is distinct from Unit).
-Source parsing and macro expansion precede evaluation. check performs
-only parsing and expansion, not static type checking or program execution.
+Source parsing and macro expansion precede evaluation. Plain check performs
+only parsing and expansion; check --types adds name/type analysis. Neither
+executes user expressions. run --types and repl --types check before execution.
 CLI run emits explicit print output, not the last expression; REPL displays
 the last value, and reports diagnostics separately. args returns a fresh
 array of program arguments, excluding the source filename. print uses the
@@ -422,8 +440,8 @@ Known compatibility boundaries: leading-zero integer literal parsing differs
 from int(string); if-block scope differs from loop/function scope; Unit
 and absence are distinct; hash literal pair order is unspecified.
 These are deliberately recorded instead of silently changed by the VM.
-Switch/match, static types, and VM/JIT behavior beyond this baseline require
-subsequent specification amendments. Current interpreter semantics are not a claim of
+Additional match patterns, constraint inference, broader annotation omission,
+and VM/JIT behavior beyond this baseline require subsequent amendments. Current interpreter semantics are not a claim of
 static safety. The baseline covers all implemented core semantics, but the
 full grammar and host-specific failure mapping still use the implementation
 and unit tests as supplementary reference.

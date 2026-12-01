@@ -1,8 +1,7 @@
 # Static type checking (initial analysis, #255–#257)
 
-This opt-in analysis consumes the type syntax and shared semantic IR. It
-does not execute user code. The interpreter still rejects evaluated
-annotations until #259 integrates checked execution; the existing CLI
+This analysis consumes type syntax and shared semantic IR without executing
+user code. `check --types`, `run --types` and `repl --types` use it; plain
 `check` remains syntax/macro checking only. Go hosts can use
 `engine.AnalyzeTypes(filename, source)` for a single source unit.
 `typecheck.Check(expandedProgram, previousState)` also supports persistent
@@ -41,15 +40,17 @@ lexical/type snapshots, committed only on success.
   provisional signature and may require explicit result/parameter types.
   Direct immutable function literals may generalize unresolved signature
   variables not captured from an outer environment. Uses instantiate fresh
-  variables; mutable bindings and general call results are monomorphic.
+  variables. Proven quantified types survive immutable aliases and annotated
+  higher-rank parameters/results. Mutable cells do not implicitly generalize;
+  explicit quantified annotations may retain proven polymorphism.
   Higher-order callbacks use input types as contextual parameter types.
   By-name arguments check their deferred result, including local returns.
 - Builtin signatures are checked without executing callbacks or I/O. Dynamic
-  imports, general overloaded builtin values/aliases, explicit user generic
-  declarations, broad overload solving, and full definite-return analysis
-  are not implemented in this slice. Typed direct
-  callback literals and callable bindings are supported; builtin-as-value
-  signatures need further work.
+  imports, general overloaded builtin values/aliases, broad overload solving,
+  and full definite-return analysis are not implemented. Explicit generic
+  literals, explicit bracket calls and quantified callable annotations are
+  supported. See [higher-rank types](higher-rank-types.md) and
+  [pending grammar decisions](m4-decisions.md).
 
 ## Flow-sensitive narrowing (#258, first slice)
 
@@ -74,7 +75,9 @@ and unordered hash pairs conservatively discard mutable facts. Guards with
 writes cannot reintroduce facts from before those writes. Globals,
 captured/deferred cells, recursive cells, repeated index or call expressions,
 and unresolved generic types remain excluded. Contradictory branches
-are still checked. Pattern matching and broader effect analysis are separate.
+are still checked. Tagged match arms bind safely extracted payloads and are
+checked for coverage; see [pattern matching](pattern-matching.md). Broader
+effect analysis and additional pattern forms remain separate.
 
 ## Compiler interface and limits
 
@@ -83,9 +86,10 @@ expanded AST on success. The result also records generalized type variable
 identities, binary operation modes and resolved argument modes. Generalized
 functions still require instantiation/lowering. Semantic candidate frames
 for unknown callable modes need final lowering before bytecode compilation.
-The typed state does not commit interpreter side effects; #259 must reconcile
-runtime failures and macro persistence. This pass is not a runtime safety
-guarantee for unchecked execution. Type diagnostics are source-located.
+The interpreter uses a lowered copy and reconciles typed session state after
+execution by actual binding IDs; see [typed execution](typed-execution.md).
+This pass is not a runtime safety guarantee for unchecked execution. Type
+diagnostics are source-located.
 
 The internal type ID encoding remains separate from source syntax.
 `typecheck.Display` presents square-bracket descriptors for diagnostics
