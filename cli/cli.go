@@ -60,7 +60,7 @@ func showHelp(args []string, streams Streams) int {
 func startREPL(streams Streams, modules engine.ModuleOptions) int {
 	current, _ := user.Current()
 	name := username(current)
-	if _, err := fmt.Fprintf(streams.Out, "Hello %s! This is the Monkey programming language!\nFeel free to type in commands\n", name); err != nil {
+	if _, err := fmt.Fprintf(streams.Out, "Hello %s! This is the Monkey programming language!\nFeel free to type in commands\nType 'exit' or press Ctrl+D (EOF) to quit.\n", name); err != nil {
 		return ioFailure(streams.Err, err)
 	}
 	return finishREPL(streams, name, modules)
