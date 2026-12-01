@@ -142,6 +142,8 @@ type Analysis struct {
 	Calls          map[*ast.CallExpression]Call
 	Types          map[ast.Node]*types.Type
 	BindingTypes   map[BindingID]*types.Type
+	Operations     map[ast.Node]types.Operation
+	ResultType     *types.Type
 	Diagnostics    []diagnostic.Diagnostic
 	Next           *State // non-nil only after successful resolution
 }

@@ -3,6 +3,7 @@ package semantic
 import (
 	"maps"
 	"monkey-go/ast"
+	"monkey-go/types"
 	"slices"
 )
 
@@ -40,6 +41,7 @@ type State struct {
 	builtins   map[string]BindingID
 	bindings   map[BindingID]Binding
 	signatures map[BindingID]signature
+	bindingTypes map[BindingID]*types.Type
 	ids        counters
 	rootSlots  int
 }
@@ -50,6 +52,7 @@ func NewState(options Options) *State {
 		builtins:   make(map[string]BindingID),
 		bindings:   make(map[BindingID]Binding),
 		signatures: make(map[BindingID]signature),
+		bindingTypes: make(map[BindingID]*types.Type),
 		ids:        counters{frame: rootFrameID, scope: rootScopeID},
 	}
 	names := slices.Clone(options.Builtins)
@@ -93,6 +96,10 @@ func (s *State) copy() *State {
 	out.bindings = maps.Clone(s.bindings)
 	out.builtins = maps.Clone(s.builtins)
 	out.signatures = maps.Clone(s.signatures)
+	out.bindingTypes = maps.Clone(s.bindingTypes)
+	if out.bindingTypes == nil {
+		out.bindingTypes = make(map[BindingID]*types.Type)
+	}
 	return &out
 }
 
@@ -105,4 +112,14 @@ func (s *State) Lookup(name string) (Binding, bool) {
 	}
 	binding, found := s.bindings[id]
 	return binding, found
+}
+
+// LookupType returns the checked type of a visible global, if known.
+func (s *State) LookupType(name string) (*types.Type, bool) {
+	binding, ok := s.Lookup(name)
+	if !ok {
+		return nil, false
+	}
+	typ, ok := s.bindingTypes[binding.ID]
+	return typ, ok
 }
