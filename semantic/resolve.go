@@ -28,7 +28,7 @@ type activeLoop struct {
 // analysis: no evaluator, module source, host builtin or IO is invoked.
 // The caller can retain previous on failure or use Next after acceptance.
 func Resolve(program *ast.Program, previous *State) *Analysis {
-	if previous == nil {
+	if previous == nil || previous.names == nil {
 		previous = NewState(Options{})
 	}
 	state := previous.copy()
@@ -63,19 +63,22 @@ func (r *resolver) nextState(root *scope) *State {
 	next := r.state
 	next.names = maps.Clone(root.names)
 	next.rootSlots = r.result.Frames[rootFrameID].Slots
-	// Keep global cells (including shadowed globals captured by earlier code)
-	// and builtins, not the local frames of every past submission.
+	r.retainGlobalBindings()
+	maps.DeleteFunc(next.signatures, func(id BindingID, _ signature) bool {
+		_, ok := next.bindings[id]
+		return !ok
+	})
+	return next
+}
+
+// Keep global cells (including shadowed globals captured by earlier code)
+// and builtins, not the local frames of every past submission.
+func (r *resolver) retainGlobalBindings() {
 	for id, binding := range r.result.Bindings {
 		if binding.Frame == rootFrameID && binding.Scope == rootScopeID {
-			next.bindings[id] = binding
+			r.state.bindings[id] = binding
 		}
 	}
-	for id := range next.signatures {
-		if _, ok := next.bindings[id]; !ok {
-			delete(next.signatures, id)
-		}
-	}
-	return next
 }
 
 func (r *resolver) errorAt(span token.Span, format string, args ...any) {

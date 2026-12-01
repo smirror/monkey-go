@@ -58,14 +58,11 @@ func expressionAt(result *semantic.Analysis, index int) ast.Expression {
 	return result.Program.Statements[index].(*ast.ExpressionStatement).Expression
 }
 
-func assertReference(t *testing.T, result *semantic.Analysis, node *ast.Identifier, binding semantic.BindingID, access semantic.Access) {
+func assertReference(t *testing.T, result *semantic.Analysis, node *ast.Identifier, want semantic.Reference) {
 	t.Helper()
 	ref, ok := result.References[node]
-	if !ok || ref.Binding != binding {
-		t.Fatalf("incorrect reference: %+v, want binding %d", ref, binding)
-	}
-	if ref.Access != access {
-		t.Fatalf("incorrect access: %+v", ref)
+	if !ok || ref != want {
+		t.Fatalf("incorrect reference: %+v, want %+v", ref, want)
 	}
 }
 
@@ -85,8 +82,8 @@ func TestShadowingAndStableCapture(t *testing.T) {
 	}
 	fn := functionAt(result, 1)
 	read := fn.Body.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.Identifier)
-	assertReference(t, result, read, old.ID, semantic.CaptureAccess)
-	assertReference(t, result, expressionAt(result, 3).(*ast.Identifier), fresh.ID, semantic.GlobalAccess)
+	assertReference(t, result, read, semantic.Reference{Binding: old.ID, Access: semantic.CaptureAccess})
+	assertReference(t, result, expressionAt(result, 3).(*ast.Identifier), semantic.Reference{Binding: fresh.ID, Access: semantic.GlobalAccess})
 	assertCapture(t, result, result.Functions[fn], old.ID, false)
 }
 
@@ -132,7 +129,7 @@ func TestPersistentStateAndFailureIsolation(t *testing.T) {
 		t.Fatal("state snapshots changed previous bindings")
 	}
 	ref := expressionAt(second, 0).(*ast.InfixExpression).Left.(*ast.Identifier)
-	assertReference(t, second, ref, old.ID, semantic.GlobalAccess)
+	assertReference(t, second, ref, semantic.Reference{Binding: old.ID, Access: semantic.GlobalAccess, Use: semantic.ReadWrite})
 }
 
 func TestBuiltinsAndModuleClassification(t *testing.T) {
@@ -146,9 +143,9 @@ func TestBuiltinsAndModuleClassification(t *testing.T) {
 		t.Fatal("module namespace not identified")
 	}
 	external, _ := state.Lookup("external")
-	assertReference(t, result, expressionAt(result, 1).(*ast.Identifier), external.ID, semantic.ModuleAccess)
-	assertReference(t, result, expressionAt(result, 2).(*ast.Identifier), math.ID, semantic.ModuleAccess)
-	assertReference(t, result, expressionAt(result, 4).(*ast.Identifier), declarationAt(t, result, 3).ID, semantic.GlobalAccess)
+	assertReference(t, result, expressionAt(result, 1).(*ast.Identifier), semantic.Reference{Binding: external.ID, Access: semantic.ModuleAccess})
+	assertReference(t, result, expressionAt(result, 2).(*ast.Identifier), semantic.Reference{Binding: math.ID, Access: semantic.ModuleAccess})
+	assertReference(t, result, expressionAt(result, 4).(*ast.Identifier), declarationAt(t, result, semantic.Reference{Binding: 3).ID, Access: semantic.GlobalAccess})
 	builtin, ok := state.Lookup("map")
 	if !ok || builtin.Kind != semantic.BuiltinBinding {
 		t.Fatal("registered higher-order builtin missing")

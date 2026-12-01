@@ -16,7 +16,7 @@ func TestDeferredFrameCapturesCallerBinding(t *testing.T) {
 	}
 	assertCapture(t, result, arg.Frame, n.ID, true)
 	update := call.Arguments[0].(*ast.InfixExpression)
-	assertReference(t, result, update.Left.(*ast.Identifier), n.ID, semantic.CaptureAccess)
+	assertReference(t, result, update.Left.(*ast.Identifier), semantic.Reference{Binding: n.ID, Access: semantic.CaptureAccess, Use: semantic.ReadWrite})
 }
 
 func TestKnownEagerAndCallableAlias(t *testing.T) {

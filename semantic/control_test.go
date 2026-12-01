@@ -33,7 +33,7 @@ func TestDefiniteBranchBindings(t *testing.T) {
 	result := accepted(t, "if (true) { let x = 1; } x", nil)
 	branch := expressionAt(result, 0).(*ast.IfExpression)
 	binder := branch.Consequence.Statements[0].(*ast.LetStatement).Name
-	assertReference(t, result, expressionAt(result, 1).(*ast.Identifier), result.Declarations[binder], semantic.GlobalAccess)
+	assertReference(t, result, expressionAt(result, 1).(*ast.Identifier), semantic.Reference{Binding: result.Declarations[binder], Access: semantic.GlobalAccess})
 	accepted(t, "let flag = true; let mut x = 0; if (flag) { x += 1; } x", nil)
 	accepted(t, "let flag = true; if (flag) { let x = 1; } let x = 2; x", nil)
 	accepted(t, "true && if (true) { let x = 1; }; x", nil)
@@ -63,8 +63,8 @@ func TestHygienicMacroBindings(t *testing.T) {
 	if private.Symbol.Context == nil || private.ID == global.ID {
 		t.Fatal("macro private binder lost its hygiene")
 	}
-	assertReference(t, result, expr.Left.(*ast.Identifier), global.ID, semantic.GlobalAccess)
-	assertReference(t, result, expr.Right.(*ast.Identifier), private.ID, semantic.LocalAccess)
+	assertReference(t, result, expr.Left.(*ast.Identifier), semantic.Reference{Binding: global.ID, Access: semantic.GlobalAccess})
+	assertReference(t, result, expr.Right.(*ast.Identifier), semantic.Reference{Binding: private.ID, Access: semantic.LocalAccess})
 }
 
 func TestMacroExportAndDefinitionScope(t *testing.T) {
@@ -72,12 +72,12 @@ func TestMacroExportAndDefinitionScope(t *testing.T) {
 	helper := declarationAt(t, result, 0)
 	expansion := expressionAt(result, 1).(*ast.MacroExpansion)
 	decl := expansion.Body.Statements[0].(*ast.LetStatement)
-	assertReference(t, result, decl.Value.(*ast.Identifier), helper.ID, semantic.GlobalAccess)
+	assertReference(t, result, decl.Value.(*ast.Identifier), semantic.Reference{Binding: helper.ID, Access: semantic.GlobalAccess})
 	exported := result.Bindings[result.Declarations[decl.Name]]
 	if exported.Kind != semantic.GlobalBinding {
 		t.Fatal("explicit binder did not reach caller scope")
 	}
-	assertReference(t, result, expressionAt(result, 2).(*ast.Identifier), exported.ID, semantic.GlobalAccess)
+	assertReference(t, result, expressionAt(result, 2).(*ast.Identifier), semantic.Reference{Binding: exported.ID, Access: semantic.GlobalAccess})
 }
 
 func TestMacroLabelUsesCallerIdentity(t *testing.T) {
