@@ -625,24 +625,24 @@ func TestAssignmentExpression(t *testing.T) {
 		expected int64
 	}{
 		{
-			`let x = 5; x = 10; x;`,
+			`let mut x = 5; x = 10; x;`,
 			10,
 		},
 		{
-			`let x = 5; x = x + 10; x;`,
+			`let mut x = 5; x = x + 10; x;`,
 			15,
 		},
 		{
-			`let x = 5; let y = x = 10; y;`,
+			`let mut x = 5; let y = x = 10; y;`,
 			10,
 		},
 		{
-			`let x = 5; let y = x = 10; x;`,
+			`let mut x = 5; let y = x = 10; x;`,
 			10,
 		},
 		{
 			`
-			let x = 5;
+			let mut x = 5;
 			let y = 10;
 			x = y;
 			x;
@@ -651,7 +651,7 @@ func TestAssignmentExpression(t *testing.T) {
 		},
 		{
 			`
-			let x = 5;
+			let mut x = 5;
 			if (true) {
 				x = 10;
 			}
@@ -661,8 +661,8 @@ func TestAssignmentExpression(t *testing.T) {
 		},
 		{
 			`
-			let counter = 0;
-			let i = 0;
+			let mut counter = 0;
+			let mut i = 0;
 			if (i < 5) {
 				counter = counter + 1;
 				i = i + 1;
@@ -672,17 +672,17 @@ func TestAssignmentExpression(t *testing.T) {
 			1,
 		},
 		{
-			`let a = 0; let b = 0; a = b = 5; a;`,
+			`let mut a = 0; let mut b = 0; a = b = 5; a;`,
 			5,
 		},
 		{
-			`let a = 0; let b = 0; a = b = 5; b;`,
+			`let mut a = 0; let mut b = 0; a = b = 5; b;`,
 			5,
 		},
 		{
 			`
-			let x = 1;
-			let f = fn() { let x = 99; x; };
+			let mut x = 1;
+			let f = fn() { let mut x = 99; x; };
 			f();
 			x;
 			`,
@@ -706,7 +706,7 @@ func TestAssignmentErrors(t *testing.T) {
 			"left side of assignment must be an identifier",
 		},
 		{
-			"let x = 5; (x + 1) = 10;",
+			"let mut x = 5; (x + 1) = 10;",
 			"left side of assignment must be an identifier",
 		},
 		{
@@ -718,7 +718,7 @@ func TestAssignmentErrors(t *testing.T) {
 			"identifier not found: x",
 		},
 		{
-			"let x = 1; x = y;",
+			"let mut x = 1; x = y;",
 			"identifier not found: y",
 		},
 	}
@@ -755,20 +755,20 @@ func TestInfixExpressionNode(t *testing.T) {
 		{"5 < 10", true},
 		{"5 > 10", false},
 		// 代入演算
-		{"let x = 5; x = 10; x", 10},
+		{"let mut x = 5; x = 10; x", 10},
 		// 複雑な式での代入
-		{"let x = 5; let y = (x = 3) + 2; y", 5},
-		{"let x = 5; let y = (x = 3) + 2; x", 3},
+		{"let mut x = 5; let y = (x = 3) + 2; y", 5},
+		{"let mut x = 5; let y = (x = 3) + 2; x", 3},
 		// 文字列の代入
-		{`let x = "hello"; x = "world"; x`, "world"},
+		{`let mut x = "hello"; x = "world"; x`, "world"},
 		// booleanの代入
-		{"let x = true; x = false; x", false},
+		{"let mut x = true; x = false; x", false},
 		// 型が異なる代入（integer -> string）
-		{`let x = 5; x = "hello"; x`, "hello"},
+		{`let mut x = 5; x = "hello"; x`, "hello"},
 		// 型が異なる代入（string -> integer）
-		{`let x = "hello"; x = 10; x`, 10},
+		{`let mut x = "hello"; x = 10; x`, 10},
 		// 型が異なる代入（boolean -> integer）
-		{"let x = true; x = 42; x", 42},
+		{"let mut x = true; x = 42; x", 42},
 		// 文字列演算
 		{`"Hello" + " " + "World"`, "Hello World"},
 		// エラー処理 - 左辺の評価エラー
@@ -930,12 +930,12 @@ func TestLogicalOperatorShortCircuitAssignments(t *testing.T) {
 		input string
 		want  int64
 	}{
-		{"let x = 0; false && (x = 1); x;", 0},
-		{"let x = 0; true || (x = 1); x;", 0},
-		{"let x = 0; true && (x = 1); x;", 1},
-		{"let x = 0; false || (x = 1); x;", 1},
-		{"let x = 0; false || true && (x = 2); x;", 2},
-		{"let x = 0; true || false && (x = 2); x;", 0},
+		{"let mut x = 0; false && (x = 1); x;", 0},
+		{"let mut x = 0; true || (x = 1); x;", 0},
+		{"let mut x = 0; true && (x = 1); x;", 1},
+		{"let mut x = 0; false || (x = 1); x;", 1},
+		{"let mut x = 0; false || true && (x = 2); x;", 2},
+		{"let mut x = 0; true || false && (x = 2); x;", 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
@@ -949,9 +949,9 @@ func TestLogicalOperatorAssignmentPrecedence(t *testing.T) {
 		input string
 		want  bool
 	}{
-		{"let x = false; x = false || true; x;", true},
-		{"let x = true; x = true && false; x;", false},
-		{"let x = false; let y = false; x = y = true; x && y;", true},
+		{"let mut x = false; x = false || true; x;", true},
+		{"let mut x = true; x = true && false; x;", false},
+		{"let mut x = false; let mut y = false; x = y = true; x && y;", true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {

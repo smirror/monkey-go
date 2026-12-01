@@ -14,12 +14,12 @@ func TestBreakAndContinueInRangesAndArrays(t *testing.T) {
 		input string
 		want  int64
 	}{
-		{"let sum = 0; for i in range(10) { if (i == 3) { break; } sum = sum + i; } sum;", 3},
-		{"let sum = 0; for i in range(6) { if (i % 2 == 0) { continue; } sum = sum + i; } sum;", 9},
-		{"let sum = 0; for i in [1, 2, 3] { if (i == 2) { break; } sum = sum + i; } sum;", 1},
-		{"let sum = 0; for i in [1, 2, 3] { if (i == 2) { continue; } sum = sum + i; } sum;", 4},
-		{"let sum = 0; for i in range(5, 0, -1) { if (i == 3) { break; } sum = sum + i; } sum;", 9},
-		{"let n = 0; for i in range(3) { false && if (true) { break; }; true || if (true) { continue; }; n = n + 1; } n;", 3},
+		{"let mut sum = 0; for i in range(10) { if (i == 3) { break; } sum = sum + i; } sum;", 3},
+		{"let mut sum = 0; for i in range(6) { if (i % 2 == 0) { continue; } sum = sum + i; } sum;", 9},
+		{"let mut sum = 0; for i in [1, 2, 3] { if (i == 2) { break; } sum = sum + i; } sum;", 1},
+		{"let mut sum = 0; for i in [1, 2, 3] { if (i == 2) { continue; } sum = sum + i; } sum;", 4},
+		{"let mut sum = 0; for i in range(5, 0, -1) { if (i == 3) { break; } sum = sum + i; } sum;", 9},
+		{"let mut n = 0; for i in range(3) { false && if (true) { break; }; true || if (true) { continue; }; n = n + 1; } n;", 3},
 	}
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
@@ -41,7 +41,7 @@ func TestNestedLoopsConsumeOnlyTheirOwnControl(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.body, func(t *testing.T) {
-			input := "let count = 0; for i in range(3) { " + tt.body + " } count;"
+			input := "let mut count = 0; for i in range(3) { " + tt.body + " } count;"
 			testIntegerObject(t, evalNamed(t, "nested.mk", input, object.NewEnvironment()), tt.want)
 		})
 	}
@@ -81,11 +81,11 @@ func TestEmptyAndControlledLoopsKeepExistingResult(t *testing.T) {
 
 func TestFunctionLocalLoopControlDoesNotAffectCallerLoop(t *testing.T) {
 	input := `let inner = fn() {
-    let n = 0;
+    let mut n = 0;
     for j in range(3) { if (j == 1) { break; } n = n + 1; }
     n;
 };
-let count = 0;
+let mut count = 0;
 for i in range(3) { count = count + inner(); }
 count;`
 	testIntegerObject(t, evalNamed(t, "functions.mk", input, object.NewEnvironment()), 3)
@@ -114,7 +114,7 @@ func checkControlExpression(t *testing.T, keyword, expression string) {
 	t.Helper()
 	control := "if (true) { " + keyword + "; }"
 	body := strings.ReplaceAll(expression, "CONTROL", control)
-	input := "let saved = 9; let calls = 0; let effect = fn(x) { calls = calls + 1; x; }; " +
+	input := "let saved = 9; let mut calls = 0; let effect = fn(x) { calls = calls + 1; x; }; " +
 		"for i in range(3) { " + body + " calls = calls + 100; } saved + calls;"
 	testIntegerObject(t, evalNamed(t, "expressions.mk", input, object.NewEnvironment()), 9)
 }
@@ -144,7 +144,7 @@ func TestHandBuiltControlCannotCrossFunctionBoundary(t *testing.T) {
 			env := object.NewEnvironment()
 			control := handBuiltControl(keyword)
 			env.Set("bad", &object.Function{Env: env, Body: &ast.BlockStatement{Statements: []ast.Statement{control}}})
-			input := "let visited = 0; for i in range(3) { visited = visited + 1; bad(); }"
+			input := "let mut visited = 0; for i in range(3) { visited = visited + 1; bad(); }"
 			err := runtimeError(t, evalNamed(t, "caller.mk", input, env))
 			checkControlBoundaryError(t, err, keyword, control.Span())
 			checkFrameNames(t, err.Stack, []string{"bad"})

@@ -10,19 +10,19 @@ func TestForInEvaluation(t *testing.T) {
 		input string
 		want  int64
 	}{
-		{"let sum = 0; for i in range(2, 10) { sum = sum + i; } sum;", 44},
-		{"let sum = 0; for i in range(5) { sum = sum + i; } sum;", 10},
-		{"let sum = 0; for i in range(10, 0, -2) { sum = sum + i; } sum;", 30},
-		{"let sum = 0; for i in range(1, 10, 3) { sum = sum + i; } sum;", 12},
-		{"let sum = 0; for i in range(0) { sum = sum + i; } sum;", 0},
-		{"let sum = 0; for i in range(5, 1) { sum = sum + i; } sum;", 0},
-		{"let sum = 0; for item in [10, 20, 30] { sum = sum + item; } sum;", 60},
-		{"let xs = [3, 4]; let sum = 0; for item in xs { sum = sum + item; } sum;", 7},
-		{"let sum = 0; for item in [] { sum = sum + item; } sum;", 0},
-		{"let f = fn() { [3, 4]; }; let sum = 0; for i in f() { sum = sum + i; } sum;", 7},
-		{"let i = 100; for i in range(3) { i = 999; } i;", 100},
-		{"let sum = 0; for i in range(2) { for j in range(3) { sum = sum + i + j; } } sum;", 9},
-		{"let calls = 0; let get = fn() { calls = calls + 1; [3, 4]; }; let sum = 0; for i in get() { sum = sum + i; } calls * 10 + sum;", 17},
+		{"let mut sum = 0; for i in range(2, 10) { sum = sum + i; } sum;", 44},
+		{"let mut sum = 0; for i in range(5) { sum = sum + i; } sum;", 10},
+		{"let mut sum = 0; for i in range(10, 0, -2) { sum = sum + i; } sum;", 30},
+		{"let mut sum = 0; for i in range(1, 10, 3) { sum = sum + i; } sum;", 12},
+		{"let mut sum = 0; for i in range(0) { sum = sum + i; } sum;", 0},
+		{"let mut sum = 0; for i in range(5, 1) { sum = sum + i; } sum;", 0},
+		{"let mut sum = 0; for item in [10, 20, 30] { sum = sum + item; } sum;", 60},
+		{"let xs = [3, 4]; let mut sum = 0; for item in xs { sum = sum + item; } sum;", 7},
+		{"let mut sum = 0; for item in [] { sum = sum + item; } sum;", 0},
+		{"let f = fn() { [3, 4]; }; let mut sum = 0; for i in f() { sum = sum + i; } sum;", 7},
+		{"let i = 100; for mut i in range(3) { i = 999; } i;", 100},
+		{"let mut sum = 0; for i in range(2) { for j in range(3) { sum = sum + i + j; } } sum;", 9},
+		{"let mut calls = 0; let get = fn() { calls = calls + 1; [3, 4]; }; let mut sum = 0; for i in get() { sum = sum + i; } calls * 10 + sum;", 17},
 	}
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
@@ -74,7 +74,7 @@ func TestForInErrors(t *testing.T) {
 }
 
 func TestForInLocalBindingsAndOuterAssignments(t *testing.T) {
-	input := "let i = 42; let sum = 0; for i in range(3) { sum = sum + i; } i + sum;"
+	input := "let i = 42; let mut sum = 0; for i in range(3) { sum = sum + i; } i + sum;"
 	testIntegerObject(t, testEval(input), 45)
 }
 

@@ -16,7 +16,7 @@ func TestMacroHygieneAlphaRenamingProperty(t *testing.T) {
 		// One spelling collides with the caller; the other cannot. Both must
 		// satisfy an independent value oracle and preserve the caller's slot.
 		for _, localName := range []string{callerName, "renamed" + callerName} {
-			source := fmt.Sprintf(`let %s = %d;
+			source := fmt.Sprintf(`let mut %s = %d;
 let add = macro(argument) {
 let %s = %d; let reader = fn() { %s; }; argument + reader();
 };

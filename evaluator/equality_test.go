@@ -99,7 +99,7 @@ func TestEqualityEvaluatesOperandsOnceInOrder(t *testing.T) {
 	for _, operator := range []string{"==", "!="} {
 		t.Run(operator, func(t *testing.T) {
 			env := object.NewEnvironment()
-			input := `let order = 0;
+			input := `let mut order = 0;
 let left = fn() { order = order * 10 + 1; "a" + "b"; };
 let right = fn() { order = order * 10 + 2; "ab"; };
 left() ` + operator + ` right();`
