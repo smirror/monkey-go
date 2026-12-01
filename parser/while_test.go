@@ -13,6 +13,7 @@ func TestWhileParsing(t *testing.T) {
 		{"while (x < 5) { continue; }", "(x < 5)"},
 		{"while x < 5 && ready() { x = x + 1; }", "((x < 5) && ready())"},
 		{"while false {}", "false"},
+		{"while () {}", "()"},
 	} {
 		t.Run(tt.input, func(t *testing.T) {
 			program := parseForTest(t, tt.input)
@@ -81,7 +82,7 @@ func TestWhileLoopContextAndFunctionBoundaries(t *testing.T) {
 
 func TestWhileRejectsMissingConditionOrBlock(t *testing.T) {
 	for _, input := range []string{
-		"while", "while () {}", "while {}", "while true", "while true 42;",
+		"while", "while {}", "while true", "while true 42;",
 		"while true: {}", "while true {", "while (true {}", "while true {} else {}",
 		"fn(while) {}", "let while = 1;",
 	} {
