@@ -1679,5 +1679,125 @@
         }
       }
     ]
+  },
+  {
+    "name": "label-break-three-loops",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let mut n = 0; outer: for i in range(3) { while true { for j in [1, 2] { n += j; break outer; } n += 100; } n += 1000; } n",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "1"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "label-continue-for",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let mut n = 0; outer: for i in [1, 2, 3] { while true { n += i; continue outer; } n += 100; } n",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "6"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "label-continue-while",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let mut n = 0; let mut checks = 0; let ready = fn() { checks += 1; n < 3 }; outer: while ready() { for i in [1, 2] { n += 1; continue outer; } n += 100; } checks * 10 + n",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "43"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "label-continue-from-iterable",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let mut n = 0; outer: for i in [1, 2] { for j in if (true) { n += i; continue outer; } else { [] } { missing; } n += 100; } n",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "3"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "label-break-unit",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let f = fn() { outer: while true { for i in [1] { break outer; } } }; f()",
+        "want": {
+          "value": {
+            "type": "UNIT",
+            "inspect": "()"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "label-namespace",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let outer = 40; let mut n = 0; outer: for i in [1, 2] { n += i; break outer; } outer + n",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "41"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "label-macro-private",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let relay = macro(body) { outer: for j in [1] { body; } }; let mut n = 0; outer: for i in [1, 2] { relay(if (true) { n += i; break outer; }); n += 100; } n",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "1"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "label-macro-own-target",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let run = macro() { outer: for i in [1] { while true { break outer; } } 42 }; run()",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          }
+        }
+      }
+    ]
   }
 ]
