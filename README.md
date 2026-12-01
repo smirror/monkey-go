@@ -24,10 +24,11 @@ go run main.go
 ```
 Hello <user>! This is the Monkey programming language!
 Feel free to type in commands
+Type 'exit' or press Ctrl+D (EOF) to quit.
 >>
 ```
 
-Type `exit` to quit. Multi-line `for`, `while`, `if`, and function bodies are supported;
+Type `exit` or press Ctrl+D on an empty terminal input line to quit (EOF; exit status 0). Multi-line `for`, `while`, `if`, and function bodies are supported;
 the REPL uses a `.. ` continuation prompt until the delimiters close.
 
 ### Execute a source file
