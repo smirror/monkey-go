@@ -29,7 +29,7 @@ func (c *checker) expressionType(node ast.Expression, expected *types.Type, scop
 	case *ast.UnitLiteral:
 		return types.UnitType
 	case *ast.Identifier:
-		return c.identifier(node)
+		return c.identifierExpected(node, expected)
 	case *ast.PrefixExpression:
 		return c.prefix(node, expected, scope)
 	case *ast.InfixExpression:
@@ -76,6 +76,9 @@ func (c *checker) identifier(node *ast.Identifier) *types.Type {
 	id := c.result.References[node].Binding
 	if typ := c.result.BindingTypes[id]; typ != nil {
 		return typ
+	}
+	if _, ok := c.result.BindingSchemes[id]; ok {
+		return c.error(node, "polymorphic function %s requires a call or a concrete callable context", node.Value)
 	}
 	if c.result.Bindings[id].Kind == BuiltinBinding {
 		return c.error(node, "builtin %s requires a direct call in this checker", node.Value)
@@ -124,6 +127,9 @@ func (c *checker) binary(node ast.Node, operator string, left, right *types.Type
 	}
 	if left.Kind() == types.Never || right.Kind() == types.Never {
 		return types.NeverType
+	}
+	if !types.Concrete(left) || !types.Concrete(right) {
+		return c.error(node, "operator %s requires a type annotation or concrete operands", operator)
 	}
 	op, err := types.Binary(operator, left, right)
 	if err != nil {

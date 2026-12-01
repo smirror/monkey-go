@@ -42,6 +42,7 @@ type State struct {
 	bindings   map[BindingID]Binding
 	signatures map[BindingID]signature
 	bindingTypes map[BindingID]*types.Type
+	bindingSchemes map[BindingID]types.Scheme
 	ids        counters
 	rootSlots  int
 }
@@ -53,6 +54,7 @@ func NewState(options Options) *State {
 		bindings:   make(map[BindingID]Binding),
 		signatures: make(map[BindingID]signature),
 		bindingTypes: make(map[BindingID]*types.Type),
+		bindingSchemes: make(map[BindingID]types.Scheme),
 		ids:        counters{frame: rootFrameID, scope: rootScopeID},
 	}
 	names := slices.Clone(options.Builtins)
@@ -96,6 +98,10 @@ func (s *State) copy() *State {
 	out.bindings = maps.Clone(s.bindings)
 	out.builtins = maps.Clone(s.builtins)
 	out.signatures = maps.Clone(s.signatures)
+	out.bindingSchemes = maps.Clone(s.bindingSchemes)
+	if out.bindingSchemes == nil {
+		out.bindingSchemes = make(map[BindingID]types.Scheme)
+	}
 	out.bindingTypes = maps.Clone(s.bindingTypes)
 	if out.bindingTypes == nil {
 		out.bindingTypes = make(map[BindingID]*types.Type)
@@ -122,4 +128,14 @@ func (s *State) LookupType(name string) (*types.Type, bool) {
 	}
 	typ, ok := s.bindingTypes[binding.ID]
 	return typ, ok
+}
+
+// LookupScheme returns a generalized immutable function binding, if known.
+func (s *State) LookupScheme(name string) (types.Scheme, bool) {
+	binding, ok := s.Lookup(name)
+	if !ok {
+		return types.Scheme{}, false
+	}
+	scheme, ok := s.bindingSchemes[binding.ID]
+	return scheme, ok
 }

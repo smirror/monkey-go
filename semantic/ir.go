@@ -142,8 +142,11 @@ type Analysis struct {
 	Calls          map[*ast.CallExpression]Call
 	Types          map[ast.Node]*types.Type
 	BindingTypes   map[BindingID]*types.Type
+	BindingSchemes map[BindingID]types.Scheme
 	Operations     map[ast.Node]types.Operation
+	CallModes      map[*ast.CallExpression][]ArgumentMode
 	ResultType     *types.Type
+	ResultScheme   *types.Scheme // generalized final declaration, instead of ResultType
 	Diagnostics    []diagnostic.Diagnostic
 	Next           *State // non-nil only after successful resolution
 }

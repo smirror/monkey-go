@@ -22,7 +22,11 @@ func (c *checker) function(node *ast.FunctionLiteral, expected *types.Type, bind
 			typ = expectedParams[i].Type
 		}
 		if typ == nil && param.Annotation == nil {
-			c.error(param, "parameter %s requires a type annotation or callable context", param.Value)
+			if c.genericBindings[binding] && expectedParams == nil {
+				typ = types.FreshVariable()
+			} else {
+				c.error(param, "parameter %s requires a type annotation or callable context", param.Value)
+			}
 		}
 		params[i] = types.Parameter{Type: typ, ByName: param.ByName}
 		c.bind(param, typ)
@@ -35,7 +39,7 @@ func (c *checker) function(node *ast.FunctionLiteral, expected *types.Type, bind
 	}
 	// Recursion must have a complete signature before the body is checked.
 	if binding != 0 && expectedResult != nil {
-		if sig, err := types.Callable(params, expectedResult); err == nil {
+		if sig, err := types.Callable(params, expectedResult); err == nil && types.Concrete(sig) {
 			c.result.BindingTypes[binding] = sig
 		}
 	}
@@ -53,6 +57,9 @@ func (c *checker) function(node *ast.FunctionLiteral, expected *types.Type, bind
 func (c *checker) call(node *ast.CallExpression, expected *types.Type, scope *returnTypes) *types.Type {
 	if ident, ok := node.Function.(*ast.Identifier); ok {
 		id := c.result.References[ident].Binding
+		if scheme, ok := c.result.BindingSchemes[id]; ok {
+			return c.genericCall(node, scheme, expected, scope)
+		}
 		if c.result.Bindings[id].Kind == BuiltinBinding {
 			result := c.builtin(node, ident.Value, expected, scope)
 			c.recordBuiltinSignature(node, result)
@@ -70,6 +77,7 @@ func (c *checker) call(node *ast.CallExpression, expected *types.Type, scope *re
 		return c.error(node.Function, "not a callable type: %s", types.SourceString(fn))
 	}
 	params := fn.Parameters()
+	c.recordCallModes(node, params)
 	if len(node.Arguments) != len(params) {
 		return c.error(node, "expected %d arguments, got %d", len(params), len(node.Arguments))
 	}
@@ -97,10 +105,23 @@ func (c *checker) call(node *ast.CallExpression, expected *types.Type, scope *re
 
 func (c *checker) recordBuiltinSignature(node *ast.CallExpression, result *types.Type) {
 	params := make([]types.Parameter, len(node.Arguments))
+	c.recordCallModes(node, params)
 	for i, arg := range node.Arguments {
 		params[i] = types.Parameter{Type: c.result.Types[arg]}
 	}
 	if sig, err := types.Callable(params, result); err == nil {
 		c.result.Types[node.Function] = sig
 	}
+}
+
+// Keep resolved call modes separate from the resolver's candidate frames.
+// The future lowering pass must still relocate eager candidate scopes.
+func (c *checker) recordCallModes(node *ast.CallExpression, params []types.Parameter) {
+	modes := make([]ArgumentMode, len(params))
+	for i, param := range params {
+		if param.ByName {
+			modes[i] = ByName
+		}
+	}
+	c.result.CallModes[node] = modes
 }

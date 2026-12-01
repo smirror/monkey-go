@@ -40,10 +40,10 @@ necessary. Assignability is separate: identical concrete types, Never as
 bottom, union membership/widening, and None to Option[T]. Containers and
 Ref are invariant initially. Numeric assignment does not perform implicit
 conversion; the checker can fit integer literals exactly to an expected f64.
-Generalization and instantiation of user generics, value restrictions for
-mutable bindings and closure effects, recursive function signatures,
-control-flow narrowing, record/enum identity and typed imports are subsequent
-issues. Never and unsupported numeric widths must not acquire runtime values
+The first checker slice generalizes only direct immutable top-level function
+declarations; each call has a fresh solver instantiation. Wider generalization,
+generic recursion, overload constraints, control-flow narrowing, record/enum
+identity and typed imports are subsequent work. Never and unsupported numeric widths must not acquire runtime values
 merely because a descriptor exists.
 
 ## Operator contracts

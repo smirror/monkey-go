@@ -20,11 +20,14 @@ func Check(program *ast.Program, previous *State) *Analysis {
 		return result
 	}
 	maps.Copy(result.BindingTypes, result.Next.bindingTypes)
+	result.BindingSchemes = maps.Clone(result.Next.bindingSchemes)
 	result.Operations = make(map[ast.Node]types.Operation)
-	c := checker{result: result}
+	result.CallModes = make(map[*ast.CallExpression][]ArgumentMode)
+	c := checker{result: result, genericBindings: rootGenericBindings(result)}
 	scope := &returnTypes{}
 	normal := c.statements(program.Statements, nil, scope)
 	result.ResultType = scope.join(normal)
+	c.finishResult(program)
 	result.Types[program] = result.ResultType
 	if len(result.Diagnostics) != 0 {
 		result.Next = nil
@@ -34,12 +37,16 @@ func Check(program *ast.Program, previous *State) *Analysis {
 		if typ := result.BindingTypes[id]; typ != nil {
 			result.Next.bindingTypes[id] = typ
 		}
+		if scheme, ok := result.BindingSchemes[id]; ok {
+			result.Next.bindingSchemes[id] = scheme
+		}
 	}
 	return result
 }
 
 type checker struct {
 	result *Analysis
+	genericBindings map[BindingID]bool
 }
 
 type returnTypes struct {
@@ -72,7 +79,7 @@ func (c *checker) require(node ast.Node, actual, expected *types.Type) bool {
 	if actual == nil || expected == nil {
 		return false
 	}
-	if !types.Assignable(actual, expected) {
+	if !types.Equal(actual, expected) && actual.Kind() != types.Never && !types.Assignable(actual, expected) {
 		c.error(node, "expected %s, got %s", types.SourceString(expected), types.SourceString(actual))
 		return false
 	}
@@ -156,6 +163,13 @@ func (c *checker) let(node *ast.LetStatement, scope *returnTypes) *types.Type {
 	if expected != nil {
 		c.require(node.Value, value, expected)
 		c.bind(node.Name, expected)
+	} else if id := c.result.Declarations[node.Name]; c.genericBindings[id] && value.Kind() == types.Function && !types.Concrete(value) {
+		scheme, err := types.QuantifyFunction(value)
+		if err != nil {
+			return c.error(node, "%s", err)
+		}
+		c.result.BindingSchemes[id] = scheme
+		c.result.Types[node.Name] = value
 	} else {
 		c.bind(node.Name, value)
 	}

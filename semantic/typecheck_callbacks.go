@@ -8,6 +8,11 @@ import (
 // Callback builtins pass already evaluated values, even to lazy parameters.
 // The callback's declared parameter modes remain part of its ordinary type.
 func (c *checker) callback(node ast.Expression, inputs []*types.Type, resultHint *types.Type, scope *returnTypes) *types.Type {
+	if ident, ok := node.(*ast.Identifier); ok {
+		if scheme, ok := c.schemeFor(ident); ok {
+			return c.genericCallback(node, scheme, inputs, resultHint)
+		}
+	}
 	if resultHint == nil {
 		resultHint = types.FreshVariable()
 	}

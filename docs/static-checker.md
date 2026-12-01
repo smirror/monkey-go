@@ -61,9 +61,25 @@ Captured variables use the same BindingID/type as the original declaration.
 Lazy parameters are part of the callable type; delayed arguments are checked
 with a separate return boundary. The checker does not force their evaluation.
 
-Remaining work includes generalization/instantiation of user generics,
-unconstrained parameters and overload constraints, type narrowing, typed
-module imports, first-class polymorphic builtins and candidate-frame lowering.
+The first rank-1 inference slice generalizes direct, immutable, unannotated
+top-level function declarations. Unannotated parameters become distinct type
+variables, and a scheme explicitly quantifies variables appearing in parameters.
+Every call uses a fresh instantiation and the structural equality solver;
+a concrete expected result can provide a fitting hint. For example,
+`let id = fn(x) { x }; id(1); id("text")` checks both calls independently.
+A polymorphic function may also be specialized by a concrete callable
+annotation or a typed callback. `BindingSchemes`, `State.LookupScheme` and
+`ResultScheme` distinguish quantified signatures from monomorphic types.
+Scheme display uses deterministic parameter names, not internal variable IDs.
+`CallModes` records inferred eager/lazy modes; the resolver's candidate
+frames are deliberately not relocated by this pass.
+
+The initial value restriction excludes mutable bindings, non-top-level
+generalization and arbitrary function-valued expressions. Unsupported
+overload constraints (such as `fn(x, y) { x + y }`) require annotations;
+generic recursion, explicit generic declaration syntax, generic-to-generic
+unresolved calls, flow narrowing, typed module imports, first-class
+polymorphic builtins and candidate-frame lowering remain future work.
 Unsupported constructs receive diagnostics rather than falling back to Any.
 The full engine and Compiler/VM integration is intentionally separate.
 
