@@ -26,9 +26,15 @@ func StartWithErrorWriter(in io.Reader, out, errOut io.Writer) {
 // Run reports diagnostics and returns false if an IO failure stops the REPL.
 // Syntax, macro and runtime errors do not terminate an interactive session.
 func Run(in io.Reader, out, errOut io.Writer) bool {
+	return RunWithModules(in, out, errOut, engine.ModuleOptions{})
+}
+
+// RunWithModules optionally grants access to source modules. The host owns
+// the source provider; the REPL retains a single cache across submissions.
+func RunWithModules(in io.Reader, out, errOut io.Writer, modules engine.ModuleOptions) bool {
 	lines := programio.NewLines(in)
 	session := replSession{
-		execution: engine.NewSession(engine.Options{Stdout: out, Stdin: lines}),
+		execution: engine.NewSession(engine.Options{Stdout: out, Stdin: lines, Modules: modules}),
 		out:       out,
 		errOut:    errOut,
 	}

@@ -7,32 +7,60 @@ import (
 	"os"
 )
 
+type runFlags struct {
+	fileRoot   string
+	moduleRoot string
+	write      bool
+}
+
 func runFile(args []string, streams Streams) int {
 	flags := flag.NewFlagSet("run", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
-	rootPath := flags.String("fs-root", "", "grant read access within this directory")
-	write := flags.Bool("fs-write", false, "add write access within the granted root")
+	var grants runFlags
+	flags.StringVar(&grants.fileRoot, "fs-root", "", "grant read access within this directory")
+	flags.BoolVar(&grants.write, "fs-write", false, "add write access within the granted root")
+	flags.StringVar(&grants.moduleRoot, "module-root", "", "grant module loading within this directory")
 	if err := flags.Parse(args); err != nil {
 		return usageError(streams.Err, err.Error())
 	}
-	return runWithRoot(flags.Args(), streams, *rootPath, *write)
+	return runWithRoots(flags.Args(), streams, grants)
 }
 
-func runWithRoot(args []string, streams Streams, path string, write bool) int {
-	if path == "" {
-		if write {
-			return usageError(streams.Err, "--fs-write requires --fs-root")
-		}
-		return executeFile(args, streams, fileExecution{})
+func runWithRoots(args []string, streams Streams, grants runFlags) int {
+	if len(args) == 0 {
+		return usageError(streams.Err, "missing source file")
 	}
-	return runGrantedFile(args, streams, path, write)
-}
-
-func runGrantedFile(args []string, streams Streams, path string, write bool) int {
-	root, err := os.OpenRoot(path)
+	if grants.write && grants.fileRoot == "" {
+		return usageError(streams.Err, "--fs-write requires --fs-root")
+	}
+	root, err := optionalRoot(grants.fileRoot)
 	if err != nil {
 		return ioFailure(streams.Err, err)
 	}
-	defer func() { _ = root.Close() }()
-	return executeFile(args, streams, fileExecution{files: fileio.Access{Root: root, Read: true, Write: write}})
+	defer closeRoot(root)
+	return runWithModules(args, streams, grants.moduleRoot, fileio.Access{
+		Root: root, Read: root != nil, Write: grants.write,
+	})
+}
+
+func runWithModules(args []string, streams Streams, moduleRoot string, files fileio.Access) int {
+	modules, root, err := moduleGrant(moduleRoot, args[0])
+	if err != nil {
+		return ioFailure(streams.Err, err)
+	}
+	defer closeRoot(root)
+	return executeFile(args, streams, fileExecution{files: files, modules: modules})
+}
+
+func optionalRoot(path string) (*os.Root, error) {
+	if path == "" {
+		return nil, nil
+	}
+	return os.OpenRoot(path)
+}
+
+func closeRoot(root *os.Root) {
+	if root != nil {
+		_ = root.Close()
+	}
 }
