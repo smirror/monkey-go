@@ -1,0 +1,92 @@
+package cli
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func putModule(t *testing.T, dir, name, source string) string {
+	t.Helper()
+	path := filepath.Join(dir, filepath.FromSlash(name))
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(source), 0600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestRunModuleProject(t *testing.T) {
+	dir := t.TempDir()
+	putModule(t, dir, "common.mk", "let n = 40; {\"n\": n}")
+	putModule(t, dir, "app/lib.mk", "let m = import(\"../common.mk\"); {\"add\": fn(x) { m[\"n\"] + x }}")
+	main := putModule(t, dir, "app/main.mk", "print(import(\"lib.mk\")[\"add\"](2)); print(read_file(\"common.mk\"))")
+	checkFileCommand(t, []string{"run", "--module-root", dir, main}, "42\nErr(permission_denied)\n")
+	checkModuleFailure(t, []string{"run", main}, "module loading is disabled")
+}
+
+func TestModuleAndDataGrantsAreIndependent(t *testing.T) {
+	dir := t.TempDir()
+	putModule(t, dir, "lib.mk", "{\"v\": 42}")
+	main := putModule(t, dir, "main.mk", "print(import(\"lib.mk\")[\"v\"]); print(is_ok(read_file(\"lib.mk\")))")
+	checkModuleFailure(t, []string{"run", "--fs-root", dir, main}, "module loading is disabled")
+	checkFileCommand(t, []string{"run", "--module-root", dir, "--fs-root", dir, main}, "42\ntrue\n")
+}
+
+func checkModuleFailure(t *testing.T, args []string, message string) {
+	t.Helper()
+	code, _, errOut := invoke(args, "")
+	if code != ExitFailure {
+		t.Fatalf("expected module failure, got %d: %s", code, errOut)
+	}
+	if !strings.Contains(errOut, message) {
+		t.Fatalf("missing %q in diagnostic %q", message, errOut)
+	}
+}
+
+func TestModuleRootRejectsOutsideEntry(t *testing.T) {
+	dir := t.TempDir()
+	main := putModule(t, t.TempDir(), "main.mk", "42")
+	checkModuleFailure(t, []string{"run", "--module-root", dir, main}, "source file must be inside the module root")
+}
+
+func TestModuleRootRejectsOutsideSymlink(t *testing.T) {
+	dir := t.TempDir()
+	outside := putModule(t, t.TempDir(), "secret.mk", "{\"secret\": 42}")
+	if err := os.Symlink(outside, filepath.Join(dir, "escape.mk")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	main := putModule(t, dir, "main.mk", "import(\"escape.mk\")")
+	checkModuleFailure(t, []string{"run", "--module-root", dir, main}, "cannot import escape.mk:")
+}
+
+func TestREPLModuleRootAndCache(t *testing.T) {
+	dir := t.TempDir()
+	putModule(t, dir, "lib.mk", "print(\"initialized\"); {\"n\": 42}")
+	code, out, errOut := invoke([]string{"repl", "--module-root", dir}, "let m = import(\"lib.mk\")\nimport(\"./lib.mk\") == m\nm[\"n\"]\nexit\n")
+	if code != ExitOK || errOut != "" {
+		t.Fatalf("REPL failed: %d, %q", code, errOut)
+	}
+	if strings.Count(out, "initialized\n") != 1 {
+		t.Fatalf("module initialized more than once: %q", out)
+	}
+	if !strings.Contains(out, ">> true\n>> 42\n") {
+		t.Fatalf("module cache not retained: %q", out)
+	}
+}
+
+func TestModuleRootFlags(t *testing.T) {
+	for _, args := range [][]string{{"repl", "--module-root"}, {"run", "--module-root"}, {"repl", "--bad"}} {
+		code, _, errOut := invoke(args, "")
+		if code != ExitUsage || !strings.Contains(errOut, usage) {
+			t.Fatalf("unexpected grant flag result: %d, %q", code, errOut)
+		}
+	}
+	main := putModule(t, t.TempDir(), "main.mk", "42")
+	missing := filepath.Join(filepath.Dir(main), "missing")
+	checkModuleFailure(t, []string{"repl", "--module-root", missing}, "io error:")
+	checkModuleFailure(t, []string{"run", "--module-root", missing, main}, "io error:")
+}
