@@ -64,6 +64,8 @@ func availableDescriptor(t *Type) bool {
 	switch t.Kind() {
 	case Invalid, Variable:
 		return false
+	case Quantified:
+		return Concrete(t)
 	case Integer, Float:
 		return RuntimeNumeric(t)
 	default:

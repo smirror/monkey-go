@@ -95,12 +95,8 @@ func (s *Solver) bind(variable, value *Type) error {
 }
 
 func occurs(id ID, value *Type) bool {
-	if value.ID() == id {
-		return true
-	}
-	return value.anyChild(func(child *Type) bool {
-		return occurs(id, child)
-	})
+	_, found := FreeVariables(value)[id]
+	return found
 }
 
 // Resolve recursively applies the current substitution and re-normalizes
@@ -112,6 +108,9 @@ func (s *Solver) Resolve(t *Type) *Type {
 	}
 	if replacement := s.bindings[t.ID()]; replacement != nil {
 		return s.Resolve(replacement)
+	}
+	if t.Kind() == Quantified {
+		return s.resolveQuantified(t)
 	}
 	if len(t.args) == 0 {
 		return t
@@ -161,4 +160,18 @@ func (s *Solver) NewRigidVariable(name string) *Type {
 
 func (s *Solver) IsRigid(id ID) bool {
 	return s.rigid[id]
+}
+
+
+func (s *Solver) resolveQuantified(t *Type) *Type {
+	// A substitution outside a quantifier cannot specialize its binders.
+	// Resolve only free variables; Substitute also avoids capture.
+	replacements := make(map[ID]*Type)
+	for id, variable := range FreeVariables(t) {
+		resolved := s.Resolve(variable)
+		if !Equal(variable, resolved) {
+			replacements[id] = resolved
+		}
+	}
+	return Substitute(t, replacements)
 }

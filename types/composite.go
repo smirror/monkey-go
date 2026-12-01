@@ -73,13 +73,7 @@ func normalizedUnion(unique map[ID]*Type) *Type {
 // Concrete distinguishes resolved types from inference placeholders. This
 // deliberately does not use Any or an error type to conceal unresolved terms.
 func Concrete(t *Type) bool {
-	switch t.Kind() {
-	case Invalid, Variable:
-		return false
-	}
-	return !t.anyChild(func(child *Type) bool {
-		return !Concrete(child)
-	})
+	return t.Kind() != Invalid && len(FreeVariables(t)) == 0
 }
 
 // Assignable is intentionally conservative. Mutable composites and Ref are

@@ -31,6 +31,7 @@ type TypeExpression struct {
 	Form       TypeForm
 	Arguments  []*TypeExpression
 	Parameters []TypeParameter
+	TypeParameters []*TypeExpression // explicit quantifiers of a callable type
 	Result     *TypeExpression
 }
 
@@ -64,7 +65,11 @@ func (t *TypeExpression) functionString() string {
 			params[i] = "lazy " + params[i]
 		}
 	}
-	return "fn(" + strings.Join(params, ", ") + ") -> " + t.Result.String()
+	prefix := "fn"
+	if len(t.TypeParameters) != 0 {
+		prefix += "[" + typeStrings(t.TypeParameters, ", ") + "]"
+	}
+	return prefix + "(" + strings.Join(params, ", ") + ") -> " + t.Result.String()
 }
 
 func typeStrings(types []*TypeExpression, separator string) string {
