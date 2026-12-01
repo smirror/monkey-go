@@ -114,7 +114,7 @@ func checkControlExpression(t *testing.T, keyword, expression string) {
 	t.Helper()
 	control := "if (true) { " + keyword + "; }"
 	body := strings.ReplaceAll(expression, "CONTROL", control)
-	input := "let saved = 9; let mut calls = 0; let effect = fn(x) { calls = calls + 1; x; }; " +
+	input := "let mut saved = 9; let mut calls = 0; let effect = fn(x) { calls = calls + 1; x; }; " +
 		"for i in range(3) { " + body + " calls = calls + 100; } saved + calls;"
 	testIntegerObject(t, evalNamed(t, "expressions.mk", input, object.NewEnvironment()), 9)
 }

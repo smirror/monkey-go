@@ -295,7 +295,33 @@ together; they do not isolate VM dispatch or JIT performance.
 let x = 5;
 let name = "Monkey";
 let flag = true;
+let mut count = 0;
+count += 1;
 ```
+
+Bindings are immutable by default. Use `let mut` when reassignment is
+necessary; both forms are runtime declarations, not compile-time constants.
+Redeclaring a name creates a new binding, rather than modifying the old one.
+
+```monkey
+let x = 1;
+let read = fn() { x };
+let x = 2;
+read() // 1
+x      // 2
+
+let mut n = 0;
+let next = fn() { n += 1 };
+next(); next();
+n // 2
+```
+
+Closures capture visible binding cells, not a dynamic lookup of later
+declarations. Directly declared function literals can call themselves.
+General forward references are not supported yet. `mut` is contextual:
+`let mut = 1` is also valid and declares an immutable binding named mut.
+Static type checking remains a separate step; immutability is not a
+compile-time constant or a deep-freeze operation.
 
 ### Integers
 
@@ -428,23 +454,23 @@ to `true`.
 ### Compound assignment
 
 ```monkey
-let x = 10;
+let mut x = 10;
 x += 2;  // 12
 x *= 3;  // 36
 x /= 4;  // 9
 x -= 1;  // 8
 ```
 
-`+=`, `-=`, `*=`, and `/=` require an existing identifier, use the
+`+=`, `-=`, `*=`, and `/=` require an existing mutable identifier, use the
 corresponding binary operator's type and error rules, and return the assigned
 value. Like `=`, they associate right to left: `x += y *= 2` updates
 `y` before storing the result in `x`.
 
 The target binding and old value are captured before the right-hand side is
 evaluated once. Even if that expression shadows the name or assigns to the
-same variable, the final store targets the original slot. A lazy parameter
-is forced once and updated locally, not in the caller. A missing binding
-fails before evaluating the right-hand side. Errors and control-flow exits
+same variable, the final store targets the original slot. A lazy mut parameter
+is forced once and updated locally, not in the caller. A missing or immutable
+binding fails before evaluating the right-hand side. Errors and control-flow exits
 prevent the final store but do not roll back earlier side effects. Index
 assignment and `%=` are not part of this feature.
 
@@ -664,9 +690,10 @@ integer arguments. The stop value is exclusive; the default step is 1,
 and step cannot be zero. Negative steps iterate downward. Ranges are
 lazy and do not allocate an array.
 
-The loop variable belongs to a loop-local scope, so an outer variable
-with the same name is not overwritten. Assignments to other variables
-in outer scopes still work. A loop produces Unit (`()`); `return` and
+Each iteration has a fresh loop-local scope and binding. The loop variable is
+immutable by default; use `for mut i in values { ... }` to update it locally.
+An outer variable with the same name is not overwritten. Assignments to
+mutable outer bindings still work. A loop produces Unit (`()`); `return` and
 errors propagate immediately. C-style three-clause `for` and `++` are not
 supported.
 
@@ -677,8 +704,8 @@ The condition is an ordinary expression; parentheses such as `while (n < 3)`
 are also accepted. The body must be enclosed in `{}`.
 
 ```monkey
-let n = 0;
-let total = 0;
+let mut n = 0;
+let mut total = 0;
 while n < 5 {
     n = n + 1;
     if (n == 2) { continue; }
@@ -694,10 +721,9 @@ the same truthiness as `if`: `false` and Unit (`()`) are falsey;
 other values, including `0`, empty strings, and empty arrays, are true.
 
 Each condition is evaluated in the surrounding scope. The body uses a separate
-loop-local child scope, created once and reused across iterations, just as in
-`for`. A `let` inside the body stays in that child scope: later body executions
-can see it, but the condition and code after the loop cannot. Assignment to an
-existing outer variable updates it, so `n = n + 1` in the example changes the
+fresh loop-local child scope for each iteration, just as in `for`. A `let`
+inside the body stays in that iteration's scope. Assignment to an existing
+mutable outer variable updates it, so `n = n + 1` in the example changes the
 next condition. A body-local `let n = ...` would shadow the outer `n` instead.
 
 `while` and `for` can nest in either order. A completed `while` has the same
@@ -710,7 +736,7 @@ propagate immediately from either the condition or the body.
 and starts the next iteration. They work in nested `if` blocks as well:
 
 ```monkey
-let total = 0;
+let mut total = 0;
 for i in range(1, 8) {
     if (i == 2) { continue; }
     if (i == 5) { break; }
@@ -781,7 +807,7 @@ by name, not memoized call by need). An unused argument is never evaluated.
 let ignore = fn(lazy x) { 42 };
 ignore(1 / 0)  // 42
 
-let n = 0;
+let mut n = 0;
 let twice = fn(lazy x) { x + x };
 twice(n = n + 1)  // 3; n is now 2
 
@@ -796,11 +822,14 @@ let repeat = fn(count, lazy body) {
 repeat(3, n = n + 1)  // n is now 5
 ```
 
-The deferred expression is evaluated in its original caller environment, not
-the callee's local scope, and observes changes to captured bindings. Escaping
+The deferred expression captures the caller's visible bindings, not the
+callee's local scope, and observes changes to captured mutable cells. New
+local declarations during forcing stay in the deferred environment. Escaping
 closures may retain these bindings. Forwarding a lazy argument to another
-lazy parameter does not force it. Assigning to a lazy parameter replaces its
-local binding; it does not assign back to the caller's expression.
+lazy parameter does not force it. Parameters are immutable by default; use
+`fn(mut x)` for a mutable eager parameter or `fn(lazy mut x)` for a mutable
+by-name parameter. Assigning to a lazy mut parameter replaces its local
+binding; it does not assign back to the caller's expression.
 
 A deferred expression has a control-flow boundary: its own `return` completes
 that expression, and an escaping `break` or `continue` produces a runtime
@@ -836,7 +865,7 @@ applies: an expression in an untaken `if` branch is not evaluated.
 let ignore = macro(unused) { 42; };
 ignore(missing)  // 42; missing is never evaluated
 
-let counter = 0;
+let mut counter = 0;
 twice(counter = counter + 1)  // 3; counter is incremented twice and ends at 2
 ```
 
@@ -874,7 +903,7 @@ template's helper function or builtin. Values are looked up at runtime, rather
 than frozen when the macro is defined:
 
 ```monkey
-let offset = 3;
+let mut offset = 3;
 let addOffset = macro(value) { value + offset; };
 let calculate = fn(offset) { addOffset(2); };
 calculate(40)  // 5; uses the top-level offset, not the function parameter
@@ -884,7 +913,7 @@ calculate(40)  // 10
 
 Each execution has its own storage for introduced bindings. Returned closures
 retain that storage; later executions do not overwrite it. `let` inside an
-executed `if` still updates the same template scope, while functions and loops
+executed `if` declares a fresh cell in the same template scope, while functions and loops
 have their usual child scopes. None of this adds a return or loop-control
 boundary. Internally, identifiers carry syntax contexts; their displayed names
 and source locations are unchanged.
@@ -902,7 +931,7 @@ remember(saved, 40)  // 41
 saved                // 40; explicitly declared in the caller's scope
 
 let increment = macro(target: ident) { target = target + 1; };
-let calculate = fn(local) { increment(local); local; };
+let calculate = fn(mut local) { increment(local); local; };
 calculate(7)  // 8; explicitly updates the caller's local binding
 ```
 
@@ -1248,7 +1277,7 @@ concrete need.
 - [x] `for-in` loops
 - [x] `break` / `continue` within loops
 - [x] `while` loops
-- [x] Variable reassignment (`x = 10`)
+- [x] Immutable and mutable bindings (`let` / `let mut`) with lexical capture
 - [x] `type()` function
 
 ### Medium Priority

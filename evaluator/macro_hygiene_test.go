@@ -135,7 +135,7 @@ let first = make(1); let second = make(2); first() * 10 + second();`, 12},
 		{"same expansion site called twice", `let make = macro(value) { let temp = value; fn() { temp; }; };
 let create = fn(value) { make(value); };
 let first = create(1); let second = create(2); first() * 10 + second();`, 12},
-		{"same expansion site in reused loop scope", `let make = macro(value) { let temp = value; fn() { temp; }; };
+		{"same expansion site in fresh loop scope", `let make = macro(value) { let temp = value; fn() { temp; }; };
 let mut closures = [];
 for item in [1, 2] { closures = push(closures, make(item)); }
 closures[0]() * 10 + closures[1]();`, 12},
@@ -148,7 +148,7 @@ func TestMacroIdentifierParameters(t *testing.T) {
 	checkMacroHygieneCases(t, []macroHygieneCase{
 		{"declaration and reference", `let define = macro(name: ident, value) { let name = value; name; };
 define(answer, 42); answer;`, 42},
-		{"replaces caller slot", `let answer = 1;
+		{"shadows caller binding", `let answer = 1;
 let define = macro(name: ident, value) { let name = value; };
 define(answer, 42); answer;`, 42},
 		{"forwarded identifier", `let define = macro(name: ident, value) { let name = value; };

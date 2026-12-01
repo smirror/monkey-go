@@ -12,9 +12,9 @@ func BenchmarkInterpreter(b *testing.B) {
 	for _, tc := range []struct {
 		name, source, want string
 	}{
-		{"loop", "let sum = 0; for i in range(1000) { sum += i; } sum", "499500"},
+		{"loop", "let mut sum = 0; for i in range(1000) { sum += i; } sum", "499500"},
 		{"recursive", "let fib = fn(n) { if (n < 2) { n } else { fib(n - 1) + fib(n - 2) } }; fib(12)", "144"},
-		{"array", "let a = []; for i in range(100) { a = push(a, i); } let s = map(a, fn(x) { x * 2 }); s[-1]", "198"},
+		{"array", "let mut a = []; for i in range(100) { a = push(a, i); } let s = map(a, fn(x) { x * 2 }); s[-1]", "198"},
 	} {
 		b.Run(tc.name, func(b *testing.B) {
 			b.ReportAllocs()

@@ -499,7 +499,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "let a = 0; let b = 0; a = b = 5; a + b",
+        "source": "let mut a = 0; let mut b = 0; a = b = 5; a + b",
         "want": {
           "value": {
             "type": "INTEGER",
@@ -514,7 +514,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "let x = 3; let y = 2; x += y *= 4; x + y",
+        "source": "let mut x = 3; let mut y = 2; x += y *= 4; x + y",
         "want": {
           "value": {
             "type": "INTEGER",
@@ -529,7 +529,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "let x = 1; x = \"text\"; type(x)",
+        "source": "let mut x = 1; x = \"text\"; type(x)",
         "want": {
           "value": {
             "type": "STRING",
@@ -544,7 +544,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "let i = 99; let sum = 0; for i in range(1, 4) { sum += i; } sum + i",
+        "source": "let i = 99; let mut sum = 0; for i in range(1, 4) { sum += i; } sum + i",
         "want": {
           "value": {
             "type": "INTEGER",
@@ -559,7 +559,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "let sum = 0; for i in range(5, 0, -2) { sum += i; } sum",
+        "source": "let mut sum = 0; for i in range(5, 0, -2) { sum += i; } sum",
         "want": {
           "value": {
             "type": "INTEGER",
@@ -574,7 +574,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "let n = 0; for i in range(9223372036854775806, 9223372036854775807, 2) { n += 1; } n",
+        "source": "let mut n = 0; for i in range(9223372036854775806, 9223372036854775807, 2) { n += 1; } n",
         "want": {
           "value": {
             "type": "INTEGER",
@@ -589,7 +589,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "let s = 0; for i in range(1, 8) { if (i == 2) { continue; } if (i == 5) { break; } s += i; } s",
+        "source": "let mut s = 0; for i in range(1, 8) { if (i == 2) { continue; } if (i == 5) { break; } s += i; } s",
         "want": {
           "value": {
             "type": "INTEGER",
@@ -604,7 +604,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "let n = 0; while n < 3 { n += 1; } n",
+        "source": "let mut n = 0; while n < 3 { n += 1; } n",
         "want": {
           "value": {
             "type": "INTEGER",
@@ -679,7 +679,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "let n = 0; let twice = fn(lazy x) { x + x }; twice(n += 1) + n",
+        "source": "let mut n = 0; let twice = fn(lazy x) { x + x }; twice(n += 1) + n",
         "want": {
           "value": {
             "type": "INTEGER",
@@ -1026,7 +1026,7 @@
     "steps": [
       {
         "file": "setup.mk",
-        "source": "let x = 40; x",
+        "source": "let mut x = 40; x",
         "want": {
           "value": {
             "type": "INTEGER",
@@ -1081,7 +1081,7 @@
     "steps": [
       {
         "file": "def.mk",
-        "source": "let x = 1; let fail = fn() {\n    10 / x\n}; 0",
+        "source": "let mut x = 1; let fail = fn() {\n    10 / x\n}; 0",
         "want": {
           "value": {
             "type": "INTEGER",
@@ -1425,7 +1425,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "let n = 0; let u = if (true) { n += 1; 42 }; u == () && n == 1",
+        "source": "let mut n = 0; let u = if (true) { n += 1; 42 }; u == () && n == 1",
         "want": {
           "value": {
             "type": "BOOLEAN",
@@ -1505,6 +1505,176 @@
           "value": {
             "type": "INTEGER",
             "inspect": "42"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "shadow-captured-binding",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let x = 1; let read = fn() { x }; let x = 2; read() * 10 + x",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "12"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "mutable-capture",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let mut n = 0; let next = fn() { n += 1 }; next(); next(); n",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "2"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "fresh-loop-capture",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let mut fs = []; for i in [1, 2, 3] { fs = push(fs, fn() { i }); } fs[0]() * 100 + fs[1]() * 10 + fs[2]()",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "123"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "mutable-parameter",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "fn(mut x) { x += 1; x }(41)",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "mutable-lazy-parameter",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let mut n = 0; fn(lazy mut x) { x += 2; x }(n += 1) * 10 + n",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "31"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "shadow-initializer",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let x = 41; let x = x + 1; x",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "immutable-assignment",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let x = 1; x = 2",
+        "want": {
+          "diagnostics": [
+            {
+              "kind": "runtime",
+              "message": "cannot assign to immutable binding: x",
+              "file": "case.mk",
+              "line": 1,
+              "column": 12
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "immutable-compound",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let x = 1; x += 2",
+        "want": {
+          "diagnostics": [
+            {
+              "kind": "runtime",
+              "message": "cannot assign to immutable binding: x",
+              "file": "case.mk",
+              "line": 1,
+              "column": 12
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "mutable-loop-variable",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let mut total = 0; for mut i in [1, 2] { i += 10; total += i; } total",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "23"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "session-shadow-capture",
+    "steps": [
+      {
+        "file": "def.mk",
+        "source": "let x = 1; let read = fn() { x }; 0",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "0"
+          }
+        }
+      },
+      {
+        "file": "next.mk",
+        "source": "let x = 2; read() * 10 + x",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "12"
           }
         }
       }
