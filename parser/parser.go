@@ -243,6 +243,14 @@ func (p *Parser) expectPeek(t token.TokenType) bool {
 func (p *Parser) parseReturnStatement() ast.Statement {
 	stmt := &ast.ReturnStatement{Token: p.curToken}
 
+	switch p.peekToken.Type {
+	case token.SEMICOLON:
+		p.nextToken()
+		return stmt
+	case token.RBRACE, token.EOF:
+		return stmt
+	}
+
 	p.nextToken()
 
 	stmt.ReturnValue = p.parseStatementValue()
@@ -388,6 +396,11 @@ func (p *Parser) parseBoolean() ast.Expression {
 }
 
 func (p *Parser) parseGroupedExpression() ast.Expression {
+	if p.peekTokenIs(token.RPAREN) {
+		unit := &ast.UnitLiteral{Token: p.curToken}
+		p.nextToken()
+		return unit
+	}
 	p.nextToken()
 
 	exp := p.parseExpression(LOWEST)

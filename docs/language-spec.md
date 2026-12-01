@@ -1,7 +1,7 @@
 # Monkey language — normative interpreter baseline
 
 Status: reference behavior through M3 standard input, Result chaining and module
-loading (#208, #209, #210). This specification is a versioned
+loading (#208, #209, #210), and Unit (#250). This specification is a versioned
 baseline, not a static type-system design. Normative requirements below are
 shared by the interpreter and future VM/JIT; examples are illustrative. Changes
 to these requirements MUST update the conformance fixtures and relevant unit
@@ -19,7 +19,9 @@ Identifiers currently consist of one or more ASCII letters or underscores
 (including subsequent characters; digits are not accepted as part of names).
 Reserved words are fn, macro, let, true, false, if, else, return, for, in, while,
 break and continue. lazy and ident are contextual in parameter syntax, not
-reserved globally. null is an ordinary identifier, not a literal.
+reserved globally. null is an ordinary identifier, not a literal. The
+empty parenthesized expression () is the Unit literal, including whitespace
+or comments between delimiters. It is not an empty tuple.
 
 Line comments begin with // and terminate at a newline. Nested block comments
 begin with /* and end with */. Comment syntax inside a string is literal; string
@@ -110,11 +112,13 @@ executed side effects are not rolled back. Subscript assignment and %= are
 not supported.
 
 if selects only one branch; a branch block executes in the surrounding scope
-(not an implicit new lexical scope). Its value is its last evaluated statement.
-A false condition without else produces legacy NULL. false and legacy NULL
-are falsey; all other ordinary values are truthy, including zero, empty
-strings, empty collections, None and Err. Tests of presence/success use the
-explicit predicates rather than truthiness.
+(not an implicit new lexical scope). With else, it returns the selected
+branch's last evaluated statement. Without else, it discards ordinary body
+results and returns Unit on either condition; all control-flow exits still
+propagate. false and Unit are falsey; all other ordinary values are truthy,
+including zero, empty strings, empty collections, None and Err. Tests of
+presence/success use explicit predicates rather than truthiness. Boolean-only
+conditions are a future static type-checking decision.
 
 for evaluates its iterable once in the outer scope, then iterates Array or
 Range values. A Range is lazy; range(stop), range(start, stop), and
@@ -124,7 +128,7 @@ bounds. A for body has a child scope reused across iterations, with its loop
 variable local to that scope. while tests the condition in the outer scope
 before each iteration and uses a separate, reused child scope for its body.
 Assignments to existing outer bindings remain visible. Both loops discard
-body results and return legacy NULL on normal completion or break.
+body results and return Unit on normal completion or break.
 
 break exits the innermost loop, continue proceeds to its next iteration,
 and neither takes a value/label. The loop's condition or iterable is not in
@@ -140,8 +144,11 @@ expression/environment and evaluate on every read, never memoize, and do
 not execute when unused. Assignment to a lazy parameter updates its own
 binding, not the caller's expression. A deferred argument has its own
 control-flow boundary. An explicit return exits the function; absent return,
-the last evaluated statement is its value (empty body yields legacy NULL).
-Top-level return completes the current submission.
+the last evaluated statement is its value (empty body yields Unit).
+Bare return followed by semicolon, closing brace, or EOF returns Unit.
+A newline alone does not terminate return with a following expression.
+Top-level return completes the current submission. Trailing semicolons
+continue to delimit statements rather than discard their values.
 
 ## 4. Macros
 
@@ -164,7 +171,7 @@ part of this baseline.
 ## 5. Values and collections
 
 Runtime type names include INTEGER, FLOAT, BOOLEAN, STRING, ARRAY, HASHMAP,
-FUNCTION, BUILTIN, RANGE, OPTION, RESULT and transitional NULL. type(value)
+FUNCTION, BUILTIN, RANGE, OPTION, RESULT and UNIT. type(value)
 returns a String name, not a static type object.
 
 String length/indexing count UTF-8 decoding units, not grapheme clusters.
@@ -177,14 +184,16 @@ absence returns None, and index type misuse produces a diagnostic.
 Stored Options/Results are returned as-is, not automatically unwrapped.
 get(collection, index) returns Some(value) or None, distinguishing a present
 None from a missing entry. first/last likewise return explicit Options.
-Existing legacy NULL payloads in collections trigger a migration diagnostic
-when retrieved; they are not manufactured into Some(NULL) or silently lost.
+Unit is a valid present payload, distinct from absence. Legacy Null or nil
+payloads in host-created collections trigger a compatibility diagnostic
+when retrieved; they are not silently lost.
 
 rest and push return fresh arrays; rest([]) and rest([x]) return empty arrays.
 map, filter, sort, reverse, keys and values are non-mutating, shallow
 operations on the input collection. map/filter visit each element once in
-input order; filter requires Boolean callback results; map rejects legacy
-NULL results but accepts explicit Option/Result values. Callback diagnostics
+input order; filter requires Boolean callback results; map accepts Unit
+and explicit Option/Result values, but rejects legacy host Null/nil results.
+Callback diagnostics
 propagate, without rolling back earlier side effects. Already-evaluated
 values are passed even to by-name callback parameters. Known user-function
 arity is validated even for empty input. Sort is stable, requires all finite
@@ -197,9 +206,13 @@ order is not specified.
 
 ## 6. Explicit absence, recoverable failure and diagnostics
 
-Option represents presence or absence. some(value) rejects legacy NULL;
-none() is distinct from it. is_some tests presence. Result represents Ok
-or Err with an ordinary non-null payload; ok/err construct those tags.
+Unit has exactly one ordinary value (), with runtime type UNIT. All
+Units compare equal, independently of host object identity; Unit is distinct
+from every other type, is falsey under the current dynamic rules, is not
+hashable, and can be stored, passed, returned and wrapped as a payload.
+Option represents presence or absence. some(()) is present and differs from
+none(). is_some tests presence. Result represents Ok or Err with an ordinary
+non-null payload (including Unit); ok/err construct those tags.
 is_ok tests success; error_value returns Some(payload) for Err and None for
 Ok. unwrap_or accepts either tagged type and returns the present/success
 payload or fallback, eagerly evaluating both arguments. Tagged values are not
@@ -222,24 +235,25 @@ No Go panic is a language-level failure mechanism. A failed submission does
 not roll back earlier executed statements or registered macro definitions.
 A parse failure prevents runtime evaluation and macro registration.
 
-Legacy NULL is temporarily retained for empty bodies, missing else, completed
-loops and print; no null literal or unrestricted nullable type is introduced.
-Unit, static type checking, exhaustiveness, generic type representations,
-automatic propagation syntax and migration of existing recoverable errors
-are future design work. Direct index success has a value-or-None contract,
+Normal source evaluation no longer constructs legacy Null. The deprecated
+Go object.Null and evaluator.NULL remain for host API compatibility only;
+host-injected Null is outside the language guarantee and is falsey. Empty
+submission and internal nil remain distinct from Unit. Static type checking,
+exhaustiveness, generic type representations, automatic propagation syntax and
+migration of existing recoverable errors are future design work. Direct index success has a value-or-None contract,
 not a statically uniform Option<T> result.
 
 ## 7. Host capabilities and standard library
 
 A session owns its runtime and macro environments. Separate sessions are
 independent; the host serializes calls to the same session. Empty or
-comment-only input has no language value (host nil is not language NULL).
+comment-only input has no language value (host nil is distinct from Unit).
 Source parsing and macro expansion precede evaluation. check performs
 only parsing and expansion, not static type checking or program execution.
 CLI run emits explicit print output, not the last expression; REPL displays
 the last value, and reports diagnostics separately. args returns a fresh
 array of program arguments, excluding the source filename. print uses the
-session's writer and yields legacy NULL; output failure is an IO diagnostic.
+session's writer and yields Unit; output failure is an IO diagnostic.
 
 int, float and string implement checked explicit scalar conversions as
 specified in the README: decimal strings, int64 range, finite binary64,
@@ -318,8 +332,8 @@ must not be used as portable conformance expectations. Identity-sensitive
 cases compare values within a single submission rather than host addresses.
 
 Known compatibility boundaries: leading-zero integer literal parsing differs
-from int(string); if-block scope differs from loop/function scope; legacy
-NULL and absence are distinct; hash literal pair order is unspecified.
+from int(string); if-block scope differs from loop/function scope; Unit
+and absence are distinct; hash literal pair order is unspecified.
 These are deliberately recorded instead of silently changed by the VM.
 Switch/match, static types, and VM/JIT behavior beyond this baseline require
 subsequent specification amendments. Current interpreter semantics are not a claim of

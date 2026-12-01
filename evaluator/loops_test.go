@@ -78,13 +78,13 @@ func TestForInLocalBindingsAndOuterAssignments(t *testing.T) {
 	testIntegerObject(t, testEval(input), 45)
 }
 
-func TestForInReturnsNull(t *testing.T) {
+func TestForInReturnsUnit(t *testing.T) {
 	for _, input := range []string{
 		"for i in [] {}",
 		"for i in range(2) {}",
 	} {
-		if got := testEval(input); got != NULL {
-			t.Errorf("%q: expected null, got %T (%+v)", input, got, got)
+		if got := testEval(input); got != UNIT {
+			t.Errorf("%q: expected Unit, got %T (%+v)", input, got, got)
 		}
 	}
 }

@@ -239,10 +239,10 @@ func TestIfElseExpressions(t *testing.T) {
 		input    string
 		expected interface{}
 	}{
-		{"if (true) { 10 }", 10},
+		{"if (true) { 10 }", nil},
 		{"if (false) { 10 }", nil},
-		{"if (1) { 10 }", 10},
-		{"if (1 < 2) { 10 }", 10},
+		{"if (1) { 10 }", nil},
+		{"if (1 < 2) { 10 }", nil},
 		{"if (1 > 2) { 10 }", nil},
 		{"if (1 > 2) { 10 } else { 20 }", 20},
 		{"if (1 < 2) { 10 } else { 20 }", 10},
@@ -254,7 +254,7 @@ func TestIfElseExpressions(t *testing.T) {
 		if ok {
 			testIntegerObject(t, evaluated, int64(integer))
 		} else {
-			testNullObject(t, evaluated)
+			testUnitObject(t, evaluated)
 		}
 	}
 }
@@ -273,9 +273,9 @@ func testBooleanObject(t *testing.T, obj object.Object, expected bool) bool {
 	return true
 }
 
-func testNullObject(t *testing.T, obj object.Object) bool {
-	if obj != NULL {
-		t.Errorf("object is not NULL. got=%T (%+v)", obj, obj)
+func testUnitObject(t *testing.T, obj object.Object) bool {
+	if obj != UNIT {
+		t.Errorf("object is not UNIT. got=%T (%+v)", obj, obj)
 		return false
 	}
 	return true
@@ -439,7 +439,7 @@ func checkBuiltinTestResult(t *testing.T, evaluated object.Object, expected any)
 	case int:
 		testIntegerObject(t, evaluated, int64(want))
 	case nil:
-		testNullObject(t, evaluated)
+		testUnitObject(t, evaluated)
 	case string:
 		checkBuiltinError(t, evaluated, want)
 	case expectedIntegerOption:

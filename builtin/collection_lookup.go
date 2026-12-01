@@ -36,8 +36,8 @@ func HashIndex(hash *object.HashMap, index object.Object) object.Object {
 	return presentElement(pair.Value)
 }
 
-// Existing containers can still hold legacy NULL until Unit/Option migration
-// is complete. A present NULL is not absence, nor a valid Some payload.
+// Legacy Go hosts can still create containers with Null or nil payloads.
+// These are not absence; Unit is an ordinary present value.
 func presentElement(value object.Object) object.Object {
 	option, ok := object.NewSome(value)
 	if !ok {

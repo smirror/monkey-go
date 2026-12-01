@@ -36,7 +36,7 @@ func evalForInStatement(stmt *ast.ForInStatement, outer *object.Environment) obj
 	for {
 		element, more := iter.Next()
 		if !more {
-			return NULL
+			return UNIT
 		}
 		env.SetSymbol(stmt.Variable.Symbol(), element)
 		result, exit := evalLoopBody(stmt.Body, env)
@@ -56,7 +56,7 @@ func evalWhileStatement(stmt *ast.WhileStatement, outer *object.Environment) obj
 			return condition
 		}
 		if !isTruthy(condition) {
-			return NULL
+			return UNIT
 		}
 		if result, exit := evalLoopBody(stmt.Body, env); exit {
 			return result
@@ -69,7 +69,7 @@ func evalWhileStatement(stmt *ast.WhileStatement, outer *object.Environment) obj
 func evalLoopBody(body *ast.BlockStatement, env *object.Environment) (object.Object, bool) {
 	result := eval(body, env)
 	if control, ok := result.(*loopControl); ok {
-		return NULL, control.keyword == "break"
+		return UNIT, control.keyword == "break"
 	}
 	return result, isLoopExit(result)
 }

@@ -134,7 +134,7 @@ func TestModuloAndComparisonErrors(t *testing.T) {
 		{"true % false", "unknown operator: BOOLEAN % BOOLEAN"},
 		{"\"a\" % \"b\"", "unknown operator: STRING % STRING"},
 		{"[1] % [2]", "unknown operator: ARRAY % ARRAY"},
-		{"fn() {}() % 2", "type mismatch: NULL % INTEGER"},
+		{"fn() {}() % 2", "type mismatch: UNIT % INTEGER"},
 		{"true <= false", "unknown operator: BOOLEAN <= BOOLEAN"},
 		{"true >= false", "unknown operator: BOOLEAN >= BOOLEAN"},
 		{"\"a\" <= \"b\"", "unknown operator: STRING <= STRING"},

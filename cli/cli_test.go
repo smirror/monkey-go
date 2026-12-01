@@ -113,7 +113,7 @@ func TestREPLCommands(t *testing.T) {
 		if code != ExitOK {
 			t.Fatalf("REPL failed: %d, %q", code, errOut)
 		}
-		for _, expected := range []string{"Hello ", "42\nnull\n", "43\n", "Goodbye "} {
+		for _, expected := range []string{"Hello ", "42\n()\n", "43\n", "Goodbye "} {
 			if !strings.Contains(out, expected) {
 				t.Fatalf("missing %q from %q", expected, out)
 			}

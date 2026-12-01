@@ -22,6 +22,8 @@ func TestResultValuesInPrograms(t *testing.T) {
 	for _, source := range []string{
 		"let r = err(\"missing\"); if (is_ok(r)) { false } else { error_value(r) == some(\"missing\") }",
 		"unwrap_or(ok(false), true) == false",
+		"ok(fn() {}()) == ok(())",
+		"err(()) != ok(())",
 		"error_value(ok(42)) == none()",
 		"type(err(\"x\")) == \"RESULT\"",
 		"let f = fn() { err(\"x\") }; let g = fn() { f() }; g() == err(\"x\")",
@@ -41,7 +43,6 @@ func TestResultDoesNotCatchDiagnostics(t *testing.T) {
 	for _, tc := range []struct{ source, want string }{
 		{"ok(1 / 0)", "division by zero"},
 		{"err(missing)", "identifier not found: missing"},
-		{"ok(fn() {}())", "ok requires an ordinary non-null value"},
 		{"ok(1) + 2", "type mismatch: RESULT + INTEGER"},
 		{"{err(1): 2}", "unusable as hash key: RESULT"},
 		{"read_file(1)", "argument 1 to `read_file` must be STRING, got INTEGER"},

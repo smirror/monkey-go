@@ -63,6 +63,8 @@ func evalLiteral(node ast.Expression, env *object.Environment) object.Object {
 		return finiteFloat(node.Value)
 	case *ast.Boolean:
 		return nativeBoolToBooleanObject(node.Value)
+	case *ast.UnitLiteral:
+		return UNIT
 	case *ast.StringLiteral:
 		return &object.String{Value: node.Value}
 	default:
@@ -85,6 +87,9 @@ func evalCompositeLiteral(node ast.Expression, env *object.Environment) object.O
 }
 
 func evalReturnStatement(node *ast.ReturnStatement, env *object.Environment) object.Object {
+	if node.ReturnValue == nil {
+		return &object.ReturnValue{Value: UNIT}
+	}
 	value := eval(node.ReturnValue, env)
 	if isEvaluationExit(value) {
 		return value

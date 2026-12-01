@@ -36,7 +36,7 @@ func TestWhileUsesIfTruthinessAndExistingLoopResult(t *testing.T) {
 		"while true { break; missing; }",
 		"let n = 0; while n < 2 { n = n + 1; continue; missing; }",
 	} {
-		if value := evalNamed(t, "result.mk", input, object.NewEnvironment()); value != NULL {
+		if value := evalNamed(t, "result.mk", input, object.NewEnvironment()); value != UNIT {
 			t.Fatalf("while changed the existing loop result: %T (%v)", value, value)
 		}
 	}

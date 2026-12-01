@@ -73,8 +73,8 @@ func TestEmptyAndControlledLoopsKeepExistingResult(t *testing.T) {
 		"for i in range(3) { continue; missing; }",
 	}
 	for _, input := range inputs {
-		if value := evalNamed(t, "empty.mk", input, object.NewEnvironment()); value != NULL {
-			t.Fatalf("loop returned %T (%v) instead of its existing null result", value, value)
+		if value := evalNamed(t, "empty.mk", input, object.NewEnvironment()); value != UNIT {
+			t.Fatalf("loop returned %T (%v) instead of its Unit result", value, value)
 		}
 	}
 }

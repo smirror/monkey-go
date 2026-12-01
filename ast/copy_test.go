@@ -8,7 +8,7 @@ import (
 )
 
 func TestModifyCopiesLiteralStorage(t *testing.T) {
-	program := parseModifyProgram(t, `[name, 1, 1.25, true, "text"]`)
+	program := parseModifyProgram(t, `[name, 1, 1.25, true, "text", ()]`)
 	array := program.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.ArrayLiteral)
 	for _, original := range array.Elements {
 		copied := ast.Modify(original, func(node ast.Node) ast.Node { return node })

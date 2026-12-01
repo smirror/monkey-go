@@ -43,13 +43,13 @@ func TestEqualityValuesAndReferences(t *testing.T) {
 		{"range alias", "let a = range(3); let b = a;", "a", "b", true},
 		{"separate ranges", "", "range(3)", "range(3)", false},
 		{"array and range", "", "[0, 1, 2]", "range(3)", false},
-		{"null and integer", "", "fn() {}()", "0", false},
-		{"null and false", "", "fn() {}()", "false", false},
-		{"null and string", "", "fn() {}()", `""`, false},
-		{"null and array", "", "fn() {}()", "[]", false},
+		{"unit and integer", "", "fn() {}()", "0", false},
+		{"unit and false", "", "fn() {}()", "false", false},
+		{"unit and string", "", "fn() {}()", `""`, false},
+		{"unit and array", "", "fn() {}()", "[]", false},
 		{"explicit None in an array", "let a = [none()];", "a[0]", "none()", true},
 		{"present None versus missing key", `let a = {"key": none()};`, `get(a, "key")`, `get(a, "missing")`, false},
-		{"null through a call", "let f = fn(x) { x };", "f(fn() {}())", "fn() {}()", true},
+		{"unit through a call", "let f = fn(x) { x };", "f(fn() {}())", "fn() {}()", true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -144,7 +144,7 @@ func checkEqualityOperandError(t *testing.T, env *object.Environment, input stri
 	testIntegerObject(t, count, wantCount)
 }
 
-func TestImplicitNullCompatibility(t *testing.T) {
+func TestImplicitUnitCompatibility(t *testing.T) {
 	inputs := []string{
 		"fn() {}()", "if (true) {}", "if (false) { 1 }", "print()",
 		"fn() { for i in [] {} }()", "fn() { for i in [1] { i; } }()",
@@ -157,7 +157,7 @@ func TestImplicitNullCompatibility(t *testing.T) {
 			if !ok || len(array.Elements) != 6 {
 				t.Fatalf("expected compatibility results, got %T (%+v)", value, value)
 			}
-			testNullObject(t, array.Elements[0])
+			testUnitObject(t, array.Elements[0])
 			for i, want := range []bool{true, false, true, false, true} {
 				testBooleanObject(t, array.Elements[i+1], want)
 			}
@@ -170,10 +170,10 @@ func TestImplicitNullCompatibility(t *testing.T) {
 	}
 }
 
-func TestNullRemainsAnIdentifierAndUnhashableValue(t *testing.T) {
+func TestNullRemainsAnIdentifierAndUnitIsUnhashable(t *testing.T) {
 	testIntegerObject(t, evalOperatorInput(t, "let null = 42; null"), 42)
 	checkOperatorError(t, "null", "identifier not found: null")
-	checkOperatorError(t, "{fn() {}(): 1}", "unusable as hash key: NULL")
-	checkOperatorError(t, "{}[fn() {}()]", "unusable as hash key: NULL")
-	checkOperatorError(t, "len(fn() {}())", "argument to `len` not supported NULL")
+	checkOperatorError(t, "{fn() {}(): 1}", "unusable as hash key: UNIT")
+	checkOperatorError(t, "{}[fn() {}()]", "unusable as hash key: UNIT")
+	checkOperatorError(t, "len(fn() {}())", "argument to `len` not supported UNIT")
 }

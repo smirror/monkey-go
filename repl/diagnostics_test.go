@@ -139,7 +139,7 @@ func TestREPLNormalEOFIsSilent(t *testing.T) {
 func TestREPLPrintUsesSessionWriter(t *testing.T) {
 	var out, errOut bytes.Buffer
 	StartWithErrorWriter(strings.NewReader("print(\"hello\")\nexit\n"), &out, &errOut)
-	if got := out.String(); got != PROMPT+"hello\nnull\n"+PROMPT {
+	if got := out.String(); got != PROMPT+"hello\n()\n"+PROMPT {
 		t.Fatalf("unexpected REPL output: %q", got)
 	}
 	if errOut.Len() != 0 {

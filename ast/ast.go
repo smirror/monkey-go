@@ -83,9 +83,10 @@ func (rs *ReturnStatement) TokenLiteral() string { return rs.Token.Literal }
 func (rs *ReturnStatement) String() string {
 	var out bytes.Buffer
 
-	out.WriteString(rs.TokenLiteral() + " ")
+	out.WriteString(rs.TokenLiteral())
 
 	if rs.ReturnValue != nil {
+		out.WriteString(" ")
 		out.WriteString(rs.ReturnValue.String())
 	}
 
@@ -152,6 +153,16 @@ func (i *Identifier) ParameterString() string {
 	}
 	return i.Value
 }
+
+// UnitLiteral represents the explicit expression ().
+type UnitLiteral struct {
+	SourceLocation
+	Token token.Token
+}
+
+func (u *UnitLiteral) expressionNode()      {}
+func (u *UnitLiteral) TokenLiteral() string { return u.Token.Literal }
+func (u *UnitLiteral) String() string       { return "()" }
 
 type IntegerLiteral struct {
 	SourceLocation

@@ -7,7 +7,8 @@ type Result struct {
 	success bool
 }
 
-// NewResult rejects legacy NULL, host nil and evaluator diagnostics as payloads.
+// NewResult rejects legacy host Null, host nil and evaluator diagnostics as payloads.
+// Unit is an ordinary payload.
 // An Err payload is an ordinary value, not an automatically propagated Error.
 func NewResult(value Object, success bool) (*Result, bool) {
 	if !validResultPayload(value) {

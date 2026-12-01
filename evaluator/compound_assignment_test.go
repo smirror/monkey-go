@@ -18,7 +18,7 @@ func TestCompoundAssignmentValues(t *testing.T) {
 		{"let n = 0; let next = fn() { n += 1; n; }; let x = 10; x += next(); x * 10 + n", 111},
 		{"let total = 0; for i in range(5) { total += i; } total", 10},
 		{"let n = 0; while n < 4 { n += 1; } n", 4},
-		{"let x = 1; let f = fn() { x += if (true) { let x = 100; 2 }; x }; let result = f(); result * 10 + x", 1003},
+		{"let x = 1; let f = fn() { x += if (true) { let x = 100; 2 } else { 0 }; x }; let result = f(); result * 10 + x", 1003},
 		{"let x = 0; let f = fn(lazy arg) { arg += 2; arg }; f(x = x + 1) * 10 + x", 31},
 		{"let x = 1; for i in [1] { x += if (true) { break; }; } x", 1},
 		{"let f = fn() { let x = 1; x += if (true) { return 42; }; 0 }; f()", 42},

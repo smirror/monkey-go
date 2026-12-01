@@ -53,7 +53,7 @@ func writePrint(out io.Writer, values []object.Object) object.Object {
 			return &object.Error{Kind: diagnostic.IO, Message: err.Error()}
 		}
 	}
-	return NULL
+	return UNIT
 }
 
 func newArgsBuiltin(args []string) *object.Builtin {

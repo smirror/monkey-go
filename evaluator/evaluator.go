@@ -10,7 +10,9 @@ import (
 )
 
 var (
+	// NULL is deprecated: source evaluation returns UNIT instead.
 	NULL  = &object.Null{}
+	UNIT  = &object.Unit{}
 	TRUE  = &object.Boolean{Value: true}
 	FALSE = &object.Boolean{Value: false}
 )
@@ -126,7 +128,7 @@ func evalBlockStatement(block *ast.BlockStatement, env *object.Environment) obje
 	}
 
 	if result == nil {
-		return NULL
+		return UNIT
 	}
 	return result
 }
@@ -190,6 +192,8 @@ func objectsEqual(left, right object.Object) bool {
 		return left.Value == right.(*object.Boolean).Value
 	case *object.String:
 		return left.Value == right.(*object.String).Value
+	case *object.Unit:
+		return true
 	default:
 		// Reference values and the legacy NULL singleton retain identity comparison.
 		return left == right
@@ -237,13 +241,25 @@ func evalIfExpression(ie *ast.IfExpression, env *object.Environment) object.Obje
 		return condition
 	}
 
+	if ie.Alternative == nil {
+		return evalIfWithoutElse(ie.Consequence, condition, env)
+	}
 	if isTruthy(condition) {
 		return eval(ie.Consequence, env)
 	}
-	if ie.Alternative != nil {
-		return eval(ie.Alternative, env)
+	return eval(ie.Alternative, env)
+}
+
+// An if without else is effect-only: discard ordinary branch values while
+// preserving all control-flow exits (return, break, continue, diagnostics).
+func evalIfWithoutElse(body *ast.BlockStatement, condition object.Object, env *object.Environment) object.Object {
+	if isTruthy(condition) {
+		result := eval(body, env)
+		if isEvaluationExit(result) {
+			return result
+		}
 	}
-	return NULL
+	return UNIT
 }
 
 func evalInfixExpressionNode(node *ast.InfixExpression, env *object.Environment) object.Object {
@@ -335,10 +351,14 @@ func evalLogicalExpression(operator string, left, right ast.Expression, env *obj
 }
 
 func isTruthy(obj object.Object) bool {
-	if value, ok := obj.(*object.Boolean); ok {
+	switch value := obj.(type) {
+	case *object.Boolean:
 		return value.Value
+	case *object.Unit, *object.Null:
+		return false
+	default:
+		return true
 	}
-	return obj != NULL
 }
 
 func newError(format string, a ...any) *object.Error {
