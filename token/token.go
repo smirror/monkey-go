@@ -42,8 +42,10 @@ const (
 	EQ     = "=="
 	NOT_EQ = "!="
 
-	AND = "&&"
-	OR  = "||"
+	AND   = "&&"
+	OR    = "||"
+	PIPE  = "|"
+	ARROW = "->"
 
 	// デリミタ
 	COMMA     = ","

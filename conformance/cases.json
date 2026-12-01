@@ -1799,5 +1799,80 @@
         }
       }
     ]
+  },
+  {
+    "name": "annotated-let-not-unchecked",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let x: i64 = 42",
+        "want": {
+          "diagnostics": [
+            {
+              "kind": "runtime",
+              "message": "type annotations require static checking (not yet implemented)",
+              "file": "case.mk",
+              "line": 1,
+              "column": 8
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "annotated-function-not-unchecked",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let add = fn(x: i64) -> i64 { x }; add(1)",
+        "want": {
+          "diagnostics": [
+            {
+              "kind": "runtime",
+              "message": "type annotations require static checking (not yet implemented)",
+              "file": "case.mk",
+              "line": 1,
+              "column": 17
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "annotated-result-not-unchecked",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "fn() -> Unit {}",
+        "want": {
+          "diagnostics": [
+            {
+              "kind": "runtime",
+              "message": "type annotations require static checking (not yet implemented)",
+              "file": "case.mk",
+              "line": 1,
+              "column": 9
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "identifier-digits",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let item2 = 40; item2 + 2",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          }
+        }
+      }
+    ]
   }
 ]

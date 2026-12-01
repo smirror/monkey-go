@@ -81,7 +81,7 @@ var twoCharacterTokens = map[rune]struct {
 	'=': {'=', token.EQ, token.ASSIGN},
 	'!': {'=', token.NOT_EQ, token.BANG},
 	'&': {'&', token.AND, token.ILLEGAL},
-	'|': {'|', token.OR, token.ILLEGAL},
+	'|': {'|', token.OR, token.PIPE},
 	'<': {'=', token.LTE, token.LT},
 	'>': {'=', token.GTE, token.GT},
 }
@@ -128,9 +128,7 @@ func (l *Lexer) readToken() token.Token {
 	if l.atEnd() {
 		return token.Token{Type: token.EOF}
 	}
-	if operator, ok := twoCharacterTokens[l.r]; ok {
-		tok := l.makeTwoCharToken(operator.second, operator.matched, operator.fallback)
-		l.readRune()
+	if tok, ok := l.readOperator(); ok {
 		return tok
 	}
 	if l.r == '"' {
@@ -166,7 +164,7 @@ func (l *Lexer) skipWhitespace() {
 
 func (l *Lexer) readIdentifier() string {
 	position := l.position
-	for isLetter(l.r) {
+	for isLetter(l.r) || isDigit(l.r) {
 		l.readRune()
 	}
 	return l.input[position:l.position]
@@ -229,4 +227,19 @@ func (l *Lexer) peekRune() rune {
 	}
 	r, _ := utf8.DecodeRuneInString(l.input[l.readPosition:])
 	return r
+}
+
+func (l *Lexer) readOperator() (token.Token, bool) {
+	if l.r == '-' && l.peekRune() == '>' {
+		tok := l.makeTwoCharToken('>', token.ARROW, token.MINUS)
+		l.readRune()
+		return tok, true
+	}
+	operator, ok := twoCharacterTokens[l.r]
+	if !ok {
+		return token.Token{}, false
+	}
+	tok := l.makeTwoCharToken(operator.second, operator.matched, operator.fallback)
+	l.readRune()
+	return tok, true
 }

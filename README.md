@@ -323,6 +323,25 @@ General forward references are not supported yet. `mut` is contextual:
 Static type checking remains a separate step; immutability is not a
 compile-time constant or a deep-freeze operation.
 
+### Type annotation syntax (front-end only)
+
+```monkey
+let value: i64 = 42;
+let mut items: Array[Option[i64]] = [];
+let add = fn(a: i64, b: i64) -> i64 { a + b };
+let callback: fn(lazy i64) -> String = fn(lazy x) { string(x) };
+let item: i64 | None = none();
+```
+
+The parser and AST support these annotations, including Python-style square-bracket type arguments,
+unions and callable types. The binding keywords and Rust-style fixed-width
+numeric names remain unchanged. Identifiers can now contain digits after their
+first character. The type model uses Rust-style numeric names such as
+`i64` and `f64`. This is syntax support only: the unchecked interpreter
+rejects an annotated declaration or function when evaluated rather than
+silently discarding its annotation. `check` still performs syntax and
+macro checks only. Static type checking will be integrated in subsequent PRs.
+
 ### Integers
 
 ```monkey
@@ -572,7 +591,7 @@ There is no implicit extraction or panicking unwrap operation.
 present nested Option. Legacy host Null/nil payloads are rejected. Both Some and None are truthy under the existing
 truthiness rules; test presence with `is_some`, not `if (option)`.
 Option values cannot be hash keys. `type` reports `OPTION`; static
-`Option<T>` checking and exhaustive pattern matching are not implemented.
+`Option[T>` checking and exhaustive pattern matching are not implemented.
 
 ### Result values
 
@@ -1062,7 +1081,7 @@ implicit unwrapping. Use `is_some(get(a, i))` for presence checks or
 `unwrap_or(get(a, i), fallback)` to supply a fallback.
 
 Direct subscripting has a value-or-None runtime contract, not a uniform
-`Option<T>` signature. Missing values do not stop evaluation by themselves,
+`Option[T>` signature. Missing values do not stop evaluation by themselves,
 but using None in an operation requiring another type is a type diagnostic.
 Static checking of this union-like result remains a future design task.
 
