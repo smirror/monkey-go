@@ -15,8 +15,8 @@ single line break; lone CR and LF also start a line. Tabs count as one column.
 Malformed tokens, incomplete strings/comments and parser errors are syntax
 diagnostics, and a submission with any syntax diagnostics MUST NOT evaluate.
 
-Identifiers currently consist of one or more ASCII letters or underscores
-(including subsequent characters; digits are not accepted as part of names).
+Identifiers start with an ASCII letter or underscore; subsequent characters may
+also be ASCII digits (#253).
 Reserved words are fn, macro, let, true, false, if, else, return, for, in, while,
 break and continue. lazy, ident and mut are contextual modifiers/annotations, not
 reserved globally. null is an ordinary identifier, not a literal. The
@@ -51,6 +51,39 @@ Statements may have trailing semicolons; break/continue without semicolons
 require a newline, closing brace or EOF. This is not an exhaustive grammar;
 parser recovery messages and malformed-source edge cases are covered by the
 parser tests.
+
+### Type annotation syntax (#253)
+
+A let or let mut binder may be followed by colon and a type expression.
+Function parameters (including lazy/mut) may have the same annotation;
+a function may specify its result after ->. The separate type grammar is:
+
+```text
+type       = atom { "|" atom }
+atom       = name [ "<" type { "," type } ">" ]
+           | "(" [ type ] ")"
+           | "fn" "(" [ parameter { "," parameter } ] ")" "->" type
+parameter  = [ "lazy" ] type
+```
+
+Examples: i64, Array<Option<i64>>, i64 | None, fn(lazy i64) -> String,
+(fn(i64) -> i64) | None. Empty parentheses denote Unit; named Tuple
+constructors are representable, but tuple expression syntax is future work.
+A function result consumes a full type expression. Adjacent generic close
+and initializer equals (e.g. Array<i64>=[]) are split in the type parser;
+ordinary >=, ||, and comparison expressions keep their meaning.
+Type names are not value identifiers; macro identifier parameters do not
+substitute type names. Macro parameter : ident remains a syntax annotation,
+not a type. All type syntax nodes retain source positions and are copied
+during AST rewrites and macro expansion.
+
+The parser records syntax without resolving names, validating constructor
+arity, or inferring types. The current unchecked evaluator explicitly
+rejects annotated declarations or function literals when evaluated, before
+initializing a binding or creating the function. Check still parses and
+expands only, and must not be interpreted as a type-safety guarantee.
+#255 and #259 will integrate semantic checks and typed execution.
+See [static type model](static-type-model.md).
 
 ## 2. Evaluation and operators
 

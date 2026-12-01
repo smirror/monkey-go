@@ -323,6 +323,24 @@ General forward references are not supported yet. `mut` is contextual:
 Static type checking remains a separate step; immutability is not a
 compile-time constant or a deep-freeze operation.
 
+### Type annotation syntax (front-end only)
+
+```monkey
+let value: i64 = 42;
+let mut items: Array<Option<i64>> = [];
+let add = fn(a: i64, b: i64) -> i64 { a + b };
+let callback: fn(lazy i64) -> String = fn(lazy x) { string(x) };
+let item: i64 | None = none();
+```
+
+The parser and AST support these annotations, including nested constructors,
+unions and callable types. Identifiers can now contain digits after their
+first character. The type model uses Rust-style numeric names such as
+`i64` and `f64`. This is syntax support only: the unchecked interpreter
+rejects an annotated declaration or function when evaluated rather than
+silently discarding its annotation. `check` still performs syntax and
+macro checks only. Static type checking will be integrated in subsequent PRs.
+
 ### Integers
 
 ```monkey

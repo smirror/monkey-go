@@ -88,8 +88,6 @@ func TestIdentifierParameterDiagnostics(t *testing.T) {
 		{"macro(name: ident: ident) {}", "expected next token to be ), got : instead.", ":"},
 		{"macro(name: ident,) {}", "expected next token to be IDENT, got ) instead.", ")"},
 		{"macro(name: ident", "expected next token to be ), got EOF instead.", ""},
-		{"fn(name: ident) {}", "parameter annotations are only allowed in macros", ":"},
-		{"fn(lazy name: ident) {}", "parameter annotations are only allowed in macros", ":"},
 		{"macro(lazy name: ident) {}", "expected next token to be ), got IDENT instead.", "name"},
 		{"macro(name, name) {}", "duplicate macro parameter \"name\"", "name"},
 		{"macro(name: ident, name) {}", "duplicate macro parameter \"name\"", "name"},

@@ -135,9 +135,7 @@ func (p *Parser) parseFunctionType() *ast.TypeExpression {
 func (p *Parser) parseTypeParameters(fn *ast.TypeExpression) bool {
 	for {
 		p.nextToken()
-		byName := p.curTokenIs(token.IDENT) && p.curToken.Literal == "lazy" &&
-			!p.peekTokenIs(token.COMMA) && !p.peekTokenIs(token.RPAREN) &&
-			!p.peekTokenIs(token.PIPE) && !p.peekTokenIs(token.LT)
+		byName := p.isLazyTypeParameter()
 		if byName {
 			p.nextToken()
 		}
@@ -150,5 +148,17 @@ func (p *Parser) parseTypeParameters(fn *ast.TypeExpression) bool {
 			return true
 		}
 		p.nextToken()
+	}
+}
+
+func (p *Parser) isLazyTypeParameter() bool {
+	if p.curToken.Literal != "lazy" {
+		return false
+	}
+	switch p.peekToken.Type {
+	case token.IDENT, token.LPAREN, token.FUNCTION:
+		return true
+	default:
+		return false
 	}
 }
