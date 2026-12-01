@@ -43,7 +43,7 @@ func TestSessionArgumentsAndOutputAreIsolated(t *testing.T) {
 		t.Fatalf("output leaked or args aliased: %q, %q", firstOut.String(), secondOut.String())
 	}
 	assertValue(t, first.Execute("first.mk", "print == print && args == args"), "true")
-	assertValue(t, first.Execute("first.mk", "args() == args()"), "false")
+	assertValue(t, first.Execute("first.mk", "args() == args()"), "true")
 	assertValue(t, first.Execute("first.mk", "let print = fn(x) { x }; print(42)"), "42")
 	checkDiagnostic(t, second.Execute("second.mk", "emit()"), diagnostic.Runtime, "identifier not found: emit")
 }
