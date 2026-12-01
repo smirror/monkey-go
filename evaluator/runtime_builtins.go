@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"io"
 	"monkey-go/builtin"
-	"monkey-go/fileio"
 	"monkey-go/diagnostic"
+	"monkey-go/fileio"
 	"monkey-go/object"
 	"monkey-go/programio"
 	"slices"
@@ -29,6 +29,7 @@ type RuntimeOptions struct {
 	Args  []string
 	Files fileio.Access
 	Stdin *programio.Lines
+	Import func(string) object.Object
 }
 
 func NewRuntimeEnvironmentWithOptions(options RuntimeOptions) *object.Environment {
@@ -42,6 +43,7 @@ func NewRuntimeEnvironmentWithOptions(options RuntimeOptions) *object.Environmen
 		"read_file":  {Fn: builtin.ReadFile(options.Files)},
 		"write_file": {Fn: builtin.WriteFile(options.Files)},
 		"input":      {Fn: builtin.Input(options.Stdin, options.Out)},
+		"import":     {Fn: builtin.Import(options.Import), TraceCall: true},
 	})
 }
 

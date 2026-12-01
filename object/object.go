@@ -168,6 +168,9 @@ func (s *String) HashKey() HashKey {
 
 type Builtin struct {
 	Fn BuiltinFunction
+	// TraceCall adds the source call site to diagnostics from builtins that
+	// execute another source unit, such as module loading.
+	TraceCall bool
 }
 
 func (b *Builtin) Type() ObjectType { return BUILTIN_OBJ }

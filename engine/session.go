@@ -12,6 +12,7 @@ import (
 	"monkey-go/object"
 	"monkey-go/parser"
 	"monkey-go/programio"
+	"slices"
 )
 
 // Options supplies host capabilities. A nil Stdout discards program output.
@@ -23,6 +24,8 @@ type Options struct {
 	Files fileio.Access
 	// Stdin is the optional shared program input stream. Nil denies input().
 	Stdin *programio.Lines
+	// Modules grants module source loading independently of file I/O.
+	Modules ModuleOptions
 }
 
 // Session owns persistent runtime and macro definitions. Separate sessions
@@ -43,10 +46,13 @@ func NewSession(options Options) *Session {
 	if options.Stdout == nil {
 		options.Stdout = io.Discard
 	}
+	runtime := evaluator.RuntimeOptions{
+		Out: options.Stdout, Args: slices.Clone(options.Args),
+		Files: options.Files, Stdin: options.Stdin,
+	}
+	loader := newModuleLoader(options.Modules, runtime)
 	return &Session{
-		env:      evaluator.NewRuntimeEnvironmentWithOptions(evaluator.RuntimeOptions{
-			Out: options.Stdout, Args: options.Args, Files: options.Files, Stdin: options.Stdin,
-		}),
+		env:      loader.environment(options.Modules.Entry),
 		macroEnv: object.NewEnvironment(),
 	}
 }
