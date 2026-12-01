@@ -12,7 +12,7 @@ func TestResultEquality(t *testing.T) {
 		{"not an Option", "", "ok(1)", "some(1)", false},
 		{"not a raw value", "", "ok(1)", "1", false},
 		{"reference", "let a = [1];", "ok(a)", "ok(a)", true},
-		{"different references", "", "ok([1])", "ok([1])", false},
+		{"nested value equality", "", "ok([1])", "ok([1])", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) { checkEqualityPair(t, tc) })
 	}

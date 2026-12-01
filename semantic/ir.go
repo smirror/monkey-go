@@ -1,0 +1,147 @@
+// Package semantic resolves expanded syntax without executing user code.
+// Its node-indexed IR is shared by future type checking and compilation.
+package semantic
+
+import (
+	"monkey-go/ast"
+	"monkey-go/diagnostic"
+	"monkey-go/token"
+	"monkey-go/types"
+)
+
+const DiagnosticKind diagnostic.Kind = "semantic"
+
+type BindingID uint64
+type FrameID uint64
+type ScopeID uint64
+type LoopID uint64
+
+type BindingKind uint8
+
+const (
+	GlobalBinding BindingKind = iota
+	LocalBinding
+	ParameterBinding
+	IterationBinding
+	BuiltinBinding
+	ModuleBinding
+)
+
+type ArgumentMode uint8
+
+const (
+	Eager ArgumentMode = iota
+	ByName
+	UnresolvedMode
+)
+
+type Binding struct {
+	ID        BindingID
+	Symbol    ast.Symbol
+	Span      token.Span
+	Kind      BindingKind
+	Frame     FrameID
+	Scope     ScopeID
+	Slot      int
+	Mutable   bool
+	ByName    bool
+	Recursive bool
+}
+
+type Access uint8
+
+const (
+	GlobalAccess Access = iota
+	LocalAccess
+	CaptureAccess
+	BuiltinAccess
+	ModuleAccess
+)
+
+type Use uint8
+
+const (
+	Read Use = iota
+	Write
+	ReadWrite
+)
+
+type Reference struct {
+	Binding BindingID
+	Access  Access
+	Use     Use
+}
+
+type FrameKind uint8
+
+const (
+	RootFrame FrameKind = iota
+	FunctionFrame
+	DeferredFrame
+	CandidateFrame
+)
+
+type Capture struct {
+	Binding BindingID
+	ByCell  bool
+}
+
+type Frame struct {
+	ID       FrameID
+	Parent   FrameID
+	Kind     FrameKind
+	Slots    int
+	Captures map[BindingID]Capture
+}
+
+type ScopeKind uint8
+
+const (
+	RootScope ScopeKind = iota
+	FunctionScope
+	IterationScope
+	MacroScope
+	ArgumentScope
+)
+
+type Scope struct {
+	ID     ScopeID
+	Parent ScopeID
+	Frame  FrameID
+	Kind   ScopeKind
+}
+
+type Loop struct {
+	ID    LoopID
+	Scope ScopeID
+	Label ast.LoopLabel
+}
+
+type Argument struct {
+	Mode  ArgumentMode
+	Frame FrameID // zero for eager; candidate for unresolved callable modes
+}
+
+type Call struct {
+	Arguments []Argument
+}
+
+// Analysis retains the exact expanded AST and side tables. Zero IDs mean
+// unresolved/absent, never a valid slot. Types and BindingTypes are filled
+// by the subsequent checker, not guessed during name resolution.
+type Analysis struct {
+	Program        *ast.Program
+	Bindings       map[BindingID]Binding
+	Declarations   map[*ast.Identifier]BindingID
+	References     map[*ast.Identifier]Reference
+	Frames         map[FrameID]*Frame
+	Scopes         map[ScopeID]Scope
+	Functions      map[*ast.FunctionLiteral]FrameID
+	Loops          map[ast.Statement]Loop
+	Controls       map[ast.Statement]LoopID
+	Calls          map[*ast.CallExpression]Call
+	Types          map[ast.Node]*types.Type
+	BindingTypes   map[BindingID]*types.Type
+	Diagnostics    []diagnostic.Diagnostic
+	Next           *State // non-nil only after successful resolution
+}

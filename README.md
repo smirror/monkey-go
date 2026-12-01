@@ -648,7 +648,9 @@ an operand error propagates immediately. `!=` is the negation of `==`.
 | Two booleans | Compare their values |
 | Two strings | Compare their exact contents, without Unicode normalization or case folding |
 | Different types other than mixed numeric operands | `false`, without implicit conversion |
-| Two arrays, hashes, functions, builtins, or ranges | `true` only for the same object; contents are not compared recursively |
+| Two arrays | Equal elements in the same order |
+| Two hashes | Equal key sets and recursively equal associated values |
+| Two functions, builtins, or ranges | `true` only for the same object; closure state is not compared |
 | Two Options | Compare the presence tag and, if both are present, their payloads using ordinary equality |
 | Two Results | Compare the success tag and payloads using ordinary equality |
 | Two Units | Equal (Unit has exactly one value) |
@@ -656,7 +658,7 @@ an operand error propagates immediately. `!=` is the negation of `==`.
 ```monkey
 "日" + "本" == "日本"  // true
 1 == "1"             // false
-[1] == [1]           // false
+[1] == [1]           // true
 let a = [1];
 let b = a;
 a == b               // true

@@ -47,7 +47,7 @@ func TestCollectionFunctions(t *testing.T) {
 func TestCollectionsPreserveValuesAndCallbackOrder(t *testing.T) {
 	for _, source := range []string{
 		"let a = [3, 1, 2]; sort(a); reverse(a); a[0] == 3 && a[1] == 1 && a[2] == 2",
-		"let a = []; map(a, fn(x) { x }) != a && sort(a) != a && reverse(a) != a && filter(a, fn(x) { true }) != a",
+		"let a = []; map(a, fn(x) { x }) == a && sort(a) == a && reverse(a) == a && filter(a, fn(x) { true }) == a",
 		"let row = [1]; map([row], fn(x) { x })[0] == row",
 		"let row = [1]; filter([row], fn(x) { true })[0] == row",
 		"let mut n = 0; map([1, 2, 3], fn(x) { n = n * 10 + x; x }); n == 123",

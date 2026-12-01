@@ -53,8 +53,8 @@ is checked; f64 operations must produce finite values. Arithmetic between
 i64 and f64 promotes the i64 operand (may round); mixed comparisons instead
 compare represented values exactly. Remainder is integer-only. String
 addition concatenates; ordered string comparison is not currently defined.
-Equality is allowed across ordinary concrete types and preserves existing
-runtime equality until #260 changes it. Logical operators and ! use existing
+Equality is allowed across ordinary concrete types and uses the shared runtime equality contract, including structural arrays
+and maps after #260. Logical operators and ! use existing
 truthiness; &&/|| short circuit. Strict Bool-only conditions remain a separate
 decision in #255. Union arithmetic needs narrowing or a future all-members
 rule; it cannot assume the successful variant. The operator query reports
