@@ -36,7 +36,7 @@ const MaxTextBytes = 16 * 1024 * 1024
 
 func localPath(name string) (string, Failure) {
 	// Accept only slash-separated relative paths, not an OS-specific path.
-	if name == "." || !fs.ValidPath(name) || strings.ContainsAny(name, "\\\x00") {
+	if !validRelativePath(name) {
 		return "", InvalidPath
 	}
 	path, err := filepath.Localize(name)
@@ -44,6 +44,13 @@ func localPath(name string) (string, Failure) {
 		return "", InvalidPath
 	}
 	return path, ""
+}
+
+func validRelativePath(name string) bool {
+	if name == "." {
+		return false
+	}
+	return fs.ValidPath(name) && !strings.ContainsAny(name, "\\\x00")
 }
 
 func failureCode(err error) Failure {

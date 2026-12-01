@@ -23,7 +23,7 @@ func runWithRoot(args []string, streams Streams, path string, write bool) int {
 		if write {
 			return usageError(streams.Err, "--fs-write requires --fs-root")
 		}
-		return executeFile(args, streams, false, fileio.Access{})
+		return executeFile(args, streams, fileExecution{})
 	}
 	return runGrantedFile(args, streams, path, write)
 }
@@ -34,5 +34,5 @@ func runGrantedFile(args []string, streams Streams, path string, write bool) int
 		return ioFailure(streams.Err, err)
 	}
 	defer func() { _ = root.Close() }()
-	return executeFile(args, streams, false, fileio.Access{Root: root, Read: true, Write: write})
+	return executeFile(args, streams, fileExecution{files: fileio.Access{Root: root, Read: true, Write: write}})
 }

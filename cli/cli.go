@@ -38,7 +38,7 @@ func Run(args []string, streams Streams) int {
 	case "run":
 		return runFile(args[1:], streams)
 	case "check":
-		return executeFile(args[1:], streams, true, fileio.Access{})
+		return executeFile(args[1:], streams, fileExecution{checkOnly: true})
 	case "help", "-h", "--help":
 		return showHelp(args[1:], streams)
 	default:
@@ -85,25 +85,30 @@ func finishREPL(streams Streams, name string) int {
 	return ExitOK
 }
 
-func executeFile(args []string, streams Streams, checkOnly bool, access fileio.Access) int {
+type fileExecution struct {
+	checkOnly bool
+	files     fileio.Access
+}
+
+func executeFile(args []string, streams Streams, mode fileExecution) int {
 	if len(args) == 0 {
 		return usageError(streams.Err, "missing source file")
 	}
-	if checkOnly && len(args) != 1 {
+	if mode.checkOnly && len(args) != 1 {
 		return usageError(streams.Err, "check takes exactly one source file")
 	}
 	source, err := os.ReadFile(args[0])
 	if err != nil {
 		return ioFailure(streams.Err, err)
 	}
-	return processSource(args, string(source), streams, checkOnly, access)
+	return processSource(args, string(source), streams, mode)
 }
 
-func processSource(args []string, source string, streams Streams, checkOnly bool, access fileio.Access) int {
-	if checkOnly {
+func processSource(args []string, source string, streams Streams, mode fileExecution) int {
+	if mode.checkOnly {
 		return reportDiagnostics(streams.Err, engine.Check(args[0], source))
 	}
-	session := engine.NewSession(engine.Options{Stdout: streams.Out, Args: args[1:], Files: access})
+	session := engine.NewSession(engine.Options{Stdout: streams.Out, Args: args[1:], Files: mode.files})
 	result := session.Execute(args[0], source)
 	return reportDiagnostics(streams.Err, result.Diagnostics)
 }

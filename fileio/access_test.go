@@ -27,19 +27,28 @@ func putFile(t *testing.T, path, text string) {
 	}
 }
 
-func checkRead(t *testing.T, access Access, path, want string, failure Failure) {
-	t.Helper()
-	got, err := access.ReadText(path)
+type fileAssertions struct {
+	t      *testing.T
+	access Access
+}
+
+func checkFiles(t *testing.T, access Access) fileAssertions {
+	return fileAssertions{t: t, access: access}
+}
+
+func (a fileAssertions) read(path, want string, failure Failure) {
+	a.t.Helper()
+	got, err := a.access.ReadText(path)
 	if got != want || err != failure {
-		t.Fatalf("read %q = %q, %q; want %q, %q", path, got, err, want, failure)
+		a.t.Fatalf("read %q = %q, %q; want %q, %q", path, got, err, want, failure)
 	}
 }
 
-func checkWrite(t *testing.T, access Access, path, text string, want int, failure Failure) {
-	t.Helper()
-	n, err := access.WriteText(path, text)
+func (a fileAssertions) write(path, text string, want int, failure Failure) {
+	a.t.Helper()
+	n, err := a.access.WriteText(path, text)
 	if n != want || err != failure {
-		t.Fatalf("write %q = %d, %q; want %d, %q", path, n, err, want, failure)
+		a.t.Fatalf("write %q = %d, %q; want %d, %q", path, n, err, want, failure)
 	}
 }
 
@@ -47,16 +56,16 @@ func TestFileGrantsAreIndependent(t *testing.T) {
 	dir, root := testRoot(t)
 	putFile(t, filepath.Join(dir, "data"), "initial")
 	for _, grant := range []Access{{}, {Root: root}, {Read: true, Write: true}} {
-		checkRead(t, grant, "data", "", Denied)
-		checkWrite(t, grant, "data", "modified", 0, Denied)
+		checkFiles(t, grant).read("data", "", Denied)
+		checkFiles(t, grant).write("data", "modified", 0, Denied)
 	}
 	readOnly := Access{Root: root, Read: true}
-	checkRead(t, readOnly, "data", "initial", "")
-	checkWrite(t, readOnly, "data", "modified", 0, Denied)
+	checkFiles(t, readOnly).read("data", "initial", "")
+	checkFiles(t, readOnly).write("data", "modified", 0, Denied)
 	writeOnly := Access{Root: root, Write: true}
-	checkRead(t, writeOnly, "data", "", Denied)
-	checkWrite(t, writeOnly, "data", "modified", 8, "")
-	checkRead(t, readOnly, "data", "modified", "")
+	checkFiles(t, writeOnly).read("data", "", Denied)
+	checkFiles(t, writeOnly).write("data", "modified", 8, "")
+	checkFiles(t, readOnly).read("data", "modified", "")
 }
 
 func TestTextReadAndReplacement(t *testing.T) {
@@ -66,12 +75,12 @@ func TestTextReadAndReplacement(t *testing.T) {
 	}
 	grant := Access{Root: root, Read: true, Write: true}
 	text := "日本語\r\nhello\n"
-	checkWrite(t, grant, "sub/文.txt", text, len(text), "")
-	checkRead(t, grant, "sub/文.txt", text, "")
-	checkWrite(t, grant, "sub/文.txt", "短", len("短"), "")
-	checkRead(t, grant, "sub/文.txt", "短", "")
-	checkWrite(t, grant, "sub/文.txt", "", 0, "")
-	checkRead(t, grant, "sub/文.txt", "", "")
+	checkFiles(t, grant).write("sub/文.txt", text, len(text), "")
+	checkFiles(t, grant).read("sub/文.txt", text, "")
+	checkFiles(t, grant).write("sub/文.txt", "短", len("短"), "")
+	checkFiles(t, grant).read("sub/文.txt", "短", "")
+	checkFiles(t, grant).write("sub/文.txt", "", 0, "")
+	checkFiles(t, grant).read("sub/文.txt", "", "")
 }
 
 func TestMissingAndNonRegularFiles(t *testing.T) {
@@ -80,9 +89,9 @@ func TestMissingAndNonRegularFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	grant := Access{Root: root, Read: true, Write: true}
-	checkRead(t, grant, "absent", "", NotFound)
-	checkWrite(t, grant, "absent/child", "x", 0, NotFound)
-	checkRead(t, grant, "sub", "", NotRegular)
+	checkFiles(t, grant).read("absent", "", NotFound)
+	checkFiles(t, grant).write("absent/child", "x", 0, NotFound)
+	checkFiles(t, grant).read("sub", "", NotRegular)
 	// Opening a directory for writing may be rejected by the OS before Stat.
 	if _, failure := grant.WriteText("sub", "x"); failure == "" {
 		t.Fatal("write to a directory succeeded")
@@ -96,8 +105,8 @@ func TestInvalidPaths(t *testing.T) {
 		"", ".", "..", "../secret", "a/../secret", "a/./b", "/tmp/data",
 		"a//b", "a/", "a\\b", "a\x00b", "\xff",
 	} {
-		checkRead(t, grant, path, "", InvalidPath)
-		checkWrite(t, grant, path, "x", 0, InvalidPath)
+		checkFiles(t, grant).read(path, "", InvalidPath)
+		checkFiles(t, grant).write(path, "x", 0, InvalidPath)
 	}
 }
 
@@ -127,9 +136,9 @@ func TestSymlinkInsideRoot(t *testing.T) {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
 	grant := Access{Root: root, Read: true, Write: true}
-	checkRead(t, grant, "link", "inside", "")
-	checkWrite(t, grant, "link", "new", 3, "")
-	checkRead(t, grant, "target", "new", "")
+	checkFiles(t, grant).read("link", "inside", "")
+	checkFiles(t, grant).write("link", "new", 3, "")
+	checkFiles(t, grant).read("target", "new", "")
 }
 
 func TestInvalidUTF8AndWriteValidation(t *testing.T) {
@@ -137,9 +146,9 @@ func TestInvalidUTF8AndWriteValidation(t *testing.T) {
 	putFile(t, filepath.Join(dir, "bad"), "\xff")
 	putFile(t, filepath.Join(dir, "good"), "preserve")
 	grant := Access{Root: root, Read: true, Write: true}
-	checkRead(t, grant, "bad", "", InvalidUTF8)
-	checkWrite(t, grant, "good", "\xff", 0, InvalidUTF8)
-	checkRead(t, grant, "good", "preserve", "")
+	checkFiles(t, grant).read("bad", "", InvalidUTF8)
+	checkFiles(t, grant).write("good", "\xff", 0, InvalidUTF8)
+	checkFiles(t, grant).read("good", "preserve", "")
 }
 
 func TestTextSizeLimit(t *testing.T) {
@@ -150,9 +159,9 @@ func TestTextSizeLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	grant := Access{Root: root, Read: true, Write: true}
-	checkRead(t, grant, "large", "", TooLarge)
-	checkWrite(t, grant, "new", strings.Repeat("a", MaxTextBytes+1), 0, TooLarge)
-	checkRead(t, grant, "new", "", NotFound)
+	checkFiles(t, grant).read("large", "", TooLarge)
+	checkFiles(t, grant).write("new", strings.Repeat("a", MaxTextBytes+1), 0, TooLarge)
+	checkFiles(t, grant).read("new", "", NotFound)
 }
 
 func TestFailureCodesDoNotExposeHostDetails(t *testing.T) {
@@ -178,6 +187,6 @@ func TestClosedRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	grant := Access{Root: root, Read: true, Write: true}
-	checkRead(t, grant, "data", "", IOFailure)
-	checkWrite(t, grant, "data", "x", 0, IOFailure)
+	checkFiles(t, grant).read("data", "", IOFailure)
+	checkFiles(t, grant).write("data", "x", 0, IOFailure)
 }

@@ -14,16 +14,16 @@ func TestRunFileWithExplicitGrant(t *testing.T) {
 	}
 	source := "print(read_file(\"input.txt\")); print(write_file(\"output.txt\", args()[0])); print(read_file(\"output.txt\"))"
 	program := writeProgram(t, source)
-	code, out, errOut := invoke([]string{"run", "--fs-root", dir, "--fs-write", program, "hello"}, "")
-	checkFileCommand(t, code, out, errOut, "Ok(日本)\nOk(5)\nOk(hello)\n")
+	checkFileCommand(t, []string{"run", "--fs-root", dir, "--fs-write", program, "hello"}, "Ok(日本)\nOk(5)\nOk(hello)\n")
 	got, err := os.ReadFile(filepath.Join(dir, "output.txt"))
 	if err != nil || string(got) != "hello" {
 		t.Fatalf("unexpected output file: %q, %v", got, err)
 	}
 }
 
-func checkFileCommand(t *testing.T, code int, out, errOut, want string) {
+func checkFileCommand(t *testing.T, args []string, want string) {
 	t.Helper()
+	code, out, errOut := invoke(args, "")
 	if code != ExitOK || errOut != "" {
 		t.Fatalf("run failed: %d, %q", code, errOut)
 	}
@@ -38,10 +38,8 @@ func TestRunFileWithoutGrantOrWriteGrant(t *testing.T) {
 		t.Fatal(err)
 	}
 	program := writeProgram(t, "print(read_file(\"input.txt\")); print(write_file(\"input.txt\", \"changed\"))")
-	code, out, errOut := invoke([]string{"run", program}, "")
-	checkFileCommand(t, code, out, errOut, "Err(permission_denied)\nErr(permission_denied)\n")
-	code, out, errOut = invoke([]string{"run", "--fs-root", dir, program}, "")
-	checkFileCommand(t, code, out, errOut, "Ok(text)\nErr(permission_denied)\n")
+	checkFileCommand(t, []string{"run", program}, "Err(permission_denied)\nErr(permission_denied)\n")
+	checkFileCommand(t, []string{"run", "--fs-root", dir, program}, "Ok(text)\nErr(permission_denied)\n")
 	got, err := os.ReadFile(filepath.Join(dir, "input.txt"))
 	if err != nil || string(got) != "text" {
 		t.Fatalf("read-only file was changed: %q, %v", got, err)
@@ -75,6 +73,5 @@ func TestRunFileGrantFlags(t *testing.T) {
 
 func TestProgramArgumentsAreNotGrantFlags(t *testing.T) {
 	program := writeProgram(t, "print(args()[0]); print(read_file(\"file\"))")
-	code, out, errOut := invoke([]string{"run", program, "--fs-write"}, "")
-	checkFileCommand(t, code, out, errOut, "--fs-write\nErr(permission_denied)\n")
+	checkFileCommand(t, []string{"run", program, "--fs-write"}, "--fs-write\nErr(permission_denied)\n")
 }

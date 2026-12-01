@@ -10,10 +10,22 @@ type Result struct {
 // NewResult rejects legacy NULL, host nil and evaluator diagnostics as payloads.
 // An Err payload is an ordinary value, not an automatically propagated Error.
 func NewResult(value Object, success bool) (*Result, bool) {
-	if value == nil || value.Type() == NULL_OBJ || value.Type() == ERROR_OBJ {
+	if !validResultPayload(value) {
 		return nil, false
 	}
 	return &Result{value: value, success: success}, true
+}
+
+func validResultPayload(value Object) bool {
+	if value == nil {
+		return false
+	}
+	switch value.Type() {
+	case NULL_OBJ, ERROR_OBJ:
+		return false
+	default:
+		return true
+	}
 }
 
 func (r *Result) Type() ObjectType { return RESULT_OBJ }
