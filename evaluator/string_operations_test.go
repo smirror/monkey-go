@@ -32,7 +32,7 @@ func TestStringOperationsInPrograms(t *testing.T) {
 		"unwrap_or(get(\"日\", 1), \"?\") == \"?\"",
 		"let ch = get(\"日\", 2); if (!is_some(ch)) { true } else { false }",
 		"let s = \"ab\"; let f = upper; f(s) == \"AB\" && s == \"ab\"",
-		"let n = 0; let next = fn() { n += 1; 1 }; \"abc\"[next()]; n == 1",
+		"let mut n = 0; let next = fn() { n += 1; 1 }; \"abc\"[next()]; n == 1",
 		"let split = fn(a, b) { a }; split(\"x\", \"y\") == \"x\"",
 		"let s = \"abc\"; let f = fn(lazy value) { value }; f(s[1]) == \"b\"",
 	} {

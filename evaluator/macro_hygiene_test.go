@@ -26,7 +26,7 @@ func checkMacroHygieneCases(t *testing.T, cases []macroHygieneCase) {
 func TestMacroIntroducedBindingsStayPrivate(t *testing.T) {
 	source := `let temp = 100;
 let add = macro(value) {
-	let temp = 1;
+	let mut temp = 1;
 	let private = 9;
 	temp = temp + 1;
 	value + temp;
@@ -49,7 +49,7 @@ let use = macro(value) { let x = 99; fn(x) { value + x; }(2); };
 use(x);`, 9},
 		{"argument declarations belong to caller", `let run = macro(body) { let saved = 99; body; };
 run(if (true) { let saved = 7; }); saved;`, 7},
-		{"argument assignments belong to caller", `let count = 0;
+		{"argument assignments belong to caller", `let mut count = 0;
 let twice = macro(effect) { let count = 99; effect; effect; };
 twice(count = count + 1); count;`, 2},
 		{"repeated argument through nested macro", `let x = 7;
@@ -72,11 +72,11 @@ fn(len) { size([1, 2]); }(fn(value) { 99; });`, 2},
 		{"definition binding overrides builtin", `let len = fn(value) { 40; };
 let size = macro(value) { len(value); };
 fn(len) { size([1, 2]); }(fn(value) { 99; });`, 40},
-		{"free variable observes later assignment", `let offset = 1;
+		{"free variable observes later assignment", `let mut offset = 1;
 let add = macro(value) { value + offset; };
 offset = 40;
 fn(offset) { add(2); }(100);`, 42},
-		{"free assignment updates definition binding", `let count = 0;
+		{"free assignment updates definition binding", `let mut count = 0;
 let tick = macro() { count = count + 1; };
 fn(count) { tick(); }(99); count;`, 1},
 		{"macro helper ignores caller function parameter", `let helper = macro(value) { value + 1; };
@@ -106,9 +106,9 @@ func TestMacroHygieneDoesNotCaptureMissingNames(t *testing.T) {
 
 func TestMacroHygieneRetainsRuntimeBindingRules(t *testing.T) {
 	checkMacroHygieneCases(t, []macroHygieneCase{
-		{"same scope let updates captured slot", `let use = macro() {
+		{"same scope let creates a new captured slot", `let use = macro() {
 let temp = 1; let read = fn() { temp; }; let temp = 2; read();
-}; use();`, 2},
+}; use();`, 1},
 		{"if shares template scope", `let use = macro(flag) {
 let temp = 1; if (flag) { let temp = 2; } temp;
 }; use(true) * 10 + use(false);`, 21},
@@ -135,8 +135,8 @@ let first = make(1); let second = make(2); first() * 10 + second();`, 12},
 		{"same expansion site called twice", `let make = macro(value) { let temp = value; fn() { temp; }; };
 let create = fn(value) { make(value); };
 let first = create(1); let second = create(2); first() * 10 + second();`, 12},
-		{"same expansion site in reused loop scope", `let make = macro(value) { let temp = value; fn() { temp; }; };
-let closures = [];
+		{"same expansion site in fresh loop scope", `let make = macro(value) { let temp = value; fn() { temp; }; };
+let mut closures = [];
 for item in [1, 2] { closures = push(closures, make(item)); }
 closures[0]() * 10 + closures[1]();`, 12},
 		{"nested templates keep separate private names", `let inner = macro(value) { let temp = 20; value + temp; };
@@ -148,7 +148,7 @@ func TestMacroIdentifierParameters(t *testing.T) {
 	checkMacroHygieneCases(t, []macroHygieneCase{
 		{"declaration and reference", `let define = macro(name: ident, value) { let name = value; name; };
 define(answer, 42); answer;`, 42},
-		{"replaces caller slot", `let answer = 1;
+		{"shadows caller binding", `let answer = 1;
 let define = macro(name: ident, value) { let name = value; };
 define(answer, 42); answer;`, 42},
 		{"forwarded identifier", `let define = macro(name: ident, value) { let name = value; };
@@ -157,16 +157,16 @@ outer(answer, 42); answer;`, 42},
 		{"declaration stays in caller function", `let answer = 1;
 let define = macro(name: ident, value) { let name = value; };
 let result = fn() { define(answer, 42); answer; }(); result * 100 + answer;`, 4201},
-		{"assignment uses caller slot", `let answer = 1;
+		{"assignment uses caller slot", `let mut answer = 1;
 let assign = macro(name: ident, value) { name = value; name; };
 assign(answer, 42); answer;`, 42},
 		{"function binder", `let make = macro(name: ident) { fn(name) { name + 1; }; };
 let add = make(value); add(6);`, 7},
-		{"lazy function binder keeps its modifier", `let n = 0;
+		{"lazy function binder keeps its modifier", `let mut n = 0;
 let make = macro(name: ident) { fn(lazy name) { name + name; }; };
 let twice = make(delayed); twice(n = n + 1) * 10 + n;`, 32},
 		{"loop binder", `let sum = macro(name: ident, values) {
-let total = 0; for name in values { total = total + name; } total;
+let mut total = 0; for name in values { total = total + name; } total;
 }; sum(item, [1, 2, 3]);`, 6},
 		{"unused identifier is not evaluated", `let recursive = macro() { recursive(); };
 let ignore = macro(name: ident, value) { 42; }; ignore(missing, recursive());`, 42},
@@ -178,12 +178,12 @@ func TestMacroHygieneWithLazyArguments(t *testing.T) {
 		{"forced argument keeps caller context", `let x = 7;
 let use = macro(value) { let x = 99; fn(lazy delayed) { delayed; }(value); };
 use(x);`, 7},
-		{"repeated force updates caller", `let n = 0;
+		{"repeated force updates caller", `let mut n = 0;
 let twice = macro(value) { let n = 99; fn(lazy delayed) { delayed + delayed; }(value); };
 let result = twice(n = n + 1); result * 10 + n;`, 32},
 		{"assignment replaces generated lazy binding", `let n = 7;
-let use = macro(value) { fn(lazy n) { n = 9; n; }(value); }; use(n) * 10 + n;`, 97},
-		{"delayed caller outlives expansion", `let x = 7;
+let use = macro(value) { fn(lazy mut n) { n = 9; n; }(value); }; use(n) * 10 + n;`, 97},
+		{"delayed caller outlives expansion", `let mut x = 7;
 let make = macro(value) { let x = 99; fn(lazy delayed) { fn() { delayed; }; }(value); };
 let read = make(x); x = 8; read();`, 8},
 		{"delayed private value outlives expansion", `let make = macro() {

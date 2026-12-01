@@ -1,7 +1,7 @@
 # Monkey language — normative interpreter baseline
 
 Status: reference behavior through M3 standard input, Result chaining and module
-loading (#208, #209, #210), and Unit (#250). This specification is a versioned
+loading (#208, #209, #210), Unit (#250), and explicit mutable bindings (#251). This specification is a versioned
 baseline, not a static type-system design. Normative requirements below are
 shared by the interpreter and future VM/JIT; examples are illustrative. Changes
 to these requirements MUST update the conformance fixtures and relevant unit
@@ -18,7 +18,7 @@ diagnostics, and a submission with any syntax diagnostics MUST NOT evaluate.
 Identifiers currently consist of one or more ASCII letters or underscores
 (including subsequent characters; digits are not accepted as part of names).
 Reserved words are fn, macro, let, true, false, if, else, return, for, in, while,
-break and continue. lazy and ident are contextual in parameter syntax, not
+break and continue. lazy, ident and mut are contextual modifiers/annotations, not
 reserved globally. null is an ordinary identifier, not a literal. The
 empty parenthesized expression () is the Unit literal, including whitespace
 or comments between delimiters. It is not an empty tuple.
@@ -40,10 +40,11 @@ Float tokens use digits, optional fractional part with digits on both sides of
 the dot, and/or exponent e/E with optional sign and mandatory digits. They
 are decimal. Overflowing or invalid literals are syntax diagnostics.
 
-The only for syntax is 'for name in expression { statements }'. while takes an
+The only for syntax is 'for [mut] name in expression { statements }'. while takes an
 ordinary expression, optionally parenthesized. if requires a parenthesized
 condition, with a block and optional else block. Function parameters are
-comma-separated identifiers, optionally prefixed with lazy. Function and macro
+comma-separated identifiers, optionally prefixed with lazy, mut, or lazy mut
+(in that order for a mutable by-name parameter). Function and macro
 bodies use braces. Array and hash literals use brackets and braces respectively.
 Statements may have trailing semicolons; break/continue without semicolons
 require a newline, closing brace or EOF. This is not an exhaustive grammar;
@@ -52,7 +53,8 @@ parser tests.
 
 ## 2. Evaluation and operators
 
-The runtime is dynamically typed. A value's type is not fixed by a let binding.
+The runtime is dynamically typed. A mutable binding may still change its value's
+type; static type enforcement is a separate future stage.
 Expressions normally evaluate once, left to right; logical short circuit,
 lazy parameters, and macro expansion are explicit exceptions. Array elements
 and ordinary call arguments are evaluated in source order. Hash literal pairs
@@ -101,15 +103,26 @@ payloads. No implicit unwrapping of Option or Result.
 
 ## 3. Bindings, scopes and control flow
 
-let introduces or replaces a binding in the current scope and returns its
-value. A name resolves to the nearest lexical binding, then builtins. Ordinary
-declarations may shadow builtins. Assignment requires an existing identifier;
-it evaluates the right side and updates the resolved binding, returning the
-assigned value. Compound assignment resolves the storage slot and captures
-its old value before evaluating the right side once. It uses the corresponding
-binary operator and does not store a new value if evaluation fails. Already
-executed side effects are not rolled back. Subscript assignment and %= are
-not supported.
+let declares an immutable binding; let mut declares a mutable binding. Both
+evaluate their initializer and return its value. Every declaration creates a
+fresh cell even when the name already exists in the same scope. Initializers
+see the preceding bindings, except a directly declared function literal
+captures its own new binding for recursion. A name resolves to the nearest
+lexical binding, then builtins. Ordinary declarations may shadow builtins.
+mut is contextual: let mut = 1 declares a variable named mut. Immutability
+protects the binding, not arbitrary mutation of host-owned objects; it does
+not mean compile-time constant evaluation.
+
+Assignment and compound assignment require an existing mutable identifier.
+They resolve and validate its cell before evaluating the right side (or
+forcing a lazy parameter). Assignment evaluates the right side once and
+returns the stored value. Compound assignment additionally captures the old
+value once and applies the corresponding binary operator. A later shadowing
+declaration cannot redirect the store. Failure or a control-flow exit
+prevents the store but does not roll back earlier side effects. Subscript
+assignment and %= are not supported. The Go host's Set/SetSymbol declare new
+mutable cells for compatibility; DeclareSymbol explicitly chooses mutability.
+Resolved Binding.Set and Reassign cannot modify an immutable cell.
 
 if selects only one branch; a branch block executes in the surrounding scope
 (not an implicit new lexical scope). With else, it returns the selected
@@ -124,10 +137,11 @@ for evaluates its iterable once in the outer scope, then iterates Array or
 Range values. A Range is lazy; range(stop), range(start, stop), and
 range(start, stop, step) use integer arguments, default start 0 and step 1,
 exclusive stop and a nonzero signed step. Iteration does not wrap at int64
-bounds. A for body has a child scope reused across iterations, with its loop
-variable local to that scope. while tests the condition in the outer scope
-before each iteration and uses a separate, reused child scope for its body.
-Assignments to existing outer bindings remain visible. Both loops discard
+bounds. Each iteration of for creates a fresh child scope and fresh loop
+variable (immutable by default; for mut name allows local updates). Each
+while condition executes in the outer scope; its body also creates a fresh
+child scope per iteration. Assignments to mutable outer bindings remain
+visible. Body-local names do not persist into the next iteration. Both loops discard
 body results and return Unit on normal completion or break.
 
 break exits the innermost loop, continue proceeds to its next iteration,
@@ -137,12 +151,20 @@ deferred argument; invalid control is a syntax diagnostic when detectable
 during parsing and a runtime diagnostic at the evaluation boundary otherwise.
 Return and diagnostics propagate through loops.
 
-Functions are first-class closures over their defining environments. Each
-call creates a child scope with exact-arity parameters. Normal arguments are
-evaluated before the body; by-name arguments capture the original caller
-expression/environment and evaluate on every read, never memoize, and do
-not execute when unused. Assignment to a lazy parameter updates its own
-binding, not the caller's expression. A deferred argument has its own
+Functions are first-class closures over the lexical bindings visible when
+created. Mutable captured cells are shared; later declarations, including
+REPL submissions, cannot change their identity or introduce previously
+unbound names into that capture. Direct let/let mut function-literal
+declarations support self-recursion; general forward references and mutual
+recursion without prior mutable bindings are not provided at this stage.
+Each call creates a child scope with exact-arity parameters. Parameters are
+immutable unless prefixed with mut. Normal arguments are evaluated before
+the body; by-name arguments capture the caller's expression and visible
+cells at their argument position, evaluate on every read, never memoize,
+and do not execute when unused. Declarations during a deferred evaluation
+remain in that deferred environment; updates to captured mutable cells are
+shared. Assignment to a lazy mut parameter replaces its local binding,
+not the caller's expression. A deferred argument has its own
 control-flow boundary. An explicit return exits the function; absent return,
 the last evaluated statement is its value (empty body yields Unit).
 Bare return followed by semicolon, closing brace, or EOF returns Unit.
@@ -164,7 +186,10 @@ resolve at the top-level definition environment. Macro expansion does not
 create a function control boundary. Recursive expansion is bounded (32
 nested expansions), and invalid arity/identifier arguments produce macro
 diagnostics. The runtime session retains macro definitions across submissions.
-See macro hygiene tests for shadowing and source-location contracts.
+Mutability of introduced declarations and parameter/loop binders survives
+expansion. Assignments, including explicit identifier parameters, respect
+mutability at the resolved runtime binding. See macro hygiene tests for
+shadowing and source-location contracts.
 Macro syntax is still experimental; quotation/AST transformation is not
 part of this baseline.
 

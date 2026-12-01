@@ -12,7 +12,7 @@ func TestMacroExpansionPreservesComparisonAndModuloInLoops(t *testing.T) {
 	input := `let eligible = macro(x) {
     x % 2 == 0 && x >= -2 && x <= 4;
 };
-let total = 0;
+let mut total = 0;
 for i in range(-5, 6) {
     if (eligible(i)) { total = total + i; }
 }

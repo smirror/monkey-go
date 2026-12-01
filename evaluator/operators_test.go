@@ -77,9 +77,9 @@ func TestModuloAssociativityAndOperandEvaluation(t *testing.T) {
 		{"20 % 6 % 3", 2},
 		{"17 % 5 + 2 * 3", 8},
 		{"2 + 3 % 2", 3},
-		{"let n = 0; let next = fn() { n = n + 1; n; }; let r = next() % next(); n * 10 + r;", 21},
-		{"let n = 0; let next = fn() { n = n + 1; n; }; let r = next() <= next(); if (r) { n } else { 99 }", 2},
-		{"let n = 0; let next = fn() { n = n + 1; n; }; let r = next() >= next(); if (r) { 99 } else { n }", 2},
+		{"let mut n = 0; let next = fn() { n = n + 1; n; }; let r = next() % next(); n * 10 + r;", 21},
+		{"let mut n = 0; let next = fn() { n = n + 1; n; }; let r = next() <= next(); if (r) { n } else { 99 }", 2},
+		{"let mut n = 0; let next = fn() { n = n + 1; n; }; let r = next() >= next(); if (r) { 99 } else { n }", 2},
 	}
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
@@ -89,7 +89,7 @@ func TestModuloAssociativityAndOperandEvaluation(t *testing.T) {
 }
 
 func TestComparisonAndModuloInForInLoops(t *testing.T) {
-	input := `let total = 0;
+	input := `let mut total = 0;
 for i in range(-5, 6) {
     if (i % 2 == 0 && i >= -2 && i <= 4) { total = total + i; }
 }
@@ -113,7 +113,7 @@ func TestModuloPreservesShortCircuitEvaluation(t *testing.T) {
 			testBooleanObject(t, evalOperatorInput(t, tt.input), tt.want)
 		})
 	}
-	input := "let n = 0; let f = fn() { n = n + 1; 5; }; false && f() % 2 == 1; true || f() >= 0; n;"
+	input := "let mut n = 0; let f = fn() { n = n + 1; 5; }; false && f() % 2 == 1; true || f() >= 0; n;"
 	testIntegerObject(t, evalOperatorInput(t, input), 0)
 }
 

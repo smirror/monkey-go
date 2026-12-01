@@ -18,7 +18,7 @@ func TestConversionBuiltinsInPrograms(t *testing.T) {
 		"string(1.0) == \"1.0\"",
 		"let parse = int; parse(\"42\") == 42",
 		"let int = fn(x) { x }; int(\"42\") == \"42\"",
-		"let n = 0; let next = fn() { n += 1; \"42\" }; int(next()); n == 1",
+		"let mut n = 0; let next = fn() { n += 1; \"42\" }; int(next()); n == 1",
 	} {
 		t.Run(input, func(t *testing.T) {
 			testBooleanObject(t, evalOperatorInput(t, input), true)

@@ -26,7 +26,7 @@ func TestMacroLocalLoopConsumesItsOwnControl(t *testing.T) {
         count = count + 1;
     }
 };
-let count = 0;
+let mut count = 0;
 for i in range(3) { local(); count = count + 10; }
 count;`
 	testIntegerObject(t, evalMacroLoopInput(t, input, object.NewEnvironment()), 36)
@@ -45,8 +45,8 @@ func TestMacroArgumentControlReachesCallerLoop(t *testing.T) {
 		t.Run(tc.keyword, func(t *testing.T) {
 			input := `let relay = macro(x) { x; effects = effects + 1; };
 let chained = macro(x) { relay(x); effects = effects + 10; };
-let visits = 0;
-let effects = 0;
+let mut visits = 0;
+let mut effects = 0;
 for i in range(3) {
     visits = visits + 1;
     chained(if (i == 1) { ` + tc.keyword + `; });
@@ -65,7 +65,7 @@ func TestMacroArgumentControlCannotCrossGeneratedFunction(t *testing.T) {
 	for _, keyword := range []string{"break", "continue"} {
 		t.Run(keyword, func(t *testing.T) {
 			input := `let invoke = macro(body) { fn() { body; visits = 99; }(); };
-let visits = 0;
+let mut visits = 0;
 for i in range(3) {
     visits = visits + 1;
     invoke(if (true) { ` + keyword + `; });

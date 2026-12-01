@@ -28,7 +28,7 @@ func TestResultValuesInPrograms(t *testing.T) {
 		"type(err(\"x\")) == \"RESULT\"",
 		"let f = fn() { err(\"x\") }; let g = fn() { f() }; g() == err(\"x\")",
 		"let a = [err(1), ok(2)]; a[0] == err(1) && a[1] == ok(2)",
-		"let n = 0; unwrap_or(ok(1), n += 1); n == 1",
+		"let mut n = 0; unwrap_or(ok(1), n += 1); n == 1",
 		"let x = err(1); x; true",
 		"read_file(\"a\") == err(\"permission_denied\")",
 		"write_file(\"a\", \"b\") == err(\"permission_denied\")",

@@ -7,7 +7,7 @@ import (
 )
 
 func TestMultilineArrayForInREPL(t *testing.T) {
-	input := "let total = 0;\nfor i in [1, 2, 3] {\n  total = total + i;\n}\ntotal;\nexit\n"
+	input := "let mut total = 0;\nfor i in [1, 2, 3] {\n  total = total + i;\n}\ntotal;\nexit\n"
 	var out bytes.Buffer
 	Start(strings.NewReader(input), &out)
 	if got := out.String(); !strings.Contains(got, "6\n") {
@@ -19,7 +19,7 @@ func TestMultilineArrayForInREPL(t *testing.T) {
 }
 
 func TestMultilineForInREPL(t *testing.T) {
-	input := "let total = 0;\nfor i in range(2, 5) {\n  total = total + i;\n} // result: 9\ntotal;\nexit\n"
+	input := "let mut total = 0;\nfor i in range(2, 5) {\n  total = total + i;\n} // result: 9\ntotal;\nexit\n"
 	var out bytes.Buffer
 	Start(strings.NewReader(input), &out)
 	if got := out.String(); !strings.Contains(got, "9\n") {

@@ -50,11 +50,11 @@ func TestCollectionsPreserveValuesAndCallbackOrder(t *testing.T) {
 		"let a = []; map(a, fn(x) { x }) != a && sort(a) != a && reverse(a) != a && filter(a, fn(x) { true }) != a",
 		"let row = [1]; map([row], fn(x) { x })[0] == row",
 		"let row = [1]; filter([row], fn(x) { true })[0] == row",
-		"let n = 0; map([1, 2, 3], fn(x) { n = n * 10 + x; x }); n == 123",
-		"let n = 0; filter([3, 2, 1], fn(x) { n = n * 10 + x; x > 1 }); n == 321",
+		"let mut n = 0; map([1, 2, 3], fn(x) { n = n * 10 + x; x }); n == 123",
+		"let mut n = 0; filter([3, 2, 1], fn(x) { n = n * 10 + x; x > 1 }); n == 321",
 		"let a = sort([9007199254740993, 9007199254740992.0]); type(a[0]) == \"FLOAT\" && type(a[1]) == \"INTEGER\"",
 		"let a = sort([1.0, 1]); type(a[0]) == \"FLOAT\" && type(a[1]) == \"INTEGER\"",
-		"let h = {\"z\": 42, \"a\": 1, -1: 7, true: 8}; let k = keys(h); let v = values(h); let ok = true; for i in range(len(k)) { ok = ok && h[k[i]] == v[i]; } ok",
+		"let h = {\"z\": 42, \"a\": 1, -1: 7, true: 8}; let k = keys(h); let v = values(h); let mut ok = true; for i in range(len(k)) { ok = ok && h[k[i]] == v[i]; } ok",
 	} {
 		t.Run(source, func(t *testing.T) {
 			testBooleanObject(t, evalOperatorInput(t, source), true)
@@ -81,7 +81,7 @@ func TestCollectionCallbackErrors(t *testing.T) {
 
 func TestCallbackFailureKeepsSourceAndStops(t *testing.T) {
 	env := object.NewEnvironment()
-	evalNamed(t, "definition.mk", "let calls = 0; let fail = fn(x) { calls += 1; 1 / 0; };", env)
+	evalNamed(t, "definition.mk", "let mut calls = 0; let fail = fn(x) { calls += 1; 1 / 0; };", env)
 	err := runtimeError(t, evalNamed(t, "call.mk", "map([1, 2, 3], fail)", env))
 	if err.Kind != diagnostic.Runtime {
 		t.Fatalf("unexpected diagnostic kind: %s", err.Kind)

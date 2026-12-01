@@ -7,7 +7,7 @@ import (
 )
 
 func TestREPLMultilineWhileWithBreakAndContinue(t *testing.T) {
-	input := "let n = 0;\nwhile n < 5 {\n  n = n + 1;\n  if (n == 2) { continue; }\n  if (n == 3) { break; }\n}\nn;\nexit\n"
+	input := "let mut n = 0;\nwhile n < 5 {\n  n = n + 1;\n  if (n == 2) { continue; }\n  if (n == 3) { break; }\n}\nn;\nexit\n"
 	var out, errOut bytes.Buffer
 	StartWithErrorWriter(strings.NewReader(input), &out, &errOut)
 	if errOut.Len() != 0 {

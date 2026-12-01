@@ -44,6 +44,7 @@ func substituteMacroBody(macro *object.Macro, arguments []ast.Expression, contex
 			// metadata, particularly lazy function parameters, from the template.
 			binding := cloneMacroSyntax(argument.expression).(*ast.Identifier)
 			binding.ByName = identifier.ByName
+			binding.Mutable = identifier.Mutable
 			binding.IdentifierParameter = identifier.IdentifierParameter
 			return binding
 		},

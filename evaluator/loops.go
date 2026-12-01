@@ -31,14 +31,14 @@ func evalForInStatement(stmt *ast.ForInStatement, outer *object.Environment) obj
 		return withErrorSpan(newError("object is not iterable: %s", value.Type()), stmt.Iterable.Span())
 	}
 
-	env := object.NewEnclosedEnvironment(outer)
 	iter := iterable.Iterator()
 	for {
 		element, more := iter.Next()
 		if !more {
 			return UNIT
 		}
-		env.SetSymbol(stmt.Variable.Symbol(), element)
+		env := object.NewEnclosedEnvironment(outer)
+		env.DeclareSymbol(stmt.Variable.Symbol(), element, stmt.Variable.Mutable)
 		result, exit := evalLoopBody(stmt.Body, env)
 		if exit {
 			return result
@@ -46,10 +46,9 @@ func evalForInStatement(stmt *ast.ForInStatement, outer *object.Environment) obj
 	}
 }
 
-// Each condition uses the outer scope. The body reuses a loop-local scope,
-// matching for-in, so body declarations cannot shadow names in the condition.
+// Each condition uses the outer scope. Each iteration has fresh local
+// bindings, matching for-in, so captured loop locals cannot change retroactively.
 func evalWhileStatement(stmt *ast.WhileStatement, outer *object.Environment) object.Object {
-	env := object.NewEnclosedEnvironment(outer)
 	for {
 		condition := eval(stmt.Condition, outer)
 		if isEvaluationExit(condition) {
@@ -58,6 +57,7 @@ func evalWhileStatement(stmt *ast.WhileStatement, outer *object.Environment) obj
 		if !isTruthy(condition) {
 			return UNIT
 		}
+		env := object.NewEnclosedEnvironment(outer)
 		if result, exit := evalLoopBody(stmt.Body, env); exit {
 			return result
 		}

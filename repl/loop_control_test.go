@@ -7,7 +7,7 @@ import (
 )
 
 func TestREPLMultilineBreakAndContinue(t *testing.T) {
-	input := "let sum = 0;\nfor i in range(1, 6) {\n  if (i == 2) { continue; }\n  if (i == 4) { break; }\n  sum = sum + i;\n}\nsum;\nexit\n"
+	input := "let mut sum = 0;\nfor i in range(1, 6) {\n  if (i == 2) { continue; }\n  if (i == 4) { break; }\n  sum = sum + i;\n}\nsum;\nexit\n"
 	var out, errOut bytes.Buffer
 	StartWithErrorWriter(strings.NewReader(input), &out, &errOut)
 	if errOut.Len() != 0 {
@@ -59,7 +59,7 @@ func TestREPLLoopControlPassesThroughPersistedMacro(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.keyword, func(t *testing.T) {
 			source := "let pass = macro(body) { body; };\n" +
-				"let sum = 0;\nfor i in range(5) {\n" +
+				"let mut sum = 0;\nfor i in range(5) {\n" +
 				"  pass(if (i == 2) { " + tt.keyword + "; });\n" +
 				"  sum = sum + i;\n}\nsum;\n"
 			checkTemplateREPL(t, source, tt.want)

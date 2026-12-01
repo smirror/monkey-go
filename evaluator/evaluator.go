@@ -80,7 +80,7 @@ func extendFunctionEnv(
 	env := object.NewEnclosedEnvironment(fn.Env)
 
 	for paramIdx, param := range fn.Parameters {
-		env.SetSymbol(param.Symbol(), args[paramIdx])
+		env.DeclareSymbol(param.Symbol(), args[paramIdx], param.Mutable)
 	}
 
 	return env
@@ -290,20 +290,15 @@ func evalBinaryOperands(node *ast.InfixExpression, env *object.Environment) obje
 }
 
 func evalAssignmentExpression(node *ast.InfixExpression, env *object.Environment) object.Object {
-	ident, ok := assignmentIdentifier(node.Left)
-	if !ok {
-		return newError("left side of assignment must be an identifier")
+	binding, failure := resolveAssignment(node.Left, env)
+	if failure != nil {
+		return failure
 	}
-
 	val := eval(node.Right, env)
 	if isEvaluationExit(val) {
 		return val
 	}
-
-	if _, ok := env.ReassignSymbol(ident.Symbol(), val); !ok {
-		return withErrorSpan(newError("identifier not found: %s", ident.Value), ident.Span())
-	}
-	return val
+	return binding.Set(val)
 }
 
 func assignmentIdentifier(expression ast.Expression) (*ast.Identifier, bool) {

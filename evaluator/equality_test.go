@@ -99,7 +99,7 @@ func TestEqualityEvaluatesOperandsOnceInOrder(t *testing.T) {
 	for _, operator := range []string{"==", "!="} {
 		t.Run(operator, func(t *testing.T) {
 			env := object.NewEnvironment()
-			input := `let order = 0;
+			input := `let mut order = 0;
 let left = fn() { order = order * 10 + 1; "a" + "b"; };
 let right = fn() { order = order * 10 + 2; "ab"; };
 left() ` + operator + ` right();`
@@ -114,7 +114,7 @@ func TestEqualityPreservesOperandErrors(t *testing.T) {
 	for _, operator := range []string{"==", "!="} {
 		t.Run(operator, func(t *testing.T) {
 			env := object.NewEnvironment()
-			definition := "let fail = fn() {\n    1 / 0\n};\nlet count = 0;\nlet next = fn() { count = count + 1; 1; };"
+			definition := "let fail = fn() {\n    1 / 0\n};\nlet mut count = 0;\nlet next = fn() { count = count + 1; 1; };"
 			evalNamed(t, "definition.mk", definition, env)
 			checkEqualityOperandError(t, env, "fail() "+operator+" next()", 0)
 			checkEqualityOperandError(t, env, "next() "+operator+" fail()", 1)
