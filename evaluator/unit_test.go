@@ -45,7 +45,7 @@ func TestUnitEqualityAndPresence(t *testing.T) {
 		"is_ok(ok(()))",
 		"error_value(err(())) == some(())",
 		"let a = [()]; a[0] == () && a[1] == none()",
-		"let n = 0; let value = if (true) { n += 1; 99 }; value == () && n == 1",
+		"let mut n = 0; let value = if (true) { n += 1; 99 }; value == () && n == 1",
 	} {
 		t.Run(source, func(t *testing.T) {
 			testBooleanObject(t, evalOperatorInput(t, source), true)
@@ -66,8 +66,8 @@ func TestUnitControlFlow(t *testing.T) {
 	for _, source := range []string{
 		"let f = fn() { if (true) { return 42; } 0 }; f()",
 		"let f = fn() { for x in [1] { if (true) { return 42; } } 0 }; f()",
-		"let n = 0; while true { n = 42; if (true) { break; } n = 0; } n",
-		"let n = 0; for x in [1, 2] { n += 21; if (true) { continue; } n = 0; } n",
+		"let mut n = 0; while true { n = 42; if (true) { break; } n = 0; } n",
+		"let mut n = 0; for x in [1, 2] { n += 21; if (true) { continue; } n = 0; } n",
 		"fn(lazy x) { x }(if (true) { return 42; })",
 	} {
 		t.Run(source, func(t *testing.T) {

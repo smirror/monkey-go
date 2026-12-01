@@ -16,9 +16,9 @@ func TestResultChains(t *testing.T) {
 		"and_then(ok(ok(1)), fn(x) { x }) == ok(1)",
 		"and_then(ok(1), fn(x) { ok(ok(x)) }) == ok(ok(1))",
 		"let f = fn(x) { and_then(x, fn(y) { ok(y + 1) }) }; f(err(0)) == err(0)",
-		"let n = 0; and_then(err(0), fn(x) { n += 1; ok(x) }); n == 0",
-		"let n = 0; or_else(err(0), fn(x) { n += 1; ok(n) }) == ok(1) && n == 1",
-		"let n = 0; let f = fn() { n += 1; fn(x) { ok(x) } }; and_then(err(0), f()); n == 1",
+		"let mut n = 0; and_then(err(0), fn(x) { n += 1; ok(x) }); n == 0",
+		"let mut n = 0; or_else(err(0), fn(x) { n += 1; ok(n) }) == ok(1) && n == 1",
+		"let mut n = 0; let f = fn() { n += 1; fn(x) { ok(x) } }; and_then(err(0), f()); n == 1",
 		"and_then(ok(42), ok) == ok(42)",
 		"or_else(read_file(\"missing\"), fn(e) { ok(e) }) == ok(\"permission_denied\")",
 		"and_then(ok(3), fn(lazy x) { ok(x + x) }) == ok(6)",
@@ -57,6 +57,6 @@ func TestResultChainPreservesDiagnosticOrigin(t *testing.T) {
 }
 
 func TestResultChainInLoop(t *testing.T) {
-	source := "let r = ok(0); for x in [1, 2, 3] { r = and_then(r, fn(n) { if (x == 2) { err(x) } else { ok(n + x) } }); } r == err(2)"
+	source := "let mut r = ok(0); for x in [1, 2, 3] { r = and_then(r, fn(n) { if (x == 2) { err(x) } else { ok(n + x) } }); } r == err(2)"
 	testBooleanObject(t, evalOperatorInput(t, source), true)
 }
