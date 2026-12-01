@@ -66,11 +66,11 @@ func assertReference(t *testing.T, result *semantic.Analysis, node *ast.Identifi
 	}
 }
 
-func assertCapture(t *testing.T, result *semantic.Analysis, frame semantic.FrameID, binding semantic.BindingID, byCell bool) {
+func assertCapture(t *testing.T, frame *semantic.Frame, want semantic.Capture) {
 	t.Helper()
-	got, ok := result.Frames[frame].Captures[binding]
-	if !ok || got.ByCell != byCell {
-		t.Fatalf("capture %d: %+v", binding, got)
+	got, ok := frame.Captures[want.Binding]
+	if !ok || got != want {
+		t.Fatalf("capture %+v, want %+v", got, want)
 	}
 }
 
@@ -84,7 +84,7 @@ func TestShadowingAndStableCapture(t *testing.T) {
 	read := fn.Body.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.Identifier)
 	assertReference(t, result, read, semantic.Reference{Binding: old.ID, Access: semantic.CaptureAccess})
 	assertReference(t, result, expressionAt(result, 3).(*ast.Identifier), semantic.Reference{Binding: fresh.ID, Access: semantic.GlobalAccess})
-	assertCapture(t, result, result.Functions[fn], old.ID, false)
+	assertCapture(t, result.Frames[result.Functions[fn]], semantic.Capture{Binding: old.ID, ByCell: false})
 }
 
 func TestTransitiveMutableCapture(t *testing.T) {
@@ -92,8 +92,8 @@ func TestTransitiveMutableCapture(t *testing.T) {
 	n := declarationAt(t, result, 0)
 	outer := functionAt(result, 1)
 	inner := outer.Body.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.FunctionLiteral)
-	assertCapture(t, result, result.Functions[outer], n.ID, true)
-	assertCapture(t, result, result.Functions[inner], n.ID, true)
+	assertCapture(t, result.Frames[result.Functions[outer]], semantic.Capture{Binding: n.ID, ByCell: true})
+	assertCapture(t, result.Frames[result.Functions[inner]], semantic.Capture{Binding: n.ID, ByCell: true})
 	update := inner.Body.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.InfixExpression)
 	name := update.Left.(*ast.Identifier)
 	if result.References[name].Use != semantic.ReadWrite {
@@ -108,7 +108,7 @@ func TestRecursiveFunctionBinding(t *testing.T) {
 	if !f.Recursive {
 		t.Fatal("named function needs a recursive cell")
 	}
-	assertCapture(t, result, result.Functions[fn], f.ID, true)
+	assertCapture(t, result.Frames[result.Functions[fn]], semantic.Capture{Binding: f.ID, ByCell: true})
 	param := result.Bindings[result.Declarations[fn.Parameters[0]]]
 	if param.Kind != semantic.ParameterBinding || param.Frame != result.Functions[fn] {
 		t.Fatal("incorrect parameter slot")
@@ -145,7 +145,7 @@ func TestBuiltinsAndModuleClassification(t *testing.T) {
 	external, _ := state.Lookup("external")
 	assertReference(t, result, expressionAt(result, 1).(*ast.Identifier), semantic.Reference{Binding: external.ID, Access: semantic.ModuleAccess})
 	assertReference(t, result, expressionAt(result, 2).(*ast.Identifier), semantic.Reference{Binding: math.ID, Access: semantic.ModuleAccess})
-	assertReference(t, result, expressionAt(result, 4).(*ast.Identifier), declarationAt(t, result, semantic.Reference{Binding: 3).ID, Access: semantic.GlobalAccess})
+	assertReference(t, result, expressionAt(result, 4).(*ast.Identifier), semantic.Reference{Binding: declarationAt(t, result, 3).ID, Access: semantic.GlobalAccess})
 	builtin, ok := state.Lookup("map")
 	if !ok || builtin.Kind != semantic.BuiltinBinding {
 		t.Fatal("registered higher-order builtin missing")

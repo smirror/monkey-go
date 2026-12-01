@@ -91,7 +91,7 @@ func TestLazyParameterCapturedByNestedFunction(t *testing.T) {
 	outer := functionAt(result, 0)
 	inner := outer.Body.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.FunctionLiteral)
 	param := result.Declarations[outer.Parameters[0]]
-	assertCapture(t, result, result.Functions[inner], param, true)
+	assertCapture(t, result.Frames[result.Functions[inner]], semantic.Capture{Binding: param, ByCell: true})
 }
 
 func TestHandBuiltUnexpandedMacroIsDiagnosed(t *testing.T) {

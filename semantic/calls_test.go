@@ -14,7 +14,7 @@ func TestDeferredFrameCapturesCallerBinding(t *testing.T) {
 	if arg.Mode != semantic.ByName || result.Frames[arg.Frame].Kind != semantic.DeferredFrame {
 		t.Fatal("lazy argument missing thunk frame")
 	}
-	assertCapture(t, result, arg.Frame, n.ID, true)
+	assertCapture(t, result.Frames[arg.Frame], semantic.Capture{Binding: n.ID, ByCell: true})
 	update := call.Arguments[0].(*ast.InfixExpression)
 	assertReference(t, result, update.Left.(*ast.Identifier), semantic.Reference{Binding: n.ID, Access: semantic.CaptureAccess, Use: semantic.ReadWrite})
 }
@@ -40,7 +40,7 @@ func TestUnresolvedCallableModeIsExplicit(t *testing.T) {
 	if arg.Mode != semantic.UnresolvedMode || result.Frames[arg.Frame].Kind != semantic.CandidateFrame {
 		t.Fatal("unknown callable silently assumed eager")
 	}
-	assertCapture(t, result, arg.Frame, declarationAt(t, result, 0).ID, false)
+	assertCapture(t, result.Frames[arg.Frame], semantic.Capture{Binding: declarationAt(t, result, 0).ID, ByCell: false})
 }
 
 func TestCandidateDeclarationAndReturnRequireMode(t *testing.T) {
