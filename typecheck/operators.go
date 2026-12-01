@@ -10,6 +10,8 @@ func (c *checker) infix(node *ast.InfixExpression, ret *returns) *types.Type {
 	switch node.Operator {
 	case token.ASSIGN, token.PLUS_ASSIGN, token.MINUS_ASSIGN, token.ASTERISK_ASSIGN, token.SLASH_ASSIGN:
 		return c.assignment(node, ret)
+	case token.AND, token.OR:
+		return c.logical(node, ret)
 	default:
 		left := c.expression(node.Left, nil, ret)
 		right := c.expression(node.Right, nil, ret)
@@ -94,3 +96,26 @@ func (c *checker) assignment(node *ast.InfixExpression, ret *returns) *types.Typ
 	return target
 }
 
+
+func (c *checker) logical(node *ast.InfixExpression, ret *returns) *types.Type {
+	left := c.expression(node.Left, nil, ret)
+	take := node.Operator == token.AND
+	evaluate := c.refineCondition(node.Left, take, c.flow)
+	skip := c.refineCondition(node.Left, !take, c.flow)
+	right, after := c.inFlow(evaluate, func() *types.Type {
+		return c.expression(node.Right, nil, ret)
+	})
+	if literal, ok := node.Left.(*ast.Boolean); ok {
+		if literal.Value == take {
+			c.flow = after
+			if right.Kind() == types.Never {
+				return right
+			}
+		} else {
+			c.flow = skip
+		}
+	} else {
+		c.flow = mergeNormalFlow(right, after, types.Bool, skip)
+	}
+	return c.binary(node, node.Operator, left, right)
+}
