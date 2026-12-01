@@ -1,6 +1,8 @@
 package typecheck
 
 import (
+	"fmt"
+	"maps"
 	"monkey-go/ast"
 	"monkey-go/types"
 	"strings"
@@ -8,29 +10,38 @@ import (
 
 // Display uses source notation rather than internal structural ID encoding.
 func Display(t *types.Type) string {
+	return displayType(t, nil)
+}
+
+func displayType(t *types.Type, names map[types.ID]string) string {
 	switch t.Kind() {
 	case types.Invalid:
 		return "[invalid]"
 	case types.Variable:
+		if name := names[t.ID()]; name != "" {
+			return name
+		}
 		if name := t.VariableName(); name != "" {
 			return name
 		}
+	case types.Quantified:
+		return displayQuantified(t, names)
 	case types.Function:
 		params := t.Parameters()
 		rendered := make([]string, len(params))
 		for i, param := range params {
-			rendered[i] = Display(param.Type)
+			rendered[i] = displayType(param.Type, names)
 			if param.ByName {
 				rendered[i] = "lazy " + rendered[i]
 			}
 		}
-		return "fn(" + strings.Join(rendered, ",") + ")->" + Display(t.Arguments()[0])
+		return "fn(" + strings.Join(rendered, ",") + ")->" + displayType(t.Arguments()[0], names)
 	default:
 		if args := t.Arguments(); len(args) != 0 {
 			name, _, _ := strings.Cut(t.String(), "<")
 			rendered := make([]string, len(args))
 			for i, arg := range args {
-				rendered[i] = Display(arg)
+				rendered[i] = displayType(arg, names)
 			}
 			return name + "[" + strings.Join(rendered, ",") + "]"
 		}
@@ -119,9 +130,51 @@ func (c *checker) constructorAnnotation(node *ast.TypeExpression, kind types.Kin
 }
 
 func (c *checker) functionAnnotation(node *ast.TypeExpression) *types.Type {
+	if len(node.TypeParameters) == 0 {
+		return c.monomorphicAnnotation(node)
+	}
+	restore := c.enterTypeParameterScope()
+	defer restore()
+	vars := c.declareTypeParameters(node.TypeParameters)
+	if len(vars) != len(node.TypeParameters) {
+		return nil
+	}
+	body := c.monomorphicAnnotation(node)
+	return c.quantify(node.TypeParameters, vars, body)
+}
+
+func (c *checker) monomorphicAnnotation(node *ast.TypeExpression) *types.Type {
 	params := make([]types.Parameter, len(node.Parameters))
 	for i, param := range node.Parameters {
 		params[i] = types.Parameter{Type: c.annotation(param.Type), ByName: param.ByName}
 	}
 	return functionType(params, c.annotation(node.Result))
+}
+
+
+func displayQuantified(typ *types.Type, outer map[types.ID]string) string {
+	names := maps.Clone(outer)
+	if names == nil {
+		names = make(map[types.ID]string)
+	}
+	used := make(map[string]bool)
+	for _, name := range names {
+		used[name] = true
+	}
+	bound := typ.BoundVariables()
+	rendered := make([]string, len(bound))
+	for i, variable := range bound {
+		name := variable.VariableName()
+		if name == "" {
+			name = fmt.Sprintf("T%d", i+1)
+		}
+		for used[name] {
+			name += "_"
+		}
+		used[name] = true
+		names[variable.ID()] = name
+		rendered[i] = name
+	}
+	return "fn[" + strings.Join(rendered, ",") + "]" +
+		strings.TrimPrefix(displayType(typ.Arguments()[0], names), "fn")
 }

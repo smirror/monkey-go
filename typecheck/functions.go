@@ -62,7 +62,7 @@ func (c *checker) parameterType(param *ast.Identifier, expected *types.Type) *ty
 
 func (c *checker) namedFunction(node *ast.LetStatement, fn *ast.FunctionLiteral, expected *types.Type) *types.Type {
 	if len(fn.TypeParameters) != 0 {
-		return c.namedGenericFunction(node, fn)
+		return c.namedGenericFunction(node, fn, expected)
 	}
 	shape := c.shape(fn, expected)
 	provisional := functionType(shape.params, shape.result)
@@ -72,17 +72,16 @@ func (c *checker) namedFunction(node *ast.LetStatement, fn *ast.FunctionLiteral,
 		c.require(typ, expected, node.Name.Span())
 		typ = expected
 	}
-	c.bind(node.Name, typ)
 	if !node.Mutable && typ != nil {
-		c.generalize(fn, c.binding(node.Name), typ)
+		typ = c.generalize(fn, c.binding(node.Name), typ)
 	}
-	return typ
+	c.bind(node.Name, typ)
+	return c.note(fn, typ)
 }
 
 func (c *checker) function(node *ast.FunctionLiteral, expected *types.Type) *types.Type {
 	if len(node.TypeParameters) != 0 {
-		c.errorAt(node.Span(), "explicit generic functions require a direct immutable let declaration")
-		return nil
+		return c.checkExplicitGeneric(node, nil, false)
 	}
 	return c.functionBody(node, c.shape(node, expected))
 }

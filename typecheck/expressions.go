@@ -10,14 +10,18 @@ func (c *checker) expression(node ast.Expression, expected *types.Type, ret *ret
 	if node == nil {
 		return types.UnitType
 	}
-	typ := c.infer(node, c.solver.Resolve(expected), ret)
+	wanted := c.solver.Resolve(expected)
+	typ := c.infer(node, wanted, ret)
+	// Specialize a proven polymorphic value in a monomorphic callable or
+	// inference-variable context; explicit quantified contexts keep it whole.
+	if typ.Kind() == types.Quantified && (wanted.Kind() == types.Function || wanted.Kind() == types.Variable) {
+		typ = types.Instantiate(typ)
+	}
 	if expected != nil {
 		c.require(typ, expected, node.Span())
 	}
 	typ = c.solver.Resolve(typ)
-	if !c.macroGenericDeclaration(node, typ) {
-		c.checkRigidScope(typ, node.Span())
-	}
+	c.checkRigidScope(typ, node.Span())
 	return c.note(node, typ)
 }
 

@@ -96,7 +96,10 @@ func (r *resolver) function(node *ast.FunctionLiteral, ctx context) {
 	local := r.enterFrame(ctx, FunctionFrame, FunctionScope)
 	r.result.Functions[node] = local.scope.info.Frame
 	for _, param := range node.Parameters {
-		r.declare(declaration{name: param, kind: ParameterBinding, mutable: param.Mutable}, local)
+		id := r.declare(declaration{name: param, kind: ParameterBinding, mutable: param.Mutable}, local)
+		if sig := annotationSignature(param.Annotation); sig.known {
+			r.state.signatures[id] = sig
+		}
 	}
 	r.block(node.Body, local)
 }
@@ -121,4 +124,24 @@ func (r *resolver) callableSignature(expr ast.Expression) signature {
 	default:
 		return signature{}
 	}
+}
+
+
+func annotationSignature(node *ast.TypeExpression) signature {
+	if node == nil {
+		return signature{}
+	}
+	if node.Form == ast.GroupedType && len(node.Arguments) == 1 {
+		return annotationSignature(node.Arguments[0])
+	}
+	if node.Form != ast.FunctionType {
+		return signature{}
+	}
+	modes := make([]ArgumentMode, len(node.Parameters))
+	for i, param := range node.Parameters {
+		if param.ByName {
+			modes[i] = ByName
+		}
+	}
+	return signature{known: true, modes: modes}
 }

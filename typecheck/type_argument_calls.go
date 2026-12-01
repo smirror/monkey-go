@@ -16,6 +16,9 @@ func (c *checker) explicitCall(node *ast.CallExpression, index *ast.IndexExpress
 	if !found {
 		s, found = c.activeGenericCalls[id]
 	}
+	if !found {
+		s, found = schemeFromQuantified(c.solver.Resolve(c.bindings[id]))
+	}
 	if !found || !s.explicit {
 		c.errorAt(index.Span(), "explicit type arguments require declared generic parameters")
 		return nil

@@ -109,6 +109,11 @@ func (c *checker) contextualCallback(fn *ast.FunctionLiteral, input []*types.Typ
 }
 
 func (c *checker) checkCallback(call *builtinInvocation, fn *types.Type, input []*types.Type, wanted *types.Type) *types.Type {
+	if fn.Kind() == types.Quantified {
+		fn = types.Instantiate(fn)
+		call.args[1] = fn
+		c.note(call.node.Arguments[1], fn)
+	}
 	span := call.node.Arguments[1].Span()
 	if fn.Kind() != types.Function || len(fn.Parameters()) != len(input) {
 		c.errorAt(span, "callback must be a function of arity %d", len(input))

@@ -1,62 +1,58 @@
-# Explicit generic function declarations (#257)
+# Explicit generic and quantified callable types
 
-The front-end parses `fn[T, U](x: T, y: U) -> T { x }`. A type parameter
-list is nonempty, contains distinct identifier names, and has its own
-source-located AST. Macro expansion copies type names, not value substitutions.
-Constraint syntax remains on hold. Declared generic parameters can be
-supplied explicitly with square brackets at named call sites.
-
-## Checked declarations
-
-The first checked subset requires a direct immutable let with parameter and
-result annotations:
+The front-end accepts `fn[T, U](x: T, y: U) -> T { x }` and a quantified
+callable type `fn[T](T) -> T`. Type parameters belong to the lexical type
+namespace and are rigid while checking the definition. The parameters and
+result of explicit generic literals are still annotated: annotation omission
+and constraint inference are on hold for a grammar discussion.
 
 ```monkey
 let identity = fn[T](x: T) -> T { x };
 identity(42);
-identity("text");
+identity[String]("text");
 
 let repeat = fn[T](x: T, n: i64) -> T {
-    if (n == 0) { x } else { repeat(x, n - 1) }
+    if (n == 0) { x } else { repeat[T](x, n - 1) }
 };
-repeat("text", 3);
-
-let empty = fn[T]() -> Array[T] { [] };
-let values: Array[i64] = empty();
+repeat[String]("text", 3);
 ```
 
-Type names are lexically scoped, distinct from value names, and may be
-shadowed by a nested explicit declaration with a fresh identity. Builtin
-type names cannot be declared as type parameters. Every parameter must
-occur in the function signature; a result-only parameter can be inferred
-from an expected result type. Macro expansion preserves the declared names
-and source spans without substituting value arguments into type syntax.
+Explicit calls use the declared parameter order. Nested and union arguments
+are accepted. The parser retains the value-index alternative when possible.
+A known callable binding selects type arguments during name resolution;
+ordinary value indexing is unchanged. Inferred-only schemes do not have a
+source-declared type argument order. Polymorphic recursion is not introduced.
 
-Explicit type parameters are rigid while checking the definition: a
-generic function must be valid for every instantiation, not just the first
-call. An inner ordinary function cannot generalize an enclosing explicit
-type parameter. Constraints may not specialize an enclosing inferred
-binding to an inner rigid parameter (skolem escape). Raw declaration
-types are not first-class polymorphic values outside their declaration
-scope; reads instantiate the binding normally. A named recursive call uses the same provisional signature
-and type parameters (monomorphic recursion). After checking, the declared
-variables are recorded as the binding's scheme; each use instantiates them
-fresh. Type variables are displayed by source name inside the definition,
-but their internal IDs remain distinct.
+## Higher-rank values
 
-Explicit calls such as identity[i64](42), repeat[String]("text", 3) and
-empty[i64]() use the declared parameter order. Both nested and union
-type arguments are accepted. The parser retains the value-index alternative
-when possible. A known immutable function binding selects type arguments
-during name resolution; otherwise a valid value index keeps its meaning.
-Type-only syntax with no value alternative requires a generic function.
-Recursive calls may explicitly pass their current rigid parameters but
-cannot change the instantiation. Inferred-only schemes do not yet have a
-source-declared type parameter order.
+```monkey
+let use = fn(f: fn[T](T) -> T) -> Array[i64 | String] {
+    [f(1), f("text")]
+};
+use(identity);
 
-Unconstrained arithmetic on a type parameter is rejected. Operator
-constraints and partially annotated explicit declarations are on hold.
-Polymorphic recursion, higher-rank generic values and mutable generic
-bindings require additional type-system work. Existing implicit inference is unchanged. The unchecked
-interpreter rejects explicit generic declarations; typed execution remains
-#259.
+let make = fn() -> fn[T](T) -> T {
+    fn[U](x: U) -> U { x }
+};
+let f = make();
+f(1);
+f("text");
+```
+
+Quantified callable types may occur inside parameter and result types and
+collection descriptors. Type identity is alpha-equivalent; lazy argument
+modes are part of identity. At each call, only the outer quantifier is
+instantiated, with fresh variables. Substitution is capture avoiding.
+A monomorphic callable cannot satisfy a universally quantified parameter.
+Explicit generic literals are first-class values, and safe immutable
+function aliases retain proven polymorphism. Mutable function declarations
+are not automatically generalized; an explicit quantified annotation can
+represent a mutable cell holding a universally typed callable.
+
+This is an annotation-directed higher-rank implementation, not automatic
+higher-rank/impredicative inference. Where the context demands a monomorphic
+callable, a proven quantified value can be instantiated. General subsumption
+between different quantified signatures, arbitrary higher-order inference,
+operator constraints and annotation omission remain separate work.
+Typed execution erases checked annotations and uses the existing closure
+representation. The unchecked interpreter rejects generic declarations.

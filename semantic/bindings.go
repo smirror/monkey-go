@@ -39,6 +39,9 @@ func (r *resolver) let(node *ast.LetStatement, ctx context) {
 		d.recursive = true
 		id := r.declare(d, ctx)
 		r.recordSignature(id, functionSignature(fn))
+		if sig := annotationSignature(node.Name.Annotation); sig.known {
+			r.state.signatures[id] = sig
+		}
 		r.function(fn, ctx)
 		return
 	}
@@ -48,6 +51,9 @@ func (r *resolver) let(node *ast.LetStatement, ctx context) {
 	}
 	id := r.declare(d, ctx)
 	r.recordSignature(id, r.callableSignature(node.Value))
+	if sig := annotationSignature(node.Name.Annotation); sig.known {
+		r.state.signatures[id] = sig
+	}
 }
 
 func (r *resolver) recordSignature(id BindingID, sig signature) {

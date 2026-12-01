@@ -15,7 +15,7 @@ type scheme struct {
 
 // Only direct immutable function values are generalized. Captured variables
 // stay monomorphic; mutable bindings and arbitrary call results are excluded.
-func (c *checker) generalize(node *ast.FunctionLiteral, id semantic.BindingID, typ *types.Type) {
+func (c *checker) generalize(node *ast.FunctionLiteral, id semantic.BindingID, typ *types.Type) *types.Type {
 	free := freeVariables(c.solver.Resolve(typ))
 	// An inner inferred function may mention an outer explicit parameter;
 	// that universally quantified identity belongs to the enclosing scheme.
@@ -29,15 +29,14 @@ func (c *checker) generalize(node *ast.FunctionLiteral, id semantic.BindingID, t
 		if captured == id {
 			continue
 		}
-		if _, polymorphic := c.schemes[captured]; polymorphic {
-			continue
-		}
+		// A captured quantified value may still have free outer variables.
+		// Its bound variables are excluded, but its free ones are not.
 		for v := range freeVariables(c.solver.Resolve(c.bindings[captured])) {
 			delete(free, v)
 		}
 	}
 	if len(free) == 0 {
-		return
+		return c.solver.Resolve(typ)
 	}
 	vars := make([]types.ID, 0, len(free))
 	for id := range free {
@@ -45,8 +44,14 @@ func (c *checker) generalize(node *ast.FunctionLiteral, id semantic.BindingID, t
 	}
 	slices.Sort(vars)
 	s := scheme{typ: c.solver.Resolve(typ), vars: vars}
+	poly := s.quantified()
+	if poly == nil {
+		c.errorAt(node.Span(), "cannot generalize function type")
+		return nil
+	}
 	c.schemes[id] = s
 	c.rememberScheme(id, s)
+	return poly
 }
 
 func (c *checker) rememberScheme(id semantic.BindingID, s scheme) {
@@ -58,24 +63,10 @@ func (c *checker) rememberScheme(id semantic.BindingID, s scheme) {
 
 func freeVariables(typ *types.Type) map[types.ID]bool {
 	result := make(map[types.ID]bool)
-	collectVariables(typ, result)
+	for id := range types.FreeVariables(typ) {
+		result[id] = true
+	}
 	return result
-}
-
-func collectVariables(typ *types.Type, result map[types.ID]bool) {
-	if typ == nil {
-		return
-	}
-	if typ.Kind() == types.Variable {
-		result[typ.ID()] = true
-		return
-	}
-	for _, arg := range typ.Arguments() {
-		collectVariables(arg, result)
-	}
-	for _, param := range typ.Parameters() {
-		collectVariables(param.Type, result)
-	}
 }
 
 func (c *checker) hasUnbound(typ *types.Type) bool {
@@ -90,36 +81,28 @@ func (c *checker) hasUnbound(typ *types.Type) bool {
 	return false
 }
 
-func (s scheme) instantiate() *types.Type {
-	replacements := make(map[types.ID]*types.Type, len(s.vars))
-	for _, id := range s.vars {
-		replacements[id] = types.FreshVariable()
+func (s scheme) quantified() *types.Type {
+	free := types.FreeVariables(s.typ)
+	vars := make([]*types.Type, len(s.vars))
+	for i, id := range s.vars {
+		vars[i] = free[id]
 	}
-	return substitute(s.typ, replacements)
+	poly, _ := types.Quantify(vars, s.typ)
+	return poly
+}
+
+func schemeFromQuantified(typ *types.Type) (scheme, bool) {
+	if typ.Kind() != types.Quantified {
+		return scheme{}, false
+	}
+	vars := typ.BoundVariables()
+	explicit := true
+	for _, v := range vars {
+		explicit = explicit && v.VariableName() != ""
+	}
+	return scheme{typ: typ.Arguments()[0], vars: variableIDs(vars), explicit: explicit}, true
 }
 
 func substitute(typ *types.Type, replacements map[types.ID]*types.Type) *types.Type {
-	if replacement := replacements[typ.ID()]; replacement != nil {
-		return replacement
-	}
-	args := typ.Arguments()
-	if len(args) == 0 {
-		return typ
-	}
-	for i, arg := range args {
-		args[i] = substitute(arg, replacements)
-	}
-	switch typ.Kind() {
-	case types.Union:
-		joined, _ := types.Join(args...)
-		return joined
-	case types.Function:
-		params := typ.Parameters()
-		for i, param := range params {
-			params[i].Type = substitute(param.Type, replacements)
-		}
-		return functionType(params, args[0])
-	default:
-		return construct(typ.Kind(), args...)
-	}
+	return types.Substitute(typ, replacements)
 }

@@ -131,9 +131,6 @@ func (c *checker) read(name *ast.Identifier) *types.Type {
 	if narrowed := c.flow[id]; narrowed != nil {
 		return narrowed
 	}
-	if scheme, ok := c.schemes[id]; ok {
-		return scheme.instantiate()
-	}
 	typ := c.bindings[id]
 	if typ == nil {
 		c.errorAt(name.Span(), "no static type for %s", name.Value)
