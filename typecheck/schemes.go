@@ -16,6 +16,13 @@ type scheme struct {
 // stay monomorphic; mutable bindings and arbitrary call results are excluded.
 func (c *checker) generalize(node *ast.FunctionLiteral, id semantic.BindingID, typ *types.Type) {
 	free := freeVariables(c.solver.Resolve(typ))
+	// An inner inferred function may mention an outer explicit parameter;
+	// that universally quantified identity belongs to the enclosing scheme.
+	for v := range free {
+		if c.solver.IsRigid(v) {
+			delete(free, v)
+		}
+	}
 	frame := c.result.Analysis.Frames[c.result.Analysis.Functions[node]]
 	for captured := range frame.Captures {
 		if captured == id {

@@ -57,6 +57,7 @@ type checker struct {
 	order []ast.Node
 	solver types.Solver
 	generalized map[types.ID]bool
+	typeNames map[string]*types.Type // lexical explicit type parameters
 }
 
 type returns struct {

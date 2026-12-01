@@ -10,13 +10,14 @@ import (
 // checker, not to unification. A failed Unify is transactional.
 type Solver struct {
 	bindings map[ID]*Type
+	rigid map[ID]bool
 }
 
 func (s *Solver) Unify(left, right *Type) error {
 	if left.Kind() == Invalid || right.Kind() == Invalid {
 		return fmt.Errorf("cannot unify invalid types")
 	}
-	trial := Solver{bindings: maps.Clone(s.bindings)}
+	trial := Solver{bindings: maps.Clone(s.bindings), rigid: s.rigid}
 	if trial.bindings == nil {
 		trial.bindings = make(map[ID]*Type)
 	}
@@ -32,10 +33,10 @@ func (s *Solver) unify(left, right *Type) error {
 	if Equal(left, right) {
 		return nil
 	}
-	if left.Kind() == Variable {
+	if left.Kind() == Variable && !s.IsRigid(left.ID()) {
 		return s.bind(left, right)
 	}
-	if right.Kind() == Variable {
+	if right.Kind() == Variable && !s.IsRigid(right.ID()) {
 		return s.bind(right, left)
 	}
 	if !sameShape(left, right) {
@@ -143,4 +144,21 @@ func (s *Solver) resolveParameters(params []Parameter) []Parameter {
 		resolved[i] = Parameter{Type: s.Resolve(param.Type), ByName: param.ByName}
 	}
 	return resolved
+}
+
+
+// NewRigidVariable declares a universally quantified type in a generic
+// body. Inference may bind a fresh variable to it, but cannot specialize it.
+func (s *Solver) NewRigidVariable(name string) *Type {
+	v := FreshVariable()
+	v.variableName = name
+	if s.rigid == nil {
+		s.rigid = make(map[ID]bool)
+	}
+	s.rigid[v.ID()] = true
+	return v
+}
+
+func (s *Solver) IsRigid(id ID) bool {
+	return s.rigid[id]
 }

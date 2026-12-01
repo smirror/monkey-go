@@ -20,7 +20,7 @@ func (c *checker) shape(node *ast.FunctionLiteral, expected *types.Type) functio
 	if result == nil {
 		result = types.FreshVariable()
 	}
-	return functionShape{params: params, result: result, explicitResult: result.Kind() != types.Variable}
+	return functionShape{params: params, result: result, explicitResult: node.ReturnType != nil || result.Kind() != types.Variable}
 }
 
 func (c *checker) contextualSignature(node *ast.FunctionLiteral, expected *types.Type) ([]types.Parameter, *types.Type) {
@@ -61,6 +61,9 @@ func (c *checker) parameterType(param *ast.Identifier, expected *types.Type) *ty
 }
 
 func (c *checker) namedFunction(node *ast.LetStatement, fn *ast.FunctionLiteral, expected *types.Type) *types.Type {
+	if len(fn.TypeParameters) != 0 {
+		return c.namedGenericFunction(node, fn)
+	}
 	shape := c.shape(fn, expected)
 	provisional := functionType(shape.params, shape.result)
 	c.bind(node.Name, provisional) // Recursive references see this provisional signature.
@@ -77,6 +80,10 @@ func (c *checker) namedFunction(node *ast.LetStatement, fn *ast.FunctionLiteral,
 }
 
 func (c *checker) function(node *ast.FunctionLiteral, expected *types.Type) *types.Type {
+	if len(node.TypeParameters) != 0 {
+		c.errorAt(node.Span(), "explicit generic functions require a direct immutable let declaration")
+		return nil
+	}
 	return c.functionBody(node, c.shape(node, expected))
 }
 

@@ -54,6 +54,10 @@ func (c *checker) callFunction(node *ast.CallExpression, fn *types.Type, ret *re
 // A directly called literal may use the actual argument types as context.
 // Arguments still resolve their names in caller scope, as recorded by #254.
 func (c *checker) directCall(node *ast.CallExpression, fn *ast.FunctionLiteral, expected *types.Type, ret *returns) *types.Type {
+	if len(fn.TypeParameters) != 0 {
+		c.errorAt(fn.Span(), "explicit generic functions require a direct immutable let declaration")
+		return nil
+	}
 	if !c.arity(node, len(fn.Parameters), len(fn.Parameters)) {
 		return nil
 	}

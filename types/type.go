@@ -48,6 +48,7 @@ type Type struct {
 	signed bool
 	args   []*Type
 	params []Parameter
+	variableName string // source label for an explicitly declared type variable
 }
 
 func (t *Type) Kind() Kind {
@@ -69,6 +70,14 @@ func (t *Type) String() string {
 		return "<invalid>"
 	}
 	return string(t.id)
+}
+
+// VariableName is a display label only; structural identity remains ID.
+func (t *Type) VariableName() string {
+	if t.Kind() != Variable {
+		return ""
+	}
+	return t.variableName
 }
 
 func (t *Type) Arguments() []*Type { return slices.Clone(t.args) }
