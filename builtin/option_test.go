@@ -53,5 +53,5 @@ func TestOptionMisuse(t *testing.T) {
 	assertError(t, IsSome(), "wrong number of arguments to `is_some`. got=0, want=1")
 	assertError(t, IsSome(one), "argument to `is_some` must be OPTION, got INTEGER")
 	assertError(t, UnwrapOr(None()), "wrong number of arguments to `unwrap_or`. got=1, want=2")
-	assertError(t, UnwrapOr(one, one), "argument 1 to `unwrap_or` must be OPTION, got INTEGER")
+	assertError(t, UnwrapOr(one, one), "argument 1 to `unwrap_or` must be OPTION or RESULT, got INTEGER")
 }
