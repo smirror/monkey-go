@@ -6,7 +6,9 @@ remains unchanged until the checker and syntax are integrated (#253–#259).
 
 ## Model
 The independent `types` package represents immutable structural descriptors.
-Type IDs encode constructor structure and argument identity; equality is
+Type IDs encode constructor structure and argument identity. Internal IDs retain
+an angle-bracket encoding (for example Array<i64>); source annotations use
+square brackets (Array[i64]). The encoding is not source syntax. Equality is
 structural, not pointer identity or `object.Object.Type()`. Built-in integer
 and float types use Rust-style names; unannotated literals default to i64 and
 f64 unless contextual literal inference provides another supported width.
@@ -17,12 +19,12 @@ return; it is not Unit, None, or a runtime object. Invalid input and unresolved
 inference variables are not dynamic types. Runtime `type()` still reports
 the current uppercase object tag. No source syntax or tag is changed here.
 
-Array<T>, HashMap<K,V>, Option<T>, Result<T,E>, nonempty Tuple, Ref<T>,
+Array[T], HashMap[K,V], Option[T], Result[T,E], nonempty Tuple, Ref[T],
 function signatures (including by-name evaluation mode), and normalized
 unions are representable. These are planned static constructors, not new
 source-level features; nominal user declarations and recursive named types
-are subsequent work. None is the absent tag and may widen to Option<T>;
-direct indexing has the planned T | None contract; get has Option<T>.
+are subsequent work. None is the absent tag and may widen to Option[T];
+direct indexing has the planned T | None contract; get has Option[T].
 A present Some(None) or Some(Unit) is not absence. Function parameter
 mutability is local, not a signature component.
 
@@ -36,7 +38,7 @@ not silently default unresolved variables to Any. Normalized unions flatten,
 deduplicate, remove Never and sort structurally. Unordered union-variable
 matching is deferred; use explicit annotations or checker constraints where
 necessary. Assignability is separate: identical concrete types, Never as
-bottom, union membership/widening, and None to Option<T>. Containers and
+bottom, union membership/widening, and None to Option[T]. Containers and
 Ref are invariant initially. Numeric assignment does not perform implicit
 conversion; expected-type literal fitting is a later checker operation.
 Generalization and instantiation of user generics, value restrictions for

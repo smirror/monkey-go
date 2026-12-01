@@ -317,7 +317,7 @@ host-injected Null is outside the language guarantee and is falsey. Empty
 submission and internal nil remain distinct from Unit. Static type checking,
 exhaustiveness, generic type representations, automatic propagation syntax and
 migration of existing recoverable errors are future design work. Direct index success has a value-or-None contract,
-not a statically uniform Option[T> result.
+not a statically uniform Option[T] result.
 
 ## 7. Host capabilities and standard library
 

@@ -591,7 +591,7 @@ There is no implicit extraction or panicking unwrap operation.
 present nested Option. Legacy host Null/nil payloads are rejected. Both Some and None are truthy under the existing
 truthiness rules; test presence with `is_some`, not `if (option)`.
 Option values cannot be hash keys. `type` reports `OPTION`; static
-`Option[T>` checking and exhaustive pattern matching are not implemented.
+`Option[T]` checking and exhaustive pattern matching are not implemented.
 
 ### Result values
 
@@ -1081,7 +1081,7 @@ implicit unwrapping. Use `is_some(get(a, i))` for presence checks or
 `unwrap_or(get(a, i), fallback)` to supply a fallback.
 
 Direct subscripting has a value-or-None runtime contract, not a uniform
-`Option[T>` signature. Missing values do not stop evaluation by themselves,
+`Option[T]` signature. Missing values do not stop evaluation by themselves,
 but using None in an operation requiring another type is a type diagnostic.
 Static checking of this union-like result remains a future design task.
 
