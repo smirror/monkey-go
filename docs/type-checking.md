@@ -1,0 +1,64 @@
+# Static type checking (initial analysis, #255–#257)
+
+This opt-in analysis consumes the type syntax and shared semantic IR. It
+does not execute user code. The interpreter still rejects evaluated
+annotations until #259 integrates checked execution; the existing CLI
+`check` remains syntax/macro checking only. Go hosts can use
+`engine.AnalyzeTypes(filename, source)` for a single source unit.
+`typecheck.Check(expandedProgram, previousState)` also supports persistent
+lexical/type snapshots, committed only on success.
+
+## Core rules
+
+- Annotation syntax uses square brackets (Python style): `let xs: Array[i64] = []`,
+  `let m: HashMap[String, i64] = {}`, `fn(x: i64) -> i64 { x }`. Unannotated
+  literals infer i64, f64, Bool, String or Unit. Numeric assignment does not
+  implicitly convert i64 to f64; write a float literal or explicit conversion.
+  Other fixed widths and new runtime types are deferred.
+- Mutable bindings retain their declared/inferred type. Shadowing creates a
+  new binding ID. Existing truthiness and arithmetic promotion/comparison
+  behavior are preserved; the analysis does not execute conditions.
+- A branch with else joins normal result types; an if without else has Unit
+  on normal completion. Return and loop controls have Never as their local
+  result. Return types are joined with normal completion, conservatively
+  checking unreachable syntax too. The current name resolver's conservative
+  path-dependent binding rules remain in force.
+- Arrays infer a common element type or a union. HashMap keys/values are
+  inferred separately; keys must be hashable (i64, Bool, String and unions
+  of these). Empty collections need an expected type or subsequent type
+  constraints. Mutable collections are invariant. Non-destructive push may
+  return a widened array. No implicit conversion or deep copying is required.
+- Direct indexing returns T | None, even for literal indices; get returns
+  Option[T]. Some(None) is distinct from absence. No implicit unwrapping.
+  Immutable Option/Result payloads can widen; ok/err without context use
+  Never for the inactive tag's payload. unwrap_or joins fallback and payload.
+- Function parameters infer from an expected callable signature, direct
+  argument types, annotations or equality constraints. Unresolved arithmetic
+  overloads require annotation rather than guessing i64. Recursion uses a
+  provisional signature and may require explicit result/parameter types.
+  Direct immutable function literals may generalize unresolved signature
+  variables not captured from an outer environment. Uses instantiate fresh
+  variables; mutable bindings and general call results are monomorphic.
+  Higher-order callbacks use input types as contextual parameter types.
+  By-name arguments check their deferred result, including local returns.
+- Builtin signatures are checked without executing callbacks or I/O. Dynamic
+  imports, general overloaded builtin values/aliases, explicit user generic
+  declarations, broad overload solving, full definite-return analysis and
+  flow-sensitive narrowing are not implemented in this slice. Typed direct
+  callback literals and callable bindings are supported; builtin-as-value
+  signatures need further work.
+
+## Compiler interface and limits
+
+Analysis.Types and Analysis.BindingTypes hold resolved types tied to the
+expanded AST on success. The result also records generalized type variable
+identities, binary operation modes and resolved argument modes. Generalized
+functions still require instantiation/lowering. Semantic candidate frames
+for unknown callable modes need final lowering before bytecode compilation.
+The typed state does not commit interpreter side effects; #259 must reconcile
+runtime failures and macro persistence. This pass is not a runtime safety
+guarantee for unchecked execution. Type diagnostics are source-located.
+
+The internal type ID encoding remains separate from source syntax.
+`typecheck.Display` presents square-bracket descriptors for diagnostics
+(e.g. Array[i64], Union[None,i64]). Runtime type() still reports object tags.

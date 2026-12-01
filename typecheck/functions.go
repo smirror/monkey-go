@@ -17,7 +17,7 @@ func (c *checker) shape(node *ast.FunctionLiteral, expected *types.Type) functio
 	if expected.Kind() == types.Function {
 		contextual = expected.Parameters()
 		result = expected.Arguments()[0]
-		if len(contextual) != len(node.Parameters) {
+	if len(contextual) != len(node.Parameters) {
 			c.errorAt(node.Span(), "function parameter count does not match annotation")
 			contextual = nil
 		}

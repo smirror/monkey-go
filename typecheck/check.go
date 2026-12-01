@@ -142,10 +142,18 @@ func (c *checker) finish() {
 			c.errorAt(node.Span(), "cannot infer type; provide an annotation")
 			return
 		}
+		if !validHashKeys(resolved) {
+			c.errorAt(node.Span(), "HashMap key type must be hashable")
+			return
+		}
 		c.nodes[node] = resolved
 	}
 	for id, typ := range c.bindings {
 		c.bindings[id] = c.solver.Resolve(typ)
+	}
+	for id, scheme := range c.schemes {
+		scheme.typ = c.solver.Resolve(scheme.typ)
+		c.schemes[id] = scheme
 	}
 	c.result.Type = c.solver.Resolve(c.result.Type)
 }

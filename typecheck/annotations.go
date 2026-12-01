@@ -55,7 +55,10 @@ func (c *checker) annotationArguments(nodes []*ast.TypeExpression) []*types.Type
 
 func (c *checker) namedType(node *ast.TypeExpression) *types.Type {
 	name := node.Token.Literal
-	if primitive, ok := primitiveTypes[name]; ok && len(node.Arguments) == 0 {
+	if primitive, ok := primitiveTypes[name]; ok {
+		if len(node.Arguments) != 0 {
+			c.errorAt(node.Span(), "primitive type %s takes no type arguments", name)
+		}
 		return primitive
 	}
 	if kind, ok := constructors[name]; ok {

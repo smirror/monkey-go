@@ -31,6 +31,9 @@ func (c *checker) builtinName(expr ast.Expression) string {
 
 func (c *checker) callFunction(node *ast.CallExpression, fn *types.Type, ret *returns) *types.Type {
 	fn = c.solver.Resolve(fn)
+	if fn.Kind() == types.Never {
+		return fn
+	}
 	if fn.Kind() != types.Function {
 		c.errorAt(node.Function.Span(), "cannot call %s; annotate callable parameters", Display(fn))
 		return nil

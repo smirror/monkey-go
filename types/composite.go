@@ -84,7 +84,7 @@ func Concrete(t *Type) bool {
 
 // Assignable is intentionally conservative. Mutable composites and Ref are
 // invariant; no implicit numeric conversion is performed on assignment.
-// Union membership and None -> Option<T> are the initial widening rules.
+// Union membership and immutable Option/Result payload widening are supported.
 func Assignable(from, to *Type) bool {
 	if !Concrete(from) || !Concrete(to) {
 		return false
@@ -106,5 +106,27 @@ func assignConcrete(from, to *Type) bool {
 			return assignConcrete(from, member)
 		})
 	}
-	return from.Kind() == None && to.Kind() == Option
+	if from.Kind() == None && to.Kind() == Option {
+		return true
+	}
+	return assignTaggedPayloads(from, to)
+}
+
+// Option and Result are immutable tagged values; widening their payload
+// descriptors is safe. Array/HashMap/Ref remain invariant.
+func assignTaggedPayloads(from, to *Type) bool {
+	if from.Kind() != to.Kind() {
+		return false
+	}
+	switch from.Kind() {
+	case Option, Result:
+		for i, arg := range from.args {
+			if !assignConcrete(arg, to.args[i]) {
+				return false
+			}
+		}
+		return true
+	default:
+		return false
+	}
 }
