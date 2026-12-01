@@ -17,7 +17,8 @@ const (
 	INTEGER_OBJ      = "INTEGER"
 	FLOAT_OBJ        = "FLOAT"
 	BOOLEAN_OBJ      = "BOOLEAN"
-	NULL_OBJ         = "NULL"
+	UNIT_OBJ         = "UNIT"
+	NULL_OBJ         = "NULL" // Deprecated host compatibility only.
 	OPTION_OBJ       = "OPTION"
 	RESULT_OBJ       = "RESULT"
 	RETURN_VALUE_OBJ = "RETURN_VALUE"
@@ -86,6 +87,8 @@ func (b *Boolean) HashKey() HashKey {
 	return HashKey{Type: b.Type(), Value: value}
 }
 
+// Null is retained only for compatibility with legacy Go hosts. Monkey source
+// evaluation no longer constructs it; use Unit for a result with no payload.
 type Null struct{}
 
 func (n *Null) Type() ObjectType { return NULL_OBJ }
