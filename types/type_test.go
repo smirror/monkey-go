@@ -142,7 +142,15 @@ func TestInvalidConstructors(t *testing.T) {
 	if _, err := Join(nil); err == nil {
 		t.Fatal("nil union member accepted")
 	}
-	if Concrete(nil) || Equal(nil, nil) || Equal(&Type{}, &Type{}) {
-		t.Fatal("invalid types considered resolved")
+}
+
+func TestInvalidTypeIdentity(t *testing.T) {
+	for _, invalid := range []*Type{nil, {}} {
+		if Concrete(invalid) {
+			t.Fatal("invalid type considered concrete")
+		}
+		if Equal(invalid, invalid) {
+			t.Fatal("invalid type considered equal")
+		}
 	}
 }
