@@ -27,7 +27,7 @@ func substituteMacroBody(macro *object.Macro, arguments []ast.Expression, contex
 		rewrite: func(node ast.Node, scope macroScope) (ast.Node, bool) {
 			identifier, ok := node.(*ast.Identifier)
 			if !ok {
-				return node, true
+				return contextualLoopLabels(node, context), true
 			}
 			argument, found := bindings[identifier.Symbol()]
 			if found && argument.canSubstitute(scope[identifier.Symbol()]) {

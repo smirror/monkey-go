@@ -57,6 +57,7 @@ type Parser struct {
 	errors      []string
 	diagnostics []Diagnostic
 	loopDepth   int
+	loopLabels  []ast.LoopLabel
 
 	curToken  token.Token
 	peekToken token.Token
@@ -170,15 +171,18 @@ func (p *Parser) parseStatement() ast.Statement {
 }
 
 func (p *Parser) parseStatementNode() ast.Statement {
+	if p.curTokenIs(token.IDENT) && p.peekTokenIs(token.COLON) {
+		return p.parseLabeledLoop()
+	}
 	switch p.curToken.Type {
 	case token.LET:
 		return p.parseLetStatement()
 	case token.RETURN:
 		return p.parseReturnStatement()
 	case token.FOR:
-		return p.parseForStatement()
+		return p.parseForStatement(ast.LoopLabel{})
 	case token.WHILE:
-		return p.parseWhileStatement()
+		return p.parseWhileStatement(ast.LoopLabel{})
 	case token.BREAK, token.CONTINUE:
 		return p.parseLoopControlStatement()
 	default:
@@ -481,10 +485,10 @@ func (p *Parser) parseCallableLiteral() ast.Expression {
 	}
 	// A definition cannot inherit the surrounding loop context. Macros may be
 	// expanded elsewhere, so their loop-control syntax is checked independently.
-	enclosingLoopDepth := p.loopDepth
-	p.loopDepth = 0
+	enclosingLoopDepth, enclosingLabels := p.loopDepth, p.loopLabels
+	p.loopDepth, p.loopLabels = 0, nil
 	body := p.parseBlockStatement()
-	p.loopDepth = enclosingLoopDepth
+	p.loopDepth, p.loopLabels = enclosingLoopDepth, enclosingLabels
 	if literalToken.Type == token.MACRO {
 		return &ast.MacroLiteral{Token: literalToken, Parameters: parameters, Body: body}
 	}
