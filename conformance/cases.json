@@ -1148,5 +1148,216 @@
         }
       }
     ]
+  },
+  {
+    "name": "result-chain",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "and_then(ok(21), fn(x) { ok(x * 2) })",
+        "want": {
+          "value": {
+            "type": "RESULT",
+            "inspect": "Ok(42)"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "result-recovery",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "or_else(and_then(err(\"x\"), fn(x) { missing }), fn(e) { ok(e + \"!\") })",
+        "want": {
+          "value": {
+            "type": "RESULT",
+            "inspect": "Ok(x!)"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "default-input-denied",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "input()",
+        "want": {
+          "value": {
+            "type": "RESULT",
+            "inspect": "Err(input_unavailable)"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "input-lines",
+    "stdin": "日本\r\n\n",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "input(\"name: \")",
+        "want": {
+          "value": {
+            "type": "RESULT",
+            "inspect": "Ok(Some(日本))"
+          },
+          "stdout": "name: "
+        }
+      },
+      {
+        "file": "case.mk",
+        "source": "input()",
+        "want": {
+          "value": {
+            "type": "RESULT",
+            "inspect": "Ok(Some())"
+          }
+        }
+      },
+      {
+        "file": "case.mk",
+        "source": "input()",
+        "want": {
+          "value": {
+            "type": "RESULT",
+            "inspect": "Ok(None)"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "module-default-denied",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "import(\"lib.mk\")",
+        "want": {
+          "diagnostics": [
+            {
+              "kind": "runtime",
+              "message": "module loading is disabled",
+              "file": "case.mk",
+              "line": 1,
+              "column": 1,
+              "stack": [
+                {
+                  "name": "import",
+                  "file": "case.mk",
+                  "line": 1,
+                  "column": 1
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "module-relative-cache",
+    "entry": "app/main.mk",
+    "modules": {
+      "app/lib.mk": "let m = import(\"../common.mk\"); print(\"init\"); {\"add\": fn(x) { m[\"n\"] + x }}",
+      "common.mk": "{\"n\": 40}"
+    },
+    "steps": [
+      {
+        "file": "app/main.mk",
+        "source": "let lib = import(\"lib.mk\"); lib[\"add\"](2)",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          },
+          "stdout": "init\n"
+        }
+      },
+      {
+        "file": "next.mk",
+        "source": "import(\"./lib.mk\") == lib",
+        "want": {
+          "value": {
+            "type": "BOOLEAN",
+            "inspect": "true"
+          }
+        }
+      },
+      {
+        "file": "next.mk",
+        "source": "lib[\"private\"]",
+        "want": {
+          "value": {
+            "type": "OPTION",
+            "inspect": "None"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "module-initialization-error",
+    "modules": {
+      "lib.mk": "1 / 0"
+    },
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "import(\"lib.mk\")",
+        "want": {
+          "diagnostics": [
+            {
+              "kind": "runtime",
+              "message": "division by zero",
+              "file": "lib.mk",
+              "line": 1,
+              "column": 3,
+              "stack": [
+                {
+                  "name": "import",
+                  "file": "case.mk",
+                  "line": 1,
+                  "column": 1
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "module-missing",
+    "modules": {},
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "import(\"missing.mk\")",
+        "want": {
+          "diagnostics": [
+            {
+              "kind": "runtime",
+              "message": "cannot import missing.mk: not_found",
+              "file": "case.mk",
+              "line": 1,
+              "column": 1,
+              "stack": [
+                {
+                  "name": "import",
+                  "file": "case.mk",
+                  "line": 1,
+                  "column": 1
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
   }
 ]

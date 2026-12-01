@@ -1,7 +1,7 @@
 # Monkey language — normative interpreter baseline
 
-Status: reference behavior of the implementation at the end of M3 collection and
-file-I/O work (main cf32d160, including #245). This specification is a versioned
+Status: reference behavior through M3 standard input, Result chaining and module
+loading (#208, #209, #210). This specification is a versioned
 baseline, not a static type-system design. Normative requirements below are
 shared by the interpreter and future VM/JIT; examples are illustrative. Changes
 to these requirements MUST update the conformance fixtures and relevant unit
@@ -205,12 +205,19 @@ Ok. unwrap_or accepts either tagged type and returns the present/success
 payload or fallback, eagerly evaluating both arguments. Tagged values are not
 hashable, and no general implicit extraction or automatic error propagation
 is defined. Err is an ordinary language value, not an evaluator diagnostic.
+and_then(result, fn) calls a Result-returning callback only on Ok, preserving
+Err unchanged. or_else(result, fn) calls one only on Err, preserving Ok.
+Arguments are eager, callback bodies conditional; callable type and known
+arity are checked even on inactive branches. Callback diagnostics propagate
+unchanged. No automatic early return, catch-all try/catch or Go panic capture
+is introduced.
 
 Runtime diagnostics stop the current submission and propagate through
 functions, loops, operators, macros and builtin callbacks. They carry
 kind, message, location and entered user-function/macro call frames ordered
 innermost first. Operand errors preserve their original location and stack.
 The host distinguishes syntax, macro, runtime and IO diagnostics from values.
+Direct calls to module-loading builtins also trace their import call sites.
 No Go panic is a language-level failure mechanism. A failed submission does
 not roll back earlier executed statements or registered macro definitions.
 A parse failure prevents runtime evaluation and macro registration.
@@ -251,7 +258,56 @@ count). Recoverable failures return Err(stable code), never raw OS paths or
 error strings. File writes are non-atomic. This capability is not a complete
 process sandbox; restrictions and grant flags are documented in README.
 
-## 8. Observable conformance and intentionally unspecified behavior
+input() / input(prompt) uses the session's single shared line reader. It
+returns Ok(Some(line)) for a line, including empty lines, Ok(None) at EOF,
+and Err(stable code) on read/prompt failure or unavailable input. LF/CRLF
+are removed; a final unterminated line is accepted, stripping its final CR.
+The scanner buffer limit is 1 MiB. Invalid UTF-8 is Err(invalid_utf8).
+Prompt output has no added newline. A nil input capability denies input.
+REPL source and program input consume the same stream sequentially, but
+only the source collector interprets commands or multiline syntax.
+
+## 8. Module loading
+
+import(path) is an ordinary runtime builtin, not a keyword. It requires an
+explicit host-owned module-source capability, independent of file-I/O grants.
+Source loading is rooted, relative, UTF-8, regular-file text limited to
+16 MiB for the filesystem adapter. Relative .mk paths are normalized from
+the importing module's logical directory; the result MUST stay within the
+root. Absolute paths, colon, backslash, NUL and invalid UTF-8 are rejected.
+The host supplies a logical entry path (root-relative if omitted); Execute's
+diagnostic filename MUST NOT grant filesystem access. REPL imports initially
+resolve relative to the root.
+
+Modules evaluate with independent runtime and macro environments, but the
+same explicitly granted I/O capabilities and original program arguments.
+Their returned HashMap is the public namespace, containing only String
+keys and non-null ordinary values. Other bindings are private. Exported
+closures retain module scope and resolve imports relative to their defining
+module, even when called later in another source unit. Missing members
+return None, consistent with HashMap indexing. No implicit exports or
+dedicated member syntax are provided.
+
+A successful module is initialized exactly once per session per normalized
+logical path and its namespace identity is cached. Dependencies are
+initialized on demand in evaluation order. Physical aliases (symlink or
+hardlink) are not deduplicated. A currently initializing module or the
+entry source cannot be imported again; at most 64 module initializations
+may be active. Failed loads are not cached; earlier effects and successful
+dependencies are retained. The host adapter MUST enforce the root boundary
+during filesystem access; it is not a complete process sandbox.
+
+Missing/denied modules, invalid paths, invalid export namespaces, cycles
+and source initialization errors terminate the current submission. Imports
+are source dependencies rather than general file-read Results. A syntax
+or macro failure in an imported module retains its first diagnostic and
+source location; runtime failures retain their original source and stack.
+Direct import call sites add frames; callback-invoked imports use the
+ordinary callback diagnostic contract. check only parses/expands the supplied
+source and does not load imports. No package registry, reload mechanism,
+static dependency resolution or cross-module macro exports are specified.
+
+## 9. Observable conformance and intentionally unspecified behavior
 
 The engine adapter must return a typed value (or no value), stdout, and
 structured diagnostics. Conformance tests compare type and stable Inspect
@@ -265,9 +321,8 @@ Known compatibility boundaries: leading-zero integer literal parsing differs
 from int(string); if-block scope differs from loop/function scope; legacy
 NULL and absence are distinct; hash literal pair order is unspecified.
 These are deliberately recorded instead of silently changed by the VM.
-Input (#208), Result chaining (#210), module loading (#209), switch/match,
-static types and VM/JIT behavior beyond this baseline require subsequent
-specification amendments. Current interpreter semantics are not a claim of
+Switch/match, static types, and VM/JIT behavior beyond this baseline require
+subsequent specification amendments. Current interpreter semantics are not a claim of
 static safety. The baseline covers all implemented core semantics, but the
 full grammar and host-specific failure mapping still use the implementation
 and unit tests as supplementary reference.

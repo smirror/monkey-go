@@ -1,7 +1,6 @@
 package conformance
 
 import (
-	"io"
 	"monkey-go/diagnostic"
 	"monkey-go/engine"
 	"monkey-go/object"
@@ -9,8 +8,8 @@ import (
 	"testing"
 )
 
-func interpreter(out io.Writer) Session {
-	return engine.NewSession(engine.Options{Stdout: out})
+func interpreter(options engine.Options) Session {
+	return engine.NewSession(options)
 }
 
 func TestInterpreterConformance(t *testing.T) {
@@ -48,7 +47,7 @@ func TestSuiteDetectsMismatches(t *testing.T) {
 		{"missing-value", Outcome{}},
 	} {
 		c := Case{Name: tc.name, Steps: []Step{{File: "test.mk", Source: "42", Want: tc.want}}}
-		err := c.Run(func(io.Writer) Session {
+		err := c.Run(func(engine.Options) Session {
 			return fixedSession{result: engine.Result{Value: &object.Integer{Value: 42}}}
 		})
 		if err == nil {
@@ -62,7 +61,7 @@ func TestSuiteDetectsMismatches(t *testing.T) {
 
 func TestDiagnosticWithoutSource(t *testing.T) {
 	c := Case{Name: "host", Steps: []Step{{Want: Outcome{Diagnostics: []Diagnostic{{Kind: "io", Message: "failed"}}}}}}
-	if err := c.Run(func(io.Writer) Session {
+	if err := c.Run(func(engine.Options) Session {
 		return fixedSession{result: engine.Result{Diagnostics: []diagnostic.Diagnostic{{Kind: diagnostic.IO, Message: "failed"}}}}
 	}); err != nil {
 		t.Fatal(err)
