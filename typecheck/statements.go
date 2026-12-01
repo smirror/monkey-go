@@ -1,0 +1,118 @@
+package typecheck
+
+import (
+	"monkey-go/ast"
+	"monkey-go/types"
+)
+
+func (c *checker) statements(nodes []ast.Statement, ret *returns) *types.Type {
+	return c.statementsExpected(nodes, nil, ret)
+}
+
+func (c *checker) statementsExpected(nodes []ast.Statement, expected *types.Type, ret *returns) *types.Type {
+	result := types.UnitType
+	for i, stmt := range nodes {
+		current := c.statementExpected(stmt, lastExpected(i, len(nodes), expected), ret)
+		if result.Kind() != types.Never {
+			result = current
+		}
+	}
+	return result
+}
+
+func lastExpected(index, count int, expected *types.Type) *types.Type {
+	if index == count-1 {
+		return expected
+	}
+	return nil
+}
+
+func (c *checker) block(node *ast.BlockStatement, ret *returns) *types.Type {
+	return c.blockExpected(node, nil, ret)
+}
+
+func (c *checker) blockExpected(node *ast.BlockStatement, expected *types.Type, ret *returns) *types.Type {
+	if node == nil {
+		return types.UnitType
+	}
+	return c.note(node, c.statementsExpected(node.Statements, expected, ret))
+}
+
+func (c *checker) statementExpected(node ast.Statement, expected *types.Type, ret *returns) *types.Type {
+	var typ *types.Type
+	switch n := node.(type) {
+	case *ast.ExpressionStatement:
+		typ = c.expression(n.Expression, expected, ret)
+	case *ast.LetStatement:
+		typ = c.let(n, ret)
+	case *ast.ReturnStatement:
+		value := c.expression(n.ReturnValue, ret.expected, ret)
+		if n.ReturnValue == nil && ret.expected != nil {
+			c.require(value, ret.expected, n.Span())
+		}
+		ret.values = append(ret.values, value)
+		typ = types.NeverType
+	case *ast.BlockStatement:
+		return c.block(n, ret)
+	default:
+		typ = c.control(n, ret)
+	}
+	return c.note(node, typ)
+}
+
+func (c *checker) let(node *ast.LetStatement, ret *returns) *types.Type {
+	expected := c.annotation(node.Name.Annotation)
+	if fn, ok := node.Value.(*ast.FunctionLiteral); ok {
+		return c.namedFunction(node, fn, expected)
+	}
+	actual := c.expression(node.Value, expected, ret)
+	if actual.Kind() == types.Never {
+		c.bind(node.Name, actual)
+		return actual
+	}
+	if expected != nil {
+		actual = expected
+	}
+	c.bind(node.Name, actual)
+	return actual
+}
+
+func (c *checker) control(node ast.Statement, ret *returns) *types.Type {
+	switch n := node.(type) {
+	case *ast.ForInStatement:
+		return c.forLoop(n, ret)
+	case *ast.WhileStatement:
+		condition := c.expression(n.Condition, nil, ret)
+		c.block(n.Body, ret)
+		if condition.Kind() == types.Never {
+			return condition
+		}
+		return types.UnitType
+	case *ast.BreakStatement, *ast.ContinueStatement:
+		return types.NeverType
+	default:
+		c.errorAt(node.Span(), "unsupported statement %T", node)
+		return nil
+	}
+}
+
+func (c *checker) forLoop(node *ast.ForInStatement, ret *returns) *types.Type {
+	iterable := c.expression(node.Iterable, nil, ret)
+	var element *types.Type
+	switch iterable.Kind() {
+	case types.Array:
+		element = iterable.Arguments()[0]
+	case types.Range:
+		element = types.I64
+	case types.Never:
+		element = types.NeverType
+	default:
+		c.errorAt(node.Iterable.Span(), "cannot iterate %s", Display(iterable))
+	}
+	c.bind(node.Variable, element)
+	c.block(node.Body, ret)
+	if iterable.Kind() == types.Never {
+		return iterable
+	}
+	return types.UnitType
+}

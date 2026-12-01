@@ -1,0 +1,114 @@
+package typecheck
+
+import (
+	"monkey-go/ast"
+	"monkey-go/semantic"
+	"monkey-go/types"
+)
+
+func (c *checker) call(node *ast.CallExpression, expected *types.Type, ret *returns) *types.Type {
+	if name := c.builtinName(node.Function); name != "" {
+		return c.builtinCall(name, node, expected, ret)
+	}
+	if fn, ok := node.Function.(*ast.FunctionLiteral); ok {
+		return c.directCall(node, fn, expected, ret)
+	}
+	fn := c.expression(node.Function, nil, ret)
+	return c.callFunction(node, fn, ret)
+}
+
+func (c *checker) builtinName(expr ast.Expression) string {
+	name, ok := expr.(*ast.Identifier)
+	if !ok {
+		return ""
+	}
+	binding := c.result.Analysis.Bindings[c.result.Analysis.References[name].Binding]
+	if binding.Kind == semantic.BuiltinBinding {
+		return binding.Symbol.Name
+	}
+	return ""
+}
+
+func (c *checker) callFunction(node *ast.CallExpression, fn *types.Type, ret *returns) *types.Type {
+	fn = c.solver.Resolve(fn)
+	if fn.Kind() == types.Never {
+		return fn
+	}
+	if fn.Kind() != types.Function {
+		c.errorAt(node.Function.Span(), "cannot call %s; annotate callable parameters", Display(fn))
+		return nil
+	}
+	params := fn.Parameters()
+	if !c.arity(node, len(params), len(params)) {
+		return nil
+	}
+	modes := make([]semantic.ArgumentMode, len(params))
+	for i, param := range params {
+		modes[i] = parameterMode(param.ByName)
+		c.argument(node.Arguments[i], param.Type, modes[i], ret)
+	}
+	c.result.CallModes[node] = modes
+	return c.solver.Resolve(fn.Arguments()[0])
+}
+
+// A directly called literal may use the actual argument types as context.
+// Arguments still resolve their names in caller scope, as recorded by #254.
+func (c *checker) directCall(node *ast.CallExpression, fn *ast.FunctionLiteral, expected *types.Type, ret *returns) *types.Type {
+	if !c.arity(node, len(fn.Parameters), len(fn.Parameters)) {
+		return nil
+	}
+	params := make([]types.Parameter, len(fn.Parameters))
+	modes := make([]semantic.ArgumentMode, len(params))
+	for i, param := range fn.Parameters {
+		annotation := c.annotation(param.Annotation)
+		mode := parameterMode(param.ByName)
+		actual := c.argument(node.Arguments[i], annotation, mode, ret)
+		if annotation != nil {
+			actual = annotation
+		}
+		params[i] = types.Parameter{Type: actual, ByName: param.ByName}
+		modes[i] = mode
+	}
+	if expected == nil {
+		expected = types.FreshVariable()
+	}
+	typ := c.function(fn, functionType(params, expected))
+	c.result.CallModes[node] = modes
+	return typeArgument(typ, types.Function, 0)
+}
+
+func parameterMode(byName bool) semantic.ArgumentMode {
+	if byName {
+		return semantic.ByName
+	}
+	return semantic.Eager
+}
+
+func (c *checker) argument(expr ast.Expression, expected *types.Type, mode semantic.ArgumentMode, ret *returns) *types.Type {
+	if mode == semantic.Eager {
+		return c.expression(expr, expected, ret)
+	}
+	local := &returns{expected: expected}
+	normal := c.expression(expr, nil, local)
+	actual := c.join(append(local.values, normal)...)
+	if expected != nil {
+		c.require(actual, expected, expr.Span())
+	}
+	return actual
+}
+
+func (c *checker) arity(node *ast.CallExpression, minimum, maximum int) bool {
+	count := len(node.Arguments)
+	if validArity(count, minimum, maximum) {
+		return true
+	}
+	c.errorAt(node.Span(), "wrong number of arguments: got %d, want %d..%d", count, minimum, maximum)
+	return false
+}
+
+func validArity(count, minimum, maximum int) bool {
+	if count < minimum {
+		return false
+	}
+	return maximum < 0 || count <= maximum
+}

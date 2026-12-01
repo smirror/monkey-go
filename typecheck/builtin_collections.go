@@ -1,0 +1,74 @@
+package typecheck
+
+import "monkey-go/types"
+
+func (c *checker) collectionBuiltin(call *builtinInvocation) *types.Type {
+	switch call.name {
+	case "get":
+		collection := c.builtinArg(call, 0, nil)
+		index := c.builtinArg(call, 1, nil)
+		return c.indexType(collection, index, call.node.Span(), true)
+	case "keys", "values":
+		return c.hashProjection(call)
+	case "len":
+		value := c.builtinArg(call, 0, nil)
+		if value.Kind() != types.Array && value.Kind() != types.String {
+			c.errorAt(call.node.Span(), "len requires Array or String")
+		}
+		return types.I64
+	case "push":
+		return c.push(call)
+	default:
+		return c.arrayBuiltin(call)
+	}
+}
+
+func (c *checker) arrayInput(call *builtinInvocation, expected *types.Type) *types.Type {
+	array := c.builtinArg(call, 0, expected)
+	element := typeArgument(array, types.Array, 0)
+	if element == nil {
+		c.errorAt(call.node.Arguments[0].Span(), "%s requires Array", call.name)
+	}
+	return element
+}
+
+func (c *checker) arrayBuiltin(call *builtinInvocation) *types.Type {
+	element := c.arrayInput(call, nil)
+	switch call.name {
+	case "first", "last":
+		return construct(types.Option, element)
+	default:
+		return construct(types.Array, element)
+	}
+}
+
+func (c *checker) push(call *builtinInvocation) *types.Type {
+	element := c.arrayInput(call, nil)
+	wanted := typeArgument(call.expected, types.Array, 0)
+	value := c.builtinArg(call, 1, wanted)
+	if element == nil || value == nil {
+		return nil
+	}
+	if element.Kind() == types.Variable {
+		c.require(value, element, call.node.Span())
+		element = c.solver.Resolve(element)
+	}
+	if wanted != nil {
+		c.require(element, wanted, call.node.Span())
+		return construct(types.Array, wanted)
+	}
+	return construct(types.Array, c.join(element, value))
+}
+
+func (c *checker) hashProjection(call *builtinInvocation) *types.Type {
+	hash := c.builtinArg(call, 0, nil)
+	if hash.Kind() != types.HashMap {
+		c.errorAt(call.node.Span(), "%s requires HashMap", call.name)
+		return nil
+	}
+	index := 0
+	if call.name == "values" {
+		index = 1
+	}
+	return construct(types.Array, hash.Arguments()[index])
+}
