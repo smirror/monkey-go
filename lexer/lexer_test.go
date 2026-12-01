@@ -210,9 +210,9 @@ func TestInvalidLogicalOperators(t *testing.T) {
 		want  []token.Token
 	}{
 		{"&", []token.Token{{Type: token.ILLEGAL, Literal: "&"}, {Type: token.EOF, Literal: ""}}},
-		{"|", []token.Token{{Type: token.ILLEGAL, Literal: "|"}, {Type: token.EOF, Literal: ""}}},
+		{"|", []token.Token{{Type: token.PIPE, Literal: "|"}, {Type: token.EOF, Literal: ""}}},
 		{"&Ħ", []token.Token{{Type: token.ILLEGAL, Literal: "&"}, {Type: token.ILLEGAL, Literal: "Ħ"}, {Type: token.EOF, Literal: ""}}},
-		{"|ż", []token.Token{{Type: token.ILLEGAL, Literal: "|"}, {Type: token.ILLEGAL, Literal: "ż"}, {Type: token.EOF, Literal: ""}}},
+		{"|ż", []token.Token{{Type: token.PIPE, Literal: "|"}, {Type: token.ILLEGAL, Literal: "ż"}, {Type: token.EOF, Literal: ""}}},
 		{"&Ħ&&", []token.Token{{Type: token.ILLEGAL, Literal: "&"}, {Type: token.ILLEGAL, Literal: "Ħ"}, {Type: token.AND, Literal: "&&"}, {Type: token.EOF, Literal: ""}}},
 	}
 	for _, tt := range tests {

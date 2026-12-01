@@ -46,6 +46,7 @@ func substituteMacroBody(macro *object.Macro, arguments []ast.Expression, contex
 			binding.ByName = identifier.ByName
 			binding.Mutable = identifier.Mutable
 			binding.IdentifierParameter = identifier.IdentifierParameter
+			binding.Annotation = cloneTypeSyntax(identifier.Annotation)
 			return binding
 		},
 	}
@@ -55,6 +56,7 @@ func substituteMacroBody(macro *object.Macro, arguments []ast.Expression, contex
 func contextualIdentifier(identifier *ast.Identifier, context *ast.SyntaxContext) *ast.Identifier {
 	copyNode := *identifier
 	copyNode.Context = context
+	copyNode.Annotation = cloneTypeSyntax(identifier.Annotation)
 	return &copyNode
 }
 
@@ -62,4 +64,11 @@ func cloneMacroSyntax(node ast.Node) ast.Node {
 	return ast.Rewrite(node, func(current ast.Node) (ast.Node, bool) {
 		return current, true
 	})
+}
+
+func cloneTypeSyntax(node *ast.TypeExpression) *ast.TypeExpression {
+	if node == nil {
+		return nil
+	}
+	return cloneMacroSyntax(node).(*ast.TypeExpression)
 }

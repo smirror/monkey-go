@@ -201,7 +201,9 @@ func (p *Parser) parseLetStatement() ast.Statement {
 		p.nextToken()
 	}
 	stmt.Name = identifier(p.curToken)
-
+	if p.peekTokenIs(token.COLON) && !p.parseBindingType(stmt.Name) {
+		return nil
+	}
 	if !p.expectPeek(token.ASSIGN) {
 		return nil
 	}
@@ -480,6 +482,15 @@ func (p *Parser) parseCallableLiteral() ast.Expression {
 		return nil
 	}
 	parameters := p.parseFunctionParameters(literalToken.Type)
+	var result *ast.TypeExpression
+	if literalToken.Type == token.FUNCTION && p.peekTokenIs(token.ARROW) {
+		p.nextToken()
+		p.nextToken()
+		result = p.parseType()
+		if result == nil {
+			return nil
+		}
+	}
 	if !p.expectPeek(token.LBRACE) {
 		return nil
 	}
@@ -492,7 +503,7 @@ func (p *Parser) parseCallableLiteral() ast.Expression {
 	if literalToken.Type == token.MACRO {
 		return &ast.MacroLiteral{Token: literalToken, Parameters: parameters, Body: body}
 	}
-	return &ast.FunctionLiteral{Token: literalToken, Parameters: parameters, Body: body}
+	return &ast.FunctionLiteral{Token: literalToken, Parameters: parameters, ReturnType: result, Body: body}
 }
 
 func (p *Parser) parseFunctionParameters(callable token.TokenType) []*ast.Identifier {
@@ -562,7 +573,9 @@ func (p *Parser) parseFunctionParameterModifiers(ident *ast.Identifier) *ast.Ide
 
 func (p *Parser) parseParameterAnnotation(ident *ast.Identifier, callable token.TokenType) *ast.Identifier {
 	if callable != token.MACRO {
-		p.addError("parameter annotations are only allowed in macros", p.peekToken)
+		if p.parseBindingType(ident) {
+			return ident
+		}
 		return nil
 	}
 	p.nextToken()

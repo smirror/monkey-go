@@ -37,6 +37,8 @@ func copyChildren(node Node, visit Modifier) Node {
 		copyNode := *n
 		copyNode.Statements = modifyNodes(n.Statements, visit)
 		return &copyNode
+	case *TypeExpression:
+		return modifyTypeChildren(n, visit)
 	case Statement:
 		return modifyStatementChildren(n, visit)
 	case Expression:
@@ -53,7 +55,7 @@ func modifyStatementChildren(node Statement, visit Modifier) Statement {
 		return &copyNode
 	case *LetStatement:
 		copyNode := *n
-		copyNode.Name = copyValue(n.Name)
+		copyNode.Name = copyIdentifier(n.Name, visit)
 		copyNode.Value = modifyExpression(n.Value, visit)
 		return &copyNode
 	case *ReturnStatement:
@@ -66,7 +68,7 @@ func modifyStatementChildren(node Statement, visit Modifier) Statement {
 		return copyValue(n)
 	case *ForInStatement:
 		copyNode := *n
-		copyNode.Variable = copyValue(n.Variable)
+		copyNode.Variable = copyIdentifier(n.Variable, visit)
 		copyNode.Iterable = modifyExpression(n.Iterable, visit)
 		copyNode.Body = modifyBlock(n.Body, visit)
 		return &copyNode
@@ -120,12 +122,13 @@ func modifyLiteralChildren(node Expression, visit Modifier) Expression {
 	switch n := node.(type) {
 	case *FunctionLiteral:
 		copyNode := *n
-		copyNode.Parameters = copyIdentifiers(n.Parameters)
+		copyNode.Parameters = copyIdentifiers(n.Parameters, visit)
+		copyNode.ReturnType = modifyType(n.ReturnType, visit)
 		copyNode.Body = modifyBlock(n.Body, visit)
 		return &copyNode
 	case *MacroLiteral:
 		copyNode := *n
-		copyNode.Parameters = copyIdentifiers(n.Parameters)
+		copyNode.Parameters = copyIdentifiers(n.Parameters, visit)
 		copyNode.Body = modifyBlock(n.Body, visit)
 		return &copyNode
 	case *ArrayLiteral:
@@ -141,13 +144,13 @@ func modifyLiteralChildren(node Expression, visit Modifier) Expression {
 		}
 		return &copyNode
 	}
-	return copyLiteral(node)
+	return copyLiteral(node, visit)
 }
 
-func copyLiteral(node Expression) Expression {
+func copyLiteral(node Expression, visit Modifier) Expression {
 	switch n := node.(type) {
 	case *Identifier:
-		return copyValue(n)
+		return copyIdentifier(n, visit)
 	case *IntegerLiteral:
 		return copyValue(n)
 	case *FloatLiteral:
@@ -183,13 +186,13 @@ func copyValue[T any](node *T) *T {
 	return &copyNode
 }
 
-func copyIdentifiers(nodes []*Identifier) []*Identifier {
+func copyIdentifiers(nodes []*Identifier, visit Modifier) []*Identifier {
 	if nodes == nil {
 		return nil
 	}
 	copied := make([]*Identifier, len(nodes))
 	for i, node := range nodes {
-		copied[i] = copyValue(node)
+		copied[i] = copyIdentifier(node, visit)
 	}
 	return copied
 }
