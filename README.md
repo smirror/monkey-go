@@ -450,9 +450,28 @@ and None for Ok. `unwrap_or` accepts either Option or Result; its fallback
 is eager. Results compare by tag and ordinary payload equality, including
 nested Results, and are not hashable. Both tags retain ordinary truthiness;
 check success explicitly with `is_ok`. Result values are not automatically
-propagated as evaluator errors. Existing diagnostics still propagate; general
-error capture/propagation syntax, static typing and exhaustiveness remain
-future work in #210.
+propagated as evaluator errors. Existing diagnostics still propagate.
+
+Use `and_then(result, fn(value) { ... })` to chain operations that return
+Result. On Err, the original failure passes through unchanged.
+`or_else(result, fn(error) { ... })` runs a recovery callback only on Err;
+on Ok it passes the original success through unchanged.
+
+```monkey
+let r = and_then(ok(21), fn(x) { ok(x * 2) }); // Ok(42)
+and_then(err("missing"), fn(x) { ok(x + 1) }); // Err(missing)
+or_else(err("missing"), fn(e) { ok(0) });      // Ok(0)
+```
+
+Callbacks receive the already evaluated payload and must return Result
+when invoked. The function expression and other arguments are evaluated
+eagerly, but the inactive callback body is never executed. Callable type
+and known user-function arity are validated even on the inactive branch.
+Callback diagnostics are not caught or converted to Err; they retain
+their original diagnostic information. No implicit unwrapping, Go panic
+capture, try/catch, or automatic function-return propagation is provided.
+Explicit Result chains distinguish recoverable failures from terminating
+diagnostics (#210). Static type checking and exhaustiveness remain future work.
 
 ### Equality
 
@@ -883,6 +902,8 @@ inputs both return an empty array.
 | `ok(value)` / `err(value)` | Construct a Result |
 | `is_ok(result)` | Test the success tag |
 | `error_value(result)` | Option containing the failure payload |
+| `and_then(result, fn)` | Chain a Result-returning success callback |
+| `or_else(result, fn)` | Recover from an Err using a Result-returning callback |
 | `read_file(path)` | Result containing UTF-8 file text |
 | `write_file(path, text)` | Result containing UTF-8 bytes written |
 | `get(collection, index)` | Explicit Option for array, string or hash lookup |
@@ -981,7 +1002,7 @@ no meaningful result, and `Result<T, E>` represents a recoverable failure.
 The runtime Option representation, string/array/hash lookup, and first/last
 are implemented.
 Result is implemented for recoverable file I/O and explicit construction.
-Unit, static type checking, general error capture/propagation and the remaining
+Unit, static type checking, automatic propagation syntax and the remaining
 legacy NULL migrations are **not implemented yet**.
 
 | Current behavior | Target or decision for a follow-up task |
@@ -991,7 +1012,7 @@ legacy NULL migrations are **not implemented yet**.
 | Out-of-bounds indexing | String and array indexing return None; negative indices count from the end (#241) |
 | `if` without `else` | Decide statement/`Unit` behavior versus value-returning expressions that require `else` or return `Option<T>` |
 | `rest([])` | Returns an empty array (#241) |
-| Runtime errors | Separate recoverable `Result` values from terminating diagnostics in [#210](https://github.com/smirror/monkey-go/issues/210) |
+| Runtime errors | Explicit Result chains; terminating diagnostics propagate unchanged (#210). Migration of existing recoverable operations remains separate. |
 
 First, equality and the existing compatibility rules are fixed. Follow-up work
 will introduce the runtime types and explicit handling one step at a time, with
@@ -1112,7 +1133,7 @@ concrete need.
 ### Low Priority
 - [ ] switch / case
 - [x] File I/O (explicit rooted host grants and Result)
-- [ ] Explicit error handling (`Result`; migration tracked in #210)
+- [x] Explicit Result handling (`and_then`, `or_else`; #210)
 - [ ] import / module system
 - [ ] Standard input (`input()`)
 
