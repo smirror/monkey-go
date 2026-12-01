@@ -169,6 +169,25 @@ Failures save minimized cases under the package's `testdata/fuzz` or
 `testdata/rapid` directory; CI uploads them as artifacts. Keep those cases with
 the corresponding fix so ordinary `go test` runs replay the regression.
 
+## Language specification and conformance
+
+The [normative baseline](docs/language-spec.md) defines the behavior shared
+by the reference interpreter and future execution engines. Examples in this
+README are informative. Changes to language semantics must update the
+specification and corresponding [conformance fixtures](conformance/cases.json)
+in the same pull request.
+
+```sh
+go test ./conformance -v
+go test ./conformance -run '^$' -bench BenchmarkInterpreter -benchmem
+```
+
+The suite uses the engine session contract, not the interpreter AST. It checks
+typed returned values, exact stdout, and structured diagnostics across single
+and multiple submissions. A future VM provides a session factory and runs the
+same cases unchanged. Benchmarks measure parse, expansion and evaluation
+together; they do not isolate VM dispatch or JIT performance.
+
 ## Syntax
 
 ### Variables
