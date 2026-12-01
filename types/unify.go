@@ -97,17 +97,9 @@ func occurs(id ID, value *Type) bool {
 	if value.ID() == id {
 		return true
 	}
-	for _, arg := range value.args {
-		if occurs(id, arg) {
-			return true
-		}
-	}
-	for _, param := range value.params {
-		if occurs(id, param.Type) {
-			return true
-		}
-	}
-	return false
+	return value.anyChild(func(child *Type) bool {
+		return occurs(id, child)
+	})
 }
 
 // Resolve recursively applies the current substitution and re-normalizes

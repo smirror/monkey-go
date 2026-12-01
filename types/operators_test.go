@@ -16,8 +16,8 @@ func TestBinaryOperatorRules(t *testing.T) {
 		{"==", I64, F64, Bool, ExactNumericComparison},
 		{"<=", F64, I64, Bool, ExactNumericComparison},
 		{"+", Text, Text, Text, Direct},
-		{"!=", Void, Absent, Bool, Direct},
-		{"&&", I64, Void, Bool, ShortCircuit},
+		{"!=", UnitType, NoneType, Bool, Direct},
+		{"&&", I64, UnitType, Bool, ShortCircuit},
 	} {
 		result, err := Binary(tc.op, tc.left, tc.right)
 		if err != nil {
@@ -29,7 +29,7 @@ func TestBinaryOperatorRules(t *testing.T) {
 	}
 }
 
-func TestUnsupportedOperatorsAndConversions(t *testing.T) {
+func TestUnsupportedOperators(t *testing.T) {
 	f32, _ := Numeric(Float, 32, false)
 	for _, tc := range []struct {
 		op string
@@ -37,22 +37,29 @@ func TestUnsupportedOperatorsAndConversions(t *testing.T) {
 	}{
 		{"%", I64, F64}, {"+", I64, Bool}, {"<", Text, Text},
 		{"+", f32, f32}, {"+", FreshVariable(), I64},
-		{"+", joined(t, I64, Absent), I64},
+		{"+", joined(t, I64, NoneType), I64},
 	} {
 		if _, err := Binary(tc.op, tc.left, tc.right); err == nil {
 			t.Errorf("unsupported operation accepted: %s %s %s", tc.left, tc.op, tc.right)
 		}
 	}
+}
+
+func TestExplicitConversions(t *testing.T) {
+	f32, _ := Numeric(Float, 32, false)
 	if !ExplicitConversion(Text, I64) || !ExplicitConversion(Bool, F64) {
 		t.Fatal("scalar conversion rejected")
 	}
-	if ExplicitConversion(Void, Text) || ExplicitConversion(I64, f32) {
+	if ExplicitConversion(UnitType, Text) || ExplicitConversion(I64, f32) {
 		t.Fatal("unsupported conversion accepted")
 	}
+}
+
+func TestUnaryOperators(t *testing.T) {
 	if _, err := Unary("-", Bool); err == nil {
 		t.Fatal("invalid negation accepted")
 	}
-	if result, err := Unary("!", Void); err != nil || !Equal(result.Result, Bool) {
+	if result, err := Unary("!", UnitType); err != nil || !Equal(result.Result, Bool) {
 		t.Fatal("current truthiness rule changed")
 	}
 }

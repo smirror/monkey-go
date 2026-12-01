@@ -62,7 +62,7 @@ func normalizedUnion(unique map[ID]*Type) *Type {
 	})
 	switch len(members) {
 	case 0:
-		return Bottom
+		return NeverType
 	case 1:
 		return members[0]
 	default:
@@ -77,17 +77,9 @@ func Concrete(t *Type) bool {
 	case Invalid, Variable:
 		return false
 	}
-	for _, arg := range t.args {
-		if !Concrete(arg) {
-			return false
-		}
-	}
-	for _, param := range t.params {
-		if !Concrete(param.Type) {
-			return false
-		}
-	}
-	return true
+	return !t.anyChild(func(child *Type) bool {
+		return !Concrete(child)
+	})
 }
 
 // Assignable is intentionally conservative. Mutable composites and Ref are
@@ -105,20 +97,14 @@ func assignConcrete(from, to *Type) bool {
 		return true
 	}
 	if from.Kind() == Union {
-		for _, member := range from.args {
-			if !assignConcrete(member, to) {
-				return false
-			}
-		}
-		return true
+		return !slices.ContainsFunc(from.args, func(member *Type) bool {
+			return !assignConcrete(member, to)
+		})
 	}
 	if to.Kind() == Union {
-		for _, member := range to.args {
-			if assignConcrete(from, member) {
-				return true
-			}
-		}
-		return false
+		return slices.ContainsFunc(to.args, func(member *Type) bool {
+			return assignConcrete(from, member)
+		})
 	}
 	return from.Kind() == None && to.Kind() == Option
 }

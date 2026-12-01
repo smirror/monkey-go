@@ -47,14 +47,22 @@ func TestNumericDescriptors(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if value.String() != tc.name || value.NumericWidth() != tc.bits {
-				t.Fatalf("wrong descriptor: %v", value)
-			}
+			assertNumericMetadata(t, value, tc.name, tc.bits)
 			if value.Signed() != tc.signed || RuntimeNumeric(value) != tc.available {
 				t.Fatal("wrong numeric metadata")
 			}
 		})
 	}
+}
+
+func assertNumericMetadata(t *testing.T, value *Type, name string, bits int) {
+	t.Helper()
+	if value.String() != name || value.NumericWidth() != bits {
+		t.Fatalf("wrong descriptor: %v", value)
+	}
+}
+
+func TestInvalidNumericDescriptors(t *testing.T) {
 	if _, err := Numeric(Integer, 7, true); err == nil {
 		t.Fatal("invalid width accepted")
 	}
@@ -87,31 +95,31 @@ func TestTypeIdentityAndImmutability(t *testing.T) {
 }
 
 func TestUnionNormalization(t *testing.T) {
-	a := joined(t, I64, Text, Bottom, I64)
-	b := joined(t, Text, joined(t, I64, Bottom))
+	a := joined(t, I64, Text, NeverType, I64)
+	b := joined(t, Text, joined(t, I64, NeverType))
 	if !Equal(a, b) || a.String() != "Union<String,i64>" {
 		t.Fatalf("noncanonical union: %v / %v", a, b)
 	}
-	if !Equal(joined(t, Bottom), Bottom) || !Equal(joined(t, I64, I64), I64) {
+	if !Equal(joined(t, NeverType), NeverType) || !Equal(joined(t, I64, I64), I64) {
 		t.Fatal("union failed to collapse")
 	}
 }
 
 func TestAssignable(t *testing.T) {
-	union := joined(t, I64, Absent)
+	union := joined(t, I64, NoneType)
 	option := applied(t, Option, I64)
 	for _, tc := range []struct {
 		from, to *Type
 		want bool
 	}{
 		{I64, union, true},
-		{Absent, union, true},
-		{Absent, option, true},
+		{NoneType, union, true},
+		{NoneType, option, true},
 		{I64, option, false},
 		{option, union, false},
 		{union, I64, false},
 		{I64, F64, false},
-		{Bottom, Text, true},
+		{NeverType, Text, true},
 		{applied(t, Ref, I64), applied(t, Ref, union), false},
 		{applied(t, Array, I64), applied(t, Array, union), false},
 		{FreshVariable(), I64, false},
@@ -134,7 +142,7 @@ func TestInvalidConstructors(t *testing.T) {
 	if _, err := Join(nil); err == nil {
 		t.Fatal("nil union member accepted")
 	}
-	if Concrete(nil) || Equal(nil, nil) {
+	if Concrete(nil) || Equal(nil, nil) || Equal(&Type{}, &Type{}) {
 		t.Fatal("invalid types considered resolved")
 	}
 }

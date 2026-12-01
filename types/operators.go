@@ -25,45 +25,52 @@ func Binary(operator string, left, right *Type) (Operation, error) {
 	}
 	switch operator {
 	case "==", "!=":
-		if RuntimeNumeric(left) && RuntimeNumeric(right) {
-			return Operation{Bool, ExactNumericComparison}, nil
-		}
-		return Operation{Bool, Direct}, nil
+		return equalityOperation(left, right), nil
 	case "&&", "||":
 		return Operation{Bool, ShortCircuit}, nil
+	default:
+		return valueOperation(operator, left, right)
 	}
+}
+
+func equalityOperation(left, right *Type) Operation {
+	if RuntimeNumeric(left) && RuntimeNumeric(right) {
+		return Operation{Bool, ExactNumericComparison}
+	}
+	return Operation{Bool, Direct}
+}
+
+func valueOperation(operator string, left, right *Type) (Operation, error) {
 	if RuntimeNumeric(left) && RuntimeNumeric(right) {
 		return numericBinary(operator, left, right)
 	}
-	if operator == "+" && Equal(left, Text) && Equal(right, Text) {
+	if operator == "+" && stringPair(left, right) {
 		return Operation{Text, Direct}, nil
 	}
 	return unsupportedOperator(operator, left, right)
 }
 
+func stringPair(left, right *Type) bool {
+	return Equal(left, Text) && Equal(right, Text)
+}
+
 func runtimeOperand(t *Type) bool {
-	if !Concrete(t) {
-		return false
-	}
+	return t.Kind() != Never && availableDescriptor(t)
+}
+
+// Never may appear inside a descriptor (for example fn()->Never) even
+// though it is not an operand value. Unsupported widths are not available.
+func availableDescriptor(t *Type) bool {
 	switch t.Kind() {
-	case Never:
+	case Invalid, Variable:
 		return false
 	case Integer, Float:
 		return RuntimeNumeric(t)
+	default:
+		return !t.anyChild(func(child *Type) bool {
+			return !availableDescriptor(child)
+		})
 	}
-	// The runtime surface of composite constructors is a later checker
-	// decision. Reject unsupported numeric widths anywhere in a descriptor.
-	for _, arg := range t.args {
-		if !runtimeOperand(arg) {
-			return false
-		}
-	}
-	for _, param := range t.params {
-		if !runtimeOperand(param.Type) {
-			return false
-		}
-	}
-	return true
 }
 
 func numericBinary(operator string, left, right *Type) (Operation, error) {
@@ -118,7 +125,7 @@ func ExplicitConversion(from, to *Type) bool {
 	if !runtimeOperand(from) {
 		return false
 	}
-	if !(RuntimeNumeric(to) || Equal(to, Text)) {
+	if !RuntimeNumeric(to) && !Equal(to, Text) {
 		return false
 	}
 	return RuntimeNumeric(from) || Equal(from, Text) || Equal(from, Bool)

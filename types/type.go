@@ -90,9 +90,9 @@ var (
 	F64  = &Type{kind: Float, id: "f64", bits: 64}
 	Bool = primitive(Boolean, "Bool")
 	Text = primitive(String, "String")
-	Void = primitive(Unit, "Unit")
-	Absent = primitive(None, "None")
-	Bottom = primitive(Never, "Never")
+	UnitType = primitive(Unit, "Unit")
+	NoneType = primitive(None, "None")
+	NeverType = primitive(Never, "Never")
 	IntRange = primitive(Range, "Range")
 )
 
@@ -105,7 +105,7 @@ func FreshVariable() *Type {
 }
 
 func Equal(left, right *Type) bool {
-	return left != nil && right != nil && left.ID() == right.ID()
+	return left.Kind() != Invalid && right.Kind() != Invalid && left.ID() == right.ID()
 }
 
 // Numeric constructs a fixed-width descriptor, not an implemented runtime
@@ -149,8 +149,11 @@ func RuntimeNumeric(t *Type) bool {
 // currently exposes every constructor or its eventual runtime layout.
 func Apply(kind Kind, args ...*Type) (*Type, error) {
 	name, arity := constructor(kind)
-	if name == "" || !validArity(arity, len(args)) || !validTypes(args) {
+	if name == "" || !validArity(arity, len(args)) {
 		return nil, fmt.Errorf("invalid type constructor %d with %d arguments", kind, len(args))
+	}
+	if !validTypes(args) {
+		return nil, fmt.Errorf("invalid constructor argument")
 	}
 	return &Type{kind: kind, id: ID(name + "<" + typeList(args) + ">"), args: slices.Clone(args)}, nil
 }
@@ -182,12 +185,19 @@ func validArity(arity, count int) bool {
 }
 
 func validTypes(args []*Type) bool {
-	for _, arg := range args {
-		if arg.Kind() == Invalid {
-			return false
-		}
+	return !slices.ContainsFunc(args, func(arg *Type) bool {
+		return arg.Kind() == Invalid
+	})
+}
+
+// anyChild visits type arguments and function parameters without allocating.
+func (t *Type) anyChild(test func(*Type) bool) bool {
+	if slices.ContainsFunc(t.args, test) {
+		return true
 	}
-	return true
+	return slices.ContainsFunc(t.params, func(param Parameter) bool {
+		return test(param.Type)
+	})
 }
 
 func typeList(args []*Type) string {
