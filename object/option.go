@@ -1,14 +1,14 @@
 package object
 
 // Option is an explicit optional value. Its zero value is None.
-// The presence tag is independent of the legacy language NULL singleton.
+// Unit is a valid payload, distinct from the absent tag.
 type Option struct {
 	value   Object
 	present bool
 }
 
 // NewSome constructs a present value. A nil host value or the legacy
-// language NULL is not a valid payload. Nested Options are ordinary values.
+// host Null is not a valid payload. Unit and nested Options are ordinary values.
 func NewSome(value Object) (*Option, bool) {
 	if value == nil || value.Type() == NULL_OBJ {
 		return nil, false

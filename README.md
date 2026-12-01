@@ -378,7 +378,7 @@ string(false)    // "false"
 All four functions take exactly one argument. `type(value)` returns the
 stable uppercase runtime type name (for example, `INTEGER`, `FLOAT`,
 `BOOLEAN`, `STRING`, `ARRAY`, `HASHMAP`, `FUNCTION`, `BUILTIN`,
-`RANGE`, or legacy `NULL`). It does not create type objects or perform
+`RANGE`, `OPTION`, `RESULT`, or `UNIT`). It does not create type objects or perform
 static type checking.
 
 | Input | `int(value)` | `float(value)` | `string(value)` |
@@ -387,7 +387,7 @@ static type checking.
 | Float | Truncate toward zero; checked int64 bounds | Same finite value | Shortest round-tripping decimal, retaining Float syntax |
 | Boolean | false → 0, true → 1 | false → 0.0, true → 1.0 | `"false"` or `"true"` |
 | String | Signed decimal integer | Signed decimal number with optional fraction and exponent | Same string |
-| Legacy internal NULL or other types | Runtime error | Runtime error | Runtime error |
+| Unit or other unsupported types | Runtime error | Runtime error | Runtime error |
 
 Numeric strings use ASCII digits and an optional leading sign; leading
 zeros are accepted and interpreted as decimal. `int("1.0")` and
@@ -395,11 +395,11 @@ zeros are accepted and interpreted as decimal. `int("1.0")` and
 underscores and empty strings. `float()` uses the decimal grammar
 described above, also accepting integer text and an optional sign.
 `.5`, `1.`, NaN and infinities are rejected. Overflow and invalid
-conversions are runtime errors, not NULL results. Float underflow and
+conversions are runtime diagnostics, not Unit or None results. Float underflow and
 signed zero follow the normal binary64 rules.
 
 `string()` is scalar formatting, not general serialization; collections,
-functions and the legacy NULL value are not silently stringified.
+functions and Unit are not silently stringified.
 These explicit conversions do not change implicit arithmetic, equality,
 truthiness, hash-key or range rules. Builtins share the engine-independent
 `object.BuiltinFunction` contract in the `builtin` package.
@@ -541,8 +541,8 @@ type(ch)                   // "OPTION"
 explicitly returns the payload or fallback. Like other builtins, arguments
 are eager; the fallback is evaluated even when the value is present.
 There is no implicit extraction or panicking unwrap operation.
-`some` rejects the legacy NULL value; `some(none())` remains a distinct
-present nested Option. Both Some and None are truthy under the existing
+`some(())` is a present Unit payload; `some(none())` remains a distinct
+present nested Option. Legacy host Null/nil payloads are rejected. Both Some and None are truthy under the existing
 truthiness rules; test presence with `is_some`, not `if (option)`.
 Option values cannot be hash keys. `type` reports `OPTION`; static
 `Option<T>` checking and exhaustive pattern matching are not implemented.
@@ -560,8 +560,9 @@ unwrap_or(failure, 0)       // 0
 type(failure)               // "RESULT"
 ```
 
-`ok(value)` and `err(value)` construct Result values. They reject legacy
-NULL and do not turn an evaluator diagnostic into a value.
+`ok(value)` and `err(value)` construct Result values, including Unit
+payloads such as `ok(())`. They reject legacy host Null/nil and do not turn
+an evaluator diagnostic into a value.
 `is_ok` tests the success tag; `error_value` returns Some(error) for Err
 and None for Ok. `unwrap_or` accepts either Option or Result; its fallback
 is eager. Results compare by tag and ordinary payload equality, including
@@ -604,7 +605,7 @@ an operand error propagates immediately. `!=` is the negation of `==`.
 | Two arrays, hashes, functions, builtins, or ranges | `true` only for the same object; contents are not compared recursively |
 | Two Options | Compare the presence tag and, if both are present, their payloads using ordinary equality |
 | Two Results | Compare the success tag and payloads using ordinary equality |
-| Legacy internal null values | The same internal null singleton compares equal |
+| Two Units | Equal (Unit has exactly one value) |
 
 ```monkey
 "日" + "本" == "日本"  // true
@@ -626,7 +627,19 @@ if (x > 5) {
 }
 ```
 
-`if` is an expression and returns a value.
+With an `else` branch, `if` returns the last evaluated value of the selected
+branch. Without `else`, it executes the selected body for its effects and
+always produces Unit (`()`) on normal completion, regardless of the
+condition. A `return`, `break`, `continue`, or diagnostic still propagates.
+
+```monkey
+if (true) { 42 }             // ()
+if (false) { 42 }            // ()
+if (true) { 42 } else { 0 } // 42
+```
+
+This changes the old one-sided if behavior: write an explicit else when
+you need the branch value.
 
 ### For Loops
 
@@ -652,7 +665,7 @@ lazy and do not allocate an array.
 
 The loop variable belongs to a loop-local scope, so an outer variable
 with the same name is not overwritten. Assignments to other variables
-in outer scopes still work. A loop produces `null`; `return` and
+in outer scopes still work. A loop produces Unit (`()`); `return` and
 errors propagate immediately. C-style three-clause `for` and `++` are not
 supported.
 
@@ -676,7 +689,7 @@ total // 13: 1 + 3 + 4 + 5
 The condition is evaluated before the first iteration and again before each
 later iteration, including after `continue`. A false initial condition skips
 the body. `break` exits without another condition evaluation. Conditions use
-the same truthiness as `if`: `false` and the existing null value are false;
+the same truthiness as `if`: `false` and Unit (`()`) are falsey;
 other values, including `0`, empty strings, and empty arrays, are true.
 
 Each condition is evaluated in the surrounding scope. The body uses a separate
@@ -740,7 +753,10 @@ add(3, 4)  // 7
 
 Functions are first-class values. The last evaluated expression is the return value.
 Function calls require exactly the declared number of arguments; otherwise
-they return a Monkey runtime error. An empty function body returns `null`.
+they return a Monkey runtime error. An empty function body returns Unit (`()`).
+A bare `return;` (or `return` immediately before a closing brace or EOF)
+returns Unit; `return ();` is equivalent. A newline alone does not end a
+return statement with a following expression.
 
 
 ```monkey
@@ -771,7 +787,7 @@ twice(n = n + 1)  // 3; n is now 2
 let unless = fn(condition, lazy body) {
     if (!condition) { body; }
 };
-unless(true, 1 / 0)  // null; no division occurs
+unless(true, 1 / 0)  // (); no division occurs
 
 let repeat = fn(count, lazy body) {
     for i in range(count) { body; }
@@ -994,11 +1010,11 @@ Direct subscripting has a value-or-None runtime contract, not a uniform
 but using None in an operation requiring another type is a type diagnostic.
 Static checking of this union-like result remains a future design task.
 
-During the staged NULL migration, existing code or host-created containers
-may still contain a legacy NULL. Looking up such a present payload reports
-a diagnostic rather than manufacturing Some(NULL) or falsely returning None.
-Use an explicit `none()` if absence is intentional. This transitional
-boundary does not change array/hash construction, iteration or push.
+Unit is an ordinary payload: [()][0] is (), while get([()], 0) is Some(())
+and get([], 0) is None. Monkey source no longer creates legacy Null.
+Host-created containers containing an old Null or Go nil still produce
+a diagnostic on lookup; this compatibility boundary does not change
+array/hash construction, iteration or push.
 `rest` returns a new array with the first element removed; empty and singleton
 inputs both return an empty array.
 
@@ -1075,7 +1091,8 @@ their callback once per element, in input order. Callbacks receive evaluated
 element values, even if their parameters are by-name. A callback may be a
 user function or builtin. User-function arity is checked even for empty input;
 builtin arity is checked when called. Filter requires a Boolean predicate.
-Map requires a non-null result; explicit Options (including None) are values.
+Map accepts Unit and explicit Options (including None) as ordinary values;
+legacy host Null/nil results are rejected.
 Callback errors propagate immediately with the original diagnostic; prior
 side effects are not rolled back and no partial result is returned.
 
@@ -1095,52 +1112,49 @@ existing hash display. The same unmodified hash produces corresponding key
 and value arrays. These functions share the engine-independent builtin
 implementation, with callable resolution supplied by the execution engine.
 
-## Null compatibility and planned types
+## Unit, absence and planned types
 
-### Current interpreter behavior
+Unit has exactly one value, written `()`, and runtime type name `UNIT`.
+It represents normal completion without a meaningful result. It is a
+regular value, equal to every other Unit, distinct from None, false,
+zero, and the empty string, and is not a hash key. It can be stored in
+collections and passed as a function argument, including `some(())`,
+`ok(())` and `err(())`.
 
-There is no `null` literal or keyword; `null` remains an ordinary identifier.
-The interpreter still returns a legacy internal null value for empty function
-or block bodies, a false `if` without `else`, completed loops, and `print`.
-Array/string/hash subscripting returns a direct value or None; `get`,
-`first` and `last` return explicit Options. `rest([])` and `rest([x])`
-return empty arrays.
-Functions with no explicit `return` still return their last evaluated value.
+```monkey
+type(())                    // "UNIT"
+fn() {}()                   // ()
+fn() { return; 42 }()       // ()
+if (true) { print("ok") }   // prints ok, returns ()
+get([()], 0)                // Some(())
+get([], 0)                  // None
+```
 
-This legacy value can be stored and passed to functions, but cannot be a hash
-key. It compares equal to other internal null results, and unequal to every
-other type. It and `false` are falsey; `0`, empty strings, and empty collections
-are truthy. The REPL displays it as `null`. Runtime errors still propagate
-immediately as diagnostics. These behaviors remain compatible during migration.
-
-### Target design and staged migration
+Empty bodies, bare return, loops, print and if without else now yield
+Unit. A function with no explicit return still returns its last evaluated
+value; trailing semicolons do not discard that value. The REPL displays
+Unit as `()`. A completely empty or comment-only submission has no result
+(Go nil), which is distinct from a submission evaluating to Unit.
+Unit and false are falsey under the current dynamic condition rules;
+static Boolean-only conditions will be considered during type checking.
+No `null` literal or keyword exists. The Go host's deprecated Null object
+and evaluator.NULL remain solely for backwards compatibility, not normal
+Monkey evaluation. Explicitly host-injected Null values are outside the
+non-null language guarantee.
 
 The adopted direction in [#197](https://github.com/smirror/monkey-go/issues/197)
-is non-null ordinary values: `Option<T>` represents absence, `Unit` represents
-no meaningful result, and `Result<T, E>` represents a recoverable failure.
-The runtime Option representation, string/array/hash lookup, and first/last
-are implemented.
-Result is implemented for recoverable file I/O and explicit construction.
-Unit, static type checking, automatic propagation syntax and the remaining
-legacy NULL migrations are **not implemented yet**.
+separates the roles of Unit, Option, Result and terminating diagnostics.
+The runtime representations and explicit handling APIs are implemented.
+Static type checking, generic type arguments, exhaustiveness, and automatic
+propagation syntax remain future work. The shared specification and conformance
+suite are tracked in [#211](https://github.com/smirror/monkey-go/issues/211)
+and [#212](https://github.com/smirror/monkey-go/issues/212).
 
-| Current behavior | Target or decision for a follow-up task |
-|------------------|-----------------------------------------|
-| Empty bodies, `print`, completed loops | `Unit`; define its display and use in conditions |
-| Empty `first` / `last`, missing hash keys | `first` / `last` / `get` return Option; direct subscripting returns the value or None (#241) |
-| Out-of-bounds indexing | String and array indexing return None; negative indices count from the end (#241) |
-| `if` without `else` | Decide statement/`Unit` behavior versus value-returning expressions that require `else` or return `Option<T>` |
-| `rest([])` | Returns an empty array (#241) |
-| Runtime errors | Explicit Result chains; terminating diagnostics propagate unchanged (#210). Migration of existing recoverable operations remains separate. |
-
-First, equality and the existing compatibility rules are fixed. Follow-up work
-will introduce the runtime types and explicit handling one step at a time, with
-migration examples and conformance tests for each changed API. A later static
-checking stage must address types, exhaustive branching, and unhandled failures;
-runtime `Option` / `Result` values alone do not prevent handling mistakes before
-execution. The shared specification and conformance suite are tracked in
-[#211](https://github.com/smirror/monkey-go/issues/211) and
-[#212](https://github.com/smirror/monkey-go/issues/212).
+Compatibility changes (#250): code comparing the old internal null
+result should compare against `()`; code expecting the value of a
+successful if without else should supply an else branch. Unit is not
+the None tag, and Option/Result payloads no longer need to reject
+successful procedures.
 
 ## Source Locations
 

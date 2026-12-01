@@ -472,8 +472,8 @@
         "source": "if (false) { 1 }",
         "want": {
           "value": {
-            "type": "NULL",
-            "inspect": "null"
+            "type": "UNIT",
+            "inspect": "()"
           }
         }
       }
@@ -826,15 +826,15 @@
     ]
   },
   {
-    "name": "print-null",
+    "name": "print-unit",
     "steps": [
       {
         "file": "case.mk",
         "source": "print(\"hello\")",
         "want": {
           "value": {
-            "type": "NULL",
-            "inspect": "null"
+            "type": "UNIT",
+            "inspect": "()"
           },
           "stdout": "hello\n"
         }
@@ -1356,6 +1356,156 @@
               ]
             }
           ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "unit-literal",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "()",
+        "want": {
+          "value": {
+            "type": "UNIT",
+            "inspect": "()"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "unit-empty-body",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "fn() {}()",
+        "want": {
+          "value": {
+            "type": "UNIT",
+            "inspect": "()"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "unit-bare-return",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "fn() { return; 42 }()",
+        "want": {
+          "value": {
+            "type": "UNIT",
+            "inspect": "()"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "unit-if-no-else-true",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "if (true) { 42 }",
+        "want": {
+          "value": {
+            "type": "UNIT",
+            "inspect": "()"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "unit-if-no-else-effects",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let n = 0; let u = if (true) { n += 1; 42 }; u == () && n == 1",
+        "want": {
+          "value": {
+            "type": "BOOLEAN",
+            "inspect": "true"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "unit-option-distinction",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "get([()], 0) == some(()) && get([], 0) == none() && () != none()",
+        "want": {
+          "value": {
+            "type": "BOOLEAN",
+            "inspect": "true"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "unit-result-payload",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "unwrap_or(ok(()), 42) == ()",
+        "want": {
+          "value": {
+            "type": "BOOLEAN",
+            "inspect": "true"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "unit-loop",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "for i in [1, 2] { i }",
+        "want": {
+          "value": {
+            "type": "UNIT",
+            "inspect": "()"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "unit-macro",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let u = macro() { () }; u()",
+        "want": {
+          "value": {
+            "type": "UNIT",
+            "inspect": "()"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "unit-if-else-value",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "if (true) { 42 } else { 0 }",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          }
         }
       }
     ]
