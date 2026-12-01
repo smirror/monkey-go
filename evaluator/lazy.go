@@ -31,7 +31,7 @@ func evalArguments(expressions []ast.Expression, parameters []*ast.Identifier, e
 	var result []object.Object
 	for i, expression := range expressions {
 		if i < len(parameters) && parameters[i].ByName {
-			result = append(result, &deferredArgument{expression: expression, env: env})
+			result = append(result, &deferredArgument{expression: expression, env: env.Capture()})
 			continue
 		}
 		value := eval(expression, env)

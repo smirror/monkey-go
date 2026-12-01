@@ -6,10 +6,16 @@ import (
 )
 
 type Environment struct {
-	store        map[ast.Symbol]Object
+	store        map[ast.Symbol]*bindingCell
+	shared       bool
 	builtins     map[string]*Builtin
 	outer        *Environment
 	macroContext *ast.SyntaxContext
+}
+
+type bindingCell struct {
+	value   Object
+	mutable bool
 }
 
 func NewEnclosedEnvironment(outer *Environment) *Environment {
@@ -20,8 +26,7 @@ func NewEnclosedEnvironment(outer *Environment) *Environment {
 }
 
 func NewEnvironment() *Environment {
-	s := make(map[ast.Symbol]Object)
-	return &Environment{store: s}
+	return &Environment{store: make(map[ast.Symbol]*bindingCell)}
 }
 
 // NewEnvironmentWithBuiltins creates a root environment with session-local
@@ -32,14 +37,27 @@ func NewEnvironmentWithBuiltins(builtins map[string]*Builtin) *Environment {
 	return env
 }
 
-// LookupBuiltin does not consult or modify ordinary variable bindings.
+// Capture snapshots visible names, not their values. Each existing binding
+// cell remains shared; new declarations cannot redirect a captured name.
+// Copy-on-write maps defer copying until a declaration actually changes a
+// shared scope. A session serializes access to its environments.
+func (e *Environment) Capture() *Environment {
+	if e == nil {
+		return nil
+	}
+	e.shared = true
+	snapshot := *e
+	snapshot.outer = e.outer.Capture()
+	return &snapshot
+}
+
 func (e *Environment) LookupBuiltin(name string) (*Builtin, bool) {
 	builtin, ok := e.builtins[name]
 	return builtin, ok
 }
 
-// NewMacroEnvironment isolates a template's own bindings for this execution.
-// Declarations originating in argument syntax pass through to the caller.
+// NewMacroEnvironment isolates template-introduced bindings. Declarations
+// originating in argument syntax pass through to the caller.
 func NewMacroEnvironment(outer *Environment, context *ast.SyntaxContext) *Environment {
 	env := NewEnclosedEnvironment(outer)
 	env.macroContext = context
@@ -50,6 +68,8 @@ func (e *Environment) Get(name string) (Object, bool) {
 	return e.GetSymbol(ast.Symbol{Name: name})
 }
 
+// Set declares a new mutable host binding. It never changes an existing
+// cell, even if the previous declaration was immutable.
 func (e *Environment) Set(name string, val Object) Object {
 	return e.SetSymbol(ast.Symbol{Name: name}, val)
 }
@@ -58,76 +78,93 @@ func (e *Environment) Reassign(name string, val Object) (Object, bool) {
 	return e.ReassignSymbol(ast.Symbol{Name: name}, val)
 }
 
-// Binding identifies an existing storage slot, even if later declarations
-// shadow its name. It is obtained from ResolveBinding, not constructed directly.
+// Binding identifies a stable storage cell, independent of later shadowing.
 type Binding struct {
-	owner  *Environment
-	symbol ast.Symbol
+	cell *bindingCell
 }
 
 func (b Binding) Value() Object {
-	return b.owner.store[b.symbol]
+	return b.cell.value
 }
 
+func (b Binding) Mutable() bool {
+	return b.cell != nil && b.cell.mutable
+}
+
+// Set rejects immutable or unresolved bindings. Only a fresh declaration
+// creates a new cell; direct host callers cannot bypass mutability.
 func (b Binding) Set(value Object) Object {
-	b.owner.store[b.symbol] = value
+	if !b.Mutable() {
+		return nil
+	}
+	b.cell.value = value
 	return value
 }
 
-// ResolveBinding resolves a symbol once for operations that read and update
-// the same slot. The returned Binding is valid only if ok is true.
-func (e *Environment) ResolveBinding(symbol ast.Symbol) (binding Binding, ok bool) {
-	owner, key := e.resolve(symbol)
-	return Binding{owner: owner, symbol: key}, owner != nil
+func (e *Environment) ResolveBinding(symbol ast.Symbol) (Binding, bool) {
+	cell := e.resolve(symbol)
+	return Binding{cell: cell}, cell != nil
 }
 
 func (e *Environment) GetSymbol(symbol ast.Symbol) (Object, bool) {
-	owner, key := e.resolve(symbol)
-	if owner == nil {
+	cell := e.resolve(symbol)
+	if cell == nil {
 		return nil, false
 	}
-	return owner.store[key], true
+	return cell.value, true
 }
 
 func (e *Environment) SetSymbol(symbol ast.Symbol, val Object) Object {
-	owner := e
-	for owner.outer != nil {
-		if owner.macroContext == nil || symbol.Context == owner.macroContext {
-			break
-		}
-		owner = owner.outer
+	return e.DeclareSymbol(symbol, val, true)
+}
+
+// DeclareSymbol introduces a distinct cell in the appropriate lexical scope.
+// Macro argument declarations retain caller scope, while introduced names
+// belong to their expansion. No existing cell is overwritten.
+func (e *Environment) DeclareSymbol(symbol ast.Symbol, val Object, mutable bool) Object {
+	owner := e.declarationOwner(symbol)
+	if owner.shared {
+		owner.store = maps.Clone(owner.store)
+		owner.shared = false
 	}
-	owner.store[symbol] = val
+	owner.store[symbol] = &bindingCell{value: val, mutable: mutable}
 	return val
 }
 
+func (e *Environment) declarationOwner(symbol ast.Symbol) *Environment {
+	for e.outer != nil {
+		if e.macroContext == nil || symbol.Context == e.macroContext {
+			break
+		}
+		e = e.outer
+	}
+	return e
+}
+
 func (e *Environment) ReassignSymbol(symbol ast.Symbol, val Object) (Object, bool) {
-	owner, key := e.resolve(symbol)
-	if owner == nil {
+	binding, ok := e.ResolveBinding(symbol)
+	if !ok || !binding.Mutable() {
 		return nil, false
 	}
-	owner.store[key] = val
-	return val, true
+	return binding.Set(val), true
 }
 
-// A template reference first sees bindings from the same syntax origin. If
-// none was executed, its free name resolves in the top-level definition scope,
-// never in a caller's unrelated local scope. Macros are top-level declarations.
-func (e *Environment) resolve(symbol ast.Symbol) (*Environment, ast.Symbol) {
-	if owner := e.findBinding(symbol); owner != nil {
-		return owner, symbol
+// Template references first see bindings of the same syntax origin, then
+// resolve free names at the top level, never in an unrelated caller scope.
+func (e *Environment) resolve(symbol ast.Symbol) *bindingCell {
+	if cell := e.findBinding(symbol); cell != nil {
+		return cell
 	}
 	if symbol.Context == nil {
-		return nil, symbol
+		return nil
 	}
-	global := ast.Symbol{Name: symbol.Name}
-	return e.root().findBinding(global), global
+	return e.root().findBinding(ast.Symbol{Name: symbol.Name})
 }
 
-func (e *Environment) findBinding(symbol ast.Symbol) *Environment {
+func (e *Environment) findBinding(symbol ast.Symbol) *bindingCell {
 	for env := e; env != nil; env = env.outer {
-		if _, ok := env.store[symbol]; ok {
-			return env
+		if cell := env.store[symbol]; cell != nil {
+			return cell
 		}
 	}
 	return nil

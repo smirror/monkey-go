@@ -16,7 +16,12 @@ func (p *Parser) parseForStatement() ast.Statement {
 }
 
 func (p *Parser) parseForInStatement(forToken token.Token) ast.Statement {
+	mutable := p.curToken.Literal == "mut" && p.peekTokenIs(token.IDENT)
+	if mutable {
+		p.nextToken()
+	}
 	variable := identifier(p.curToken)
+	variable.Mutable = mutable
 	if !p.expectPeek(token.IN) {
 		return nil
 	}

@@ -192,7 +192,10 @@ func (p *Parser) parseLetStatement() ast.Statement {
 	if !p.expectPeek(token.IDENT) {
 		return nil
 	}
-
+	if p.curToken.Literal == "mut" && p.peekTokenIs(token.IDENT) {
+		stmt.Mutable = true
+		p.nextToken()
+	}
 	stmt.Name = identifier(p.curToken)
 
 	if !p.expectPeek(token.ASSIGN) {
@@ -527,16 +530,29 @@ func (p *Parser) parseCallableParameter(callable token.TokenType) *ast.Identifie
 	}
 	ident := identifier(p.curToken)
 	if callable == token.FUNCTION {
-		// Contextual modifier: fn(lazy) still binds a normal parameter named lazy.
-		if ident.Value == "lazy" && p.peekTokenIs(token.IDENT) {
-			p.nextToken()
-			ident = identifier(p.curToken)
-			ident.ByName = true
-		}
+		ident = p.parseFunctionParameterModifiers(ident)
 	}
 	if p.peekTokenIs(token.COLON) {
 		return p.parseParameterAnnotation(ident, callable)
 	}
+	return ident
+}
+
+// Contextual modifiers: fn(mut), fn(lazy), and let mut = ... remain valid names.
+// The canonical combined order is lazy mut name.
+func (p *Parser) parseFunctionParameterModifiers(ident *ast.Identifier) *ast.Identifier {
+	byName := ident.Value == "lazy" && p.peekTokenIs(token.IDENT)
+	if byName {
+		p.nextToken()
+		ident = identifier(p.curToken)
+	}
+	mutable := ident.Value == "mut" && p.peekTokenIs(token.IDENT)
+	if mutable {
+		p.nextToken()
+		ident = identifier(p.curToken)
+	}
+	ident.ByName = byName
+	ident.Mutable = mutable
 	return ident
 }
 

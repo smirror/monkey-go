@@ -75,7 +75,7 @@ func evalLiteral(node ast.Expression, env *object.Environment) object.Object {
 func evalCompositeLiteral(node ast.Expression, env *object.Environment) object.Object {
 	switch node := node.(type) {
 	case *ast.FunctionLiteral:
-		return &object.Function{Parameters: node.Parameters, Env: env, Body: node.Body}
+		return &object.Function{Parameters: node.Parameters, Env: env.Capture(), Body: node.Body}
 	case *ast.MacroLiteral:
 		return newError("macro literals are only supported in top-level declarations")
 	case *ast.ArrayLiteral:
@@ -106,12 +106,24 @@ func evalPrefixExpressionNode(node *ast.PrefixExpression, env *object.Environmen
 }
 
 func evalLetStatement(node *ast.LetStatement, env *object.Environment) object.Object {
+	if literal, ok := node.Value.(*ast.FunctionLiteral); ok {
+		return declareFunction(node, literal, env)
+	}
 	value := eval(node.Value, env)
 	if isEvaluationExit(value) {
 		return value
 	}
-	env.SetSymbol(node.Name.Symbol(), value)
+	env.DeclareSymbol(node.Name.Symbol(), value, node.Mutable)
 	return value
+}
+
+// Direct named function declarations bind themselves before capturing the
+// lexical environment, enabling recursion even when shadowing an older name.
+func declareFunction(node *ast.LetStatement, literal *ast.FunctionLiteral, env *object.Environment) object.Object {
+	fn := &object.Function{Parameters: literal.Parameters, Body: literal.Body}
+	env.DeclareSymbol(node.Name.Symbol(), fn, node.Mutable)
+	fn.Env = env.Capture()
+	return fn
 }
 
 func evalCallExpression(node *ast.CallExpression, env *object.Environment) object.Object {

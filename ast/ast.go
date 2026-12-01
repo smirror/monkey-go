@@ -49,9 +49,10 @@ func (p *Program) String() string {
 
 type LetStatement struct {
 	SourceLocation
-	Token token.Token // token.LET token
-	Name  *Identifier
-	Value Expression
+	Token   token.Token // token.LET token
+	Name    *Identifier
+	Value   Expression
+	Mutable bool
 }
 
 func (ls *LetStatement) statementNode()       {}
@@ -60,6 +61,9 @@ func (ls *LetStatement) String() string {
 	var out bytes.Buffer
 
 	out.WriteString(ls.TokenLiteral() + " ")
+	if ls.Mutable {
+		out.WriteString("mut ")
+	}
 	out.WriteString(ls.Name.String())
 	out.WriteString(" = ")
 
@@ -136,6 +140,7 @@ type Identifier struct {
 	Value               string
 	Context             *SyntaxContext
 	ByName              bool // Only set on function parameters declared with lazy.
+	Mutable             bool // Only set on explicitly mutable parameters or loop binders.
 	IdentifierParameter bool // Only set on macro parameters declared with : ident.
 }
 
@@ -145,13 +150,17 @@ func (i *Identifier) String() string       { return i.Value }
 
 // ParameterString includes modifiers and syntax annotations in a declaration.
 func (i *Identifier) ParameterString() string {
+	var prefix string
 	if i.ByName {
-		return "lazy " + i.Value
+		prefix = "lazy "
+	}
+	if i.Mutable {
+		prefix += "mut "
 	}
 	if i.IdentifierParameter {
 		return i.Value + ": ident"
 	}
-	return i.Value
+	return prefix + i.Value
 }
 
 // UnitLiteral represents the explicit expression ().
@@ -274,7 +283,7 @@ func (fs *ForInStatement) String() string {
 	var out bytes.Buffer
 	out.WriteString("for ")
 	if fs.Variable != nil {
-		out.WriteString(fs.Variable.String())
+		out.WriteString(fs.Variable.ParameterString())
 	}
 	out.WriteString(" in ")
 	if fs.Iterable != nil {

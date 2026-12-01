@@ -24,15 +24,27 @@ func forceBinding(value object.Object) object.Object {
 // Updating the binding rather than resolving the name again prevents an RHS
 // declaration from accidentally redirecting the assignment to a new slot.
 func evalCompoundAssignment(node *ast.InfixExpression, env *object.Environment) object.Object {
-	ident, ok := assignmentIdentifier(node.Left)
+	binding, failure := resolveAssignment(node.Left, env)
+	if failure != nil {
+		return failure
+	}
+	return updateCompoundBinding(node, env, binding)
+}
+
+// Validate the target before evaluating RHS effects or forcing lazy values.
+func resolveAssignment(left ast.Expression, env *object.Environment) (object.Binding, object.Object) {
+	ident, ok := assignmentIdentifier(left)
 	if !ok {
-		return newError("left side of assignment must be an identifier")
+		return object.Binding{}, newError("left side of assignment must be an identifier")
 	}
 	binding, ok := env.ResolveBinding(ident.Symbol())
 	if !ok {
-		return withErrorSpan(newError("identifier not found: %s", ident.Value), ident.Span())
+		return binding, withErrorSpan(newError("identifier not found: %s", ident.Value), ident.Span())
 	}
-	return updateCompoundBinding(node, env, binding)
+	if !binding.Mutable() {
+		return binding, withErrorSpan(newError("cannot assign to immutable binding: %s", ident.Value), ident.Span())
+	}
+	return binding, nil
 }
 
 func updateCompoundBinding(node *ast.InfixExpression, env *object.Environment, binding object.Binding) object.Object {
