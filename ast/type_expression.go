@@ -1,0 +1,83 @@
+package ast
+
+import (
+	"monkey-go/token"
+	"strings"
+)
+
+// TypeForm describes syntax, not a checked type. Names in annotations
+// belong to the type namespace and are never executable identifiers.
+type TypeForm uint8
+
+const (
+	NamedType TypeForm = iota
+	UnionType
+	FunctionType
+	GroupedType
+)
+
+type TypeParameter struct {
+	Type   *TypeExpression
+	ByName bool
+}
+
+// TypeExpression is a source-located type syntax node, not an Expression.
+// NamedType carries constructor arguments; UnionType carries its members;
+// GroupedType has zero (Unit) or one member. FunctionType has parameters
+// and an explicit result. The parser does not resolve type names or arity.
+type TypeExpression struct {
+	SourceLocation
+	Token      token.Token
+	Form       TypeForm
+	Arguments  []*TypeExpression
+	Parameters []TypeParameter
+	Result     *TypeExpression
+}
+
+func (t *TypeExpression) TokenLiteral() string { return t.Token.Literal }
+
+func (t *TypeExpression) String() string {
+	switch t.Form {
+	case UnionType:
+		return typeStrings(t.Arguments, " | ")
+	case FunctionType:
+		return t.functionString()
+	case GroupedType:
+		return "(" + typeStrings(t.Arguments, ", ") + ")"
+	default:
+		return t.namedString()
+	}
+}
+
+func (t *TypeExpression) namedString() string {
+	if len(t.Arguments) == 0 {
+		return t.Token.Literal
+	}
+	return t.Token.Literal + "<" + typeStrings(t.Arguments, ", ") + ">"
+}
+
+func (t *TypeExpression) functionString() string {
+	params := make([]string, len(t.Parameters))
+	for i, param := range t.Parameters {
+		params[i] = param.Type.String()
+		if param.ByName {
+			params[i] = "lazy " + params[i]
+		}
+	}
+	return "fn(" + strings.Join(params, ", ") + ") -> " + t.Result.String()
+}
+
+func typeStrings(types []*TypeExpression, separator string) string {
+	names := make([]string, len(types))
+	for i, typ := range types {
+		names[i] = typ.String()
+	}
+	return strings.Join(names, separator)
+}
+
+func annotationString(prefix string, annotation *TypeExpression) string {
+	if annotation == nil {
+		return ""
+	}
+	return prefix + annotation.String()
+}

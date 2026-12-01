@@ -64,7 +64,7 @@ func (ls *LetStatement) String() string {
 	if ls.Mutable {
 		out.WriteString("mut ")
 	}
-	out.WriteString(ls.Name.String())
+	out.WriteString(ls.Name.ParameterString())
 	out.WriteString(" = ")
 
 	if ls.Value != nil {
@@ -144,6 +144,7 @@ type Identifier struct {
 	ByName              bool // Only set on function parameters declared with lazy.
 	Mutable             bool // Only set on explicitly mutable parameters or loop binders.
 	IdentifierParameter bool // Only set on macro parameters declared with : ident.
+	Annotation          *TypeExpression // Only set on typed declaration binders.
 }
 
 func (i *Identifier) expressionNode()      {}
@@ -162,7 +163,7 @@ func (i *Identifier) ParameterString() string {
 	if i.IdentifierParameter {
 		return i.Value + ": ident"
 	}
-	return prefix + i.Value
+	return prefix + i.Value + annotationString(": ", i.Annotation)
 }
 
 // UnitLiteral represents the explicit expression ().
@@ -346,6 +347,7 @@ type FunctionLiteral struct {
 	SourceLocation
 	Token      token.Token // 'fn' token
 	Parameters []*Identifier
+	ReturnType *TypeExpression
 	Body       *BlockStatement
 }
 
@@ -363,6 +365,7 @@ func (fl *FunctionLiteral) String() string {
 	out.WriteString("(")
 	out.WriteString(strings.Join(params, ", "))
 	out.WriteString(")")
+	out.WriteString(annotationString(" -> ", fl.ReturnType))
 	out.WriteString(fl.Body.String())
 
 	return out.String()
