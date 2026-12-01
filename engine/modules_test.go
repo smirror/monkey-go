@@ -46,7 +46,7 @@ func TestModulesUseDefinitionRelativePaths(t *testing.T) {
 func TestModuleCacheAndInitializationOrder(t *testing.T) {
 	var out bytes.Buffer
 	files := memoryModules{
-		"base.mk": "print(\"base\"); let n = 0; let next = fn() { n += 1 }; {\"next\": next}",
+		"base.mk": "print(\"base\"); let mut n = 0; let next = fn() { n += 1 }; {\"next\": next}",
 		"left.mk": "let base = import(\"base.mk\"); print(\"left\"); {\"base\": base}",
 		"right.mk": "let base = import(\"./base.mk\"); print(\"right\"); {\"base\": base}",
 	}
@@ -60,7 +60,7 @@ func TestModuleCacheAndInitializationOrder(t *testing.T) {
 }
 
 func TestModuleCachesAreSessionLocal(t *testing.T) {
-	files := memoryModules{"lib.mk": "let n = 0; {\"next\": fn() { n += 1 }}"}
+	files := memoryModules{"lib.mk": "let mut n = 0; {\"next\": fn() { n += 1 }}"}
 	a, b := moduleSession(files), moduleSession(files)
 	for _, tc := range []struct {
 		s *Session

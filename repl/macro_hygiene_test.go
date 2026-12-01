@@ -28,7 +28,7 @@ let first = run(100);
 let offset = 40;
 first * 100 + run(100);
 `, "342"},
-		{"assignment reaches definition environment", `let count = 0;
+		{"assignment reaches definition environment", `let mut count = 0;
 let tick = macro() { count = count + 1; };
 let run = fn(count) { tick(); count; };
 run(9);

@@ -125,7 +125,7 @@ func TestTemplateMacroREPLBehavior(t *testing.T) {
 		},
 		{
 			"for runs inside the template body",
-			"let sum = macro(values) { let total = 0; for value in values { total = total + value; } total; };\nsum([1, 2, 3]);\n",
+			"let sum = macro(values) { let mut total = 0; for value in values { total = total + value; } total; };\nsum([1, 2, 3]);\n",
 			"6",
 		},
 		{

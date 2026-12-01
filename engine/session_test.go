@@ -77,7 +77,7 @@ func checkDiagnostic(t *testing.T, result Result, kind diagnostic.Kind, message 
 
 func TestSessionDiagnosticsAndRecovery(t *testing.T) {
 	s := NewSession(Options{})
-	s.Execute("setup.mk", "let x = 1; let fail = fn() { 1 / 0 };")
+	s.Execute("setup.mk", "let mut x = 1; let fail = fn() { 1 / 0 };")
 	syntax := checkDiagnostic(t, s.Execute("syntax.mk", "x = 2; let = 1"), diagnostic.Syntax, "expected next token")
 	if syntax.Span.Source.Name != "syntax.mk" {
 		t.Fatalf("incorrect syntax source: %+v", syntax.Span)
