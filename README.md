@@ -56,6 +56,50 @@ Exit status: 0 on success, 1 on runtime or IO failure, 2 on invalid command
 usage, syntax errors or macro-expansion errors. Program output goes to stdout;
 diagnostics go to stderr with the original filename and source coordinates.
 
+### File access
+
+File I/O is disabled by default, including in embedded sessions and the REPL.
+Grant a directory explicitly for file execution:
+
+```sh
+./monkey run --fs-root ./data program.mk
+./monkey run --fs-root ./data --fs-write program.mk
+```
+
+Flags precede the source filename. The source file is loaded by the host as
+before; the root applies to program file I/O, not source loading. The first
+command grants reading only; the second grants reading and writing.
+
+```monkey
+let data = read_file("input.txt"); // Ok(text) or Err(code)
+if (is_ok(data)) {
+    print(unwrap_or(data, ""));
+} else {
+    print(unwrap_or(error_value(data), "unknown"));
+}
+write_file("output.txt", "日本"); // Ok(6) with write grant
+```
+
+Both operations return Result values; access denial, missing files, invalid
+paths or UTF-8, and filesystem failures are recoverable. Wrong argument
+types or arity are runtime diagnostics. Read preserves newline bytes; write
+creates or replaces a file (new file mode 0600 subject to umask), requires
+existing parent directories and is not atomic. Success returns the number
+of UTF-8 bytes written. Reads and writes are limited to 16 MiB per call.
+Failure codes are `permission_denied`, `invalid_path`, `not_found`,
+`invalid_utf8`, `too_large`, `not_regular_file`, and `io_error`.
+Raw OS error strings and absolute host paths are not included in results.
+
+Paths must be slash-separated relative paths within the granted directory;
+absolute paths, dot/parent components, backslashes and NULs are rejected.
+Go's `os.Root` enforces confinement during path resolution, including
+symlink traversal. Only regular files are accepted after opening.
+The root must be a trusted, dedicated directory: this is a filesystem
+capability, not a process sandbox. It does not isolate mount points, hard
+links, special-file opening (which may block), resource usage across calls
+or trusted host code. Do not grant a directory with such unsafe entries to
+untrusted scripts. Writes may be partially applied if I/O fails.
+
 ### Embed the interpreter in Go
 
 ```go
@@ -68,6 +112,12 @@ if len(result.Diagnostics) == 0 {
     fmt.Println(result.Value.Inspect()) // 42
 }
 ```
+
+To grant file access, import `monkey-go/fileio`, open a directory with
+`os.OpenRoot`, and set `engine.Options.Files` to
+`fileio.Access{Root: root, Read: true, Write: false}`. Read and Write are
+independent grants; the host owns and closes the root after use. With zero
+options, file I/O is denied. Each session captures its own grants.
 
 Import `monkey-go/engine`. The Go host receives the value and structured
 diagnostics independently of output. A session retains its variables,
@@ -380,6 +430,30 @@ truthiness rules; test presence with `is_some`, not `if (option)`.
 Option values cannot be hash keys. `type` reports `OPTION`; static
 `Option<T>` checking and exhaustive pattern matching are not implemented.
 
+### Result values
+
+```monkey
+let result = ok(42);
+is_ok(result)               // true
+unwrap_or(result, 0)        // 42
+let failure = err("not_found");
+is_ok(failure)              // false
+error_value(failure)        // Some(not_found)
+unwrap_or(failure, 0)       // 0
+type(failure)               // "RESULT"
+```
+
+`ok(value)` and `err(value)` construct Result values. They reject legacy
+NULL and do not turn an evaluator diagnostic into a value.
+`is_ok` tests the success tag; `error_value` returns Some(error) for Err
+and None for Ok. `unwrap_or` accepts either Option or Result; its fallback
+is eager. Results compare by tag and ordinary payload equality, including
+nested Results, and are not hashable. Both tags retain ordinary truthiness;
+check success explicitly with `is_ok`. Result values are not automatically
+propagated as evaluator errors. Existing diagnostics still propagate; general
+error capture/propagation syntax, static typing and exhaustiveness remain
+future work in #210.
+
 ### Equality
 
 `==` and `!=` return Booleans. Operands are evaluated once, left to right;
@@ -393,6 +467,7 @@ an operand error propagates immediately. `!=` is the negation of `==`.
 | Different types other than mixed numeric operands | `false`, without implicit conversion |
 | Two arrays, hashes, functions, builtins, or ranges | `true` only for the same object; contents are not compared recursively |
 | Two Options | Compare the presence tag and, if both are present, their payloads using ordinary equality |
+| Two Results | Compare the success tag and payloads using ordinary equality |
 | Legacy internal null values | The same internal null singleton compares equal |
 
 ```monkey
@@ -804,7 +879,12 @@ inputs both return an empty array.
 | `upper(s)` / `lower(s)` | Simple Unicode case conversion |
 | `some(value)` / `none()` | Construct an Option |
 | `is_some(option)` | Test whether a value is present |
-| `unwrap_or(option, fallback)` | Return the contained value or explicit fallback |
+| `unwrap_or(option_or_result, fallback)` | Return a present/successful value or explicit fallback |
+| `ok(value)` / `err(value)` | Construct a Result |
+| `is_ok(result)` | Test the success tag |
+| `error_value(result)` | Option containing the failure payload |
+| `read_file(path)` | Result containing UTF-8 file text |
+| `write_file(path, text)` | Result containing UTF-8 bytes written |
 | `get(collection, index)` | Explicit Option for array, string or hash lookup |
 | `first(arr)` | Some(first element) or None |
 | `last(arr)` | Some(last element) or None |
@@ -900,8 +980,9 @@ is non-null ordinary values: `Option<T>` represents absence, `Unit` represents
 no meaningful result, and `Result<T, E>` represents a recoverable failure.
 The runtime Option representation, string/array/hash lookup, and first/last
 are implemented.
-Unit, Result, static type checking and the remaining legacy NULL migrations
-are **not implemented yet**.
+Result is implemented for recoverable file I/O and explicit construction.
+Unit, static type checking, general error capture/propagation and the remaining
+legacy NULL migrations are **not implemented yet**.
 
 | Current behavior | Target or decision for a follow-up task |
 |------------------|-----------------------------------------|
@@ -1030,7 +1111,7 @@ concrete need.
 
 ### Low Priority
 - [ ] switch / case
-- [ ] File I/O
+- [x] File I/O (explicit rooted host grants and Result)
 - [ ] Explicit error handling (`Result`; migration tracked in #210)
 - [ ] import / module system
 - [ ] Standard input (`input()`)

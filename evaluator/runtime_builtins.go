@@ -3,6 +3,8 @@ package evaluator
 import (
 	"fmt"
 	"io"
+	"monkey-go/builtin"
+	"monkey-go/fileio"
 	"monkey-go/diagnostic"
 	"monkey-go/object"
 	"slices"
@@ -12,13 +14,20 @@ import (
 // process-independent output and program arguments. Builtins remain shadowable
 // by ordinary declarations, but cannot be reassigned without a binding.
 func NewRuntimeEnvironment(out io.Writer, args []string) *object.Environment {
+	return NewRuntimeEnvironmentWithFiles(out, args, fileio.Access{})
+}
+
+// NewRuntimeEnvironmentWithFiles adds session-local file capabilities.
+func NewRuntimeEnvironmentWithFiles(out io.Writer, args []string, access fileio.Access) *object.Environment {
 	return object.NewEnvironmentWithBuiltins(map[string]*object.Builtin{
 		"print": {
 			Fn: func(values ...object.Object) object.Object {
 				return writePrint(out, values)
 			},
 		},
-		"args": newArgsBuiltin(args),
+		"args":       newArgsBuiltin(args),
+		"read_file":  {Fn: builtin.ReadFile(access)},
+		"write_file": {Fn: builtin.WriteFile(access)},
 	})
 }
 

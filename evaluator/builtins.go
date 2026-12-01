@@ -2,28 +2,35 @@ package evaluator
 
 import (
 	"monkey-go/builtin"
+	"monkey-go/fileio"
 	"monkey-go/object"
 	"os"
 )
 
 var builtins = map[string]*object.Builtin{
-	"type":      {Fn: builtin.TypeOf},
-	"int":       {Fn: builtin.Int},
-	"float":     {Fn: builtin.Float},
-	"string":    {Fn: builtin.String},
-	"split":     {Fn: builtin.Split},
-	"replace":   {Fn: builtin.Replace},
-	"trim":      {Fn: builtin.Trim},
-	"upper":     {Fn: builtin.Upper},
-	"lower":     {Fn: builtin.Lower},
-	"some":      {Fn: builtin.Some},
-	"none":      {Fn: builtin.None},
-	"is_some":   {Fn: builtin.IsSome},
-	"unwrap_or": {Fn: builtin.UnwrapOr},
-	"get":       {Fn: builtin.Get},
-	"reverse":   {Fn: builtin.Reverse},
-	"keys":      {Fn: builtin.Keys},
-	"values":    {Fn: builtin.Values},
+	"type":         {Fn: builtin.TypeOf},
+	"int":          {Fn: builtin.Int},
+	"float":        {Fn: builtin.Float},
+	"string":       {Fn: builtin.String},
+	"split":        {Fn: builtin.Split},
+	"replace":      {Fn: builtin.Replace},
+	"trim":         {Fn: builtin.Trim},
+	"upper":        {Fn: builtin.Upper},
+	"lower":        {Fn: builtin.Lower},
+	"some":         {Fn: builtin.Some},
+	"none":         {Fn: builtin.None},
+	"is_some":      {Fn: builtin.IsSome},
+	"unwrap_or":    {Fn: builtin.UnwrapOr},
+	"ok":           {Fn: builtin.Ok},
+	"err":          {Fn: builtin.Err},
+	"is_ok":        {Fn: builtin.IsOK},
+	"error_value":  {Fn: builtin.ErrorValue},
+	"read_file":    {Fn: builtin.ReadFile(fileio.Access{})},
+	"write_file":   {Fn: builtin.WriteFile(fileio.Access{})},
+	"get":          {Fn: builtin.Get},
+	"reverse":      {Fn: builtin.Reverse},
+	"keys":         {Fn: builtin.Keys},
+	"values":       {Fn: builtin.Values},
 	"range": {
 		Fn: func(args ...object.Object) object.Object {
 			if len(args) < 1 || len(args) > 3 {
