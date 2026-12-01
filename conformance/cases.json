@@ -375,11 +375,11 @@
     ]
   },
   {
-    "name": "reference-equality",
+    "name": "structural-equality",
     "steps": [
       {
         "file": "case.mk",
-        "source": "let a = [1]; a == a && a != [1]",
+        "source": "let a = [1]; a == [1] && a != [2] && {\"x\": [1]} == {\"x\": [1.0]}",
         "want": {
           "value": {
             "type": "BOOLEAN",
@@ -1795,6 +1795,36 @@
           "value": {
             "type": "INTEGER",
             "inspect": "42"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "nested-tagged-value-equality",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "some([ok(1)]) == some([ok(1.0)]) && some([ok(1)]) != some([err(1)])",
+        "want": {
+          "value": {
+            "type": "BOOLEAN",
+            "inspect": "true"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "value-operation-independence",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let a = [3, 1, 2]; let mut b = a; b = sort(b); a == [3, 1, 2] && b == [1, 2, 3] && a != b",
+        "want": {
+          "value": {
+            "type": "BOOLEAN",
+            "inspect": "true"
           }
         }
       }

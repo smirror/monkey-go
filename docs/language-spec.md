@@ -1,7 +1,7 @@
 # Monkey language — normative interpreter baseline
 
 Status: reference behavior through M3 standard input, Result chaining and module
-loading (#208, #209, #210), Unit (#250), explicit mutable bindings (#251), and labeled loops (#277). This specification is a versioned
+loading (#208, #209, #210), Unit (#250), explicit mutable bindings (#251), labeled loops (#277), and structural value equality (#260). This specification is a versioned
 baseline, not a static type-system design. Normative requirements below are
 shared by the interpreter and future VM/JIT; examples are illustrative. Changes
 to these requirements MUST update the conformance fixtures and relevant unit
@@ -96,11 +96,19 @@ Strings; other ordered or arithmetic String operators are not defined.
 
 Equality: numbers compare numeric values (including mixed numeric types);
 Booleans and Strings compare contents; no normalization or case folding;
-different nonnumeric types compare unequal. Arrays, HashMaps, functions,
-builtins and ranges compare reference identity, not deep contents. Options
-compare presence and ordinary payload equality; Results compare success tag
-and ordinary payload equality. != negates ==, including recursively compared
-payloads. No implicit unwrapping of Option or Result.
+different nonnumeric types compare unequal. Arrays compare elements in order;
+HashMaps compare the same key set and recursively equal associated values,
+regardless of insertion or iteration order. Options and Results compare tags
+and recursively equal payloads. Functions, builtins and Range retain identity;
+closure state is not traversed. != negates ==. No implicit unwrapping of
+Option or Result. Hashability is unchanged (Integer, Boolean, String only).
+Host-injected cyclic containers are compared by visited object pairs; they do
+not cause unbounded traversal. Host objects must be valid and not mutated
+concurrently during equality. Non-finite numeric payload comparisons diagnose
+as before. Array/HashMap operations are non-destructive: assignments and
+argument passing may share storage, but normal Monkey operations cannot
+mutate another binding's collection. Explicit nested updates (#261) must
+preserve value independence; COW/packed layouts (#272) remain optimizations.
 
 ## 3. Bindings, scopes and control flow
 

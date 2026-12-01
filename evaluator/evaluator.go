@@ -156,15 +156,13 @@ func evalMinusPrefixOperatorExpression(right object.Object) object.Object {
 }
 
 func evalInfixExpression(operator string, left, right object.Object) object.Object {
+	if operator == "==" || operator == "!=" {
+		return evalEqualityExpression(operator, left, right)
+	}
 	if usesFloatArithmetic(left, right) {
 		return evalFloatInfixExpression(operator, left, right)
 	}
-	switch operator {
-	case "==", "!=":
-		return evalEqualityExpression(operator, left, right)
-	default:
-		return evalNonEqualityInfixExpression(operator, left, right)
-	}
+	return evalNonEqualityInfixExpression(operator, left, right)
 }
 
 func evalNonEqualityInfixExpression(operator string, left, right object.Object) object.Object {
@@ -178,25 +176,6 @@ func evalNonEqualityInfixExpression(operator string, left, right object.Object) 
 		return evalStringInfixExpression(operator, left, right)
 	default:
 		return newError("unknown operator: %s %s %s", left.Type(), operator, right.Type())
-	}
-}
-
-func objectsEqual(left, right object.Object) bool {
-	if left.Type() != right.Type() {
-		return false
-	}
-	switch left := left.(type) {
-	case *object.Integer:
-		return left.Value == right.(*object.Integer).Value
-	case *object.Boolean:
-		return left.Value == right.(*object.Boolean).Value
-	case *object.String:
-		return left.Value == right.(*object.String).Value
-	case *object.Unit:
-		return true
-	default:
-		// Reference values and the legacy NULL singleton retain identity comparison.
-		return left == right
 	}
 }
 

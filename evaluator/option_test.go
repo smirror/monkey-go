@@ -16,7 +16,7 @@ func TestOptionEquality(t *testing.T) {
 		{"no implicit unwrapping", "", "some(1)", "1", false},
 		{"unit differs from absence", "", "none()", "fn() {}()", false},
 		{"reference alias", "let a = [1];", "some(a)", "some(a)", true},
-		{"reference identity", "", "some([1])", "some([1])", false},
+		{"nested value equality", "", "some([1])", "some([1])", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			checkEqualityPair(t, tc)
