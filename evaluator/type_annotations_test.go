@@ -21,14 +21,14 @@ func TestUncheckedInterpreterRejectsTypeAnnotations(t *testing.T) {
 }
 
 func TestAnnotatedMacroBindersPreserveSyntax(t *testing.T) {
-	source := "let make = macro(name: ident, i64) { fn(lazy mut name: i64) -> Array<i64> { [name] } }; make(x, 99)"
+	source := "let make = macro(name: ident, i64) { fn(lazy mut name: i64) -> Array[i64] { [name] } }; make(x, 99)"
 	program := expandMacroProgram(t, source, object.NewEnvironment()).(*ast.Program)
 	expansion := program.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.MacroExpansion)
 	fn := expansion.Body.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.FunctionLiteral)
 	if fn.Parameters[0].ParameterString() != "lazy mut x: i64" {
 		t.Fatal(fn.Parameters[0].ParameterString())
 	}
-	if fn.ReturnType.String() != "Array<i64>" {
+	if fn.ReturnType.String() != "Array[i64]" {
 		t.Fatal(fn.ReturnType.String())
 	}
 	if fn.ReturnType.Span().Source == nil {

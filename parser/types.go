@@ -7,7 +7,7 @@ import (
 
 // Type grammar (only after a declaration colon or a function result arrow):
 // type = atom { "|" atom }
-// atom = name [ "<" type { "," type } ">" ]
+// atom = name [ "[" type { "," type } "]" ]
 //      | "(" [ type ] ")" | "fn" "(" [ parameter { "," parameter } ] ")" "->" type
 // parameter = [ "lazy" ] type
 // A callable result consumes a full type, so group a callable to union it.
@@ -60,7 +60,7 @@ func (p *Parser) parseTypeAtom() *ast.TypeExpression {
 
 func (p *Parser) parseNamedType() *ast.TypeExpression {
 	named := &ast.TypeExpression{Token: p.curToken, Form: ast.NamedType}
-	if !p.peekTokenIs(token.LT) {
+	if !p.peekTokenIs(token.LBRACKET) {
 		return named
 	}
 	p.nextToken()
@@ -76,26 +76,10 @@ func (p *Parser) parseNamedType() *ast.TypeExpression {
 		}
 		p.nextToken()
 	}
-	if !p.closeTypeArguments() {
+	if !p.expectPeek(token.RBRACKET) {
 		return nil
 	}
 	return named
-}
-
-// In a type context, >= at the closing delimiter may be the generic's
-// closing > immediately followed by the initializer's =. Preserve both spans
-// without changing the lexer's longest-match rule for ordinary expressions.
-func (p *Parser) closeTypeArguments() bool {
-	if !p.peekTokenIs(token.GTE) {
-		return p.expectPeek(token.GT)
-	}
-	tok := p.peekToken
-	mid := tok.Span.Start
-	mid.Offset++
-	mid.Column++
-	p.curToken = token.Token{Type: token.GT, Literal: ">", Span: token.Span{Source: tok.Span.Source, Start: tok.Span.Start, End: mid}}
-	p.peekToken = token.Token{Type: token.ASSIGN, Literal: "=", Span: token.Span{Source: tok.Span.Source, Start: mid, End: tok.Span.End}}
-	return true
 }
 
 func (p *Parser) parseGroupedType() *ast.TypeExpression {

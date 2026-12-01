@@ -11,11 +11,11 @@ func TestLetTypeAnnotation(t *testing.T) {
 		source, annotation, rendering string
 	}{
 		{"let x: i64 = 1", "i64", "i64"},
-		{"let mut xs: Array<Option<i64>>=[]", "Array<Option<i64>>", "Array<Option<i64>>"},
+		{"let mut xs: Array[Option[i64]]=[]", "Array[Option[i64]]", "Array[Option[i64]]"},
 		{"let x: i64|None = none()", "i64|None", "i64 | None"},
 		{"let x: (fn(lazy i64)->String)|None = none()", "(fn(lazy i64)->String)|None", "(fn(lazy i64) -> String) | None"},
 		{"let x: () = ()", "()", "()"},
-		{"let x: Missing<Other> = 1", "Missing<Other>", "Missing<Other>"},
+		{"let x: Missing[Other] = 1", "Missing[Other]", "Missing[Other]"},
 	} {
 		t.Run(tc.source, func(t *testing.T) {
 			program := parseLocatedProgram(t, tc.source)
@@ -37,13 +37,13 @@ func assertTypeSyntax(t *testing.T, node *ast.TypeExpression, source, rendering 
 }
 
 func TestFunctionAnnotations(t *testing.T) {
-	source := "fn(lazy mut x: Array<i64>, y: fn()->Unit) -> i64 | None { x }"
+	source := "fn(lazy mut x: Array[i64], y: fn()->Unit) -> i64 | None { x }"
 	program := parseLocatedProgram(t, source)
 	fn := program.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.FunctionLiteral)
-	assertTypeSyntax(t, fn.Parameters[0].Annotation, "Array<i64>", "Array<i64>")
+	assertTypeSyntax(t, fn.Parameters[0].Annotation, "Array[i64]", "Array[i64]")
 	assertTypeSyntax(t, fn.Parameters[1].Annotation, "fn()->Unit", "fn() -> Unit")
 	assertTypeSyntax(t, fn.ReturnType, "i64 | None", "i64 | None")
-	if fn.Parameters[0].ParameterString() != "lazy mut x: Array<i64>" {
+	if fn.Parameters[0].ParameterString() != "lazy mut x: Array[i64]" {
 		t.Fatal("parameter modifiers lost")
 	}
 }
@@ -61,8 +61,8 @@ func TestFunctionTypeReturnPrecedence(t *testing.T) {
 
 func TestTypeSyntaxRejectsMalformedAnnotations(t *testing.T) {
 	for _, source := range []string{
-		"let x: = 1", "let x: Array<> = 1", "let x: Array<i64,> = 1",
-		"let x: Array<i64 = 1", "let x: i64| = 1", "let x: fn(i64) = 1",
+		"let x: = 1", "let x: Array[> = 1", "let x: Array[i64,] = 1",
+		"let x: Array[i64 = 1", "let x: Array<i64> = 1", "let x: i64| = 1", "let x: fn(i64) = 1",
 		"let x: (i64, Bool) = 1", "fn(x:) {}", "fn() -> {}",
 		"fn(x: i64,) {}", "macro(x: i64) {}", "macro() -> i64 {}",
 		"1 | 2", "1 -> 2",

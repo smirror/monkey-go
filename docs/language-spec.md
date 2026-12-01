@@ -60,18 +60,19 @@ a function may specify its result after ->. The separate type grammar is:
 
 ```text
 type       = atom { "|" atom }
-atom       = name [ "<" type { "," type } ">" ]
+atom       = name [ "[" type { "," type } "]" ]
            | "(" [ type ] ")"
            | "fn" "(" [ parameter { "," parameter } ] ")" "->" type
 parameter  = [ "lazy" ] type
 ```
 
-Examples: i64, Array<Option<i64>>, i64 | None, fn(lazy i64) -> String,
+Examples: i64, Array[Option[i64]], i64 | None, fn(lazy i64) -> String,
 (fn(i64) -> i64) | None. Empty parentheses denote Unit; named Tuple
 constructors are representable, but tuple expression syntax is future work.
-A function result consumes a full type expression. Adjacent generic close
-and initializer equals (e.g. Array<i64>=[]) are split in the type parser;
-ordinary >=, ||, and comparison expressions keep their meaning.
+A function result consumes a full type expression. Square brackets introduce
+type arguments only in annotation contexts, and indexing/array literals in
+value expressions retain their meaning. Angle-bracket type arguments are not
+accepted; ordinary >=, ||, and comparison expressions keep their meaning.
 Type names are not value identifiers; macro identifier parameters do not
 substitute type names. Macro parameter : ident remains a syntax annotation,
 not a type. All type syntax nodes retain source positions and are copied
@@ -316,7 +317,7 @@ host-injected Null is outside the language guarantee and is falsey. Empty
 submission and internal nil remain distinct from Unit. Static type checking,
 exhaustiveness, generic type representations, automatic propagation syntax and
 migration of existing recoverable errors are future design work. Direct index success has a value-or-None contract,
-not a statically uniform Option<T> result.
+not a statically uniform Option[T> result.
 
 ## 7. Host capabilities and standard library
 

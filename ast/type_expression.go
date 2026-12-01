@@ -53,7 +53,7 @@ func (t *TypeExpression) namedString() string {
 	if len(t.Arguments) == 0 {
 		return t.Token.Literal
 	}
-	return t.Token.Literal + "<" + typeStrings(t.Arguments, ", ") + ">"
+	return t.Token.Literal + "[" + typeStrings(t.Arguments, ", ") + "]"
 }
 
 func (t *TypeExpression) functionString() string {
