@@ -47,6 +47,7 @@ func TestExplicitGenericFunctionRejections(t *testing.T) {
 		{"let mut xs = []; let put = fn[T](x: T) -> Unit { xs = push(xs, x); () };", "escapes into enclosing binding"},
 		{"let make = fn() { let id = fn[T](x: T) -> T { x }; };", "escapes its scope"},
 		{"let f = if (true) { let id = fn[T](x: T) -> T { x }; } else { none() };", "escapes its scope"},
+		{"let make = macro(name: ident) { let name = fn[T](x: T) -> T { x }; }; let alias = make(id);", "escapes its scope"},
 	} {
 		t.Run(tc.source, func(t *testing.T) { reject(t, tc.source, tc.message) })
 	}

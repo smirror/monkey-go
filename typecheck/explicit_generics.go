@@ -134,3 +134,28 @@ func (c *checker) checkRigidScope(typ *types.Type, span token.Span) {
 		}
 	}
 }
+
+
+// A declaration macro may return its final declaration's scheme metadata
+// just as the ordinary let statement does. Storing that result in a binding
+// or returning it from a function still goes through checkRigidScope.
+func (c *checker) macroGenericDeclaration(node ast.Expression, typ *types.Type) bool {
+	expansion, ok := node.(*ast.MacroExpansion)
+	if !ok || expansion.Body == nil || len(expansion.Body.Statements) == 0 {
+		return false
+	}
+	last := expansion.Body.Statements[len(expansion.Body.Statements)-1]
+	if expr, ok := last.(*ast.ExpressionStatement); ok {
+		return c.macroGenericDeclaration(expr.Expression, typ)
+	}
+	decl, ok := last.(*ast.LetStatement)
+	if !ok {
+		return false
+	}
+	fn, ok := decl.Value.(*ast.FunctionLiteral)
+	if !ok || len(fn.TypeParameters) == 0 {
+		return false
+	}
+	s, ok := c.schemes[c.binding(decl.Name)]
+	return ok && types.Equal(c.solver.Resolve(s.typ), typ)
+}

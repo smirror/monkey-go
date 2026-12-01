@@ -14,7 +14,9 @@ func (c *checker) expression(node ast.Expression, expected *types.Type, ret *ret
 		c.require(typ, expected, node.Span())
 	}
 	typ = c.solver.Resolve(typ)
-	c.checkRigidScope(typ, node.Span())
+	if !c.macroGenericDeclaration(node, typ) {
+		c.checkRigidScope(typ, node.Span())
+	}
 	return c.note(node, typ)
 }
 
