@@ -83,7 +83,9 @@ func (c *checker) control(node ast.Statement, ret *returns) *types.Type {
 		return c.forLoop(n, ret)
 	case *ast.WhileStatement:
 		condition := c.expression(n.Condition, types.Bool, ret)
-		c.block(n.Body, ret)
+		_, _ = c.inFlow(c.refineCondition(n.Condition, true, c.flow), func() *types.Type {
+			return c.block(n.Body, ret)
+		})
 		if condition.Kind() == types.Never {
 			return condition
 		}
@@ -110,7 +112,9 @@ func (c *checker) forLoop(node *ast.ForInStatement, ret *returns) *types.Type {
 		c.errorAt(node.Iterable.Span(), "cannot iterate %s", Display(iterable))
 	}
 	c.bind(node.Variable, element)
-	c.block(node.Body, ret)
+	_, _ = c.inFlow(c.flow, func() *types.Type {
+		return c.block(node.Body, ret)
+	})
 	if iterable.Kind() == types.Never {
 		return iterable
 	}

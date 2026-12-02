@@ -38,30 +38,58 @@ func (c *checker) taggedPredicate(call *builtinInvocation) *types.Type {
 		}
 		return types.Bool
 	}
-	if value.Kind() != types.Result {
+	if !allAlternatives(value, func(t *types.Type) bool { return t.Kind() == types.Result }) {
 		c.errorAt(call.node.Span(), "%s requires Result", call.name)
 		return nil
 	}
 	if call.name == "error_value" {
-		return construct(types.Option, value.Arguments()[1])
+		return construct(types.Option, payloadUnion(value, 1))
 	}
 	return types.Bool
 }
 
 func isOption(value *types.Type) bool {
-	return value.Kind() == types.Option || value.Kind() == types.None
+	return allAlternatives(value, func(t *types.Type) bool {
+		return t.Kind() == types.Option || t.Kind() == types.None
+	})
+}
+
+func allAlternatives(value *types.Type, valid func(*types.Type) bool) bool {
+	if value.Kind() != types.Union {
+		return valid(value)
+	}
+	for _, member := range value.Arguments() {
+		if !allAlternatives(member, valid) {
+			return false
+		}
+	}
+	return true
+}
+
+// Callers validate the alternatives before extracting their payload types.
+func payloadUnion(value *types.Type, index int) *types.Type {
+	if value.Kind() == types.None {
+		return types.NeverType
+	}
+	if value.Kind() != types.Union {
+		return value.Arguments()[index]
+	}
+	var payloads []*types.Type
+	for _, member := range value.Arguments() {
+		payloads = append(payloads, payloadUnion(member, index))
+	}
+	result, _ := types.Join(payloads...)
+	return result
 }
 
 func (c *checker) unwrapOr(call *builtinInvocation) *types.Type {
 	value := c.builtinArg(call, 0, nil)
 	fallback := c.builtinArg(call, 1, call.expected)
-	switch value.Kind() {
-	case types.None:
-		return fallback
-	case types.Option, types.Result:
-		return c.join(value.Arguments()[0], fallback)
-	default:
+	if !allAlternatives(value, func(t *types.Type) bool {
+		return t.Kind() == types.None || t.Kind() == types.Option || t.Kind() == types.Result
+	}) {
 		c.errorAt(call.node.Span(), "unwrap_or requires Option or Result")
 		return nil
 	}
+	return c.join(payloadUnion(value, 0), fallback)
 }

@@ -32,12 +32,18 @@ func (c *checker) hashMap(node *ast.HashMapLiteral, expected *types.Type, ret *r
 	valueType := typeArgument(expected, types.HashMap, 1)
 	var keys, values []*types.Type
 	for _, key := range orderedKeys(node) {
-		typ := c.expression(key, keyType, ret)
-		if typ != nil && !hashable(typ) {
-			c.errorAt(key.Span(), "HashMap key type must be hashable, got %s", Display(typ))
-		}
-		keys = append(keys, typ)
-		values = append(values, c.expression(node.Pairs[key], valueType, ret))
+		// Hash literal pair order is unspecified. Facts established by one
+		// pair must not justify operations in another pair.
+		_, _ = c.inFlow(c.flow, func() *types.Type {
+			typ := c.expression(key, keyType, ret)
+			if typ != nil && !hashable(typ) {
+				c.errorAt(key.Span(), "HashMap key type must be hashable, got %s", Display(typ))
+			}
+			keys = append(keys, typ)
+			value := c.expression(node.Pairs[key], valueType, ret)
+			values = append(values, value)
+			return value
+		})
 	}
 	if keyType == nil {
 		keyType = c.collectionElement(keys)

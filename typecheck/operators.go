@@ -99,7 +99,13 @@ func (c *checker) assignment(node *ast.InfixExpression, ret *returns) *types.Typ
 
 func (c *checker) logicalOperands(node *ast.InfixExpression, ret *returns) *types.Type {
 	left := c.expression(node.Left, types.Bool, ret)
-	right := c.expression(node.Right, types.Bool, ret)
+	take := node.Operator == token.AND
+	evaluate := c.refineCondition(node.Left, take, c.flow)
+	skip := c.refineCondition(node.Left, !take, c.flow)
+	right, after := c.inFlow(evaluate, func() *types.Type {
+		return c.expression(node.Right, types.Bool, ret)
+	})
+	c.flow = flowAfterLogical(node, flowBranch{right, after}, skip)
 	if right.Kind() == types.Never && evaluatesRight(node) {
 		return right
 	}
@@ -109,4 +115,14 @@ func (c *checker) logicalOperands(node *ast.InfixExpression, ret *returns) *type
 func evaluatesRight(node *ast.InfixExpression) bool {
 	left, ok := node.Left.(*ast.Boolean)
 	return ok && left.Value == (node.Operator == token.AND)
+}
+
+func flowAfterLogical(node *ast.InfixExpression, evaluated flowBranch, skipped flowFacts) flowFacts {
+	if _, literal := node.Left.(*ast.Boolean); literal {
+		if evaluatesRight(node) {
+			return evaluated.facts
+		}
+		return skipped
+	}
+	return mergeNormalFlow(evaluated, flowBranch{types.Bool, skipped})
 }
