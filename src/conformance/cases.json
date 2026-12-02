@@ -2099,5 +2099,50 @@
         }
       }
     ]
+  },
+  {
+    "name": "tuple-destructure",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let (x,y) = (40,2); x+y",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "tuple-destructure-nested",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let mut ((x,_), y) = ((40,true),1); y+=1; x+y",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "tuple-destructure-singleton",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let (x,) = (42,); x",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          }
+        }
+      }
+    ]
   }
 ]
