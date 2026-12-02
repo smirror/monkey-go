@@ -12,6 +12,10 @@ func (c *checker) indexedAssignment(node *ast.InfixExpression, path ast.Assignme
 		target = c.updateElementType(target, index, step)
 		c.note(step,target)
 	}
+	if target.Kind() == types.Never {
+		c.expression(node.Right,nil,ret)
+		return target
+	}
 	return c.assignValue(node,target,target,ret)
 }
 

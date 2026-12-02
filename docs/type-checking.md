@@ -104,3 +104,6 @@ The internal type ID encoding remains separate from source syntax.
 See [higher-rank callable types](higher-rank-types.md) for explicit quantified
 annotations. Decisions 4/5 remain provisional; no general overload solving
 or automatic higher-rank inference is introduced.
+
+Indexed assignments check the stored element type rather than the optional
+read result. See [value updates](value-updates.md).

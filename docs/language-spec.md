@@ -451,3 +451,10 @@ subsequent specification amendments. Current interpreter semantics are not a cla
 static safety. The baseline covers all implemented core semantics, but the
 full grammar and host-specific failure mapping still use the implementation
 and unit tests as supplementary reference.
+
+### Indexed value updates
+
+Array and HashMap assignment paths must have a mutable root binding. They
+rebuild the changed path, evaluate indices and RHS once, and return the
+new leaf value. See [value updates](value-updates.md) for failure and map
+insertion rules.

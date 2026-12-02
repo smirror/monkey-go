@@ -27,6 +27,9 @@ func evalIndexedAssignment(node *ast.InfixExpression, path ast.AssignmentPath, e
 			return value
 		}
 	}
+	if !validUpdateValue(value) {
+		return newError("indexed update requires a non-null value")
+	}
 	target.install(value)
 	return value
 }

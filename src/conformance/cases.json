@@ -2144,5 +2144,50 @@
         }
       }
     ]
+  },
+  {
+    "name": "nested-array-update",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let a=[[1]]; let mut b=a; b[0][0]=42; b[0][0]",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "map-update-insert",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let mut a={}; a[\"x\"]=40; a[\"x\"]+=2",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "nested-update-independent-alias",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let a=[[42]]; let mut b=a; b[0][0]=1; a[0][0]",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          }
+        }
+      }
+    ]
   }
 ]
