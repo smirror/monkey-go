@@ -49,18 +49,24 @@ func contextualParameterType(hints []*types.Type, i int) *types.Type {
 
 // A fixed tuple length makes literal positions precise. Computed indices
 // retain the ordinary value-or-None contract and get wraps the payload.
-func (c *checker) positionalIndexType(collection, index *types.Type, syntax ast.Expression, span token.Span, optional bool) *types.Type {
+type indexSite struct {
+	syntax ast.Expression
+	span token.Span
+	optional bool
+}
+
+func (c *checker) positionalIndexType(collection, index *types.Type, site indexSite) *types.Type {
 	collection = c.solver.Resolve(collection)
 	if collection.Kind() != types.Tuple {
-		return c.indexType(collection, index, span, optional)
+		return c.indexType(collection, index, site.span, site.optional)
 	}
-	if !c.require(index, types.I64, span) {
+	if !c.require(index, types.I64, site.span) {
 		return nil
 	}
 	if index.Kind() == types.Never {
 		return index
 	}
-	return c.tupleIndexType(collection.Arguments(), syntax, optional)
+	return c.tupleIndexType(collection.Arguments(), site.syntax, site.optional)
 }
 
 func (c *checker) tupleIndexType(elements []*types.Type, syntax ast.Expression, optional bool) *types.Type {

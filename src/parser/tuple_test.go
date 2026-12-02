@@ -16,15 +16,7 @@ func TestTupleLiteralGrammar(t *testing.T) {
 		t.Run(tc.source, func(t *testing.T) {
 			program := parseLocatedProgram(t, tc.source)
 			value := program.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.TupleLiteral)
-			if len(value.Elements) != tc.count {
-				t.Fatal("incorrect arity")
-			}
-			if value.String() != tc.want {
-				t.Fatal(value.String())
-			}
-			if value.TokenLiteral() != "(" {
-				t.Fatal("missing opening token")
-			}
+			assertTupleSyntax(t, value, tc.count, tc.want)
 			checkSpanText(t, value.Span(), tc.source)
 		})
 	}
@@ -49,5 +41,19 @@ func TestMalformedTupleLiteral(t *testing.T) {
 				t.Fatal("malformed tuple accepted")
 			}
 		})
+	}
+}
+
+
+func assertTupleSyntax(t *testing.T, value *ast.TupleLiteral, count int, want string) {
+	t.Helper()
+	if len(value.Elements) != count {
+		t.Fatal("incorrect arity")
+	}
+	if value.String() != want {
+		t.Fatal(value.String())
+	}
+	if value.TokenLiteral() != "(" {
+		t.Fatal("missing opening token")
 	}
 }

@@ -7,7 +7,7 @@ func (c *checker) collectionBuiltin(call *builtinInvocation) *types.Type {
 	case "get":
 		collection := c.builtinArg(call, 0, nil)
 		index := c.builtinArg(call, 1, nil)
-		return c.positionalIndexType(collection, index, call.node.Arguments[1], call.node.Span(), true)
+		return c.positionalIndexType(collection, index, indexSite{syntax: call.node.Arguments[1], span: call.node.Span(), optional: true})
 	case "keys", "values":
 		return c.hashProjection(call)
 	case "len":

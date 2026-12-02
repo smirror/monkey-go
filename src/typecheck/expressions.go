@@ -57,7 +57,7 @@ func (c *checker) composite(node ast.Expression, expected *types.Type, ret *retu
 	case *ast.IndexExpression:
 		collection := c.expression(n.Left, nil, ret)
 		index := c.expression(n.Index, nil, ret)
-		return c.positionalIndexType(collection, index, n.Index, n.Span(), false)
+		return c.positionalIndexType(collection, index, indexSite{syntax: n.Index, span: n.Span()})
 	default:
 		return c.callableOrMacro(node, expected, ret)
 	}

@@ -11,13 +11,12 @@ type Tuple struct {
 func (t *Tuple) Type() ObjectType { return TUPLE_OBJ }
 
 func (t *Tuple) Inspect() string {
+	if len(t.Elements) == 1 {
+		return "(" + t.Elements[0].Inspect() + ",)"
+	}
 	items := make([]string, len(t.Elements))
 	for i, element := range t.Elements {
 		items[i] = element.Inspect()
 	}
-	body := strings.Join(items, ", ")
-	if len(items) == 1 {
-		body += ","
-	}
-	return "(" + body + ")"
+	return "(" + strings.Join(items, ", ") + ")"
 }
