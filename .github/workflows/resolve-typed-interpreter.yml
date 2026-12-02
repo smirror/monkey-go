@@ -1,0 +1,84 @@
+name: Resolve typed interpreter PR
+on:
+  push:
+    branches:
+      - 'automation/resolve-291-20261202'
+permissions:
+  contents: write
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: '5b5bf07508a4bf99f400a87cbeff8f38ec5bf451'
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Merge main, resolve relocation conflicts without dropping changes
+        shell: bash
+        run: |
+          git fetch origin '7375f9af30eb03e7d16b13923ecb87285131b592'
+          git switch --detach '7375f9af30eb03e7d16b13923ecb87285131b592'
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -c merge.renames=true -c merge.renameLimit=5000 merge --no-commit --no-ff '5b5bf07508a4bf99f400a87cbeff8f38ec5bf451' || true
+          test "$(git rev-parse MERGE_HEAD)" = '5b5bf07508a4bf99f400a87cbeff8f38ec5bf451'
+          python3 - <<'PY'
+          import pathlib, re, subprocess, tempfile
+          from collections import defaultdict
+          packages = 'ast|builtin|cli|conformance|diagnostic|engine|evaluator|fileio|lexer|object|parser|programio|repl|semantic|token|typecheck|types'
+          rx = re.compile(rb'monkey-go/(' + packages.encode() + rb')(?=[/"`\s]|$)')
+          def normalize(data):
+              return rx.sub(rb'monkey-go/src/\1', data).replace(b'monkey-go/test/conformance', b'monkey-go/src/conformance')
+          stages = defaultdict(dict)
+          for item in subprocess.check_output(['git','ls-files','-u','-z']).split(b'\0'):
+              if not item: continue
+              meta, path = item.split(b'\t',1)
+              _, sha, stage = meta.split()
+              stages[path.decode()][int(stage)] = subprocess.check_output(['git','cat-file','blob',sha.decode()])
+          for path, versions in stages.items():
+              if not path.startswith('src/') or not path.endswith('.go'):
+                  raise SystemExit(f'Unexpected conflict: {path}')
+              versions = {k: normalize(v) for k,v in versions.items()}
+              if set(versions)=={2}:
+                  resolved=versions[2]
+              elif set(versions)=={1,2,3}:
+                  with tempfile.TemporaryDirectory() as d:
+                      paths=[pathlib.Path(d)/str(i) for i in [2,1,3]]
+                      for p,i in zip(paths,[2,1,3]): p.write_bytes(versions[i])
+                      r=subprocess.run(['git','merge-file','-p',*map(str,paths)],capture_output=True)
+                      if r.returncode:
+                          print(r.stdout.decode(errors='replace'))
+                          raise SystemExit(f'Non-relocation content conflict: {path}')
+                      resolved=r.stdout
+              else:
+                  raise SystemExit(f'Unexpected stages: {path}: {list(versions)}')
+              pathlib.Path(path).write_bytes(resolved)
+              subprocess.run(['git','add','--',path],check=True)
+              print('Resolved:',path)
+          for path in [pathlib.Path('main.go'), *pathlib.Path('src').rglob('*.go'), pathlib.Path('README.md'), *pathlib.Path('docs').glob('*.md')]:
+              old=path.read_bytes()
+              new=normalize(old)
+              if path.suffix=='.md':
+                  new=re.sub(rb'(?<=go test \./)('+packages.encode()+rb')\b',rb'src/\1',new)
+                  new=new.replace(b'./test/conformance', b'./src/conformance').replace(b'/main/conformance/cases.json',b'/main/src/conformance/cases.json').replace(b'../conformance/cases.json',b'../src/conformance/cases.json')
+              if new!=old: path.write_bytes(new)
+          PY
+          gofmt -w main.go src
+          git add -A
+          test -z "$(git ls-files -u)"
+          git diff --cached --check
+          test ! -d test
+          git diff --cached --stat '5b5bf07508a4bf99f400a87cbeff8f38ec5bf451'
+          git commit -m "Merge main and resolve src layout conflicts for checked interpreter"
+      - name: Validate integrated branch
+        run: |
+          go build -v ./...
+          go test -race ./...
+      - name: Publish tested merge commit
+        shell: bash
+        run: |
+          git push origin HEAD:refs/heads/feature/259-checked-interpreter
