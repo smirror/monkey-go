@@ -12,7 +12,11 @@ func ArrayIndex(array *object.Array, index object.Object) object.Object {
 }
 
 func arrayAt(array *object.Array, index int64) object.Object {
-	length := int64(len(array.Elements))
+	return sequenceAt(array.Elements, index)
+}
+
+func sequenceAt(elements []object.Object, index int64) object.Object {
+	length := int64(len(elements))
 	// Adding the nonnegative length to a negative index cannot overflow.
 	if index < 0 {
 		index += length
@@ -20,7 +24,7 @@ func arrayAt(array *object.Array, index int64) object.Object {
 	if index < 0 || index >= length {
 		return &object.Option{}
 	}
-	return presentElement(array.Elements[index])
+	return presentElement(elements[index])
 }
 
 // HashIndex uses actual key equality/lookup semantics, not positional indexing.
@@ -71,6 +75,8 @@ func lookup(collection, index object.Object) object.Object {
 	switch value := collection.(type) {
 	case *object.Array:
 		return ArrayIndex(value, index)
+	case *object.Tuple:
+		return tupleIndex(value, index)
 	case *object.HashMap:
 		return HashIndex(value, index)
 	case *object.String:

@@ -31,9 +31,9 @@ func (r *resolver) composite(node ast.Expression, ctx context) {
 	case *ast.CallExpression:
 		r.call(node, ctx)
 	case *ast.ArrayLiteral:
-		for _, element := range node.Elements {
-			r.expression(element, ctx)
-		}
+		r.sequence(node.Elements, ctx)
+	case *ast.TupleLiteral:
+		r.sequence(node.Elements, ctx)
 	case *ast.HashMapLiteral:
 		r.hashMap(node, ctx)
 	case *ast.IndexExpression:
@@ -121,5 +121,11 @@ func (r *resolver) callableSignature(expr ast.Expression) signature {
 		return r.state.signatures[id]
 	default:
 		return signature{}
+	}
+}
+
+func (r *resolver) sequence(elements []ast.Expression, ctx context) {
+	for _, element := range elements {
+		r.expression(element, ctx)
 	}
 }

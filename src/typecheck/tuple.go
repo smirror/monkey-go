@@ -1,0 +1,102 @@
+package typecheck
+
+import (
+	"monkey-go/src/ast"
+	"monkey-go/src/token"
+	"monkey-go/src/types"
+)
+
+func (c *checker) tuple(node *ast.TupleLiteral, expected *types.Type, ret *returns) *types.Type {
+	var hints []*types.Type
+	if expected.Kind() == types.Tuple {
+		hints = expected.Arguments()
+		if len(hints) != len(node.Elements) {
+			c.errorAt(node.Span(), "Tuple has %d elements, expected %d", len(node.Elements), len(hints))
+			hints = nil
+		}
+	}
+	values := make([]*types.Type, len(node.Elements))
+	exits := false
+	for i, element := range node.Elements {
+		actual := c.expression(element, contextualParameterType(hints, i), ret)
+		values[i] = actual
+		if actual.Kind() == types.Never {
+			exits = true
+		}
+	}
+	if exits {
+		return types.NeverType
+	}
+	// Contextual construction checks each position before adopting the
+	// expected descriptor. Subsequent tuple assignments stay invariant.
+	if hints != nil {
+		return expected
+	}
+	return construct(types.Tuple, values...)
+}
+
+func contextualParameterType(hints []*types.Type, i int) *types.Type {
+	if i < len(hints) {
+		return hints[i]
+	}
+	return nil
+}
+
+// A fixed tuple length makes literal positions precise. Computed indices
+// retain the ordinary value-or-None contract and get wraps the payload.
+func (c *checker) positionalIndexType(collection, index *types.Type, syntax ast.Expression, span token.Span, optional bool) *types.Type {
+	collection = c.solver.Resolve(collection)
+	if collection.Kind() != types.Tuple {
+		return c.indexType(collection, index, span, optional)
+	}
+	if !c.require(index, types.I64, span) {
+		return nil
+	}
+	if index.Kind() == types.Never {
+		return index
+	}
+	return c.tupleIndexType(collection.Arguments(), syntax, optional)
+}
+
+func (c *checker) tupleIndexType(elements []*types.Type, syntax ast.Expression, optional bool) *types.Type {
+	if position, known := literalTuplePosition(syntax); known {
+		payload := tuplePositionType(elements, position)
+		if optional {
+			return construct(types.Option, payload)
+		}
+		if payload.Kind() == types.Never {
+			return types.NoneType
+		}
+		return payload
+	}
+	payload := c.join(elements...)
+	if optional {
+		return construct(types.Option, payload)
+	}
+	return c.join(payload, types.NoneType)
+}
+
+func literalTuplePosition(expr ast.Expression) (int64, bool) {
+	switch node := expr.(type) {
+	case *ast.IntegerLiteral:
+		return node.Value, true
+	case *ast.PrefixExpression:
+		if node.Operator == "-" {
+			if literal, ok := node.Right.(*ast.IntegerLiteral); ok {
+				return -literal.Value, true
+			}
+		}
+	}
+	return 0, false
+}
+
+func tuplePositionType(elements []*types.Type, index int64) *types.Type {
+	length := int64(len(elements))
+	if index < 0 {
+		index += length
+	}
+	if index < 0 || index >= length {
+		return types.NeverType
+	}
+	return elements[index]
+}

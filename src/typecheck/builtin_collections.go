@@ -7,13 +7,13 @@ func (c *checker) collectionBuiltin(call *builtinInvocation) *types.Type {
 	case "get":
 		collection := c.builtinArg(call, 0, nil)
 		index := c.builtinArg(call, 1, nil)
-		return c.indexType(collection, index, call.node.Span(), true)
+		return c.positionalIndexType(collection, index, call.node.Arguments[1], call.node.Span(), true)
 	case "keys", "values":
 		return c.hashProjection(call)
 	case "len":
 		value := c.builtinArg(call, 0, nil)
-		if value.Kind() != types.Array && value.Kind() != types.String {
-			c.errorAt(call.node.Span(), "len requires Array or String")
+		if !supportsLength(value) {
+			c.errorAt(call.node.Span(), "len requires Array, String or Tuple")
 		}
 		return types.I64
 	case "push":
@@ -71,4 +71,14 @@ func (c *checker) hashProjection(call *builtinInvocation) *types.Type {
 		index = 1
 	}
 	return construct(types.Array, hash.Arguments()[index])
+}
+
+
+func supportsLength(value *types.Type) bool {
+	switch value.Kind() {
+	case types.Array, types.String, types.Tuple:
+		return true
+	default:
+		return false
+	}
 }

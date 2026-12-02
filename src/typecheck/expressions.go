@@ -50,12 +50,14 @@ func (c *checker) composite(node ast.Expression, expected *types.Type, ret *retu
 		return c.matchExpression(n, expected, ret)
 	case *ast.ArrayLiteral:
 		return c.array(n, expected, ret)
+	case *ast.TupleLiteral:
+		return c.tuple(n, expected, ret)
 	case *ast.HashMapLiteral:
 		return c.hashMap(n, expected, ret)
 	case *ast.IndexExpression:
 		collection := c.expression(n.Left, nil, ret)
 		index := c.expression(n.Index, nil, ret)
-		return c.indexType(collection, index, n.Span(), false)
+		return c.positionalIndexType(collection, index, n.Index, n.Span(), false)
 	default:
 		return c.callableOrMacro(node, expected, ret)
 	}

@@ -85,6 +85,8 @@ func evalCompositeExpression(node ast.Expression, env *object.Environment) objec
 		return newError("macro literals are only supported in top-level declarations")
 	case *ast.ArrayLiteral:
 		return evalArrayLiteral(node, env)
+	case *ast.TupleLiteral:
+		return evalTupleLiteral(node, env)
 	case *ast.HashMapLiteral:
 		return evalHashMapLiteral(node, env)
 	}

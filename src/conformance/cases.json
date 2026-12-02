@@ -1979,5 +1979,80 @@
         }
       }
     ]
+  },
+  {
+    "name": "tuple-value",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "(42, true)",
+        "want": {
+          "value": {
+            "type": "TUPLE",
+            "inspect": "(42, true)"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "tuple-singleton",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "(42,)",
+        "want": {
+          "value": {
+            "type": "TUPLE",
+            "inspect": "(42,)"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "tuple-negative-index",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "(1, \"text\")[-1]",
+        "want": {
+          "value": {
+            "type": "STRING",
+            "inspect": "text"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "tuple-get-present-none",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "get((none(),), 0)",
+        "want": {
+          "value": {
+            "type": "OPTION",
+            "inspect": "Some(None)"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "tuple-structural-equality",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "(1, (2,)) == (1.0, (2,))",
+        "want": {
+          "value": {
+            "type": "BOOLEAN",
+            "inspect": "true"
+          }
+        }
+      }
+    ]
   }
 ]

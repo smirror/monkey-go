@@ -1,11 +1,11 @@
 package object
 
-func (c *valueComparison) arrays(left, right *Array) (bool, error) {
-	if len(left.Elements) != len(right.Elements) {
+func (c *valueComparison) sequences(left, right []Object) (bool, error) {
+	if len(left) != len(right) {
 		return false, nil
 	}
-	for i, item := range left.Elements {
-		if equal, err := c.equal(item, right.Elements[i]); !equal || err != nil {
+	for i, item := range left {
+		if equal, err := c.equal(item, right[i]); !equal || err != nil {
 			return equal, err
 		}
 	}
