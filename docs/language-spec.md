@@ -84,9 +84,9 @@ during AST rewrites and macro expansion.
 The parser records syntax without resolving names, validating constructor
 arity, or inferring types. The current unchecked evaluator explicitly
 rejects annotated declarations or function literals when evaluated, before
-initializing a binding or creating the function. Check still parses and
-expands only, and must not be interpreted as a type-safety guarantee.
-#255 and #259 will integrate semantic checks and typed execution.
+initializing a binding or creating the function. Opt-in typed execution
+checks and lowers the source before evaluating. Plain check still parses
+and expands only; check --types adds semantic and type analysis.
 See [static type model](static-type-model.md).
 
 ### Tagged match expressions
