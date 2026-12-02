@@ -78,8 +78,13 @@ func (c *checker) assignment(node *ast.InfixExpression, ret *returns) *types.Typ
 	if name == nil {
 		return nil // Name resolver reports invalid targets.
 	}
-	target := c.read(name)
-	c.note(name, target)
+	id := c.result.Analysis.References[name].Binding
+	target := c.solver.Resolve(c.bindings[id])
+	read := c.read(name)
+	c.note(name, read)
+	// A write invalidates the fact in the *current* flow map, including
+	// when the right operand has replaced the map at a branch join.
+	defer func() { delete(c.flow, id) }()
 	if node.Operator == token.ASSIGN {
 		right := c.expression(node.Right, target, ret)
 		if right.Kind() == types.Never {
@@ -88,7 +93,7 @@ func (c *checker) assignment(node *ast.InfixExpression, ret *returns) *types.Typ
 		return target
 	}
 	right := c.expression(node.Right, nil, ret)
-	value := c.binary(node, node.Operator[:1], target, right)
+	value := c.binary(node, node.Operator[:1], read, right)
 	c.require(value, target, node.Span())
 	if value.Kind() == types.Never {
 		return value
