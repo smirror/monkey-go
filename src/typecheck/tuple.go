@@ -2,6 +2,7 @@ package typecheck
 
 import (
 	"monkey-go/src/ast"
+	"monkey-go/src/sequence"
 	"monkey-go/src/token"
 	"monkey-go/src/types"
 )
@@ -102,12 +103,9 @@ func literalTuplePosition(expr ast.Expression) (int64, bool) {
 }
 
 func tuplePositionType(elements []*types.Type, index int64) *types.Type {
-	length := int64(len(elements))
-	if index < 0 {
-		index += length
-	}
-	if index < 0 || index >= length {
+	element, present := sequence.At(elements, index)
+	if !present {
 		return types.NeverType
 	}
-	return elements[index]
+	return element
 }

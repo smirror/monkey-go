@@ -1,14 +1,13 @@
 package builtin
 
-import "monkey-go/src/object"
+import (
+	"monkey-go/src/object"
+	"monkey-go/src/sequence"
+)
 
 // ArrayIndex returns Some(value) or None. Negative indices count from the end.
 func ArrayIndex(array *object.Array, index object.Object) object.Object {
-	integer, ok := index.(*object.Integer)
-	if !ok {
-		return runtimeError("array index must be INTEGER, got %s", index.Type())
-	}
-	return arrayAt(array, integer.Value)
+	return positionalLookup("array", array.Elements, index)
 }
 
 func arrayAt(array *object.Array, index int64) object.Object {
@@ -16,15 +15,11 @@ func arrayAt(array *object.Array, index int64) object.Object {
 }
 
 func sequenceAt(elements []object.Object, index int64) object.Object {
-	length := int64(len(elements))
-	// Adding the nonnegative length to a negative index cannot overflow.
-	if index < 0 {
-		index += length
-	}
-	if index < 0 || index >= length {
+	value, present := sequence.At(elements, index)
+	if !present {
 		return &object.Option{}
 	}
-	return presentElement(elements[index])
+	return presentElement(value)
 }
 
 // HashIndex uses actual key equality/lookup semantics, not positional indexing.
