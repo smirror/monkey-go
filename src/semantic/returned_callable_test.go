@@ -64,3 +64,12 @@ func TestUnannotatedAndMutableFactoriesStayConservative(t *testing.T) {
 		})
 	}
 }
+
+
+func TestIndexedValueAliasHasUnknownCallableMode(t *testing.T) {
+	result := accepted(t, "let values = [fn(lazy x) { x }]; let f = values[0]; f(42)", nil)
+	call := expressionAt(result, 2).(*ast.CallExpression)
+	if result.Calls[call].Arguments[0].Mode != semantic.UnresolvedMode {
+		t.Fatal("value indexing invented a callable signature")
+	}
+}
