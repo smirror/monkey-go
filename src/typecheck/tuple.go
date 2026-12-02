@@ -7,14 +7,7 @@ import (
 )
 
 func (c *checker) tuple(node *ast.TupleLiteral, expected *types.Type, ret *returns) *types.Type {
-	var hints []*types.Type
-	if expected.Kind() == types.Tuple {
-		hints = expected.Arguments()
-		if len(hints) != len(node.Elements) {
-			c.errorAt(node.Span(), "Tuple has %d elements, expected %d", len(node.Elements), len(hints))
-			hints = nil
-		}
-	}
+	hints := c.tupleHints(node, expected)
 	values := make([]*types.Type, len(node.Elements))
 	exits := false
 	for i, element := range node.Elements {
@@ -33,6 +26,18 @@ func (c *checker) tuple(node *ast.TupleLiteral, expected *types.Type, ret *retur
 		return expected
 	}
 	return construct(types.Tuple, values...)
+}
+
+func (c *checker) tupleHints(node *ast.TupleLiteral, expected *types.Type) []*types.Type {
+	if expected.Kind() != types.Tuple {
+		return nil
+	}
+	hints := expected.Arguments()
+	if len(hints) != len(node.Elements) {
+		c.errorAt(node.Span(), "Tuple has %d elements, expected %d", len(node.Elements), len(hints))
+		return nil
+	}
+	return hints
 }
 
 func contextualParameterType(hints []*types.Type, i int) *types.Type {

@@ -142,13 +142,9 @@ func modifyLiteralChildren(node Expression, visit Modifier) Expression {
 		copyNode.Body = modifyBlock(n.Body, visit)
 		return &copyNode
 	case *ArrayLiteral:
-		copyNode := *n
-		copyNode.Elements = modifyNodes(n.Elements, visit)
-		return &copyNode
+		return modifyArray(n, visit)
 	case *TupleLiteral:
-		copyNode := *n
-		copyNode.Elements = modifyNodes(n.Elements, visit)
-		return &copyNode
+		return modifyTuple(n, visit)
 	case *HashMapLiteral:
 		copyNode := *n
 		copyNode.Pairs = make(map[Expression]Expression, len(n.Pairs))
@@ -233,4 +229,16 @@ func modifyBlock(node *BlockStatement, visit Modifier) *BlockStatement {
 		return nil
 	}
 	return visit(node).(*BlockStatement)
+}
+
+func modifyArray(node *ArrayLiteral, visit Modifier) *ArrayLiteral {
+	copyNode := *node
+	copyNode.Elements = modifyNodes(node.Elements, visit)
+	return &copyNode
+}
+
+func modifyTuple(node *TupleLiteral, visit Modifier) *TupleLiteral {
+	copyNode := *node
+	copyNode.Elements = modifyNodes(node.Elements, visit)
+	return &copyNode
 }
