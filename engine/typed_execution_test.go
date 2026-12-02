@@ -81,12 +81,8 @@ func TestTypedExecutionReconcilesPartialRuntimeState(t *testing.T) {
 	if out.String() != "2\n" {
 		t.Fatalf("executed output not preserved: %q", out.String())
 	}
-	if typ, ok := s.LookupType("x"); !ok || !types.Equal(typ, types.I64) {
-		t.Fatal("unexecuted shadow corrupted the visible type")
-	}
-	if typ, ok := s.LookupType("installed"); !ok || !types.Equal(typ, types.Text) {
-		t.Fatal("executed binding type was lost")
-	}
+	assertSessionBindingType(t, s, "x", types.I64)
+	assertSessionBindingType(t, s, "installed", types.Text)
 	if _, ok := s.LookupType("missing"); ok {
 		t.Fatal("unexecuted declaration became visible")
 	}
@@ -151,5 +147,17 @@ func TestTypedReconciliationFailsClosedOnUnknownHostBinding(t *testing.T) {
 	}
 	if _, ok := s.env.Get("later"); ok {
 		t.Fatal("poisoned session executed code")
+	}
+}
+
+
+func assertSessionBindingType(t *testing.T, session *Session, name string, want *types.Type) {
+	t.Helper()
+	typ, ok := session.LookupType(name)
+	if !ok {
+		t.Fatalf("missing checked binding %s", name)
+	}
+	if !types.Equal(typ, want) {
+		t.Fatalf("binding %s: got %v, want %v", name, typ, want)
 	}
 }

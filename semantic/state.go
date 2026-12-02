@@ -119,7 +119,7 @@ func (s *State) WithExecutedBindings(visible map[ast.Symbol]uint64) (*State, err
 	for symbol, actual := range visible {
 		id := BindingID(actual)
 		binding, ok := s.bindings[id]
-		if !ok || !executedBindingMatches(binding, id, symbol) {
+		if !ok || !executedBindingMatches(binding, symbol) {
 			return nil, fmt.Errorf("unrecognized executed binding: %s (ID %d)", symbol.Name, id)
 		}
 		next.names[symbol] = id
@@ -127,8 +127,8 @@ func (s *State) WithExecutedBindings(visible map[ast.Symbol]uint64) (*State, err
 	return next, nil
 }
 
-func executedBindingMatches(binding Binding, id BindingID, symbol ast.Symbol) bool {
-	if id == 0 || binding.Scope != rootScopeID {
+func executedBindingMatches(binding Binding, symbol ast.Symbol) bool {
+	if binding.Scope != rootScopeID {
 		return false
 	}
 	return binding.Symbol == symbol

@@ -5,14 +5,9 @@ import (
 	"monkey-go/diagnostic"
 	"monkey-go/evaluator"
 	"monkey-go/object"
-	"monkey-go/semantic"
 	"monkey-go/typecheck"
 	"monkey-go/types"
 )
-
-func newTypeState() *typecheck.State {
-	return typecheck.NewState(semantic.Options{Builtins: evaluator.BuiltinNames()})
-}
 
 // LookupType reports a checked, currently visible binding type. It never
 // reports tentative declarations that evaluation did not install.
@@ -27,12 +22,7 @@ func (s *Session) executeTyped(filename, source string) Result {
 	if s.typedFailure != nil {
 		return typedBoundaryFailure(s.typedFailure)
 	}
-	macros := s.macroEnv.Capture()
-	program, diagnostics := prepare(filename, source, macros)
-	if len(diagnostics) != 0 {
-		return Result{Diagnostics: diagnostics}
-	}
-	checked := typecheck.Check(program.(*ast.Program), s.typedState)
+	checked, macros := analyzeSubmission(filename, source, s.typedState, s.macroEnv)
 	if len(checked.Diagnostics) != 0 {
 		return Result{Diagnostics: checked.Diagnostics}
 	}

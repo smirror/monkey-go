@@ -17,7 +17,7 @@ type TypeSession struct {
 
 func NewTypeSession() *TypeSession {
 	return &TypeSession{
-		state: typecheck.NewState(semantic.Options{Builtins: evaluator.BuiltinNames()}),
+		state: newTypeState(),
 		macros: object.NewEnvironment(),
 	}
 }
@@ -30,12 +30,7 @@ func (s *TypeSession) Analyze(filename, source string) *typecheck.Result {
 	if s.state == nil {
 		*s = *NewTypeSession()
 	}
-	macros := s.macros.Capture()
-	program, diagnostics := prepare(filename, source, macros)
-	if len(diagnostics) != 0 {
-		return &typecheck.Result{Diagnostics: diagnostics}
-	}
-	result := typecheck.Check(program.(*ast.Program), s.state)
+	result, macros := analyzeSubmission(filename, source, s.state, s.macros)
 	if result.Next != nil && len(result.Diagnostics) == 0 {
 		s.state = result.Next
 		s.macros = macros
@@ -47,4 +42,21 @@ func (s *TypeSession) Analyze(filename, source string) *typecheck.Result {
 // Unlike Check it resolves names and checks types; neither API executes code.
 func AnalyzeTypes(filename, source string) *typecheck.Result {
 	return NewTypeSession().Analyze(filename, source)
+}
+
+
+func newTypeState() *typecheck.State {
+	return typecheck.NewState(semantic.Options{Builtins: evaluator.BuiltinNames()})
+}
+
+// Analyze a tentative source submission using the same boundary for
+// analysis-only clients and checked execution. Neither the lexical nor
+// macro snapshot is installed here; its caller owns the commit policy.
+func analyzeSubmission(filename, source string, state *typecheck.State, macros *object.Environment) (*typecheck.Result, *object.Environment) {
+	staged := macros.Capture()
+	program, diagnostics := prepare(filename, source, staged)
+	if len(diagnostics) != 0 {
+		return &typecheck.Result{Diagnostics: diagnostics}, staged
+	}
+	return typecheck.Check(program.(*ast.Program), state), staged
 }
