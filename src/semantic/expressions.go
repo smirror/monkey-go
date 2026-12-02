@@ -64,31 +64,22 @@ func (r *resolver) infix(node *ast.InfixExpression, ctx context) {
 }
 
 func (r *resolver) assignment(node *ast.InfixExpression, use Use, ctx context) {
-	if name, ok := assignmentName(node.Left); ok {
-		r.reference(name, use, ctx)
-	} else {
+	path := ast.AssignmentPathOf(node.Left)
+	if path.Root == nil {
 		r.errorAt(node.Left.Span(), "left side of assignment must be an identifier")
+	} else {
+		r.assignmentPath(path, use, ctx)
 	}
 	r.expression(node.Right, ctx)
 }
 
-func assignmentName(expr ast.Expression) (*ast.Identifier, bool) {
-	for {
-		switch node := expr.(type) {
-		case *ast.Identifier:
-			return node, true
-		case *ast.MacroExpansion:
-			if node.Body == nil || len(node.Body.Statements) != 1 {
-				return nil, false
-			}
-			stmt, ok := node.Body.Statements[0].(*ast.ExpressionStatement)
-			if !ok {
-				return nil, false
-			}
-			expr = stmt.Expression
-		default:
-			return nil, false
-		}
+func (r *resolver) assignmentPath(path ast.AssignmentPath, use Use, ctx context) {
+	if len(path.Indices) != 0 {
+		use = ReadWrite
+	}
+	r.reference(path.Root, use, ctx)
+	for _, step := range path.Indices {
+		r.expression(step.Index, ctx)
 	}
 }
 
