@@ -2054,5 +2054,50 @@
         }
       }
     ]
+  },
+  {
+    "name": "tuple-match-position",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "match (40, 2) { (a,b) => a+b }",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "tuple-match-nested",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "match some((42,true)) { Some((x,true)) => x, _ => 0 }",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "tuple-match-scope",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let x = 42; match (1,) { (x,) => x }; x",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          }
+        }
+      }
+    ]
   }
 ]

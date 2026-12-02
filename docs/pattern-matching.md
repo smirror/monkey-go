@@ -18,7 +18,8 @@ The subject is evaluated once; arms are tried in source order. Each arm has
 a fresh lexical scope and immutable binders. A body may be an expression or
 block; its value is the match result. Return, break, continue and runtime
 diagnostics propagate. Supported patterns are Some(p), None, Ok(p), Err(p),
-_, a bare binding identifier, scalar literals, and fixed-length tuple patterns. Nested tags and tuples are supported.
+_, a bare binding identifier, scalar literals, and fixed-length tuple
+patterns. Nested tags and tuples are supported.
 
 Static coverage partitions Option and Result tags and unions recursively,
 rejecting missing cases and unreachable/incompatible arms. A Result arm

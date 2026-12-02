@@ -7,18 +7,19 @@ func (r *resolver) matchExpression(node *ast.MatchExpression, ctx context) {
 	for _, arm := range node.Arms {
 		local := ctx
 		local.scope = r.child(ctx.scope, MatchScope, ctx.scope.info.Frame)
-		r.declarePattern(arm.Pattern, PatternBinding, false, local)
+		r.declarePattern(arm.Pattern, declaration{kind: PatternBinding}, local)
 		r.block(arm.Body, local)
 	}
 }
 
 
-func (r *resolver) declarePattern(pattern *ast.Pattern, kind BindingKind, mutable bool, ctx context) {
+func (r *resolver) declarePattern(pattern *ast.Pattern, binding declaration, ctx context) {
 	if duplicate := pattern.DuplicateBinder(); duplicate != nil {
 		r.errorAt(duplicate.Span(), "duplicate pattern binding: %s", duplicate.Value)
 		return
 	}
 	for _, binder := range pattern.Binders() {
-		r.declare(declaration{name: binder, kind: kind, mutable: mutable}, ctx)
+		binding.name = binder
+		r.declare(binding, ctx)
 	}
 }

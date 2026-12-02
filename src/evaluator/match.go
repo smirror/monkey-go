@@ -11,11 +11,8 @@ func evalMatchExpression(node *ast.MatchExpression, env *object.Environment) obj
 		return subject
 	}
 	for _, arm := range node.Arms {
-		if duplicate := arm.Pattern.DuplicateBinder(); duplicate != nil {
-			return newError("duplicate pattern binding: %s", duplicate.Value)
-		}
 		local := object.NewEnclosedEnvironment(env)
-		matched, failure := matchValue(arm.Pattern, subject, local)
+		matched, failure := matchArmValue(arm.Pattern, subject, local)
 		if failure != nil {
 			return failure
 		}
