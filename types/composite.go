@@ -92,6 +92,16 @@ func Assignable(from, to *Type) bool {
 	return assignConcrete(from, to)
 }
 
+// AssignableAbstract applies conservative structural widening to types that
+// may contain variables, treating their identities as opaque (not solving).
+// Inference and explicit variable rigidity remain the solver's responsibility.
+func AssignableAbstract(from, to *Type) bool {
+	if from.Kind() == Invalid || to.Kind() == Invalid {
+		return false
+	}
+	return assignConcrete(from, to)
+}
+
 func assignConcrete(from, to *Type) bool {
 	if Equal(from, to) || from.Kind() == Never {
 		return true
