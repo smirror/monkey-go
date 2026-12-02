@@ -47,7 +47,7 @@ func TestScalarInference(t *testing.T) {
 		{"1 < 2.0", "Bool"},
 		{"\"a\" + \"b\"", "String"},
 		{"-2", "i64"},
-		{"!()", "Bool"},
+		{"!false", "Bool"},
 		{"if (true) { 1 }", "Unit"},
 		{"let flag = false; if (flag) { 1 } else { \"s\" }", "Union[String,i64]"},
 		{"let mut n = 0; for x in range(3) { n += x; } n", "i64"},

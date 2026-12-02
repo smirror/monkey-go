@@ -89,7 +89,7 @@ func (c *checker) argument(expr ast.Expression, expected *types.Type, mode seman
 		return c.expression(expr, expected, ret)
 	}
 	local := &returns{expected: expected}
-	normal := c.expression(expr, nil, local)
+	normal := c.expression(expr, expected, local)
 	actual := c.join(append(local.values, normal)...)
 	if expected != nil {
 		c.require(actual, expected, expr.Span())
