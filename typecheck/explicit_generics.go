@@ -23,12 +23,12 @@ func (c *checker) namedGenericFunction(node *ast.LetStatement, fn *ast.FunctionL
 	if len(vars) != len(fn.TypeParameters) {
 		return nil
 	}
-	typ := c.checkGenericBody(node, fn)
+	typ := c.checkGenericBody(node, fn, vars)
 	if !c.validGenericBody(fn, outerBindings, vars, typ) {
 		return nil
 	}
 	id := c.binding(node.Name)
-	s := scheme{typ: typ, vars: vars}
+	s := scheme{typ: typ, vars: vars, explicit: true}
 	c.schemes[id] = s
 	c.rememberScheme(id, s)
 	return typ
@@ -51,13 +51,16 @@ func cloneOrMake[K comparable, V any](source map[K]V) map[K]V {
 	return maps.Clone(source)
 }
 
-func (c *checker) checkGenericBody(node *ast.LetStatement, fn *ast.FunctionLiteral) *types.Type {
+func (c *checker) checkGenericBody(node *ast.LetStatement, fn *ast.FunctionLiteral, vars []types.ID) *types.Type {
 	shape := c.shape(fn, nil)
 	provisional := functionType(shape.params, shape.result)
 	if provisional == nil {
 		return nil
 	}
 	c.bind(node.Name, provisional)
+	id := c.binding(node.Name)
+	c.beginGenericCall(id, provisional, vars)
+	defer delete(c.activeGenericCalls, id)
 	typ := c.functionBody(fn, shape)
 	c.bind(node.Name, typ)
 	return typ
@@ -193,4 +196,12 @@ func lastExpansionStatement(node ast.Expression) ast.Statement {
 func explicitGenericLiteral(node ast.Expression) bool {
 	fn, ok := node.(*ast.FunctionLiteral)
 	return ok && len(fn.TypeParameters) != 0
+}
+
+
+func (c *checker) beginGenericCall(id semantic.BindingID, provisional *types.Type, vars []types.ID) {
+	if c.activeGenericCalls == nil {
+		c.activeGenericCalls = make(map[semantic.BindingID]scheme)
+	}
+	c.activeGenericCalls[id] = scheme{typ: provisional, vars: vars, explicit: true}
 }

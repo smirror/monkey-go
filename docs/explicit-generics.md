@@ -3,7 +3,8 @@
 The front-end parses `fn[T, U](x: T, y: U) -> T { x }`. A type parameter
 list is nonempty, contains distinct identifier names, and has its own
 source-located AST. Macro expansion copies type names, not value substitutions.
-Constraint syntax and explicit type arguments at call sites are not included.
+Constraint syntax remains provisional; explicit type argument calls use
+square brackets as described below.
 
 ## Checked declarations
 
@@ -45,8 +46,20 @@ but their internal IDs remain distinct.
 
 Unconstrained arithmetic on a type parameter is rejected. Operator
 constraint inference and broader annotation omission are provisional
-decisions 4/5, on hold for grammar discussion. Polymorphic recursion,
-explicit call-site type arguments, first-class quantified function values,
-and mutable generic bindings are separate implementation stages. Existing implicit inference is unchanged. The unchecked
+decisions 4/5, on hold for grammar discussion. Polymorphic recursion, first-class quantified function values and mutable
+generic bindings are separate implementation stages. Existing implicit inference is unchanged. The unchecked
 interpreter rejects explicit generic declarations; typed execution remains
 #259.
+
+
+## Explicit type argument calls
+
+identity[i64](42), repeat[String]("text", 3), and empty[i64]() use the
+declaration's type parameter order. Nested constructors, unions, and callable
+types may be arguments. Named known function bindings select type application
+during lexical resolution; other valid value indices retain their meaning.
+The parser preserves both alternatives when a bracketed operand can be
+parsed as a type or an ordinary expression. A type-only bracket requires an
+explicit generic declaration. Inferred-only generic signatures have no
+source-declared type parameter order. A recursive call may explicitly pass
+its current type parameters but may not change the instantiation.

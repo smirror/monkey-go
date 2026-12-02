@@ -72,7 +72,8 @@ constructors are representable, but tuple expression syntax is future work.
 A function result consumes a full type expression. Square brackets introduce
 type arguments in annotation contexts and distinct type parameter names after
 the fn keyword, as in fn[T](x: T) -> T { x }. Ordinary indexing/array literals
-retain their meaning. Explicit call-site type arguments are a separate step.
+retain their meaning. Explicit type argument calls use f[T](x); lexical
+resolution distinguishes known callable bindings from ordinary value indexing.
 See [explicit generic declarations](explicit-generics.md). Angle-bracket type arguments are not
 accepted; ordinary >=, ||, and comparison expressions keep their meaning.
 Type names are not value identifiers; macro identifier parameters do not
