@@ -1389,3 +1389,25 @@ concrete need.
 - `*`[Flipez/rocket-lang](https://github.com/Flipez/rocket-lang)
 
 `*` mean to be careful with license what uncertain or rigid.
+
+## Documentation site (optional)
+
+The existing `docs/` Markdown files also power a [Blume](https://useblume.dev/)
+documentation site. The Go build and tests do not require Node.js.
+Use Node.js 22.19 or later:
+
+```sh
+npm install
+npm run docs:dev
+npm run docs:build
+npm run docs:validate
+npm run docs:preview
+```
+
+The static site is emitted to `dist/`, with local search and agent-readable
+Markdown and `llms.txt`. No deployment is configured.
+
+Run `npm run docs:eval` separately with an authenticated Codex CLI (or
+`npm run docs:eval -- --agent claude`). This uses model calls to check
+documentation answerability, not interpreter conformance. The Go conformance
+suite remains authoritative for implementation behavior.
