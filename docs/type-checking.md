@@ -25,13 +25,17 @@ lexical/type snapshots, committed only on success.
   result. Return types are joined with normal completion, conservatively
   checking unreachable syntax too. The current name resolver's conservative
   path-dependent binding rules remain in force.
+- Tuples have fixed-length positional types, written `Tuple[i64, String]`.
+  A comma distinguishes a tuple literal from grouping; singleton tuples use
+  `(x,)` and empty parentheses remain Unit. See [tuple types](tuple-types.md).
 - Arrays infer a common element type or a union. HashMap keys/values are
   inferred separately; keys must be hashable (i64, Bool, String and unions
   of these). Empty collections need an expected type or subsequent type
   constraints. Mutable collections are invariant. Non-destructive push may
   return a widened array. No implicit conversion or deep copying is required.
-- Direct indexing returns T | None, even for literal indices; get returns
-  Option[T]. Some(None) is distinct from absence. No implicit unwrapping.
+- Array, String and HashMap direct indexing returns T | None, even for
+  literal indices; get returns Option[T]. Fixed tuple literal positions
+  can be resolved exactly; computed positions include None. Some(None) is distinct from absence. No implicit unwrapping.
   Immutable Option/Result payloads can widen; ok/err without context use
   Never for the inactive tag's payload. unwrap_or joins fallback and payload.
 - Function parameters infer from an expected callable signature, direct

@@ -406,20 +406,23 @@ func (p *Parser) parseBoolean() ast.Expression {
 }
 
 func (p *Parser) parseGroupedExpression() ast.Expression {
+	opening := p.curToken
 	if p.peekTokenIs(token.RPAREN) {
-		unit := &ast.UnitLiteral{Token: p.curToken}
 		p.nextToken()
-		return unit
+		return &ast.UnitLiteral{Token: opening}
 	}
 	p.nextToken()
-
-	exp := p.parseExpression(LOWEST)
-
+	first := p.parseExpression(LOWEST)
+	if first == nil {
+		return nil
+	}
+	if p.peekTokenIs(token.COMMA) {
+		return p.parseTupleLiteral(opening, first)
+	}
 	if !p.expectPeek(token.RPAREN) {
 		return nil
 	}
-
-	return exp
+	return first
 }
 
 func (p *Parser) parseIfExpression() ast.Expression {

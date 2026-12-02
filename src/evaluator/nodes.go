@@ -84,7 +84,9 @@ func evalCompositeExpression(node ast.Expression, env *object.Environment) objec
 	case *ast.MacroLiteral:
 		return newError("macro literals are only supported in top-level declarations")
 	case *ast.ArrayLiteral:
-		return evalArrayLiteral(node, env)
+		return evalSequence(node.Elements, env, false)
+	case *ast.TupleLiteral:
+		return evalSequence(node.Elements, env, true)
 	case *ast.HashMapLiteral:
 		return evalHashMapLiteral(node, env)
 	}
@@ -169,10 +171,13 @@ func traceFunctionCall(function object.Object, argc int) bool {
 	}
 }
 
-func evalArrayLiteral(node *ast.ArrayLiteral, env *object.Environment) object.Object {
-	elements := evalExpressions(node.Elements, env)
+func evalSequence(nodes []ast.Expression, env *object.Environment, tuple bool) object.Object {
+	elements := evalExpressions(nodes, env)
 	if len(elements) == 1 && isEvaluationExit(elements[0]) {
 		return elements[0]
+	}
+	if tuple {
+		return &object.Tuple{Elements: elements}
 	}
 	return &object.Array{Elements: elements}
 }

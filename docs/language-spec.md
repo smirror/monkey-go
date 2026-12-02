@@ -47,6 +47,8 @@ condition, with a block and optional else block. Function parameters are
 comma-separated identifiers, optionally prefixed with lazy, mut, or lazy mut
 (in that order for a mutable by-name parameter). Function and macro
 bodies use braces. Array and hash literals use brackets and braces respectively.
+A comma inside parentheses constructs a fixed tuple, such as (1, "text")
+or (1,). Empty parentheses remain Unit. See [tuple types](tuple-types.md).
 Statements may have trailing semicolons; break/continue without semicolons
 require a newline, closing brace or EOF. This is not an exhaustive grammar;
 parser recovery messages and malformed-source edge cases are covered by the
@@ -67,8 +69,8 @@ parameter  = [ "lazy" ] type
 ```
 
 Examples: i64, Array[Option[i64]], i64 | None, fn(lazy i64) -> String,
-(fn(i64) -> i64) | None. Empty parentheses denote Unit; named Tuple
-constructors are representable, but tuple expression syntax is future work.
+(fn(i64) -> i64) | None. Empty parentheses denote Unit; `Tuple[T, U]` describes a fixed-length
+positional value. A singleton tuple uses `(x,)`.
 A function result consumes a full type expression. Square brackets introduce
 type arguments in annotation contexts and distinct type parameter names after
 the fn keyword, as in `fn[T](x: T) -> T { x }`. Ordinary indexing/array literals
@@ -149,7 +151,7 @@ Strings; other ordered or arithmetic String operators are not defined.
 
 Equality: numbers compare numeric values (including mixed numeric types);
 Booleans and Strings compare contents; no normalization or case folding;
-different nonnumeric types compare unequal. Arrays compare elements in order;
+different nonnumeric types compare unequal. Arrays and tuples compare elements in order, within the same value kind;
 HashMaps compare the same key set and recursively equal associated values,
 regardless of insertion or iteration order. Options and Results compare tags
 and recursively equal payloads. Functions, builtins and Range retain identity;

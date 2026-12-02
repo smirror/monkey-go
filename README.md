@@ -358,6 +358,20 @@ executing code. `check --types` invokes the independent
 static checker; ordinary `check` still performs syntax and macro checks only.
 See [typed execution](docs/typed-execution.md) for state and migration rules.
 
+### Fixed-length tuples
+
+```monkey
+let item: Tuple[i64, String] = (42, "text");
+item[0]; // i64
+item[-1]; // String
+get(item, 1); // Option[String]
+(42,); // singleton
+```
+
+Tuples have a type per position, unlike arrays. Empty parentheses are Unit
+and a parenthesized expression without a comma is grouping. See
+[tuple types](docs/tuple-types.md) for static index and equality rules.
+
 ### Integers
 
 ```monkey
