@@ -53,6 +53,7 @@ type LetStatement struct {
 	Name    *Identifier
 	Value   Expression
 	Mutable bool
+	ResolvedBinding uint64 // checked lowering only; zero in parsed source
 }
 
 func (ls *LetStatement) statementNode()       {}

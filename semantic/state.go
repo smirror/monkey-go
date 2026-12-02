@@ -1,6 +1,7 @@
 package semantic
 
 import (
+	"fmt"
 	"maps"
 	"monkey-go/ast"
 	"slices"
@@ -105,4 +106,30 @@ func (s *State) Lookup(name string) (Binding, bool) {
 	}
 	binding, found := s.bindings[id]
 	return binding, found
+}
+
+
+// WithExecutedBindings reconciles the tentative lexical snapshot with the
+// root cells actually installed by checked execution. Keep all historical
+// binding IDs (closures may capture a shadowed cell), but expose only the
+// names installed by the runtime. Never invent a type for an unknown cell.
+func (s *State) WithExecutedBindings(visible map[ast.Symbol]uint64) (*State, error) {
+	next := s.copy()
+	next.names = make(map[ast.Symbol]BindingID, len(visible))
+	for symbol, actual := range visible {
+		id := BindingID(actual)
+		binding, ok := s.bindings[id]
+		if !ok || !executedBindingMatches(binding, id, symbol) {
+			return nil, fmt.Errorf("unrecognized executed binding: %s (ID %d)", symbol.Name, id)
+		}
+		next.names[symbol] = id
+	}
+	return next, nil
+}
+
+func executedBindingMatches(binding Binding, id BindingID, symbol ast.Symbol) bool {
+	if id == 0 || binding.Scope != rootScopeID {
+		return false
+	}
+	return binding.Symbol == symbol
 }
