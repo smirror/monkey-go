@@ -1,0 +1,197 @@
+package object
+
+import (
+	"maps"
+	"monkey-go/src/ast"
+)
+
+type Environment struct {
+	store        map[ast.Symbol]*bindingCell
+	shared       bool
+	builtins     map[string]*Builtin
+	outer        *Environment
+	macroContext *ast.SyntaxContext
+}
+
+type bindingCell struct {
+	value      Object
+	mutable    bool
+	resolvedID uint64
+}
+
+func NewEnclosedEnvironment(outer *Environment) *Environment {
+	env := NewEnvironment()
+	env.outer = outer
+	env.builtins = outer.builtins
+	return env
+}
+
+func NewEnvironment() *Environment {
+	return &Environment{store: make(map[ast.Symbol]*bindingCell)}
+}
+
+// NewEnvironmentWithBuiltins creates a root environment with session-local
+// builtin overrides. The registry is copied and shared read-only by its children.
+func NewEnvironmentWithBuiltins(builtins map[string]*Builtin) *Environment {
+	env := NewEnvironment()
+	env.builtins = maps.Clone(builtins)
+	return env
+}
+
+// Capture snapshots visible names, not their values. Each existing binding
+// cell remains shared; new declarations cannot redirect a captured name.
+// Copy-on-write maps defer copying until a declaration actually changes a
+// shared scope. A session serializes access to its environments.
+func (e *Environment) Capture() *Environment {
+	if e == nil {
+		return nil
+	}
+	e.shared = true
+	snapshot := *e
+	snapshot.outer = e.outer.Capture()
+	return &snapshot
+}
+
+func (e *Environment) LookupBuiltin(name string) (*Builtin, bool) {
+	builtin, ok := e.builtins[name]
+	return builtin, ok
+}
+
+// NewMacroEnvironment isolates template-introduced bindings. Declarations
+// originating in argument syntax pass through to the caller.
+func NewMacroEnvironment(outer *Environment, context *ast.SyntaxContext) *Environment {
+	env := NewEnclosedEnvironment(outer)
+	env.macroContext = context
+	return env
+}
+
+func (e *Environment) Get(name string) (Object, bool) {
+	return e.GetSymbol(ast.Symbol{Name: name})
+}
+
+// Set declares a new mutable host binding. It never changes an existing
+// cell, even if the previous declaration was immutable.
+func (e *Environment) Set(name string, val Object) Object {
+	return e.SetSymbol(ast.Symbol{Name: name}, val)
+}
+
+func (e *Environment) Reassign(name string, val Object) (Object, bool) {
+	return e.ReassignSymbol(ast.Symbol{Name: name}, val)
+}
+
+// Binding identifies a stable storage cell, independent of later shadowing.
+type Binding struct {
+	cell *bindingCell
+}
+
+func (b Binding) Value() Object {
+	return b.cell.value
+}
+
+func (b Binding) Mutable() bool {
+	return b.cell != nil && b.cell.mutable
+}
+
+// Set rejects immutable or unresolved bindings. Only a fresh declaration
+// creates a new cell; direct host callers cannot bypass mutability.
+func (b Binding) Set(value Object) Object {
+	if !b.Mutable() {
+		return nil
+	}
+	b.cell.value = value
+	return value
+}
+
+func (e *Environment) ResolveBinding(symbol ast.Symbol) (Binding, bool) {
+	cell := e.resolve(symbol)
+	return Binding{cell: cell}, cell != nil
+}
+
+func (e *Environment) GetSymbol(symbol ast.Symbol) (Object, bool) {
+	cell := e.resolve(symbol)
+	if cell == nil {
+		return nil, false
+	}
+	return cell.value, true
+}
+
+func (e *Environment) SetSymbol(symbol ast.Symbol, val Object) Object {
+	return e.DeclareSymbol(symbol, val, true)
+}
+
+// DeclareSymbol introduces a distinct cell in the appropriate lexical scope.
+// Macro argument declarations retain caller scope, while introduced names
+// belong to their expansion. No existing cell is overwritten.
+func (e *Environment) DeclareSymbol(symbol ast.Symbol, val Object, mutable bool) Object {
+	return e.DeclareResolvedSymbol(symbol, val, mutable, 0)
+}
+
+// DeclareResolvedSymbol retains the static declaration identity in the
+// actual cell. Dynamic execution and host-created bindings use zero.
+func (e *Environment) DeclareResolvedSymbol(symbol ast.Symbol, val Object, mutable bool, id uint64) Object {
+	owner := e.declarationOwner(symbol)
+	if owner.shared {
+		owner.store = maps.Clone(owner.store)
+		owner.shared = false
+	}
+	owner.store[symbol] = &bindingCell{value: val, mutable: mutable, resolvedID: id}
+	return val
+}
+
+func (e *Environment) declarationOwner(symbol ast.Symbol) *Environment {
+	for e.outer != nil {
+		if e.macroContext == nil || symbol.Context == e.macroContext {
+			break
+		}
+		e = e.outer
+	}
+	return e
+}
+
+func (e *Environment) ReassignSymbol(symbol ast.Symbol, val Object) (Object, bool) {
+	binding, ok := e.ResolveBinding(symbol)
+	if !ok || !binding.Mutable() {
+		return nil, false
+	}
+	return binding.Set(val), true
+}
+
+// Template references first see bindings of the same syntax origin, then
+// resolve free names at the top level, never in an unrelated caller scope.
+func (e *Environment) resolve(symbol ast.Symbol) *bindingCell {
+	if cell := e.findBinding(symbol); cell != nil {
+		return cell
+	}
+	if symbol.Context == nil {
+		return nil
+	}
+	return e.root().findBinding(ast.Symbol{Name: symbol.Name})
+}
+
+func (e *Environment) findBinding(symbol ast.Symbol) *bindingCell {
+	for env := e; env != nil; env = env.outer {
+		if cell := env.store[symbol]; cell != nil {
+			return cell
+		}
+	}
+	return nil
+}
+
+func (e *Environment) root() *Environment {
+	for e.outer != nil {
+		e = e.outer
+	}
+	return e
+}
+
+// ExecutedRootBindings snapshots the visible root cells after execution,
+// including when evaluation stopped with a diagnostic. Captured shadowed
+// cells remain intact, but cannot redirect the current visible names.
+func (e *Environment) ExecutedRootBindings() map[ast.Symbol]uint64 {
+	root := e.root()
+	result := make(map[ast.Symbol]uint64, len(root.store))
+	for symbol, cell := range root.store {
+		result[symbol] = cell.resolvedID
+	}
+	return result
+}

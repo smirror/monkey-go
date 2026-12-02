@@ -16,3 +16,8 @@
 outer-codes/waiig_code*/**
 outer-codes/**
 .idea/**
+
+# Blume documentation site
+/node_modules/
+/.blume/
+/dist/

@@ -3,7 +3,7 @@
 Confirmed decisions:
 1. Bool-only static conditions and logical operators.
 2. Implicit numeric fitting for exactly representable literals only; no implicit conversion of variables. Existing mixed arithmetic is separate.
-3. Explicit type arguments use f[T](x), resolved against value indexing.
+3. Explicit type arguments use `f[T](x)`, resolved against value indexing.
 6. Higher-rank polymorphism is the target; preserve value restriction and safe quantification.
 7. Narrow stable immutable and uncaptured mutable locals; invalidate on writes and effects.
 8. Pattern matching for Option/Result payloads, without implicit unwrapping.

@@ -5,7 +5,7 @@ loading (#208, #209, #210), Unit (#250), explicit mutable bindings (#251), label
 baseline, not a static type-system design. Normative requirements below are
 shared by the interpreter and future VM/JIT; examples are illustrative. Changes
 to these requirements MUST update the conformance fixtures and relevant unit
-tests in the same PR. See [conformance](../conformance/cases.json).
+tests in the same PR. See [conformance](https://github.com/smirror/monkey-go/blob/main/src/conformance/cases.json).
 
 ## 1. Source, tokens and syntax
 
@@ -71,8 +71,8 @@ Examples: i64, Array[Option[i64]], i64 | None, fn(lazy i64) -> String,
 constructors are representable, but tuple expression syntax is future work.
 A function result consumes a full type expression. Square brackets introduce
 type arguments in annotation contexts and distinct type parameter names after
-the fn keyword, as in fn[T](x: T) -> T { x }. Ordinary indexing/array literals
-retain their meaning. Explicit type argument calls use f[T](x); lexical
+the fn keyword, as in `fn[T](x: T) -> T { x }`. Ordinary indexing/array literals
+retain their meaning. Explicit type argument calls use `f[T](x)`; lexical
 resolution distinguishes known callable bindings from ordinary value indexing.
 See [explicit generic declarations](explicit-generics.md). Angle-bracket type arguments are not
 accepted; ordinary >=, ||, and comparison expressions keep their meaning.

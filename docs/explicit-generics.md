@@ -54,7 +54,7 @@ interpreter rejects explicit generic declarations; typed execution is available 
 
 ## Explicit type argument calls
 
-identity[i64](42), repeat[String]("text", 3), and empty[i64]() use the
+`identity[i64](42)`, `repeat[String]("text", 3)`, and `empty[i64]()` use the
 declaration's type parameter order. Nested constructors, unions, and callable
 types may be arguments. Named known function bindings select type application
 during lexical resolution; other valid value indices retain their meaning.

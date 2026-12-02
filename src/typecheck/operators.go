@@ -1,0 +1,132 @@
+package typecheck
+
+import (
+	"monkey-go/src/ast"
+	"monkey-go/src/token"
+	"monkey-go/src/types"
+)
+
+func (c *checker) infix(node *ast.InfixExpression, ret *returns) *types.Type {
+	switch node.Operator {
+	case token.ASSIGN, token.PLUS_ASSIGN, token.MINUS_ASSIGN, token.ASTERISK_ASSIGN, token.SLASH_ASSIGN:
+		return c.assignment(node, ret)
+	case token.AND, token.OR:
+		return c.logicalOperands(node, ret)
+	default:
+		left := c.expression(node.Left, nil, ret)
+		right := c.expression(node.Right, nil, ret)
+		return c.binary(node, node.Operator, left, right)
+	}
+}
+
+func (c *checker) binary(node *ast.InfixExpression, operator string, left, right *types.Type) *types.Type {
+	if left == nil || right == nil {
+		return nil
+	}
+	if left.Kind() == types.Never {
+		return left
+	}
+	if operator == "&&" || operator == "||" {
+		return c.recordOperation(node, types.Operation{Result: types.Bool, Evaluation: types.ShortCircuit})
+	}
+	if right.Kind() == types.Never {
+		return right
+	}
+	return c.valueBinary(node, operator, left, right)
+}
+
+func (c *checker) valueBinary(node *ast.InfixExpression, operator string, left, right *types.Type) *types.Type {
+	if genericEquality(operator, left, right) {
+		return c.recordOperation(node, types.Operation{Result: types.Bool})
+	}
+	op, err := types.Binary(operator, left, right)
+	if err != nil {
+		c.errorAt(node.Span(), "operator %s is not defined for %s and %s; annotate ambiguous operands", operator, Display(left), Display(right))
+		return nil
+	}
+	return c.recordOperation(node, op)
+}
+
+func genericEquality(operator string, left, right *types.Type) bool {
+	if operator != "==" && operator != "!=" {
+		return false
+	}
+	return !types.Concrete(left) || !types.Concrete(right)
+}
+
+func (c *checker) recordOperation(node *ast.InfixExpression, op types.Operation) *types.Type {
+	c.result.Operations[node] = op
+	return op.Result
+}
+
+func assignmentIdentifier(node ast.Expression) *ast.Identifier {
+	switch value := node.(type) {
+	case *ast.Identifier:
+		return value
+	case *ast.MacroExpansion:
+		if len(value.Body.Statements) == 1 {
+			if stmt, ok := value.Body.Statements[0].(*ast.ExpressionStatement); ok {
+				return assignmentIdentifier(stmt.Expression)
+			}
+		}
+	}
+	return nil
+}
+
+func (c *checker) assignment(node *ast.InfixExpression, ret *returns) *types.Type {
+	name := assignmentIdentifier(node.Left)
+	if name == nil {
+		return nil // Name resolver reports invalid targets.
+	}
+	id := c.result.Analysis.References[name].Binding
+	target := c.solver.Resolve(c.bindings[id])
+	read := c.read(name)
+	c.note(name, read)
+	// A write invalidates the fact in the *current* flow map, including
+	// when the right operand has replaced the map at a branch join.
+	defer func() { delete(c.flow, id) }()
+	if node.Operator == token.ASSIGN {
+		right := c.expression(node.Right, target, ret)
+		if right.Kind() == types.Never {
+			return right
+		}
+		return target
+	}
+	right := c.expression(node.Right, nil, ret)
+	value := c.binary(node, node.Operator[:1], read, right)
+	c.require(value, target, node.Span())
+	if value.Kind() == types.Never {
+		return value
+	}
+	return target
+}
+
+func (c *checker) logicalOperands(node *ast.InfixExpression, ret *returns) *types.Type {
+	left := c.expression(node.Left, types.Bool, ret)
+	take := node.Operator == token.AND
+	evaluate := c.refineCondition(node.Left, take, c.flow)
+	skip := c.refineCondition(node.Left, !take, c.flow)
+	right, after := c.inFlow(evaluate, func() *types.Type {
+		return c.expression(node.Right, types.Bool, ret)
+	})
+	c.flow = flowAfterLogical(node, flowBranch{right, after}, skip)
+	if right.Kind() == types.Never && evaluatesRight(node) {
+		return right
+	}
+	return c.binary(node, node.Operator, left, right)
+}
+
+func evaluatesRight(node *ast.InfixExpression) bool {
+	left, ok := node.Left.(*ast.Boolean)
+	return ok && left.Value == (node.Operator == token.AND)
+}
+
+func flowAfterLogical(node *ast.InfixExpression, evaluated flowBranch, skipped flowFacts) flowFacts {
+	if _, literal := node.Left.(*ast.Boolean); literal {
+		if evaluatesRight(node) {
+			return evaluated.facts
+		}
+		return skipped
+	}
+	return mergeNormalFlow(evaluated, flowBranch{types.Bool, skipped})
+}
