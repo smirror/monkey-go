@@ -1,0 +1,42 @@
+name: Audit open PR conflicts
+on:
+  push:
+    branches:
+      - 'automation/conflict-audit-20261202'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - pr: 291
+            head: 7375f9af30eb03e7d16b13923ecb87285131b592
+          - pr: 288
+            head: f05f1af31302e447f209895cd687d136417e7c7b
+          - pr: 284
+            head: 8a280b79b7f29171a3f77341700423126c2a7fc6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: '5b5bf07508a4bf99f400a87cbeff8f38ec5bf451'
+          fetch-depth: 0
+      - name: Inspect three-way merge
+        env:
+          HEAD_SHA: ${{ matrix.head }}
+        shell: bash
+        run: |
+          git fetch origin "$HEAD_SHA"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch --detach "$HEAD_SHA"
+          echo "MERGE BASE $(git merge-base HEAD 5b5bf07508a4bf99f400a87cbeff8f38ec5bf451)"
+          git -c merge.renames=true -c merge.renameLimit=5000 merge --no-commit --no-ff 5b5bf07508a4bf99f400a87cbeff8f38ec5bf451 || true
+          git status --short
+          echo 'UNMERGED:'
+          git ls-files -u
+          echo 'CONFLICTS:'
+          git diff --name-only --diff-filter=U
+          git diff --cc --no-color | head -c 150000 || true
