@@ -47,3 +47,8 @@ func TestDestructuredCallableSignature(t *testing.T) {
 		})
 	}
 }
+
+
+func TestExpandedDuplicateDestructureIsRejected(t *testing.T) {
+	assertDiagnostic(t, "let m = macro(a: ident, b: ident) { let (a,b)=(1,2); }; m(x,x)", "duplicate pattern binding: x")
+}

@@ -49,3 +49,21 @@ func TestMacroTupleDestructure(t *testing.T) {
 	p := expandMacroProgram(t, source, object.NewEnvironment())
 	testIntegerObject(t, Eval(p, object.NewEnvironment()), 42)
 }
+
+
+func TestExpandedDuplicateDestructureIsAtomic(t *testing.T) {
+	source := "let m = macro(a: ident, b: ident) { let (a,b)=(1,2); }; m(x,x)"
+	p := expandMacroProgram(t, source, object.NewEnvironment())
+	env := object.NewEnvironment()
+	env.Set("x", &object.Integer{Value: 42})
+	result := Eval(p, env)
+	failure, ok := result.(*object.Error)
+	if !ok {
+		t.Fatal("duplicate expanded binding accepted")
+	}
+	if failure.Message != "duplicate pattern binding: x" {
+		t.Fatal(failure.Message)
+	}
+	value, _ := env.Get("x")
+	testIntegerObject(t, value, 42)
+}

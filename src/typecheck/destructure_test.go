@@ -36,3 +36,12 @@ func TestDestructureStaticRejections(t *testing.T) {
 		t.Run(tc.source, func(t *testing.T) { reject(t, tc.source, tc.message) })
 	}
 }
+
+
+func TestDestructureInvalidInitializer(t *testing.T) {
+	reject(t, "let (x,y)=1+true;", "operator + is not defined")
+}
+
+func TestDestructureNeverInitializer(t *testing.T) {
+	checkType(t, "let f=fn()->i64{let (x,y)=if (true){return 42;} else {return 1;}; 0}; f()", "i64")
+}

@@ -33,3 +33,33 @@ func TestDestructureCopyAndRendering(t *testing.T) {
 		t.Fatal("shared binding ID map")
 	}
 }
+
+
+func TestDestructurePatternAdmissibility(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		pattern *ast.Pattern
+		want bool
+	}{
+		{"binder", &ast.Pattern{Kind: ast.BindingPattern}, true},
+		{"wildcard", &ast.Pattern{Kind: ast.WildcardPattern}, true},
+		{"unit", &ast.Pattern{Kind: ast.LiteralPattern, Literal: &ast.UnitLiteral{}}, true},
+		{"number", &ast.Pattern{Kind: ast.LiteralPattern, Literal: &ast.IntegerLiteral{}}, false},
+		{"tag", &ast.Pattern{Kind: ast.SomePattern}, false},
+		{"nested", &ast.Pattern{Kind: ast.TuplePattern, Elements: []*ast.Pattern{{Kind: ast.BindingPattern}}}, true},
+		{"nested refutable", &ast.Pattern{Kind: ast.TuplePattern, Elements: []*ast.Pattern{{Kind: ast.NonePattern}}}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.pattern.IsDestructure(); got != tc.want {
+				t.Fatalf("admissible = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestImmutableDestructureRendering(t *testing.T) {
+	stmt := parseModifyProgram(t, "let (x,) = (1,);").Statements[0]
+	if got := stmt.String(); got != "let (x,) = (1,);" {
+		t.Fatal(got)
+	}
+}
