@@ -2144,5 +2144,50 @@
         }
       }
     ]
+  },
+  {
+    "name": "explicit-ref-alias",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let r=ref(1); let a=r; write_ref(a,42); read_ref(r)",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "explicit-ref-cycle",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let r=ref(1); write_ref(r,r); read_ref(r)==r",
+        "want": {
+          "value": {
+            "type": "BOOLEAN",
+            "inspect": "true"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "explicit-ref-value-boundary",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let r=ref(1); let a=(r,); write_ref(a[0],42); read_ref(r)",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          }
+        }
+      }
+    ]
   }
 ]
