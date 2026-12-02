@@ -451,3 +451,9 @@ subsequent specification amendments. Current interpreter semantics are not a cla
 static safety. The baseline covers all implemented core semantics, but the
 full grammar and host-specific failure mapping still use the implementation
 and unit tests as supplementary reference.
+
+### Explicit shared references
+
+`ref(value)`, `read_ref(cell)` and `write_ref(cell, value)` expose shared
+cells. A Ref is distinct from a mutable variable binding and compares
+by identity. See [shared references](ref-types.md).

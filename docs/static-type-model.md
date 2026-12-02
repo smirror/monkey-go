@@ -22,8 +22,8 @@ the current uppercase object tag. No source syntax or tag is changed here.
 Array[T], HashMap[K,V], Option[T], Result[T,E], nonempty Tuple, Ref[T],
 function signatures (including by-name evaluation mode), and normalized
 unions are representable. Tuple values are supported in the interpreter and
-static checker; Ref, nominal declarations and recursive named types remain
-subsequent work. None is the absent tag and may widen to Option[T];
+static checker. Ref is an explicit shared cell; nominal declarations and
+recursive named types remain subsequent work. None is the absent tag and may widen to Option[T];
 array/map/string indexing has the T | None contract; get has Option[T].
 Fixed tuple literal indices preserve the positional type.
 A present Some(None) or Some(Unit) is not absence. Function parameter

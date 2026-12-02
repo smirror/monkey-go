@@ -104,3 +104,6 @@ The internal type ID encoding remains separate from source syntax.
 See [higher-rank callable types](higher-rank-types.md) for explicit quantified
 annotations. Decisions 4/5 remain provisional; no general overload solving
 or automatic higher-rank inference is introduced.
+
+Explicit shared state is provided by Ref[T]; its payload is invariant.
+See [shared references](ref-types.md) for creation, reading and writing.
