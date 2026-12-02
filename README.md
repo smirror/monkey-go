@@ -10,6 +10,18 @@ monkey-go is based on "
 [Writing An Interpreter In Go](https://interpreterbook.com/)
 ".
 
+## Repository layout
+
+- `src/`: interpreter, frontend, runtime, static analysis, and package-local unit/property/fuzz tests.
+- `test/conformance/`: execution-engine conformance suite, fixtures, and benchmarks.
+- `docs/`: language specification and implementation documentation.
+- `main.go`: thin CLI entry point retained for `go run main.go` and `go build .`.
+
+Go unit tests remain next to the packages they test so that package-private
+behavior and native fuzzing remain accessible. Go consumers of the previous
+package paths should update imports from `monkey-go/<package>` to
+`monkey-go/src/<package>` (conformance: `monkey-go/test/conformance`).
+
 ## Environment
  - Go 1.27.4 or later (see `go.mod`)
 
@@ -154,7 +166,7 @@ input consume the same buffered line stream sequentially: while a program
 calls input, the next line is data, even if it spells exit. Only the REPL
 source collector recognizes exit and multiline syntax. Embedded sessions
 deny input unless the host sets `engine.Options.Stdin` to
-`programio.NewLines(reader)` (import `monkey-go/programio`). The host
+`programio.NewLines(reader)` (import `monkey-go/src/programio`). The host
 retains ownership of the reader; no process-global input is used.
 
 ### File access
@@ -214,13 +226,13 @@ if len(result.Diagnostics) == 0 {
 }
 ```
 
-To grant file access, import `monkey-go/fileio`, open a directory with
+To grant file access, import `monkey-go/src/fileio`, open a directory with
 `os.OpenRoot`, and set `engine.Options.Files` to
 `fileio.Access{Root: root, Read: true, Write: false}`. Read and Write are
 independent grants; the host owns and closes the root after use. With zero
 options, file I/O is denied. Each session captures its own grants.
 
-Import `monkey-go/engine`. The Go host receives the value and structured
+Import `monkey-go/src/engine`. The Go host receives the value and structured
 diagnostics independently of output. A session retains its variables,
 functions and macro definitions across calls, like the REPL. Independent
 sessions have independent arguments and output streams; a nil `Stdout`
@@ -247,18 +259,18 @@ definitions, original arguments, or sibling substitutions.
 To run more generated cases without the test cache:
 
 ```sh
-go test ./evaluator -run='^TestMacroReuseProperty$' -count=1 -rapid.checks=1000
+go test ./src/evaluator -run='^TestMacroReuseProperty$' -count=1 -rapid.checks=1000
 ```
 
 Native fuzzing explores malformed source, integer boundaries, and collection indexing. Each command
 selects one target; adjust `-fuzztime` for a longer local run:
 
 ```sh
-go test ./lexer -run='^$' -fuzz='^FuzzLexer$' -fuzztime=30s -parallel=2
-go test ./parser -run='^$' -fuzz='^FuzzParser$' -fuzztime=30s -parallel=2
-go test ./evaluator -run='^$' -fuzz='^FuzzIntegerArithmetic$' -fuzztime=30s -parallel=2
-go test ./builtin -run='^$' -fuzz='^FuzzStringIndexDirections$' -fuzztime=30s -parallel=2
-go test ./builtin -run='^$' -fuzz='^FuzzArrayIndex$' -fuzztime=30s -parallel=2
+go test ./src/lexer -run='^$' -fuzz='^FuzzLexer$' -fuzztime=30s -parallel=2
+go test ./src/parser -run='^$' -fuzz='^FuzzParser$' -fuzztime=30s -parallel=2
+go test ./src/evaluator -run='^$' -fuzz='^FuzzIntegerArithmetic$' -fuzztime=30s -parallel=2
+go test ./src/builtin -run='^$' -fuzz='^FuzzStringIndexDirections$' -fuzztime=30s -parallel=2
+go test ./src/builtin -run='^$' -fuzz='^FuzzArrayIndex$' -fuzztime=30s -parallel=2
 ```
 
 The lexer/parser targets accept up to 4 KiB per input and check progress, source
@@ -275,12 +287,12 @@ the corresponding fix so ordinary `go test` runs replay the regression.
 The [normative baseline](docs/language-spec.md) defines the behavior shared
 by the reference interpreter and future execution engines. Examples in this
 README are informative. Changes to language semantics must update the
-specification and corresponding [conformance fixtures](conformance/cases.json)
+specification and corresponding [conformance fixtures](test/conformance/cases.json)
 in the same pull request.
 
 ```sh
-go test ./conformance -v
-go test ./conformance -run '^$' -bench BenchmarkInterpreter -benchmem
+go test ./test/conformance -v
+go test ./test/conformance -run '^$' -bench BenchmarkInterpreter -benchmem
 ```
 
 The suite uses the engine session contract, not the interpreter AST. It checks

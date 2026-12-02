@@ -5,7 +5,7 @@ loading (#208, #209, #210), Unit (#250), explicit mutable bindings (#251), label
 baseline, not a static type-system design. Normative requirements below are
 shared by the interpreter and future VM/JIT; examples are illustrative. Changes
 to these requirements MUST update the conformance fixtures and relevant unit
-tests in the same PR. See [conformance](https://github.com/smirror/monkey-go/blob/main/conformance/cases.json).
+tests in the same PR. See [conformance](https://github.com/smirror/monkey-go/blob/main/test/conformance/cases.json).
 
 ## 1. Source, tokens and syntax
 
