@@ -74,7 +74,7 @@ type arguments in annotation contexts and distinct type parameter names after
 the fn keyword, as in `fn[T](x: T) -> T { x }`. Ordinary indexing/array literals
 retain their meaning. Explicit type argument calls use `f[T](x)`; lexical
 resolution distinguishes known callable bindings from ordinary value indexing.
-Quantified callable types such as fn[T](T) -> T may occur in annotations.
+Quantified callable types such as `fn[T](T) -> T` may occur in annotations.
 See [explicit generic declarations](explicit-generics.md). Angle-bracket type arguments are not
 accepted; ordinary >=, ||, and comparison expressions keep their meaning.
 Type names are not value identifiers; macro identifier parameters do not
@@ -100,7 +100,9 @@ A matching arm contributes its normal value to the match expression;
 return, loop control and diagnostics propagate. The unchecked interpreter
 reports an unmatched subject as a runtime diagnostic. Static analysis
 rejects non-exhaustive and unreachable/incompatible tagged arms before
-execution. Literal patterns and guards are a separate extension.
+execution. Scalar literal patterns use existing exact equality. Bool and Unit
+have finite coverage; open numeric and string domains need a wildcard or
+binding for the remaining values. Guards remain a separate extension.
 See [pattern matching](pattern-matching.md).
 
 ## 2. Evaluation and operators

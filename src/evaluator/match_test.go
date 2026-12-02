@@ -42,7 +42,11 @@ func TestMacroMatchBindings(t *testing.T) {
 
 func TestUnknownPatternDoesNotMatch(t *testing.T) {
 	pattern := &ast.Pattern{Kind: ast.PatternKind(255)}
-	if matchValue(pattern, &object.Integer{Value: 1}, object.NewEnvironment()) {
+	matched, failure := matchValue(pattern, &object.Integer{Value: 1}, object.NewEnvironment())
+	if failure != nil {
+		t.Fatal(failure)
+	}
+	if matched {
 		t.Fatal("unknown pattern matched")
 	}
 }

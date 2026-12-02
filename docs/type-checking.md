@@ -77,7 +77,8 @@ and unordered hash pairs conservatively discard mutable facts. Captured,
 global mutable, recursive and by-name bindings, repeated index/call
 expressions and unresolved generic types remain excluded. Tagged patterns safely extract Option and Result payloads with exhaustiveness
 checks. See [pattern matching](pattern-matching.md). User-defined predicates,
-literal/structural patterns and broader effect analysis are separate.
+structural patterns and broader effect analysis are separate. Scalar literals
+also participate in match coverage.
 Contradictory branches are still checked.
 
 ## Compiler interface and limits

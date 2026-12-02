@@ -29,7 +29,7 @@ func TestMalformedMatch(t *testing.T) {
 	for _, source := range []string{
 		"match 1 {}", "match 1 { _ 1 }", "match 1 { Some() => 1 }",
 		"match 1 { None => }", "match 1 { Some(x,y) => 1 }",
-		"match 1 { 1 => 1 }", "match 1 { _ => 1 _ => 2 }",
+		"match 1 { 1 + 2 => 1 }", "match 1 { _ => 1 _ => 2 }",
 		"match 1", "match {", "match 1 { Some => 1 }", "match 1 { Some(x => 1 }",
 		"match 1 { _ => 1,",
 	} {

@@ -14,6 +14,7 @@ const (
 	SomePattern
 	OkPattern
 	ErrPattern
+	LiteralPattern
 )
 
 // Pattern is a distinct syntax tree, never an evaluated expression.
@@ -23,6 +24,7 @@ type Pattern struct {
 	Kind    PatternKind
 	Name    *Identifier
 	Payload *Pattern
+	Literal Expression // parser-validated scalar literal only
 }
 
 func (p *Pattern) TokenLiteral() string { return p.Token.Literal }
@@ -31,6 +33,8 @@ func (p *Pattern) String() string {
 	switch p.Kind {
 	case BindingPattern:
 		return p.Name.String()
+	case LiteralPattern:
+		return patternLiteralString(p.Literal)
 	case SomePattern, OkPattern, ErrPattern:
 		return p.Token.Literal + "(" + p.Payload.String() + ")"
 	default:

@@ -174,5 +174,8 @@ func (w macroSyntaxWalker) matchPattern(pattern *ast.Pattern) *ast.Pattern {
 	if pattern.Payload != nil {
 		copyNode.Payload = w.matchPattern(pattern.Payload)
 	}
+	if pattern.Literal != nil {
+		copyNode.Literal = cloneMacroSyntax(pattern.Literal).(ast.Expression)
+	}
 	return &copyNode
 }

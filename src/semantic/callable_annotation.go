@@ -12,16 +12,8 @@ func (r *resolver) recordAnnotatedSignature(id BindingID, node *ast.TypeExpressi
 }
 
 func annotationSignature(node *ast.TypeExpression) signature {
-	if node == nil {
-		return signature{}
-	}
-	if node.Form == ast.GroupedType {
-		if len(node.Arguments) == 1 {
-			return annotationSignature(node.Arguments[0])
-		}
-		return signature{}
-	}
-	if node.Form != ast.FunctionType {
+	node = ungroupAnnotation(node)
+	if node == nil || node.Form != ast.FunctionType {
 		return signature{}
 	}
 	modes := make([]ArgumentMode, len(node.Parameters))
@@ -31,4 +23,14 @@ func annotationSignature(node *ast.TypeExpression) signature {
 		}
 	}
 	return signature{known: true, modes: modes}
+}
+
+func ungroupAnnotation(node *ast.TypeExpression) *ast.TypeExpression {
+	for node != nil && node.Form == ast.GroupedType {
+		if len(node.Arguments) != 1 {
+			return nil
+		}
+		node = node.Arguments[0]
+	}
+	return node
 }
