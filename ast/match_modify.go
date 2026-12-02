@@ -1,0 +1,20 @@
+package ast
+
+func modifyPattern(node *Pattern, visit Modifier) *Pattern {
+	out := *node
+	out.Name = copyIdentifier(node.Name, visit)
+	if node.Payload != nil {
+		out.Payload = visit(node.Payload).(*Pattern)
+	}
+	return &out
+}
+
+func modifyMatch(node *MatchExpression, visit Modifier) *MatchExpression {
+	out := *node
+	out.Subject = modifyExpression(node.Subject, visit)
+	out.Arms = make([]MatchArm, len(node.Arms))
+	for i, arm := range node.Arms {
+		out.Arms[i] = MatchArm{Pattern: visit(arm.Pattern).(*Pattern), Body: modifyBlock(arm.Body, visit)}
+	}
+	return &out
+}

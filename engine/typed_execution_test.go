@@ -166,3 +166,8 @@ func TestTypedExplicitGenericExecution(t *testing.T) {
 	executeTypedWant(t, s, "identity[String](\"text\")", "text")
 	executeTypedWant(t, s, "let values = [1, 2]; let i = 1; values[i]", "2")
 }
+
+func TestTypedTaggedPatternExecution(t *testing.T) {
+	s := NewSession(Options{Typed: true})
+	executeTypedWant(t, s, "match some(42) { Some(x) => x, None => 0 }", "42")
+}

@@ -595,8 +595,8 @@ There is no implicit extraction or panicking unwrap operation.
 `some(())` is a present Unit payload; `some(none())` remains a distinct
 present nested Option. Legacy host Null/nil payloads are rejected. Both Some and None are truthy under the existing
 truthiness rules; test presence with `is_some`, not `if (option)`.
-Option values cannot be hash keys. `type` reports `OPTION`; static
-`Option[T]` checking and exhaustive pattern matching are not implemented.
+Option values cannot be hash keys. `type` reports `OPTION`. Static analysis
+checks `Option[T]` and tagged match exhaustiveness.
 
 ### Result values
 
@@ -640,7 +640,21 @@ Callback diagnostics are not caught or converted to Err; they retain
 their original diagnostic information. No implicit unwrapping, Go panic
 capture, try/catch, or automatic function-return propagation is provided.
 Explicit Result chains distinguish recoverable failures from terminating
-diagnostics (#210). Static type checking and exhaustiveness remain future work.
+diagnostics (#210). Static analysis checks the payload types and exhaustiveness
+of tagged match expressions.
+
+### Tagged pattern matching
+
+```monkey
+match get([1, 2], 0) {
+    Some(value) => value + 1,
+    None => 0,
+};
+```
+
+The subject is evaluated once. Nested Some/None and Ok/Err patterns, a
+wildcard and immutable arm-local binders are supported. `match` is reserved.
+See [pattern matching](docs/pattern-matching.md).
 
 ### Equality
 
@@ -1228,7 +1242,7 @@ The adopted direction in [#197](https://github.com/smirror/monkey-go/issues/197)
 separates the roles of Unit, Option, Result and terminating diagnostics.
 The runtime representations and explicit handling APIs are implemented.
 Generic type arguments and static checking are available for analysis;
-opt-in typed execution is available; exhaustiveness and automatic propagation syntax remain future work. The shared specification and conformance
+opt-in typed execution and tagged-pattern exhaustiveness checking are available; automatic propagation syntax remains future work. The shared specification and conformance
 suite are tracked in [#211](https://github.com/smirror/monkey-go/issues/211)
 and [#212](https://github.com/smirror/monkey-go/issues/212).
 
