@@ -42,9 +42,13 @@ jobs:
           for path, versions in stages.items():
               if not path.startswith('src/') or not path.endswith('.go'):
                   raise SystemExit(f'Unexpected conflict: {path}')
-              versions = {k: normalize(v) for k,v in versions.items()}
+              versions = {k: subprocess.run(['gofmt'],input=normalize(v),capture_output=True,check=True).stdout for k,v in versions.items()}
               if set(versions)=={2}:
                   resolved=versions[2]
+              elif set(versions)=={1,2,3} and versions[1]==versions[3]:
+                  resolved=versions[2]
+              elif set(versions)=={1,2,3} and versions[1]==versions[2]:
+                  resolved=versions[3]
               elif set(versions)=={1,2,3}:
                   with tempfile.TemporaryDirectory() as d:
                       paths=[pathlib.Path(d)/str(i) for i in [2,1,3]]
