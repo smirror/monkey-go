@@ -19,3 +19,18 @@ func TestTypeAliasRenderingAndCopy(t *testing.T) {
 		t.Fatal("shared target syntax")
 	}
 }
+
+
+func TestAliasStatementTokenAndEmptyTypeCopy(t *testing.T) {
+	stmt := &ast.TypeAliasStatement{}
+	copied := ast.Modify(stmt, func(node ast.Node) ast.Node { return node }).(*ast.TypeAliasStatement)
+	if copied == stmt {
+		t.Fatal("alias statement was not copied")
+	}
+	if copied.Target != nil {
+		t.Fatal("copy invented a type")
+	}
+	if got := copied.TokenLiteral(); got != "" {
+		t.Fatal(got)
+	}
+}

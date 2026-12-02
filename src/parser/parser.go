@@ -172,12 +172,6 @@ func (p *Parser) parseStatement() ast.Statement {
 }
 
 func (p *Parser) parseStatementNode() ast.Statement {
-	if p.typeAliasStart() {
-		return p.parseTypeAlias()
-	}
-	if p.curTokenIs(token.IDENT) && p.peekTokenIs(token.COLON) {
-		return p.parseLabeledLoop()
-	}
 	switch p.curToken.Type {
 	case token.LET:
 		return p.parseLetStatement()
@@ -190,8 +184,18 @@ func (p *Parser) parseStatementNode() ast.Statement {
 	case token.BREAK, token.CONTINUE:
 		return p.parseLoopControlStatement()
 	default:
-		return p.parseExpressionStatement()
+		return p.parseContextualStatement()
 	}
+}
+
+func (p *Parser) parseContextualStatement() ast.Statement {
+	if p.typeAliasStart() {
+		return p.parseTypeAlias()
+	}
+	if p.curTokenIs(token.IDENT) && p.peekTokenIs(token.COLON) {
+		return p.parseLabeledLoop()
+	}
+	return p.parseExpressionStatement()
 }
 
 // parseStatementValue parses an expression and consumes a trailing semicolon,

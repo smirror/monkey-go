@@ -47,8 +47,6 @@ func (c *checker) statementExpected(node ast.Statement, expected *types.Type, re
 		typ = c.let(n, ret)
 	case *ast.DestructureStatement:
 		typ = c.destructure(n, ret)
-	case *ast.TypeAliasStatement:
-		typ = c.typeAlias(n)
 	case *ast.ReturnStatement:
 		value := c.expression(n.ReturnValue, ret.expected, ret)
 		if n.ReturnValue == nil && ret.expected != nil {
@@ -59,7 +57,7 @@ func (c *checker) statementExpected(node ast.Statement, expected *types.Type, re
 	case *ast.BlockStatement:
 		return c.block(n, ret)
 	default:
-		typ = c.control(n, ret)
+		typ = c.declarationOrControl(n, ret)
 	}
 	return c.note(node, typ)
 }
@@ -129,4 +127,14 @@ func (c *checker) forLoop(node *ast.ForInStatement, ret *returns) *types.Type {
 		return iterable
 	}
 	return types.UnitType
+}
+
+
+func (c *checker) declarationOrControl(node ast.Statement, ret *returns) *types.Type {
+	switch n := node.(type) {
+	case *ast.TypeAliasStatement:
+		return c.typeAlias(n)
+	default:
+		return c.control(node, ret)
+	}
 }

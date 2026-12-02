@@ -34,3 +34,12 @@ func TestNestedTypeAliasIsRejected(t *testing.T) {
 func TestUncheckedAliasCycleDoesNotRecurse(t *testing.T) {
 	accepted(t, "type A = fn()->A; let f: A = fn(){()}; f()", nil)
 }
+
+
+func TestNonCallableAliasDoesNotInventMode(t *testing.T) {
+	result := accepted(t, "type X=i64|String; let f:X=1; f(42)", nil)
+	call := expressionAt(result, 2).(*ast.CallExpression)
+	if result.Calls[call].Arguments[0].Mode != semantic.UnresolvedMode {
+		t.Fatal("union alias invented a callable signature")
+	}
+}
