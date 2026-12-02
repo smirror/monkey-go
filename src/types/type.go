@@ -30,6 +30,7 @@ const (
 	Function
 	Union
 	Ref
+	Quantified
 )
 
 type ID string
@@ -49,6 +50,7 @@ type Type struct {
 	args         []*Type
 	params       []Parameter
 	variableName string // source label for an explicitly declared type variable
+	bound []*Type // universally quantified variables
 }
 
 func (t *Type) Kind() Kind {
@@ -82,6 +84,9 @@ func (t *Type) VariableName() string {
 
 func (t *Type) Arguments() []*Type      { return slices.Clone(t.args) }
 func (t *Type) Parameters() []Parameter { return slices.Clone(t.params) }
+
+// BoundVariables returns a copy of the ordered quantified binders.
+func (t *Type) BoundVariables() []*Type { return slices.Clone(t.bound) }
 
 // NumericWidth returns zero for nonnumeric types.
 func (t *Type) NumericWidth() int { return t.bits }

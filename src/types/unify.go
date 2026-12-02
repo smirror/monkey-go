@@ -98,6 +98,9 @@ func occurs(id ID, value *Type) bool {
 	if value.ID() == id {
 		return true
 	}
+	if value.Kind() == Quantified {
+		return FreeVariables(value)[id] != nil
+	}
 	return value.anyChild(func(child *Type) bool {
 		return occurs(id, child)
 	})
@@ -112,6 +115,9 @@ func (s *Solver) Resolve(t *Type) *Type {
 	}
 	if replacement := s.bindings[t.ID()]; replacement != nil {
 		return s.Resolve(replacement)
+	}
+	if t.Kind() == Quantified {
+		return s.resolveQuantified(t)
 	}
 	if len(t.args) == 0 {
 		return t
@@ -160,4 +166,17 @@ func (s *Solver) NewRigidVariable(name string) *Type {
 
 func (s *Solver) IsRigid(id ID) bool {
 	return s.rigid[id]
+}
+
+
+// Bound variables are not affected by substitutions outside their quantifier.
+func (s *Solver) resolveQuantified(t *Type) *Type {
+	replacements := make(map[ID]*Type)
+	for id, variable := range FreeVariables(t) {
+		resolved := s.Resolve(variable)
+		if !Equal(variable, resolved) {
+			replacements[id] = resolved
+		}
+	}
+	return Substitute(t, replacements)
 }
