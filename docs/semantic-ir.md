@@ -76,10 +76,10 @@ A successful analysis produces Next; a failing analysis does not mutate the
 input state or offer a commit. Root IDs persist across accepted submissions;
 each new binding, frame, scope and loop receives a new identity. The maps
 in Analysis are tied to that expanded AST and not a wire serialization.
-The caller must serialize use of a session. #259 will reconcile compile-time
-state with runtime/macro state (including partially executed submissions).
-Diagnostics are source-located semantic errors; no integration into CLI
-exit codes is claimed yet.
+The caller must serialize use of a session. Opt-in typed execution reconciles
+compile-time state with actual installed runtime binding IDs, including
+partially executed submissions. Diagnostics are source-located and reported
+by the typed CLI.
 
 The resolver does not perform type inference, evaluate truthiness of
 general expressions, infer arbitrary call modes, or provide a complete

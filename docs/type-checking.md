@@ -1,9 +1,8 @@
 # Static type checking (initial analysis, #255–#257)
 
 This opt-in analysis consumes the type syntax and shared semantic IR. It
-does not execute user code. The interpreter still rejects evaluated
-annotations until #259 integrates checked execution; the existing CLI
-`check` remains syntax/macro checking only. Go hosts can use
+does not execute user code. Opt-in typed run and REPL use the same checker;
+ordinary check remains syntax/macro-only. Go hosts can use
 `engine.AnalyzeTypes(filename, source)` for a single source unit.
 `typecheck.Check(expandedProgram, previousState)` also supports persistent
 lexical/type snapshots, committed only on success.
@@ -85,8 +84,8 @@ expanded AST on success. The result also records generalized type variable
 identities, binary operation modes and resolved argument modes. Generalized
 functions still require instantiation/lowering. Semantic candidate frames
 for unknown callable modes need final lowering before bytecode compilation.
-The typed state does not commit interpreter side effects; #259 must reconcile
-runtime failures and macro persistence. This pass is not a runtime safety
+The opt-in typed interpreter reconciles runtime state against actual
+executed declaration identities; see [typed execution](typed-execution.md). This pass is not a runtime safety
 guarantee for unchecked execution. Type diagnostics are source-located.
 
 The internal type ID encoding remains separate from source syntax.

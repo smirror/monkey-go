@@ -39,6 +39,8 @@ go build -o monkey .
 ./monkey run program.mk hello "two words"
 ./monkey check program.mk
 ./monkey check --types program.mk
+./monkey run --types program.mk
+./monkey repl --types
 ```
 
 ```monkey
@@ -339,11 +341,11 @@ The parser and AST support these annotations, including Python-style square-brac
 unions and callable types. The binding keywords and Rust-style fixed-width
 numeric names remain unchanged. Identifiers can now contain digits after their
 first character. The type model uses Rust-style numeric names such as
-`i64` and `f64`. This is syntax support only: the unchecked interpreter
-rejects an annotated declaration or function when evaluated rather than
-silently discarding its annotation. `check --types` invokes the independent
+`i64` and `f64`. The unchecked interpreter rejects annotated declarations or functions.
+Opt-in typed run and REPL check types before lowering annotations and
+executing code. `check --types` invokes the independent
 static checker; ordinary `check` still performs syntax and macro checks only.
-Execution of checked annotations is tracked by #259.
+See [typed execution](docs/typed-execution.md) for state and migration rules.
 
 ### Integers
 
@@ -1226,7 +1228,7 @@ The adopted direction in [#197](https://github.com/smirror/monkey-go/issues/197)
 separates the roles of Unit, Option, Result and terminating diagnostics.
 The runtime representations and explicit handling APIs are implemented.
 Generic type arguments and static checking are available for analysis;
-typed execution, exhaustiveness, and automatic propagation syntax remain future work. The shared specification and conformance
+opt-in typed execution is available; exhaustiveness and automatic propagation syntax remain future work. The shared specification and conformance
 suite are tracked in [#211](https://github.com/smirror/monkey-go/issues/211)
 and [#212](https://github.com/smirror/monkey-go/issues/212).
 

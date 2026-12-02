@@ -81,15 +81,16 @@ during AST rewrites and macro expansion.
 The parser records syntax without resolving names, validating constructor
 arity, or inferring types. The current unchecked evaluator explicitly
 rejects annotated declarations or function literals when evaluated, before
-initializing a binding or creating the function. Check still parses and
-expands only, and must not be interpreted as a type-safety guarantee.
-#255 and #259 will integrate semantic checks and typed execution.
+initializing a binding or creating the function. Opt-in typed execution
+checks and lowers the source before evaluating. Plain check still parses
+and expands only; check --types adds semantic and type analysis.
 See [static type model](static-type-model.md).
 
 ## 2. Evaluation and operators
 
-The runtime is dynamically typed. A mutable binding may still change its value's
-type; static type enforcement is a separate future stage.
+Compatibility-mode execution is dynamically typed. Opt-in typed execution
+checks declarations, assignments and expressions before evaluation; there
+is no unchecked fallback after a type error.
 Expressions normally evaluate once, left to right; logical short circuit,
 lazy parameters, and macro expansion are explicit exceptions. Array elements
 and ordinary call arguments are evaluated in source order. Hash literal pairs
@@ -333,8 +334,9 @@ not a statically uniform Option[T] result.
 A session owns its runtime and macro environments. Separate sessions are
 independent; the host serializes calls to the same session. Empty or
 comment-only input has no language value (host nil is distinct from Unit).
-Source parsing and macro expansion precede evaluation. check performs
-only parsing and expansion, not static type checking or program execution.
+Source parsing and macro expansion precede evaluation. Plain check performs
+only parsing and expansion, and check --types also checks types. Neither
+executes user expressions. run --types and repl --types check before execution.
 CLI run emits explicit print output, not the last expression; REPL displays
 the last value, and reports diagnostics separately. args returns a fresh
 array of program arguments, excluding the source filename. print uses the
