@@ -99,7 +99,9 @@ A matching arm contributes its normal value to the match expression;
 return, loop control and diagnostics propagate. The unchecked interpreter
 reports an unmatched subject as a runtime diagnostic. Static analysis
 rejects non-exhaustive and unreachable/incompatible tagged arms before
-execution. Literal patterns and guards are a separate extension.
+execution. Scalar literal patterns use existing exact equality. Bool and Unit
+have finite coverage; open numeric and string domains need a wildcard or
+binding for the remaining values. Guards remain a separate extension.
 See [pattern matching](pattern-matching.md).
 
 ## 2. Evaluation and operators

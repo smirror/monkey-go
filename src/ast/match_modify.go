@@ -3,6 +3,7 @@ package ast
 func modifyPattern(node *Pattern, visit Modifier) *Pattern {
 	out := *node
 	out.Name = copyIdentifier(node.Name, visit)
+	out.Literal = modifyExpression(node.Literal, visit)
 	if node.Payload != nil {
 		out.Payload = visit(node.Payload).(*Pattern)
 	}

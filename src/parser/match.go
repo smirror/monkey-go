@@ -73,17 +73,22 @@ func (p *Parser) parseMatchArmBody() *ast.BlockStatement {
 }
 
 func (p *Parser) parsePattern() *ast.Pattern {
-	if !p.curTokenIs(token.IDENT) {
-		p.addError("expected a binding, wildcard or tagged pattern", p.curToken)
-		return nil
-	}
 	start := p.curToken.Span
 	pattern := &ast.Pattern{Token: p.curToken}
-	if !p.parseNamedPattern(pattern) {
+	if !p.parsePatternAtom(pattern) {
 		return nil
 	}
 	p.locate(pattern, start)
 	return pattern
+}
+
+func (p *Parser) parsePatternAtom(pattern *ast.Pattern) bool {
+	if p.curTokenIs(token.IDENT) {
+		return p.parseNamedPattern(pattern)
+	}
+	pattern.Kind = ast.LiteralPattern
+	pattern.Literal = p.parsePatternLiteral()
+	return pattern.Literal != nil
 }
 
 func (p *Parser) parseNamedPattern(pattern *ast.Pattern) bool {
