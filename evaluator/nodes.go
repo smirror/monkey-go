@@ -42,15 +42,6 @@ func evalExpression(node ast.Expression, env *object.Environment) object.Object 
 		return evalInfixExpressionNode(node, env)
 	case *ast.IfExpression:
 		return evalIfExpression(node, env)
-	case *ast.MatchExpression:
-		return evalMatchExpression(node, env)
-	default:
-		return evalAccessOrLiteral(node, env)
-	}
-}
-
-func evalAccessOrLiteral(node ast.Expression, env *object.Environment) object.Object {
-	switch node := node.(type) {
 	case *ast.Identifier:
 		return evalIdentifier(node, env)
 	case *ast.CallExpression:
@@ -77,12 +68,14 @@ func evalLiteral(node ast.Expression, env *object.Environment) object.Object {
 	case *ast.StringLiteral:
 		return &object.String{Value: node.Value}
 	default:
-		return evalCompositeLiteral(node, env)
+		return evalCompositeExpression(node, env)
 	}
 }
 
-func evalCompositeLiteral(node ast.Expression, env *object.Environment) object.Object {
+func evalCompositeExpression(node ast.Expression, env *object.Environment) object.Object {
 	switch node := node.(type) {
+	case *ast.MatchExpression:
+		return evalMatchExpression(node, env)
 	case *ast.FunctionLiteral:
 		if err := unsupportedFunctionAnnotation(node); err != nil {
 			return err
