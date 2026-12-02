@@ -41,3 +41,21 @@ func TestDestructureRejectsRefutableOrMalformedSyntax(t *testing.T) {
 		})
 	}
 }
+
+
+func TestContextualMutRetainsNamedLetGrammar(t *testing.T) {
+	p := parseLocatedProgram(t, "let mut = 42; let mut x = 1; let mut (y,) = (2,);")
+	first := p.Statements[0].(*ast.LetStatement)
+	if first.Name.Value != "mut" {
+		t.Fatal("contextual mut became reserved")
+	}
+	if first.Mutable {
+		t.Fatal("named mut binder became mutable")
+	}
+	if !p.Statements[1].(*ast.LetStatement).Mutable {
+		t.Fatal("named mutable let lost modifier")
+	}
+	if !p.Statements[2].(*ast.DestructureStatement).Mutable {
+		t.Fatal("destructuring lost modifier")
+	}
+}

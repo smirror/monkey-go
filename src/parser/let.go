@@ -1,0 +1,52 @@
+package parser
+
+import (
+	"monkey-go/src/ast"
+	"monkey-go/src/token"
+)
+
+func (p *Parser) parseLetStatement() ast.Statement {
+	opening := p.curToken
+	if p.peekTokenIs(token.LPAREN) {
+		p.nextToken()
+		return p.parseDestructure(opening, false)
+	}
+	if !p.expectPeek(token.IDENT) {
+		return nil
+	}
+	mutable := p.consumeLetMut()
+	if p.curTokenIs(token.LPAREN) {
+		return p.parseDestructure(opening, mutable)
+	}
+	return p.parseNamedLet(opening, mutable)
+}
+
+// mut is contextual: let mut = ... remains a binding named mut.
+func (p *Parser) consumeLetMut() bool {
+	if p.curToken.Literal != "mut" {
+		return false
+	}
+	switch p.peekToken.Type {
+	case token.IDENT, token.LPAREN:
+		p.nextToken()
+		return true
+	default:
+		return false
+	}
+}
+
+func (p *Parser) parseNamedLet(opening token.Token, mutable bool) ast.Statement {
+	stmt := &ast.LetStatement{Token: opening, Mutable: mutable, Name: identifier(p.curToken)}
+	if p.peekTokenIs(token.COLON) && !p.parseBindingType(stmt.Name) {
+		return nil
+	}
+	if !p.expectPeek(token.ASSIGN) {
+		return nil
+	}
+	p.nextToken()
+	stmt.Value = p.parseStatementValue()
+	if stmt.Value == nil {
+		return nil
+	}
+	return stmt
+}

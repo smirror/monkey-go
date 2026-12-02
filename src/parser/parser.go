@@ -191,42 +191,6 @@ func (p *Parser) parseStatementNode() ast.Statement {
 	}
 }
 
-func (p *Parser) parseLetStatement() ast.Statement {
-	stmt := &ast.LetStatement{Token: p.curToken}
-	if p.peekTokenIs(token.LPAREN) {
-		p.nextToken()
-		return p.parseDestructure(stmt.Token, false)
-	}
-
-	if !p.expectPeek(token.IDENT) {
-		return nil
-	}
-	if p.curToken.Literal == "mut" && p.peekTokenIs(token.LPAREN) {
-		p.nextToken()
-		return p.parseDestructure(stmt.Token, true)
-	}
-	if p.curToken.Literal == "mut" && p.peekTokenIs(token.IDENT) {
-		stmt.Mutable = true
-		p.nextToken()
-	}
-	stmt.Name = identifier(p.curToken)
-	if p.peekTokenIs(token.COLON) && !p.parseBindingType(stmt.Name) {
-		return nil
-	}
-	if !p.expectPeek(token.ASSIGN) {
-		return nil
-	}
-
-	p.nextToken()
-
-	stmt.Value = p.parseStatementValue()
-	if stmt.Value == nil {
-		return nil
-	}
-
-	return stmt
-}
-
 // parseStatementValue parses an expression and consumes a trailing semicolon,
 // if present, without advancing past the next statement.
 func (p *Parser) parseStatementValue() ast.Expression {
