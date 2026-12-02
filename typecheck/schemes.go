@@ -32,11 +32,7 @@ func (c *checker) generalize(node *ast.FunctionLiteral, id semantic.BindingID, t
 
 func (c *checker) generalizableVariables(node *ast.FunctionLiteral, id semantic.BindingID, typ *types.Type) map[types.ID]bool {
 	free := freeVariables(typ)
-	for v := range free {
-		if c.solver.IsRigid(v) {
-			delete(free, v)
-		}
-	}
+	c.excludeRigidVariables(free)
 	frame := c.result.Analysis.Frames[c.result.Analysis.Functions[node]]
 	for captured := range frame.Captures {
 		if captured != id {
@@ -44,6 +40,14 @@ func (c *checker) generalizableVariables(node *ast.FunctionLiteral, id semantic.
 		}
 	}
 	return free
+}
+
+func (c *checker) excludeRigidVariables(free map[types.ID]bool) {
+	for v := range free {
+		if c.solver.IsRigid(v) {
+			delete(free, v)
+		}
+	}
 }
 
 func (c *checker) excludeCapturedVariables(free map[types.ID]bool, captured semantic.BindingID) {
