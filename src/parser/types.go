@@ -101,6 +101,11 @@ func (p *Parser) parseGroupedType() *ast.TypeExpression {
 
 func (p *Parser) parseFunctionType() *ast.TypeExpression {
 	fn := &ast.TypeExpression{Token: p.curToken, Form: ast.FunctionType}
+	typeParams, ok := p.parseOptionalGenericParameters(token.FUNCTION)
+	if !ok {
+		return nil
+	}
+	fn.TypeParameters = typeParams
 	if !p.expectPeek(token.LPAREN) {
 		return nil
 	}

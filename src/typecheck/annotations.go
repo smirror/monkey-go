@@ -8,15 +8,24 @@ import (
 
 // Display uses source notation rather than internal structural ID encoding.
 func Display(t *types.Type) string {
+	return displayType(t, nil)
+}
+
+func displayType(t *types.Type, names map[types.ID]string) string {
 	switch t.Kind() {
 	case types.Invalid:
 		return "[invalid]"
 	case types.Variable:
+		if name := names[t.ID()]; name != "" {
+			return name
+		}
 		return displayVariable(t)
+	case types.Quantified:
+		return displayQuantified(t, names)
 	case types.Function:
-		return displayFunction(t)
+		return displayFunction(t, names)
 	default:
-		return displayComposite(t)
+		return displayComposite(t, names)
 	}
 }
 
@@ -27,19 +36,19 @@ func displayVariable(t *types.Type) string {
 	return t.String()
 }
 
-func displayFunction(t *types.Type) string {
+func displayFunction(t *types.Type, names map[types.ID]string) string {
 	params := t.Parameters()
 	rendered := make([]string, len(params))
 	for i, param := range params {
-		rendered[i] = Display(param.Type)
+		rendered[i] = displayType(param.Type, names)
 		if param.ByName {
 			rendered[i] = "lazy " + rendered[i]
 		}
 	}
-	return "fn(" + strings.Join(rendered, ",") + ")->" + Display(t.Arguments()[0])
+	return "fn(" + strings.Join(rendered, ",") + ")->" + displayType(t.Arguments()[0], names)
 }
 
-func displayComposite(t *types.Type) string {
+func displayComposite(t *types.Type, names map[types.ID]string) string {
 	args := t.Arguments()
 	if len(args) == 0 {
 		return t.String()
@@ -47,7 +56,7 @@ func displayComposite(t *types.Type) string {
 	name, _, _ := strings.Cut(t.String(), "<")
 	rendered := make([]string, len(args))
 	for i, arg := range args {
-		rendered[i] = Display(arg)
+		rendered[i] = displayType(arg, names)
 	}
 	return name + "[" + strings.Join(rendered, ",") + "]"
 }
@@ -133,6 +142,19 @@ func (c *checker) constructorAnnotation(node *ast.TypeExpression, kind types.Kin
 }
 
 func (c *checker) functionAnnotation(node *ast.TypeExpression) *types.Type {
+	if len(node.TypeParameters) == 0 {
+		return c.monomorphicAnnotation(node)
+	}
+	restore := c.enterTypeParameterScope()
+	defer restore()
+	vars := c.declareTypeParameters(node.TypeParameters)
+	if len(vars) != len(node.TypeParameters) {
+		return nil
+	}
+	return c.quantify(node.TypeParameters, vars, c.monomorphicAnnotation(node))
+}
+
+func (c *checker) monomorphicAnnotation(node *ast.TypeExpression) *types.Type {
 	params := make([]types.Parameter, len(node.Parameters))
 	for i, param := range node.Parameters {
 		params[i] = types.Parameter{Type: c.annotation(param.Type), ByName: param.ByName}

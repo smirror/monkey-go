@@ -39,6 +39,7 @@ func (r *resolver) let(node *ast.LetStatement, ctx context) {
 		d.recursive = true
 		id := r.declare(d, ctx)
 		r.recordSignature(id, functionSignature(fn))
+		r.recordAnnotatedSignature(id, node.Name.Annotation)
 		r.function(fn, ctx)
 		return
 	}
@@ -48,6 +49,7 @@ func (r *resolver) let(node *ast.LetStatement, ctx context) {
 	}
 	id := r.declare(d, ctx)
 	r.recordSignature(id, r.callableSignature(node.Value))
+	r.recordAnnotatedSignature(id, node.Name.Annotation)
 }
 
 func (r *resolver) recordSignature(id BindingID, sig signature) {

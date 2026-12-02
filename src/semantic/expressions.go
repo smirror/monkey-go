@@ -96,7 +96,8 @@ func (r *resolver) function(node *ast.FunctionLiteral, ctx context) {
 	local := r.enterFrame(ctx, FunctionFrame, FunctionScope)
 	r.result.Functions[node] = local.scope.info.Frame
 	for _, param := range node.Parameters {
-		r.declare(declaration{name: param, kind: ParameterBinding, mutable: param.Mutable}, local)
+		id := r.declare(declaration{name: param, kind: ParameterBinding, mutable: param.Mutable}, local)
+		r.recordAnnotatedSignature(id, param.Annotation)
 	}
 	r.block(node.Body, local)
 }
