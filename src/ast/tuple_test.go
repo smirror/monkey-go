@@ -26,3 +26,20 @@ func TestTupleCopyTraversesElements(t *testing.T) {
 		t.Fatal("nested tuple not visited")
 	}
 }
+
+
+func TestTupleSyntaxRendering(t *testing.T) {
+	for _, tc := range []struct{ source, want string }{
+		{"(1,)", "(1,)"},
+		{"(1, true)", "(1, true)"},
+		{"((1,), ())", "((1,), ())"},
+	} {
+		node := parseModifyProgram(t, tc.source).Statements[0].(*ast.ExpressionStatement).Expression
+		if node.TokenLiteral() != "(" {
+			t.Fatal("incorrect tuple token")
+		}
+		if got := node.String(); got != tc.want {
+			t.Fatalf("got %s, want %s", got, tc.want)
+		}
+	}
+}
