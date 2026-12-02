@@ -1,0 +1,38 @@
+package bytecode
+
+import (
+	"fmt"
+	"monkey-go/src/token"
+)
+
+const MaxSlots = 4096
+const MaxStack = 4096
+
+type Program struct {
+	Version uint16
+	Code []byte
+	Constants []Literal
+	Spans []token.Span
+	Slots uint32
+}
+
+func (p *Program) Validate() error {
+	if err := p.validateHeader(); err != nil {
+		return err
+	}
+	count := len(p.Code)/InstructionWidth
+	for pc := 0; pc < count; pc++ {
+		inst, err := Decode(p.Code, pc)
+		if err != nil {
+			return err
+		}
+		if err := p.validateOperand(inst, pc, count); err != nil {
+			return err
+		}
+		if pc == count-1 && inst.Op != Halt {
+			return fmt.Errorf("program does not end with Halt")
+		}
+	}
+	return nil
+}
+

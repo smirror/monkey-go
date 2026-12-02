@@ -1,0 +1,43 @@
+# Checked bytecode version 1 (#213, #214)
+
+This first Compiler/VM slice is a Go API, separate from the interpreter.
+It compiles a successful result from `engine.AnalyzeTypes` and never
+falls back to interpreter execution. The compiler consumes the expanded
+AST, resolved binding IDs, checked literal types and operator table; it
+does not duplicate name resolution or static checking.
+
+```go
+checked := engine.AnalyzeTypes("sample.mk", "let x = 40; x + 2")
+program, diagnostics := compiler.Compile(checked)
+if len(diagnostics) == 0 {
+    result := vm.Run(program)
+    // result.Value or result.Diagnostics
+}
+```
+
+Version 1 encodes each instruction as one opcode byte plus a little-endian
+uint32 operand. Jump targets are absolute instruction indices and must be
+forward. The source map has one span per instruction. The constant pool
+stores scalar literals; root bindings use independent slots selected
+from resolved binding IDs. A declaration or assignment leaves its value
+on the stack, and earlier statement values are popped. Halt returns the
+last value (or no value for empty input). Return exits with the top value,
+abandoning pending expression operands. Pools, source maps and version
+metadata are in-memory Go structures; there is no persisted bytecode
+file or loader ABI yet.
+
+Supported: scalar literals, checked numeric literal fitting, root let
+and direct assignment, unary/binary arithmetic and comparison, short
+circuit, if/else, top-level return, arrays and indexing. Arithmetic,
+equality and index semantics reuse the existing value-level operations.
+Tests compare results and runtime diagnostics with typed interpreter
+execution. Bytecode validation checks version, instruction boundaries,
+operands, jump targets, slots and constants; execution checks stack limits,
+uninitialized slots and Boolean control operands.
+
+Unsupported syntax produces a source-located compile diagnostic:
+functions/closures, lazy calls, builtin calls, loops, hash maps, match,
+macro-expansion frames, compound assignment, imports and persistent VM
+sessions. These are subsequent slices of #213–#216, not silently executed
+by a fallback. Operator-constraint and annotation-inference decisions
+4/5 remain provisional. No CLI engine selection is introduced yet.
