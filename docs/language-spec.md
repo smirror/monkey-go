@@ -69,8 +69,8 @@ parameter  = [ "lazy" ] type
 ```
 
 Examples: i64, Array[Option[i64]], i64 | None, fn(lazy i64) -> String,
-(fn(i64) -> i64) | None. Empty parentheses denote Unit; named Tuple
-constructors are representable, but tuple expression syntax is future work.
+(fn(i64) -> i64) | None. Empty parentheses denote Unit; `Tuple[T, U]` describes a fixed-length
+positional value. A singleton tuple uses `(x,)`.
 A function result consumes a full type expression. Square brackets introduce
 type arguments in annotation contexts and distinct type parameter names after
 the fn keyword, as in `fn[T](x: T) -> T { x }`. Ordinary indexing/array literals
@@ -151,7 +151,7 @@ Strings; other ordered or arithmetic String operators are not defined.
 
 Equality: numbers compare numeric values (including mixed numeric types);
 Booleans and Strings compare contents; no normalization or case folding;
-different nonnumeric types compare unequal. Arrays compare elements in order;
+different nonnumeric types compare unequal. Arrays and tuples compare elements in order, within the same value kind;
 HashMaps compare the same key set and recursively equal associated values,
 regardless of insertion or iteration order. Options and Results compare tags
 and recursively equal payloads. Functions, builtins and Range retain identity;

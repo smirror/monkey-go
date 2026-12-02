@@ -1,8 +1,8 @@
 # Static type model (design baseline, #252)
 
-This is a design and implementation foundation, not a claim that the interpreter
-already performs static checking. The normative runtime language specification
-remains unchanged until the checker and syntax are integrated (#253–#259).
+This describes the structural type model shared by the checker and typed
+interpreter. See [type checking](type-checking.md) and
+[typed execution](typed-execution.md) for current capabilities.
 
 ## Model
 The independent `types` package represents immutable structural descriptors.
@@ -21,10 +21,11 @@ the current uppercase object tag. No source syntax or tag is changed here.
 
 Array[T], HashMap[K,V], Option[T], Result[T,E], nonempty Tuple, Ref[T],
 function signatures (including by-name evaluation mode), and normalized
-unions are representable. These are planned static constructors, not new
-source-level features; nominal user declarations and recursive named types
-are subsequent work. None is the absent tag and may widen to Option[T];
-direct indexing has the planned T | None contract; get has Option[T].
+unions are representable. Tuple values are supported in the interpreter and
+static checker; Ref, nominal declarations and recursive named types remain
+subsequent work. None is the absent tag and may widen to Option[T];
+array/map/string indexing has the T | None contract; get has Option[T].
+Fixed tuple literal indices preserve the positional type.
 A present Some(None) or Some(Unit) is not absence. Function parameter
 mutability is local, not a signature component.
 
@@ -67,10 +68,9 @@ occur at runtime. Unsupported widths are rejected by the operator and
 conversion queries until #267. No implicit transitive conversion graph.
 
 ## Integration
-Parser and evaluator are deliberately unchanged. #253 consumes the descriptor
-names for type syntax; #254 provides stable lexical/loop IDs; #255 builds
-constraints and emits source-positioned diagnostics; #256–#259 extend the
-checker and its use in execution. Compiler/VM should consume checked types
+The parser consumes descriptor names for type syntax; semantic resolution
+provides lexical/loop IDs, and the checker supplies types and diagnostics.
+Typed interpreter execution uses checked lowering. Compiler/VM should consume checked types
 and operation modes, not infer types independently. Resolved structural IDs
 can be serialized; unresolved variable IDs are session/process-local and
 must not appear in exported signatures. A full HM algorithm, Any fallback,
