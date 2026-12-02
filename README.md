@@ -12,15 +12,14 @@ monkey-go is based on "
 
 ## Repository layout
 
-- `src/`: interpreter, frontend, runtime, static analysis, and package-local unit/property/fuzz tests.
-- `test/conformance/`: execution-engine conformance suite, fixtures, and benchmarks.
+- `src/`: interpreter, frontend, runtime, static analysis, and all tests (including `src/conformance/` for execution-engine conformance, fixtures, and benchmarks).
 - `docs/`: language specification and implementation documentation.
 - `main.go`: thin CLI entry point retained for `go run main.go` and `go build .`.
 
 Go unit tests remain next to the packages they test so that package-private
 behavior and native fuzzing remain accessible. Go consumers of the previous
 package paths should update imports from `monkey-go/<package>` to
-`monkey-go/src/<package>` (conformance: `monkey-go/test/conformance`).
+`monkey-go/src/<package>` (including `monkey-go/src/conformance`).
 
 ## Environment
  - Go 1.27.4 or later (see `go.mod`)
@@ -287,12 +286,12 @@ the corresponding fix so ordinary `go test` runs replay the regression.
 The [normative baseline](docs/language-spec.md) defines the behavior shared
 by the reference interpreter and future execution engines. Examples in this
 README are informative. Changes to language semantics must update the
-specification and corresponding [conformance fixtures](test/conformance/cases.json)
+specification and corresponding [conformance fixtures](src/conformance/cases.json)
 in the same pull request.
 
 ```sh
-go test ./test/conformance -v
-go test ./test/conformance -run '^$' -bench BenchmarkInterpreter -benchmem
+go test ./src/conformance -v
+go test ./src/conformance -run '^$' -bench BenchmarkInterpreter -benchmem
 ```
 
 The suite uses the engine session contract, not the interpreter AST. It checks
