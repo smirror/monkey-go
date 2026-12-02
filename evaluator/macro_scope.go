@@ -36,6 +36,12 @@ func (w macroSyntaxWalker) walkBindings(node ast.Node) (ast.Node, bool) {
 		return w.letStatement(node), false
 	case *ast.FunctionLiteral:
 		copyNode := *node
+		if node.TypeParameters != nil {
+			copyNode.TypeParameters = make([]*ast.TypeExpression, len(node.TypeParameters))
+			for i, parameter := range node.TypeParameters {
+				copyNode.TypeParameters[i] = cloneTypeSyntax(parameter)
+			}
+		}
 		copyNode.Parameters, copyNode.Body = w.functionBody(node.Parameters, node.Body)
 		copyNode.ReturnType = cloneTypeSyntax(node.ReturnType)
 		return &copyNode, false

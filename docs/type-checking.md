@@ -45,9 +45,10 @@ lexical/type snapshots, committed only on success.
   Higher-order callbacks use input types as contextual parameter types.
   By-name arguments check their deferred result, including local returns.
 - Builtin signatures are checked without executing callbacks or I/O. Dynamic
-  imports, general overloaded builtin values/aliases, explicit user generic
-  declarations, broad overload solving and full definite-return analysis
-  are not implemented in this slice. Typed direct
+  imports, general overloaded builtin values/aliases, broad overload solving
+  and full definite-return analysis are not implemented in this slice.
+  Explicit named generic declarations and same-instantiation recursion are
+  supported; see [explicit generics](explicit-generics.md). Typed direct
   callback literals and callable bindings are supported; builtin-as-value
   signatures need further work.
 

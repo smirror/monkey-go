@@ -478,32 +478,19 @@ func (p *Parser) parseMacroLiteral() ast.Expression {
 // Functions and macros share their parameter-list and block syntax.
 func (p *Parser) parseCallableLiteral() ast.Expression {
 	literalToken := p.curToken
-	if !p.expectPeek(token.LPAREN) {
+	header, ok := p.parseCallableHeader(literalToken.Type)
+	if !ok {
 		return nil
 	}
-	parameters := p.parseFunctionParameters(literalToken.Type)
-	var result *ast.TypeExpression
-	if literalToken.Type == token.FUNCTION && p.peekTokenIs(token.ARROW) {
-		p.nextToken()
-		p.nextToken()
-		result = p.parseType()
-		if result == nil {
-			return nil
-		}
-	}
-	if !p.expectPeek(token.LBRACE) {
+	body := p.parseCallableBody()
+	if body == nil {
 		return nil
 	}
-	// A definition cannot inherit the surrounding loop context. Macros may be
-	// expanded elsewhere, so their loop-control syntax is checked independently.
-	enclosingLoopDepth, enclosingLabels := p.loopDepth, p.loopLabels
-	p.loopDepth, p.loopLabels = 0, nil
-	body := p.parseBlockStatement()
-	p.loopDepth, p.loopLabels = enclosingLoopDepth, enclosingLabels
 	if literalToken.Type == token.MACRO {
-		return &ast.MacroLiteral{Token: literalToken, Parameters: parameters, Body: body}
+		return &ast.MacroLiteral{Token: literalToken, Parameters: header.params, Body: body}
 	}
-	return &ast.FunctionLiteral{Token: literalToken, Parameters: parameters, ReturnType: result, Body: body}
+	return &ast.FunctionLiteral{Token: literalToken, TypeParameters: header.typeParams,
+		Parameters: header.params, ReturnType: header.result, Body: body}
 }
 
 func (p *Parser) parseFunctionParameters(callable token.TokenType) []*ast.Identifier {

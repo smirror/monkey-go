@@ -50,6 +50,8 @@ type Result struct {
 }
 
 type checker struct {
+	typeNames map[string]*types.Type
+	activeRigids map[types.ID]bool
 	result *Result
 	bindings map[semantic.BindingID]*types.Type
 	schemes map[semantic.BindingID]scheme
@@ -118,6 +120,7 @@ func (c *checker) binding(id *ast.Identifier) semantic.BindingID {
 }
 
 func (c *checker) bind(name *ast.Identifier, typ *types.Type) {
+	c.checkRigidScope(typ, name.Span())
 	c.bindings[c.binding(name)] = typ
 	c.note(name, typ)
 }

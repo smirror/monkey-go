@@ -37,7 +37,7 @@ func directlyAssignable(from, to *types.Type) bool {
 	if from.Kind() == types.None && to.Kind() == types.Option {
 		return true
 	}
-	return types.Assignable(from, to)
+	return types.AssignableAbstract(from, to)
 }
 
 func taggedPair(from, to *types.Type) bool {

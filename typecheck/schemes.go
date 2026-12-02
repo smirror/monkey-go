@@ -15,19 +15,8 @@ type scheme struct {
 // Only direct immutable function values are generalized. Captured variables
 // stay monomorphic; mutable bindings and arbitrary call results are excluded.
 func (c *checker) generalize(node *ast.FunctionLiteral, id semantic.BindingID, typ *types.Type) {
-	free := freeVariables(c.solver.Resolve(typ))
-	frame := c.result.Analysis.Frames[c.result.Analysis.Functions[node]]
-	for captured := range frame.Captures {
-		if captured == id {
-			continue
-		}
-		if _, polymorphic := c.schemes[captured]; polymorphic {
-			continue
-		}
-		for v := range freeVariables(c.solver.Resolve(c.bindings[captured])) {
-			delete(free, v)
-		}
-	}
+	resolved := c.solver.Resolve(typ)
+	free := c.generalizableVariables(node, id, resolved)
 	if len(free) == 0 {
 		return
 	}
@@ -36,9 +25,40 @@ func (c *checker) generalize(node *ast.FunctionLiteral, id semantic.BindingID, t
 		vars = append(vars, id)
 	}
 	slices.Sort(vars)
-	s := scheme{typ: c.solver.Resolve(typ), vars: vars}
+	s := scheme{typ: resolved, vars: vars}
 	c.schemes[id] = s
 	c.rememberScheme(id, s)
+}
+
+func (c *checker) generalizableVariables(node *ast.FunctionLiteral, id semantic.BindingID, typ *types.Type) map[types.ID]bool {
+	free := freeVariables(typ)
+	c.excludeRigidVariables(free)
+	frame := c.result.Analysis.Frames[c.result.Analysis.Functions[node]]
+	for captured := range frame.Captures {
+		if captured != id {
+			c.excludeCapturedVariables(free, captured)
+		}
+	}
+	return free
+}
+
+func (c *checker) excludeRigidVariables(free map[types.ID]bool) {
+	for v := range free {
+		if c.solver.IsRigid(v) {
+			delete(free, v)
+		}
+	}
+}
+
+func (c *checker) excludeCapturedVariables(free map[types.ID]bool, captured semantic.BindingID) {
+	// A captured polymorphic signature may still mention an enclosing
+	// monomorphic variable. Only its quantified variables are independent.
+	s := c.schemes[captured]
+	for v := range freeVariables(c.solver.Resolve(c.bindings[captured])) {
+		if !slices.Contains(s.vars, v) {
+			delete(free, v)
+		}
+	}
 }
 
 func (c *checker) rememberScheme(id semantic.BindingID, s scheme) {

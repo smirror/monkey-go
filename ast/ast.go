@@ -346,6 +346,7 @@ func (bs *BlockStatement) String() string {
 type FunctionLiteral struct {
 	SourceLocation
 	Token      token.Token // 'fn' token
+	TypeParameters []*TypeExpression // declared names, separate from value parameters
 	Parameters []*Identifier
 	ReturnType *TypeExpression
 	Body       *BlockStatement
@@ -362,6 +363,9 @@ func (fl *FunctionLiteral) String() string {
 	}
 
 	out.WriteString(fl.TokenLiteral())
+	if len(fl.TypeParameters) != 0 {
+		out.WriteString("[" + typeStrings(fl.TypeParameters, ", ") + "]")
+	}
 	out.WriteString("(")
 	out.WriteString(strings.Join(params, ", "))
 	out.WriteString(")")
