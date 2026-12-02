@@ -1,0 +1,65 @@
+// Package builtin implements engine-independent standard functions.
+package builtin
+
+import (
+	"fmt"
+	"monkey-go/src/diagnostic"
+	"monkey-go/src/object"
+)
+
+func runtimeError(format string, args ...any) *object.Error {
+	return &object.Error{Kind: diagnostic.Runtime, Message: fmt.Sprintf(format, args...)}
+}
+
+func unary(name string, args []object.Object, convert func(object.Object) object.Object) object.Object {
+	if len(args) != 1 {
+		return runtimeError("wrong number of arguments to `%s`. got=%d, want=1", name, len(args))
+	}
+	return convert(args[0])
+}
+
+func unsupportedConversion(target object.ObjectType, value object.Object) object.Object {
+	return runtimeError("cannot convert %s to %s", value.Type(), target)
+}
+
+// TypeOf returns the stable runtime type name, not a new type object.
+func TypeOf(args ...object.Object) object.Object {
+	return unary("type", args, func(value object.Object) object.Object {
+		return &object.String{Value: string(value.Type())}
+	})
+}
+
+// Int explicitly converts scalar values to a signed 64-bit integer.
+func Int(args ...object.Object) object.Object {
+	return unary("int", args, integerConversion.convert)
+}
+
+// Float explicitly converts scalar values to a finite binary64 value.
+func Float(args ...object.Object) object.Object {
+	return unary("float", args, floatConversion.convert)
+}
+
+// String formats a scalar value. It is not a general serialization operation.
+func String(args ...object.Object) object.Object {
+	return unary("string", args, toString)
+}
+
+func toString(value object.Object) object.Object {
+	switch value := value.(type) {
+	case *object.String:
+		return value
+	case *object.Integer, *object.Boolean:
+		return &object.String{Value: value.Inspect()}
+	case *object.Float:
+		return formatFloat(value)
+	default:
+		return unsupportedConversion(object.STRING_OBJ, value)
+	}
+}
+
+func formatFloat(value *object.Float) object.Object {
+	if !isFinite(value.Value) {
+		return runtimeError("non-finite float value")
+	}
+	return &object.String{Value: value.Inspect()}
+}

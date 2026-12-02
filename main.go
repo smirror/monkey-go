@@ -1,7 +1,7 @@
 package main
 
 import (
-	"monkey-go/cli"
+	"monkey-go/src/cli"
 	"os"
 )
 

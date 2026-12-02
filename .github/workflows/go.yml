@@ -53,15 +53,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - directory: lexer
+          - directory: src/lexer
             target: FuzzLexer
-          - directory: parser
+          - directory: src/parser
             target: FuzzParser
-          - directory: evaluator
+          - directory: src/evaluator
             target: FuzzIntegerArithmetic
-          - directory: builtin
+          - directory: src/builtin
             target: FuzzStringIndexDirections
-          - directory: builtin
+          - directory: src/builtin
             target: FuzzArrayIndex
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

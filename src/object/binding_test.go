@@ -1,0 +1,72 @@
+package object
+
+import (
+	"monkey-go/src/ast"
+	"testing"
+)
+
+func TestImmutableBindingCannotBeUpdatedThroughHostAPI(t *testing.T) {
+	env := NewEnvironment()
+	name := ast.Symbol{Name: "fixed"}
+	one, two := &Integer{Value: 1}, &Integer{Value: 2}
+	env.DeclareSymbol(name, one, false)
+	binding, ok := env.ResolveBinding(name)
+	if !ok || binding.Mutable() {
+		t.Fatal("expected immutable binding")
+	}
+	if binding.Set(two) != nil {
+		t.Fatal("immutable cell accepted a write")
+	}
+	if _, ok := env.ReassignSymbol(name, two); ok {
+		t.Fatal("immutable symbol accepted a write")
+	}
+	if _, ok := env.Reassign("fixed", two); ok {
+		t.Fatal("immutable name accepted a write")
+	}
+	assertEnvironmentBinding(t, env, name, one)
+	env.SetSymbol(name, two)
+	assertEnvironmentBinding(t, env, name, two)
+	if binding.Value() != one {
+		t.Fatal("fresh declaration overwrote immutable cell")
+	}
+}
+
+func TestCaptureSharesCellsButNotDeclarations(t *testing.T) {
+	root := NewEnvironment()
+	child := NewEnclosedEnvironment(root)
+	name := ast.Symbol{Name: "value"}
+	one, two, three := &Integer{Value: 1}, &Integer{Value: 2}, &Integer{Value: 3}
+	root.DeclareSymbol(name, one, true)
+	captured := child.Capture()
+	root.ReassignSymbol(name, two)
+	assertEnvironmentBinding(t, captured, name, two)
+	root.DeclareSymbol(name, three, false)
+	assertEnvironmentBinding(t, captured, name, two)
+	assertEnvironmentBinding(t, child, name, three)
+	captured.ReassignSymbol(name, one)
+	assertEnvironmentBinding(t, captured, name, one)
+	assertEnvironmentBinding(t, root, name, three)
+	newName := ast.Symbol{Name: "new"}
+	child.SetSymbol(newName, one)
+	assertEnvironmentMissing(t, captured, newName)
+	captured.SetSymbol(name, two)
+	assertEnvironmentBinding(t, captured, name, two)
+	assertEnvironmentBinding(t, root, name, three)
+}
+
+func TestMacroCaptureKeepsHygienicCells(t *testing.T) {
+	root := NewEnvironment()
+	origin := ast.NewSyntaxContext()
+	env := NewMacroEnvironment(root, origin)
+	name := ast.Symbol{Name: "state", Context: origin}
+	one, two := &Integer{Value: 1}, &Integer{Value: 2}
+	root.Set("state", two)
+	env.DeclareSymbol(name, one, false)
+	captured := env.Capture()
+	env.DeclareSymbol(name, two, true)
+	assertEnvironmentBinding(t, captured, name, one)
+	assertEnvironmentBinding(t, env, name, two)
+	if _, ok := captured.ReassignSymbol(name, two); ok {
+		t.Fatal("captured immutable hygienic name accepted write")
+	}
+}

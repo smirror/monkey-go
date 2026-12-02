@@ -1,0 +1,200 @@
+package evaluator
+
+import (
+	"monkey-go/src/ast"
+	"monkey-go/src/object"
+)
+
+func evalStatement(node ast.Statement, env *object.Environment) object.Object {
+	switch node := node.(type) {
+	case *ast.BlockStatement:
+		return evalBlockStatement(node, env)
+	case *ast.ExpressionStatement:
+		return eval(node.Expression, env)
+	case *ast.LetStatement:
+		return evalLetStatement(node, env)
+	default:
+		return evalControlStatement(node, env)
+	}
+}
+
+func evalControlStatement(node ast.Statement, env *object.Environment) object.Object {
+	switch node := node.(type) {
+	case *ast.ForInStatement:
+		return evalForInStatement(node, env)
+	case *ast.WhileStatement:
+		return evalWhileStatement(node, env)
+	case *ast.ReturnStatement:
+		return evalReturnStatement(node, env)
+	case *ast.BreakStatement:
+		return &loopControl{keyword: "break", span: node.Span(), label: node.Label}
+	case *ast.ContinueStatement:
+		return &loopControl{keyword: "continue", span: node.Span(), label: node.Label}
+	}
+	return nil
+}
+
+func evalExpression(node ast.Expression, env *object.Environment) object.Object {
+	switch node := node.(type) {
+	case *ast.PrefixExpression:
+		return evalPrefixExpressionNode(node, env)
+	case *ast.InfixExpression:
+		return evalInfixExpressionNode(node, env)
+	case *ast.IfExpression:
+		return evalIfExpression(node, env)
+	case *ast.Identifier:
+		return evalIdentifier(node, env)
+	case *ast.CallExpression:
+		return evalCallExpression(node, env)
+	case *ast.MacroExpansion:
+		return evalMacroExpansion(node, env)
+	case *ast.IndexExpression:
+		return evalIndexExpressionNode(node, env)
+	default:
+		return evalLiteral(node, env)
+	}
+}
+
+func evalLiteral(node ast.Expression, env *object.Environment) object.Object {
+	switch node := node.(type) {
+	case *ast.IntegerLiteral:
+		return &object.Integer{Value: node.Value}
+	case *ast.FloatLiteral:
+		return finiteFloat(node.Value)
+	case *ast.Boolean:
+		return nativeBoolToBooleanObject(node.Value)
+	case *ast.UnitLiteral:
+		return UNIT
+	case *ast.StringLiteral:
+		return &object.String{Value: node.Value}
+	default:
+		return evalCompositeExpression(node, env)
+	}
+}
+
+func evalCompositeExpression(node ast.Expression, env *object.Environment) object.Object {
+	switch node := node.(type) {
+	case *ast.MatchExpression:
+		return evalMatchExpression(node, env)
+	case *ast.FunctionLiteral:
+		if err := unsupportedFunctionAnnotation(node); err != nil {
+			return err
+		}
+		return &object.Function{Parameters: node.Parameters, Env: env.Capture(), Body: node.Body}
+	case *ast.MacroLiteral:
+		return newError("macro literals are only supported in top-level declarations")
+	case *ast.ArrayLiteral:
+		return evalArrayLiteral(node, env)
+	case *ast.HashMapLiteral:
+		return evalHashMapLiteral(node, env)
+	}
+	return nil
+}
+
+func evalReturnStatement(node *ast.ReturnStatement, env *object.Environment) object.Object {
+	if node.ReturnValue == nil {
+		return &object.ReturnValue{Value: UNIT}
+	}
+	value := eval(node.ReturnValue, env)
+	if isEvaluationExit(value) {
+		return value
+	}
+	return &object.ReturnValue{Value: value}
+}
+
+func evalPrefixExpressionNode(node *ast.PrefixExpression, env *object.Environment) object.Object {
+	right := eval(node.Right, env)
+	if isEvaluationExit(right) {
+		return right
+	}
+	return evalPrefixExpression(node.Operator, right)
+}
+
+func evalLetStatement(node *ast.LetStatement, env *object.Environment) object.Object {
+	if node.Name.Annotation != nil {
+		return unsupportedAnnotation(node.Name.Annotation)
+	}
+	if literal, ok := node.Value.(*ast.FunctionLiteral); ok {
+		return declareFunction(node, literal, env)
+	}
+	value := eval(node.Value, env)
+	if isEvaluationExit(value) {
+		return value
+	}
+	env.DeclareSymbol(node.Name.Symbol(), value, node.Mutable)
+	return value
+}
+
+// Direct named function declarations bind themselves before capturing the
+// lexical environment, enabling recursion even when shadowing an older name.
+func declareFunction(node *ast.LetStatement, literal *ast.FunctionLiteral, env *object.Environment) object.Object {
+	if err := unsupportedFunctionAnnotation(literal); err != nil {
+		return err
+	}
+	fn := &object.Function{Parameters: literal.Parameters, Body: literal.Body}
+	env.DeclareSymbol(node.Name.Symbol(), fn, node.Mutable)
+	fn.Env = env.Capture()
+	return fn
+}
+
+func evalCallExpression(node *ast.CallExpression, env *object.Environment) object.Object {
+	function := eval(node.Function, env)
+	if isEvaluationExit(function) {
+		return function
+	}
+	fn, entered := function.(*object.Function)
+	var parameters []*ast.Identifier
+	if entered {
+		parameters = fn.Parameters
+	}
+	args := evalArguments(node.Arguments, parameters, env)
+	if len(args) == 1 && isEvaluationExit(args[0]) {
+		return args[0]
+	}
+	value := applyFunction(function, args)
+	if traceFunctionCall(function, len(args)) {
+		return withCallFrame(value, node)
+	}
+	return value
+}
+
+func traceFunctionCall(function object.Object, argc int) bool {
+	switch fn := function.(type) {
+	case *object.Function:
+		return argc == len(fn.Parameters)
+	case *object.Builtin:
+		return fn.TraceCall
+	default:
+		return false
+	}
+}
+
+func evalArrayLiteral(node *ast.ArrayLiteral, env *object.Environment) object.Object {
+	elements := evalExpressions(node.Elements, env)
+	if len(elements) == 1 && isEvaluationExit(elements[0]) {
+		return elements[0]
+	}
+	return &object.Array{Elements: elements}
+}
+
+func evalIndexExpressionNode(node *ast.IndexExpression, env *object.Environment) object.Object {
+	if node.Index == nil {
+		return newError("explicit type arguments require static checking")
+	}
+	left := eval(node.Left, env)
+	if isEvaluationExit(left) {
+		return left
+	}
+	index := eval(node.Index, env)
+	if isEvaluationExit(index) {
+		return index
+	}
+	return evalIndexExpression(left, index)
+}
+
+func evalMacroExpansion(node *ast.MacroExpansion, env *object.Environment) object.Object {
+	// Only introduced names belong to this frame. Caller syntax and explicit
+	// exports still bind in the caller. This is not a control-flow boundary.
+	local := object.NewMacroEnvironment(env, node.Context)
+	return withCallFrame(eval(node.Body, local), node.Call)
+}
