@@ -34,6 +34,8 @@ func (w macroSyntaxWalker) walkBindings(node ast.Node) (ast.Node, bool) {
 		return w.block(node), false
 	case *ast.LetStatement:
 		return w.letStatement(node), false
+	case *ast.DestructureStatement:
+		return w.destructureStatement(node), false
 	case *ast.FunctionLiteral:
 		copyNode := *node
 		if node.TypeParameters != nil {

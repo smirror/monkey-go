@@ -365,6 +365,7 @@ let item: Tuple[i64, String] = (42, "text");
 item[0]; // i64
 item[-1]; // String
 get(item, 1); // Option[String]
+let (number, label) = item;
 (42,); // singleton
 ```
 

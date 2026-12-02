@@ -27,7 +27,8 @@ lexical/type snapshots, committed only on success.
   path-dependent binding rules remain in force.
 - Tuples have fixed-length positional types, written `Tuple[i64, String]`.
   A comma distinguishes a tuple literal from grouping; singleton tuples use
-  `(x,)` and empty parentheses remain Unit. See [tuple types](tuple-types.md).
+  `(x,)` and empty parentheses remain Unit. Destructuring let supports nested tuples, wildcards and Unit with
+  irrefutable shape checking. See [tuple types](tuple-types.md).
 - Arrays infer a common element type or a union. HashMap keys/values are
   inferred separately; keys must be hashable (i64, Bool, String and unions
   of these). Empty collections need an expected type or subsequent type

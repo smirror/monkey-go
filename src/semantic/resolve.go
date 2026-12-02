@@ -119,6 +119,8 @@ func (r *resolver) statement(node ast.Statement, ctx context) {
 		r.expression(node.Expression, ctx)
 	case *ast.LetStatement:
 		r.let(node, ctx)
+	case *ast.DestructureStatement:
+		r.destructure(node, ctx)
 	case *ast.BlockStatement:
 		r.block(node, ctx)
 	case *ast.ReturnStatement:

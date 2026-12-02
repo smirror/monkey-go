@@ -193,9 +193,17 @@ func (p *Parser) parseStatementNode() ast.Statement {
 
 func (p *Parser) parseLetStatement() ast.Statement {
 	stmt := &ast.LetStatement{Token: p.curToken}
+	if p.peekTokenIs(token.LPAREN) {
+		p.nextToken()
+		return p.parseDestructure(stmt.Token, false)
+	}
 
 	if !p.expectPeek(token.IDENT) {
 		return nil
+	}
+	if p.curToken.Literal == "mut" && p.peekTokenIs(token.LPAREN) {
+		p.nextToken()
+		return p.parseDestructure(stmt.Token, true)
 	}
 	if p.curToken.Literal == "mut" && p.peekTokenIs(token.IDENT) {
 		stmt.Mutable = true
