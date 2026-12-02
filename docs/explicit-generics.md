@@ -44,9 +44,9 @@ fresh. Type variables are displayed by source name inside the definition,
 but their internal IDs remain distinct.
 
 Unconstrained arithmetic on a type parameter is rejected. Operator
-constraints, polymorphic recursion, explicit call-site type arguments,
-generic function literals as first-class polymorphic values, mutable
-generic bindings, and partially annotated explicit declarations require
-further design. Existing implicit inference is unchanged. The unchecked
+constraint inference and broader annotation omission are provisional
+decisions 4/5, on hold for grammar discussion. Polymorphic recursion,
+explicit call-site type arguments, first-class quantified function values,
+and mutable generic bindings are separate implementation stages. Existing implicit inference is unchanged. The unchecked
 interpreter rejects explicit generic declarations; typed execution remains
 #259.

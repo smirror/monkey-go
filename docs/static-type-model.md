@@ -39,8 +39,8 @@ deduplicate, remove Never and sort structurally. Unordered union-variable
 matching is deferred; use explicit annotations or checker constraints where
 necessary. Assignability is separate: identical concrete types, Never as
 bottom, union membership/widening, and None to Option[T]. Containers and
-Ref are invariant initially. Numeric assignment does not perform implicit
-conversion; expected-type literal fitting is a later checker operation.
+Ref are invariant initially. Numeric assignment permits exact contextual fitting of integer literals
+to f64; other assignments do not implicitly convert numeric types.
 Generalization and instantiation of user generics, value restrictions for
 mutable bindings and closure effects, recursive function signatures,
 control-flow narrowing, record/enum identity and typed imports are subsequent
@@ -54,9 +54,9 @@ i64 and f64 promotes the i64 operand (may round); mixed comparisons instead
 compare represented values exactly. Remainder is integer-only. String
 addition concatenates; ordered string comparison is not currently defined.
 Equality is allowed across ordinary concrete types and uses the shared runtime equality contract, including structural arrays
-and maps after #260. Logical operators and ! use existing
-truthiness; &&/|| short circuit. Strict Bool-only conditions remain a separate
-decision in #255. Union arithmetic needs narrowing or a future all-members
+and maps after #260. Dynamic logical operators and ! retain truthiness;
+static checking requires Bool for conditions and logical operands.
+&&/|| short circuit. Union arithmetic needs narrowing or a future all-members
 rule; it cannot assume the successful variant. The operator query reports
 result and required evaluation mode, not calculated values.
 

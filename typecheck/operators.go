@@ -10,6 +10,8 @@ func (c *checker) infix(node *ast.InfixExpression, ret *returns) *types.Type {
 	switch node.Operator {
 	case token.ASSIGN, token.PLUS_ASSIGN, token.MINUS_ASSIGN, token.ASTERISK_ASSIGN, token.SLASH_ASSIGN:
 		return c.assignment(node, ret)
+	case token.AND, token.OR:
+		return c.logicalOperands(node, ret)
 	default:
 		left := c.expression(node.Left, nil, ret)
 		right := c.expression(node.Right, nil, ret)
@@ -76,8 +78,13 @@ func (c *checker) assignment(node *ast.InfixExpression, ret *returns) *types.Typ
 	if name == nil {
 		return nil // Name resolver reports invalid targets.
 	}
-	target := c.read(name)
-	c.note(name, target)
+	id := c.result.Analysis.References[name].Binding
+	target := c.solver.Resolve(c.bindings[id])
+	read := c.read(name)
+	c.note(name, read)
+	// A write invalidates the fact in the *current* flow map, including
+	// when the right operand has replaced the map at a branch join.
+	defer func() { delete(c.flow, id) }()
 	if node.Operator == token.ASSIGN {
 		right := c.expression(node.Right, target, ret)
 		if right.Kind() == types.Never {
@@ -86,7 +93,7 @@ func (c *checker) assignment(node *ast.InfixExpression, ret *returns) *types.Typ
 		return target
 	}
 	right := c.expression(node.Right, nil, ret)
-	value := c.binary(node, node.Operator[:1], target, right)
+	value := c.binary(node, node.Operator[:1], read, right)
 	c.require(value, target, node.Span())
 	if value.Kind() == types.Never {
 		return value
@@ -94,3 +101,33 @@ func (c *checker) assignment(node *ast.InfixExpression, ret *returns) *types.Typ
 	return target
 }
 
+
+func (c *checker) logicalOperands(node *ast.InfixExpression, ret *returns) *types.Type {
+	left := c.expression(node.Left, types.Bool, ret)
+	take := node.Operator == token.AND
+	evaluate := c.refineCondition(node.Left, take, c.flow)
+	skip := c.refineCondition(node.Left, !take, c.flow)
+	right, after := c.inFlow(evaluate, func() *types.Type {
+		return c.expression(node.Right, types.Bool, ret)
+	})
+	c.flow = flowAfterLogical(node, flowBranch{right, after}, skip)
+	if right.Kind() == types.Never && evaluatesRight(node) {
+		return right
+	}
+	return c.binary(node, node.Operator, left, right)
+}
+
+func evaluatesRight(node *ast.InfixExpression) bool {
+	left, ok := node.Left.(*ast.Boolean)
+	return ok && left.Value == (node.Operator == token.AND)
+}
+
+func flowAfterLogical(node *ast.InfixExpression, evaluated flowBranch, skipped flowFacts) flowFacts {
+	if _, literal := node.Left.(*ast.Boolean); literal {
+		if evaluatesRight(node) {
+			return evaluated.facts
+		}
+		return skipped
+	}
+	return mergeNormalFlow(evaluated, flowBranch{types.Bool, skipped})
+}

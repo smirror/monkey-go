@@ -95,7 +95,9 @@ func (c *checker) functionBody(node *ast.FunctionLiteral, shape functionShape) *
 	if shape.explicitResult {
 		ret.expected = shape.result
 	}
-	normal := c.blockExpected(node.Body, ret.expected, ret)
+	normal, _ := c.inFlow(c.flow, func() *types.Type {
+		return c.blockExpected(node.Body, ret.expected, ret)
+	})
 	inferred := c.join(append(ret.values, normal)...)
 	if shape.explicitResult {
 		c.require(inferred, shape.result, node.Body.Span())

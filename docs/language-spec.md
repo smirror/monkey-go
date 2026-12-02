@@ -70,11 +70,10 @@ Examples: i64, Array[Option[i64]], i64 | None, fn(lazy i64) -> String,
 (fn(i64) -> i64) | None. Empty parentheses denote Unit; named Tuple
 constructors are representable, but tuple expression syntax is future work.
 A function result consumes a full type expression. Square brackets introduce
-type arguments in annotation contexts and type parameter names immediately
-after a function literal's fn keyword: fn[T, U](x: T, y: U) -> T { x }.
-Indexing/array literals in other value expressions retain their meaning.
-See [explicit generic functions](explicit-generics.md) for the supported
-static subset; explicit type argument calls are not added by this grammar. Angle-bracket type arguments are not
+type arguments in annotation contexts and distinct type parameter names after
+the fn keyword, as in fn[T](x: T) -> T { x }. Ordinary indexing/array literals
+retain their meaning. Explicit call-site type arguments are a separate step.
+See [explicit generic declarations](explicit-generics.md). Angle-bracket type arguments are not
 accepted; ordinary >=, ||, and comparison expressions keep their meaning.
 Type names are not value identifiers; macro identifier parameters do not
 substitute type names. Macro parameter : ident remains a syntax annotation,
@@ -176,8 +175,9 @@ branch's last evaluated statement. Without else, it discards ordinary body
 results and returns Unit on either condition; all control-flow exits still
 propagate. false and Unit are falsey; all other ordinary values are truthy,
 including zero, empty strings, empty collections, None and Err. Tests of
-presence/success use explicit predicates rather than truthiness. Boolean-only
-conditions are a future static type-checking decision.
+presence/success use explicit predicates rather than truthiness. The opt-in
+static analysis requires Bool for if/while conditions, ! and logical operands;
+the compatibility-mode runtime retains existing truthiness.
 
 for evaluates its iterable once in the outer scope, then iterates Array or
 Range values. A Range is lazy; range(stop), range(start, stop), and

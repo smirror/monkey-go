@@ -12,30 +12,44 @@ func Display(t *types.Type) string {
 	case types.Invalid:
 		return "[invalid]"
 	case types.Variable:
-		if name := t.VariableName(); name != "" {
-			return name
-		}
+		return displayVariable(t)
 	case types.Function:
-		params := t.Parameters()
-		rendered := make([]string, len(params))
-		for i, param := range params {
-			rendered[i] = Display(param.Type)
-			if param.ByName {
-				rendered[i] = "lazy " + rendered[i]
-			}
-		}
-		return "fn(" + strings.Join(rendered, ",") + ")->" + Display(t.Arguments()[0])
+		return displayFunction(t)
 	default:
-		if args := t.Arguments(); len(args) != 0 {
-			name, _, _ := strings.Cut(t.String(), "<")
-			rendered := make([]string, len(args))
-			for i, arg := range args {
-				rendered[i] = Display(arg)
-			}
-			return name + "[" + strings.Join(rendered, ",") + "]"
-		}
+		return displayComposite(t)
+	}
+}
+
+func displayVariable(t *types.Type) string {
+	if name := t.VariableName(); name != "" {
+		return name
 	}
 	return t.String()
+}
+
+func displayFunction(t *types.Type) string {
+	params := t.Parameters()
+	rendered := make([]string, len(params))
+	for i, param := range params {
+		rendered[i] = Display(param.Type)
+		if param.ByName {
+			rendered[i] = "lazy " + rendered[i]
+		}
+	}
+	return "fn(" + strings.Join(rendered, ",") + ")->" + Display(t.Arguments()[0])
+}
+
+func displayComposite(t *types.Type) string {
+	args := t.Arguments()
+	if len(args) == 0 {
+		return t.String()
+	}
+	name, _, _ := strings.Cut(t.String(), "<")
+	rendered := make([]string, len(args))
+	for i, arg := range args {
+		rendered[i] = Display(arg)
+	}
+	return name + "[" + strings.Join(rendered, ",") + "]"
 }
 
 var primitiveTypes = map[string]*types.Type{

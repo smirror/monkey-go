@@ -16,25 +16,42 @@ func (c *checker) namedGenericFunction(node *ast.LetStatement, fn *ast.FunctionL
 	if !c.validGenericDeclaration(node, fn) {
 		return nil
 	}
-	outer := c.typeNames
-	outerRigids := c.activeRigids
 	outerBindings := maps.Clone(c.bindings)
-	c.typeNames = maps.Clone(outer)
-	if c.typeNames == nil {
-		c.typeNames = make(map[string]*types.Type)
-	}
-	c.activeRigids = maps.Clone(outerRigids)
-	if c.activeRigids == nil {
-		c.activeRigids = make(map[types.ID]bool)
-	}
-	defer func() {
-		c.typeNames = outer
-		c.activeRigids = outerRigids
-	}()
+	restore := c.enterGenericScope()
+	defer restore()
 	vars := c.declareGenericParameters(fn)
 	if len(vars) != len(fn.TypeParameters) {
 		return nil
 	}
+	typ := c.checkGenericBody(node, fn)
+	if !c.validGenericBody(fn, outerBindings, vars, typ) {
+		return nil
+	}
+	id := c.binding(node.Name)
+	s := scheme{typ: typ, vars: vars}
+	c.schemes[id] = s
+	c.rememberScheme(id, s)
+	return typ
+}
+
+func (c *checker) enterGenericScope() func() {
+	outerNames, outerRigids := c.typeNames, c.activeRigids
+	c.typeNames = cloneOrMake(outerNames)
+	c.activeRigids = cloneOrMake(outerRigids)
+	return func() {
+		c.typeNames = outerNames
+		c.activeRigids = outerRigids
+	}
+}
+
+func cloneOrMake[K comparable, V any](source map[K]V) map[K]V {
+	if source == nil {
+		return make(map[K]V)
+	}
+	return maps.Clone(source)
+}
+
+func (c *checker) checkGenericBody(node *ast.LetStatement, fn *ast.FunctionLiteral) *types.Type {
 	shape := c.shape(fn, nil)
 	provisional := functionType(shape.params, shape.result)
 	if provisional == nil {
@@ -43,17 +60,17 @@ func (c *checker) namedGenericFunction(node *ast.LetStatement, fn *ast.FunctionL
 	c.bind(node.Name, provisional)
 	typ := c.functionBody(fn, shape)
 	c.bind(node.Name, typ)
-	if typ == nil {
-		return nil
-	}
-	if !c.noRigidEscape(fn, outerBindings, vars) || !c.usedGenericParameters(fn, vars, typ) {
-		return nil
-	}
-	id := c.binding(node.Name)
-	s := scheme{typ: typ, vars: vars}
-	c.schemes[id] = s
-	c.rememberScheme(id, s)
 	return typ
+}
+
+func (c *checker) validGenericBody(fn *ast.FunctionLiteral, outer map[semantic.BindingID]*types.Type, vars []types.ID, typ *types.Type) bool {
+	if typ == nil {
+		return false
+	}
+	if !c.noRigidEscape(fn, outer, vars) {
+		return false
+	}
+	return c.usedGenericParameters(fn, vars, typ)
 }
 
 func (c *checker) validGenericDeclaration(node *ast.LetStatement, fn *ast.FunctionLiteral) bool {
@@ -79,7 +96,7 @@ func (c *checker) declareGenericParameters(fn *ast.FunctionLiteral) []types.ID {
 	seen := make(map[string]bool)
 	for _, parameter := range fn.TypeParameters {
 		name := parameter.Token.Literal
-		if seen[name] || primitiveTypes[name] != nil || constructors[name] != types.Invalid {
+		if seen[name] || reservedTypeName(name) {
 			c.errorAt(parameter.Span(), "invalid or reserved type parameter name %s", name)
 			continue
 		}
@@ -91,6 +108,10 @@ func (c *checker) declareGenericParameters(fn *ast.FunctionLiteral) []types.ID {
 		vars = append(vars, typ.ID())
 	}
 	return vars
+}
+
+func reservedTypeName(name string) bool {
+	return primitiveTypes[name] != nil || constructors[name] != types.Invalid
 }
 
 func (c *checker) usedGenericParameters(fn *ast.FunctionLiteral, vars []types.ID, typ *types.Type) bool {
@@ -140,11 +161,10 @@ func (c *checker) checkRigidScope(typ *types.Type, span token.Span) {
 // just as the ordinary let statement does. Storing that result in a binding
 // or returning it from a function still goes through checkRigidScope.
 func (c *checker) macroGenericDeclaration(node ast.Expression, typ *types.Type) bool {
-	expansion, ok := node.(*ast.MacroExpansion)
-	if !ok || expansion.Body == nil || len(expansion.Body.Statements) == 0 {
+	last := lastExpansionStatement(node)
+	if last == nil {
 		return false
 	}
-	last := expansion.Body.Statements[len(expansion.Body.Statements)-1]
 	if expr, ok := last.(*ast.ExpressionStatement); ok {
 		return c.macroGenericDeclaration(expr.Expression, typ)
 	}
@@ -152,10 +172,25 @@ func (c *checker) macroGenericDeclaration(node ast.Expression, typ *types.Type) 
 	if !ok {
 		return false
 	}
-	fn, ok := decl.Value.(*ast.FunctionLiteral)
-	if !ok || len(fn.TypeParameters) == 0 {
+	if !explicitGenericLiteral(decl.Value) {
 		return false
 	}
 	s, ok := c.schemes[c.binding(decl.Name)]
 	return ok && types.Equal(c.solver.Resolve(s.typ), typ)
+}
+
+func lastExpansionStatement(node ast.Expression) ast.Statement {
+	expansion, ok := node.(*ast.MacroExpansion)
+	if !ok || expansion.Body == nil {
+		return nil
+	}
+	if n := len(expansion.Body.Statements); n != 0 {
+		return expansion.Body.Statements[n-1]
+	}
+	return nil
+}
+
+func explicitGenericLiteral(node ast.Expression) bool {
+	fn, ok := node.(*ast.FunctionLiteral)
+	return ok && len(fn.TypeParameters) != 0
 }

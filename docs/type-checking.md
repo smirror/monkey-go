@@ -12,12 +12,15 @@ lexical/type snapshots, committed only on success.
 
 - Annotation syntax uses square brackets (Python style): `let xs: Array[i64] = []`,
   `let m: HashMap[String, i64] = {}`, `fn(x: i64) -> i64 { x }`. Unannotated
-  literals infer i64, f64, Bool, String or Unit. Numeric assignment does not
-  implicitly convert i64 to f64; write a float literal or explicit conversion.
+  literals infer i64, f64, Bool, String or Unit. A direct integer literal,
+  including unary minus on a literal, may fit an expected f64 only when it
+  is exactly representable. Other numeric assignments require explicit
+  conversion. The checked AST records the target type for typed lowering.
   Other fixed widths and new runtime types are deferred.
 - Mutable bindings retain their declared/inferred type. Shadowing creates a
-  new binding ID. Existing truthiness and arithmetic promotion/comparison
-  behavior are preserved; the analysis does not execute conditions.
+  new binding ID. Static conditions and logical operands require Bool.
+  Unchecked execution retains truthiness during migration. Existing mixed
+  arithmetic promotion/comparison behavior is unchanged.
 - A branch with else joins normal result types; an if without else has Unit
   on normal completion. Return and loop controls have Never as their local
   result. Return types are joined with normal completion, conservatively
@@ -42,11 +45,39 @@ lexical/type snapshots, committed only on success.
   Higher-order callbacks use input types as contextual parameter types.
   By-name arguments check their deferred result, including local returns.
 - Builtin signatures are checked without executing callbacks or I/O. Dynamic
-  imports, general overloaded builtin values/aliases, explicit user generic
-  declarations, broad overload solving, full definite-return analysis and
-  flow-sensitive narrowing are not implemented in this slice. Typed direct
+  imports, general overloaded builtin values/aliases, broad overload solving
+  and full definite-return analysis are not implemented in this slice.
+  Explicit named generic declarations and same-instantiation recursion are
+  supported; see [explicit generics](explicit-generics.md). Typed direct
   callback literals and callable bindings are supported; builtin-as-value
   signatures need further work.
+
+## Flow-sensitive narrowing (#258, first slice)
+
+Stable immutable, eager bindings may acquire a narrower read type from
+`x == none()`, `x != none()`, `is_some(x)`, or `is_ok(x)` using the
+resolved builtin identities. Negation, short-circuit and/or, both if branches,
+early exits, and the true path of while conditions propagate those facts.
+At a normal control-flow join only facts supported by all remaining paths
+survive. These facts do not alter a binding's declared type or persist
+across submissions. Unordered hash pairs, function and thunk bodies,
+and loop bodies do not leak their path assumptions into their enclosing flow.
+
+A direct lookup of type `T | None` can be used as T after a successful
+presence guard. A tagged Option remains tagged; presence checks do not
+implicitly extract its payload. A failed presence test narrows it to None.
+Result tag guards narrow the inactive payload to Never. Predicates and
+unwrap_or also accept unions of their supported tagged alternatives.
+
+Non-global mutable local, parameter and iteration bindings may narrow if
+they are not captured by any closure or deferred/candidate frame. Assignment
+checks against the declared type and invalidates the read refinement.
+A condition cannot reintroduce a fact for a cell it writes. Loop backedges
+and unordered hash pairs conservatively discard mutable facts. Captured,
+global mutable, recursive and by-name bindings, repeated index/call
+expressions and unresolved generic types remain excluded. User-defined
+predicates, payload patterns and broader effect analysis are separate.
+Contradictory branches are still checked.
 
 ## Compiler interface and limits
 

@@ -50,7 +50,7 @@ type Result struct {
 }
 
 type checker struct {
-	typeNames map[string]*types.Type // lexical explicit type parameters
+	typeNames map[string]*types.Type
 	activeRigids map[types.ID]bool
 	result *Result
 	bindings map[semantic.BindingID]*types.Type
@@ -59,6 +59,7 @@ type checker struct {
 	order []ast.Node
 	solver types.Solver
 	generalized map[types.ID]bool
+	flow flowFacts
 }
 
 type returns struct {
@@ -85,6 +86,7 @@ func Check(program *ast.Program, previous *State) *Result {
 	c := &checker{
 		result: result, bindings: maps.Clone(previous.bindings), schemes: maps.Clone(previous.schemes),
 		nodes: make(map[ast.Node]*types.Type), generalized: make(map[types.ID]bool),
+		flow: make(flowFacts),
 	}
 	for id, scheme := range c.schemes {
 		c.rememberScheme(id, scheme)
@@ -125,6 +127,9 @@ func (c *checker) bind(name *ast.Identifier, typ *types.Type) {
 
 func (c *checker) read(name *ast.Identifier) *types.Type {
 	id := c.result.Analysis.References[name].Binding
+	if narrowed := c.flow[id]; narrowed != nil {
+		return narrowed
+	}
 	if scheme, ok := c.schemes[id]; ok {
 		return scheme.instantiate()
 	}
