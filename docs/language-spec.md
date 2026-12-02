@@ -451,3 +451,10 @@ subsequent specification amendments. Current interpreter semantics are not a cla
 static safety. The baseline covers all implemented core semantics, but the
 full grammar and host-specific failure mapping still use the implementation
 and unit tests as supplementary reference.
+
+### Checked failure propagation
+
+In a checked function with a known Option or Result return type, postfix
+`?` extracts the success payload or returns the original failure tag.
+It cannot cross a deferred argument boundary or propagate evaluator
+diagnostics. See [failure propagation](failure-propagation.md).

@@ -30,6 +30,8 @@ func (r *resolver) composite(node ast.Expression, ctx context) {
 	switch node := node.(type) {
 	case *ast.CallExpression:
 		r.call(node, ctx)
+	case *ast.PropagateExpression:
+		r.propagation(node,ctx)
 	case *ast.ArrayLiteral:
 		r.sequence(node.Elements, ctx)
 	case *ast.TupleLiteral:

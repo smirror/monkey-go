@@ -71,6 +71,8 @@ func (c *checker) callableOrMacro(node ast.Expression, expected *types.Type, ret
 		return c.function(n, expected)
 	case *ast.MacroExpansion:
 		return c.blockExpected(n.Body, expected, ret)
+	case *ast.PropagateExpression:
+		return c.propagation(n,ret)
 	default:
 		c.errorAt(node.Span(), "unsupported expression %T", node)
 		return nil

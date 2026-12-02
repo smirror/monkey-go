@@ -48,6 +48,8 @@ func (l interpreterLowering) node(node ast.Node) (ast.Node, bool) {
 		return l.destructure(n), true
 	case *ast.FunctionLiteral:
 		return eraseFunctionAnnotations(n), true
+	case *ast.PropagateExpression:
+		return checkedPropagation(n),true
 	case *ast.IndexExpression:
 		if l.result.Analysis.TypeApplications[n] {
 			return n.Left, true

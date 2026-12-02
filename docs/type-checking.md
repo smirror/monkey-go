@@ -104,3 +104,7 @@ The internal type ID encoding remains separate from source syntax.
 See [higher-rank callable types](higher-rank-types.md) for explicit quantified
 annotations. Decisions 4/5 remain provisional; no general overload solving
 or automatic higher-rank inference is introduced.
+
+Postfix `?` is checked only in a function with a known Option or Result
+result. It does not infer that result type or convert failure payloads.
+See [failure propagation](failure-propagation.md).
