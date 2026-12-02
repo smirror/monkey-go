@@ -5,35 +5,55 @@ import (
 	"testing"
 )
 
-func TestOptInTypeCheck(t *testing.T) {
-	path := writeProgram(t, "let x: i64 = 1 / 0; print(x); read_file(\"not-opened\"); x")
-	code, out, errOut := invoke([]string{"check", "--types", path}, "")
-	if code != ExitOK || out != "" || errOut != "" {
-		t.Fatalf("typed check executed or failed: %d, %q, %q", code, out, errOut)
+func assertCheckResult(t *testing.T, args []string, wantCode int, diagnostics ...string) {
+	t.Helper()
+	code, out, errOut := invoke(args, "")
+	if code != wantCode {
+		t.Fatalf("check %q: exit=%d, want %d; stderr=%q", args, code, wantCode, errOut)
 	}
-	invalid := writeProgram(t, "print(42); let x: i64 = \"bad\"")
-	code, out, errOut = invoke([]string{"check", "--types", invalid}, "")
-	if code != ExitFailure || out != "" || !strings.Contains(errOut, invalid+":1:") ||
-		!strings.Contains(errOut, "type error: cannot assign String to i64") {
-		t.Fatalf("missing typed diagnostic: %d, %q, %q", code, out, errOut)
+	if out != "" {
+		t.Fatalf("check executed program: %q", out)
 	}
-	// The existing check command keeps its syntax-only behavior.
-	code, out, errOut = invoke([]string{"check", invalid}, "")
-	if code != ExitOK || out != "" || errOut != "" {
-		t.Fatalf("legacy check changed: %d, %q, %q", code, out, errOut)
+	if len(diagnostics) == 0 && errOut != "" {
+		t.Fatalf("unexpected diagnostic: %q", errOut)
+	}
+	for _, want := range diagnostics {
+		if !strings.Contains(errOut, want) {
+			t.Fatalf("missing diagnostic %q: %q", want, errOut)
+		}
 	}
 }
 
-func TestOptInCheckUsageAndSemanticErrors(t *testing.T) {
+func TestOptInTypeCheckDoesNotExecute(t *testing.T) {
+	path := writeProgram(t, "let x: i64 = 1 / 0; print(x); read_file(\"not-opened\"); x")
+	assertCheckResult(t, []string{"check", "--types", path}, ExitOK)
+}
+
+func TestOptInTypeCheckReportsTypeErrors(t *testing.T) {
+	path := writeProgram(t, "print(42); let x: i64 = \"bad\"")
+	assertCheckResult(t, []string{"check", "--types", path}, ExitFailure,
+		path+":1:", "type error: cannot assign String to i64")
+}
+
+func TestLegacyCheckRemainsSyntaxOnly(t *testing.T) {
+	path := writeProgram(t, "print(42); let x: i64 = \"bad\"")
+	assertCheckResult(t, []string{"check", path}, ExitOK)
+}
+
+func TestOptInCheckUsage(t *testing.T) {
 	for _, args := range [][]string{{"check", "--types"}, {"check", "--types", "a", "b"}} {
-		code, out, errOut := invoke(args, "")
-		if code != ExitUsage || out != "" || !strings.Contains(errOut, usage) {
-			t.Fatalf("bad usage handling for %q: %d, %q, %q", args, code, out, errOut)
-		}
+		assertCheckResult(t, args, ExitUsage, usage)
 	}
+}
+
+func TestOptInCheckSemanticErrors(t *testing.T) {
 	path := writeProgram(t, "missing")
-	code, out, errOut := invoke([]string{"check", "--types", path}, "")
-	if code != ExitFailure || out != "" || !strings.Contains(errOut, "semantic error: identifier not found") {
-		t.Fatalf("missing semantic diagnostic: %d, %q, %q", code, out, errOut)
-	}
+	assertCheckResult(t, []string{"check", "--types", path}, ExitFailure,
+		"semantic error: identifier not found")
+}
+
+func TestOptInCheckSyntaxErrors(t *testing.T) {
+	path := writeProgram(t, "let = 1")
+	assertCheckResult(t, []string{"check", "--types", path}, ExitUsage,
+		"syntax error:")
 }

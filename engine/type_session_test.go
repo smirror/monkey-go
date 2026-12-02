@@ -10,8 +10,14 @@ import (
 func assertTypeSession(t *testing.T, s *TypeSession, source string, want *types.Type) *typecheck.Result {
 	t.Helper()
 	result := s.Analyze("session.mk", source)
-	if len(result.Diagnostics) != 0 || result.Next == nil || !types.Equal(result.Type, want) {
-		t.Fatalf("analysis %q: type=%v diagnostics=%+v", source, result.Type, result.Diagnostics)
+	if len(result.Diagnostics) != 0 {
+		t.Fatalf("analysis %q: diagnostics=%+v", source, result.Diagnostics)
+	}
+	if result.Next == nil {
+		t.Fatalf("no accepted state for %q", source)
+	}
+	if !types.Equal(result.Type, want) {
+		t.Fatalf("analysis %q: type=%v, want %v", source, result.Type, want)
 	}
 	return result
 }
@@ -23,9 +29,16 @@ func rejectTypeSession(t *testing.T, s *TypeSession, source, message string) {
 		t.Fatalf("accepted invalid submission: %q", source)
 	}
 	for _, d := range result.Diagnostics {
-		if strings.Contains(d.Message, message) && d.Span.Source != nil && d.Span.Source.Name == "failed.mk" {
-			return
+		if !strings.Contains(d.Message, message) {
+			continue
 		}
+		if d.Span.Source == nil {
+			t.Fatal("missing diagnostic source")
+		}
+		if d.Span.Source.Name != "failed.mk" {
+			t.Fatalf("wrong diagnostic source: %q", d.Span.Source.Name)
+		}
+		return
 	}
 	t.Fatalf("want %q, got %+v", message, result.Diagnostics)
 }
@@ -45,6 +58,8 @@ func TestTypeSessionCommitAndRollback(t *testing.T) {
 
 	rejectTypeSession(t, s, "let hidden = macro(x) { x }; missing", "identifier not found")
 	rejectTypeSession(t, s, "hidden(1)", "identifier not found")
+	rejectTypeSession(t, s, "let n = ;", "no prefix parse function")
+	assertTypeSession(t, s, "n", types.I64)
 
 	// Snapshots returned to hosts remain unchanged after later submissions.
 	assertTypeSession(t, s, "let n = \"new\"; n", types.Text)
