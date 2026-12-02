@@ -48,7 +48,10 @@ func (p *Parser) parseMatchArms() ([]ast.MatchArm, bool) {
 func (p *Parser) parseMatchArm() (ast.MatchArm, bool) {
 	p.nextToken()
 	pattern := p.parsePattern()
-	if pattern == nil || !p.expectPeek(token.FAT_ARROW) {
+	if pattern == nil || !p.uniquePatternBinders(pattern) {
+		return ast.MatchArm{}, false
+	}
+	if !p.expectPeek(token.FAT_ARROW) {
 		return ast.MatchArm{}, false
 	}
 	body := p.parseMatchArmBody()
@@ -85,6 +88,9 @@ func (p *Parser) parsePattern() *ast.Pattern {
 func (p *Parser) parsePatternAtom(pattern *ast.Pattern) bool {
 	if p.curTokenIs(token.IDENT) {
 		return p.parseNamedPattern(pattern)
+	}
+	if p.curTokenIs(token.LPAREN) && !p.peekTokenIs(token.RPAREN) {
+		return p.parseTuplePattern(pattern)
 	}
 	pattern.Kind = ast.LiteralPattern
 	pattern.Literal = p.parsePatternLiteral()

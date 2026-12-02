@@ -12,6 +12,7 @@ type matchRegion struct {
 	tag   ast.PatternKind
 	typ   *types.Type
 	child *matchRegion
+	fields [][]matchRegion // product of independent positional regions
 	exact string // a finite scalar value, empty for an open domain
 	excluded map[string]bool
 }
@@ -28,6 +29,8 @@ func matchRegions(typ *types.Type) []matchRegion {
 		return taggedMatchRegions(typ)
 	case types.Boolean, types.Unit:
 		return finiteScalarRegions(typ)
+	case types.Tuple:
+		return tupleMatchRegions(typ)
 	default:
 		return []matchRegion{{tag: ast.WildcardPattern, typ: typ}}
 	}
@@ -85,6 +88,8 @@ func splitMatchRegion(region matchRegion, pattern *ast.Pattern) (matched, remain
 		return single, nil
 	case ast.LiteralPattern:
 		return splitLiteralRegion(region, pattern.Literal)
+	case ast.TuplePattern:
+		return splitTupleRegion(region, pattern)
 	}
 	if region.tag != pattern.Kind {
 		return nil, single

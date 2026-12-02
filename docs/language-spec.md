@@ -104,7 +104,8 @@ reports an unmatched subject as a runtime diagnostic. Static analysis
 rejects non-exhaustive and unreachable/incompatible tagged arms before
 execution. Scalar literal patterns use existing exact equality. Bool and Unit
 have finite coverage; open numeric and string domains need a wildcard or
-binding for the remaining values. Guards remain a separate extension.
+binding for the remaining values. Tuple patterns have fixed arity and recursively match positional elements.
+Guards remain a separate extension.
 See [pattern matching](pattern-matching.md).
 
 ## 2. Evaluation and operators

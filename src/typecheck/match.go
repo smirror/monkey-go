@@ -93,4 +93,7 @@ func (c *checker) bindPattern(pattern *ast.Pattern, matched []matchRegion) {
 	if pattern.Payload != nil {
 		c.bindPattern(pattern.Payload, regionPayloads(matched))
 	}
+	for i, element := range pattern.Elements {
+		c.bindPattern(element, tupleFieldRegions(matched, i))
+	}
 }

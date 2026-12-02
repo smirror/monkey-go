@@ -11,6 +11,9 @@ func evalMatchExpression(node *ast.MatchExpression, env *object.Environment) obj
 		return subject
 	}
 	for _, arm := range node.Arms {
+		if duplicate := arm.Pattern.DuplicateBinder(); duplicate != nil {
+			return newError("duplicate pattern binding: %s", duplicate.Value)
+		}
 		local := object.NewEnclosedEnvironment(env)
 		matched, failure := matchValue(arm.Pattern, subject, local)
 		if failure != nil {
@@ -36,6 +39,8 @@ func matchValue(pattern *ast.Pattern, value object.Object, env *object.Environme
 		return matchResult(pattern, value, env)
 	case ast.LiteralPattern:
 		return matchLiteral(pattern, value, env)
+	case ast.TuplePattern:
+		return matchTuple(pattern, value, env)
 	default:
 		return false, nil
 	}
