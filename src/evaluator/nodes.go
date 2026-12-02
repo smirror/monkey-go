@@ -87,18 +87,26 @@ func evalCompositeExpression(node ast.Expression, env *object.Environment) objec
 		return &object.Function{Parameters: node.Parameters, Env: env.Capture(), Body: node.Body}
 	case *ast.MacroLiteral:
 		return newError("macro literals are only supported in top-level declarations")
-	case *ast.ArrayLiteral:
-		return evalSequence(node.Elements, env, false)
-	case *ast.TupleLiteral:
-		return evalSequence(node.Elements, env, true)
-	case *ast.HashMapLiteral:
-		return evalHashMapLiteral(node, env)
-	case *ast.RecordLiteral:
-		return evalRecordLiteral(node, env)
-	case *ast.FieldExpression:
-		return evalRecordField(node, env)
+	default:
+		return evalCollectionExpression(node, env)
 	}
-	return nil
+}
+
+func evalCollectionExpression(node ast.Expression, env *object.Environment) object.Object {
+	switch n := node.(type) {
+	case *ast.ArrayLiteral:
+		return evalSequence(n.Elements, env, false)
+	case *ast.TupleLiteral:
+		return evalSequence(n.Elements, env, true)
+	case *ast.HashMapLiteral:
+		return evalHashMapLiteral(n, env)
+	case *ast.RecordLiteral:
+		return evalRecordLiteral(n, env)
+	case *ast.FieldExpression:
+		return evalRecordField(n, env)
+	default:
+		return nil
+	}
 }
 
 func evalReturnStatement(node *ast.ReturnStatement, env *object.Environment) object.Object {

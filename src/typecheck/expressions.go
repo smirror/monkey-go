@@ -48,6 +48,13 @@ func (c *checker) composite(node ast.Expression, expected *types.Type, ret *retu
 		return c.conditional(n, expected, ret)
 	case *ast.MatchExpression:
 		return c.matchExpression(n, expected, ret)
+	default:
+		return c.collectionExpression(node, expected, ret)
+	}
+}
+
+func (c *checker) collectionExpression(node ast.Expression, expected *types.Type, ret *returns) *types.Type {
+	switch n := node.(type) {
 	case *ast.ArrayLiteral:
 		return c.array(n, expected, ret)
 	case *ast.TupleLiteral:
