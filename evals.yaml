@@ -1,0 +1,26 @@
+questions:
+  - id: indexing
+    question: How do negative indices and missing entries behave in Monkey?
+    expected:
+      - Negative integer indices count from the end, with -1 being the last element.
+      - An absent entry returns None.
+    routes: /language-spec
+  - id: explicit-option
+    question: How can get distinguish a missing entry from a present None value?
+    expected:
+      - get returns Some(value) for a present value and None for an absent entry.
+      - A present None can be wrapped in Some.
+    routes: /language-spec
+  - id: condition-typing
+    question: Does Monkey Go currently require Bool conditions in both opt-in static analysis and compatibility-mode execution?
+    expected:
+      - Opt-in static analysis requires Bool conditions.
+      - Compatibility-mode execution retains truthiness during migration.
+    routes:
+      - /language-spec
+      - /type-checking
+  - id: generic-syntax
+    question: What bracket syntax is used for generic types in Monkey Go?
+    expected:
+      - Type arguments use square brackets, such as Array[Option[i64]].
+    routes: /language-spec

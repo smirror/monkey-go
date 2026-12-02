@@ -1,0 +1,18 @@
+{
+  "name": "monkey-go-docs",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "docs:dev": "blume dev",
+    "docs:build": "blume build",
+    "docs:preview": "blume preview",
+    "docs:validate": "blume validate",
+    "docs:eval": "blume eval"
+  },
+  "devDependencies": {
+    "blume": "2.2.7"
+  }
+}
