@@ -1,0 +1,93 @@
+// Package bytecode defines the first version of Monkey's stack instructions.
+package bytecode
+
+import (
+	"encoding/binary"
+	"fmt"
+)
+
+const Version = 1
+const InstructionWidth = 5
+
+type Opcode uint8
+
+const (
+	Constant Opcode = iota + 1
+	Pop
+	Load
+	Store
+	Binary
+	Negate
+	Not
+	Jump
+	JumpFalse
+	JumpTrue
+	Array
+	Index
+	Halt
+)
+
+type Instruction struct {
+	Op  Opcode
+	Arg uint32
+}
+
+// Version 1 uses a one-byte opcode and a little-endian uint32 operand.
+// Jump operands are absolute instruction indices, not byte offsets.
+func Encode(instructions []Instruction) ([]byte, error) {
+	out := make([]byte, 0, len(instructions)*InstructionWidth)
+	for _, inst := range instructions {
+		if err := inst.validate(); err != nil {
+			return nil, err
+		}
+		out = append(out, byte(inst.Op))
+		out = binary.LittleEndian.AppendUint32(out, inst.Arg)
+	}
+	return out, nil
+}
+
+func Decode(data []byte, pc int) (Instruction, error) {
+	if pc < 0 || pc >= len(data)/InstructionWidth {
+		return Instruction{}, fmt.Errorf("instruction index out of bounds: %d", pc)
+	}
+	offset := pc * InstructionWidth
+	inst := Instruction{Op: Opcode(data[offset]), Arg: binary.LittleEndian.Uint32(data[offset+1:])}
+	return inst, inst.validate()
+}
+
+func (i Instruction) validate() error {
+	switch i.Op {
+	case Constant, Load, Store, Jump, JumpFalse, JumpTrue, Array:
+		return nil
+	case Binary:
+		if _, ok := BinarySymbol(i.Arg); ok {
+			return nil
+		}
+		return fmt.Errorf("unknown binary operator %d", i.Arg)
+	case Pop, Negate, Not, Index, Halt:
+		if i.Arg == 0 {
+			return nil
+		}
+		return fmt.Errorf("unexpected operand for opcode %d", i.Op)
+	default:
+		return fmt.Errorf("unknown opcode %d", i.Op)
+	}
+}
+
+var binarySymbols = [...]string{"+", "-", "*", "/", "%", "==", "!=", "<", ">", "<=", ">="}
+
+func BinaryOperand(symbol string) (uint32, bool) {
+	for i, candidate := range binarySymbols {
+		if candidate == symbol {
+			return uint32(i), true
+		}
+	}
+	return 0, false
+}
+
+func BinarySymbol(operand uint32) (string, bool) {
+	if operand >= uint32(len(binarySymbols)) {
+		return "", false
+	}
+	return binarySymbols[operand], true
+}

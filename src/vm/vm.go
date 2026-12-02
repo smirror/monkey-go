@@ -1,0 +1,97 @@
+// Package vm executes validated version 1 bytecode without AST evaluation.
+package vm
+
+import (
+	"fmt"
+	"monkey-go/src/bytecode"
+	"monkey-go/src/diagnostic"
+	"monkey-go/src/object"
+	"monkey-go/src/token"
+)
+
+const DiagnosticKind diagnostic.Kind = "bytecode"
+
+type Result struct {
+	Value object.Object
+	Diagnostics []diagnostic.Diagnostic
+}
+
+type machine struct {
+	program *bytecode.Program
+	globals []object.Object
+	stack []object.Object
+	pc int
+}
+
+func Run(program *bytecode.Program) Result {
+	if err := program.Validate(); err != nil {
+		return failureResult(invalid(err.Error()))
+	}
+	m := machine{program: program, globals: make([]object.Object, program.Slots)}
+	return m.run()
+}
+
+func (m *machine) run() Result {
+	for {
+		pc := m.pc
+		inst, err := bytecode.Decode(m.program.Code, pc)
+		if err != nil {
+			return failureResult(invalid(err.Error()))
+		}
+		if inst.Op == bytecode.Halt {
+			return m.halt()
+		}
+		m.pc++
+		span := m.program.Spans[pc]
+		if failure := m.step(inst, span); failure != nil {
+			return failureResult(located(failure, span))
+		}
+	}
+}
+
+func (m *machine) halt() Result {
+	switch len(m.stack) {
+	case 0:
+		return Result{}
+	case 1:
+		return Result{Value: m.stack[0]}
+	default:
+		return failureResult(invalid("unbalanced stack at Halt"))
+	}
+}
+
+func failureResult(failure *object.Error) Result {
+	return Result{Diagnostics: []diagnostic.Diagnostic{failure.Diagnostic()}}
+}
+
+func invalid(message string) *object.Error {
+	return &object.Error{Kind: DiagnosticKind, Message: message}
+}
+
+func located(failure *object.Error, span token.Span) *object.Error {
+	if failure.Span.Source == nil {
+		failure.Span = span
+	}
+	return failure
+}
+
+func (m *machine) push(value object.Object) *object.Error {
+	if err, ok := value.(*object.Error); ok {
+		return err
+	}
+	if len(m.stack) >= bytecode.MaxStack {
+		return invalid("stack overflow")
+	}
+	m.stack = append(m.stack, value)
+	return nil
+}
+
+func (m *machine) take(count uint32) ([]object.Object, *object.Error) {
+	if uint64(count) > uint64(len(m.stack)) {
+		return nil, invalid(fmt.Sprintf("stack underflow: need %d values", count))
+	}
+	offset := len(m.stack)-int(count)
+	values := m.stack[offset:]
+	m.stack = m.stack[:offset]
+	return values, nil
+}

@@ -1,0 +1,116 @@
+package compiler
+
+import (
+	"monkey-go/src/ast"
+	"monkey-go/src/bytecode"
+	"monkey-go/src/types"
+)
+
+func (c *compiler) expression(node ast.Expression) {
+	if value, ok := c.literal(node); ok {
+		c.constant(value, node.Span())
+		return
+	}
+	switch n := node.(type) {
+	case *ast.Identifier:
+		if slot, ok := c.slot(n); ok {
+			c.emit(bytecode.Load, slot, n.Span())
+		}
+	case *ast.InfixExpression:
+		c.infix(n)
+	case *ast.PrefixExpression:
+		c.prefix(n)
+	case *ast.IfExpression:
+		c.conditional(n)
+	default:
+		c.collection(node)
+	}
+}
+
+func (c *compiler) literal(node ast.Expression) (bytecode.Literal, bool) {
+	switch n := node.(type) {
+	case *ast.IntegerLiteral:
+		if types.Equal(c.checked.Analysis.Types[n], types.F64) {
+			return bytecode.Literal{Kind: types.Float, Float: float64(n.Value)}, true
+		}
+		return bytecode.Literal{Kind: types.Integer, Integer: n.Value}, true
+	case *ast.FloatLiteral:
+		return bytecode.Literal{Kind: types.Float, Float: n.Value}, true
+	case *ast.Boolean:
+		return bytecode.Literal{Kind: types.Boolean, Bool: n.Value}, true
+	case *ast.StringLiteral:
+		return bytecode.Literal{Kind: types.String, Text: n.Value}, true
+	case *ast.UnitLiteral:
+		return bytecode.Literal{Kind: types.Unit}, true
+	default:
+		return bytecode.Literal{}, false
+	}
+}
+
+func (c *compiler) collection(node ast.Expression) {
+	switch n := node.(type) {
+	case *ast.ArrayLiteral:
+		for _, item := range n.Elements {
+			c.expression(item)
+		}
+		c.emit(bytecode.Array, uint32(len(n.Elements)), n.Span())
+	case *ast.IndexExpression:
+		c.expression(n.Left)
+		c.expression(n.Index)
+		c.emit(bytecode.Index, 0, n.Span())
+	default:
+		c.fail(node, "unsupported compiled expression %T", node)
+	}
+}
+
+func (c *compiler) prefix(node *ast.PrefixExpression) {
+	c.expression(node.Right)
+	switch node.Operator {
+	case "-":
+		c.emit(bytecode.Negate, 0, node.Token.Span)
+	case "!":
+		c.emit(bytecode.Not, 0, node.Token.Span)
+	default:
+		c.fail(node, "unsupported compiled prefix operator %s", node.Operator)
+	}
+}
+
+func (c *compiler) infix(node *ast.InfixExpression) {
+	switch node.Operator {
+	case "&&", "||":
+		c.logical(node)
+	case "=":
+		c.assignment(node)
+	default:
+		c.binary(node)
+	}
+}
+
+func (c *compiler) assignment(node *ast.InfixExpression) {
+	name, ok := node.Left.(*ast.Identifier)
+	if !ok {
+		c.fail(node, "unsupported compiled assignment target")
+		return
+	}
+	slot, ok := c.slot(name)
+	if !ok {
+		return
+	}
+	c.expression(node.Right)
+	c.emit(bytecode.Store, slot, node.Token.Span)
+}
+
+func (c *compiler) binary(node *ast.InfixExpression) {
+	operand, ok := bytecode.BinaryOperand(node.Operator)
+	if !ok {
+		c.fail(node, "unsupported compiled binary operator %s", node.Operator)
+		return
+	}
+	if _, ok := c.checked.Operations[node]; !ok {
+		c.fail(node, "missing checked operator information")
+		return
+	}
+	c.expression(node.Left)
+	c.expression(node.Right)
+	c.emit(bytecode.Binary, operand, node.Token.Span)
+}

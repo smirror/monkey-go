@@ -1,0 +1,79 @@
+// Package compiler lowers accepted semantic/type analysis to bytecode.
+// It does not parse, resolve names, infer types, or evaluate Monkey source.
+package compiler
+
+import (
+	"fmt"
+	"monkey-go/src/ast"
+	"monkey-go/src/bytecode"
+	"monkey-go/src/diagnostic"
+	"monkey-go/src/semantic"
+	"monkey-go/src/token"
+	"monkey-go/src/typecheck"
+)
+
+const DiagnosticKind diagnostic.Kind = "compile"
+
+type compiler struct {
+	checked *typecheck.Result
+	instructions []bytecode.Instruction
+	program bytecode.Program
+	slots map[semantic.BindingID]uint32
+	failure *diagnostic.Diagnostic
+}
+
+func Compile(checked *typecheck.Result) (*bytecode.Program, []diagnostic.Diagnostic) {
+	if !acceptedAnalysis(checked) {
+		return nil, []diagnostic.Diagnostic{{Kind: DiagnosticKind, Message: "compilation requires successful type analysis"}}
+	}
+	c := compiler{checked: checked, slots: make(map[semantic.BindingID]uint32)}
+	c.program.Version = bytecode.Version
+	c.statements(checked.Analysis.Program.Statements)
+	c.emit(bytecode.Halt, 0, checked.Analysis.Program.Span())
+	if c.failure != nil {
+		return nil, []diagnostic.Diagnostic{*c.failure}
+	}
+	return c.finish()
+}
+
+func acceptedAnalysis(checked *typecheck.Result) bool {
+	if checked == nil || checked.Next == nil {
+		return false
+	}
+	return len(checked.Diagnostics) == 0 && checked.Analysis != nil && checked.Analysis.Program != nil
+}
+
+func (c *compiler) finish() (*bytecode.Program, []diagnostic.Diagnostic) {
+	encoded, err := bytecode.Encode(c.instructions)
+	if err == nil {
+		c.program.Code = encoded
+		err = c.program.Validate()
+	}
+	if err != nil {
+		return nil, []diagnostic.Diagnostic{{Kind: DiagnosticKind, Message: err.Error()}}
+	}
+	return &c.program, nil
+}
+
+func (c *compiler) emit(op bytecode.Opcode, arg uint32, span token.Span) int {
+	index := len(c.instructions)
+	c.instructions = append(c.instructions, bytecode.Instruction{Op: op, Arg: arg})
+	c.program.Spans = append(c.program.Spans, span)
+	return index
+}
+
+func (c *compiler) patch(index int) {
+	c.instructions[index].Arg = uint32(len(c.instructions))
+}
+
+func (c *compiler) constant(value bytecode.Literal, span token.Span) {
+	index := uint32(len(c.program.Constants))
+	c.program.Constants = append(c.program.Constants, value)
+	c.emit(bytecode.Constant, index, span)
+}
+
+func (c *compiler) fail(node ast.Node, format string, args ...any) {
+	if c.failure == nil {
+		c.failure = &diagnostic.Diagnostic{Kind: DiagnosticKind, Message: fmt.Sprintf(format, args...), Span: node.Span()}
+	}
+}

@@ -1,0 +1,109 @@
+package vm
+
+import (
+	"monkey-go/src/builtin"
+	"monkey-go/src/bytecode"
+	"monkey-go/src/evaluator"
+	"monkey-go/src/object"
+	"monkey-go/src/token"
+	"slices"
+)
+
+func (m *machine) step(inst bytecode.Instruction, span token.Span) *object.Error {
+	switch inst.Op {
+	case bytecode.Constant:
+		value, err := m.program.Constants[inst.Arg].Value()
+		if err != nil {
+			return invalid(err.Error())
+		}
+		return m.push(value)
+	case bytecode.Pop:
+		_, failure := m.take(1)
+		return failure
+	case bytecode.Load:
+		return m.load(inst.Arg)
+	case bytecode.Store:
+		return m.store(inst.Arg)
+	case bytecode.Jump:
+		m.pc = int(inst.Arg)
+		return nil
+	case bytecode.JumpFalse, bytecode.JumpTrue:
+		return m.branch(inst)
+	default:
+		return m.operation(inst, span)
+	}
+}
+
+func (m *machine) load(slot uint32) *object.Error {
+	value := m.globals[slot]
+	if value == nil {
+		return invalid("uninitialized global slot")
+	}
+	return m.push(value)
+}
+
+func (m *machine) store(slot uint32) *object.Error {
+	if len(m.stack) == 0 {
+		return invalid("stack underflow: store requires a value")
+	}
+	m.globals[slot] = m.stack[len(m.stack)-1]
+	return nil
+}
+
+func (m *machine) branch(inst bytecode.Instruction) *object.Error {
+	values, failure := m.take(1)
+	if failure != nil {
+		return failure
+	}
+	condition, ok := values[0].(*object.Boolean)
+	if !ok {
+		return invalid("conditional jump requires Bool")
+	}
+	if condition.Value == (inst.Op == bytecode.JumpTrue) {
+		m.pc = int(inst.Arg)
+	}
+	return nil
+}
+
+func (m *machine) operation(inst bytecode.Instruction, span token.Span) *object.Error {
+	switch inst.Op {
+	case bytecode.Binary, bytecode.Index:
+		return m.binary(inst, span)
+	case bytecode.Negate, bytecode.Not:
+		return m.unary(inst.Op, span)
+	case bytecode.Array:
+		values, failure := m.take(inst.Arg)
+		if failure != nil {
+			return failure
+		}
+		return m.push(&object.Array{Elements: slices.Clone(values)})
+	default:
+		return invalid("unsupported instruction")
+	}
+}
+
+func (m *machine) binary(inst bytecode.Instruction, span token.Span) *object.Error {
+	values, failure := m.take(2)
+	if failure != nil {
+		return failure
+	}
+	if inst.Op == bytecode.Index {
+		return m.push(builtin.Index(values[0], values[1]))
+	}
+	operator, _ := bytecode.BinarySymbol(inst.Arg)
+	return m.push(evaluator.ApplyBinary(operator, values[0], values[1], span))
+}
+
+func (m *machine) unary(op bytecode.Opcode, span token.Span) *object.Error {
+	values, failure := m.take(1)
+	if failure != nil {
+		return failure
+	}
+	if op == bytecode.Not {
+		if _, ok := values[0].(*object.Boolean); !ok {
+			return invalid("logical negation requires Bool")
+		}
+		return m.push(evaluator.ApplyUnary("!", values[0], span))
+	}
+	return m.push(evaluator.ApplyUnary("-", values[0], span))
+}

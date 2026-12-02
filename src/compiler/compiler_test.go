@@ -1,0 +1,102 @@
+package compiler_test
+
+import (
+	"bytes"
+	"monkey-go/src/compiler"
+	"monkey-go/src/engine"
+	"monkey-go/src/object"
+	"monkey-go/src/vm"
+	"strings"
+	"testing"
+)
+
+func assertSameValue(t *testing.T, actual, expected object.Object) {
+	t.Helper()
+	if actual == nil || expected == nil {
+		if actual != expected {
+			t.Fatal("different empty results")
+		}
+		return
+	}
+	equal, err := object.EqualValues(actual, expected)
+	if err != nil || !equal || actual.Type() != expected.Type() {
+		t.Fatalf("VM %v differs from interpreter %v (%v)", actual, expected, err)
+	}
+}
+
+func TestCheckedBytecodeMatchesInterpreter(t *testing.T) {
+	for _, source := range []string{
+		"", "42", "()", "true", "\"text\"", "1.5", "let x: f64 = 42; x",
+		"let mut x = 1; x = 2; x", "let x = 1; let x = \"s\"; x",
+		"1 + 2 * 3", "-42", "!(1 == 2)", "1.5 + 2", "9007199254740993 > 9007199254740992.0",
+		"\"a\" + \"b\"", "if (true) { 42 } else { 0 }", "if (false) { 1 } else { 2 }",
+		"if (true) { 42 }", "if (false) { 42 }", "if (true) {} else { () }",
+		"false && (1 / 0 == 1)", "true || (1 / 0 == 1)", "true && false", "false || true",
+		"return 42; 7", "if (true) { return 42; }; 0",
+		"[1, 2, 3]", "let xs: Array[i64] = []; xs", "[1, 2][-1]", "\"日本\"[1]", "[1][10]",
+	} {
+		t.Run(source, func(t *testing.T) {
+			program, reports := compiler.Compile(engine.AnalyzeTypes("vm.mk", source))
+			if len(reports) != 0 {
+				t.Fatal(reports)
+			}
+			actual := vm.Run(program)
+			expected := engine.NewSession(engine.Options{Typed: true}).Execute("vm.mk", source)
+			if len(actual.Diagnostics) != 0 || len(expected.Diagnostics) != 0 {
+				t.Fatalf("diagnostics: VM %v interpreter %v", actual.Diagnostics, expected.Diagnostics)
+			}
+			assertSameValue(t, actual.Value, expected.Value)
+		})
+	}
+}
+
+func TestCheckedBytecodeRuntimeErrors(t *testing.T) {
+	for _, source := range []string{"1 / 0", "9223372036854775807 + 1", "1 % 0", "1.0 / 0.0"} {
+		t.Run(source, func(t *testing.T) {
+			p, reports := compiler.Compile(engine.AnalyzeTypes("vm.mk", source))
+			if len(reports) != 0 {
+				t.Fatal(reports)
+			}
+			actual := vm.Run(p)
+			want := engine.NewSession(engine.Options{Typed: true}).Execute("vm.mk", source)
+			if len(actual.Diagnostics) != 1 || len(want.Diagnostics) != 1 {
+				t.Fatalf("VM %v interpreter %v", actual.Diagnostics, want.Diagnostics)
+			}
+			a, b := actual.Diagnostics[0], want.Diagnostics[0]
+			if a.Kind != b.Kind || a.Message != b.Message || a.Span.Start != b.Span.Start {
+				t.Fatalf("different diagnostics: %v / %v", a, b)
+			}
+		})
+	}
+}
+
+func TestCompilerRejectsUnsupportedAndUncheckedSource(t *testing.T) {
+	for _, source := range []string{"1 + true", "fn(x: i64) { x }", "let x = 1; print(x)", "let x = {1: 2}; x", "while true { break; }", "let mut x = 1; x += 1"} {
+		t.Run(source, func(t *testing.T) {
+			if p, reports := compiler.Compile(engine.AnalyzeTypes("vm.mk", source)); p != nil || len(reports) == 0 {
+				t.Fatal("unsupported source compiled")
+			}
+		})
+	}
+	if p, reports := compiler.Compile(nil); p != nil || len(reports) == 0 {
+		t.Fatal("missing analysis accepted")
+	}
+	session := engine.NewTypeSession()
+	session.Analyze("first.mk", "let x = 1")
+	_, reports := compiler.Compile(session.Analyze("second.mk", "x"))
+	if len(reports) != 1 || !strings.Contains(reports[0].Message, "not available") {
+		t.Fatal("previous-source binding silently accepted")
+	}
+}
+
+func TestCompilerDeterministicBytecode(t *testing.T) {
+	source := "let x = 1; if (x > 0) { x + 1 } else { 0 }"
+	first, a := compiler.Compile(engine.AnalyzeTypes("vm.mk", source))
+	second, b := compiler.Compile(engine.AnalyzeTypes("vm.mk", source))
+	if len(a)+len(b) != 0 {
+		t.Fatal(a, b)
+	}
+	if !bytes.Equal(first.Code, second.Code) {
+		t.Fatal("non-deterministic instruction stream")
+	}
+}
