@@ -18,7 +18,7 @@ diagnostics, and a submission with any syntax diagnostics MUST NOT evaluate.
 Identifiers start with an ASCII letter or underscore; subsequent characters may
 also be ASCII digits (#253).
 Reserved words are fn, macro, let, true, false, if, else, return, for, in, while,
-break and continue. lazy, ident and mut are contextual modifiers/annotations, not
+break, continue and match. lazy, ident and mut are contextual modifiers/annotations, not
 reserved globally. null is an ordinary identifier, not a literal. The
 empty parenthesized expression () is the Unit literal, including whitespace
 or comments between delimiters. It is not an empty tuple.
@@ -88,6 +88,19 @@ initializing a binding or creating the function. Check still parses and
 expands only, and must not be interpreted as a type-safety guarantee.
 #255 and #259 will integrate semantic checks and typed execution.
 See [static type model](static-type-model.md).
+
+### Tagged match expressions
+
+A match evaluates its subject once and tries comma-separated arms in source
+order. Each arm is pattern => expression or pattern => { statements }.
+Patterns are Some(p), None, Ok(p), Err(p), _, or an immutable identifier
+binding. Tag patterns can nest. Every arm has its own lexical scope.
+A matching arm contributes its normal value to the match expression;
+return, loop control and diagnostics propagate. The unchecked interpreter
+reports an unmatched subject as a runtime diagnostic. Static analysis
+rejects non-exhaustive and unreachable/incompatible tagged arms before
+execution. Literal patterns and guards are a separate extension.
+See [pattern matching](pattern-matching.md).
 
 ## 2. Evaluation and operators
 

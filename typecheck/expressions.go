@@ -47,6 +47,8 @@ func (c *checker) composite(node ast.Expression, expected *types.Type, ret *retu
 	switch n := node.(type) {
 	case *ast.IfExpression:
 		return c.conditional(n, expected, ret)
+	case *ast.MatchExpression:
+		return c.matchExpression(n, expected, ret)
 	case *ast.ArrayLiteral:
 		return c.array(n, expected, ret)
 	case *ast.HashMapLiteral:
@@ -55,6 +57,13 @@ func (c *checker) composite(node ast.Expression, expected *types.Type, ret *retu
 		collection := c.expression(n.Left, nil, ret)
 		index := c.expression(n.Index, nil, ret)
 		return c.indexType(collection, index, n.Span(), false)
+	default:
+		return c.callableOrMacro(node, expected, ret)
+	}
+}
+
+func (c *checker) callableOrMacro(node ast.Expression, expected *types.Type, ret *returns) *types.Type {
+	switch n := node.(type) {
 	case *ast.CallExpression:
 		return c.call(n, expected, ret)
 	case *ast.FunctionLiteral:

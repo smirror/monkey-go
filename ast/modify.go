@@ -39,6 +39,10 @@ func copyChildren(node Node, visit Modifier) Node {
 		return &copyNode
 	case *TypeExpression:
 		return modifyTypeChildren(n, visit)
+	case *Pattern:
+		return modifyPattern(n, visit)
+	case *MatchExpression:
+		return modifyMatch(n, visit)
 	case Statement:
 		return modifyStatementChildren(n, visit)
 	case Expression:

@@ -230,6 +230,11 @@ func (l *Lexer) peekRune() rune {
 }
 
 func (l *Lexer) readOperator() (token.Token, bool) {
+	if l.r == '=' && l.peekRune() == '>' {
+		tok := l.makeTwoCharToken('>', token.FAT_ARROW, token.ASSIGN)
+		l.readRune()
+		return tok, true
+	}
 	if l.r == '-' && l.peekRune() == '>' {
 		tok := l.makeTwoCharToken('>', token.ARROW, token.MINUS)
 		l.readRune()
