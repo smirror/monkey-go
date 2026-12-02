@@ -36,6 +36,10 @@ func (r *resolver) composite(node ast.Expression, ctx context) {
 		r.sequence(node.Elements, ctx)
 	case *ast.HashMapLiteral:
 		r.hashMap(node, ctx)
+	case *ast.RecordLiteral:
+		r.recordLiteral(node, ctx)
+	case *ast.FieldExpression:
+		r.expression(node.Left, ctx)
 	case *ast.IndexExpression:
 		r.expression(node.Left, ctx)
 		r.expression(node.Index, ctx)

@@ -61,6 +61,8 @@ func modifyStatementChildren(node Statement, visit Modifier) Statement {
 		return modifyDestructure(n, visit)
 	case *TypeAliasStatement:
 		return modifyTypeAlias(n, visit)
+	case *StructStatement:
+		return modifyStruct(n, visit)
 	case *LetStatement:
 		copyNode := *n
 		copyNode.Name = copyIdentifier(n.Name, visit)
@@ -125,6 +127,10 @@ func modifyExpressionChildren(node Expression, visit Modifier) Expression {
 		return &copyNode
 	case *MacroExpansion:
 		return modifyExpansion(n, visit)
+	case *RecordLiteral:
+		return modifyRecord(n, visit)
+	case *FieldExpression:
+		return modifyField(n, visit)
 	}
 	return modifyLiteralChildren(node, visit)
 }

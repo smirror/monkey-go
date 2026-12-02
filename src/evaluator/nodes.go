@@ -15,7 +15,7 @@ func evalStatement(node ast.Statement, env *object.Environment) object.Object {
 		return evalLetStatement(node, env)
 	case *ast.DestructureStatement:
 		return evalDestructure(node, env)
-	case *ast.TypeAliasStatement:
+	case *ast.TypeAliasStatement, *ast.StructStatement:
 		return newError("type declarations require static checking")
 	default:
 		return evalControlStatement(node, env)
@@ -93,6 +93,10 @@ func evalCompositeExpression(node ast.Expression, env *object.Environment) objec
 		return evalSequence(node.Elements, env, true)
 	case *ast.HashMapLiteral:
 		return evalHashMapLiteral(node, env)
+	case *ast.RecordLiteral:
+		return evalRecordLiteral(node, env)
+	case *ast.FieldExpression:
+		return evalRecordField(node, env)
 	}
 	return nil
 }

@@ -48,6 +48,8 @@ func (l interpreterLowering) node(node ast.Node) (ast.Node, bool) {
 		return l.destructure(n), true
 	case *ast.TypeAliasStatement:
 		return erasedTypeDeclaration(n.Token, n.Span()), false
+	case *ast.StructStatement:
+		return erasedTypeDeclaration(n.Token, n.Span()), false
 	default:
 		return l.valueNode(node)
 	}
@@ -57,6 +59,8 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 	switch n := node.(type) {
 	case *ast.FunctionLiteral:
 		return eraseFunctionAnnotations(n), true
+	case *ast.RecordLiteral:
+		return l.recordLiteral(n), true
 	case *ast.IndexExpression:
 		if l.result.Analysis.TypeApplications[n] {
 			return n.Left, true

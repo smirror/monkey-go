@@ -54,6 +54,10 @@ func (c *checker) composite(node ast.Expression, expected *types.Type, ret *retu
 		return c.tuple(n, expected, ret)
 	case *ast.HashMapLiteral:
 		return c.hashMap(n, expected, ret)
+	case *ast.RecordLiteral:
+		return c.recordLiteral(n, ret)
+	case *ast.FieldExpression:
+		return c.recordField(n, ret)
 	case *ast.IndexExpression:
 		collection := c.expression(n.Left, nil, ret)
 		index := c.expression(n.Index, nil, ret)

@@ -134,6 +134,8 @@ func (c *checker) declarationOrControl(node ast.Statement, ret *returns) *types.
 	switch n := node.(type) {
 	case *ast.TypeAliasStatement:
 		return c.typeAlias(n)
+	case *ast.StructStatement:
+		return c.structDeclaration(n)
 	default:
 		return c.control(node, ret)
 	}

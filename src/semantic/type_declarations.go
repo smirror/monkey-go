@@ -4,10 +4,13 @@ import "monkey-go/src/ast"
 
 func (r *resolver) rootStatements(nodes []ast.Statement, ctx context) {
 	for _, node := range nodes {
-		if alias, ok := node.(*ast.TypeAliasStatement); ok {
-			r.state.typeShapes[alias.Name.Literal] = r.annotationShape(alias.Target)
-			continue
+		switch decl := node.(type) {
+		case *ast.TypeAliasStatement:
+			r.state.typeShapes[decl.Name.Literal] = r.annotationShape(decl.Target)
+		case *ast.StructStatement:
+			r.state.typeShapes[decl.Name.Literal] = annotationShape{}
+		default:
+			r.statement(node, ctx)
 		}
-		r.statement(node, ctx)
 	}
 }
