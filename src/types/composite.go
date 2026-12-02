@@ -76,6 +76,8 @@ func Concrete(t *Type) bool {
 	switch t.Kind() {
 	case Invalid, Variable:
 		return false
+	case Quantified:
+		return len(FreeVariables(t)) == 0
 	}
 	return !t.anyChild(func(child *Type) bool {
 		return !Concrete(child)
