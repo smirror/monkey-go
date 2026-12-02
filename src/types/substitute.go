@@ -29,6 +29,10 @@ func Substitute(t *Type, replacements map[ID]*Type) *Type {
 	case Quantified:
 		return substituteQuantified(t, replacements)
 	}
+	return substituteStructure(t, replacements)
+}
+
+func substituteStructure(t *Type, replacements map[ID]*Type) *Type {
 	if len(t.args) == 0 {
 		return t
 	}
@@ -41,16 +45,20 @@ func Substitute(t *Type, replacements map[ID]*Type) *Type {
 		joined, _ := Join(args...)
 		return joined
 	case Function:
-		params := t.Parameters()
-		for i, param := range params {
-			params[i].Type = Substitute(param.Type, replacements)
-		}
-		fn, _ := Callable(params, args[0])
-		return fn
+		return substituteCallable(t, args[0], replacements)
 	default:
 		applied, _ := Apply(t.Kind(), args...)
 		return applied
 	}
+}
+
+func substituteCallable(t, result *Type, replacements map[ID]*Type) *Type {
+	params := t.Parameters()
+	for i, param := range params {
+		params[i].Type = Substitute(param.Type, replacements)
+	}
+	fn, _ := Callable(params, result)
+	return fn
 }
 
 func substituteQuantified(t *Type, replacements map[ID]*Type) *Type {
