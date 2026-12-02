@@ -1,0 +1,36 @@
+package semantic_test
+
+import (
+	"monkey-go/src/ast"
+	"monkey-go/src/semantic"
+	"testing"
+)
+
+func TestTypeAliasPreservesCallableModes(t *testing.T) {
+	result := accepted(t, "type F = fn[T](lazy T)->T; let mut f: F = fn[U](lazy x: U)->U { x }; f[i64](42)", nil)
+	call := expressionAt(result, 2).(*ast.CallExpression)
+	if !result.TypeApplications[call.Function.(*ast.IndexExpression)] {
+		t.Fatal("alias lost explicit type application")
+	}
+	if result.Calls[call].Arguments[0].Mode != semantic.ByName {
+		t.Fatal("alias lost lazy mode")
+	}
+}
+
+func TestAliasShapesAcrossSubmissions(t *testing.T) {
+	first := accepted(t, "type F = fn[T](lazy T)->T; type Pair = Tuple[F, Bool]; type Factory = fn()->F;", nil)
+	result := accepted(t, "let (f,_): Pair = (fn[T](lazy x:T)->T{x},true); f[i64](42)", first.Next)
+	call := expressionAt(result, 1).(*ast.CallExpression)
+	if result.Calls[call].Arguments[0].Mode != semantic.ByName {
+		t.Fatal("tuple alias lost lazy mode")
+	}
+}
+
+func TestNestedTypeAliasIsRejected(t *testing.T) {
+	assertDiagnostic(t, "if (true) { type X = i64; }", "type declarations must be direct top-level statements")
+	assertDiagnostic(t, "let f = fn() { type X = i64; }", "type declarations must be direct top-level statements")
+}
+
+func TestUncheckedAliasCycleDoesNotRecurse(t *testing.T) {
+	accepted(t, "type A = fn()->A; let f: A = fn(){()}; f()", nil)
+}
