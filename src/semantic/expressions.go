@@ -109,7 +109,7 @@ func functionSignature(node *ast.FunctionLiteral) signature {
 			modes[i] = ByName
 		}
 	}
-	return signature{known: true, modes: modes}
+	return signatureWithResult(modes, node.ReturnType)
 }
 
 func (r *resolver) callableSignature(expr ast.Expression) signature {
@@ -119,6 +119,13 @@ func (r *resolver) callableSignature(expr ast.Expression) signature {
 	case *ast.Identifier:
 		id := r.result.References[node].Binding
 		return r.state.signatures[id]
+	case *ast.CallExpression:
+		return r.callableSignature(node.Function).returnedCallable()
+	case *ast.IndexExpression:
+		if r.result.TypeApplications[node] {
+			return r.callableSignature(node.Left)
+		}
+		return signature{}
 	default:
 		return signature{}
 	}

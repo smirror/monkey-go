@@ -31,6 +31,7 @@ type counters struct {
 type signature struct {
 	known bool
 	modes []ArgumentMode
+	result *signature // immutable callable result annotation, if present
 }
 
 // State is a persistent, immutable lexical snapshot of accepted submissions.
