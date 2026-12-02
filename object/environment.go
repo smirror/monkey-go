@@ -16,6 +16,7 @@ type Environment struct {
 type bindingCell struct {
 	value   Object
 	mutable bool
+	resolvedID uint64
 }
 
 func NewEnclosedEnvironment(outer *Environment) *Environment {
@@ -122,12 +123,18 @@ func (e *Environment) SetSymbol(symbol ast.Symbol, val Object) Object {
 // Macro argument declarations retain caller scope, while introduced names
 // belong to their expansion. No existing cell is overwritten.
 func (e *Environment) DeclareSymbol(symbol ast.Symbol, val Object, mutable bool) Object {
+	return e.DeclareResolvedSymbol(symbol, val, mutable, 0)
+}
+
+// DeclareResolvedSymbol retains the static declaration identity in the
+// actual cell. Dynamic execution and host-created bindings use zero.
+func (e *Environment) DeclareResolvedSymbol(symbol ast.Symbol, val Object, mutable bool, id uint64) Object {
 	owner := e.declarationOwner(symbol)
 	if owner.shared {
 		owner.store = maps.Clone(owner.store)
 		owner.shared = false
 	}
-	owner.store[symbol] = &bindingCell{value: val, mutable: mutable}
+	owner.store[symbol] = &bindingCell{value: val, mutable: mutable, resolvedID: id}
 	return val
 }
 
@@ -175,4 +182,17 @@ func (e *Environment) root() *Environment {
 		e = e.outer
 	}
 	return e
+}
+
+
+// ExecutedRootBindings snapshots the visible root cells after execution,
+// including when evaluation stopped with a diagnostic. Captured shadowed
+// cells remain intact, but cannot redirect the current visible names.
+func (e *Environment) ExecutedRootBindings() map[ast.Symbol]uint64 {
+	root := e.root()
+	result := make(map[ast.Symbol]uint64, len(root.store))
+	for symbol, cell := range root.store {
+		result[symbol] = cell.resolvedID
+	}
+	return result
 }
