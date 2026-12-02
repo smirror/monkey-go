@@ -44,6 +44,8 @@ func (l interpreterLowering) node(node ast.Node) (ast.Node, bool) {
 		out.Name = &name
 		out.ResolvedBinding = uint64(l.result.Analysis.Declarations[n.Name])
 		return &out, true
+	case *ast.DestructureStatement:
+		return l.destructure(n), true
 	case *ast.FunctionLiteral:
 		return eraseFunctionAnnotations(n), true
 	case *ast.IndexExpression:

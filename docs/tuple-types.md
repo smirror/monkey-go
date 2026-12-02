@@ -35,6 +35,31 @@ conversion of variables is introduced.
 
 This slice supports construction, returning and passing tuples, length,
 lookup and equality in the interpreter and checked mode. Destructuring
-binders are a subsequent step; tuple match patterns are supported, see
+binders and tuple match patterns are supported; see
 [pattern matching](pattern-matching.md). The compiler/VM is
 not modified by this work; unsupported tuples are diagnosed in that backend.
+
+## Destructuring declarations
+
+```monkey
+let pair = fn() -> Tuple[i64, String] { (42, "text") };
+let (number, label) = pair();
+let mut ((a, _), b) = ((1, true), 2);
+a += b;
+let (x, y): Tuple[f64, Array[i64]] = (1, []);
+```
+
+The initializer evaluates once, before any of the names become visible.
+A destructuring declaration yields its initializer value, like an ordinary
+let. Names are immutable unless the declaration uses let mut, which makes
+all its binders mutable. Wildcards do not bind, a nested () requires Unit,
+and every tuple shape and arity must be statically guaranteed in typed mode.
+An annotation on the whole pattern supplies positional expected types.
+No refutable tags or scalar literal tests are allowed in let; use match.
+All leaf declarations are installed only after the complete pattern
+matches. In unchecked mode a shape mismatch is a runtime diagnostic;
+initializer effects are retained, but none of the pattern's names are
+installed on mismatch. Existing closure captures are unaffected by shadowing.
+Inferred mutable callable leaves do not implicitly generalize. Explicit
+callable annotations or direct tuple literal functions retain known modes
+as applicable; unknown callable shapes remain conservative.

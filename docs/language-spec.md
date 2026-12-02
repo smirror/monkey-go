@@ -48,7 +48,10 @@ comma-separated identifiers, optionally prefixed with lazy, mut, or lazy mut
 (in that order for a mutable by-name parameter). Function and macro
 bodies use braces. Array and hash literals use brackets and braces respectively.
 A comma inside parentheses constructs a fixed tuple, such as (1, "text")
-or (1,). Empty parentheses remain Unit. See [tuple types](tuple-types.md).
+or (1,). Empty parentheses remain Unit. Destructure a tuple with
+let (x, y) = value, or let mut (x, y) for mutable leaves. All names are
+installed after the complete initializer and pattern succeed. See
+[tuple types](tuple-types.md).
 Statements may have trailing semicolons; break/continue without semicolons
 require a newline, closing brace or EOF. This is not an exhaustive grammar;
 parser recovery messages and malformed-source edge cases are covered by the

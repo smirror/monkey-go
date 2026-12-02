@@ -13,6 +13,8 @@ func evalStatement(node ast.Statement, env *object.Environment) object.Object {
 		return eval(node.Expression, env)
 	case *ast.LetStatement:
 		return evalLetStatement(node, env)
+	case *ast.DestructureStatement:
+		return evalDestructure(node, env)
 	default:
 		return evalControlStatement(node, env)
 	}
