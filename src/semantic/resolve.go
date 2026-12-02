@@ -39,7 +39,7 @@ func Resolve(program *ast.Program, previous *State) *Analysis {
 		r.errorAt(token.Span{}, "missing program")
 		return result
 	}
-	r.statements(program.Statements, context{scope: root})
+	r.rootStatements(program.Statements, context{scope: root})
 	if len(result.Diagnostics) == 0 {
 		result.Next = r.nextState(root)
 	}
@@ -121,6 +121,8 @@ func (r *resolver) statement(node ast.Statement, ctx context) {
 		r.let(node, ctx)
 	case *ast.DestructureStatement:
 		r.destructure(node, ctx)
+	case *ast.TypeAliasStatement:
+		r.errorAt(node.Span(), "type declarations must be direct top-level statements")
 	case *ast.BlockStatement:
 		r.block(node, ctx)
 	case *ast.ReturnStatement:

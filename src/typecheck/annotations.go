@@ -111,6 +111,9 @@ func (c *checker) namedType(node *ast.TypeExpression) *types.Type {
 		}
 		return typ
 	}
+	if typ := c.declaredTypes[name]; typ != nil {
+		return c.declaredAnnotation(node, typ)
+	}
 	if primitive, ok := primitiveTypes[name]; ok {
 		return c.primitiveAnnotation(node, primitive)
 	}

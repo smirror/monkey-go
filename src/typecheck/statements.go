@@ -47,6 +47,8 @@ func (c *checker) statementExpected(node ast.Statement, expected *types.Type, re
 		typ = c.let(n, ret)
 	case *ast.DestructureStatement:
 		typ = c.destructure(n, ret)
+	case *ast.TypeAliasStatement:
+		typ = c.typeAlias(n)
 	case *ast.ReturnStatement:
 		value := c.expression(n.ReturnValue, ret.expected, ret)
 		if n.ReturnValue == nil && ret.expected != nil {

@@ -59,6 +59,8 @@ func modifyStatementChildren(node Statement, visit Modifier) Statement {
 		return &copyNode
 	case *DestructureStatement:
 		return modifyDestructure(n, visit)
+	case *TypeAliasStatement:
+		return modifyTypeAlias(n, visit)
 	case *LetStatement:
 		copyNode := *n
 		copyNode.Name = copyIdentifier(n.Name, visit)

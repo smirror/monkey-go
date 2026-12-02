@@ -46,6 +46,8 @@ func (l interpreterLowering) node(node ast.Node) (ast.Node, bool) {
 		return &out, true
 	case *ast.DestructureStatement:
 		return l.destructure(n), true
+	case *ast.TypeAliasStatement:
+		return erasedTypeDeclaration(n.Token, n.Span()), false
 	case *ast.FunctionLiteral:
 		return eraseFunctionAnnotations(n), true
 	case *ast.IndexExpression:

@@ -172,6 +172,9 @@ func (p *Parser) parseStatement() ast.Statement {
 }
 
 func (p *Parser) parseStatementNode() ast.Statement {
+	if p.typeAliasStart() {
+		return p.parseTypeAlias()
+	}
 	if p.curTokenIs(token.IDENT) && p.peekTokenIs(token.COLON) {
 		return p.parseLabeledLoop()
 	}
