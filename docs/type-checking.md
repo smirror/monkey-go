@@ -12,12 +12,15 @@ lexical/type snapshots, committed only on success.
 
 - Annotation syntax uses square brackets (Python style): `let xs: Array[i64] = []`,
   `let m: HashMap[String, i64] = {}`, `fn(x: i64) -> i64 { x }`. Unannotated
-  literals infer i64, f64, Bool, String or Unit. Numeric assignment does not
-  implicitly convert i64 to f64; write a float literal or explicit conversion.
+  literals infer i64, f64, Bool, String or Unit. A direct integer literal,
+  including unary minus on a literal, may fit an expected f64 only when it
+  is exactly representable. Other numeric assignments require explicit
+  conversion. The checked AST records the target type for typed lowering.
   Other fixed widths and new runtime types are deferred.
 - Mutable bindings retain their declared/inferred type. Shadowing creates a
-  new binding ID. Existing truthiness and arithmetic promotion/comparison
-  behavior are preserved; the analysis does not execute conditions.
+  new binding ID. Static conditions and logical operands require Bool.
+  Unchecked execution retains truthiness during migration. Existing mixed
+  arithmetic promotion/comparison behavior is unchanged.
 - A branch with else joins normal result types; an if without else has Unit
   on normal completion. Return and loop controls have Never as their local
   result. Return types are joined with normal completion, conservatively

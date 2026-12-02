@@ -82,7 +82,7 @@ func (c *checker) control(node ast.Statement, ret *returns) *types.Type {
 	case *ast.ForInStatement:
 		return c.forLoop(n, ret)
 	case *ast.WhileStatement:
-		condition := c.expression(n.Condition, nil, ret)
+		condition := c.expression(n.Condition, types.Bool, ret)
 		c.block(n.Body, ret)
 		if condition.Kind() == types.Never {
 			return condition
