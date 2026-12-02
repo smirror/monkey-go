@@ -48,7 +48,7 @@ Unconstrained arithmetic on a type parameter is rejected. Operator
 constraint inference and broader annotation omission are provisional
 decisions 4/5, on hold for grammar discussion. Polymorphic recursion, first-class quantified function values and mutable
 generic bindings are separate implementation stages. Existing implicit inference is unchanged. The unchecked
-interpreter rejects explicit generic declarations; typed execution remains
+interpreter rejects explicit generic declarations; typed execution is available through
 #259.
 
 

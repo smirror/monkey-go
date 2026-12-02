@@ -32,9 +32,16 @@ func Run(in io.Reader, out, errOut io.Writer) bool {
 // RunWithModules optionally grants access to source modules. The host owns
 // the source provider; the REPL retains a single cache across submissions.
 func RunWithModules(in io.Reader, out, errOut io.Writer, modules engine.ModuleOptions) bool {
+	return RunWithOptions(in, out, errOut, engine.Options{Modules: modules})
+}
+
+// RunWithOptions permits an opt-in typed session. Input and program output
+// share the REPL's streams just as in the dynamic compatibility mode.
+func RunWithOptions(in io.Reader, out, errOut io.Writer, options engine.Options) bool {
 	lines := programio.NewLines(in)
+	options.Stdout, options.Stdin = out, lines
 	session := replSession{
-		execution: engine.NewSession(engine.Options{Stdout: out, Stdin: lines, Modules: modules}),
+		execution: engine.NewSession(options),
 		out:       out,
 		errOut:    errOut,
 	}

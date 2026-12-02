@@ -49,10 +49,11 @@ func (p *Program) String() string {
 
 type LetStatement struct {
 	SourceLocation
-	Token   token.Token // token.LET token
-	Name    *Identifier
-	Value   Expression
-	Mutable bool
+	Token           token.Token // token.LET token
+	Name            *Identifier
+	Value           Expression
+	Mutable         bool
+	ResolvedBinding uint64
 }
 
 func (ls *LetStatement) statementNode()       {}

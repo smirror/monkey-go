@@ -15,6 +15,7 @@ func runREPL(args []string, streams Streams) int {
 	flags := flag.NewFlagSet("repl", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	path := flags.String("module-root", "", "grant module loading within this directory")
+	typed := flags.Bool("types", false, "check types before each submission")
 	if err := flags.Parse(args); err != nil {
 		return usageError(streams.Err, err.Error())
 	}
@@ -26,7 +27,7 @@ func runREPL(args []string, streams Streams) int {
 		return ioFailure(streams.Err, err)
 	}
 	defer closeRoot(root)
-	return startREPL(streams, modules)
+	return startREPL(streams, modules, *typed)
 }
 
 // moduleGrant does not grant read_file/write_file access. The root is

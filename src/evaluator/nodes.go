@@ -121,7 +121,7 @@ func evalLetStatement(node *ast.LetStatement, env *object.Environment) object.Ob
 	if isEvaluationExit(value) {
 		return value
 	}
-	env.DeclareSymbol(node.Name.Symbol(), value, node.Mutable)
+	env.DeclareResolvedSymbol(node.Name.Symbol(), value, node.Mutable, node.ResolvedBinding)
 	return value
 }
 
@@ -132,7 +132,7 @@ func declareFunction(node *ast.LetStatement, literal *ast.FunctionLiteral, env *
 		return err
 	}
 	fn := &object.Function{Parameters: literal.Parameters, Body: literal.Body}
-	env.DeclareSymbol(node.Name.Symbol(), fn, node.Mutable)
+	env.DeclareResolvedSymbol(node.Name.Symbol(), fn, node.Mutable, node.ResolvedBinding)
 	fn.Env = env.Capture()
 	return fn
 }
