@@ -1,0 +1,71 @@
+name: Prepare source layout refactor
+on:
+  push:
+    branches:
+      - 'automation/source-layout-20261202'
+permissions:
+  contents: write
+jobs:
+  move:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 'a88fb2f079d2b17d19a9df98a17e92ad1f2541f4'
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Move source and conformance packages
+        shell: bash
+        run: |
+          git switch -c refactor/source-layout
+          mkdir -p src test
+          git mv ast builtin cli diagnostic engine evaluator fileio lexer object parser programio repl semantic token typecheck types src/
+          git mv conformance test/
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          packages = sorted(p.name for p in Path("src").iterdir() if p.is_dir())
+          rx = re.compile(r'monkey-go/(' + '|'.join(packages) + r')(?=[/"`\s]|$)')
+          for p in [Path('main.go'), *Path('src').rglob('*.go'), *Path('test').rglob('*.go'), Path('README.md'), *Path('docs').rglob('*.md')]:
+              old = p.read_text(encoding='utf-8')
+              s = rx.sub(r'monkey-go/src/\1', old)
+              s = s.replace('monkey-go/conformance', 'monkey-go/test/conformance')
+              if p.suffix == '.md':
+                  s = re.sub(r'(?<=go test \./)(' + '|'.join(packages) + r')\b', r'src/\1', s)
+                  s = s.replace('go test ./conformance', 'go test ./test/conformance')
+                  s = s.replace('](conformance/cases.json)', '](test/conformance/cases.json)')
+                  s = s.replace('](../conformance/cases.json)', '](../test/conformance/cases.json)')
+                  s = s.replace('/blob/main/conformance/cases.json', '/blob/main/test/conformance/cases.json')
+              if p == Path('README.md'):
+                  intro = """## Repository layout
+
+          - `src/`: interpreter, frontend, runtime, static analysis, and package-local unit/property/fuzz tests.
+          - `test/conformance/`: execution-engine conformance suite, fixtures, and benchmarks.
+          - `docs/`: language specification and implementation documentation.
+          - `main.go`: thin CLI entry point retained for `go run main.go` and `go build .`.
+
+          Go unit tests remain next to the packages they test so that package-private
+          behavior and native fuzzing remain accessible. Go consumers of the previous
+          package paths should update imports from `monkey-go/<package>` to
+          `monkey-go/src/<package>` (conformance: `monkey-go/test/conformance`).
+
+          """
+                  s = s.replace('## Environment\n', intro + '## Environment\n', 1)
+              if s != old:
+                  p.write_text(s, encoding='utf-8')
+          PY
+          gofmt -w main.go src test
+          git add -A
+          git diff --cached --check
+          git diff --cached --stat | tail -n 20
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "refactor: organize Go implementation under src and conformance under test"
+          git push origin HEAD:refs/heads/refactor/source-layout
+      - name: Build and run regression tests
+        run: |
+          go build -v ./...
+          go test -race ./...
+          printf '1 + 2\nexit\n' | go run main.go
