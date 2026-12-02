@@ -1,0 +1,43 @@
+name: Blume visual preview
+
+on:
+  push:
+    branches:
+      - 'preview/blume-20261202'
+
+permissions:
+  contents: read
+
+jobs:
+  screenshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install and build
+        run: |
+          npm install --no-audit --no-fund
+          npm run docs:build
+      - name: Render screenshots
+        run: |
+          npx --yes playwright@1.56.1 install --with-deps chromium
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory dist > /tmp/blume-preview.log 2>&1 &
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:4173/ > /dev/null; then break; fi
+            sleep 1
+          done
+          mkdir -p preview-screenshots
+          npx --yes playwright@1.56.1 screenshot --viewport-size="1440,1000" --wait-for-timeout=1500 http://127.0.0.1:4173/ preview-screenshots/home.png
+          npx --yes playwright@1.56.1 screenshot --viewport-size="1440,1000" --wait-for-timeout=1500 http://127.0.0.1:4173/language-spec/ preview-screenshots/language-spec.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blume-preview
+          path: preview-screenshots/
+          retention-days: 7
+          if-no-files-found: error
