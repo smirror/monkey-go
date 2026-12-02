@@ -18,6 +18,9 @@ func modifyType(node *TypeExpression, visit Modifier) *TypeExpression {
 
 func modifyTypeChildren(node *TypeExpression, visit Modifier) *TypeExpression {
 	copied := *node
+	if node.TypeParameters != nil {
+		copied.TypeParameters = modifyNodes(node.TypeParameters, visit)
+	}
 	if node.Arguments != nil {
 		copied.Arguments = modifyNodes(node.Arguments, visit)
 	}

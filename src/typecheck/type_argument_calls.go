@@ -44,7 +44,10 @@ func (c *checker) explicitScheme(id semantic.BindingID) (scheme, bool) {
 	if s, ok := c.activeGenericCalls[id]; ok {
 		return s, true
 	}
-	return c.schemes[id], false
+	if s, ok := c.schemes[id]; ok {
+		return s, false
+	}
+	return schemeFromQuantified(c.solver.Resolve(c.bindings[id])), false
 }
 
 func (c *checker) explicitReplacements(index *ast.IndexExpression, variables []types.ID) map[types.ID]*types.Type {

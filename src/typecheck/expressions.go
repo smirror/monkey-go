@@ -9,14 +9,13 @@ func (c *checker) expression(node ast.Expression, expected *types.Type, ret *ret
 	if node == nil {
 		return types.UnitType
 	}
-	typ := c.infer(node, c.solver.Resolve(expected), ret)
+	wanted := c.solver.Resolve(expected)
+	typ := specializeForContext(c.infer(node, wanted, ret), wanted)
 	if expected != nil {
 		c.require(typ, expected, node.Span())
 	}
 	typ = c.solver.Resolve(typ)
-	if !c.macroGenericDeclaration(node, typ) {
-		c.checkRigidScope(typ, node.Span())
-	}
+	c.checkRigidScope(typ, node.Span())
 	return c.note(node, typ)
 }
 
