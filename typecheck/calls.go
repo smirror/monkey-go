@@ -7,6 +7,9 @@ import (
 )
 
 func (c *checker) call(node *ast.CallExpression, expected *types.Type, ret *returns) *types.Type {
+	if index, ok := node.Function.(*ast.IndexExpression); ok && c.result.Analysis.TypeApplications[index] {
+		return c.explicitCall(node, index, ret)
+	}
 	if name := c.builtinName(node.Function); name != "" {
 		return c.builtinCall(name, node, expected, ret)
 	}
@@ -54,6 +57,10 @@ func (c *checker) callFunction(node *ast.CallExpression, fn *types.Type, ret *re
 // A directly called literal may use the actual argument types as context.
 // Arguments still resolve their names in caller scope, as recorded by #254.
 func (c *checker) directCall(node *ast.CallExpression, fn *ast.FunctionLiteral, expected *types.Type, ret *returns) *types.Type {
+	if len(fn.TypeParameters) != 0 {
+		c.errorAt(fn.Span(), "explicit generic functions require a direct immutable let declaration")
+		return nil
+	}
 	if !c.arity(node, len(fn.Parameters), len(fn.Parameters)) {
 		return nil
 	}

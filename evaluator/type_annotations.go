@@ -13,6 +13,9 @@ func unsupportedAnnotation(node *ast.TypeExpression) object.Object {
 }
 
 func unsupportedFunctionAnnotation(fn *ast.FunctionLiteral) object.Object {
+	if len(fn.TypeParameters) != 0 {
+		return unsupportedAnnotation(fn.TypeParameters[0])
+	}
 	for _, param := range fn.Parameters {
 		if param.Annotation != nil {
 			return unsupportedAnnotation(param.Annotation)

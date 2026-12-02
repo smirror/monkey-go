@@ -176,6 +176,9 @@ func evalArrayLiteral(node *ast.ArrayLiteral, env *object.Environment) object.Ob
 }
 
 func evalIndexExpressionNode(node *ast.IndexExpression, env *object.Environment) object.Object {
+	if node.Index == nil {
+		return newError("explicit type arguments require static checking")
+	}
 	left := eval(node.Left, env)
 	if isEvaluationExit(left) {
 		return left

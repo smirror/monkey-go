@@ -1,0 +1,73 @@
+package typecheck
+
+import (
+	"monkey-go/ast"
+	"monkey-go/semantic"
+	"monkey-go/types"
+)
+
+func (c *checker) explicitCall(node *ast.CallExpression, index *ast.IndexExpression, ret *returns) *types.Type {
+	fn := c.explicitSignature(index)
+	if fn == nil {
+		return nil
+	}
+	c.note(index, fn)
+	return c.callFunction(node, fn, ret)
+}
+
+func (c *checker) explicitSignature(index *ast.IndexExpression) *types.Type {
+	name, ok := index.Left.(*ast.Identifier)
+	if !ok {
+		c.errorAt(index.Span(), "explicit type arguments require a named generic function")
+		return nil
+	}
+	id := c.result.Analysis.References[name].Binding
+	s, recursive := c.explicitScheme(id)
+	if !s.explicit {
+		c.errorAt(index.Span(), "explicit type arguments require declared generic parameters")
+		return nil
+	}
+	replacements := c.explicitReplacements(index, s.vars)
+	if replacements == nil {
+		return nil
+	}
+	if recursive && !preservesInstantiation(replacements) {
+		c.errorAt(index.Span(), "recursive calls must preserve the current type arguments")
+		return nil
+	}
+	fn := substitute(c.solver.Resolve(s.typ), replacements)
+	c.note(name, fn)
+	return fn
+}
+
+func (c *checker) explicitScheme(id semantic.BindingID) (scheme, bool) {
+	if s, ok := c.activeGenericCalls[id]; ok {
+		return s, true
+	}
+	return c.schemes[id], false
+}
+
+func (c *checker) explicitReplacements(index *ast.IndexExpression, variables []types.ID) map[types.ID]*types.Type {
+	if len(index.TypeArguments) != len(variables) {
+		c.errorAt(index.Span(), "wrong number of type arguments: got %d, want %d", len(index.TypeArguments), len(variables))
+		return nil
+	}
+	replacements := make(map[types.ID]*types.Type, len(variables))
+	for i, arg := range index.TypeArguments {
+		typ := c.annotation(arg)
+		if typ == nil {
+			return nil
+		}
+		replacements[variables[i]] = typ
+	}
+	return replacements
+}
+
+func preservesInstantiation(replacements map[types.ID]*types.Type) bool {
+	for id, arg := range replacements {
+		if arg.ID() != id {
+			return false
+		}
+	}
+	return true
+}

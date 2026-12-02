@@ -24,7 +24,8 @@ ever reports an unknown executed ID, the typed session fails closed rather
 than inventing a type or resetting its runtime environment.
 
 Typed imports remain unsupported; they are diagnosed before module loading.
-Explicit generic syntax/calls, higher-rank callable types, pattern matching,
+Explicit generic declarations and calls are checked and erased for interpreter execution.
+Higher-rank callable types, pattern matching,
 operator constraints and VM lowering are separate work. Decisions 4/5
 remain provisional and are not needed for this opt-in execution boundary. The staged opt-in mode is not a claim that
 all dynamic programs are accepted or that all runtime errors are prevented.

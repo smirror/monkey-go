@@ -8,7 +8,48 @@ import (
 
 // Display uses source notation rather than internal structural ID encoding.
 func Display(t *types.Type) string {
-	return strings.NewReplacer("->", "->", "<", "[", ">", "]").Replace(t.String())
+	switch t.Kind() {
+	case types.Invalid:
+		return "[invalid]"
+	case types.Variable:
+		return displayVariable(t)
+	case types.Function:
+		return displayFunction(t)
+	default:
+		return displayComposite(t)
+	}
+}
+
+func displayVariable(t *types.Type) string {
+	if name := t.VariableName(); name != "" {
+		return name
+	}
+	return t.String()
+}
+
+func displayFunction(t *types.Type) string {
+	params := t.Parameters()
+	rendered := make([]string, len(params))
+	for i, param := range params {
+		rendered[i] = Display(param.Type)
+		if param.ByName {
+			rendered[i] = "lazy " + rendered[i]
+		}
+	}
+	return "fn(" + strings.Join(rendered, ",") + ")->" + Display(t.Arguments()[0])
+}
+
+func displayComposite(t *types.Type) string {
+	args := t.Arguments()
+	if len(args) == 0 {
+		return t.String()
+	}
+	name, _, _ := strings.Cut(t.String(), "<")
+	rendered := make([]string, len(args))
+	for i, arg := range args {
+		rendered[i] = Display(arg)
+	}
+	return name + "[" + strings.Join(rendered, ",") + "]"
 }
 
 var primitiveTypes = map[string]*types.Type{
@@ -55,6 +96,12 @@ func (c *checker) annotationArguments(nodes []*ast.TypeExpression) []*types.Type
 
 func (c *checker) namedType(node *ast.TypeExpression) *types.Type {
 	name := node.Token.Literal
+	if typ := c.typeNames[name]; typ != nil {
+		if len(node.Arguments) != 0 {
+			c.errorAt(node.Span(), "type parameter %s takes no type arguments", name)
+		}
+		return typ
+	}
 	if primitive, ok := primitiveTypes[name]; ok {
 		return c.primitiveAnnotation(node, primitive)
 	}

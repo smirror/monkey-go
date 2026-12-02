@@ -3,8 +3,7 @@ package semantic
 import "monkey-go/ast"
 
 func (r *resolver) call(node *ast.CallExpression, ctx context) {
-	r.expression(node.Function, ctx)
-	sig := r.callableSignature(node.Function)
+	sig := r.resolveCallTarget(node.Function, ctx)
 	call := Call{Arguments: make([]Argument, len(node.Arguments))}
 	for i, expr := range node.Arguments {
 		call.Arguments[i] = r.argument(expr, sig.mode(i), ctx)
@@ -42,4 +41,30 @@ func (r *resolver) argumentFrame(expr ast.Expression, mode ArgumentMode, kind Fr
 	local := r.enterFrame(ctx, kind, ArgumentScope)
 	r.expression(expr, local)
 	return Argument{Mode: mode, Frame: local.scope.info.Frame}
+}
+
+
+func (r *resolver) resolveCallTarget(expr ast.Expression, ctx context) signature {
+	index, ok := expr.(*ast.IndexExpression)
+	if !ok || len(index.TypeArguments) == 0 {
+		r.expression(expr, ctx)
+		return r.callableSignature(expr)
+	}
+	r.expression(index.Left, ctx)
+	sig := r.callableSignature(index.Left)
+	if index.Index == nil || r.knownUserCallable(index.Left, sig) {
+		r.result.TypeApplications[index] = true
+		return sig
+	}
+	r.expression(index.Index, ctx)
+	return signature{}
+}
+
+func (r *resolver) knownUserCallable(expr ast.Expression, sig signature) bool {
+	name, ok := expr.(*ast.Identifier)
+	if !ok || !sig.known {
+		return false
+	}
+	binding := r.result.Bindings[r.result.References[name].Binding]
+	return binding.Kind != BuiltinBinding
 }

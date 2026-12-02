@@ -53,7 +53,7 @@ type LetStatement struct {
 	Name    *Identifier
 	Value   Expression
 	Mutable bool
-	ResolvedBinding uint64 // checked lowering only; zero in parsed source
+	ResolvedBinding uint64
 }
 
 func (ls *LetStatement) statementNode()       {}
@@ -347,6 +347,7 @@ func (bs *BlockStatement) String() string {
 type FunctionLiteral struct {
 	SourceLocation
 	Token      token.Token // 'fn' token
+	TypeParameters []*TypeExpression // declared names, separate from value parameters
 	Parameters []*Identifier
 	ReturnType *TypeExpression
 	Body       *BlockStatement
@@ -363,6 +364,9 @@ func (fl *FunctionLiteral) String() string {
 	}
 
 	out.WriteString(fl.TokenLiteral())
+	if len(fl.TypeParameters) != 0 {
+		out.WriteString("[" + typeStrings(fl.TypeParameters, ", ") + "]")
+	}
 	out.WriteString("(")
 	out.WriteString(strings.Join(params, ", "))
 	out.WriteString(")")
@@ -475,7 +479,8 @@ type IndexExpression struct {
 	SourceLocation
 	Token token.Token // The [ token
 	Left  Expression
-	Index Expression
+	Index Expression // nil for type-only call syntax
+	TypeArguments []*TypeExpression // candidate before a named call
 }
 
 func (ie *IndexExpression) expressionNode()      {}
@@ -486,7 +491,11 @@ func (ie *IndexExpression) String() string {
 	out.WriteString("(")
 	out.WriteString(ie.Left.String())
 	out.WriteString("[")
-	out.WriteString(ie.Index.String())
+	if ie.Index != nil {
+		out.WriteString(ie.Index.String())
+	} else {
+		out.WriteString(typeStrings(ie.TypeArguments, ", "))
+	}
 	out.WriteString("])")
 
 	return out.String()

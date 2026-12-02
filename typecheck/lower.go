@@ -46,6 +46,10 @@ func (l interpreterLowering) node(node ast.Node) (ast.Node, bool) {
 		return &out, true
 	case *ast.FunctionLiteral:
 		return eraseFunctionAnnotations(n), true
+	case *ast.IndexExpression:
+		if l.result.Analysis.TypeApplications[n] != nil {
+			return n.Left, true
+		}
 	case *ast.IntegerLiteral:
 		if types.Equal(l.result.Analysis.Types[n], types.F64) {
 			tok := n.Token
@@ -61,6 +65,7 @@ func (l interpreterLowering) node(node ast.Node) (ast.Node, bool) {
 func eraseFunctionAnnotations(node *ast.FunctionLiteral) *ast.FunctionLiteral {
 	out := *node
 	out.ReturnType = nil
+	out.TypeParameters = nil
 	out.Parameters = make([]*ast.Identifier, len(node.Parameters))
 	for i, param := range node.Parameters {
 		copy := *param

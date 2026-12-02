@@ -106,7 +106,6 @@ func TestTypedExecutionReconcilesActualBranchAndMacroBinding(t *testing.T) {
 	typedFailureWant(t, s, "later", "identifier not found")
 }
 
-
 func TestTypedExecutionSyntaxErrorDoesNotInstallMacros(t *testing.T) {
 	s := NewSession(Options{Typed: true})
 	typedFailureWant(t, s, "let hidden = macro() { 1 }; let = 2;", "expected next token")
@@ -150,7 +149,6 @@ func TestTypedReconciliationFailsClosedOnUnknownHostBinding(t *testing.T) {
 	}
 }
 
-
 func assertSessionBindingType(t *testing.T, session *Session, name string, want *types.Type) {
 	t.Helper()
 	typ, ok := session.LookupType(name)
@@ -160,4 +158,11 @@ func assertSessionBindingType(t *testing.T, session *Session, name string, want 
 	if !types.Equal(typ, want) {
 		t.Fatalf("binding %s: got %v, want %v", name, typ, want)
 	}
+}
+
+func TestTypedExplicitGenericExecution(t *testing.T) {
+	s := NewSession(Options{Typed: true})
+	executeTypedWant(t, s, "let identity = fn[T](x: T) -> T { x }; identity[i64](42)", "42")
+	executeTypedWant(t, s, "identity[String](\"text\")", "text")
+	executeTypedWant(t, s, "let values = [1, 2]; let i = 1; values[i]", "2")
 }
