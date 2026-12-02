@@ -32,7 +32,7 @@ let make = fn() -> fn[T](T) -> T {
 };
 let f = make();
 f(1);
-f("text");
+f[String]("text");
 ```
 
 A quantified callable type can occur inside a parameter, result or
@@ -41,9 +41,11 @@ polymorphism survives immutable aliases and explicitly typed higher-order
 boundaries; a monomorphic callable cannot satisfy a universally quantified
 parameter. Explicit generic literals can be passed or returned as values.
 Mutable cells do not implicitly generalize, but an explicit quantified
-annotation can retain proven polymorphism. For explicit bracket calls on
-a returned callable, annotate its binding if the resolver cannot determine
-its callable signature.
+annotation can retain proven polymorphism. Callable result annotations propagate through calls and immutable aliases,
+including explicitly instantiated calls. Consequently a returned quantified
+function can be called with square-bracket type arguments without repeating
+its annotation. If the callable shape is unknown during name resolution,
+provide a callable annotation; ordinary indexing keeps its meaning.
 
 Explicit generic definitions still require parameter and result annotations.
 Constraint inference and broader annotation omission (decisions 4/5) remain

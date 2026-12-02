@@ -7,14 +7,14 @@ import (
 
 func TestTupleCopyTraversesElements(t *testing.T) {
 	p := parseModifyProgram(t, "(1, (2,))")
-	copy := ast.Modify(p, func(node ast.Node) ast.Node {
+	copied := ast.Modify(p, func(node ast.Node) ast.Node {
 		if n, ok := node.(*ast.IntegerLiteral); ok {
 			n.Value++
 		}
 		return node
 	}).(*ast.Program)
 	original := p.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.TupleLiteral)
-	changed := copy.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.TupleLiteral)
+	changed := copied.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.TupleLiteral)
 	if original.Elements[0].(*ast.IntegerLiteral).Value != 1 {
 		t.Fatal("copy mutated original tuple")
 	}
@@ -26,7 +26,6 @@ func TestTupleCopyTraversesElements(t *testing.T) {
 		t.Fatal("nested tuple not visited")
 	}
 }
-
 
 func TestTupleSyntaxRendering(t *testing.T) {
 	for _, tc := range []struct{ source, want string }{

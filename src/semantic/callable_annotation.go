@@ -22,7 +22,7 @@ func annotationSignature(node *ast.TypeExpression) signature {
 			modes[i] = ByName
 		}
 	}
-	return signature{known: true, modes: modes}
+	return signatureWithResult(modes, node.Result)
 }
 
 func ungroupAnnotation(node *ast.TypeExpression) *ast.TypeExpression {
@@ -33,4 +33,22 @@ func ungroupAnnotation(node *ast.TypeExpression) *ast.TypeExpression {
 		node = node.Arguments[0]
 	}
 	return node
+}
+
+
+// Carry only callable shape information actually supplied by an annotation.
+// Do not guess a result signature for arbitrary expressions or builtin calls.
+func signatureWithResult(modes []ArgumentMode, result *ast.TypeExpression) signature {
+	sig := signature{known: true, modes: modes}
+	if nested := annotationSignature(result); nested.known {
+		sig.result = &nested
+	}
+	return sig
+}
+
+func (sig signature) returnedCallable() signature {
+	if sig.result != nil {
+		return *sig.result
+	}
+	return signature{}
 }
