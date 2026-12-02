@@ -177,5 +177,18 @@ func (w macroSyntaxWalker) matchPattern(pattern *ast.Pattern) *ast.Pattern {
 	if pattern.Literal != nil {
 		copyNode.Literal = cloneMacroSyntax(pattern.Literal).(ast.Expression)
 	}
+	copyNode.Elements = w.tuplePatterns(pattern.Elements)
 	return &copyNode
+}
+
+
+func (w macroSyntaxWalker) tuplePatterns(elements []*ast.Pattern) []*ast.Pattern {
+	if elements == nil {
+		return nil
+	}
+	result := make([]*ast.Pattern, len(elements))
+	for i, element := range elements {
+		result[i] = w.matchPattern(element)
+	}
+	return result
 }

@@ -35,5 +35,6 @@ conversion of variables is introduced.
 
 This slice supports construction, returning and passing tuples, length,
 lookup and equality in the interpreter and checked mode. Destructuring
-binders and tuple match patterns are subsequent steps. The compiler/VM is
+binders are a subsequent step; tuple match patterns are supported, see
+[pattern matching](pattern-matching.md). The compiler/VM is
 not modified by this work; unsupported tuples are diagnosed in that backend.

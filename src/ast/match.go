@@ -15,6 +15,7 @@ const (
 	OkPattern
 	ErrPattern
 	LiteralPattern
+	TuplePattern
 )
 
 // Pattern is a distinct syntax tree, never an evaluated expression.
@@ -25,6 +26,7 @@ type Pattern struct {
 	Name    *Identifier
 	Payload *Pattern
 	Literal Expression // parser-validated scalar literal only
+	Elements []*Pattern // positional tuple patterns
 }
 
 func (p *Pattern) TokenLiteral() string { return p.Token.Literal }
@@ -35,6 +37,8 @@ func (p *Pattern) String() string {
 		return p.Name.String()
 	case LiteralPattern:
 		return patternLiteralString(p.Literal)
+	case TuplePattern:
+		return tuplePatternString(p.Elements)
 	case SomePattern, OkPattern, ErrPattern:
 		return p.Token.Literal + "(" + p.Payload.String() + ")"
 	default:
@@ -50,7 +54,7 @@ func (p *Pattern) Binders() []*Identifier {
 	if p.Payload != nil {
 		return p.Payload.Binders()
 	}
-	return nil
+	return tuplePatternBinders(p.Elements)
 }
 
 type MatchArm struct {
