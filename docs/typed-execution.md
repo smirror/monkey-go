@@ -8,7 +8,8 @@ default. There is no fallback to dynamic execution after a type error.
 Parse and macro expansion run on a tentative macro snapshot; the checker
 resolves names and types before any user expression executes. Successful
 analysis is lowered to a separate interpreter AST, erasing type annotations
-and materializing exact numeric literal fitting, and retaining source spans and declaration IDs. The original
+materializing exact numeric literal fitting, and retaining source spans and
+declaration IDs. The original
 checked AST and type/operator/call side tables remain available for
 Compiler consumers. Values and closures use the existing interpreter
 representation. This is erasure, not a new VM or monomorphizing compiler.
@@ -24,9 +25,10 @@ ever reports an unknown executed ID, the typed session fails closed rather
 than inventing a type or resetting its runtime environment.
 
 Typed imports remain unsupported; they are diagnosed before module loading.
-Explicit generic declarations and calls are checked and erased for interpreter execution.
+Explicit generic declarations and calls are checked and erased for
+interpreter execution.
 Tagged Option/Result pattern matching also uses the checked interpreter.
-Higher-rank callable types,
-operator constraints and VM lowering are separate work. Decisions 4/5
-remain provisional and are not needed for this opt-in execution boundary. The staged opt-in mode is not a claim that
+Higher-rank callable types, operator constraints and VM lowering remain
+separate work. Decisions 4/5 are provisional and are not needed for this
+opt-in execution boundary. The staged opt-in mode does not guarantee that
 all dynamic programs are accepted or that all runtime errors are prevented.

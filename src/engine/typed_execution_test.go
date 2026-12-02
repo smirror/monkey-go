@@ -171,3 +171,26 @@ func TestTypedTaggedPatternExecution(t *testing.T) {
 	s := NewSession(Options{Typed: true})
 	executeTypedWant(t, s, "match some(42) { Some(x) => x, None => 0 }", "42")
 }
+
+func TestTypedExplicitGenericLiteralFitting(t *testing.T) {
+	s := NewSession(Options{Typed: true})
+	executeTypedWant(t, s, "let id = fn[T](x: T) -> T { x }; id[f64](42)", "42.0")
+	executeTypedWant(t, s, "id[Array[f64]]([1, -2, 3.0])", "[1.0, -2.0, 3.0]")
+	typedFailureWant(t, s, "let n = 1; id[f64](n)", "cannot assign i64 to f64")
+	typedFailureWant(t, s, "id[f64](9007199254740993)", "not exactly representable")
+	executeTypedWant(t, s, "id[i64](7)", "7")
+}
+
+func TestTypedGenericRecursionAndLazyCall(t *testing.T) {
+	s := NewSession(Options{Typed: true})
+	executeTypedWant(t, s, "let repeat = fn[T](x: T, n: i64) -> T { if (n == 0) { x } else { repeat[T](x, n - 1) } }; repeat[String](\"text\", 3)", "text")
+	executeTypedWant(t, s, "let ignore = fn[T](lazy x: T, fallback: T) -> T { fallback }; ignore[i64](1 / 0, 42)", "42")
+	executeTypedWant(t, s, "repeat[i64](7, 2)", "7")
+}
+
+func TestTypedMatchArmClosureRetainsPayload(t *testing.T) {
+	s := NewSession(Options{Typed: true})
+	executeTypedWant(t, s, "let make = fn(x: Option[i64]) -> fn()->i64 { match x { Some(v) => fn() { v }, None => fn() { 0 } } }; let getValue = make(some(42)); getValue()", "42")
+	typedFailureWant(t, s, "match some(1) { Some(x) => x }", "non-exhaustive match")
+	executeTypedWant(t, s, "getValue()", "42")
+}
