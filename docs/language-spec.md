@@ -62,7 +62,7 @@ a function may specify its result after ->. The separate type grammar is:
 type       = atom { "|" atom }
 atom       = name [ "[" type { "," type } "]" ]
            | "(" [ type ] ")"
-           | "fn" "(" [ parameter { "," parameter } ] ")" "->" type
+           | "fn" [ "[" name { "," name } "]" ] "(" [ parameter { "," parameter } ] ")" "->" type
 parameter  = [ "lazy" ] type
 ```
 
@@ -74,6 +74,7 @@ type arguments in annotation contexts and distinct type parameter names after
 the fn keyword, as in `fn[T](x: T) -> T { x }`. Ordinary indexing/array literals
 retain their meaning. Explicit type argument calls use `f[T](x)`; lexical
 resolution distinguishes known callable bindings from ordinary value indexing.
+Quantified callable types such as fn[T](T) -> T may occur in annotations.
 See [explicit generic declarations](explicit-generics.md). Angle-bracket type arguments are not
 accepted; ordinary >=, ||, and comparison expressions keep their meaning.
 Type names are not value identifiers; macro identifier parameters do not

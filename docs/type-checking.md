@@ -40,7 +40,8 @@ lexical/type snapshots, committed only on success.
   provisional signature and may require explicit result/parameter types.
   Direct immutable function literals may generalize unresolved signature
   variables not captured from an outer environment. Uses instantiate fresh
-  variables; mutable bindings and general call results are monomorphic.
+  variables. Proven quantified callables survive immutable aliases and
+  annotated higher-rank boundaries. Mutable cells are not implicitly generalized.
   Higher-order callbacks use input types as contextual parameter types.
   By-name arguments check their deferred result, including local returns.
 - Builtin signatures are checked without executing callbacks or I/O. Dynamic
@@ -93,3 +94,7 @@ guarantee for unchecked execution. Type diagnostics are source-located.
 The internal type ID encoding remains separate from source syntax.
 `typecheck.Display` presents square-bracket descriptors for diagnostics
 (e.g. Array[i64], Union[None,i64]). Runtime type() still reports object tags.
+
+See [higher-rank callable types](higher-rank-types.md) for explicit quantified
+annotations. Decisions 4/5 remain provisional; no general overload solving
+or automatic higher-rank inference is introduced.

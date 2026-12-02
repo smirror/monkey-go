@@ -17,7 +17,11 @@ func TestExplicitGenericFunctions(t *testing.T) {
 		{"let f = fn[T](lazy x: T) -> T { x }; f(1)", "i64"},
 		{"let id = fn[T](x: T) -> T { x }; let f: fn(i64) -> i64 = id; f(1)", "i64"},
 		{"let make = macro(name: ident) { let name = fn[T](x: T) -> T { x }; }; make(id); id(1)", "i64"},
-		{"let id = fn[T](x: T) -> T { x };", "fn(T)->T"},
+		{"let id = fn[T](x: T) -> T { x };", "fn[T](T)->T"},
+		{"fn[T](x: T) -> T { x }", "fn[T](T)->T"},
+		{"fn[T](x: T) -> T { x }(1)", "i64"},
+		{"let make = fn() { let id = fn[T](x: T) -> T { x }; }; let f = make(); f(1); f("text")", "String"},
+		{"let make = macro(name: ident) { let name = fn[T](x: T) -> T { x }; }; let alias = make(id); alias(1); alias("text")", "String"},
 		{"let outer = fn(x: i64) { let keep = fn[T](y: T) -> i64 { x }; keep(true) }; outer(1)", "i64"},
 		{"let outer = fn[T](x: T) -> T { let inner = fn[T](y: T) -> T { y }; let get = fn() { x }; get() }; outer(1)", "i64"},
 	} {
@@ -40,14 +44,9 @@ func TestExplicitGenericFunctionRejections(t *testing.T) {
 		{"let f = fn[i64](x: i64) -> i64 { x }; f(1)", "reserved type parameter name"},
 		{"let f = fn[T](x: T[i64]) -> T { x }; f(1)", "takes no type arguments"},
 		{"let f = fn[T](x: T) -> T { x }; let n: T = 1", "unknown or unsupported type: T"},
-		{"fn[T](x: T) -> T { x }", "require a direct immutable let"},
-		{"fn[T](x: T) -> T { x }(1)", "require a direct immutable let"},
 		{"let empty = fn[T]() -> Array[T] { [] }; empty()", "cannot infer type"},
 		{"let outer = fn(x) { let f = fn[T](y: T) -> T { x }; f(1) };", "escapes into enclosing binding"},
 		{"let mut xs = []; let put = fn[T](x: T) -> Unit { xs = push(xs, x); () };", "escapes into enclosing binding"},
-		{"let make = fn() { let id = fn[T](x: T) -> T { x }; };", "escapes its scope"},
-		{"let f = if (true) { let id = fn[T](x: T) -> T { x }; } else { none() };", "escapes its scope"},
-		{"let make = macro(name: ident) { let name = fn[T](x: T) -> T { x }; }; let alias = make(id);", "escapes its scope"},
 	} {
 		t.Run(tc.source, func(t *testing.T) { reject(t, tc.source, tc.message) })
 	}
