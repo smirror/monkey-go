@@ -31,7 +31,7 @@ func (c *compiler) statement(node ast.Statement) {
 		} else {
 			c.expression(n.ReturnValue)
 		}
-		c.emit(bytecode.Halt, 0, n.Span())
+		c.emit(bytecode.Return, 0, n.Span())
 	case *ast.BlockStatement:
 		c.block(n)
 	default:

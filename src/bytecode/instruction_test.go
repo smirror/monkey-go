@@ -8,7 +8,7 @@ import (
 )
 
 func TestInstructionRoundTrip(t *testing.T) {
-	instructions := []Instruction{{Constant, 0}, {Store, 1}, {Load, 1}, {Binary, 0}, {Negate, 0}, {Not, 0}, {Pop, 0}, {Jump, 12}, {JumpFalse, 12}, {JumpTrue, 12}, {Array, 2}, {Index, 0}, {Halt, 0}}
+	instructions := []Instruction{{Constant, 0}, {Store, 1}, {Load, 1}, {Binary, 0}, {Negate, 0}, {Not, 0}, {Pop, 0}, {Jump, 12}, {JumpFalse, 12}, {JumpTrue, 12}, {Array, 2}, {Index, 0}, {Halt, 0}, {Return, 0}}
 	encoded, err := Encode(instructions)
 	if err != nil {
 		t.Fatal(err)
@@ -40,8 +40,14 @@ func TestInvalidInstructions(t *testing.T) {
 func TestBinaryOperatorRoundTrip(t *testing.T) {
 	for _, symbol := range binarySymbols {
 		arg, ok := BinaryOperand(symbol)
+		if !ok {
+			t.Fatalf("unknown operator %q", symbol)
+		}
 		got, found := BinarySymbol(arg)
-		if !ok || !found || got != symbol {
+		if !found {
+			t.Fatalf("unknown operator operand %d", arg)
+		}
+		if got != symbol {
 			t.Fatalf("operator roundtrip: %q", symbol)
 		}
 	}
@@ -108,5 +114,12 @@ func TestOperandValidation(t *testing.T) {
 	p := &Program{Version: Version, Code: data, Spans: make([]token.Span, 1)}
 	if err := p.Validate(); err == nil {
 		t.Fatal("accepted missing Halt")
+	}
+}
+
+func TestProgramRejectsUnknownOpcode(t *testing.T) {
+	p := &Program{Version: Version, Code: make([]byte, InstructionWidth), Spans: make([]token.Span, 1)}
+	if err := p.Validate(); err == nil {
+		t.Fatal("accepted unknown opcode")
 	}
 }

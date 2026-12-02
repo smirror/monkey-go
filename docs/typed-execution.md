@@ -28,7 +28,7 @@ Typed imports remain unsupported; they are diagnosed before module loading.
 Explicit generic declarations and calls are checked and erased for
 interpreter execution.
 Tagged Option/Result pattern matching also uses the checked interpreter.
-Higher-rank callable types, operator constraints and VM lowering remain
-separate work. Decisions 4/5 are provisional and are not needed for this
+Annotation-directed higher-rank callable types are also supported.
+General operator constraints and VM lowering remain separate work. Decisions 4/5 are provisional and are not needed for this
 opt-in execution boundary. The staged opt-in mode does not guarantee that
 all dynamic programs are accepted or that all runtime errors are prevented.

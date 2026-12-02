@@ -25,6 +25,7 @@ const (
 	Array
 	Index
 	Halt
+	Return
 )
 
 type Instruction struct {
@@ -64,7 +65,7 @@ func (i Instruction) validate() error {
 			return nil
 		}
 		return fmt.Errorf("unknown binary operator %d", i.Arg)
-	case Pop, Negate, Not, Index, Halt:
+	case Pop, Negate, Not, Index, Halt, Return:
 		if i.Arg == 0 {
 			return nil
 		}

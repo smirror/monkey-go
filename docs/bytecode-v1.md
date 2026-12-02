@@ -21,7 +21,8 @@ forward. The source map has one span per instruction. The constant pool
 stores scalar literals; root bindings use independent slots selected
 from resolved binding IDs. A declaration or assignment leaves its value
 on the stack, and earlier statement values are popped. Halt returns the
-last value (or no value for empty input). Pools, source maps and version
+last value (or no value for empty input). Return exits with the top value,
+abandoning pending expression operands. Pools, source maps and version
 metadata are in-memory Go structures; there is no persisted bytecode
 file or loader ABI yet.
 

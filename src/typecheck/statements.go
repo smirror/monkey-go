@@ -72,6 +72,9 @@ func (c *checker) let(node *ast.LetStatement, ret *returns) *types.Type {
 	}
 	if expected != nil {
 		actual = expected
+	} else if node.Mutable && actual.Kind() == types.Quantified {
+		actual = types.Instantiate(actual)
+		c.note(node.Value, actual)
 	}
 	c.bind(node.Name, actual)
 	return actual

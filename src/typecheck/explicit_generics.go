@@ -9,78 +9,93 @@ import (
 	"slices"
 )
 
-// Explicit parameters are rigid in the definition and fresh flexible
-// variables at each use. A recursive call within the definition sees the
-// same provisional signature, not a fresh polymorphic instantiation.
-func (c *checker) namedGenericFunction(node *ast.LetStatement, fn *ast.FunctionLiteral) *types.Type {
-	if !c.validGenericDeclaration(node, fn) {
+func (c *checker) namedGenericFunction(node *ast.LetStatement, fn *ast.FunctionLiteral, expected *types.Type) *types.Type {
+	if node.Mutable && expected.Kind() != types.Quantified {
+		c.errorAt(node.Name.Span(), "explicit generic functions require an immutable let or an explicit quantified mutable type")
 		return nil
 	}
-	outerBindings := maps.Clone(c.bindings)
-	restore := c.enterGenericScope()
-	defer restore()
-	vars := c.declareGenericParameters(fn)
-	if len(vars) != len(fn.TypeParameters) {
+	if node.Name.Annotation != nil && expected.Kind() != types.Quantified {
+		c.errorAt(node.Name.Span(), "explicit generic functions cannot have a monomorphic binding annotation")
 		return nil
 	}
-	typ := c.checkGenericBody(node, fn, vars)
-	if !c.validGenericBody(fn, outerBindings, vars, typ) {
-		return nil
+	typ := c.checkExplicitGeneric(fn, node.Name, !node.Mutable)
+	if expected != nil {
+		c.require(typ, expected, node.Name.Span())
+		c.bind(node.Name, expected)
+		return expected
 	}
-	id := c.binding(node.Name)
-	s := scheme{typ: typ, vars: vars, explicit: true}
-	c.schemes[id] = s
-	c.rememberScheme(id, s)
 	return typ
 }
 
-func (c *checker) enterGenericScope() func() {
-	outerNames, outerRigids := c.typeNames, c.activeRigids
-	c.typeNames = cloneOrMake(outerNames)
-	c.activeRigids = cloneOrMake(outerRigids)
-	return func() {
-		c.typeNames = outerNames
-		c.activeRigids = outerRigids
+// Check the definition once with rigid type parameters. Only after the
+// body is valid do we construct a first-class quantified callable.
+func (c *checker) checkExplicitGeneric(fn *ast.FunctionLiteral, binder *ast.Identifier, remember bool) *types.Type {
+	if !c.validGenericAnnotations(fn) {
+		return nil
 	}
+	outerBindings := maps.Clone(c.bindings)
+	restore := c.enterTypeParameterScope()
+	defer restore()
+	vars := c.declareTypeParameters(fn.TypeParameters)
+	if len(vars) != len(fn.TypeParameters) {
+		return nil
+	}
+	ids := variableIDs(vars)
+	typ := c.genericBody(fn, binder, ids)
+	if typ == nil {
+		return nil
+	}
+	if !c.noRigidEscape(fn, outerBindings, ids) {
+		return nil
+	}
+	poly := c.quantify(fn.TypeParameters, vars, typ)
+	if poly == nil {
+		return nil
+	}
+	c.installGeneric(binder, poly, remember)
+	return c.note(fn, poly)
 }
 
-func cloneOrMake[K comparable, V any](source map[K]V) map[K]V {
-	if source == nil {
-		return make(map[K]V)
-	}
-	return maps.Clone(source)
-}
-
-func (c *checker) checkGenericBody(node *ast.LetStatement, fn *ast.FunctionLiteral, vars []types.ID) *types.Type {
+func (c *checker) genericBody(fn *ast.FunctionLiteral, binder *ast.Identifier, ids []types.ID) *types.Type {
 	shape := c.shape(fn, nil)
 	provisional := functionType(shape.params, shape.result)
 	if provisional == nil {
 		return nil
 	}
-	c.bind(node.Name, provisional)
-	id := c.binding(node.Name)
-	c.beginGenericCall(id, provisional, vars)
+	id := c.beginGenericRecursion(binder, provisional, ids)
 	defer delete(c.activeGenericCalls, id)
-	typ := c.functionBody(fn, shape)
-	c.bind(node.Name, typ)
-	return typ
+	return c.functionBody(fn, shape)
 }
 
-func (c *checker) validGenericBody(fn *ast.FunctionLiteral, outer map[semantic.BindingID]*types.Type, vars []types.ID, typ *types.Type) bool {
-	if typ == nil {
-		return false
+func (c *checker) installGeneric(binder *ast.Identifier, poly *types.Type, remember bool) {
+	if binder == nil {
+		return
 	}
-	if !c.noRigidEscape(fn, outer, vars) {
-		return false
+	c.bind(binder, poly)
+	if remember {
+		id := c.binding(binder)
+		s := schemeFromQuantified(poly)
+		c.schemes[id] = s
+		c.rememberScheme(id, s)
 	}
-	return c.usedGenericParameters(fn, vars, typ)
 }
 
-func (c *checker) validGenericDeclaration(node *ast.LetStatement, fn *ast.FunctionLiteral) bool {
-	if node.Mutable || node.Name.Annotation != nil {
-		c.errorAt(node.Name.Span(), "explicit generic functions require an immutable let without a monomorphic binding annotation")
-		return false
+func (c *checker) beginGenericRecursion(binder *ast.Identifier, provisional *types.Type, vars []types.ID) semantic.BindingID {
+	if binder == nil {
+		return 0
 	}
+	c.bind(binder, provisional)
+	id := c.binding(binder)
+	if c.activeGenericCalls == nil {
+		c.activeGenericCalls = make(map[semantic.BindingID]scheme)
+	}
+	c.activeGenericCalls[id] = scheme{typ: provisional, vars: vars, explicit: true}
+	return id
+}
+
+func (c *checker) validGenericAnnotations(fn *ast.FunctionLiteral) bool {
+	// The owner has deferred deciding annotation omission and constraint
+	// inference. Retain this conservative grammar/checking boundary.
 	for _, param := range fn.Parameters {
 		if param.Annotation == nil {
 			c.errorAt(param.Span(), "explicit generic function parameters require type annotations")
@@ -94,10 +109,20 @@ func (c *checker) validGenericDeclaration(node *ast.LetStatement, fn *ast.Functi
 	return true
 }
 
-func (c *checker) declareGenericParameters(fn *ast.FunctionLiteral) []types.ID {
-	var vars []types.ID
+func (c *checker) enterTypeParameterScope() func() {
+	outer, outerRigids := c.typeNames, c.activeRigids
+	c.typeNames = cloneOrMake(outer)
+	c.activeRigids = cloneOrMake(outerRigids)
+	return func() {
+		c.typeNames = outer
+		c.activeRigids = outerRigids
+	}
+}
+
+func (c *checker) declareTypeParameters(parameters []*ast.TypeExpression) []*types.Type {
+	var vars []*types.Type
 	seen := make(map[string]bool)
-	for _, parameter := range fn.TypeParameters {
+	for _, parameter := range parameters {
 		name := parameter.Token.Literal
 		if seen[name] || reservedTypeName(name) {
 			c.errorAt(parameter.Span(), "invalid or reserved type parameter name %s", name)
@@ -107,30 +132,42 @@ func (c *checker) declareGenericParameters(fn *ast.FunctionLiteral) []types.ID {
 		typ := c.solver.NewRigidVariable(name)
 		c.typeNames[name] = typ
 		c.activeRigids[typ.ID()] = true
+		c.generalized[typ.ID()] = true
 		c.note(parameter, typ)
-		vars = append(vars, typ.ID())
+		vars = append(vars, typ)
 	}
 	return vars
 }
 
-func reservedTypeName(name string) bool {
-	return primitiveTypes[name] != nil || constructors[name] != types.Invalid
+func variableIDs(vars []*types.Type) []types.ID {
+	ids := make([]types.ID, len(vars))
+	for i, variable := range vars {
+		ids[i] = variable.ID()
+	}
+	return ids
 }
 
-func (c *checker) usedGenericParameters(fn *ast.FunctionLiteral, vars []types.ID, typ *types.Type) bool {
-	free := freeVariables(typ)
-	valid := true
-	for i, id := range vars {
-		if !free[id] {
-			c.errorAt(fn.TypeParameters[i].Span(), "type parameter %s must occur in the function signature", fn.TypeParameters[i].Token.Literal)
-			valid = false
+func (c *checker) quantify(parameters []*ast.TypeExpression, vars []*types.Type, typ *types.Type) *types.Type {
+	if typ == nil {
+		return nil
+	}
+	free := types.FreeVariables(typ)
+	for i, variable := range vars {
+		if free[variable.ID()] == nil {
+			c.errorAt(parameters[i].Span(), "type parameter %s must occur in the function signature", parameters[i].Token.Literal)
+			return nil
 		}
 	}
-	return valid
+	poly, err := types.Quantify(vars, typ)
+	if err != nil {
+		c.errorAt(parameters[0].Span(), "%s", err.Error())
+		return nil
+	}
+	return poly
 }
 
 // A flexible variable in a captured binding might otherwise unify with an
-// inner rigid parameter. That is a skolem escape, not a valid generalization.
+// inner rigid parameter. That is a skolem escape, not valid generalization.
 func (c *checker) noRigidEscape(fn *ast.FunctionLiteral, outer map[semantic.BindingID]*types.Type, vars []types.ID) bool {
 	for _, id := range slices.Sorted(maps.Keys(outer)) {
 		free := freeVariables(c.solver.Resolve(outer[id]))
@@ -145,60 +182,25 @@ func (c *checker) noRigidEscape(fn *ast.FunctionLiteral, outer map[semantic.Bind
 	return true
 }
 
-// Raw quantified declaration types cannot be stored or returned as ordinary
-// values outside their scope. Reading a generalized binding instantiates it;
-// the resulting fresh flexible variables do not violate this rule.
+// A closed quantified value may leave its scope; an unbound rigid variable
+// may not. Bound variables are excluded by types.FreeVariables.
 func (c *checker) checkRigidScope(typ *types.Type, span token.Span) {
-	free := freeVariables(c.solver.Resolve(typ))
-	for id := range free {
+	for id := range freeVariables(c.solver.Resolve(typ)) {
 		if c.solver.IsRigid(id) && !c.activeRigids[id] {
-			c.errorAt(span, "generic declaration type escapes its scope; use a specialized function value")
+			c.errorAt(span, "generic declaration type escapes its scope; use a quantified or specialized function value")
 			return
 		}
 	}
 }
 
-// A declaration macro may return its final declaration's scheme metadata
-// just as the ordinary let statement does. Storing that result in a binding
-// or returning it from a function still goes through checkRigidScope.
-func (c *checker) macroGenericDeclaration(node ast.Expression, typ *types.Type) bool {
-	last := lastExpansionStatement(node)
-	if last == nil {
-		return false
+
+func cloneOrMake[K comparable, V any](source map[K]V) map[K]V {
+	if source == nil {
+		return make(map[K]V)
 	}
-	if expr, ok := last.(*ast.ExpressionStatement); ok {
-		return c.macroGenericDeclaration(expr.Expression, typ)
-	}
-	decl, ok := last.(*ast.LetStatement)
-	if !ok {
-		return false
-	}
-	if !explicitGenericLiteral(decl.Value) {
-		return false
-	}
-	s, ok := c.schemes[c.binding(decl.Name)]
-	return ok && types.Equal(c.solver.Resolve(s.typ), typ)
+	return maps.Clone(source)
 }
 
-func lastExpansionStatement(node ast.Expression) ast.Statement {
-	expansion, ok := node.(*ast.MacroExpansion)
-	if !ok || expansion.Body == nil {
-		return nil
-	}
-	if n := len(expansion.Body.Statements); n != 0 {
-		return expansion.Body.Statements[n-1]
-	}
-	return nil
-}
-
-func explicitGenericLiteral(node ast.Expression) bool {
-	fn, ok := node.(*ast.FunctionLiteral)
-	return ok && len(fn.TypeParameters) != 0
-}
-
-func (c *checker) beginGenericCall(id semantic.BindingID, provisional *types.Type, vars []types.ID) {
-	if c.activeGenericCalls == nil {
-		c.activeGenericCalls = make(map[semantic.BindingID]scheme)
-	}
-	c.activeGenericCalls[id] = scheme{typ: provisional, vars: vars, explicit: true}
+func reservedTypeName(name string) bool {
+	return primitiveTypes[name] != nil || constructors[name] != types.Invalid
 }

@@ -73,6 +73,10 @@ func (p *Program) validateHeader() error {
 	if p == nil || p.Version != Version {
 		return fmt.Errorf("unsupported bytecode version")
 	}
+	return p.validateLayout()
+}
+
+func (p *Program) validateLayout() error {
 	if len(p.Code) == 0 || len(p.Code)%InstructionWidth != 0 {
 		return fmt.Errorf("empty or truncated bytecode")
 	}
@@ -82,6 +86,10 @@ func (p *Program) validateHeader() error {
 	if p.Slots > MaxSlots {
 		return fmt.Errorf("global slot limit exceeded")
 	}
+	return p.validateConstants()
+}
+
+func (p *Program) validateConstants() error {
 	for _, literal := range p.Constants {
 		if _, err := literal.Value(); err != nil {
 			return err
@@ -101,14 +109,19 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 			return fmt.Errorf("global slot out of bounds")
 		}
 	case Jump, JumpFalse, JumpTrue:
-		// Version 1 is an acyclic expression/branch subset.
-		if uint64(inst.Arg) <= uint64(pc) || uint64(inst.Arg) >= uint64(count) {
-			return fmt.Errorf("invalid forward jump target")
-		}
+		return validateForwardJump(inst.Arg, pc, count)
 	case Array:
 		if inst.Arg > MaxStack {
 			return fmt.Errorf("array operand exceeds stack limit")
 		}
+	}
+	return nil
+}
+
+// Version 1 is an acyclic expression/branch subset.
+func validateForwardJump(target uint32, pc, count int) error {
+	if uint64(target) <= uint64(pc) || uint64(target) >= uint64(count) {
+		return fmt.Errorf("invalid forward jump target")
 	}
 	return nil
 }

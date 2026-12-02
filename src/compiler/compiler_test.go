@@ -12,15 +12,24 @@ import (
 
 func assertSameValue(t *testing.T, actual, expected object.Object) {
 	t.Helper()
-	if actual == nil || expected == nil {
-		if actual != expected {
-			t.Fatal("different empty results")
+	if actual == nil {
+		if expected != nil {
+			t.Fatal("VM has no result")
 		}
 		return
 	}
+	if expected == nil {
+		t.Fatal("interpreter has no result")
+	}
+	if actual.Type() != expected.Type() {
+		t.Fatalf("VM type %v differs from interpreter %v", actual.Type(), expected.Type())
+	}
 	equal, err := object.EqualValues(actual, expected)
-	if err != nil || !equal || actual.Type() != expected.Type() {
-		t.Fatalf("VM %v differs from interpreter %v (%v)", actual, expected, err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !equal {
+		t.Fatalf("VM %v differs from interpreter %v", actual, expected)
 	}
 }
 
@@ -32,7 +41,8 @@ func TestCheckedBytecodeMatchesInterpreter(t *testing.T) {
 		"\"a\" + \"b\"", "if (true) { 42 } else { 0 }", "if (false) { 1 } else { 2 }",
 		"if (true) { 42 }", "if (false) { 42 }", "if (true) {} else { () }",
 		"false && (1 / 0 == 1)", "true || (1 / 0 == 1)", "true && false", "false || true",
-		"return 42; 7", "if (true) { return 42; }; 0",
+		"return 42; 7", "if (true) { return 42; }; 0", "return;",
+		"let flag = true; 1 + if (flag) { return 42; } else { 2 }",
 		"[1, 2, 3]", "let xs: Array[i64] = []; xs", "[1, 2][-1]", "\"日本\"[1]", "[1][10]",
 	} {
 		t.Run(source, func(t *testing.T) {
@@ -59,12 +69,21 @@ func TestCheckedBytecodeRuntimeErrors(t *testing.T) {
 			}
 			actual := vm.Run(p)
 			want := engine.NewSession(engine.Options{Typed: true}).Execute("vm.mk", source)
-			if len(actual.Diagnostics) != 1 || len(want.Diagnostics) != 1 {
-				t.Fatalf("VM %v interpreter %v", actual.Diagnostics, want.Diagnostics)
+			if len(actual.Diagnostics) != 1 {
+				t.Fatalf("VM diagnostics: %v", actual.Diagnostics)
+			}
+			if len(want.Diagnostics) != 1 {
+				t.Fatalf("interpreter diagnostics: %v", want.Diagnostics)
 			}
 			a, b := actual.Diagnostics[0], want.Diagnostics[0]
-			if a.Kind != b.Kind || a.Message != b.Message || a.Span.Start != b.Span.Start {
+			if a.Kind != b.Kind {
+				t.Fatalf("different diagnostic kinds: %v / %v", a, b)
+			}
+			if a.Message != b.Message {
 				t.Fatalf("different diagnostics: %v / %v", a, b)
+			}
+			if a.Span.Start != b.Span.Start {
+				t.Fatalf("different diagnostic positions: %v / %v", a, b)
 			}
 		})
 	}

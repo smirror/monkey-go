@@ -38,8 +38,11 @@ func (m *machine) run() Result {
 		if err != nil {
 			return failureResult(invalid(err.Error()))
 		}
-		if inst.Op == bytecode.Halt {
+		switch inst.Op {
+		case bytecode.Halt:
 			return m.halt()
+		case bytecode.Return:
+			return m.returnValue(m.program.Spans[pc])
 		}
 		m.pc++
 		span := m.program.Spans[pc]
@@ -94,4 +97,13 @@ func (m *machine) take(count uint32) ([]object.Object, *object.Error) {
 	values := m.stack[offset:]
 	m.stack = m.stack[:offset]
 	return values, nil
+}
+
+// A source-level return abandons pending expression operands in this frame.
+func (m *machine) returnValue(span token.Span) Result {
+	values, failure := m.take(1)
+	if failure != nil {
+		return failureResult(located(failure, span))
+	}
+	return Result{Value: values[0]}
 }
