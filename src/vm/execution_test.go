@@ -24,6 +24,7 @@ func TestExecutionValues(t *testing.T) {
 		{"index", []bytecode.Instruction{c(0), c(1), arg(bytecode.Array, 2), c(0), op(bytecode.Index)}, "42"},
 		{"branch true", []bytecode.Instruction{c(2), arg(bytecode.JumpTrue, 4), c(0), arg(bytecode.Jump, 5), c(1)}, "42"},
 		{"branch false", []bytecode.Instruction{c(3), arg(bytecode.JumpFalse, 4), c(0), arg(bytecode.Jump, 5), c(1)}, "42"},
+		{"branch not taken", []bytecode.Instruction{c(3), arg(bytecode.JumpTrue, 4), c(0), arg(bytecode.Jump, 5), c(1)}, "1"},
 		{"return pending", []bytecode.Instruction{c(0), c(1), op(bytecode.Return)}, "42"},
 	}{
 		t.Run(tc.name, func(t *testing.T) {
