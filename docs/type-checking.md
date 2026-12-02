@@ -68,11 +68,15 @@ implicitly extract its payload. A failed presence test narrows it to None.
 Result tag guards narrow the inactive payload to Never. Predicates and
 unwrap_or also accept unions of their supported tagged alternatives.
 
-Mutable bindings, by-name parameters, recursive cells, repeated index or
-call expressions, and unresolved generic types are deliberately excluded
-from refinement. Full mutation/capture invalidation, user-defined type
-predicates, explicit payload extraction syntax and match/exhaustiveness
-are separate steps. Contradictory branches are still checked.
+Non-global mutable local, parameter and iteration bindings may narrow if
+they are not captured by any closure or deferred/candidate frame. Assignment
+checks against the declared type and invalidates the read refinement.
+A condition cannot reintroduce a fact for a cell it writes. Loop backedges
+and unordered hash pairs conservatively discard mutable facts. Captured,
+global mutable, recursive and by-name bindings, repeated index/call
+expressions and unresolved generic types remain excluded. User-defined
+predicates, payload patterns and broader effect analysis are separate.
+Contradictory branches are still checked.
 
 ## Compiler interface and limits
 

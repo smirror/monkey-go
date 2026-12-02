@@ -31,6 +31,7 @@ func (c *checker) hashMap(node *ast.HashMapLiteral, expected *types.Type, ret *r
 	keyType := typeArgument(expected, types.HashMap, 0)
 	valueType := typeArgument(expected, types.HashMap, 1)
 	var keys, values []*types.Type
+	c.flow = c.withoutMutableFacts(c.flow)
 	for _, key := range orderedKeys(node) {
 		// Hash literal pair order is unspecified. Facts established by one
 		// pair must not justify operations in another pair.

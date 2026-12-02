@@ -61,6 +61,11 @@ func (c *checker) afterBranches(condition ast.Expression, left, right flowBranch
 }
 
 func (c *checker) refineCondition(node ast.Expression, truth bool, base flowFacts) flowFacts {
+	facts := c.conditionFacts(node, truth, base)
+	return c.withoutConditionWrites(node, facts)
+}
+
+func (c *checker) conditionFacts(node ast.Expression, truth bool, base flowFacts) flowFacts {
 	switch n := node.(type) {
 	case *ast.PrefixExpression:
 		if n.Operator == token.BANG {
@@ -135,7 +140,7 @@ func (c *checker) refinePredicate(node *ast.CallExpression, truth bool, base flo
 func (c *checker) refineBinding(name *ast.Identifier, base flowFacts, refine func(*types.Type) *types.Type) flowFacts {
 	id := c.result.Analysis.References[name].Binding
 	binding, ok := c.result.Analysis.Bindings[id]
-	if !ok || !stableBinding(binding) {
+	if !ok || !c.refinableBinding(binding) {
 		return base
 	}
 	typ := c.flowType(id, base)
