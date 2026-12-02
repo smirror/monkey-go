@@ -20,8 +20,8 @@ func TestExplicitGenericFunctions(t *testing.T) {
 		{"let id = fn[T](x: T) -> T { x };", "fn[T](T)->T"},
 		{"fn[T](x: T) -> T { x }", "fn[T](T)->T"},
 		{"fn[T](x: T) -> T { x }(1)", "i64"},
-		{"let make = fn() { let id = fn[T](x: T) -> T { x }; }; let f = make(); f(1); f("text")", "String"},
-		{"let make = macro(name: ident) { let name = fn[T](x: T) -> T { x }; }; let alias = make(id); alias(1); alias("text")", "String"},
+		{"let make = fn() { let id = fn[T](x: T) -> T { x }; }; let f = make(); f(1); f(\"text\")", "String"},
+		{"let make = macro(name: ident) { let name = fn[T](x: T) -> T { x }; }; let alias = make(id); alias(1); alias(\"text\")", "String"},
 		{"let outer = fn(x: i64) { let keep = fn[T](y: T) -> i64 { x }; keep(true) }; outer(1)", "i64"},
 		{"let outer = fn[T](x: T) -> T { let inner = fn[T](y: T) -> T { y }; let get = fn() { x }; get() }; outer(1)", "i64"},
 	} {
