@@ -47,7 +47,7 @@ func (l interpreterLowering) node(node ast.Node) (ast.Node, bool) {
 	case *ast.FunctionLiteral:
 		return eraseFunctionAnnotations(n), true
 	case *ast.IndexExpression:
-		if l.result.Analysis.TypeApplications[n] != nil {
+		if l.result.Analysis.TypeApplications[n] {
 			return n.Left, true
 		}
 	case *ast.IntegerLiteral:
