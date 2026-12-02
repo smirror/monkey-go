@@ -19,7 +19,7 @@ const (
 	ExitUsage   = 2
 )
 
-const usage = "Usage: monkey [repl [--module-root DIR] | run [--module-root DIR] [--fs-root DIR] [--fs-write] <file> [args...] | check <file> | help]\n"
+const usage = "Usage: monkey [repl [--module-root DIR] | run [--module-root DIR] [--fs-root DIR] [--fs-write] <file> [args...] | check [--types] <file> | help]\n"
 
 // Streams separates the process boundary from the command implementation.
 // Callers supply non-nil readers and writers.
@@ -39,7 +39,7 @@ func Run(args []string, streams Streams) int {
 	case "run":
 		return runFile(args[1:], streams)
 	case "check":
-		return executeFile(args[1:], streams, fileExecution{checkOnly: true})
+		return runCheck(args[1:], streams)
 	case "help", "-h", "--help":
 		return showHelp(args[1:], streams)
 	default:
@@ -85,8 +85,18 @@ func finishREPL(streams Streams, name string, modules engine.ModuleOptions) int 
 
 type fileExecution struct {
 	checkOnly bool
+	checkTypes bool
 	files     fileio.Access
 	modules   engine.ModuleOptions
+}
+
+func runCheck(args []string, streams Streams) int {
+	mode := fileExecution{checkOnly: true}
+	if len(args) > 0 && args[0] == "--types" {
+		mode.checkTypes = true
+		args = args[1:]
+	}
+	return executeFile(args, streams, mode)
 }
 
 func executeFile(args []string, streams Streams, mode fileExecution) int {
@@ -105,6 +115,10 @@ func executeFile(args []string, streams Streams, mode fileExecution) int {
 
 func processSource(args []string, source string, streams Streams, mode fileExecution) int {
 	if mode.checkOnly {
+		if mode.checkTypes {
+			result := engine.AnalyzeTypes(args[0], source)
+			return reportDiagnostics(streams.Err, result.Diagnostics)
+		}
 		return reportDiagnostics(streams.Err, engine.Check(args[0], source))
 	}
 	session := engine.NewSession(engine.Options{

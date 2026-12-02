@@ -90,7 +90,7 @@ func (c *checker) argument(expr ast.Expression, expected *types.Type, mode seman
 	}
 	local := &returns{expected: expected}
 	normal, _ := c.inFlow(c.flow, func() *types.Type {
-		return c.expression(expr, nil, local)
+		return c.expression(expr, expected, local)
 	})
 	actual := c.join(append(local.values, normal)...)
 	if expected != nil {

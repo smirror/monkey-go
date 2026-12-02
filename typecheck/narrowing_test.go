@@ -25,6 +25,15 @@ func TestStableBindingNarrowing(t *testing.T) {
 		{"let r: Result[i64, String] = err(\"x\"); if (is_ok(r)) { error_value(r) } else { error_value(r) }", "Union[Option[Never],Option[String]]"},
 		{"let x: Option[i64] | None = get([1], 0); if (is_some(x)) { unwrap_or(x, 0) } else { 0 }", "i64"},
 		{"let x = if (true) { some(1) } else { none() }; unwrap_or(x, 0)", "i64"},
+		{"let x = [1][0]; if (x != none()) { x + 1 } else { return 0; }; x + 2", "i64"},
+		{"let x = [1][0]; if (true) { if (x == none()) { return 0; }; () }; x + 2", "i64"},
+		{"let x = [1][0]; if (false) { () } else { if (x == none()) { return 0; }; () }; x + 2", "i64"},
+		{"let x = [1][0]; true && (x != none()); false || (x == none())", "Bool"},
+		{"let x = [1][0]; false && (x != none()); true || (x == none())", "Bool"},
+		{"let x = [1][0]; if (is_some(get([1],0))) { 1 } else { 0 }", "i64"},
+		{"let f = fn(x) { if (x == none()) { true } else { false } }; f(1)", "Bool"},
+		{"let r: Result[i64,String] | Result[Bool,i64] = ok(1); if (is_ok(r)) { 0 } else { 1 }; error_value(r)", "Option[Union[String,i64]]"},
+		{"let x: Option[i64] | Option[String] = some(1); if (is_some(x)) { 1 } else { 0 }; unwrap_or(x, 0)", "Union[String,i64]"},
 	} {
 		t.Run(tc.source, func(t *testing.T) { checkType(t, tc.source, tc.want) })
 	}
@@ -53,8 +62,11 @@ func TestNarrowingRejectsUnstableOrUnguardedReads(t *testing.T) {
 
 func TestNarrowingChangesReadNotBinding(t *testing.T) {
 	result := engine.AnalyzeTypes("typed.mk", "let x = [1][0]; if (x == none()) { return 0; }; x")
-	if len(result.Diagnostics) != 0 || result.Next == nil {
+	if len(result.Diagnostics) != 0 {
 		t.Fatalf("unexpected diagnostics: %+v", result.Diagnostics)
+	}
+	if result.Next == nil {
+		t.Fatal("missing accepted state")
 	}
 	program := result.Analysis.Program
 	decl := program.Statements[0].(*ast.LetStatement)
@@ -66,7 +78,11 @@ func TestNarrowingChangesReadNotBinding(t *testing.T) {
 	if got := typecheck.Display(result.Analysis.BindingTypes[id]); got != "Union[None,i64]" {
 		t.Fatalf("binding type = %s", got)
 	}
-	if typ, ok := result.Next.Lookup("x"); !ok || typecheck.Display(typ) != "Union[None,i64]" {
+	typ, ok := result.Next.Lookup("x")
+	if !ok {
+		t.Fatal("missing persistent binding")
+	}
+	if typecheck.Display(typ) != "Union[None,i64]" {
 		t.Fatal("a local fact escaped into persistent session types")
 	}
 }

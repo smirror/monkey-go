@@ -32,26 +32,32 @@ func mergeFlow(left, right flowFacts) flowFacts {
 	return result
 }
 
-func mergeNormalFlow(left *types.Type, l flowFacts, right *types.Type, r flowFacts) flowFacts {
-	if left.Kind() == types.Never {
-		return r
-	}
-	if right.Kind() == types.Never {
-		return l
-	}
-	return mergeFlow(l, r)
+type flowBranch struct {
+	typ *types.Type
+	facts flowFacts
 }
 
-func (c *checker) afterBranches(condition ast.Expression, left *types.Type, l flowFacts, right *types.Type, r flowFacts) {
-	if literal, ok := condition.(*ast.Boolean); ok {
-		if literal.Value {
-			c.flow = l
-		} else {
-			c.flow = r
-		}
+func mergeNormalFlow(left, right flowBranch) flowFacts {
+	if left.typ.Kind() == types.Never {
+		return right.facts
+	}
+	if right.typ.Kind() == types.Never {
+		return left.facts
+	}
+	return mergeFlow(left.facts, right.facts)
+}
+
+func (c *checker) afterBranches(condition ast.Expression, left, right flowBranch) {
+	literal, ok := condition.(*ast.Boolean)
+	if !ok {
+		c.flow = mergeNormalFlow(left, right)
 		return
 	}
-	c.flow = mergeNormalFlow(left, l, right, r)
+	if literal.Value {
+		c.flow = left.facts
+	} else {
+		c.flow = right.facts
+	}
 }
 
 func (c *checker) refineCondition(node ast.Expression, truth bool, base flowFacts) flowFacts {
@@ -129,26 +135,48 @@ func (c *checker) refinePredicate(node *ast.CallExpression, truth bool, base flo
 func (c *checker) refineBinding(name *ast.Identifier, base flowFacts, refine func(*types.Type) *types.Type) flowFacts {
 	id := c.result.Analysis.References[name].Binding
 	binding, ok := c.result.Analysis.Bindings[id]
-	if !ok || binding.Mutable || binding.ByName || binding.Recursive ||
-		binding.Kind == semantic.BuiltinBinding || binding.Kind == semantic.ModuleBinding {
+	if !ok || !stableBinding(binding) {
 		return base
 	}
-	typ := base[id]
-	if typ == nil {
-		typ = c.solver.Resolve(c.bindings[id])
-	}
-	// A generic variable may later be instantiated as None. Refining its
-	// abstract type would silently specialize or exclude valid instances.
+	typ := c.flowType(id, base)
+	// Unresolved generic parameters may later be instantiated as None.
 	if !types.Concrete(typ) {
 		return base
 	}
-	narrowed := refine(typ)
-	if narrowed == nil || narrowed.Kind() == types.Never || types.Equal(typ, narrowed) {
-		// Keep checking impossible branches conservatively; do not let a
-		// contradictory predicate become an arbitrary type assumption.
+	return addRefinement(base, id, typ, refine(typ))
+}
+
+func stableBinding(binding semantic.Binding) bool {
+	switch binding.Kind {
+	case semantic.BuiltinBinding, semantic.ModuleBinding:
+		return false
+	}
+	if binding.Mutable || binding.ByName {
+		return false
+	}
+	return !binding.Recursive
+}
+
+func (c *checker) flowType(id semantic.BindingID, base flowFacts) *types.Type {
+	if typ := base[id]; typ != nil {
+		return typ
+	}
+	return c.solver.Resolve(c.bindings[id])
+}
+
+// Contradictory branches are checked conservatively; do not use an
+// impossible predicate as evidence for an arbitrary type.
+func addRefinement(base flowFacts, id semantic.BindingID, original, narrowed *types.Type) flowFacts {
+	if narrowed == nil || narrowed.Kind() == types.Never {
+		return base
+	}
+	if types.Equal(original, narrowed) {
 		return base
 	}
 	result := maps.Clone(base)
+	if result == nil {
+		result = make(flowFacts)
+	}
 	result[id] = narrowed
 	return result
 }

@@ -19,7 +19,7 @@ func (c *checker) expression(node ast.Expression, expected *types.Type, ret *ret
 func (c *checker) infer(node ast.Expression, expected *types.Type, ret *returns) *types.Type {
 	switch n := node.(type) {
 	case *ast.IntegerLiteral:
-		return types.I64
+		return c.integerLiteral(n, expected)
 	case *ast.FloatLiteral:
 		return types.F64
 	case *ast.Boolean:
@@ -33,7 +33,7 @@ func (c *checker) infer(node ast.Expression, expected *types.Type, ret *returns)
 	case *ast.InfixExpression:
 		return c.infix(n, ret)
 	case *ast.PrefixExpression:
-		return c.prefix(n, ret)
+		return c.prefix(n, expected, ret)
 	default:
 		return c.composite(n, expected, ret)
 	}
@@ -63,13 +63,13 @@ func (c *checker) composite(node ast.Expression, expected *types.Type, ret *retu
 	}
 }
 
-func (c *checker) prefix(node *ast.PrefixExpression, ret *returns) *types.Type {
-	right := c.expression(node.Right, nil, ret)
+func (c *checker) prefix(node *ast.PrefixExpression, expected *types.Type, ret *returns) *types.Type {
+	right := c.expression(node.Right, prefixHint(node, expected), ret)
 	if right.Kind() == types.Never || right == nil {
 		return right
 	}
 	if node.Operator == "!" {
-		return types.Bool // Preserve existing truthiness, even for generic values.
+		return types.Bool
 	}
 	operation, err := types.Unary(node.Operator, right)
 	if err != nil {
@@ -80,14 +80,14 @@ func (c *checker) prefix(node *ast.PrefixExpression, ret *returns) *types.Type {
 }
 
 func (c *checker) conditional(node *ast.IfExpression, expected *types.Type, ret *returns) *types.Type {
-	condition := c.expression(node.Condition, nil, ret)
+	condition := c.expression(node.Condition, types.Bool, ret)
 	truth := c.refineCondition(node.Condition, true, c.flow)
 	falsity := c.refineCondition(node.Condition, false, c.flow)
 	if node.Alternative == nil {
 		left, after := c.inFlow(truth, func() *types.Type {
 			return c.block(node.Consequence, ret)
 		})
-		c.afterBranches(node.Condition, left, after, types.UnitType, falsity)
+		c.afterBranches(node.Condition, flowBranch{left, after}, flowBranch{types.UnitType, falsity})
 		if condition.Kind() == types.Never || definitelyExits(node.Condition, left) {
 			return types.NeverType
 		}
@@ -99,7 +99,7 @@ func (c *checker) conditional(node *ast.IfExpression, expected *types.Type, ret 
 	right, rightFlow := c.inFlow(falsity, func() *types.Type {
 		return c.blockExpected(node.Alternative, expected, ret)
 	})
-	c.afterBranches(node.Condition, left, leftFlow, right, rightFlow)
+	c.afterBranches(node.Condition, flowBranch{left, leftFlow}, flowBranch{right, rightFlow})
 	if condition.Kind() == types.Never {
 		return condition
 	}

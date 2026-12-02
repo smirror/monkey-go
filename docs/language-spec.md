@@ -173,8 +173,9 @@ branch's last evaluated statement. Without else, it discards ordinary body
 results and returns Unit on either condition; all control-flow exits still
 propagate. false and Unit are falsey; all other ordinary values are truthy,
 including zero, empty strings, empty collections, None and Err. Tests of
-presence/success use explicit predicates rather than truthiness. Boolean-only
-conditions are a future static type-checking decision.
+presence/success use explicit predicates rather than truthiness. The opt-in
+static analysis requires Bool for if/while conditions, ! and logical operands;
+the compatibility-mode runtime retains existing truthiness.
 
 for evaluates its iterable once in the outer scope, then iterates Array or
 Range values. A Range is lazy; range(stop), range(start, stop), and
