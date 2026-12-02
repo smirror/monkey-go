@@ -68,12 +68,14 @@ func evalLiteral(node ast.Expression, env *object.Environment) object.Object {
 	case *ast.StringLiteral:
 		return &object.String{Value: node.Value}
 	default:
-		return evalCompositeLiteral(node, env)
+		return evalCompositeExpression(node, env)
 	}
 }
 
-func evalCompositeLiteral(node ast.Expression, env *object.Environment) object.Object {
+func evalCompositeExpression(node ast.Expression, env *object.Environment) object.Object {
 	switch node := node.(type) {
+	case *ast.MatchExpression:
+		return evalMatchExpression(node, env)
 	case *ast.FunctionLiteral:
 		if err := unsupportedFunctionAnnotation(node); err != nil {
 			return err

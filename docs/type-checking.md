@@ -75,8 +75,9 @@ checks against the declared type and invalidates the read refinement.
 A condition cannot reintroduce a fact for a cell it writes. Loop backedges
 and unordered hash pairs conservatively discard mutable facts. Captured,
 global mutable, recursive and by-name bindings, repeated index/call
-expressions and unresolved generic types remain excluded. User-defined
-predicates, payload patterns and broader effect analysis are separate.
+expressions and unresolved generic types remain excluded. Tagged patterns safely extract Option and Result payloads with exhaustiveness
+checks. See [pattern matching](pattern-matching.md). User-defined predicates,
+literal/structural patterns and broader effect analysis are separate.
 Contradictory branches are still checked.
 
 ## Compiler interface and limits

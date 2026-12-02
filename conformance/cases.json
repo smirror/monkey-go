@@ -1904,5 +1904,80 @@
         }
       }
     ]
+  },
+  {
+    "name": "match-option-payload",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "match some(40) { Some(v) => v + 2, None => 0 }",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "match-nested-option",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "match some(none()) { Some(Some(x)) => x, Some(None) => 42, None => 0 }",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "match-result-payload",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "match err(\"bad\") { Ok(v) => v, Err(e) => e }",
+        "want": {
+          "value": {
+            "type": "STRING",
+            "inspect": "bad"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "match-subject-once",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let mut n = 0; let next = fn() { n += 1; some(n) }; match next() { Some(v) => v, None => 0 }; n",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "1"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "match-arm-local-shadow",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let x = 42; match some(1) { Some(x) => x, None => 0 }; x",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          }
+        }
+      }
+    ]
   }
 ]

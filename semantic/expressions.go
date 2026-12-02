@@ -17,6 +17,8 @@ func (r *resolver) expression(node ast.Expression, ctx context) {
 		r.infix(node, ctx)
 	case *ast.IfExpression:
 		r.conditional(node, ctx)
+	case *ast.MatchExpression:
+		r.matchExpression(node, ctx)
 	case *ast.FunctionLiteral:
 		r.function(node, ctx)
 	default:
