@@ -54,7 +54,7 @@ func newAnalysis(program *ast.Program, state *State) *Analysis {
 		Scopes: map[ScopeID]Scope{rootScopeID: {ID: rootScopeID, Frame: rootFrameID, Kind: RootScope}},
 		Functions: make(map[*ast.FunctionLiteral]FrameID),
 		Loops: make(map[ast.Statement]Loop), Controls: make(map[ast.Statement]LoopID),
-		Calls: make(map[*ast.CallExpression]Call),
+		Calls: make(map[*ast.CallExpression]Call), TypeApplications: make(map[*ast.IndexExpression]bool),
 		Types: make(map[ast.Node]*types.Type), BindingTypes: make(map[BindingID]*types.Type),
 	}
 }

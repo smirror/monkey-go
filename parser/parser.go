@@ -624,15 +624,24 @@ func (p *Parser) parseExpressionList(end token.TokenType) []ast.Expression {
 }
 
 func (p *Parser) parseIndexExpression(left ast.Expression) ast.Expression {
-	exp := &ast.IndexExpression{Token: p.curToken, Left: left}
+	if _, named := left.(*ast.Identifier); named {
+		if candidate := p.tryTypeArgumentCall(left); candidate != nil {
+			return candidate
+		}
+	}
+	if value := p.parseValueIndex(left); value != nil {
+		return value
+	}
+	return nil
+}
 
+func (p *Parser) parseValueIndex(left ast.Expression) *ast.IndexExpression {
+	exp := &ast.IndexExpression{Token: p.curToken, Left: left}
 	p.nextToken()
 	exp.Index = p.parseExpression(LOWEST)
-
-	if !p.expectPeek(token.RBRACKET) {
+	if exp.Index == nil || !p.expectPeek(token.RBRACKET) {
 		return nil
 	}
-
 	return exp
 }
 
