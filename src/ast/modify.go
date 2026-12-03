@@ -57,15 +57,6 @@ func modifyStatementChildren(node Statement, visit Modifier) Statement {
 		copyNode := *n
 		copyNode.Expression = modifyExpression(n.Expression, visit)
 		return &copyNode
-	case *DestructureStatement:
-		return modifyDestructure(n, visit)
-	case *TypeAliasStatement:
-		return modifyTypeAlias(n, visit)
-	case *LetStatement:
-		copyNode := *n
-		copyNode.Name = copyIdentifier(n.Name, visit)
-		copyNode.Value = modifyExpression(n.Value, visit)
-		return &copyNode
 	case *ReturnStatement:
 		copyNode := *n
 		copyNode.ReturnValue = modifyExpression(n.ReturnValue, visit)
@@ -88,6 +79,23 @@ func modifyStatementChildren(node Statement, visit Modifier) Statement {
 	case *BlockStatement:
 		copyNode := *n
 		copyNode.Statements = modifyNodes(n.Statements, visit)
+		return &copyNode
+	}
+	return modifyDeclarationChildren(node, visit)
+}
+
+func modifyDeclarationChildren(node Statement, visit Modifier) Statement {
+	switch n := node.(type) {
+	case *DestructureStatement:
+		return modifyDestructure(n, visit)
+	case *TypeAliasStatement:
+		return modifyTypeAlias(n, visit)
+	case *StructStatement:
+		return modifyStruct(n, visit)
+	case *LetStatement:
+		copyNode := *n
+		copyNode.Name = copyIdentifier(n.Name, visit)
+		copyNode.Value = modifyExpression(n.Value, visit)
 		return &copyNode
 	}
 	return node
@@ -115,6 +123,15 @@ func modifyExpressionChildren(node Expression, visit Modifier) Expression {
 		copyNode.Function = modifyExpression(n.Function, visit)
 		copyNode.Arguments = modifyNodes(n.Arguments, visit)
 		return &copyNode
+	case *MacroExpansion:
+		return modifyExpansion(n, visit)
+	default:
+		return modifyAccessChildren(node, visit)
+	}
+}
+
+func modifyAccessChildren(node Expression, visit Modifier) Expression {
+	switch n := node.(type) {
 	case *IndexExpression:
 		copyNode := *n
 		copyNode.Left = modifyExpression(n.Left, visit)
@@ -123,10 +140,13 @@ func modifyExpressionChildren(node Expression, visit Modifier) Expression {
 			copyNode.TypeArguments = modifyNodes(n.TypeArguments, visit)
 		}
 		return &copyNode
-	case *MacroExpansion:
-		return modifyExpansion(n, visit)
+	case *RecordLiteral:
+		return modifyRecord(n, visit)
+	case *FieldExpression:
+		return modifyField(n, visit)
+	default:
+		return modifyLiteralChildren(node, visit)
 	}
-	return modifyLiteralChildren(node, visit)
 }
 
 func modifyLiteralChildren(node Expression, visit Modifier) Expression {

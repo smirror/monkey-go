@@ -30,20 +30,31 @@ func (r *resolver) composite(node ast.Expression, ctx context) {
 	switch node := node.(type) {
 	case *ast.CallExpression:
 		r.call(node, ctx)
+	case *ast.MacroExpansion:
+		local := r.child(ctx.scope, MacroScope, ctx.scope.info.Frame)
+		local.context = node.Context
+		ctx.scope = local
+		r.block(node.Body, ctx)
+	default:
+		r.collectionExpression(node, ctx)
+	}
+}
+
+func (r *resolver) collectionExpression(expr ast.Expression, ctx context) {
+	switch node := expr.(type) {
 	case *ast.ArrayLiteral:
 		r.sequence(node.Elements, ctx)
 	case *ast.TupleLiteral:
 		r.sequence(node.Elements, ctx)
 	case *ast.HashMapLiteral:
 		r.hashMap(node, ctx)
+	case *ast.RecordLiteral:
+		r.recordLiteral(node, ctx)
+	case *ast.FieldExpression:
+		r.expression(node.Left, ctx)
 	case *ast.IndexExpression:
 		r.expression(node.Left, ctx)
 		r.expression(node.Index, ctx)
-	case *ast.MacroExpansion:
-		local := r.child(ctx.scope, MacroScope, ctx.scope.info.Frame)
-		local.context = node.Context
-		ctx.scope = local
-		r.block(node.Body, ctx)
 	default:
 		r.errorAt(node.Span(), "unsupported executable expression %T (expand macros first)", node)
 	}

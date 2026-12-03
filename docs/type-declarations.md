@@ -27,5 +27,38 @@ successful whole submission before runtime evaluation, so a later
 runtime error does not roll them back; a failed check commits nothing.
 Unchecked execution rejects type declarations.
 
-Struct/record and generic named type declarations are separate slices.
 Compiler/VM integration is deliberately untouched.
+
+
+## Nominal structs
+
+```monkey
+struct Point { x: f64, y: f64 }
+let p = new Point { y: 2, x: 1 };
+p.x;
+type Position = Point;
+let q: Position = new Point { x: 1.0, y: 2.0 };
+p == q;
+```
+
+A struct declaration creates a nominal identity and an ordered field layout.
+Two separately declared structs with identical field types are not assignable
+to each other and compare unequal. A type alias preserves the original
+identity. Fields may use previously declared closed types. Empty structs,
+nested fields and explicit callable field types are supported. Generic,
+recursive and forward-referenced structs, structural record subtyping,
+methods and field updates are deferred. Direct top-level declarations only.
+
+The explicit new prefix avoids ambiguity with if/match/loop bodies; new and
+struct are contextual identifiers. Initializers must name each declared
+field exactly once. They evaluate in written order but values are stored
+in declaration order. A field access has the declared type, not an
+optional lookup; missing fields are static errors. Unchecked construction
+is rejected. Record values compare structurally within the same nominal
+type, are not hash keys, and have no direct mutation API. type reports
+RECORD. Runtime descriptors have process-local declaration identities;
+no serialized layout ABI is introduced.
+
+A callable-valued field can be called normally; when lexical resolution
+needs to know its evaluation mode or explicit type arguments, bind it with
+an explicit callable annotation. This does not extend inference rules 4/5.

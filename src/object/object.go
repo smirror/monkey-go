@@ -29,6 +29,7 @@ const (
 	BUILTIN_OBJ      = "BUILTIN"
 	ARRAY_OBJ        = "ARRAY"
 	TUPLE_OBJ        = "TUPLE"
+	RECORD_OBJ       = "RECORD"
 	RANGE_OBJ        = "RANGE"
 	HASHMAP_OBJ      = "HASHMAP"
 )

@@ -44,6 +44,7 @@ var precedencs = map[token.TokenType]int{
 	token.MODULO:          PRODUCT,     // %
 	token.LPAREN:          CALL,        // (
 	token.LBRACKET:        INDEX,       // [
+	token.DOT:             INDEX,       // .
 }
 
 type (
@@ -113,6 +114,7 @@ func New(l *lexer.Lexer) *Parser {
 	p.registerInfix(token.OR, p.parseInfixExpression)
 	p.registerInfix(token.LPAREN, p.parseCallExpression)
 	p.registerInfix(token.LBRACKET, p.parseIndexExpression)
+	p.registerInfix(token.DOT, p.parseFieldExpression)
 	p.registerInfix(token.ASSIGN, p.parseAssignExpression)
 	p.registerInfix(token.PLUS_ASSIGN, p.parseAssignExpression)
 	p.registerInfix(token.MINUS_ASSIGN, p.parseAssignExpression)
@@ -192,6 +194,9 @@ func (p *Parser) parseContextualStatement() ast.Statement {
 	if p.typeAliasStart() {
 		return p.parseTypeAlias()
 	}
+	if p.structDeclarationStart() {
+		return p.parseStructDeclaration()
+	}
 	if p.curTokenIs(token.IDENT) && p.peekTokenIs(token.COLON) {
 		return p.parseLabeledLoop()
 	}
@@ -262,6 +267,9 @@ func (p *Parser) parseExpressionStatement() ast.Statement {
 }
 
 func (p *Parser) parseIdentifier() ast.Expression {
+	if p.recordLiteralStart() {
+		return p.parseRecordLiteral()
+	}
 	return identifier(p.curToken)
 }
 
