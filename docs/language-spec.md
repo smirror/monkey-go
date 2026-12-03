@@ -451,3 +451,9 @@ subsequent specification amendments. Current interpreter semantics are not a cla
 static safety. The baseline covers all implemented core semantics, but the
 full grammar and host-specific failure mapping still use the implementation
 and unit tests as supplementary reference.
+
+### Type alias declarations
+
+`type Name = Type` introduces a top-level type alias in checked source.
+It is not a value binding; `type(value)` retains its builtin meaning.
+See [type declarations](type-declarations.md).

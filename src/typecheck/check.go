@@ -20,6 +20,7 @@ type State struct {
 	names    *semantic.State
 	bindings map[semantic.BindingID]*types.Type
 	schemes  map[semantic.BindingID]scheme
+	declaredTypes map[string]*types.Type
 }
 
 func NewState(options semantic.Options) *State {
@@ -27,6 +28,7 @@ func NewState(options semantic.Options) *State {
 		names:    semantic.NewState(options),
 		bindings: make(map[semantic.BindingID]*types.Type),
 		schemes:  make(map[semantic.BindingID]scheme),
+		declaredTypes: make(map[string]*types.Type),
 	}
 }
 
@@ -51,6 +53,7 @@ type Result struct {
 
 type checker struct {
 	typeNames          map[string]*types.Type
+	declaredTypes map[string]*types.Type
 	activeRigids       map[types.ID]bool
 	activeGenericCalls map[semantic.BindingID]scheme
 	result             *Result
@@ -87,7 +90,7 @@ func Check(program *ast.Program, previous *State) *Result {
 	c := &checker{
 		result: result, bindings: maps.Clone(previous.bindings), schemes: maps.Clone(previous.schemes),
 		nodes: make(map[ast.Node]*types.Type), generalized: make(map[types.ID]bool),
-		flow: make(flowFacts),
+		flow: make(flowFacts), declaredTypes: cloneOrMake(previous.declaredTypes),
 	}
 	for id, scheme := range c.schemes {
 		c.rememberScheme(id, scheme)
@@ -170,6 +173,7 @@ func (c *checker) commit() {
 	analysis.BindingTypes = c.bindings
 	next := &State{
 		names: analysis.Next, bindings: maps.Clone(c.bindings), schemes: maps.Clone(c.schemes),
+		declaredTypes: maps.Clone(c.declaredTypes),
 	}
 	maps.DeleteFunc(next.bindings, func(id semantic.BindingID, _ *types.Type) bool {
 		binding := analysis.Bindings[id]

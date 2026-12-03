@@ -42,6 +42,7 @@ type State struct {
 	builtins   map[string]BindingID
 	bindings   map[BindingID]Binding
 	signatures map[BindingID]signature
+	typeShapes map[string]annotationShape
 	ids        counters
 	rootSlots  int
 }
@@ -52,6 +53,7 @@ func NewState(options Options) *State {
 		builtins:   make(map[string]BindingID),
 		bindings:   make(map[BindingID]Binding),
 		signatures: make(map[BindingID]signature),
+		typeShapes: make(map[string]annotationShape),
 		ids:        counters{frame: rootFrameID, scope: rootScopeID},
 	}
 	names := slices.Clone(options.Builtins)
@@ -95,6 +97,7 @@ func (s *State) copy() *State {
 	out.bindings = maps.Clone(s.bindings)
 	out.builtins = maps.Clone(s.builtins)
 	out.signatures = maps.Clone(s.signatures)
+	out.typeShapes = maps.Clone(s.typeShapes)
 	return &out
 }
 

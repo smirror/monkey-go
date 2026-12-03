@@ -38,7 +38,7 @@ func (r *resolver) let(node *ast.LetStatement, ctx context) {
 	if fn, ok := node.Value.(*ast.FunctionLiteral); ok {
 		d.recursive = true
 		id := r.declare(d, ctx)
-		r.recordSignature(id, functionSignature(fn))
+		r.recordSignature(id, r.functionSignature(fn))
 		r.recordAnnotatedSignature(id, node.Name.Annotation)
 		r.function(fn, ctx)
 		return

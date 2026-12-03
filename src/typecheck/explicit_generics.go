@@ -124,7 +124,7 @@ func (c *checker) declareTypeParameters(parameters []*ast.TypeExpression) []*typ
 	seen := make(map[string]bool)
 	for _, parameter := range parameters {
 		name := parameter.Token.Literal
-		if seen[name] || reservedTypeName(name) {
+		if seen[name] || c.reservedParameterName(name) {
 			c.errorAt(parameter.Span(), "invalid or reserved type parameter name %s", name)
 			continue
 		}
@@ -203,4 +203,8 @@ func cloneOrMake[K comparable, V any](source map[K]V) map[K]V {
 
 func reservedTypeName(name string) bool {
 	return primitiveTypes[name] != nil || constructors[name] != types.Invalid
+}
+
+func (c *checker) reservedParameterName(name string) bool {
+	return reservedTypeName(name) || c.declaredTypes[name] != nil
 }

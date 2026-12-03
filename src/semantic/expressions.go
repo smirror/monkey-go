@@ -102,20 +102,20 @@ func (r *resolver) function(node *ast.FunctionLiteral, ctx context) {
 	r.block(node.Body, local)
 }
 
-func functionSignature(node *ast.FunctionLiteral) signature {
+func (r *resolver) functionSignature(node *ast.FunctionLiteral) signature {
 	modes := make([]ArgumentMode, len(node.Parameters))
 	for i, param := range node.Parameters {
 		if param.ByName {
 			modes[i] = ByName
 		}
 	}
-	return signatureWithResult(modes, node.ReturnType)
+	return r.signatureWithResult(modes, node.ReturnType)
 }
 
 func (r *resolver) callableSignature(expr ast.Expression) signature {
 	switch node := expr.(type) {
 	case *ast.FunctionLiteral:
-		return functionSignature(node)
+		return r.functionSignature(node)
 	case *ast.Identifier:
 		id := r.result.References[node].Binding
 		return r.state.signatures[id]
