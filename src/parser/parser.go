@@ -44,6 +44,7 @@ var precedencs = map[token.TokenType]int{
 	token.MODULO:          PRODUCT,     // %
 	token.LPAREN:          CALL,        // (
 	token.LBRACKET:        INDEX,       // [
+	token.DOT:             INDEX,       // .
 }
 
 type (
@@ -113,6 +114,7 @@ func New(l *lexer.Lexer) *Parser {
 	p.registerInfix(token.OR, p.parseInfixExpression)
 	p.registerInfix(token.LPAREN, p.parseCallExpression)
 	p.registerInfix(token.LBRACKET, p.parseIndexExpression)
+	p.registerInfix(token.DOT, p.parseFieldExpression)
 	p.registerInfix(token.ASSIGN, p.parseAssignExpression)
 	p.registerInfix(token.PLUS_ASSIGN, p.parseAssignExpression)
 	p.registerInfix(token.MINUS_ASSIGN, p.parseAssignExpression)
@@ -172,9 +174,6 @@ func (p *Parser) parseStatement() ast.Statement {
 }
 
 func (p *Parser) parseStatementNode() ast.Statement {
-	if p.curTokenIs(token.IDENT) && p.peekTokenIs(token.COLON) {
-		return p.parseLabeledLoop()
-	}
 	switch p.curToken.Type {
 	case token.LET:
 		return p.parseLetStatement()
@@ -187,8 +186,21 @@ func (p *Parser) parseStatementNode() ast.Statement {
 	case token.BREAK, token.CONTINUE:
 		return p.parseLoopControlStatement()
 	default:
-		return p.parseExpressionStatement()
+		return p.parseContextualStatement()
 	}
+}
+
+func (p *Parser) parseContextualStatement() ast.Statement {
+	if p.typeAliasStart() {
+		return p.parseTypeAlias()
+	}
+	if p.structDeclarationStart() {
+		return p.parseStructDeclaration()
+	}
+	if p.curTokenIs(token.IDENT) && p.peekTokenIs(token.COLON) {
+		return p.parseLabeledLoop()
+	}
+	return p.parseExpressionStatement()
 }
 
 // parseStatementValue parses an expression and consumes a trailing semicolon,
@@ -255,6 +267,9 @@ func (p *Parser) parseExpressionStatement() ast.Statement {
 }
 
 func (p *Parser) parseIdentifier() ast.Expression {
+	if p.recordLiteralStart() {
+		return p.parseRecordLiteral()
+	}
 	return identifier(p.curToken)
 }
 
@@ -600,6 +615,9 @@ func (p *Parser) parseExpressionList(end token.TokenType) []ast.Expression {
 }
 
 func (p *Parser) parseIndexExpression(left ast.Expression) ast.Expression {
+	if _, chained := left.(*ast.IndexExpression); chained {
+		p.addError("chained subscripts are not supported; use comma-separated coordinates in one pair of brackets", p.curToken)
+	}
 	if _, named := left.(*ast.Identifier); named {
 		if candidate := p.tryTypeArgumentCall(left); candidate != nil {
 			return candidate
@@ -615,7 +633,19 @@ func (p *Parser) parseValueIndex(left ast.Expression) *ast.IndexExpression {
 	exp := &ast.IndexExpression{Token: p.curToken, Left: left}
 	p.nextToken()
 	exp.Index = p.parseExpression(LOWEST)
-	if exp.Index == nil || !p.expectPeek(token.RBRACKET) {
+	if exp.Index == nil {
+		return nil
+	}
+	for p.peekTokenIs(token.COMMA) {
+		p.nextToken()
+		p.nextToken()
+		index := p.parseExpression(LOWEST)
+		if index == nil {
+			return nil
+		}
+		exp.AdditionalIndices = append(exp.AdditionalIndices, index)
+	}
+	if !p.expectPeek(token.RBRACKET) {
 		return nil
 	}
 	return exp

@@ -274,7 +274,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "[[1, 2]][0][1]",
+        "source": "[[1, 2]][0, 1]",
         "want": {
           "value": {
             "type": "INTEGER",
@@ -2150,7 +2150,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "let a=[[1]]; let mut b=a; b[0][0]=42; b[0][0]",
+        "source": "let a=[[1]]; let mut b=a; b[0, 0]=42; b[0, 0]",
         "want": {
           "value": {
             "type": "INTEGER",
@@ -2180,7 +2180,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "let a=[[42]]; let mut b=a; b[0][0]=1; a[0][0]",
+        "source": "let a=[[42]]; let mut b=a; b[0, 0]=1; a[0, 0]",
         "want": {
           "value": {
             "type": "INTEGER",

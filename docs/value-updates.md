@@ -3,12 +3,18 @@
 ```monkey
 let a = [[1, 2]];
 let mut b = a;
-b[0][0] = 99;
+b[0, 0] = 99;
 // a is [[1, 2]], b is [[99, 2]]
 let mut counts: HashMap[String, i64] = {};
 counts["new"] = 1;
 counts["new"] += 2;
 ```
+
+The only multidimensional subscript syntax is a single bracket with
+comma-separated coordinates: `array[i]`, `matrix[i, j]`, `tensor[i, j, k]`.
+Consecutive brackets such as `b[0][0]` are rejected. Nested Arrays and
+HashMaps are the current storage representation; native rectangular arrays
+and slice selectors are future work.
 
 An update path must be rooted in a mutable binding. The root cell and
 original value are captured first; indices are evaluated once, left to
@@ -31,4 +37,4 @@ still commits the path reconstructed from the original snapshot. Such
 side effects, and effects preceding a failed update, are not rolled back.
 No partial update path is installed on failure. String/tuple indexed
 writes, field updates, and explicit Ref operations are separate features.
-No Compiler/VM modifications.
+The VM is unchanged; the compiler explicitly rejects multidimensional reads until it supports them.

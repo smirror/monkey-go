@@ -2,11 +2,11 @@ package ast
 
 import "slices"
 
-// AssignmentPath describes a mutable root and its ordered index expressions.
+// AssignmentPath describes a mutable root and its ordered coordinates.
 // It is shared by lexical resolution, type checking and interpretation.
 type AssignmentPath struct {
-	Root *Identifier
-	Indices []*IndexExpression
+	Root    *Identifier
+	Indices []Expression
 }
 
 func AssignmentPathOf(expr Expression) AssignmentPath {
@@ -18,10 +18,13 @@ func AssignmentPathOf(expr Expression) AssignmentPath {
 			slices.Reverse(path.Indices)
 			return path
 		case *IndexExpression:
-			if node.Index == nil {
+			indices := node.Indices()
+			if len(indices) == 0 {
 				return AssignmentPath{}
 			}
-			path.Indices = append(path.Indices, node)
+			for i := len(indices) - 1; i >= 0; i-- {
+				path.Indices = append(path.Indices, indices[i])
+			}
 			expr = node.Left
 		case *MacroExpansion:
 			expr = assignmentExpansion(node)

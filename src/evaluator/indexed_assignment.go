@@ -56,8 +56,8 @@ func captureIndexedTarget(path ast.AssignmentPath, insert bool, env *object.Envi
 	return target,nil
 }
 
-func captureUpdateSlot(parent object.Object,step *ast.IndexExpression,insert bool,env *object.Environment)(updateSlot,object.Object){
-	index := eval(step.Index,env)
+func captureUpdateSlot(parent object.Object,step ast.Expression,insert bool,env *object.Environment)(updateSlot,object.Object){
+	index := eval(step,env)
 	if isEvaluationExit(index) {
 		return updateSlot{},index
 	}

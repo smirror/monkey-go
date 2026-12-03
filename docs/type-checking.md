@@ -105,5 +105,11 @@ See [higher-rank callable types](higher-rank-types.md) for explicit quantified
 annotations. Decisions 4/5 remain provisional; no general overload solving
 or automatic higher-rank inference is introduced.
 
-Indexed assignments check the stored element type rather than the optional
-read result. See [value updates](value-updates.md).
+Type aliases are closed, declaration-ordered, top-level compile-time names;
+see [type declarations](type-declarations.md).
+
+Comma-separated multidimensional subscripts traverse the element types of
+nested collections. A read returns the leaf type or None if any coordinate
+is absent. Indexed assignments check the stored element type rather than
+the optional read result. Consecutive subscripts are rejected in the parser.
+See [value updates](value-updates.md).

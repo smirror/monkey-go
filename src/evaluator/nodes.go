@@ -2,6 +2,7 @@ package evaluator
 
 import (
 	"monkey-go/src/ast"
+	"monkey-go/src/builtin"
 	"monkey-go/src/object"
 )
 
@@ -15,6 +16,8 @@ func evalStatement(node ast.Statement, env *object.Environment) object.Object {
 		return evalLetStatement(node, env)
 	case *ast.DestructureStatement:
 		return evalDestructure(node, env)
+	case *ast.TypeAliasStatement, *ast.StructStatement:
+		return newError("type declarations require static checking")
 	default:
 		return evalControlStatement(node, env)
 	}
@@ -85,14 +88,26 @@ func evalCompositeExpression(node ast.Expression, env *object.Environment) objec
 		return &object.Function{Parameters: node.Parameters, Env: env.Capture(), Body: node.Body}
 	case *ast.MacroLiteral:
 		return newError("macro literals are only supported in top-level declarations")
-	case *ast.ArrayLiteral:
-		return evalSequence(node.Elements, env, false)
-	case *ast.TupleLiteral:
-		return evalSequence(node.Elements, env, true)
-	case *ast.HashMapLiteral:
-		return evalHashMapLiteral(node, env)
+	default:
+		return evalCollectionExpression(node, env)
 	}
-	return nil
+}
+
+func evalCollectionExpression(node ast.Expression, env *object.Environment) object.Object {
+	switch n := node.(type) {
+	case *ast.ArrayLiteral:
+		return evalSequence(n.Elements, env, false)
+	case *ast.TupleLiteral:
+		return evalSequence(n.Elements, env, true)
+	case *ast.HashMapLiteral:
+		return evalHashMapLiteral(n, env)
+	case *ast.RecordLiteral:
+		return evalRecordLiteral(n, env)
+	case *ast.FieldExpression:
+		return evalRecordField(n, env)
+	default:
+		return nil
+	}
 }
 
 func evalReturnStatement(node *ast.ReturnStatement, env *object.Environment) object.Object {
@@ -192,11 +207,41 @@ func evalIndexExpressionNode(node *ast.IndexExpression, env *object.Environment)
 	if isEvaluationExit(left) {
 		return left
 	}
-	index := eval(node.Index, env)
-	if isEvaluationExit(index) {
-		return index
+	if len(node.AdditionalIndices) == 0 {
+		index := eval(node.Index, env)
+		if isEvaluationExit(index) {
+			return index
+		}
+		return evalIndexExpression(left, index)
 	}
-	return evalIndexExpression(left, index)
+	// Checked type applications are erased before evaluation. In unchecked
+	// code a function receiver is not a multidimensional container.
+	if _, callable := left.(*object.Function); callable && len(node.TypeArguments) != 0 {
+		return newError("explicit type arguments require static checking")
+	}
+	return evalSubscriptCoordinates(left, node.Indices(), env)
+}
+
+func evalSubscriptCoordinates(value object.Object, coordinates []ast.Expression, env *object.Environment) object.Object {
+	for i, coordinate := range coordinates {
+		index := eval(coordinate, env)
+		if isEvaluationExit(index) {
+			return index
+		}
+		if i == len(coordinates)-1 {
+			return evalIndexExpression(value, index)
+		}
+		found := builtin.Get(value, index)
+		if isEvaluationExit(found) {
+			return found
+		}
+		payload, present := found.(*object.Option).Get()
+		if !present {
+			return found
+		}
+		value = payload
+	}
+	return value
 }
 
 func evalMacroExpansion(node *ast.MacroExpansion, env *object.Environment) object.Object {

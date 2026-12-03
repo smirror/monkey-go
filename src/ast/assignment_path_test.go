@@ -6,13 +6,13 @@ import (
 )
 
 func TestAssignmentPathOrder(t *testing.T){
-	program:=parseModifyProgram(t,"a[1][2] = 42")
+	program:=parseModifyProgram(t,"a[1, 2] = 42")
 	node:=program.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.InfixExpression)
 	path:=ast.AssignmentPathOf(node.Left)
 	if path.Root.Value!="a"{t.Fatal("wrong root")}
 	if len(path.Indices)!=2{t.Fatal("missing index")}
-	if path.Indices[0].Index.String()!="1"{t.Fatal("outer index first")}
-	if path.Indices[1].Index.String()!="2"{t.Fatal("inner index last")}
+	if path.Indices[0].String()!="1"{t.Fatal("outer index first")}
+	if path.Indices[1].String()!="2"{t.Fatal("inner index last")}
 }
 
 func TestAssignmentPathInvalidRootAndMacro(t *testing.T){

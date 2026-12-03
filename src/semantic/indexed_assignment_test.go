@@ -7,14 +7,14 @@ import (
 )
 
 func TestIndexedAssignmentResolution(t *testing.T){
-	result:=accepted(t,"let mut a=[[1]]; let i=0; a[i][i]+=2",nil)
+	result:=accepted(t,"let mut a=[[1]]; let i=0; a[i, i]+=2",nil)
 	node:=expressionAt(result,2).(*ast.InfixExpression)
 	path:=ast.AssignmentPathOf(node.Left)
 	root:=declarationAt(t,result,0)
 	assertReference(t,result,path.Root,semantic.Reference{Binding:root.ID,Access:semantic.GlobalAccess,Use:semantic.ReadWrite})
 	index:=declarationAt(t,result,1)
 	for _,step:=range path.Indices{
-		assertReference(t,result,step.Index.(*ast.Identifier),semantic.Reference{Binding:index.ID,Access:semantic.GlobalAccess,Use:semantic.Read})
+		assertReference(t,result,step.(*ast.Identifier),semantic.Reference{Binding:index.ID,Access:semantic.GlobalAccess,Use:semantic.Read})
 	}
 }
 

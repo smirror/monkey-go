@@ -10,7 +10,7 @@ func (r *resolver) destructure(node *ast.DestructureStatement, ctx context) {
 		return
 	}
 	r.recordDestructuredValue(node.Pattern, node.Value)
-	r.recordDestructuredAnnotation(node.Pattern, node.Annotation)
+	r.recordDestructuredShape(node.Pattern, r.annotationShape(node.Annotation))
 }
 
 // Known callable shapes survive literal decomposition. Mutable leaves
@@ -29,23 +29,17 @@ func (r *resolver) recordDestructuredValue(pattern *ast.Pattern, value ast.Expre
 	}
 }
 
-func (r *resolver) recordDestructuredAnnotation(pattern *ast.Pattern, annotation *ast.TypeExpression) {
+func (r *resolver) recordDestructuredShape(pattern *ast.Pattern, shape annotationShape) {
 	if pattern.Kind == ast.BindingPattern {
-		r.recordAnnotatedSignature(r.result.Declarations[pattern.Name], annotation)
+		if shape.callable.known {
+			r.state.signatures[r.result.Declarations[pattern.Name]] = shape.callable
+		}
 		return
 	}
-	annotation = ungroupAnnotation(annotation)
-	if !tupleAnnotationMatches(pattern, annotation) {
+	if len(shape.tuple) != len(pattern.Elements) {
 		return
 	}
 	for i, element := range pattern.Elements {
-		r.recordDestructuredAnnotation(element, annotation.Arguments[i])
+		r.recordDestructuredShape(element, shape.tuple[i])
 	}
-}
-
-func tupleAnnotationMatches(pattern *ast.Pattern, annotation *ast.TypeExpression) bool {
-	if annotation == nil || annotation.Form != ast.NamedType {
-		return false
-	}
-	return annotation.Token.Literal == "Tuple" && len(annotation.Arguments) == len(pattern.Elements)
 }

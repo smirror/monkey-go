@@ -1,0 +1,65 @@
+package ast
+
+import (
+	"monkey-go/src/token"
+	"monkey-go/src/types"
+	"strings"
+)
+
+type StructField struct {
+	Name token.Token
+	Type *TypeExpression
+}
+
+type StructStatement struct {
+	SourceLocation
+	Token token.Token
+	Name token.Token
+	Fields []StructField
+}
+
+func (s *StructStatement) statementNode() {}
+func (s *StructStatement) TokenLiteral() string { return s.Token.Literal }
+func (s *StructStatement) String() string {
+	fields := make([]string, len(s.Fields))
+	for i, field := range s.Fields {
+		fields[i] = field.Name.Literal + ": " + field.Type.String()
+	}
+	return "struct " + s.Name.Literal + " {" + strings.Join(fields, ", ") + "}"
+}
+
+type RecordField struct {
+	Name token.Token
+	Value Expression
+}
+
+type RecordLiteral struct {
+	SourceLocation
+	Token token.Token
+	Type *TypeExpression
+	Fields []RecordField
+	Layout *types.Type // set only by checked lowering
+}
+
+func (r *RecordLiteral) expressionNode() {}
+func (r *RecordLiteral) TokenLiteral() string { return r.Token.Literal }
+func (r *RecordLiteral) String() string {
+	fields := make([]string, len(r.Fields))
+	for i, field := range r.Fields {
+		fields[i] = field.Name.Literal + ": " + field.Value.String()
+	}
+	return "new " + r.Type.String() + " {" + strings.Join(fields, ", ") + "}"
+}
+
+type FieldExpression struct {
+	SourceLocation
+	Token token.Token
+	Left Expression
+	Name token.Token
+}
+
+func (f *FieldExpression) expressionNode() {}
+func (f *FieldExpression) TokenLiteral() string { return f.Token.Literal }
+func (f *FieldExpression) String() string {
+	return "(" + f.Left.String() + "." + f.Name.Literal + ")"
+}
