@@ -41,3 +41,8 @@ func TestMultidimensionalReadTypes(t *testing.T) {
 	reject(t, "let matrix=[[1]]; matrix[0,true]", "cannot assign Bool to i64")
 	reject(t, "let matrix=[[some(1)]]; matrix[0,0,0]", "cannot index Option")
 }
+
+func TestStaticallyAbsentIntermediateSubscript(t *testing.T) {
+	checkType(t, "let t=([[1]],); t[9,0,0]", "None")
+	checkType(t, "let t=([[1]],); t[0,0,0]", "Union[None,i64]")
+}

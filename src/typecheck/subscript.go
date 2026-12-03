@@ -33,6 +33,11 @@ func (c *checker) subscript(node *ast.IndexExpression, ret *returns) *types.Type
 			return value
 		}
 		collection = value.Arguments()[0]
+		if collection.Kind() == types.Never {
+			// For example, a statically out-of-range tuple position has
+			// Option[Never] lookup type, and the read returns None.
+			return types.NoneType
+		}
 	}
 	return nil
 }

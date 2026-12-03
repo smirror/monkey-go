@@ -54,7 +54,7 @@ func (r *resolver) collectionExpression(expr ast.Expression, ctx context) {
 		r.expression(node.Left, ctx)
 	case *ast.IndexExpression:
 		r.expression(node.Left, ctx)
-		r.sequence(node.Indices(), ctx)
+		r.subscriptCoordinates(node.Indices(), ctx)
 	default:
 		r.errorAt(node.Span(), "unsupported executable expression %T (expand macros first)", node)
 	}
@@ -134,5 +134,25 @@ func (r *resolver) callableSignature(expr ast.Expression) signature {
 func (r *resolver) sequence(elements []ast.Expression, ctx context) {
 	for _, element := range elements {
 		r.expression(element, ctx)
+	}
+}
+
+// The first coordinate is eager; each later coordinate can be skipped
+// when the preceding lookup is absent. Keep names from the active path
+// available to subsequent coordinates, but merge every possible exit
+// before resolving the surrounding expression.
+func (r *resolver) subscriptCoordinates(indices []ast.Expression, ctx context) {
+	if len(indices) == 0 {
+		return
+	}
+	r.expression(indices[0], ctx)
+	if len(indices) == 1 {
+		return
+	}
+	active := ctx
+	active.scope = ctx.scope.fork()
+	for _, index := range indices[1:] {
+		r.expression(index, active)
+		mergeScopes(ctx.scope, ctx.scope.fork(), active.scope)
 	}
 }

@@ -21,3 +21,9 @@ func TestIndexedAssignmentResolution(t *testing.T){
 func TestImmutableIndexedRootRejected(t *testing.T){
 	assertDiagnostic(t,"let a=[1]; a[0]=2","cannot assign to immutable binding")
 }
+
+func TestSubscriptCoordinateScope(t *testing.T) {
+	assertDiagnostic(t, "let m=[[1]]; m[9, if (true) { let i=0; i } else { 0 }]; i", "path-dependent binding: i")
+	accepted(t, "let m=[[1]]; m[if (true) { let i=0; i } else { 0 }, i]; i", nil)
+	accepted(t, "let t=[[[1]]]; t[0, if (true) { let i=0; i } else { 0 }, i]", nil)
+}
