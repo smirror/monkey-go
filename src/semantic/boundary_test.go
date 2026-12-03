@@ -53,7 +53,7 @@ func TestUntakenLiteralBranchAndShortCircuit(t *testing.T) {
 }
 
 func TestOrdinaryExpressionsAndHashPairs(t *testing.T) {
-	accepted(t, "let x = -1; let data = {1: [x, 2.0], 2: [3, 4]}; !false && data[1][0] == x", nil)
+	accepted(t, "let x = -1; let data = {1: [x, 2.0], 2: [3, 4]}; !false && data[1, 0] == x", nil)
 	accepted(t, "let x = 1; {\"b\": x, \"a\": x}; x", nil)
 }
 
