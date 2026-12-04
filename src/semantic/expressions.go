@@ -46,6 +46,8 @@ func (r *resolver) collectionExpression(expr ast.Expression, ctx context) {
 	switch node := expr.(type) {
 	case *ast.ArrayLiteral:
 		r.sequence(node.Elements, ctx)
+	case *ast.MatrixLiteral:
+		r.sequence(node.Elements, ctx)
 	case *ast.TupleLiteral:
 		r.sequence(node.Elements, ctx)
 	case *ast.HashMapLiteral:

@@ -45,6 +45,15 @@ func captureIndexedTarget(path ast.AssignmentPath, insert bool, env *object.Envi
 	}
 	target := indexedTarget{binding:binding}
 	for i, step := range path.Indices {
+		if matrix, ok := current.(*object.Matrix); ok {
+			slot, failure := captureMatrixSlot(matrix, path.Indices[i:], env)
+			if failure != nil {
+				return indexedTarget{}, failure
+			}
+			target.slots = append(target.slots, slot)
+			target.old = slot.old
+			return target, nil
+		}
 		slot, failure := captureUpdateSlot(current,step,insert && i==len(path.Indices)-1,env)
 		if failure != nil {
 			return indexedTarget{},failure

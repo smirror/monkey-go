@@ -60,6 +60,11 @@ func Index(collection, index object.Object) object.Object {
 // Get provides an explicitly optional lookup, distinguishing a stored None
 // from an absent position or key.
 func Get(args ...object.Object) object.Object {
+	if len(args) > 0 {
+		if matrix, ok := args[0].(*object.Matrix); ok {
+			return matrixGet(matrix, args[1:])
+		}
+	}
 	if len(args) != 2 {
 		return runtimeError("wrong number of arguments to `get`. got=%d, want=2", len(args))
 	}
@@ -72,6 +77,8 @@ func lookup(collection, index object.Object) object.Object {
 		return ArrayIndex(value, index)
 	case *object.Tuple:
 		return tupleIndex(value, index)
+	case *object.Matrix:
+		return runtimeError("matrix subscript requires exactly two coordinates")
 	case *object.HashMap:
 		return HashIndex(value, index)
 	case *object.String:

@@ -2234,5 +2234,80 @@
         }
       }
     ]
+  },
+  {
+    "name": "matrix-rectangular-literal",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "[1,2;3,4]",
+        "want": {
+          "value": {
+            "type": "MATRIX",
+            "inspect": "[1, 2; 3, 4]"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "matrix-ragged-array-preserved",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "[[1,2],[3]]",
+        "want": {
+          "value": {
+            "type": "ARRAY",
+            "inspect": "[[1, 2], [3]]"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "matrix-update-value-semantics",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let a=[1;2]; let mut b=a; b[1,0]=42; (a,b)",
+        "want": {
+          "value": {
+            "type": "TUPLE",
+            "inspect": "([1; 2], [1; 42])"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "matrix-out-of-range",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let a=[1;2]; a[2,0]",
+        "want": {
+          "value": {
+            "type": "OPTION",
+            "inspect": "None"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "matrix-shape",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "shape([1,2;])",
+        "want": {
+          "value": {
+            "type": "TUPLE",
+            "inspect": "(1, 2)"
+          }
+        }
+      }
+    ]
   }
 ]

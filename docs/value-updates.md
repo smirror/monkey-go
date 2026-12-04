@@ -12,9 +12,9 @@ counts["new"] += 2;
 
 The only multidimensional subscript syntax is a single bracket with
 comma-separated coordinates: `array[i]`, `matrix[i, j]`, `tensor[i, j, k]`.
-Consecutive brackets such as `b[0][0]` are rejected. Nested Arrays and
-HashMaps are the current storage representation; native rectangular arrays
-and slice selectors are future work.
+Consecutive brackets such as `b[0][0]` are rejected. Nested Arrays and HashMaps retain their existing storage representation.
+Rectangular Matrix values are distinct and consume exactly two coordinates
+at the end of an update path. Slice selectors remain future work.
 
 An update path must be rooted in a mutable binding. The root cell and
 original value are captured first; indices are evaluated once, left to

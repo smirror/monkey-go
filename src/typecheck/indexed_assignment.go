@@ -7,7 +7,11 @@ import (
 
 func (c *checker) indexedAssignment(node *ast.InfixExpression, path ast.AssignmentPath, root *types.Type, ret *returns) *types.Type {
 	target := root
-	for _, step := range path.Indices {
+	for i, step := range path.Indices {
+		if target.Kind() == types.Matrix {
+			target = c.matrixWrite(target, path.Indices[i:], node.Left, ret)
+			break
+		}
 		index := c.expression(step, nil, ret)
 		target = c.updateElementType(target, index, step)
 	}

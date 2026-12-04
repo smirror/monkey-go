@@ -53,7 +53,7 @@ func (s *Solver) unify(left, right *Type) error {
 // identical resolved unions unify (or bind a whole type variable).
 func sameShape(left, right *Type) bool {
 	switch left.Kind() {
-	case Array, HashMap, Option, Result, Tuple, Ref, Function:
+	case Array, HashMap, Option, Result, Tuple, Ref, Matrix, Function:
 		return left.Kind() == right.Kind() && len(left.args) == len(right.args) &&
 			len(left.params) == len(right.params)
 	default:

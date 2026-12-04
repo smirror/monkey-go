@@ -32,6 +32,7 @@ const (
 	Ref
 	Quantified
 	Struct
+	Matrix
 )
 
 type ID string
@@ -179,6 +180,8 @@ func constructor(kind Kind) (string, int) {
 	switch kind {
 	case Array:
 		return "Array", 1
+	case Matrix:
+		return "Matrix", 1
 	case HashMap:
 		return "HashMap", 2
 	case Option:

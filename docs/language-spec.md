@@ -463,8 +463,8 @@ See [type declarations](type-declarations.md).
 A single pair of brackets contains one or more comma-separated coordinates:
 `array[i]`, `matrix[i, j]`, `tensor[i, j, k]`. Consecutive value subscripts
 such as `matrix[i][j]` are syntax errors. Nested array literals remain valid;
-this is a change to access syntax, not an introduction of a rectangular
-Matrix or Tensor storage type. A single subscript may still retrieve a row.
+a single subscript may still retrieve a row from a nested Array. A distinct
+rectangular Matrix requires exactly two coordinates.
 
 For reads, the receiver is evaluated once, followed by the coordinates in
 order. Each intermediate lookup must be present; absence returns None without
@@ -488,3 +488,9 @@ diagnostics. See [failure propagation](failure-propagation.md).
 `ref(value)`, `read_ref(cell)` and `write_ref(cell, value)` expose shared
 cells. A Ref is distinct from a mutable variable binding and compares
 by identity. See [shared references](ref-types.md).
+
+### Rectangular matrices
+
+`[1, 2; 3, 4]` constructs a Matrix, distinct from an Array of Arrays.
+Each row must have the same nonzero width. `[1, 2;]` is a one-row Matrix;
+`[1; 2]` is a one-column Matrix. See [matrix literals and operations](matrix-types.md).

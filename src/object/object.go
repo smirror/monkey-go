@@ -28,6 +28,7 @@ const (
 	STRING_OBJ       = "STRING"
 	BUILTIN_OBJ      = "BUILTIN"
 	ARRAY_OBJ        = "ARRAY"
+	MATRIX_OBJ       = "MATRIX"
 	TUPLE_OBJ        = "TUPLE"
 	RECORD_OBJ       = "RECORD"
 	REF_OBJ          = "REF"

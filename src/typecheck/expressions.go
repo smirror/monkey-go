@@ -57,6 +57,8 @@ func (c *checker) collectionExpression(node ast.Expression, expected *types.Type
 	switch n := node.(type) {
 	case *ast.ArrayLiteral:
 		return c.array(n, expected, ret)
+	case *ast.MatrixLiteral:
+		return c.matrix(n, expected, ret)
 	case *ast.TupleLiteral:
 		return c.tuple(n, expected, ret)
 	case *ast.HashMapLiteral:
