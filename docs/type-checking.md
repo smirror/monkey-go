@@ -117,3 +117,6 @@ See [value updates](value-updates.md).
 Postfix `?` is checked only in a function with a known Option or Result
 result. It does not infer that result type or convert failure payloads.
 See [failure propagation](failure-propagation.md).
+
+Explicit shared state is provided by Ref[T]; its payload is invariant.
+See [shared references](ref-types.md) for creation, reading and writing.

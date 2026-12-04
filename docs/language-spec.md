@@ -482,3 +482,9 @@ In a checked function with a known Option or Result return type, postfix
 `?` extracts the success payload or returns the original failure tag.
 It cannot cross a deferred argument boundary or propagate evaluator
 diagnostics. See [failure propagation](failure-propagation.md).
+
+### Explicit shared references
+
+`ref(value)`, `read_ref(cell)` and `write_ref(cell, value)` expose shared
+cells. A Ref is distinct from a mutable variable binding and compares
+by identity. See [shared references](ref-types.md).

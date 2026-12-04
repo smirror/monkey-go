@@ -71,7 +71,7 @@ var primitiveTypes = map[string]*types.Type{
 
 var constructors = map[string]types.Kind{
 	"Array": types.Array, "HashMap": types.HashMap,
-	"Option": types.Option, "Result": types.Result, "Tuple": types.Tuple,
+	"Option": types.Option, "Result": types.Result, "Tuple": types.Tuple, "Ref": types.Ref,
 }
 
 func (c *checker) annotation(node *ast.TypeExpression) *types.Type {
