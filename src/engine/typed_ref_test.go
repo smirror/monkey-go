@@ -18,3 +18,16 @@ func TestTypedNestedReferenceAndRuntimeFailure(t *testing.T){
 	typedFailureWant(t,s,"write_ref(r,7); 1/0","division by zero")
 	executeTypedWant(t,s,"read_ref(r)","7.0")
 }
+
+// A Ref stored in a nominal record must retain its identity through
+// record copying, and aliases must resolve to the same invariant type.
+func TestTypedReferenceWithRecordAndTypeAlias(t *testing.T) {
+	s := NewSession(Options{Typed: true})
+	executeTypedWant(t, s, "type Cell = Ref[i64]; struct Holder{cell:Cell};", "()")
+	executeTypedWant(t, s, "let h = new Holder{cell:ref(1)}; let other=h; write_ref(other.cell,42); read_ref(h.cell)", "42")
+	executeTypedWant(t, s, "h==other", "true")
+	executeTypedWant(t, s, "h==new Holder{cell:ref(42)}", "false")
+	typedFailureWant(t, s, "write_ref(h.cell,\"bad\")", "cannot assign String to i64")
+	typedFailureWant(t, s, "type Ref = i64;", "duplicate or reserved type name Ref")
+	executeTypedWant(t, s, "read_ref(h.cell)", "42")
+}

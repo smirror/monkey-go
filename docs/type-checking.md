@@ -105,5 +105,8 @@ See [higher-rank callable types](higher-rank-types.md) for explicit quantified
 annotations. Decisions 4/5 remain provisional; no general overload solving
 or automatic higher-rank inference is introduced.
 
+Type aliases are closed, declaration-ordered, top-level compile-time names;
+see [type declarations](type-declarations.md).
+
 Explicit shared state is provided by Ref[T]; its payload is invariant.
 See [shared references](ref-types.md) for creation, reading and writing.
