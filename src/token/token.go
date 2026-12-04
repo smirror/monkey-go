@@ -53,6 +53,7 @@ const (
 	SEMICOLON = ";"
 	COLON     = ":"
 	DOT       = "."
+	QUESTION  = "?"
 
 	LPAREN   = "("
 	RPAREN   = ")"

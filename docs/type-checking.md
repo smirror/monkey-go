@@ -107,3 +107,7 @@ or automatic higher-rank inference is introduced.
 
 Type aliases are closed, declaration-ordered, top-level compile-time names;
 see [type declarations](type-declarations.md).
+
+Postfix `?` is checked only in a function with a known Option or Result
+result. It does not infer that result type or convert failure payloads.
+See [failure propagation](failure-propagation.md).

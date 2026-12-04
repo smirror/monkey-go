@@ -457,3 +457,10 @@ and unit tests as supplementary reference.
 `type Name = Type` introduces a top-level type alias in checked source.
 It is not a value binding; `type(value)` retains its builtin meaning.
 See [type declarations](type-declarations.md).
+
+### Checked failure propagation
+
+In a checked function with a known Option or Result return type, postfix
+`?` extracts the success payload or returns the original failure tag.
+It cannot cross a deferred argument boundary or propagate evaluator
+diagnostics. See [failure propagation](failure-propagation.md).

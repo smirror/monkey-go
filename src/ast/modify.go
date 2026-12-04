@@ -125,6 +125,8 @@ func modifyExpressionChildren(node Expression, visit Modifier) Expression {
 		return &copyNode
 	case *MacroExpansion:
 		return modifyExpansion(n, visit)
+	case *PropagateExpression:
+		return modifyPropagation(n, visit)
 	default:
 		return modifyAccessChildren(node, visit)
 	}
