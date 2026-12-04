@@ -13,7 +13,7 @@ func TestCollectionOptionComposition(t *testing.T) {
 		"last([none()]) == some(none())",
 		"get({\"key\": none()}, \"key\") == some(none())",
 		"{\"key\": none()}[\"missing\"] == none()",
-		"[[42]][0][0] == 42",
+		"[[42]][0, 0] == 42",
 		"unwrap_or(get([1], -2), 99) == 99",
 		"let a = [1, 2]; first(a) == get(a, 0) && last(a) == get(a, -1)",
 		"let a = [1, 2]; let mut total = 0; for x in a { total += x; } total == 3",
@@ -41,7 +41,7 @@ func TestExplicitOptionDoesNotUnwrapImplicitly(t *testing.T) {
 	for _, tc := range []struct{ input, want string }{
 		{"get([1], 0) + 2", "type mismatch: OPTION + INTEGER"},
 		{"[1][1] + 2", "type mismatch: OPTION + INTEGER"},
-		{"[some([1])][0][0]", "index operator not supported: OPTION"},
+		{"[some([1])][0, 0]", "index operator not supported: OPTION"},
 		{"{\"key\": 1}[none()]", "unusable as hash key: OPTION"},
 		{"[1][1 / 0]", "division by zero"},
 		{"[missing][0]", "identifier not found: missing"},

@@ -59,11 +59,13 @@ func (p *Parser) validBracketCall(before parseCheckpoint) bool {
 	return p.peekTokenIs(token.LPAREN) && len(p.errors) == len(before.parser.errors)
 }
 
-// Only a single type argument can also be a value index. Preserve its
-// original expression and spans when that parse is valid.
+// A comma-separated bracket can also be a value subscript. Keep both
+// alternatives until lexical resolution identifies a known callable.
 func (p *Parser) valueIndexAlternative(left ast.Expression, args []*ast.TypeExpression, before parseCheckpoint) *ast.IndexExpression {
-	if len(args) != 1 || !canBeValueIndex(args[0]) {
-		return nil
+	for _, arg := range args {
+		if !canBeValueIndex(arg) {
+			return nil
+		}
 	}
 	p.restore(before)
 	value := p.parseValueIndex(left)

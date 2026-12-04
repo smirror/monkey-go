@@ -14,7 +14,7 @@ func TestBracketCallCandidates(t *testing.T) {
 		{"f[i64](1)", 1, true},
 		{"f[Array[i64]]([])", 1, true},
 		{"f[HashMap[String,i64]]({})", 1, false},
-		{"f[i64,String](1,\"x\")", 2, false},
+		{"f[i64,String](1,\"x\")", 2, true},
 		{"f[i64 | None](1)", 1, false},
 		{"f[fn(i64)->i64](1)", 1, false},
 		{"f[(i64)](1)", 1, true},

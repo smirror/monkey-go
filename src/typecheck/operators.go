@@ -59,22 +59,9 @@ func (c *checker) recordOperation(node *ast.InfixExpression, op types.Operation)
 	return op.Result
 }
 
-func assignmentIdentifier(node ast.Expression) *ast.Identifier {
-	switch value := node.(type) {
-	case *ast.Identifier:
-		return value
-	case *ast.MacroExpansion:
-		if len(value.Body.Statements) == 1 {
-			if stmt, ok := value.Body.Statements[0].(*ast.ExpressionStatement); ok {
-				return assignmentIdentifier(stmt.Expression)
-			}
-		}
-	}
-	return nil
-}
-
 func (c *checker) assignment(node *ast.InfixExpression, ret *returns) *types.Type {
-	name := assignmentIdentifier(node.Left)
+	path := ast.AssignmentPathOf(node.Left)
+	name := path.Root
 	if name == nil {
 		return nil // Name resolver reports invalid targets.
 	}
@@ -85,6 +72,13 @@ func (c *checker) assignment(node *ast.InfixExpression, ret *returns) *types.Typ
 	// A write invalidates the fact in the *current* flow map, including
 	// when the right operand has replaced the map at a branch join.
 	defer func() { delete(c.flow, id) }()
+	if len(path.Indices) != 0 {
+		return c.indexedAssignment(node, path, read, ret)
+	}
+	return c.assignValue(node, read, target, ret)
+}
+
+func (c *checker) assignValue(node *ast.InfixExpression, read, target *types.Type, ret *returns) *types.Type {
 	if node.Operator == token.ASSIGN {
 		right := c.expression(node.Right, target, ret)
 		if right.Kind() == types.Never {

@@ -52,7 +52,7 @@ func TestModuleCacheAndInitializationOrder(t *testing.T) {
 	}
 	s := NewSession(Options{Stdout: &out, Modules: ModuleOptions{Source: files}})
 	assertValue(t, s.Execute("main.mk", "let a = import(\"left.mk\"); let b = import(\"right.mk\"); a[\"base\"] == b[\"base\"]"), "true")
-	assertValue(t, s.Execute("next.mk", "a[\"base\"][\"next\"]() + b[\"base\"][\"next\"]()"), "3")
+	assertValue(t, s.Execute("next.mk", "a[\"base\", \"next\"]() + b[\"base\", \"next\"]()"), "3")
 	assertValue(t, s.Execute("next.mk", "import(\"base.mk\") == a[\"base\"]"), "true")
 	if out.String() != "base\nleft\nright\n" {
 		t.Fatalf("initialization output = %q", out.String())

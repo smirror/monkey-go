@@ -35,7 +35,7 @@ func TestResolveAmbiguousValueIndex(t *testing.T) {
 }
 
 func TestResolveTypeOnlyBracketWithoutValueFallback(t *testing.T) {
-	result := accepted(t, "let a = [1]; a[i64,String](1)", nil)
+	result := accepted(t, "let a = [1]; a[i64 | None,String](1)", nil)
 	index := expressionAt(result, 1).(*ast.CallExpression).Function.(*ast.IndexExpression)
 	if !result.TypeApplications[index] {
 		t.Fatal("type-only bracket was treated as a value index")
