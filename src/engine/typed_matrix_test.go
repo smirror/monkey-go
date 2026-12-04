@@ -8,18 +8,18 @@ func TestTypedRectangularMatrix(t *testing.T) {
 	executeTypedWant(t, s, "let mut m:Matrix[f64]=[1,2;3,4]; type(m)", "MATRIX")
 	executeTypedWant(t, s, "let copy=m; m[0,-1]=42; m", "[1.0, 42.0; 3.0, 4.0]")
 	executeTypedWant(t, s, "copy", "[1.0, 2.0; 3.0, 4.0]")
-	executeTypedWant(t, s, "shape(m)", "(2, 2)")
+	executeTypedWant(t, s, "m.shape()", "(2, 2)")
 	executeTypedWant(t, s, "m[-1,-1]", "4.0")
 	executeTypedWant(t, s, "m[3,0]", "None")
 	executeTypedWant(t, s, "m[0,3]", "None")
 	typedFailureWant(t, s, "m[0,0]=true", "cannot assign Bool to f64")
 	typedFailureWant(t, s, "m[0,3]=7", "matrix update index out of range")
 	executeTypedWant(t, s, "m", "[1.0, 42.0; 3.0, 4.0]")
-	executeTypedWant(t, s, "to_array(copy)", "[[1.0, 2.0], [3.0, 4.0]]")
-	executeTypedWant(t, s, "to_matrix([[1,2],[3,4]])", "Ok([1, 2; 3, 4])")
-	executeTypedWant(t, s, "to_matrix(a)", "Err(matrix requires nonempty rectangular rows)")
-	executeTypedWant(t, s, "get([none();],0,0)", "Some(None)")
-	executeTypedWant(t, s, "get([none();],0,1)", "None")
+	executeTypedWant(t, s, "copy.toArray()", "[[1.0, 2.0], [3.0, 4.0]]")
+	executeTypedWant(t, s, "[[1,2],[3,4]].toMatrix()", "Ok([1, 2; 3, 4])")
+	executeTypedWant(t, s, "a.toMatrix()", "Err(matrix requires nonempty rectangular rows)")
+	executeTypedWant(t, s, "[none();].get(0,0)", "Some(None)")
+	executeTypedWant(t, s, "[none();].get(0,1)", "None")
 }
 
 func TestMatrixEvaluationAndUpdateOrder(t *testing.T) {
@@ -34,6 +34,6 @@ func TestMatrixEvaluationAndUpdateOrder(t *testing.T) {
 	executeTypedWant(t, s, "m", "[42, 2; 3, 4]")
 	executeTypedWant(t, s, "let mut nested=[m]; nested[0,1,1]=99; nested[0,1,1]", "99")
 	executeTypedWant(t, s, "m[1,1]", "4")
-	executeTypedWant(t, s, "let cell=ref(1); let refs=[cell;cell]; write_ref(unwrap_or(get(refs,0,0),cell),42); read_ref(cell)", "42")
+	executeTypedWant(t, s, "let cell=ref(1); let refs=[cell;cell]; refs.get(0,0).unwrapOr(cell).write(42); cell.read()", "42")
 	executeTypedWant(t, s, "let make=macro(x){[x;x]}; make(7)", "[7; 7]")
 }

@@ -143,13 +143,13 @@ The optional prompt is written without a newline to the same output as
 
 ```monkey
 let response = input("Name: ");
-if (is_ok(response)) {
-    let line = unwrap_or(response, none());
-    if (is_some(line)) {
-        print("Hello, " + unwrap_or(line, ""));
+if (response.isOk()) {
+    let line = response.unwrapOr(none());
+    if (line.isSome()) {
+        print("Hello, " + line.unwrapOr(""));
     }
 } else {
-    print(error_value(response));
+    print(response.errorValue());
 }
 ```
 
@@ -186,10 +186,10 @@ command grants reading only; the second grants reading and writing.
 
 ```monkey
 let data = read_file("input.txt"); // Ok(text) or Err(code)
-if (is_ok(data)) {
-    print(unwrap_or(data, ""));
+if (data.isOk()) {
+    print(data.unwrapOr(""));
 } else {
-    print(unwrap_or(error_value(data), "unknown"));
+    print(data.errorValue().unwrapOr("unknown"));
 }
 write_file("output.txt", "日本"); // Ok(6) with write grant
 ```
@@ -364,7 +364,7 @@ See [typed execution](docs/typed-execution.md) for state and migration rules.
 let item: Tuple[i64, String] = (42, "text");
 item[0]; // i64
 item[-1]; // String
-get(item, 1); // Option[String]
+item.get(1); // Option[String]
 let (number, label) = item;
 (42,); // singleton
 ```
@@ -564,63 +564,63 @@ s + " Goodbye!"  // concatenation
 String subscripts accept zero-based Integer indices and return a
 one-code-point String directly, not a byte or a separate character type.
 Negative indices count from the end: -1 is the last decoding unit, and
-`-len(s)` is the first when the string is not empty.
-They count the same UTF-8 decoding units as `len` and `split(s, "")`:
+`-s.len()` is the first when the string is not empty.
+They count the same UTF-8 decoding units as `.len()` and `s.split("")`:
 combining marks, regional indicators, and ZWJ sequences are not grouped into
 grapheme clusters. There is no normalization; malformed UTF-8 bytes count
 individually and are preserved by indexing. Indexing scans directly from the
 appropriate end in O(n) worst-case time and O(1) auxiliary space; -1 does
 not require counting the entire string or building a rune array.
 A valid position returns the character directly; an index outside
-`[-len(s), len(s))` (including any index into an empty string) returns `None`.
+`[-s.len(), s.len())` (including any index into an empty string) returns `None`.
 A non-Integer index remains a type diagnostic, not an absent value.
 This API does not introduce implicit NULLs or exceptions for absence.
 Array and hash map subscripts follow the same direct-value-or-None contract.
-Use `get(s, i)` for an always-Option lookup. Array indices also accept
+Use `s.get(i)` for an always-Option lookup. Array indices also accept
 negative positions; hash maps treat negative integers as keys.
 
 ### String functions
 
 ```monkey
-split("a,,b", ",")           // ["a", "", "b"]
-split("日本🙂", "")          // ["日", "本", "🙂"]
-replace("猫と猫", "猫", "犬") // "犬と犬"
-trim("  text  ")             // "text"
-upper("école")               // "ÉCOLE"
-lower("ÉCOLE")               // "école"
+"a,,b".split(",")           // ["a", "", "b"]
+"日本🙂".split("")          // ["日", "本", "🙂"]
+"猫と猫".replace("猫", "犬") // "犬と犬"
+"  text  ".trim()             // "text"
+"école".upper()               // "ÉCOLE"
+"ÉCOLE".lower()               // "école"
 ```
 
 All string functions are non-mutating, require exactly the documented number
 of String arguments, and return runtime errors for invalid argument types or
-arity. `split(s, sep)` retains empty fields; an empty separator splits into
-UTF-8 decoding units, and `split("", "")` returns an empty array.
-`replace(s, old, new)` replaces all non-overlapping matches. An empty
+arity. `s.split(sep)` retains empty fields; an empty separator splits into
+UTF-8 decoding units, and `"".split("")` returns an empty array.
+`s.replace(old, new)` replaces all non-overlapping matches. An empty
 `old` inserts the replacement before, between and after decoding units.
-`trim(s)` removes leading and trailing Unicode whitespace.
-`upper(s)` and `lower(s)` use locale-independent simple Unicode case
+`s.trim()` removes leading and trailing Unicode whitespace.
+`s.upper()` and `s.lower()` use locale-independent simple Unicode case
 mapping (Go's standard library); they do not implement locale-specific or
 multi-code-point case mappings. No normalization is performed.
 
 ### Option values
 
 ```monkey
-let ch = get("日本", 1);   // Some(本)
-is_some(ch)                // true
-unwrap_or(ch, "?")         // "本"
-unwrap_or(get("日本", 2), "?")   // "?"
+let ch = "日本".get(1);   // Some(本)
+ch.isSome()                // true
+ch.unwrapOr("?")         // "本"
+"日本".get(2).unwrapOr("?")   // "?"
 "日本"[2] == none()         // true
 some(false) == none()       // false
 type(ch)                   // "OPTION"
 ```
 
 `some(value)` and `none()` construct present and absent Options.
-`is_some(option)` tests the presence tag, and `unwrap_or(option, fallback)`
+`option.isSome()` tests the presence tag, and `option.unwrapOr(fallback)`
 explicitly returns the payload or fallback. Like other builtins, arguments
 are eager; the fallback is evaluated even when the value is present.
 There is no implicit extraction or panicking unwrap operation.
 `some(())` is a present Unit payload; `some(none())` remains a distinct
 present nested Option. Legacy host Null/nil payloads are rejected. Both Some and None are truthy under the existing
-truthiness rules; test presence with `is_some`, not `if (option)`.
+truthiness rules; test presence with `.isSome()`,  not `if (option)`.
 Option values cannot be hash keys. `type` reports `OPTION`. Static analysis
 checks `Option[T]` and tagged match exhaustiveness.
 
@@ -628,34 +628,34 @@ checks `Option[T]` and tagged match exhaustiveness.
 
 ```monkey
 let result = ok(42);
-is_ok(result)               // true
-unwrap_or(result, 0)        // 42
+result.isOk()               // true
+result.unwrapOr(0)        // 42
 let failure = err("not_found");
-is_ok(failure)              // false
-error_value(failure)        // Some(not_found)
-unwrap_or(failure, 0)       // 0
+failure.isOk()              // false
+failure.errorValue()        // Some(not_found)
+failure.unwrapOr(0)       // 0
 type(failure)               // "RESULT"
 ```
 
 `ok(value)` and `err(value)` construct Result values, including Unit
 payloads such as `ok(())`. They reject legacy host Null/nil and do not turn
 an evaluator diagnostic into a value.
-`is_ok` tests the success tag; `error_value` returns Some(error) for Err
-and None for Ok. `unwrap_or` accepts either Option or Result; its fallback
+`.isOk()` tests the success tag; `.errorValue()` returns Some(error) for Err
+and None for Ok. `.unwrapOr()` accepts either Option or Result; its fallback
 is eager. Results compare by tag and ordinary payload equality, including
 nested Results, and are not hashable. Both tags retain ordinary truthiness;
-check success explicitly with `is_ok`. Result values are not automatically
+check success explicitly with `.isOk()`. Result values are not automatically
 propagated as evaluator errors. Existing diagnostics still propagate.
 
-Use `and_then(result, fn(value) { ... })` to chain operations that return
+Use `result.andThen(fn(value) { ... })` to chain operations that return
 Result. On Err, the original failure passes through unchanged.
-`or_else(result, fn(error) { ... })` runs a recovery callback only on Err;
+`result.orElse(fn(error) { ... })` runs a recovery callback only on Err;
 on Ok it passes the original success through unchanged.
 
 ```monkey
-let r = and_then(ok(21), fn(x) { ok(x * 2) }); // Ok(42)
-and_then(err("missing"), fn(x) { ok(x + 1) }); // Err(missing)
-or_else(err("missing"), fn(e) { ok(0) });      // Ok(0)
+let r = ok(21).andThen(fn(x) { ok(x * 2) }); // Ok(42)
+err("missing").andThen(fn(x) { ok(x + 1) }); // Err(missing)
+err("missing").orElse(fn(e) { ok(0) });      // Ok(0)
 ```
 
 Callbacks receive the already evaluated payload and must return Result
@@ -672,7 +672,7 @@ of tagged match expressions.
 ### Tagged pattern matching
 
 ```monkey
-match get([1, 2], 0) {
+match [1, 2].get(0) {
     Some(value) => value + 1,
     None => 0,
 };
@@ -1098,7 +1098,7 @@ a[-1]   // true
 a[3]    // "four"
 a[5]    // None
 a[0] + 2 // 3
-get(a, 0) // Some(1)
+a.get(0) // Some(1)
 ```
 
 ### Hashes
@@ -1109,35 +1109,35 @@ h["key"]  // "value"
 h[1]      // "one"
 h[true]   // "yes"
 h["missing"] // None
-unwrap_or(get(h, "key"), "") // "value"
+h.get("key").unwrapOr("") // "value"
 ```
 
 Array, string and hash subscripting return the found value directly, or
-None on absence. Array indices accept the same `[-len(a), len(a))` range
+None on absence. Array indices accept the same `[-a.len(), a.len())` range
 as string indices and take O(1) time. A negative integer hash key is just
 a key, not a position. Non-Integer array indices and unhashable map keys
 are runtime diagnostics. Nested indexing can be written as `[[42]][0][0]`.
 For-in still iterates raw elements.
 
-Use `get(collection, index)` for an explicit Option: Some(value) on success,
-None on absence. `first` and `last` also return explicit Options.
+Use `collection.get(index)` for an explicit Option: Some(value) on success,
+None on absence. `.first()` and `.last()` also return explicit Options.
 Direct subscripting cannot distinguish a stored None from an absent entry:
-both evaluate to None. `get([none()], 0)` is Some(None), whereas
-`get([], 0)` is None. A stored Some is returned as-is; there is no general
-implicit unwrapping. Use `is_some(get(a, i))` for presence checks or
-`unwrap_or(get(a, i), fallback)` to supply a fallback.
+both evaluate to None. `[none()].get(0)` is Some(None), whereas
+`[].get(0)` is None. A stored Some is returned as-is; there is no general
+implicit unwrapping. Use `a.get(i).isSome()` for presence checks or
+`a.get(i).unwrapOr(fallback)` to supply a fallback.
 
 Direct subscripting has a value-or-None runtime contract, not a uniform
 `Option[T]` signature. Missing values do not stop evaluation by themselves,
 but using None in an operation requiring another type is a type diagnostic.
 Static checking of this union-like result remains a future design task.
 
-Unit is an ordinary payload: [()][0] is (), while get([()], 0) is Some(())
-and get([], 0) is None. Monkey source no longer creates legacy Null.
+Unit is an ordinary payload: [()][0] is (), while [()].get(0) is Some(())
+and [].get(0) is None. Monkey source no longer creates legacy Null.
 Host-created containers containing an old Null or Go nil still produce
 a diagnostic on lookup; this compatibility boundary does not change
-array/hash construction, iteration or push.
-`rest` returns a new array with the first element removed; empty and singleton
+array/hash construction, iteration or `.push()`.
+`.rest()` returns a new array with the first element removed; empty and singleton
 inputs both return an empty array.
 
 ### Built-in Functions
@@ -1146,32 +1146,32 @@ inputs both return an empty array.
 |----------|-------------|
 | `type(value)` | Runtime type name as a string |
 | `int(value)` / `float(value)` / `string(value)` | Explicit checked scalar conversions |
-| `len(s)` | Length of string (Unicode-aware) or array |
-| `split(s, sep)` | Split a string into an array of strings |
-| `replace(s, old, new)` | Replace all non-overlapping matches |
-| `trim(s)` | Trim surrounding Unicode whitespace |
-| `upper(s)` / `lower(s)` | Simple Unicode case conversion |
+| `s.len()` | Length of string (Unicode-aware) or array |
+| `s.split(sep)` | Split a string into an array of strings |
+| `s.replace(old, new)` | Replace all non-overlapping matches |
+| `s.trim()` | Trim surrounding Unicode whitespace |
+| `s.upper()` / `s.lower()` | Simple Unicode case conversion |
 | `some(value)` / `none()` | Construct an Option |
-| `is_some(option)` | Test whether a value is present |
-| `unwrap_or(option_or_result, fallback)` | Return a present/successful value or explicit fallback |
+| `option.isSome()` | Test whether a value is present |
+| `option_or_result.unwrapOr(fallback)` | Return a present/successful value or explicit fallback |
 | `ok(value)` / `err(value)` | Construct a Result |
-| `is_ok(result)` | Test the success tag |
-| `error_value(result)` | Option containing the failure payload |
-| `and_then(result, fn)` | Chain a Result-returning success callback |
-| `or_else(result, fn)` | Recover from an Err using a Result-returning callback |
+| `result.isOk()` | Test the success tag |
+| `result.errorValue()` | Option containing the failure payload |
+| `result.andThen(fn)` | Chain a Result-returning success callback |
+| `result.orElse(fn)` | Recover from an Err using a Result-returning callback |
 | `import(path)` | Load a cached module export HashMap with a module-source grant |
 | `read_file(path)` | Result containing UTF-8 file text |
 | `write_file(path, text)` | Result containing UTF-8 bytes written |
-| `get(collection, index)` | Explicit Option for array, string or hash lookup |
-| `first(arr)` | Some(first element) or None |
-| `last(arr)` | Some(last element) or None |
-| `rest(arr)` | New array without the first element (empty if input is empty) |
-| `push(arr, val)` | New array with val appended |
-| `map(arr, fn)` | Transform each element |
-| `filter(arr, fn)` | Keep elements for which the predicate returns true |
-| `sort(arr)` / `sort(arr, less)` | Stable, non-mutating sort |
-| `reverse(arr)` | New array in reverse order |
-| `keys(hash)` / `values(hash)` | Corresponding arrays in canonical key order |
+| `collection.get(index)` | Explicit Option for array, string or hash lookup |
+| `arr.first()` | Some(first element) or None |
+| `arr.last()` | Some(last element) or None |
+| `arr.rest()` | New array without the first element (empty if input is empty) |
+| `arr.push(val)` | New array with val appended |
+| `arr.map(fn)` | Transform each element |
+| `arr.filter(fn)` | Keep elements for which the predicate returns true |
+| `arr.sort()` / `arr.sort(less)` | Stable, non-mutating sort |
+| `arr.reverse()` | New array in reverse order |
+| `hash.keys()` / `hash.values()` | Corresponding arrays in canonical key order |
 | `input()` / `input(prompt)` | Result containing an optional line of input |
 | `print(...)` | Print values to the session's output stream |
 | `args()` | Return the source file's command-line arguments as strings |
@@ -1179,16 +1179,16 @@ inputs both return an empty array.
 
 ```monkey
 let arr = [1, 2, 3];
-len(arr)        // 3
-first(arr)      // Some(1)
-last(arr)       // Some(3)
-first([])       // None
-rest(arr)       // [2, 3]
-rest([])        // []
-push(arr, 4)    // [1, 2, 3, 4]
+arr.len()        // 3
+arr.first()      // Some(1)
+arr.last()       // Some(3)
+[].first()       // None
+arr.rest()       // [2, 3]
+[].rest()        // []
+arr.push(4)    // [1, 2, 3, 4]
 
-len("hello")    // 5
-len("こんにちは")  // 5
+"hello".len()    // 5
+"こんにちは".len()  // 5
 
 print("Hello!", 42, true)
 ```
@@ -1197,14 +1197,14 @@ print("Hello!", 42, true)
 
 ```monkey
 let a = [3, 1, 2];
-map(a, fn(x) { x * 2 })          // [6, 2, 4]
-filter(a, fn(x) { x > 1 })       // [3, 2]
-sort(a)                          // [1, 2, 3]
-sort(a, fn(x, y) { x > y })      // [3, 2, 1]
-reverse(a)                       // [2, 1, 3]
+a.map(fn(x) { x * 2 })          // [6, 2, 4]
+a.filter(fn(x) { x > 1 })       // [3, 2]
+a.sort()                          // [1, 2, 3]
+a.sort(fn(x, y) { x > y })      // [3, 2, 1]
+a.reverse()                       // [2, 1, 3]
 a                                // [3, 1, 2]
-keys({"b": 2, "a": 1})           // [a, b]
-values({"b": 2, "a": 1})         // [1, 2]
+{"b": 2, "a": 1}.keys()           // [a, b]
+{"b": 2, "a": 1}.values()         // [1, 2]
 ```
 
 All six functions return fresh arrays, including empty results. They do not
@@ -1221,7 +1221,7 @@ side effects are not rolled back and no partial result is returned.
 Sort is stable and accepts either all numbers (Integer and finite Float
 may mix, using exact numeric comparison) or all Strings (lexicographic UTF-8
 byte order, without normalization). Other element types or number/string
-mixtures require a comparator. `sort(arr, fn(a, b) { ... })` takes a two-argument
+mixtures require a comparator. `arr.sort(fn(a, b) { ... })` takes a two-argument
 Boolean predicate returning true when a must precede b. It must define a
 strict weak order; consistency is the caller's responsibility. Equal elements
 retain input order. Sorting takes O(n log n) comparisons and O(n) auxiliary
@@ -1248,8 +1248,8 @@ type(())                    // "UNIT"
 fn() {}()                   // ()
 fn() { return; 42 }()       // ()
 if (true) { print("ok") }   // prints ok, returns ()
-get([()], 0)                // Some(())
-get([], 0)                  // None
+[()].get(0)                // Some(())
+[].get(0)                  // None
 ```
 
 Empty bodies, bare return, loops, print and if without else now yield
@@ -1375,10 +1375,10 @@ concrete need.
 ### Medium Priority
 - [x] Escape sequences (`\n`, `\t`, `\\`)
 - [x] Compound assignment operators (`+=`, `-=`, `*=`, `/=`)
-- [x] String functions (split, replace, trim, upper/lower)
-- [x] Array/Hash functions (map, filter, sort, reverse, keys, values)
+- [x] String methods (split, replace, trim, upper/lower)
+- [x] Array/Hash methods (map, filter, sort, reverse, keys, values)
 - [x] Type conversion functions (`int()`, `string()`, `float()`)
-- [x] String indexing (`str[0]`); None for absence, explicit Option via `get`
+- [x] String indexing (`str[0]`); None for absence, explicit Option via `.get()`
 
 ### Language design (future)
 - [ ] Methods on structs without class inheritance (Go/Rust)
@@ -1388,7 +1388,7 @@ concrete need.
 ### Low Priority
 - [ ] switch / case
 - [x] File I/O (explicit rooted host grants and Result)
-- [x] Explicit Result handling (`and_then`, `or_else`; #210)
+- [x] Explicit Result handling (`.andThen()`, `.orElse()`; #210)
 - [x] import / module system (explicit namespace and module-root grant)
 - [x] Standard input (`input()`, explicit Result and Option)
 

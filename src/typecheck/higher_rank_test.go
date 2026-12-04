@@ -18,7 +18,7 @@ func TestHigherRankValues(t *testing.T) {
 		{"let f = fn[T](x: T)->fn[U](U)->T { fn[U](y: U)->T { x } }; let g = f(1); g(\"s\"); g(true)", "i64"},
 		{"let id = fn[T](x: T)->T { x }; let f = fn(g: fn(fn[T](T)->T)->String)->String { g(id) }; f(fn(g: fn[U](U)->U)->String { g(1); g(\"s\") })", "String"},
 		{"let id = fn[T](x: T)->T { x }; let f: fn(i64)->i64 = id; f(1)", "i64"},
-		{"let id = fn[T](x: T)->T { x }; map([1, 2], id)", "Array[i64]"},
+		{"let id = fn[T](x: T)->T { x }; [1, 2].map(id)", "Array[i64]"},
 	} {
 		t.Run(tc.source, func(t *testing.T) { checkType(t, tc.source, tc.want) })
 	}
@@ -31,7 +31,7 @@ func TestHigherRankRejections(t *testing.T) {
 		{"let id = fn[T](x: T)->T { x }; let mut alias = id; alias(1); alias(\"s\")", "cannot assign String to i64"},
 		{"let use = fn(f: fn[T](lazy T)->T)->i64 { f(1) }; use(fn[T](x: T)->T { x })", "cannot assign"},
 		{"let use = fn(f: fn[T](T)->T)->i64 { f(1) }; use(fn[T](x: T)->T { 1 })", "cannot assign i64 to T"},
-		{"let mut xs = []; let f = fn[T](x: T)->Unit { xs = push(xs, x); () };", "escapes into enclosing binding"},
+		{"let mut xs = []; let f = fn[T](x: T)->Unit { xs = xs.push(x); () };", "escapes into enclosing binding"},
 		{"let f = fn(x: fn[T](i64)->i64) { x(1) };", "must occur in the function signature"},
 		{"let f = fn(x: fn[T](T)->T) { x(1) }; f(fn(x) { x })", "cannot assign"},
 	} {

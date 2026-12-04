@@ -2,7 +2,7 @@
 
 ```monkey
 let lookup = fn(xs: Array[i64], i: i64) -> Option[i64] {
-    let value = get(xs, i)?;
+    let value = xs.get(i)?;
     some(value + 1)
 };
 let read = fn(path: String) -> Result[String, String] {

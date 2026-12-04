@@ -43,7 +43,7 @@ func TestLazyFunctionErrors(t *testing.T) {
 	}{
 		{"forced error", "fn(lazy x) { x }(1 / 0)", "division by zero"},
 		{"eager error", "fn(x) { 42 }(1 / 0)", "division by zero"},
-		{"eager builtin", "len(1 / 0)", "division by zero"},
+		{"eager builtin", "(1 / 0).len()", "division by zero"},
 		{"arity", "fn(lazy x, y) { 42 }(1 / 0)", "wrong number of arguments. got=1, want=2"},
 		{"break cannot escape", "let f = fn(lazy x) { x }; for i in range(2) { f(if (true) { break; }); }", "break outside loop"},
 		{"continue cannot escape", "let f = fn(lazy x) { x }; for i in range(2) { f(if (true) { continue; }); }", "continue outside loop"},

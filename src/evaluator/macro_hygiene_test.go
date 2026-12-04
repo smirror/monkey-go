@@ -137,7 +137,7 @@ let create = fn(value) { make(value); };
 let first = create(1); let second = create(2); first() * 10 + second();`, 12},
 		{"same expansion site in fresh loop scope", `let make = macro(value) { let temp = value; fn() { temp; }; };
 let mut closures = [];
-for item in [1, 2] { closures = push(closures, make(item)); }
+for item in [1, 2] { closures = closures.push(make(item)); }
 closures[0]() * 10 + closures[1]();`, 12},
 		{"nested templates keep separate private names", `let inner = macro(value) { let temp = 20; value + temp; };
 let outer = macro() { let temp = 3; inner(temp) + temp; }; outer();`, 26},

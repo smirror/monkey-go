@@ -11,7 +11,7 @@ func TestConversionBuiltinsInPrograms(t *testing.T) {
 		"type(1) == \"INTEGER\"",
 		"type(1.0) == \"FLOAT\"",
 		"type(fn() {}()) == \"UNIT\"",
-		"type(first([])) == \"OPTION\"",
+		"type([].first()) == \"OPTION\"",
 		"int(-3.9) == -3",
 		"float(\"1.25e2\") == 125.0",
 		"string(true) == \"true\"",

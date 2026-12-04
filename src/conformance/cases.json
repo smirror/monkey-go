@@ -214,7 +214,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "len(\"é\")",
+        "source": "\"é\".len()",
         "want": {
           "value": {
             "type": "INTEGER",
@@ -244,7 +244,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "get(\"日本\", 1)",
+        "source": "\"日本\".get(1)",
         "want": {
           "value": {
             "type": "OPTION",
@@ -334,7 +334,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "get([none()], 0) == some(none()) && get([], 0) == none()",
+        "source": "[none()].get(0) == some(none()) && [].get(0) == none()",
         "want": {
           "value": {
             "type": "BOOLEAN",
@@ -349,7 +349,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "rest([])",
+        "source": "[].rest()",
         "want": {
           "value": {
             "type": "ARRAY",
@@ -364,7 +364,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "first([])",
+        "source": "[].first()",
         "want": {
           "value": {
             "type": "OPTION",
@@ -409,7 +409,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "let r = err(\"x\"); r; is_ok(r)",
+        "source": "let r = err(\"x\"); r; r.isOk()",
         "want": {
           "value": {
             "type": "BOOLEAN",
@@ -424,7 +424,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "unwrap_or(err(\"x\"), 42)",
+        "source": "err(\"x\").unwrapOr(42)",
         "want": {
           "value": {
             "type": "INTEGER",
@@ -739,7 +739,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "map([1, 2, 3], fn(x) { x * 2 })",
+        "source": "[1, 2, 3].map(fn(x) { x * 2 })",
         "want": {
           "value": {
             "type": "ARRAY",
@@ -754,7 +754,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "filter([3, 1, 2], fn(x) { x > 1 })",
+        "source": "[3, 1, 2].filter(fn(x) { x > 1 })",
         "want": {
           "value": {
             "type": "ARRAY",
@@ -769,7 +769,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "sort([[1, \"a\"], [0, \"b\"], [1, \"c\"]], fn(a, b) { a[0] < b[0] })",
+        "source": "[[1, \"a\"], [0, \"b\"], [1, \"c\"]].sort(fn(a, b) { a[0] < b[0] })",
         "want": {
           "value": {
             "type": "ARRAY",
@@ -784,7 +784,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "keys({\"b\": 2, -1: 3, true: 4, \"a\": 1})",
+        "source": "{\"b\": 2, -1: 3, true: 4, \"a\": 1}.keys()",
         "want": {
           "value": {
             "type": "ARRAY",
@@ -799,7 +799,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "values({\"b\": 2, -1: 3, true: 4, \"a\": 1})",
+        "source": "{\"b\": 2, -1: 3, true: 4, \"a\": 1}.values()",
         "want": {
           "value": {
             "type": "ARRAY",
@@ -1154,7 +1154,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "and_then(ok(21), fn(x) { ok(x * 2) })",
+        "source": "ok(21).andThen(fn(x) { ok(x * 2) })",
         "want": {
           "value": {
             "type": "RESULT",
@@ -1169,7 +1169,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "or_else(and_then(err(\"x\"), fn(x) { missing }), fn(e) { ok(e + \"!\") })",
+        "source": "err(\"x\").andThen(fn(x) { missing }).orElse(fn(e) { ok(e + \"!\") })",
         "want": {
           "value": {
             "type": "RESULT",
@@ -1440,7 +1440,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "get([()], 0) == some(()) && get([], 0) == none() && () != none()",
+        "source": "[()].get(0) == some(()) && [].get(0) == none() && () != none()",
         "want": {
           "value": {
             "type": "BOOLEAN",
@@ -1455,7 +1455,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "unwrap_or(ok(()), 42) == ()",
+        "source": "ok(()).unwrapOr(42) == ()",
         "want": {
           "value": {
             "type": "BOOLEAN",
@@ -1545,7 +1545,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "let mut fs = []; for i in [1, 2, 3] { fs = push(fs, fn() { i }); } fs[0]() * 100 + fs[1]() * 10 + fs[2]()",
+        "source": "let mut fs = []; for i in [1, 2, 3] { fs = fs.push(fn() { i }); } fs[0]() * 100 + fs[1]() * 10 + fs[2]()",
         "want": {
           "value": {
             "type": "INTEGER",
@@ -1820,7 +1820,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "let a = [3, 1, 2]; let mut b = a; b = sort(b); a == [3, 1, 2] && b == [1, 2, 3] && a != b",
+        "source": "let a = [3, 1, 2]; let mut b = a; b = b.sort(); a == [3, 1, 2] && b == [1, 2, 3] && a != b",
         "want": {
           "value": {
             "type": "BOOLEAN",
@@ -2030,7 +2030,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "get((none(),), 0)",
+        "source": "(none(),).get(0)",
         "want": {
           "value": {
             "type": "OPTION",
@@ -2195,7 +2195,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "let r=ref(1); let a=r; write_ref(a,42); read_ref(r)",
+        "source": "let r=ref(1); let a=r; a.write(42); r.read()",
         "want": {
           "value": {
             "type": "INTEGER",
@@ -2210,7 +2210,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "let r=ref(1); write_ref(r,r); read_ref(r)==r",
+        "source": "let r=ref(1); r.write(r); r.read()==r",
         "want": {
           "value": {
             "type": "BOOLEAN",
@@ -2225,7 +2225,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "let r=ref(1); let a=(r,); write_ref(a[0],42); read_ref(r)",
+        "source": "let r=ref(1); let a=(r,); a[0].write(42); r.read()",
         "want": {
           "value": {
             "type": "INTEGER",
@@ -2300,7 +2300,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "shape([1,2;])",
+        "source": "[1,2;].shape()",
         "want": {
           "value": {
             "type": "TUPLE",

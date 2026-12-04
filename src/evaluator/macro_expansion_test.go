@@ -123,7 +123,7 @@ func TestExpansionPreservesRuntimeCalls(t *testing.T) {
 		input string
 		want  int64
 	}{
-		{`len([1, 2]);`, 2},
+		{`[1, 2].len();`, 2},
 		{`fn(x) { x + 1; }(2);`, 3},
 		{`let identity = fn(x) { x; }; identity(7);`, 7},
 	}

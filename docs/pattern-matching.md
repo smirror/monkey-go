@@ -1,7 +1,7 @@
 # Pattern matching (#201)
 
 ```monkey
-let item: Option[i64] = get([1, 2], 0);
+let item: Option[i64] = [1, 2].get(0);
 match item {
     Some(value) => value + 1,
     None => 0,

@@ -16,7 +16,7 @@ func TestTargetedLoopControl(t *testing.T) {
 		{"let mut n = 0; outer: for i in [1, 2] { while if (true) { n += i; continue outer; } else { false } { missing; } } n", 3},
 		{"let mut n = 0; outer: for i in [1, 2] { for j in if (true) { n += i; continue outer; } else { [] } { missing; } } n", 3},
 		{"let mut n = 0; outer: for i in [1, 2] { while true { n += 1; break; } n += 10; } n", 22},
-		{"let mut fs = []; outer: for i in [1, 2] { fs = push(fs, fn() { i }); while true { continue outer; } } fs[0]() * 10 + fs[1]()", 12},
+		{"let mut fs = []; outer: for i in [1, 2] { fs = fs.push(fn() { i }); while true { continue outer; } } fs[0]() * 10 + fs[1]()", 12},
 		{"let f = fn() { outer: while true { for i in [1] { return 42; } break outer; } 0 }; f()", 42},
 	} {
 		t.Run(tc.source, func(t *testing.T) {

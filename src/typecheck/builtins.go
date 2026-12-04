@@ -29,6 +29,7 @@ type builtinInvocation struct {
 	expected *types.Type
 	ret      *returns
 	args     []*types.Type
+	receiverChecked bool // intrinsic method receiver is already checked once
 }
 
 func (c *checker) builtinCall(name string, node *ast.CallExpression, expected *types.Type, ret *returns) *types.Type {
@@ -52,6 +53,13 @@ func (c *checker) builtinCall(name string, node *ast.CallExpression, expected *t
 }
 
 func (c *checker) builtinArg(call *builtinInvocation, index int, expected *types.Type) *types.Type {
+	if index == 0 && call.receiverChecked {
+		actual := call.args[0]
+		if expected != nil {
+			c.require(actual, expected, call.node.Arguments[0].Span())
+		}
+		return actual
+	}
 	actual := c.expression(call.node.Arguments[index], expected, call.ret)
 	call.args[index] = actual
 	return actual

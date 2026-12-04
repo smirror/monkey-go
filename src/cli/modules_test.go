@@ -31,7 +31,7 @@ func TestRunModuleProject(t *testing.T) {
 func TestModuleAndDataGrantsAreIndependent(t *testing.T) {
 	dir := t.TempDir()
 	putModule(t, dir, "lib.mk", "{\"v\": 42}")
-	main := putModule(t, dir, "main.mk", "print(import(\"lib.mk\")[\"v\"]); print(is_ok(read_file(\"lib.mk\")))")
+	main := putModule(t, dir, "main.mk", "print(import(\"lib.mk\")[\"v\"]); print(read_file(\"lib.mk\").isOk())")
 	checkModuleFailure(t, []string{"run", "--fs-root", dir, main}, "module loading is disabled")
 	checkFileCommand(t, []string{"run", "--module-root", dir, "--fs-root", dir, main}, "42\ntrue\n")
 }

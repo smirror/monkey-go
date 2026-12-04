@@ -47,7 +47,7 @@ func TestInputBalanceIgnoresStringsAndComments(t *testing.T) {
 }
 
 func TestREPLStringsAndNestedBlockComments(t *testing.T) {
-	input := "/* outer {\n/* inner ] */\n*/ let text = \"a\\\"{\";\nlen(text)\n\"bad\\q\"\n42\nexit\n"
+	input := "/* outer {\n/* inner ] */\n*/ let text = \"a\\\"{\";\ntext.len()\n\"bad\\q\"\n42\nexit\n"
 	var out, errOut bytes.Buffer
 	StartWithErrorWriter(strings.NewReader(input), &out, &errOut)
 	if !strings.Contains(out.String(), CONTINUATION_PROMPT) {
@@ -71,7 +71,7 @@ func TestREPLEOFInsideBlockComment(t *testing.T) {
 
 func TestREPLIndexDisplaysDirectValues(t *testing.T) {
 	var out, errOut bytes.Buffer
-	input := "[10, 20, 30][-1]\n\"abc\"[-1]\n[1][0] + 2\n[][0]\nget([1], 0)\nexit\n"
+	input := "[10, 20, 30][-1]\n\"abc\"[-1]\n[1][0] + 2\n[][0]\n[1].get(0)\nexit\n"
 	StartWithErrorWriter(strings.NewReader(input), &out, &errOut)
 	want := PROMPT + "30\n" + PROMPT + "c\n" + PROMPT + "3\n" + PROMPT + "None\n" + PROMPT + "Some(1)\n" + PROMPT
 	if out.String() != want {

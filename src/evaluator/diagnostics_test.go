@@ -82,7 +82,7 @@ func TestRuntimeStackOnlyIncludesEnteredFunctions(t *testing.T) {
 		{"missing callee", "missing(1)", nil},
 		{"non-function callee", "1(2)", nil},
 		{"wrong arity", "let f = fn(x) { x }; f()", nil},
-		{"builtin error", "len(1)", nil},
+		{"builtin error", "(1).len()", nil},
 		{"anonymous function", "fn() { 1 / 0 }()", []string{"<anonymous>"}},
 	}
 	for _, tt := range tests {

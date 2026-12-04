@@ -7,7 +7,7 @@ func TestTupleEvaluation(t *testing.T) {
 		{"(42, true)", "(42, true)"},
 		{"(42,)", "(42,)"},
 		{"type((1,))", "TUPLE"},
-		{"len((1, true, \"x\"))", "3"},
+		{"(1, true, \"x\").len()", "3"},
 		{"(1, \"x\")[-1]", "x"},
 		{"(1, \"x\")[2]", "None"},
 		{"let f = fn(x) { (x, true) }; f(42)", "(42, true)"},
