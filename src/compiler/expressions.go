@@ -55,6 +55,10 @@ func (c *compiler) collection(node ast.Expression) {
 		}
 		c.emit(bytecode.Array, uint32(len(n.Elements)), n.Span())
 	case *ast.IndexExpression:
+		if len(n.AdditionalIndices) != 0 {
+			c.fail(n, "unsupported compiled expression: multidimensional subscript")
+			return
+		}
 		c.expression(n.Left)
 		c.expression(n.Index)
 		c.emit(bytecode.Index, 0, n.Span())

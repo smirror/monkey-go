@@ -479,8 +479,9 @@ type IndexExpression struct {
 	SourceLocation
 	Token         token.Token // The [ token
 	Left          Expression
-	Index         Expression        // nil for type-only call syntax
-	TypeArguments []*TypeExpression // candidate before a named call
+	Index             Expression        // first coordinate; nil for type-only call syntax
+	AdditionalIndices []Expression      // remaining coordinates in the same brackets
+	TypeArguments     []*TypeExpression // candidate before a named call
 }
 
 func (ie *IndexExpression) expressionNode()      {}
@@ -493,12 +494,26 @@ func (ie *IndexExpression) String() string {
 	out.WriteString("[")
 	if ie.Index != nil {
 		out.WriteString(ie.Index.String())
+		for _, index := range ie.AdditionalIndices {
+			out.WriteString(", ")
+			out.WriteString(index.String())
+		}
 	} else {
 		out.WriteString(typeStrings(ie.TypeArguments, ", "))
 	}
 	out.WriteString("])")
 
 	return out.String()
+}
+
+// Indices returns the coordinates of a single subscript in source order.
+func (ie *IndexExpression) Indices() []Expression {
+	if ie.Index == nil {
+		return nil
+	}
+	indices := make([]Expression, 1, 1+len(ie.AdditionalIndices))
+	indices[0] = ie.Index
+	return append(indices, ie.AdditionalIndices...)
 }
 
 type HashMapLiteral struct {

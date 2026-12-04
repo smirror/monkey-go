@@ -1,0 +1,57 @@
+package typecheck
+
+import (
+	"monkey-go/src/ast"
+	"monkey-go/src/types"
+)
+
+// Intermediate lookups unwrap only the lookup's outer Option, not any
+// stored Option value. Absence at any coordinate yields None.
+func (c *checker) subscript(node *ast.IndexExpression, ret *returns) *types.Type {
+	collection := c.expression(node.Left, nil, ret)
+	if len(node.AdditionalIndices) == 0 {
+		index := c.expression(node.Index, nil, ret)
+		return c.positionalIndexType(collection, index, indexSite{syntax: node.Index, span: node.Span()})
+	}
+	if collection.Kind() == types.Never {
+		return collection
+	}
+	for i, coordinate := range node.Indices() {
+		index := c.subscriptCoordinate(coordinate, i != 0, ret)
+		if index.Kind() == types.Never {
+			if i == 0 {
+				return index
+			}
+			return types.NoneType
+		}
+		last := i == len(node.AdditionalIndices)
+		value := c.positionalIndexType(collection, index, indexSite{syntax: coordinate, span: coordinate.Span(), optional: !last})
+		if last {
+			return c.join(value, types.NoneType)
+		}
+		if value.Kind() != types.Option {
+			return value
+		}
+		collection = value.Arguments()[0]
+		if collection.Kind() == types.Never {
+			// For example, a statically out-of-range tuple position has
+			// Option[Never] lookup type, and the read returns None.
+			return types.NoneType
+		}
+	}
+	return nil
+}
+
+// Later coordinates may not run if an earlier lookup is absent. Merge
+// normal flows so facts established only on the evaluated path do not leak.
+func (c *checker) subscriptCoordinate(node ast.Expression, optional bool, ret *returns) *types.Type {
+	if !optional {
+		return c.expression(node, nil, ret)
+	}
+	before := c.flow
+	value, after := c.inFlow(before, func() *types.Type {
+		return c.expression(node, nil, ret)
+	})
+	c.flow = mergeNormalFlow(flowBranch{value, after}, flowBranch{types.NoneType, before})
+	return value
+}

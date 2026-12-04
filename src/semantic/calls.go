@@ -55,7 +55,7 @@ func (r *resolver) resolveCallTarget(expr ast.Expression, ctx context) signature
 		r.result.TypeApplications[index] = true
 		return sig
 	}
-	r.expression(index.Index, ctx)
+	r.subscriptCoordinates(index.Indices(), ctx)
 	return signature{}
 }
 

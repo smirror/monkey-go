@@ -125,6 +125,8 @@ func modifyExpressionChildren(node Expression, visit Modifier) Expression {
 		return &copyNode
 	case *MacroExpansion:
 		return modifyExpansion(n, visit)
+	case *PropagateExpression:
+		return modifyPropagation(n, visit)
 	default:
 		return modifyAccessChildren(node, visit)
 	}
@@ -136,6 +138,9 @@ func modifyAccessChildren(node Expression, visit Modifier) Expression {
 		copyNode := *n
 		copyNode.Left = modifyExpression(n.Left, visit)
 		copyNode.Index = modifyExpression(n.Index, visit)
+		if n.AdditionalIndices != nil {
+			copyNode.AdditionalIndices = modifyNodes(n.AdditionalIndices, visit)
+		}
 		if n.TypeArguments != nil {
 			copyNode.TypeArguments = modifyNodes(n.TypeArguments, visit)
 		}

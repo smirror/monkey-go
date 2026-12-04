@@ -66,7 +66,12 @@ func (p *Parser) parseLoopBody(label ast.LoopLabel) *ast.BlockStatement {
 		p.loopDepth--
 		p.loopLabels = saved
 	}()
-	return p.parseBlockStatement()
+	body := p.parseBlockStatement()
+	// Loop statements, like other statements, allow a trailing semicolon.
+	if p.curTokenIs(token.RBRACE) && p.peekTokenIs(token.SEMICOLON) {
+		p.nextToken()
+	}
+	return body
 }
 
 func (p *Parser) parseLoopControlStatement() ast.Statement {

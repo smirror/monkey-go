@@ -108,5 +108,15 @@ or automatic higher-rank inference is introduced.
 Type aliases are closed, declaration-ordered, top-level compile-time names;
 see [type declarations](type-declarations.md).
 
+Comma-separated multidimensional subscripts traverse the element types of
+nested collections. A read returns the leaf type or None if any coordinate
+is absent. Indexed assignments check the stored element type rather than
+the optional read result. Consecutive subscripts are rejected in the parser.
+See [value updates](value-updates.md).
+
+Postfix `?` is checked only in a function with a known Option or Result
+result. It does not infer that result type or convert failure payloads.
+See [failure propagation](failure-propagation.md).
+
 Explicit shared state is provided by Ref[T]; its payload is invariant.
 See [shared references](ref-types.md) for creation, reading and writing.

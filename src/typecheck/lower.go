@@ -61,6 +61,8 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 		return eraseFunctionAnnotations(n), true
 	case *ast.RecordLiteral:
 		return l.recordLiteral(n), true
+	case *ast.PropagateExpression:
+		return checkedPropagation(n), true
 	case *ast.IndexExpression:
 		if l.result.Analysis.TypeApplications[n] {
 			return n.Left, true

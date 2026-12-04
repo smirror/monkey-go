@@ -30,6 +30,8 @@ func (r *resolver) composite(node ast.Expression, ctx context) {
 	switch node := node.(type) {
 	case *ast.CallExpression:
 		r.call(node, ctx)
+	case *ast.PropagateExpression:
+		r.propagation(node, ctx)
 	case *ast.MacroExpansion:
 		local := r.child(ctx.scope, MacroScope, ctx.scope.info.Frame)
 		local.context = node.Context
@@ -54,7 +56,7 @@ func (r *resolver) collectionExpression(expr ast.Expression, ctx context) {
 		r.expression(node.Left, ctx)
 	case *ast.IndexExpression:
 		r.expression(node.Left, ctx)
-		r.expression(node.Index, ctx)
+		r.subscriptCoordinates(node.Indices(), ctx)
 	default:
 		r.errorAt(node.Span(), "unsupported executable expression %T (expand macros first)", node)
 	}
@@ -75,32 +77,21 @@ func (r *resolver) infix(node *ast.InfixExpression, ctx context) {
 }
 
 func (r *resolver) assignment(node *ast.InfixExpression, use Use, ctx context) {
-	if name, ok := assignmentName(node.Left); ok {
-		r.reference(name, use, ctx)
-	} else {
+	path := ast.AssignmentPathOf(node.Left)
+	if path.Root == nil {
 		r.errorAt(node.Left.Span(), "left side of assignment must be an identifier")
+	} else {
+		r.assignmentPath(path, use, ctx)
 	}
 	r.expression(node.Right, ctx)
 }
 
-func assignmentName(expr ast.Expression) (*ast.Identifier, bool) {
-	for {
-		switch node := expr.(type) {
-		case *ast.Identifier:
-			return node, true
-		case *ast.MacroExpansion:
-			if node.Body == nil || len(node.Body.Statements) != 1 {
-				return nil, false
-			}
-			stmt, ok := node.Body.Statements[0].(*ast.ExpressionStatement)
-			if !ok {
-				return nil, false
-			}
-			expr = stmt.Expression
-		default:
-			return nil, false
-		}
+func (r *resolver) assignmentPath(path ast.AssignmentPath, use Use, ctx context) {
+	if len(path.Indices) != 0 {
+		use = ReadWrite
 	}
+	r.reference(path.Root, use, ctx)
+	r.sequence(path.Indices, ctx)
 }
 
 func (r *resolver) function(node *ast.FunctionLiteral, ctx context) {
@@ -145,5 +136,25 @@ func (r *resolver) callableSignature(expr ast.Expression) signature {
 func (r *resolver) sequence(elements []ast.Expression, ctx context) {
 	for _, element := range elements {
 		r.expression(element, ctx)
+	}
+}
+
+// The first coordinate is eager; each later coordinate can be skipped
+// when the preceding lookup is absent. Keep names from the active path
+// available to subsequent coordinates, but merge every possible exit
+// before resolving the surrounding expression.
+func (r *resolver) subscriptCoordinates(indices []ast.Expression, ctx context) {
+	if len(indices) == 0 {
+		return
+	}
+	r.expression(indices[0], ctx)
+	if len(indices) == 1 {
+		return
+	}
+	active := ctx
+	active.scope = ctx.scope.fork()
+	for _, index := range indices[1:] {
+		r.expression(index, active)
+		mergeScopes(ctx.scope, ctx.scope.fork(), active.scope)
 	}
 }

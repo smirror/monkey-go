@@ -125,7 +125,7 @@ Precedence, highest first:
 
 | Level | Syntax | Associativity |
 |---|---|---|
-| Subscript | a[i] | Left |
+| Subscript | a[i], a[i, j] | Left |
 | Call | f(args) | Left |
 | Prefix | !, unary - | Prefix |
 | Multiplicative | *, /, % | Left |
@@ -181,14 +181,14 @@ mut is contextual: let mut = 1 declares a variable named mut. Immutability
 protects the binding, not arbitrary mutation of host-owned objects; it does
 not mean compile-time constant evaluation.
 
-Assignment and compound assignment require an existing mutable identifier.
+Assignment and compound assignment require an existing mutable binding (or a subscript rooted in one).
 They resolve and validate its cell before evaluating the right side (or
 forcing a lazy parameter). Assignment evaluates the right side once and
 returns the stored value. Compound assignment additionally captures the old
 value once and applies the corresponding binary operator. A later shadowing
 declaration cannot redirect the store. Failure or a control-flow exit
-prevents the store but does not roll back earlier side effects. Subscript
-assignment and %= are not supported. The Go host's Set/SetSymbol declare new
+prevents the store but does not roll back earlier side effects. The %= operator
+is not supported. The Go host's Set/SetSymbol declare new
 mutable cells for compatibility; DeclareSymbol explicitly chooses mutability.
 Resolved Binding.Set and Reassign cannot modify an immutable cell.
 
@@ -457,6 +457,31 @@ and unit tests as supplementary reference.
 `type Name = Type` introduces a top-level type alias in checked source.
 It is not a value binding; `type(value)` retains its builtin meaning.
 See [type declarations](type-declarations.md).
+
+### Subscripts and indexed value updates
+
+A single pair of brackets contains one or more comma-separated coordinates:
+`array[i]`, `matrix[i, j]`, `tensor[i, j, k]`. Consecutive value subscripts
+such as `matrix[i][j]` are syntax errors. Nested array literals remain valid;
+this is a change to access syntax, not an introduction of a rectangular
+Matrix or Tensor storage type. A single subscript may still retrieve a row.
+
+For reads, the receiver is evaluated once, followed by the coordinates in
+order. Each intermediate lookup must be present; absence returns None without
+evaluating later coordinates. Stored Option values are not implicitly unwrapped.
+The last coordinate uses the ordinary direct-index contract.
+Array and HashMap update paths must have a mutable root binding. They
+rebuild the changed path, evaluate indices and RHS at most once, and return
+the new leaf value. See [value updates](value-updates.md) for failure and map
+insertion rules. Range/slice selectors (for example `matrix[0:3, 0:3]`) are
+planned for the same bracket syntax, but are not implemented by this change.
+
+### Checked failure propagation
+
+In a checked function with a known Option or Result return type, postfix
+`?` extracts the success payload or returns the original failure tag.
+It cannot cross a deferred argument boundary or propagate evaluator
+diagnostics. See [failure propagation](failure-propagation.md).
 
 ### Explicit shared references
 

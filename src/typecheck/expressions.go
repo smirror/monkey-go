@@ -66,9 +66,7 @@ func (c *checker) collectionExpression(node ast.Expression, expected *types.Type
 	case *ast.FieldExpression:
 		return c.recordField(n, ret)
 	case *ast.IndexExpression:
-		collection := c.expression(n.Left, nil, ret)
-		index := c.expression(n.Index, nil, ret)
-		return c.positionalIndexType(collection, index, indexSite{syntax: n.Index, span: n.Span()})
+		return c.subscript(n, ret)
 	default:
 		return c.callableOrMacro(node, expected, ret)
 	}
@@ -82,6 +80,8 @@ func (c *checker) callableOrMacro(node ast.Expression, expected *types.Type, ret
 		return c.function(n, expected)
 	case *ast.MacroExpansion:
 		return c.blockExpected(n.Body, expected, ret)
+	case *ast.PropagateExpression:
+		return c.propagation(n, ret)
 	default:
 		c.errorAt(node.Span(), "unsupported expression %T", node)
 		return nil

@@ -31,3 +31,12 @@ func TestTypedReferenceWithRecordAndTypeAlias(t *testing.T) {
 	typedFailureWant(t, s, "type Ref = i64;", "duplicate or reserved type name Ref")
 	executeTypedWant(t, s, "read_ref(h.cell)", "42")
 }
+
+func TestTypedReferenceWithIndexedValueUpdates(t *testing.T) {
+	s := NewSession(Options{Typed: true})
+	executeTypedWant(t, s, "let r=ref(1); let a=[[r]]; let mut b=a; b[0,0]=ref(9); write_ref(r,42); read_ref(r)", "42")
+	executeTypedWant(t, s, "let old=a[0,0]; if (old!=none()){read_ref(old)} else {0}", "42")
+	executeTypedWant(t, s, "let current=b[0,0]; if (current!=none()){read_ref(current)} else {0}", "9")
+	executeTypedWant(t, s, "let f=fn(x:Option[i64])->Option[i64]{write_ref(r,x?); some(42)}; f(none())", "None")
+	executeTypedWant(t, s, "read_ref(r)", "42")
+}
