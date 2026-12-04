@@ -25,3 +25,12 @@ func TestPropagationInsideLoopMatchAndMacro(t *testing.T){
 	executeTypedWant(t,s,"let f=fn(x:Option[i64])->Option[i64]{match true{true=>some(x?),false=>some(0)}};f(some(42))","Some(42)")
 	executeTypedWant(t,s,"let take=macro(x){x?};let g=fn(x:Option[i64])->Option[i64]{some(take(x))};g(none())","None")
 }
+
+func TestPropagationWithRecordAndTypeAlias(t *testing.T) {
+	s := NewSession(Options{Typed: true})
+	executeTypedWant(t, s, "type Maybe = Option[i64]; struct Box{value:Maybe};", "()")
+	executeTypedWant(t, s, "let f=fn(b:Box)->Maybe{some(b.value?+1)}; f(new Box{value:some(41)})", "Some(42)")
+	executeTypedWant(t, s, "f(new Box{value:none()})", "None")
+	executeTypedWant(t, s, "let g=fn(x:Maybe)->Maybe{let b=new Box{value:some(x?)}; b.value}; g(some(42))", "Some(42)")
+	executeTypedWant(t, s, "g(none())", "None")
+}

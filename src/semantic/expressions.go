@@ -31,21 +31,32 @@ func (r *resolver) composite(node ast.Expression, ctx context) {
 	case *ast.CallExpression:
 		r.call(node, ctx)
 	case *ast.PropagateExpression:
-		r.propagation(node,ctx)
+		r.propagation(node, ctx)
+	case *ast.MacroExpansion:
+		local := r.child(ctx.scope, MacroScope, ctx.scope.info.Frame)
+		local.context = node.Context
+		ctx.scope = local
+		r.block(node.Body, ctx)
+	default:
+		r.collectionExpression(node, ctx)
+	}
+}
+
+func (r *resolver) collectionExpression(expr ast.Expression, ctx context) {
+	switch node := expr.(type) {
 	case *ast.ArrayLiteral:
 		r.sequence(node.Elements, ctx)
 	case *ast.TupleLiteral:
 		r.sequence(node.Elements, ctx)
 	case *ast.HashMapLiteral:
 		r.hashMap(node, ctx)
+	case *ast.RecordLiteral:
+		r.recordLiteral(node, ctx)
+	case *ast.FieldExpression:
+		r.expression(node.Left, ctx)
 	case *ast.IndexExpression:
 		r.expression(node.Left, ctx)
 		r.expression(node.Index, ctx)
-	case *ast.MacroExpansion:
-		local := r.child(ctx.scope, MacroScope, ctx.scope.info.Frame)
-		local.context = node.Context
-		ctx.scope = local
-		r.block(node.Body, ctx)
 	default:
 		r.errorAt(node.Span(), "unsupported executable expression %T (expand macros first)", node)
 	}
@@ -104,20 +115,20 @@ func (r *resolver) function(node *ast.FunctionLiteral, ctx context) {
 	r.block(node.Body, local)
 }
 
-func functionSignature(node *ast.FunctionLiteral) signature {
+func (r *resolver) functionSignature(node *ast.FunctionLiteral) signature {
 	modes := make([]ArgumentMode, len(node.Parameters))
 	for i, param := range node.Parameters {
 		if param.ByName {
 			modes[i] = ByName
 		}
 	}
-	return signatureWithResult(modes, node.ReturnType)
+	return r.signatureWithResult(modes, node.ReturnType)
 }
 
 func (r *resolver) callableSignature(expr ast.Expression) signature {
 	switch node := expr.(type) {
 	case *ast.FunctionLiteral:
-		return functionSignature(node)
+		return r.functionSignature(node)
 	case *ast.Identifier:
 		id := r.result.References[node].Binding
 		return r.state.signatures[id]

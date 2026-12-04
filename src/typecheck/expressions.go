@@ -48,12 +48,23 @@ func (c *checker) composite(node ast.Expression, expected *types.Type, ret *retu
 		return c.conditional(n, expected, ret)
 	case *ast.MatchExpression:
 		return c.matchExpression(n, expected, ret)
+	default:
+		return c.collectionExpression(node, expected, ret)
+	}
+}
+
+func (c *checker) collectionExpression(node ast.Expression, expected *types.Type, ret *returns) *types.Type {
+	switch n := node.(type) {
 	case *ast.ArrayLiteral:
 		return c.array(n, expected, ret)
 	case *ast.TupleLiteral:
 		return c.tuple(n, expected, ret)
 	case *ast.HashMapLiteral:
 		return c.hashMap(n, expected, ret)
+	case *ast.RecordLiteral:
+		return c.recordLiteral(n, ret)
+	case *ast.FieldExpression:
+		return c.recordField(n, ret)
 	case *ast.IndexExpression:
 		collection := c.expression(n.Left, nil, ret)
 		index := c.expression(n.Index, nil, ret)
@@ -72,7 +83,7 @@ func (c *checker) callableOrMacro(node ast.Expression, expected *types.Type, ret
 	case *ast.MacroExpansion:
 		return c.blockExpected(n.Body, expected, ret)
 	case *ast.PropagateExpression:
-		return c.propagation(n,ret)
+		return c.propagation(n, ret)
 	default:
 		c.errorAt(node.Span(), "unsupported expression %T", node)
 		return nil

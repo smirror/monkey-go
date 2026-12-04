@@ -31,6 +31,7 @@ const (
 	Union
 	Ref
 	Quantified
+	Struct
 )
 
 type ID string
@@ -51,6 +52,8 @@ type Type struct {
 	params       []Parameter
 	variableName string // source label for an explicitly declared type variable
 	bound []*Type // universally quantified variables
+	structName string
+	fields []Field
 }
 
 func (t *Type) Kind() Kind {

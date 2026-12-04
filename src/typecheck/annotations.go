@@ -22,6 +22,8 @@ func displayType(t *types.Type, names map[types.ID]string) string {
 		return displayVariable(t)
 	case types.Quantified:
 		return displayQuantified(t, names)
+	case types.Struct:
+		return t.StructName()
 	case types.Function:
 		return displayFunction(t, names)
 	default:
@@ -110,6 +112,9 @@ func (c *checker) namedType(node *ast.TypeExpression) *types.Type {
 			c.errorAt(node.Span(), "type parameter %s takes no type arguments", name)
 		}
 		return typ
+	}
+	if typ := c.declaredTypes[name]; typ != nil {
+		return c.declaredAnnotation(node, typ)
 	}
 	if primitive, ok := primitiveTypes[name]; ok {
 		return c.primitiveAnnotation(node, primitive)
