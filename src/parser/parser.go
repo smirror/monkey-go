@@ -45,6 +45,7 @@ var precedencs = map[token.TokenType]int{
 	token.LPAREN:          CALL,        // (
 	token.LBRACKET:        INDEX,       // [
 	token.DOT:             INDEX,       // .
+	token.QUESTION:        INDEX,       // ?
 }
 
 type (
@@ -115,6 +116,7 @@ func New(l *lexer.Lexer) *Parser {
 	p.registerInfix(token.LPAREN, p.parseCallExpression)
 	p.registerInfix(token.LBRACKET, p.parseIndexExpression)
 	p.registerInfix(token.DOT, p.parseFieldExpression)
+	p.registerInfix(token.QUESTION, p.parsePropagation)
 	p.registerInfix(token.ASSIGN, p.parseAssignExpression)
 	p.registerInfix(token.PLUS_ASSIGN, p.parseAssignExpression)
 	p.registerInfix(token.MINUS_ASSIGN, p.parseAssignExpression)

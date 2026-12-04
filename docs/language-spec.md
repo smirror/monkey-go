@@ -475,3 +475,10 @@ rebuild the changed path, evaluate indices and RHS at most once, and return
 the new leaf value. See [value updates](value-updates.md) for failure and map
 insertion rules. Range/slice selectors (for example `matrix[0:3, 0:3]`) are
 planned for the same bracket syntax, but are not implemented by this change.
+
+### Checked failure propagation
+
+In a checked function with a known Option or Result return type, postfix
+`?` extracts the success payload or returns the original failure tag.
+It cannot cross a deferred argument boundary or propagate evaluator
+diagnostics. See [failure propagation](failure-propagation.md).

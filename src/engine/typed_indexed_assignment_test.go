@@ -23,3 +23,17 @@ func TestTypedMultidimensionalSubscripts(t *testing.T) {
 	typedFailureWant(t, s, "matrix[0, true]", "cannot assign Bool to i64")
 	typedFailureWant(t, s, "matrix[0][1]", "comma-separated coordinates")
 }
+
+// A failed coordinate or right-hand operand must return from the function
+// before any rebuilt value is installed.
+func TestIndexedAssignmentWithFailurePropagation(t *testing.T) {
+	s := NewSession(Options{Typed: true})
+	executeTypedWant(t, s, "let mut m=[[1,2]]; let f=fn(x:Option[i64])->Option[i64]{m[0,0]=x?; some(42)}; f(none())", "None")
+	executeTypedWant(t, s, "m", "[[1, 2]]")
+	executeTypedWant(t, s, "f(some(99))", "Some(42)")
+	executeTypedWant(t, s, "m", "[[99, 2]]")
+	executeTypedWant(t, s, "let g=fn(x:Option[i64])->Option[i64]{m[0,x?]=7; some(42)}; g(none())", "None")
+	executeTypedWant(t, s, "m", "[[99, 2]]")
+	executeTypedWant(t, s, "g(some(1))", "Some(42)")
+	executeTypedWant(t, s, "m", "[[99, 7]]")
+}

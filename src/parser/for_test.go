@@ -81,3 +81,31 @@ func TestInvalidForSyntax(t *testing.T) {
 		})
 	}
 }
+
+func TestLoopTrailingSemicolon(t *testing.T) {
+	tests := []string{
+		"for i in [1, 2] { i }; 42",
+		"while false { 0 }; 42",
+		"outer: for i in [1] { break outer; }; 42",
+		"outer: while true { break outer; }; 42",
+		"for i in [1] { while false { i }; i; }; 42",
+		"for i in [1] { i } 42",
+		"while false { 0 } 42",
+	}
+	for _, input := range tests {
+		t.Run(input, func(t *testing.T) {
+			program := parseForTest(t, input)
+			if len(program.Statements) != 2 {
+				t.Fatalf("got %d statements, want 2", len(program.Statements))
+			}
+			stmt, ok := program.Statements[1].(*ast.ExpressionStatement)
+			if !ok || stmt.Expression.String() != "42" {
+				t.Fatalf("following statement not preserved: %v", program.Statements[1])
+			}
+		})
+	}
+	program := parseForTest(t, "for i in [1] { i };")
+	if len(program.Statements) != 1 {
+		t.Fatalf("got %d statements, want 1", len(program.Statements))
+	}
+}

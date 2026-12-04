@@ -113,3 +113,7 @@ nested collections. A read returns the leaf type or None if any coordinate
 is absent. Indexed assignments check the stored element type rather than
 the optional read result. Consecutive subscripts are rejected in the parser.
 See [value updates](value-updates.md).
+
+Postfix `?` is checked only in a function with a known Option or Result
+result. It does not infer that result type or convert failure payloads.
+See [failure propagation](failure-propagation.md).
