@@ -146,9 +146,12 @@ func TestBuiltinsAndModuleClassification(t *testing.T) {
 	assertReference(t, result, expressionAt(result, 1).(*ast.Identifier), semantic.Reference{Binding: external.ID, Access: semantic.ModuleAccess})
 	assertReference(t, result, expressionAt(result, 2).(*ast.Identifier), semantic.Reference{Binding: math.ID, Access: semantic.ModuleAccess})
 	assertReference(t, result, expressionAt(result, 4).(*ast.Identifier), semantic.Reference{Binding: declarationAt(t, result, 3).ID, Access: semantic.GlobalAccess})
-	builtin, ok := state.Lookup("map")
+	builtin, ok := state.Lookup("range")
 	if !ok || builtin.Kind != semantic.BuiltinBinding {
-		t.Fatal("registered higher-order builtin missing")
+		t.Fatal("registered constructor builtin missing")
+	}
+	if _, ok := state.Lookup("map"); ok {
+		t.Fatal("method leaked into global builtin namespace")
 	}
 }
 
@@ -177,7 +180,8 @@ func TestNameAndMutationDiagnostics(t *testing.T) {
 		{"let x = 1; [x][0] += 2", "left side of assignment must be an identifier"},
 		{"for i in [1] {} i", "identifier not found: i"},
 		{"fn(lazy x) { 42 }(missing)", "identifier not found: missing"},
-		{"len = 1", "cannot assign to immutable binding: len"},
+		{"len = 1", "identifier not found: len"},
+		{"print = 1", "cannot assign to immutable binding: print"},
 		{"let m = macro() { missing }; m()", "identifier not found: missing"},
 	} {
 		t.Run(tc.source, func(t *testing.T) { assertDiagnostic(t, tc.source, tc.message) })

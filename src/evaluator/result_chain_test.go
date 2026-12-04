@@ -22,7 +22,7 @@ func TestResultChains(t *testing.T) {
 		"ok(42).andThen(ok) == ok(42)",
 		"read_file(\"missing\").orElse(fn(e) { ok(e) }) == ok(\"permission_denied\")",
 		"ok(3).andThen(fn(lazy x) { ok(x + x) }) == ok(6)",
-		"let chain = and_then; chain(ok(1), fn(x) { return ok(x + 1); }) == ok(2)",
+		"let chain = fn(r, f) { r.andThen(f) }; chain(ok(1), fn(x) { return ok(x + 1); }) == ok(2)",
 	} {
 		t.Run(source, func(t *testing.T) {
 			testBooleanObject(t, evalOperatorInput(t, source), true)

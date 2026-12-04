@@ -67,9 +67,11 @@ func TestMacroHygieneUsesDefinitionBindings(t *testing.T) {
 		{"runtime helper", `let helper = fn(value) { value + 1; };
 let use = macro(value) { helper(value); };
 fn(helper) { use(2); }(fn(value) { 99; });`, 3},
-		{"builtin ignores caller binding", `let size = macro(value) { len(value); };
+		{"builtin ignores caller binding", `let convert = macro(value) { int(value); };
+fn(int) { convert("2"); }(fn(value) { 99; });`, 2},
+		{"method ignores caller binding", `let size = macro(value) { value.len(); };
 fn(len) { size([1, 2]); }(fn(value) { 99; });`, 2},
-		{"definition binding overrides builtin", `let len = fn(value) { 40; };
+		{"definition binding ignores caller binding", `let len = fn(value) { 40; };
 let size = macro(value) { len(value); };
 fn(len) { size([1, 2]); }(fn(value) { 99; });`, 40},
 		{"free variable observes later assignment", `let mut offset = 1;

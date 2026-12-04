@@ -31,7 +31,7 @@ func TestStringOperationsInPrograms(t *testing.T) {
 		"\"abc\"[(-9223372036854775807 - 1)] == none()",
 		"\"日\".get(1).unwrapOr(\"?\") == \"?\"",
 		"let ch = \"日\".get(2); if (!ch.isSome()) { true } else { false }",
-		"let s = \"ab\"; let f = upper; f(s) == \"AB\" && s == \"ab\"",
+		"let s = \"ab\"; let f = fn(x) { x.upper() }; f(s) == \"AB\" && s == \"ab\"",
 		"let mut n = 0; let next = fn() { n += 1; 1 }; \"abc\"[next()]; n == 1",
 		"let split = fn(a, b) { a }; split(\"x\", \"y\") == \"x\"",
 		"let s = \"abc\"; let f = fn(lazy value) { value }; f(s[1]) == \"b\"",

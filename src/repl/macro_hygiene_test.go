@@ -34,7 +34,13 @@ let run = fn(count) { tick(); count; };
 run(9);
 count;
 `, "9\n" + PROMPT + "1"},
-		{"later definition does not shadow a captured builtin", `let size = macro(value) { len(value); };
+		{"later definition does not shadow a captured builtin", `let convert = macro(value) { int(value); };
+let run = fn(int) { convert("3"); };
+let first = run(fn(value) { 99; });
+let int = fn(value) { 7; };
+first * 10 + run(fn(value) { 99; });
+`, "33"},
+		{"method is independent of later lexical binding", `let size = macro(value) { value.len(); };
 let run = fn(len) { size([1, 2, 3]); };
 let first = run(fn(value) { 99; });
 let len = fn(value) { 7; };

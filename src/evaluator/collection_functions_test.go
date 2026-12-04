@@ -29,7 +29,7 @@ func TestCollectionFunctions(t *testing.T) {
 		{"[].sort()", "[]"},
 		{"{}.keys()", "[]"},
 		{"{}.values()", "[]"},
-		{"let twice = fn(x) { x * 2 }; let m = map; m([1, 2], twice)", "[2, 4]"},
+		{"let twice = fn(x) { x * 2 }; let m = fn(a, f) { a.map(f) }; m([1, 2], twice)", "[2, 4]"},
 		{"let n = 2; [1, 2].map(fn(x) { x * n })", "[2, 4]"},
 	} {
 		t.Run(tc.source, func(t *testing.T) {
