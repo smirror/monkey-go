@@ -99,6 +99,8 @@ func evalCollectionExpression(node ast.Expression, env *object.Environment) obje
 	switch n := node.(type) {
 	case *ast.ArrayLiteral:
 		return evalSequence(n.Elements, env, false)
+	case *ast.MatrixLiteral:
+		return evalMatrixLiteral(n, env)
 	case *ast.TupleLiteral:
 		return evalSequence(n.Elements, env, true)
 	case *ast.HashMapLiteral:
@@ -209,6 +211,9 @@ func evalIndexExpressionNode(node *ast.IndexExpression, env *object.Environment)
 	if isEvaluationExit(left) {
 		return left
 	}
+	if matrix, ok := left.(*object.Matrix); ok {
+		return evalMatrixSubscript(matrix, node.Indices(), env)
+	}
 	if len(node.AdditionalIndices) == 0 {
 		index := eval(node.Index, env)
 		if isEvaluationExit(index) {
@@ -226,6 +231,9 @@ func evalIndexExpressionNode(node *ast.IndexExpression, env *object.Environment)
 
 func evalSubscriptCoordinates(value object.Object, coordinates []ast.Expression, env *object.Environment) object.Object {
 	for i, coordinate := range coordinates {
+		if matrix, ok := value.(*object.Matrix); ok {
+			return evalMatrixSubscript(matrix, coordinates[i:], env)
+		}
 		index := eval(coordinate, env)
 		if isEvaluationExit(index) {
 			return index

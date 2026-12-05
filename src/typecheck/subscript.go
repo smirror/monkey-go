@@ -9,6 +9,9 @@ import (
 // stored Option value. Absence at any coordinate yields None.
 func (c *checker) subscript(node *ast.IndexExpression, ret *returns) *types.Type {
 	collection := c.expression(node.Left, nil, ret)
+	if collection.Kind() == types.Matrix {
+		return c.matrixRead(collection, node.Indices(), false, node, ret)
+	}
 	if len(node.AdditionalIndices) == 0 {
 		index := c.expression(node.Index, nil, ret)
 		return c.positionalIndexType(collection, index, indexSite{syntax: node.Index, span: node.Span()})
@@ -16,7 +19,11 @@ func (c *checker) subscript(node *ast.IndexExpression, ret *returns) *types.Type
 	if collection.Kind() == types.Never {
 		return collection
 	}
-	for i, coordinate := range node.Indices() {
+	indices := node.Indices()
+	for i, coordinate := range indices {
+		if collection.Kind() == types.Matrix {
+			return c.matrixRead(collection, indices[i:], i != 0, node, ret)
+		}
 		index := c.subscriptCoordinate(coordinate, i != 0, ret)
 		if index.Kind() == types.Never {
 			if i == 0 {

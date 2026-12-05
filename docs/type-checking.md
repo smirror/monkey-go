@@ -120,3 +120,8 @@ See [failure propagation](failure-propagation.md).
 
 Explicit shared state is provided by Ref[T]; its payload is invariant.
 See [shared references](ref-types.md) for creation, reading and writing.
+
+Matrix[T] is a separate invariant structural constructor with runtime
+shape. Its two integer coordinates yield T | None, and its mutable-root
+element assignments check T. Rectangular literals infer their element type
+or receive a contextual Matrix[T] annotation. See [matrix types](matrix-types.md).

@@ -174,6 +174,10 @@ func modifyLiteralChildren(node Expression, visit Modifier) Expression {
 		copyNode := *n
 		copyNode.Elements = modifyNodes(n.Elements, visit)
 		return &copyNode
+	case *MatrixLiteral:
+		copyNode := *n
+		copyNode.Elements = modifyNodes(n.Elements, visit)
+		return &copyNode
 	case *TupleLiteral:
 		return modifyTuple(n, visit)
 	case *HashMapLiteral:

@@ -101,3 +101,9 @@ func TestFinishRejectsInvalidBytecode(t *testing.T) {
 		t.Fatal(diagnostics)
 	}
 }
+
+func TestMatrixLiteralRequiresInterpreter(t *testing.T) {
+	c := testCompiler(t, "[1,2;3,4]")
+	c.statements(c.checked.Analysis.Program.Statements)
+	assertLoweringFailure(t, c, "unsupported compiled expression")
+}

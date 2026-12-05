@@ -6,6 +6,9 @@ func (c *checker) collectionBuiltin(call *builtinInvocation) *types.Type {
 	switch call.name {
 	case "get":
 		collection := c.builtinArg(call, 0, nil)
+		if collection.Kind() == types.Matrix || len(call.args) == 3 {
+			return c.matrixGet(call, collection)
+		}
 		index := c.builtinArg(call, 1, nil)
 		return c.positionalIndexType(collection, index, indexSite{syntax: call.node.Arguments[1], span: call.node.Span(), optional: true})
 	case "keys", "values":
