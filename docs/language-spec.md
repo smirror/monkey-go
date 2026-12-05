@@ -504,6 +504,15 @@ The receiver and eager arguments are evaluated once, left to right.
 A user-defined function with a matching name does not intercept a method.
 See [intrinsic methods](intrinsic-methods.md).
 
+### Non-destructive record field updates
+
+Mutable root bindings also support named record field assignment and
+compound assignment, including mixed field/subscript paths. The nominal
+layout and declared field types are preserved; only the changed path is
+rebuilt after a successful RHS. Missing intermediate storage is a diagnostic.
+No implicit Ref dereference or field insertion is supported.
+See [value updates](value-updates.md).
+
 ### Compile-time constants
 
 `const name = expression` and `const name: Type = expression` declare

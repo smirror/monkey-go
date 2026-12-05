@@ -28,7 +28,8 @@ the end of their axis. A read returns T | None; a missing row skips column
 evaluation. Use `m.get(i, j)` for explicit Option[T], including Some(None)
 for a present None. Its arguments are eager, as for other builtins.
 No implicit unwrapping or row selection via `m[i]`. A Matrix may be the
-final two coordinates of a nested collection path.
+final two coordinates within a subscript group. For an update, a named
+field step can follow a record-valued Matrix cell.
 
 Assignments and compound assignments require a mutable root. They rebuild
 the updated Matrix and outer value containers without mutating aliases;

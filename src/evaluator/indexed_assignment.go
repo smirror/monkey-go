@@ -6,14 +6,14 @@ import (
 	"monkey-go/src/token"
 )
 
-type indexedTarget struct {
+type pathTarget struct {
 	binding object.Binding
-	slots []updateSlot
-	old object.Object
+	slots   []updateSlot
+	old     object.Object
 }
 
-func evalIndexedAssignment(node *ast.InfixExpression, path ast.AssignmentPath, env *object.Environment) object.Object {
-	target, failure := captureIndexedTarget(path, node.Operator == token.ASSIGN, env)
+func evalPathAssignment(node *ast.InfixExpression, path ast.AssignmentPath, env *object.Environment) object.Object {
+	target, failure := capturePathTarget(path, node.Operator == token.ASSIGN, env)
 	if failure != nil {
 		return failure
 	}
@@ -34,51 +34,78 @@ func evalIndexedAssignment(node *ast.InfixExpression, path ast.AssignmentPath, e
 	return value
 }
 
-func captureIndexedTarget(path ast.AssignmentPath, insert bool, env *object.Environment) (indexedTarget,object.Object) {
-	binding, failure := resolveAssignment(path.Root,env)
+func capturePathTarget(path ast.AssignmentPath, insert bool, env *object.Environment) (pathTarget, object.Object) {
+	binding, failure := resolveAssignment(path.Root, env)
 	if failure != nil {
-		return indexedTarget{},failure
+		return pathTarget{}, failure
 	}
 	current := forceBinding(binding.Value())
 	if isEvaluationExit(current) {
-		return indexedTarget{},current
+		return pathTarget{}, current
 	}
-	target := indexedTarget{binding:binding}
-	for i, step := range path.Indices {
-		if matrix, ok := current.(*object.Matrix); ok {
-			slot, failure := captureMatrixSlot(matrix, path.Indices[i:], env)
-			if failure != nil {
-				return indexedTarget{}, failure
-			}
-			target.slots = append(target.slots, slot)
-			target.old = slot.old
-			return target, nil
+	target := pathTarget{binding: binding, old: current}
+	for i, step := range path.Steps {
+		if failure := target.captureStep(step, insert && i == len(path.Steps)-1, env); failure != nil {
+			return pathTarget{}, failure
 		}
-		slot, failure := captureUpdateSlot(current,step,insert && i==len(path.Indices)-1,env)
+	}
+	return target, nil
+}
+
+func (t *pathTarget) captureStep(step ast.Expression, insert bool, env *object.Environment) object.Object {
+	switch access := step.(type) {
+	case *ast.IndexExpression:
+		return t.captureSubscript(access.Indices(), insert, env)
+	case *ast.FieldExpression:
+		slot, failure := captureFieldSlot(t.old, access.Name.Literal)
 		if failure != nil {
-			return indexedTarget{},failure
+			return withErrorSpan(failure, access.Name.Span)
 		}
-		target.slots = append(target.slots,slot)
-		current = slot.old
+		t.appendSlot(slot)
+		return nil
+	default:
+		return newError("invalid assignment path")
 	}
-	target.old = current
-	return target,nil
 }
 
-func captureUpdateSlot(parent object.Object,step ast.Expression,insert bool,env *object.Environment)(updateSlot,object.Object){
-	index := eval(step,env)
+func (t *pathTarget) captureSubscript(indices []ast.Expression, insert bool, env *object.Environment) object.Object {
+	for i, step := range indices {
+		if matrix, ok := t.old.(*object.Matrix); ok {
+			slot, failure := captureMatrixSlot(matrix, indices[i:], env)
+			if failure != nil {
+				return failure
+			}
+			t.appendSlot(slot)
+			return nil
+		}
+		slot, failure := captureUpdateSlot(t.old, step, insert && i == len(indices)-1, env)
+		if failure != nil {
+			return failure
+		}
+		t.appendSlot(slot)
+	}
+	return nil
+}
+
+func (t *pathTarget) appendSlot(slot updateSlot) {
+	t.slots = append(t.slots, slot)
+	t.old = slot.old
+}
+
+func captureUpdateSlot(parent object.Object, step ast.Expression, insert bool, env *object.Environment) (updateSlot, object.Object) {
+	index := eval(step, env)
 	if isEvaluationExit(index) {
-		return updateSlot{},index
+		return updateSlot{}, index
 	}
-	slot,failure:= indexedSlot(parent,index,insert)
-	if failure!=nil {
-		return slot,withErrorSpan(failure,step.Span())
+	slot, failure := indexedSlot(parent, index, insert)
+	if failure != nil {
+		return slot, withErrorSpan(failure, step.Span())
 	}
-	return slot,nil
+	return slot, nil
 }
 
-func (t indexedTarget) install(value object.Object) {
-	for i:=len(t.slots)-1;i>=0;i-- {
+func (t pathTarget) install(value object.Object) {
+	for i := len(t.slots)-1; i >= 0; i-- {
 		value = t.slots[i].replace(value)
 	}
 	t.binding.Set(value)

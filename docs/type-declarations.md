@@ -47,7 +47,7 @@ to each other and compare unequal. A type alias preserves the original
 identity. Fields may use previously declared closed types. Empty structs,
 nested fields and explicit callable field types are supported. Generic,
 recursive and forward-referenced structs, structural record subtyping,
-methods and field updates are deferred. Direct top-level declarations only.
+user-defined methods are deferred. Direct top-level declarations only.
 
 The explicit new prefix avoids ambiguity with if/match/loop bodies; new and
 struct are contextual identifiers. Initializers must name each declared
@@ -55,10 +55,28 @@ field exactly once. They evaluate in written order but values are stored
 in declaration order. A field access has the declared type, not an
 optional lookup; missing fields are static errors. Unchecked construction
 is rejected. Record values compare structurally within the same nominal
-type, are not hash keys, and have no direct mutation API. type reports
+type, are not hash keys, and have no direct in-place mutation API. type reports
 RECORD. Runtime descriptors have process-local declaration identities;
 no serialized layout ABI is introduced.
 
 A callable-valued field can be called normally; when lexical resolution
 needs to know its evaluation mode or explicit type arguments, bind it with
 an explicit callable annotation. This does not extend inference rules 4/5.
+
+## Field updates
+
+```monkey
+struct Point { x: i64, y: i64 }
+let a = new Point { x: 1, y: 2 };
+let mut b = a;
+b.x += 41;
+a.x; // 1
+b.x; // 42
+```
+
+A field assignment requires a mutable root binding. Field and index steps
+may be mixed; e.g. `items[0].position.x = 42` and `p.values[0] += 1`.
+The declared field type is invariant. Only the changed path is rebuilt;
+the original record and existing aliases remain unchanged. No new fields,
+implicit Ref dereference, mutation of a temporary receiver or implicit
+row assignment are introduced. See [value updates](value-updates.md).

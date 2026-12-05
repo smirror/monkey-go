@@ -5,22 +5,51 @@ import (
 	"monkey-go/src/types"
 )
 
-func (c *checker) indexedAssignment(node *ast.InfixExpression, path ast.AssignmentPath, root *types.Type, ret *returns) *types.Type {
+func (c *checker) pathAssignment(node *ast.InfixExpression, path ast.AssignmentPath, root *types.Type, ret *returns) *types.Type {
 	target := root
-	for i, step := range path.Indices {
+	for _, step := range path.Steps {
+		switch access := step.(type) {
+		case *ast.IndexExpression:
+			target = c.updateSubscriptType(target, access, ret)
+		case *ast.FieldExpression:
+			target = c.updateFieldType(target, access)
+		}
+		c.note(step, target)
+	}
+	c.note(node.Left, target)
+	if target.Kind() == types.Never {
+		c.expression(node.Right, nil, ret)
+		return target
+	}
+	return c.assignValue(node, target, target, ret)
+}
+
+func (c *checker) updateSubscriptType(target *types.Type, access *ast.IndexExpression, ret *returns) *types.Type {
+	indices := access.Indices()
+	for i, step := range indices {
 		if target.Kind() == types.Matrix {
-			target = c.matrixWrite(target, path.Indices[i:], node.Left, ret)
-			break
+			return c.matrixWrite(target, indices[i:], access, ret)
 		}
 		index := c.expression(step, nil, ret)
 		target = c.updateElementType(target, index, step)
 	}
-	c.note(node.Left, target)
-	if target.Kind() == types.Never {
-		c.expression(node.Right,nil,ret)
-		return target
+	return target
+}
+
+func (c *checker) updateFieldType(collection *types.Type, field *ast.FieldExpression) *types.Type {
+	collection = c.solver.Resolve(collection)
+	if collection == nil || collection.Kind() == types.Never {
+		return collection
 	}
-	return c.assignValue(node,target,target,ret)
+	if collection.Kind() != types.Struct {
+		c.errorAt(field.Name.Span, "cannot update field %s on %s", field.Name.Literal, Display(collection))
+		return nil
+	}
+	_, typ, ok := collection.FieldIndex(field.Name.Literal)
+	if !ok {
+		c.errorAt(field.Name.Span, "unknown field %s on %s", field.Name.Literal, Display(collection))
+	}
+	return typ
 }
 
 // Assignment traverses existing storage, rather than reading an optional

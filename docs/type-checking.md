@@ -126,6 +126,11 @@ shape. Its two integer coordinates yield T | None, and its mutable-root
 element assignments check T. Rectangular literals infer their element type
 or receive a contextual Matrix[T] annotation. See [matrix types](matrix-types.md).
 
+Assignment paths may traverse record fields as well as indexed storage.
+The checker uses the declared field type, not a nullable intermediate
+read; only actual existing storage is traversed at runtime. The root must
+be mutable and each step must be type-correct.
+
 ## Compile-time constants
 
 Const initializers undergo normal static typing and bounded, pure constant
