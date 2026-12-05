@@ -58,7 +58,16 @@ func (c *compiler) declaration(node *ast.LetStatement) {
 		c.fail(node, "global slot limit exceeded")
 		return
 	}
-	c.expression(node.Value)
+	value := node.Value
+	if node.Constant {
+		var ok bool
+		value, ok = c.checked.ConstantInitializer(node)
+		if !ok {
+			c.fail(node, "missing checked constant initializer")
+			return
+		}
+	}
+	c.expression(value)
 	slot := c.program.Slots
 	c.program.Slots++
 	c.slots[id] = slot

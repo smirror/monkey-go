@@ -1,0 +1,139 @@
+// Package consteval evaluates only a closed, explicitly whitelisted
+// subset of expressions. It never calls the general interpreter or host I/O.
+package consteval
+
+import (
+	"fmt"
+	"monkey-go/src/ast"
+	"monkey-go/src/token"
+)
+
+const (
+	maxNodes = 4096
+	maxDepth = 128
+	maxStringBytes = 64 * 1024
+	maxTotalBytes = 1024 * 1024
+)
+
+type Lookup func(*ast.Identifier) ast.Expression
+
+type Failure struct {
+	Span token.Span
+	Message string
+}
+
+func fail(node ast.Node, format string, args ...any) *Failure {
+	f := &Failure{Message: fmt.Sprintf(format, args...)}
+	if node != nil {
+		f.Span = node.Span()
+	}
+	return f
+}
+
+// Validate visits even unselected branches, so short-circuiting cannot
+// conceal a runtime dependency or an effectful expression. Fold separately
+// applies the ordinary lazy evaluation of logical and conditional operators.
+func Validate(expr ast.Expression, lookup Lookup) *Failure {
+	v := validator{lookup: lookup}
+	return v.expression(expr, 0)
+}
+
+type validator struct {
+	lookup Lookup
+	nodes int
+}
+
+func (v *validator) expression(expr ast.Expression, depth int) *Failure {
+	v.nodes++
+	if v.nodes > maxNodes || depth > maxDepth {
+		return fail(expr, "constant expression exceeds evaluation limit")
+	}
+	switch n := expr.(type) {
+	case *ast.IntegerLiteral, *ast.FloatLiteral, *ast.Boolean, *ast.StringLiteral, *ast.UnitLiteral:
+		return nil
+	case *ast.Identifier:
+		var value ast.Expression
+		if v.lookup != nil {
+			value = v.lookup(n)
+		}
+		if value == nil {
+			return fail(n, "constant expression may reference only previously declared constants: %s", n.Value)
+		}
+		// Count expanded references before type inference, including those
+		// in skipped branches. Earlier snapshots contain only literal trees.
+		if failure := v.expression(value, depth+1); failure != nil {
+			return fail(n, "%s", failure.Message)
+		}
+	case *ast.PrefixExpression:
+		if n.Operator != "-" && n.Operator != "!" {
+			return fail(n, "operator %s is not allowed in a constant expression", n.Operator)
+		}
+		return v.expression(n.Right, depth+1)
+	case *ast.InfixExpression:
+		if !allowedInfix(n.Operator) {
+			return fail(n, "operator %s is not allowed in a constant expression", n.Operator)
+		}
+		if f := v.expression(n.Left, depth+1); f != nil {
+			return f
+		}
+		return v.expression(n.Right, depth+1)
+	case *ast.ArrayLiteral:
+		return v.sequence(n.Elements, depth)
+	case *ast.TupleLiteral:
+		return v.sequence(n.Elements, depth)
+	case *ast.MatrixLiteral:
+		if !n.ValidShape() {
+			return fail(n, "invalid rectangular matrix shape")
+		}
+		return v.sequence(n.Elements, depth)
+	case *ast.IfExpression:
+		if f := v.expression(n.Condition, depth+1); f != nil {
+			return f
+		}
+		if f := v.block(n, n.Consequence, depth); f != nil {
+			return f
+		}
+		return v.block(n, n.Alternative, depth)
+	case *ast.MacroExpansion:
+		return v.block(n, n.Body, depth)
+	default:
+		return fail(expr, "expression %T is not allowed in a constant expression", expr)
+	}
+	return nil
+}
+
+func (v *validator) sequence(elements []ast.Expression, depth int) *Failure {
+	for _, element := range elements {
+		if f := v.expression(element, depth+1); f != nil {
+			return f
+		}
+	}
+	return nil
+}
+
+func singleExpression(block *ast.BlockStatement) ast.Expression {
+	if block == nil || len(block.Statements) != 1 {
+		return nil
+	}
+	if stmt, ok := block.Statements[0].(*ast.ExpressionStatement); ok {
+		return stmt.Expression
+	}
+	return nil
+}
+
+func (v *validator) block(owner ast.Node, block *ast.BlockStatement, depth int) *Failure {
+	expr := singleExpression(block)
+	if expr == nil {
+		return fail(owner, "constant branches and macro expansions require one expression without statements")
+	}
+	return v.expression(expr, depth+1)
+}
+
+func allowedInfix(operator string) bool {
+	switch operator {
+	case "+", "-", "*", "/", "%", "==", "!=", "<", ">", "<=", ">=", "&&", "||":
+		return true
+	default:
+		return false
+	}
+}

@@ -503,3 +503,11 @@ names are not registered as language builtins. For example, `xs.get(i)`,
 The receiver and eager arguments are evaluated once, left to right.
 A user-defined function with a matching name does not intercept a method.
 See [intrinsic methods](intrinsic-methods.md).
+
+### Compile-time constants
+
+`const name = expression` and `const name: Type = expression` declare
+immutable bindings whose initializers must be safely evaluable during
+static checking. Unlike let, const may depend only on earlier const
+bindings and the explicitly supported pure expression subset. The checked
+backend receives an already folded literal. See [compile-time constants](constants.md).

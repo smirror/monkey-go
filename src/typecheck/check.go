@@ -21,6 +21,7 @@ type State struct {
 	bindings map[semantic.BindingID]*types.Type
 	schemes  map[semantic.BindingID]scheme
 	declaredTypes map[string]*types.Type
+	constants map[semantic.BindingID]ast.Expression
 }
 
 func NewState(options semantic.Options) *State {
@@ -29,6 +30,7 @@ func NewState(options semantic.Options) *State {
 		bindings: make(map[semantic.BindingID]*types.Type),
 		schemes:  make(map[semantic.BindingID]scheme),
 		declaredTypes: make(map[string]*types.Type),
+		constants: make(map[semantic.BindingID]ast.Expression),
 	}
 }
 
@@ -49,6 +51,7 @@ type Result struct {
 	CallModes   map[*ast.CallExpression][]semantic.ArgumentMode
 	Quantified  map[semantic.BindingID][]types.ID
 	Next        *State
+	constants map[semantic.BindingID]ast.Expression
 }
 
 type checker struct {
@@ -64,6 +67,7 @@ type checker struct {
 	solver             types.Solver
 	generalized        map[types.ID]bool
 	flow               flowFacts
+	constants          map[semantic.BindingID]ast.Expression
 }
 
 type returns struct {
@@ -91,6 +95,7 @@ func Check(program *ast.Program, previous *State) *Result {
 		result: result, bindings: maps.Clone(previous.bindings), schemes: maps.Clone(previous.schemes),
 		nodes: make(map[ast.Node]*types.Type), generalized: make(map[types.ID]bool),
 		flow: make(flowFacts), declaredTypes: cloneOrMake(previous.declaredTypes),
+		constants: cloneOrMake(previous.constants),
 	}
 	for id, scheme := range c.schemes {
 		c.rememberScheme(id, scheme)
@@ -174,6 +179,7 @@ func (c *checker) commit() {
 	next := &State{
 		names: analysis.Next, bindings: maps.Clone(c.bindings), schemes: maps.Clone(c.schemes),
 		declaredTypes: maps.Clone(c.declaredTypes),
+		constants: maps.Clone(c.constants),
 	}
 	maps.DeleteFunc(next.bindings, func(id semantic.BindingID, _ *types.Type) bool {
 		binding := analysis.Bindings[id]
@@ -184,6 +190,11 @@ func (c *checker) commit() {
 		_, ok := next.bindings[id]
 		return !ok
 	})
+	maps.DeleteFunc(next.constants, func(id semantic.BindingID, _ ast.Expression) bool {
+		_, ok := next.bindings[id]
+		return !ok
+	})
+	c.result.constants = c.constants
 	c.result.Next = next
 }
 

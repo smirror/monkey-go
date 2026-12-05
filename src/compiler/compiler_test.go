@@ -119,3 +119,22 @@ func TestCompilerDeterministicBytecode(t *testing.T) {
 		t.Fatal("non-deterministic instruction stream")
 	}
 }
+
+func TestCheckedConstantPoolUsesFoldedInitializers(t *testing.T) {
+	source := "const n=6*7; const values=[n,2]; values[0]"
+	checked := engine.AnalyzeTypes("const.mk",source)
+	program, reports := compiler.Compile(checked)
+	if len(reports)!=0 {t.Fatal(reports)}
+	actual:=vm.Run(program)
+	expected:=engine.NewSession(engine.Options{Typed:true}).Execute("const.mk",source)
+	if len(actual.Diagnostics)!=0 || len(expected.Diagnostics)!=0 {t.Fatal(actual.Diagnostics,expected.Diagnostics)}
+	assertSameValue(t,actual.Value,expected.Value)
+	for _, literal:=range program.Constants {
+		if literal.Integer==6 || literal.Integer==7 {
+			t.Fatal("unfolded constant operands entered the pool")
+		}
+	}
+	if _,reports:=compiler.Compile(engine.AnalyzeTypes("const.mk","const n=1/0; n"));len(reports)==0 {
+		t.Fatal("invalid constant was compiled")
+	}
+}

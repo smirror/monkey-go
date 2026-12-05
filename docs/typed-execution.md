@@ -32,3 +32,8 @@ Annotation-directed higher-rank callable types are also supported.
 General operator constraints and VM lowering remain separate work. Decisions 4/5 are provisional and are not needed for this
 opt-in execution boundary. The staged opt-in mode does not guarantee that
 all dynamic programs are accepted or that all runtime errors are prevented.
+
+A checked const initializer is folded before runtime effects start. The
+literal is installed as an immutable value only if execution reaches the
+declaration; persistent REPL name visibility follows the same executed-binding
+reconciliation as let. A failed constant check commits nothing.

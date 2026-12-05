@@ -38,6 +38,9 @@ type interpreterLowering struct {
 func (l interpreterLowering) node(node ast.Node) (ast.Node, bool) {
 	switch n := node.(type) {
 	case *ast.LetStatement:
+		if n.Constant {
+			return l.constantDeclaration(n), false
+		}
 		out := *n
 		name := *n.Name
 		name.Annotation = nil

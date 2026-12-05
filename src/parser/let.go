@@ -35,8 +35,16 @@ func (p *Parser) consumeLetMut() bool {
 	}
 }
 
+func (p *Parser) parseConstStatement() ast.Statement {
+	opening := p.curToken
+	if !p.expectPeek(token.IDENT) {
+		return nil
+	}
+	return p.parseNamedLet(opening, false)
+}
+
 func (p *Parser) parseNamedLet(opening token.Token, mutable bool) ast.Statement {
-	stmt := &ast.LetStatement{Token: opening, Mutable: mutable, Name: identifier(p.curToken)}
+	stmt := &ast.LetStatement{Token: opening, Mutable: mutable, Constant: opening.Type == token.CONST, Name: identifier(p.curToken)}
 	if p.peekTokenIs(token.COLON) && !p.parseBindingType(stmt.Name) {
 		return nil
 	}

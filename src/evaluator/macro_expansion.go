@@ -11,7 +11,7 @@ func DefineMacros(program *ast.Program, env *object.Environment) {
 	remaining := make([]ast.Statement, 0, len(program.Statements))
 	for _, statement := range program.Statements {
 		declaration, ok := statement.(*ast.LetStatement)
-		if !ok || declaration.Value == nil {
+		if !ok || declaration.Constant || declaration.Value == nil {
 			remaining = append(remaining, statement)
 			continue
 		}

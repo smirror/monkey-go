@@ -125,3 +125,10 @@ Matrix[T] is a separate invariant structural constructor with runtime
 shape. Its two integer coordinates yield T | None, and its mutable-root
 element assignments check T. Rectangular literals infer their element type
 or receive a contextual Matrix[T] annotation. See [matrix types](matrix-types.md).
+
+## Compile-time constants
+
+Const initializers undergo normal static typing and bounded, pure constant
+evaluation during checking. The initializer must resolve to a closed type;
+empty collections require an annotation. Other code is still never executed
+during analysis. See [compile-time constants](constants.md).
