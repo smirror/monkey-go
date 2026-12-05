@@ -271,8 +271,8 @@ func evalBinaryOperands(node *ast.InfixExpression, env *object.Environment) obje
 
 func evalAssignmentExpression(node *ast.InfixExpression, env *object.Environment) object.Object {
 	path := ast.AssignmentPathOf(node.Left)
-	if len(path.Indices) != 0 {
-		return evalIndexedAssignment(node, path, env)
+	if len(path.Steps) != 0 {
+		return evalPathAssignment(node, path, env)
 	}
 	binding, failure := resolveAssignment(node.Left, env)
 	if failure != nil {

@@ -72,8 +72,8 @@ func (c *checker) assignment(node *ast.InfixExpression, ret *returns) *types.Typ
 	// A write invalidates the fact in the *current* flow map, including
 	// when the right operand has replaced the map at a branch join.
 	defer func() { delete(c.flow, id) }()
-	if len(path.Indices) != 0 {
-		return c.indexedAssignment(node, path, read, ret)
+	if len(path.Steps) != 0 {
+		return c.pathAssignment(node, path, read, ret)
 	}
 	return c.assignValue(node, read, target, ret)
 }

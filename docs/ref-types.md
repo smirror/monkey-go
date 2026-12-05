@@ -35,5 +35,5 @@ and automatic dereference are not introduced.
 
 Ordinary value operations remain non-destructive. The reference is the
 explicit boundary where updates may be observed through aliases. Nested
-array/map/record path updates are a separate issue (#261); there is no
-implicit update through a Ref. Compiler and VM are unchanged.
+array/map/record path updates rebuild their value containers (#261); there
+is no implicit update through a Ref. Compiler and VM are unchanged.

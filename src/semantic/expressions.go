@@ -89,11 +89,15 @@ func (r *resolver) assignment(node *ast.InfixExpression, use Use, ctx context) {
 }
 
 func (r *resolver) assignmentPath(path ast.AssignmentPath, use Use, ctx context) {
-	if len(path.Indices) != 0 {
+	if len(path.Steps) != 0 {
 		use = ReadWrite
 	}
 	r.reference(path.Root, use, ctx)
-	r.sequence(path.Indices, ctx)
+	for _, step := range path.Steps {
+		if subscript, ok := step.(*ast.IndexExpression); ok {
+			r.sequence(subscript.Indices(), ctx)
+		}
+	}
 }
 
 func (r *resolver) function(node *ast.FunctionLiteral, ctx context) {
