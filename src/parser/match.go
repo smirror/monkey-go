@@ -98,6 +98,9 @@ func (p *Parser) parsePatternAtom(pattern *ast.Pattern) bool {
 }
 
 func (p *Parser) parseNamedPattern(pattern *ast.Pattern) bool {
+	if p.peekTokenIs(token.SCOPE) {
+		return p.parseEnumPattern(pattern)
+	}
 	switch p.curToken.Literal {
 	case "_":
 		pattern.Kind = ast.WildcardPattern

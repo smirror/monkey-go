@@ -54,6 +54,8 @@ func (r *resolver) collectionExpression(expr ast.Expression, ctx context) {
 		r.hashMap(node, ctx)
 	case *ast.RecordLiteral:
 		r.recordLiteral(node, ctx)
+	case *ast.EnumLiteral:
+		r.sequence(node.Elements, ctx)
 	case *ast.FieldExpression:
 		r.expression(node.Left, ctx)
 	case *ast.IndexExpression:

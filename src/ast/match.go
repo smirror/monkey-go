@@ -2,6 +2,7 @@ package ast
 
 import (
 	"monkey-go/src/token"
+	"monkey-go/src/types"
 	"strings"
 )
 
@@ -16,6 +17,7 @@ const (
 	ErrPattern
 	LiteralPattern
 	TuplePattern
+	EnumPattern
 )
 
 // Pattern is a distinct syntax tree, never an evaluated expression.
@@ -26,7 +28,10 @@ type Pattern struct {
 	Name    *Identifier
 	Payload *Pattern
 	Literal Expression // parser-validated scalar literal only
-	Elements []*Pattern // positional tuple patterns
+	Elements []*Pattern // positional tuple or enum payload patterns
+	EnumType *TypeExpression
+	Variant token.Token
+	EnumLayout *types.Type // resolved on checked executable copy only
 }
 
 func (p *Pattern) TokenLiteral() string { return p.Token.Literal }
@@ -39,6 +44,12 @@ func (p *Pattern) String() string {
 		return patternLiteralString(p.Literal)
 	case TuplePattern:
 		return tuplePatternString(p.Elements)
+	case EnumPattern:
+		items := make([]string, len(p.Elements))
+		for i, element := range p.Elements {
+			items[i] = element.String()
+		}
+		return variantString(p.EnumType.String(), p.Variant.Literal, items)
 	case SomePattern, OkPattern, ErrPattern:
 		return p.Token.Literal + "(" + p.Payload.String() + ")"
 	default:

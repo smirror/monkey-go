@@ -33,6 +33,7 @@ const (
 	Quantified
 	Struct
 	Matrix
+	Enum
 )
 
 type ID string
@@ -55,6 +56,7 @@ type Type struct {
 	bound []*Type // universally quantified variables
 	structName string
 	fields []Field
+	variants []Variant
 }
 
 func (t *Type) Kind() Kind {

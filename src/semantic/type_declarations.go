@@ -9,6 +9,8 @@ func (r *resolver) rootStatements(nodes []ast.Statement, ctx context) {
 			r.state.typeShapes[decl.Name.Literal] = r.annotationShape(decl.Target)
 		case *ast.StructStatement:
 			r.state.typeShapes[decl.Name.Literal] = annotationShape{}
+		case *ast.EnumStatement:
+			r.state.typeShapes[decl.Name.Literal] = annotationShape{}
 		default:
 			r.statement(node, ctx)
 		}

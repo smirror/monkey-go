@@ -52,6 +52,7 @@ const (
 	COMMA     = ","
 	SEMICOLON = ";"
 	COLON     = ":"
+	SCOPE     = "::"
 	DOT       = "."
 	QUESTION  = "?"
 

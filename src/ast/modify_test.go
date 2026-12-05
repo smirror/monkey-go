@@ -29,6 +29,7 @@ func TestModifyTraversesChildrenWithoutChangingOriginal(t *testing.T) {
 		{"fn(x) { 1; }(1)", "fn(x) { 2; }(2)"},
 		{"[1, 1]", "[2, 2]"},
 		{"[1, 1; 1, 1]", "[2, 2; 2, 2]"},
+		{"E::Pair(1, 1)", "E::Pair(2, 2)"},
 		{"[1][1]", "[2][2]"},
 		{"{1: 1}", "{2: 2}"},
 		{"for item in [1] { item + 1; }", "for item in [2] { item + 2; }"},

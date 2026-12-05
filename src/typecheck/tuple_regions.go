@@ -9,15 +9,26 @@ import (
 // Store a product of field domains, not their Cartesian expansion. A
 // tuple of N booleans initially occupies O(N) space rather than 2^N rows.
 func tupleMatchRegions(typ *types.Type) []matchRegion {
-	args := typ.Arguments()
-	fields := make([][]matchRegion, len(args))
-	for i, arg := range args {
-		fields[i] = matchRegions(arg)
-		if len(fields[i]) == 0 {
-			return nil // an uninhabited element makes the product empty
-		}
+	return make(regionBuilder).tupleRegions(typ)
+}
+
+func (b regionBuilder) tupleRegions(typ *types.Type) []matchRegion {
+	fields, inhabited := b.productFields(typ.Arguments())
+	if !inhabited {
+		return nil
 	}
 	return []matchRegion{{tag: ast.TuplePattern, typ: typ, fields: fields}}
+}
+
+func (b regionBuilder) productFields(args []*types.Type) ([][]matchRegion, bool) {
+	fields := make([][]matchRegion, len(args))
+	for i, arg := range args {
+		fields[i] = b.regions(arg)
+		if len(fields[i]) == 0 {
+			return nil, false
+		}
+	}
+	return fields, true
 }
 
 // Subtract a rectangular pattern from a product: partition by the first
@@ -25,11 +36,18 @@ func tupleMatchRegions(typ *types.Type) []matchRegion {
 // unrestricted. This preserves correlation between positions without
 // enumerating every combination of finite alternatives.
 func splitTupleRegion(region matchRegion, pattern *ast.Pattern) (matched, remaining []matchRegion) {
-	if region.tag != ast.TuplePattern || len(region.fields) != len(pattern.Elements) {
+	if region.tag != ast.TuplePattern {
+		return nil, []matchRegion{region}
+	}
+	return splitProductRegion(region, pattern.Elements)
+}
+
+func splitProductRegion(region matchRegion, elements []*ast.Pattern) (matched, remaining []matchRegion) {
+	if len(region.fields) != len(elements) {
 		return nil, []matchRegion{region}
 	}
 	prefix := region
-	for i, element := range pattern.Elements {
+	for i, element := range elements {
 		yes, no := splitMatchRegions(prefix.fields[i], element)
 		if len(no) != 0 {
 			remaining = append(remaining, withTupleField(prefix, i, no))
@@ -45,7 +63,7 @@ func splitTupleRegion(region matchRegion, pattern *ast.Pattern) (matched, remain
 func withTupleField(region matchRegion, index int, field []matchRegion) matchRegion {
 	region.fields = slices.Clone(region.fields)
 	region.fields[index] = field
-	// Keep the original tuple descriptor for whole-value bindings. The
+	// Keep the original composite descriptor for whole-value bindings. The
 	// separate region domains provide precise positional binder types.
 	return region
 }

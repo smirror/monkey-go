@@ -65,7 +65,7 @@ func (c *valueComparison) sameType(left, right Object) (bool, error) {
 		return l.Value == right.(*String).Value, nil
 	case *Unit:
 		return true, nil
-	case *Array, *HashMap, *Option, *Result, *Tuple, *Record, *Matrix:
+	case *Array, *HashMap, *Option, *Result, *Tuple, *Record, *Matrix, *Enum:
 		return c.composite(left, right)
 	default:
 		return identityEquality(left, right)
@@ -90,6 +90,8 @@ func (c *valueComparison) composite(left, right Object) (bool, error) {
 		return c.sequences(l.Elements, right.(*Tuple).Elements)
 	case *Record:
 		return c.records(l, right.(*Record))
+	case *Enum:
+		return c.enums(l, right.(*Enum))
 	case *Matrix:
 		return c.matrices(l, right.(*Matrix))
 	case *HashMap:
