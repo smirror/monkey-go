@@ -130,3 +130,10 @@ Assignment paths may traverse record fields as well as indexed storage.
 The checker uses the declared field type, not a nullable intermediate
 read; only actual existing storage is traversed at runtime. The root must
 be mutable and each step must be type-correct.
+
+## Compile-time constants
+
+Const initializers undergo normal static typing and bounded, pure constant
+evaluation during checking. The initializer must resolve to a closed type;
+empty collections require an annotation. Other code is still never executed
+during analysis. See [compile-time constants](constants.md).

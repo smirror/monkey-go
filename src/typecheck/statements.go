@@ -63,6 +63,9 @@ func (c *checker) statementExpected(node ast.Statement, expected *types.Type, re
 }
 
 func (c *checker) let(node *ast.LetStatement, ret *returns) *types.Type {
+	if node.Constant {
+		return c.constantDeclaration(node, ret)
+	}
 	expected := c.annotation(node.Name.Annotation)
 	if fn, ok := node.Value.(*ast.FunctionLiteral); ok {
 		return c.namedFunction(node, fn, expected)

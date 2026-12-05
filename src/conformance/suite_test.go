@@ -82,3 +82,16 @@ func TestTypedRecordUpdateConformance(t *testing.T) {
 		})
 	}
 }
+
+func TestTypedConstantConformance(t *testing.T) {
+	for _, tc:=range []struct{ name,source,kind,inspect string }{
+		{"constant-fold", "const a=6*7; const b=a+1; b", "INTEGER","43"},
+		{"constant-array-update", "const a=[1,2]; let mut b=a; b[0]=42; (a,b)", "TUPLE","([1, 2], [42, 2])"},
+		{"constant-short-circuit", "const n=if (true){42}else{1/0}; n", "INTEGER","42"},
+	} {
+		t.Run(tc.name,func(t *testing.T){
+			c:=Case{Name:tc.name,Steps:[]Step{{File:"case.mk",Source:tc.source,Want:Outcome{Value:&Value{Type:tc.kind,Inspect:tc.inspect}}}}}
+			if err:=c.Run(func(options engine.Options)Session{options.Typed=true;return interpreter(options)});err!=nil{t.Fatal(err)}
+		})
+	}
+}

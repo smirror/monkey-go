@@ -134,6 +134,9 @@ func evalPrefixExpressionNode(node *ast.PrefixExpression, env *object.Environmen
 }
 
 func evalLetStatement(node *ast.LetStatement, env *object.Environment) object.Object {
+	if node.Constant {
+		return newError("const declarations require static checking")
+	}
 	if node.Name.Annotation != nil {
 		return unsupportedAnnotation(node.Name.Annotation)
 	}

@@ -41,3 +41,8 @@ macro-expansion frames, compound assignment, imports and persistent VM
 sessions. These are subsequent slices of #213–#216, not silently executed
 by a fallback. Operator-constraint and annotation-inference decisions
 4/5 remain provisional. No CLI engine selection is introduced yet.
+
+Checked const declarations use their folded initializers in the existing
+literal pool/array lowering. No constant evaluator runs in the VM; tuple
+and Matrix constants still require an interpreter because those runtime
+types are outside bytecode version 1.

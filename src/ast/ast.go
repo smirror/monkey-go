@@ -53,6 +53,7 @@ type LetStatement struct {
 	Name            *Identifier
 	Value           Expression
 	Mutable         bool
+	Constant        bool // const requires a folded initializer before execution
 	ResolvedBinding uint64
 }
 

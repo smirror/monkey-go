@@ -512,3 +512,11 @@ layout and declared field types are preserved; only the changed path is
 rebuilt after a successful RHS. Missing intermediate storage is a diagnostic.
 No implicit Ref dereference or field insertion is supported.
 See [value updates](value-updates.md).
+
+### Compile-time constants
+
+`const name = expression` and `const name: Type = expression` declare
+immutable bindings whose initializers must be safely evaluable during
+static checking. Unlike let, const may depend only on earlier const
+bindings and the explicitly supported pure expression subset. The checked
+backend receives an already folded literal. See [compile-time constants](constants.md).

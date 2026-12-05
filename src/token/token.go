@@ -66,6 +66,7 @@ const (
 	FUNCTION = "FUNCTION"
 	MACRO    = "MACRO"
 	LET      = "LET"
+	CONST    = "CONST"
 	TRUE     = "TRUE"
 	FALSE    = "FALSE"
 	IF       = "IF"
@@ -83,6 +84,7 @@ var keyword = map[string]TokenType{
 	"fn":       FUNCTION,
 	"macro":    MACRO,
 	"let":      LET,
+	"const":    CONST,
 	"true":     TRUE,
 	"false":    FALSE,
 	"if":       IF,
