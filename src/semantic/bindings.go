@@ -36,6 +36,10 @@ func (r *resolver) declare(d declaration, ctx context) BindingID {
 func (r *resolver) let(node *ast.LetStatement, ctx context) {
 	d := declaration{name: node.Name, kind: LocalBinding, mutable: node.Mutable && !node.Constant}
 	if node.Constant {
+		if _, macro := node.Value.(*ast.MacroLiteral); macro {
+			r.errorAt(node.Value.Span(), "macro declarations are not allowed in a constant expression")
+			return
+		}
 		r.expression(node.Value, ctx)
 		r.declare(d, ctx)
 		return
