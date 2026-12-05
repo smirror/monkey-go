@@ -31,6 +31,7 @@ const (
 	MATRIX_OBJ       = "MATRIX"
 	TUPLE_OBJ        = "TUPLE"
 	RECORD_OBJ       = "RECORD"
+	ENUM_OBJ         = "ENUM"
 	REF_OBJ          = "REF"
 	RANGE_OBJ        = "RANGE"
 	HASHMAP_OBJ      = "HASHMAP"

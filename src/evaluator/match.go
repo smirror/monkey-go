@@ -38,6 +38,8 @@ func matchValue(pattern *ast.Pattern, value object.Object, env *object.Environme
 		return matchLiteral(pattern, value, env)
 	case ast.TuplePattern:
 		return matchTuple(pattern, value, env)
+	case ast.EnumPattern:
+		return matchEnum(pattern, value, env)
 	default:
 		return false, nil
 	}

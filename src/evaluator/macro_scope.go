@@ -180,6 +180,7 @@ func (w macroSyntaxWalker) matchPattern(pattern *ast.Pattern) *ast.Pattern {
 		copyNode.Literal = cloneMacroSyntax(pattern.Literal).(ast.Expression)
 	}
 	copyNode.Elements = w.tuplePatterns(pattern.Elements)
+	copyNode.EnumType = cloneTypeSyntax(pattern.EnumType)
 	return &copyNode
 }
 

@@ -92,6 +92,8 @@ func modifyDeclarationChildren(node Statement, visit Modifier) Statement {
 		return modifyTypeAlias(n, visit)
 	case *StructStatement:
 		return modifyStruct(n, visit)
+	case *EnumStatement:
+		return modifyEnum(n, visit)
 	case *LetStatement:
 		copyNode := *n
 		copyNode.Name = copyIdentifier(n.Name, visit)
@@ -147,6 +149,8 @@ func modifyAccessChildren(node Expression, visit Modifier) Expression {
 		return &copyNode
 	case *RecordLiteral:
 		return modifyRecord(n, visit)
+	case *EnumLiteral:
+		return modifyEnumLiteral(n, visit)
 	case *FieldExpression:
 		return modifyField(n, visit)
 	default:

@@ -137,3 +137,9 @@ Const initializers undergo normal static typing and bounded, pure constant
 evaluation during checking. The initializer must resolve to a closed type;
 empty collections require an annotation. Other code is still never executed
 during analysis. See [compile-time constants](constants.md).
+
+Enum declarations define nominal, closed types with zero or more typed
+payload positions per variant. Qualified constructors check exact arity and
+contextual payload types; qualified patterns resolve declaration identity,
+not just tag spelling. Coverage shares the existing product-region algorithm.
+See [enum types](enum-types.md).

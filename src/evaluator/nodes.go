@@ -16,7 +16,7 @@ func evalStatement(node ast.Statement, env *object.Environment) object.Object {
 		return evalLetStatement(node, env)
 	case *ast.DestructureStatement:
 		return evalDestructure(node, env)
-	case *ast.TypeAliasStatement, *ast.StructStatement:
+	case *ast.TypeAliasStatement, *ast.StructStatement, *ast.EnumStatement:
 		return newError("type declarations require static checking")
 	default:
 		return evalControlStatement(node, env)
@@ -107,6 +107,8 @@ func evalCollectionExpression(node ast.Expression, env *object.Environment) obje
 		return evalHashMapLiteral(n, env)
 	case *ast.RecordLiteral:
 		return evalRecordLiteral(n, env)
+	case *ast.EnumLiteral:
+		return evalEnumLiteral(n, env)
 	case *ast.FieldExpression:
 		return evalRecordField(n, env)
 	default:

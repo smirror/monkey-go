@@ -201,6 +201,9 @@ func (p *Parser) parseContextualStatement() ast.Statement {
 	if p.structDeclarationStart() {
 		return p.parseStructDeclaration()
 	}
+	if p.enumDeclarationStart() {
+		return p.parseEnumDeclaration()
+	}
 	if p.curTokenIs(token.IDENT) && p.peekTokenIs(token.COLON) {
 		return p.parseLabeledLoop()
 	}
@@ -273,6 +276,9 @@ func (p *Parser) parseExpressionStatement() ast.Statement {
 func (p *Parser) parseIdentifier() ast.Expression {
 	if p.recordLiteralStart() {
 		return p.parseRecordLiteral()
+	}
+	if p.peekTokenIs(token.SCOPE) {
+		return p.parseEnumLiteral()
 	}
 	return identifier(p.curToken)
 }

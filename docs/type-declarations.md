@@ -80,3 +80,9 @@ The declared field type is invariant. Only the changed path is rebuilt;
 the original record and existing aliases remain unchanged. No new fields,
 implicit Ref dereference, mutation of a temporary receiver or implicit
 row assignment are introduced. See [value updates](value-updates.md).
+
+## Nominal enums
+
+Closed nominal enums share the type namespace and declaration-order rules
+with structs. Type aliases preserve enum identity and may qualify variants.
+See [enum types](enum-types.md) for construction and pattern matching.

@@ -42,7 +42,11 @@ func (c *checker) matchExpression(node *ast.MatchExpression, expected *types.Typ
 func (c *checker) checkMatchArms(arms []ast.MatchArm, regions []matchRegion, ctx matchContext) matchCheck {
 	result := matchCheck{remaining: regions}
 	for _, arm := range arms {
-		matched, rest := splitMatchRegions(result.remaining, arm.Pattern)
+		pattern, ok := c.resolveMatchPattern(arm.Pattern)
+		if !ok {
+			continue
+		}
+		matched, rest := splitMatchRegions(result.remaining, pattern)
 		if len(matched) == 0 {
 			c.errorAt(arm.Pattern.Span(), "unreachable or incompatible match pattern: %s", arm.Pattern.String())
 			continue

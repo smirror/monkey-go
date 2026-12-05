@@ -53,6 +53,8 @@ func (l interpreterLowering) node(node ast.Node) (ast.Node, bool) {
 		return erasedTypeDeclaration(n.Token, n.Span()), false
 	case *ast.StructStatement:
 		return erasedTypeDeclaration(n.Token, n.Span()), false
+	case *ast.EnumStatement:
+		return erasedTypeDeclaration(n.Token, n.Span()), false
 	default:
 		return l.valueNode(node)
 	}
@@ -64,6 +66,16 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 		return eraseFunctionAnnotations(n), true
 	case *ast.RecordLiteral:
 		return l.recordLiteral(n), true
+	case *ast.EnumLiteral:
+		out := *n
+		out.Layout = l.result.Analysis.Types[n.Type]
+		return &out, true
+	case *ast.Pattern:
+		if n.Kind == ast.EnumPattern {
+			out := *n
+			out.EnumLayout = l.result.Analysis.Types[n.EnumType]
+			return &out, true
+		}
 	case *ast.PropagateExpression:
 		return checkedPropagation(n), true
 	case *ast.IndexExpression:

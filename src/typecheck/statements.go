@@ -139,6 +139,8 @@ func (c *checker) declarationOrControl(node ast.Statement, ret *returns) *types.
 		return c.typeAlias(n)
 	case *ast.StructStatement:
 		return c.structDeclaration(n)
+	case *ast.EnumStatement:
+		return c.enumDeclaration(n)
 	default:
 		return c.control(node, ret)
 	}

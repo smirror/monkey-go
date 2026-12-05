@@ -24,6 +24,8 @@ func displayType(t *types.Type, names map[types.ID]string) string {
 		return displayQuantified(t, names)
 	case types.Struct:
 		return t.StructName()
+	case types.Enum:
+		return t.EnumName()
 	case types.Function:
 		return displayFunction(t, names)
 	default:
