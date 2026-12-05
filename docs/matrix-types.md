@@ -6,7 +6,7 @@ Ordinary arrays and rectangular matrices are separate types.
 let a = [[1, 2], [3]]; // Array[Array[i64]], ragged rows allowed
 let mut b = [1, 2; 3, 4]; // Matrix[i64], shape (2, 2)
 b[0, 1] = 99;
-shape(b); // (2, 2)
+b.shape(); // (2, 2)
 ```
 
 Commas separate elements; semicolons separate rows. A trailing semicolon
@@ -25,7 +25,7 @@ a Matrix can itself be stored in an Array, HashMap, tuple, record or Ref.
 
 A Matrix requires two integer coordinates. Negative indices count from
 the end of their axis. A read returns T | None; a missing row skips column
-evaluation. Use `get(m, i, j)` for explicit Option[T], including Some(None)
+evaluation. Use `m.get(i, j)` for explicit Option[T], including Some(None)
 for a present None. Its arguments are eager, as for other builtins.
 No implicit unwrapping or row selection via `m[i]`. A Matrix may be the
 final two coordinates of a nested collection path.
@@ -35,9 +35,9 @@ the updated Matrix and outer value containers without mutating aliases;
 a write outside the shape is a diagnostic. Matrix equality compares shape
 and elements structurally. Explicit Ref elements retain their identity.
 
-- `shape(m)`: Tuple[i64,i64] (rows, columns).
-- `to_array(m)`: Array[Array[T]], an explicit shape-erasing conversion.
-- `to_matrix(a)`: Result[Matrix[T],String]; ragged or empty rows give Err.
+- `m.shape()`: Tuple[i64,i64] (rows, columns).
+- `m.toArray()`: Array[Array[T]], an explicit shape-erasing conversion.
+- `a.toMatrix()`: Result[Matrix[T],String]; ragged or empty rows give Err.
   The input must be Array[Array[T]]. No implicit conversion.
 
 Storage is a private, flat row-major slice of ordinary runtime objects.

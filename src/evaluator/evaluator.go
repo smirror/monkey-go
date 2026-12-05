@@ -5,6 +5,7 @@ import (
 	"monkey-go/src/ast"
 	"monkey-go/src/builtin"
 	"monkey-go/src/diagnostic"
+	"monkey-go/src/methods"
 	"monkey-go/src/object"
 	"monkey-go/src/token"
 )
@@ -365,8 +366,10 @@ func lookupBuiltin(name string, env *object.Environment) object.Object {
 	if builtin, ok := env.LookupBuiltin(name); ok {
 		return builtin
 	}
-	if builtin, ok := builtins[name]; ok {
-		return builtin
+	if !methods.IsIntrinsicOperation(name) {
+		if builtin, ok := builtins[name]; ok {
+			return builtin
+		}
 	}
 	return newError("identifier not found: %s", name)
 }

@@ -3,19 +3,19 @@
 ```monkey
 let cell: Ref[i64] = ref(1);
 let alias = cell;
-write_ref(alias, 42);
-read_ref(cell); // 42
+alias.write(42);
+cell.read(); // 42
 let slots = [cell];
-let change = fn(r: Ref[i64]) -> Unit { write_ref(r, 7) };
+let change = fn(r: Ref[i64]) -> Unit { r.write(7) };
 change(cell);
 ```
 
 Ref[T] is an explicitly shared mutable cell. A normal assignment copies
 the reference, not its payload. An immutable binding may still reference
 a mutable cell; let mut controls rebinding the variable separately.
-The operations ref(value), read_ref(cell), and write_ref(cell, value)
+The operations ref(value), cell.read(), and cell.write(value)
 are eager, evaluate arguments once in source order, and do not replace
-get(collection,index). write_ref returns Unit. Nil and legacy Null are
+collection.get(index). write() returns Unit. Nil and legacy Null are
 not valid payloads.
 
 The static payload type is invariant: Ref[i64] cannot be converted to

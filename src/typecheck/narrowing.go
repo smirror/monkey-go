@@ -117,19 +117,20 @@ func (c *checker) isNoneCall(node ast.Expression) bool {
 }
 
 func (c *checker) refinePredicate(node *ast.CallExpression, truth bool, base flowFacts) flowFacts {
-	if len(node.Arguments) != 1 {
+	field, ok := node.Function.(*ast.FieldExpression)
+	if !ok || len(node.Arguments) != 0 || c.nodes[field.Left].Kind() == types.Struct {
 		return base
 	}
-	name, ok := node.Arguments[0].(*ast.Identifier)
+	name, ok := field.Left.(*ast.Identifier)
 	if !ok {
 		return base
 	}
-	switch c.builtinName(node.Function) {
-	case "is_some":
+	switch field.Name.Literal {
+	case "isSome":
 		return c.refineBinding(name, base, func(t *types.Type) *types.Type {
 			return noneAlternative(t, !truth)
 		})
-	case "is_ok":
+	case "isOk":
 		return c.refineBinding(name, base, func(t *types.Type) *types.Type {
 			return resultAlternative(t, truth)
 		})

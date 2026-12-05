@@ -37,9 +37,9 @@ func TestEqualityValuesAndReferences(t *testing.T) {
 		{"function alias", "let f = fn(x) { x }; let g = f;", "f", "g", true},
 		{"separate functions", "", "fn(x) { x }", "fn(x) { x }", false},
 		{"separate closures", "let make = fn() { fn(x) { x } };", "make()", "make()", false},
-		{"builtin alias", "let f = len;", "f", "len", true},
-		{"separate builtins", "", "first", "last", false},
-		{"function and builtin", "", "fn(x) { len(x) }", "len", false},
+		{"builtin alias", "let f = int;", "f", "int", true},
+		{"separate builtins", "", "int", "float", false},
+		{"function and builtin", "", "fn(x) { int(x) }", "int", false},
 		{"range alias", "let a = range(3); let b = a;", "a", "b", true},
 		{"separate ranges", "", "range(3)", "range(3)", false},
 		{"array and range", "", "[0, 1, 2]", "range(3)", false},
@@ -48,7 +48,7 @@ func TestEqualityValuesAndReferences(t *testing.T) {
 		{"unit and string", "", "fn() {}()", `""`, false},
 		{"unit and array", "", "fn() {}()", "[]", false},
 		{"explicit None in an array", "let a = [none()];", "a[0]", "none()", true},
-		{"present None versus missing key", `let a = {"key": none()};`, `get(a, "key")`, `get(a, "missing")`, false},
+		{"present None versus missing key", `let a = {"key": none()};`, `a.get("key")`, `a.get("missing")`, false},
 		{"unit through a call", "let f = fn(x) { x };", "f(fn() {}())", "fn() {}()", true},
 	}
 	for _, tt := range tests {
@@ -163,7 +163,7 @@ func TestImplicitUnitCompatibility(t *testing.T) {
 			}
 		})
 	}
-	value := evalOperatorInput(t, "rest([1])")
+	value := evalOperatorInput(t, "[1].rest()")
 	array, ok := value.(*object.Array)
 	if !ok || len(array.Elements) != 0 {
 		t.Fatalf("rest of a singleton must remain an empty array, got %T (%+v)", value, value)
@@ -175,5 +175,5 @@ func TestNullRemainsAnIdentifierAndUnitIsUnhashable(t *testing.T) {
 	checkOperatorError(t, "null", "identifier not found: null")
 	checkOperatorError(t, "{fn() {}(): 1}", "unusable as hash key: UNIT")
 	checkOperatorError(t, "{}[fn() {}()]", "unusable as hash key: UNIT")
-	checkOperatorError(t, "len(fn() {}())", "argument to `len` not supported UNIT")
+	checkOperatorError(t, "(fn() {}()).len()", "argument to `len` not supported UNIT")
 }

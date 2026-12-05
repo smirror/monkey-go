@@ -26,7 +26,7 @@ func invoke(args []string, input string) (int, string, string) {
 }
 
 func TestRunFileWithArguments(t *testing.T) {
-	source := "let twice = macro(x) { x + x }; print(twice(21), args()[0], args()[1], len(args())); 99"
+	source := "let twice = macro(x) { x + x }; print(twice(21), args()[0], args()[1], args().len()); 99"
 	path := writeProgram(t, source)
 	code, out, errOut := invoke([]string{"run", path, "日本", "two words"}, "")
 	if code != ExitOK || errOut != "" {

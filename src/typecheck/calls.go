@@ -10,6 +10,9 @@ func (c *checker) call(node *ast.CallExpression, expected *types.Type, ret *retu
 	if index, ok := node.Function.(*ast.IndexExpression); ok && c.result.Analysis.TypeApplications[index] {
 		return c.explicitCall(node, index, ret)
 	}
+	if field, ok := node.Function.(*ast.FieldExpression); ok {
+		return c.memberCall(node, field, expected, ret)
+	}
 	if name := c.builtinName(node.Function); name != "" {
 		return c.builtinCall(name, node, expected, ret)
 	}

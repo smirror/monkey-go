@@ -292,13 +292,13 @@ uses hashable Boolean, Integer and String keys; negative integer keys are
 ordinary keys. Floats and other values cannot be keys. For all three,
 absence returns None, and index type misuse produces a diagnostic.
 Stored Options/Results are returned as-is, not automatically unwrapped.
-get(collection, index) returns Some(value) or None, distinguishing a present
-None from a missing entry. first/last likewise return explicit Options.
+collection.get(index) returns Some(value) or None, distinguishing a present
+None from a missing entry. first()/last() likewise return explicit Options.
 Unit is a valid present payload, distinct from absence. Legacy Null or nil
 payloads in host-created collections trigger a compatibility diagnostic
 when retrieved; they are not silently lost.
 
-rest and push return fresh arrays; rest([]) and rest([x]) return empty arrays.
+rest() and push(value) return fresh arrays; [].rest() and [x].rest() return empty arrays.
 map, filter, sort, reverse, keys and values are non-mutating, shallow
 operations on the input collection. map/filter visit each element once in
 input order; filter requires Boolean callback results; map accepts Unit
@@ -321,15 +321,15 @@ Units compare equal, independently of host object identity; Unit is distinct
 from every other type, is falsey under the current dynamic rules, is not
 hashable, and can be stored, passed, returned and wrapped as a payload.
 Option represents presence or absence. some(()) is present and differs from
-none(). is_some tests presence. Result represents Ok or Err with an ordinary
+none(). isSome() tests presence. Result represents Ok or Err with an ordinary
 non-null payload (including Unit); ok/err construct those tags.
-is_ok tests success; error_value returns Some(payload) for Err and None for
-Ok. unwrap_or accepts either tagged type and returns the present/success
+isOk() tests success; errorValue() returns Some(payload) for Err and None for
+Ok. unwrapOr(fallback) accepts either tagged type and returns the present/success
 payload or fallback, eagerly evaluating both arguments. Tagged values are not
 hashable, and no general implicit extraction or automatic error propagation
 is defined. Err is an ordinary language value, not an evaluator diagnostic.
-and_then(result, fn) calls a Result-returning callback only on Ok, preserving
-Err unchanged. or_else(result, fn) calls one only on Err, preserving Ok.
+result.andThen(fn) calls a Result-returning callback only on Ok, preserving
+Err unchanged. result.orElse(fn) calls one only on Err, preserving Ok.
 Arguments are eager, callback bodies conditional; callable type and known
 arity are checked even on inactive branches. Callback diagnostics propagate
 unchanged. No automatic early return, catch-all try/catch or Go panic capture
@@ -485,7 +485,7 @@ diagnostics. See [failure propagation](failure-propagation.md).
 
 ### Explicit shared references
 
-`ref(value)`, `read_ref(cell)` and `write_ref(cell, value)` expose shared
+`ref(value)`, `cell.read()` and `cell.write(value)` expose shared
 cells. A Ref is distinct from a mutable variable binding and compares
 by identity. See [shared references](ref-types.md).
 
@@ -494,3 +494,12 @@ by identity. See [shared references](ref-types.md).
 `[1, 2; 3, 4]` constructs a Matrix, distinct from an Array of Arrays.
 Each row must have the same nonzero width. `[1, 2;]` is a one-row Matrix;
 `[1; 2]` is a one-column Matrix. See [matrix literals and operations](matrix-types.md).
+
+### Intrinsic methods
+
+Receiver operations use method syntax exclusively; the former free-function
+names are not registered as language builtins. For example, `xs.get(i)`,
+`xs.map(f)`, `m.toArray()`, `r.read()`, and `option.unwrapOr(fallback)`.
+The receiver and eager arguments are evaluated once, left to right.
+A user-defined function with a matching name does not intercept a method.
+See [intrinsic methods](intrinsic-methods.md).

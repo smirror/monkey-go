@@ -46,7 +46,7 @@ func TestExplicitGenericFunctionRejections(t *testing.T) {
 		{"let f = fn[T](x: T) -> T { x }; let n: T = 1", "unknown or unsupported type: T"},
 		{"let empty = fn[T]() -> Array[T] { [] }; empty()", "cannot infer type"},
 		{"let outer = fn(x) { let f = fn[T](y: T) -> T { x }; f(1) };", "escapes into enclosing binding"},
-		{"let mut xs = []; let put = fn[T](x: T) -> Unit { xs = push(xs, x); () };", "escapes into enclosing binding"},
+		{"let mut xs = []; let put = fn[T](x: T) -> Unit { xs = xs.push(x); () };", "escapes into enclosing binding"},
 	} {
 		t.Run(tc.source, func(t *testing.T) { reject(t, tc.source, tc.message) })
 	}

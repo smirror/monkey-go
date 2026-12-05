@@ -67,9 +67,11 @@ func TestMacroHygieneUsesDefinitionBindings(t *testing.T) {
 		{"runtime helper", `let helper = fn(value) { value + 1; };
 let use = macro(value) { helper(value); };
 fn(helper) { use(2); }(fn(value) { 99; });`, 3},
-		{"builtin ignores caller binding", `let size = macro(value) { len(value); };
+		{"builtin ignores caller binding", `let convert = macro(value) { int(value); };
+fn(int) { convert("2"); }(fn(value) { 99; });`, 2},
+		{"method ignores caller binding", `let size = macro(value) { value.len(); };
 fn(len) { size([1, 2]); }(fn(value) { 99; });`, 2},
-		{"definition binding overrides builtin", `let len = fn(value) { 40; };
+		{"definition binding ignores caller binding", `let len = fn(value) { 40; };
 let size = macro(value) { len(value); };
 fn(len) { size([1, 2]); }(fn(value) { 99; });`, 40},
 		{"free variable observes later assignment", `let mut offset = 1;
@@ -137,7 +139,7 @@ let create = fn(value) { make(value); };
 let first = create(1); let second = create(2); first() * 10 + second();`, 12},
 		{"same expansion site in fresh loop scope", `let make = macro(value) { let temp = value; fn() { temp; }; };
 let mut closures = [];
-for item in [1, 2] { closures = push(closures, make(item)); }
+for item in [1, 2] { closures = closures.push(make(item)); }
 closures[0]() * 10 + closures[1]();`, 12},
 		{"nested templates keep separate private names", `let inner = macro(value) { let temp = 20; value + temp; };
 let outer = macro() { let temp = 3; inner(temp) + temp; }; outer();`, 26},

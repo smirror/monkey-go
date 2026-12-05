@@ -9,28 +9,28 @@ func TestCollectionOptionComposition(t *testing.T) {
 	for _, input := range []string{
 		"[none()][0] == none()",
 		"[none()][1] == none()",
-		"first([false]) == some(false)",
-		"last([none()]) == some(none())",
-		"get({\"key\": none()}, \"key\") == some(none())",
+		"[false].first() == some(false)",
+		"[none()].last() == some(none())",
+		"{\"key\": none()}.get(\"key\") == some(none())",
 		"{\"key\": none()}[\"missing\"] == none()",
 		"[[42]][0, 0] == 42",
-		"unwrap_or(get([1], -2), 99) == 99",
-		"let a = [1, 2]; first(a) == get(a, 0) && last(a) == get(a, -1)",
+		"[1].get(-2).unwrapOr(99) == 99",
+		"let a = [1, 2]; a.first() == a.get(0) && a.last() == a.get(-1)",
 		"let a = [1, 2]; let mut total = 0; for x in a { total += x; } total == 3",
 		"let mut n = 0; let a = fn() { n = n * 10 + 1; [42] }; let i = fn() { n = n * 10 + 2; -1 }; let got = a()[i()]; n == 12 && got == 42",
 		"let f = fn(lazy x) { x }; f([1][-1]) == 1",
-		"len(rest([])) == 0",
+		"[].rest().len() == 0",
 		"[1][0] + 2 == 3",
 		"type([1][0]) == \"INTEGER\"",
 		"type(\"abc\"[-1]) == \"STRING\"",
-		"get([none()], 0) == some(none())",
-		"get([some(3)], 0) == some(some(3))",
+		"[none()].get(0) == some(none())",
+		"[some(3)].get(0) == some(some(3))",
 		"[some(3)][0] == some(3)",
-		"get([1], 1) == none()",
-		"get(\"日本\", -1) == some(\"本\")",
-		"get(\"日本\", 2) == none()",
-		"get({-1: 42}, -1) == some(42)",
-		"get({}, 0) == none()",
+		"[1].get(1) == none()",
+		"\"日本\".get(-1) == some(\"本\")",
+		"\"日本\".get(2) == none()",
+		"{-1: 42}.get(-1) == some(42)",
+		"{}.get(0) == none()",
 		"let get = fn(x, y) { x + y }; get(2, 3) == 5",
 	} {
 		t.Run(input, func(t *testing.T) { testBooleanObject(t, evalOperatorInput(t, input), true) })
@@ -39,7 +39,7 @@ func TestCollectionOptionComposition(t *testing.T) {
 
 func TestExplicitOptionDoesNotUnwrapImplicitly(t *testing.T) {
 	for _, tc := range []struct{ input, want string }{
-		{"get([1], 0) + 2", "type mismatch: OPTION + INTEGER"},
+		{"[1].get(0) + 2", "type mismatch: OPTION + INTEGER"},
 		{"[1][1] + 2", "type mismatch: OPTION + INTEGER"},
 		{"[some([1])][0, 0]", "index operator not supported: OPTION"},
 		{"{\"key\": 1}[none()]", "unusable as hash key: OPTION"},
@@ -53,12 +53,12 @@ func TestExplicitOptionDoesNotUnwrapImplicitly(t *testing.T) {
 func TestCollectionUnitLookup(t *testing.T) {
 	for _, input := range []string{
 		"[fn() {}()][0] == ()",
-		"first([fn() {}()]) == some(())",
-		"last(push([], fn() {}())) == some(())",
+		"[fn() {}()].first() == some(())",
+		"[].push(fn() {}()).last() == some(())",
 		"{\"key\": fn() {}()}[\"key\"] == ()",
 		"[fn() {}()][1] == none()",
-		"get([()], 0) == some(())",
-		"get([], 0) == none()",
+		"[()].get(0) == some(())",
+		"[].get(0) == none()",
 	} {
 		t.Run(input, func(t *testing.T) {
 			testBooleanObject(t, evalOperatorInput(t, input), true)

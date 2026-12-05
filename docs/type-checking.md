@@ -35,10 +35,10 @@ lexical/type snapshots, committed only on success.
   constraints. Mutable collections are invariant. Non-destructive push may
   return a widened array. No implicit conversion or deep copying is required.
 - Array, String and HashMap direct indexing returns T | None, even for
-  literal indices; get returns Option[T]. Fixed tuple literal positions
+  literal indices; get() returns Option[T]. Fixed tuple literal positions
   can be resolved exactly; computed positions include None. Some(None) is distinct from absence. No implicit unwrapping.
   Immutable Option/Result payloads can widen; ok/err without context use
-  Never for the inactive tag's payload. unwrap_or joins fallback and payload.
+  Never for the inactive tag's payload. unwrapOr() joins fallback and payload.
 - Function parameters infer from an expected callable signature, direct
   argument types, annotations or equality constraints. Unresolved arithmetic
   overloads require annotation rather than guessing i64. Recursion uses a
@@ -60,8 +60,8 @@ lexical/type snapshots, committed only on success.
 ## Flow-sensitive narrowing (#258, first slice)
 
 Stable immutable, eager bindings may acquire a narrower read type from
-`x == none()`, `x != none()`, `is_some(x)`, or `is_ok(x)` using the
-resolved builtin identities. Negation, short-circuit and/or, both if branches,
+`x == none()`, `x != none()`, `x.isSome()`, or `x.isOk()` using the
+resolved intrinsic method identities. Negation, short-circuit and/or, both if branches,
 early exits, and the true path of while conditions propagate those facts.
 At a normal control-flow join only facts supported by all remaining paths
 survive. These facts do not alter a binding's declared type or persist
@@ -72,7 +72,7 @@ A direct lookup of type `T | None` can be used as T after a successful
 presence guard. A tagged Option remains tagged; presence checks do not
 implicitly extract its payload. A failed presence test narrows it to None.
 Result tag guards narrow the inactive payload to Never. Predicates and
-unwrap_or also accept unions of their supported tagged alternatives.
+unwrapOr() also accept unions of their supported tagged alternatives.
 
 Non-global mutable local, parameter and iteration bindings may narrow if
 they are not captured by any closure or deferred/candidate frame. Assignment

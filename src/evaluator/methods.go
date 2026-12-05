@@ -1,0 +1,36 @@
+package evaluator
+
+import (
+	"monkey-go/src/ast"
+	"monkey-go/src/methods"
+	"monkey-go/src/object"
+)
+
+// Record fields retain their own values and calling conventions. Intrinsics
+// are only resolved on non-record receivers, never through the environment.
+func evalMemberCall(node *ast.CallExpression, field *ast.FieldExpression, env *object.Environment) object.Object {
+	receiver := eval(field.Left, env)
+	if isEvaluationExit(receiver) {
+		return receiver
+	}
+	if record, ok := receiver.(*object.Record); ok {
+		function, present := record.Get(field.Name.Literal)
+		if !present {
+			return withErrorSpan(newError("unknown field %s", field.Name.Literal), field.Span())
+		}
+		return evalResolvedCall(node, function, env)
+	}
+	op, ok := methods.Operation(field.Name.Literal)
+	if !ok {
+		return withErrorSpan(newError("unknown method %s on %s", field.Name.Literal, receiver.Type()), field.Span())
+	}
+	function, ok := builtins[op]
+	if !ok {
+		return newError("unimplemented method %s", field.Name.Literal)
+	}
+	args := evalArguments(node.Arguments, nil, env)
+	if len(args) == 1 && isEvaluationExit(args[0]) {
+		return args[0]
+	}
+	return function.Fn(append([]object.Object{receiver}, args...)...)
+}

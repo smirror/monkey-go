@@ -20,15 +20,15 @@ func TestResultEquality(t *testing.T) {
 
 func TestResultValuesInPrograms(t *testing.T) {
 	for _, source := range []string{
-		"let r = err(\"missing\"); if (is_ok(r)) { false } else { error_value(r) == some(\"missing\") }",
-		"unwrap_or(ok(false), true) == false",
+		"let r = err(\"missing\"); if (r.isOk()) { false } else { r.errorValue() == some(\"missing\") }",
+		"ok(false).unwrapOr(true) == false",
 		"ok(fn() {}()) == ok(())",
 		"err(()) != ok(())",
-		"error_value(ok(42)) == none()",
+		"ok(42).errorValue() == none()",
 		"type(err(\"x\")) == \"RESULT\"",
 		"let f = fn() { err(\"x\") }; let g = fn() { f() }; g() == err(\"x\")",
 		"let a = [err(1), ok(2)]; a[0] == err(1) && a[1] == ok(2)",
-		"let mut n = 0; unwrap_or(ok(1), n += 1); n == 1",
+		"let mut n = 0; ok(1).unwrapOr(n += 1); n == 1",
 		"let x = err(1); x; true",
 		"read_file(\"a\") == err(\"permission_denied\")",
 		"write_file(\"a\", \"b\") == err(\"permission_denied\")",

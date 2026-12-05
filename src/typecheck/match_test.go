@@ -5,7 +5,7 @@ import "testing"
 func TestTypedTaggedPatternMatching(t *testing.T) {
 	for _, tc := range []struct{ source, want string }{
 		{"let x: Option[i64] = some(1); match x { Some(v) => v + 1, None => 0 }", "i64"},
-		{"let x: Result[i64,String] = err(\"bad\"); match x { Ok(v) => v, Err(e) => len(e) }", "i64"},
+		{"let x: Result[i64,String] = err(\"bad\"); match x { Ok(v) => v, Err(e) => e.len() }", "i64"},
 		{"let x: Option[Option[i64]] = some(none()); match x { Some(Some(v)) => v, Some(None) => 0, None => -1 }", "i64"},
 		{"let x: Result[Option[i64],String] = ok(some(1)); match x { Ok(Some(v)) => v, Ok(None) => 0, Err(_) => 0 }", "i64"},
 		{"let x = [1][0]; match x { None => 0, v => v + 1 }", "i64"},

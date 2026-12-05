@@ -11,12 +11,12 @@ func TestMatrixUncheckedEvaluation(t *testing.T) {
 		{"[1,2;]!=[[1,2]]", "true"},
 		{"let a=[1;2]; a[8,0]", "None"},
 		{"let a=[1;2]; a[0,8]", "None"},
-		{"shape([1,2;])", "(1, 2)"},
-		{"to_array([1;2])", "[[1], [2]]"},
-		{"to_matrix([[1],[2]])", "Ok([1; 2])"},
-		{"to_matrix([[1,2],[3]])", "Err(matrix requires nonempty rectangular rows)"},
-		{"to_matrix([])", "Err(matrix requires nonempty rectangular rows)"},
-		{"get([none();],0,0)", "Some(None)"},
+		{"[1,2;].shape()", "(1, 2)"},
+		{"[1;2].toArray()", "[[1], [2]]"},
+		{"[[1],[2]].toMatrix()", "Ok([1; 2])"},
+		{"[[1,2],[3]].toMatrix()", "Err(matrix requires nonempty rectangular rows)"},
+		{"[].toMatrix()", "Err(matrix requires nonempty rectangular rows)"},
+		{"[none();].get(0,0)", "Some(None)"},
 	} {
 		t.Run(tc.source, func(t *testing.T) {
 			if got := evalOperatorInput(t,tc.source).Inspect(); got != tc.want {
@@ -31,10 +31,10 @@ func TestMatrixUncheckedEvaluation(t *testing.T) {
 		{"let mut a=[1;2]; a[0,9]=42", "matrix update index out of range"},
 		{"let mut a=[1;2]; a[0]=42", "matrix subscript requires exactly two coordinates"},
 		{"let a=[1;2]; a[0,0]=42", "cannot assign to immutable binding: a"},
-		{"get([1;2],0)", "get(Matrix, row, column) requires exactly two coordinates"},
-		{"get([1;2],0,true)", "matrix indices must be INTEGER"},
-		{"shape([1,2])", "shape requires MATRIX"},
-		{"to_matrix([1,2])", "to_matrix requires an array of arrays"},
+		{"[1;2].get(0)", "get(Matrix, row, column) requires exactly two coordinates"},
+		{"[1;2].get(0,true)", "matrix indices must be INTEGER"},
+		{"[1,2].shape()", "shape requires MATRIX"},
+		{"[1,2].toMatrix()", "to_matrix requires an array of arrays"},
 	} {
 		t.Run(tc.source,func(t *testing.T){checkOperatorError(t,tc.source,tc.want)})
 	}

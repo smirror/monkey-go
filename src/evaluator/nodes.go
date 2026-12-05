@@ -161,7 +161,14 @@ func declareFunction(node *ast.LetStatement, literal *ast.FunctionLiteral, env *
 }
 
 func evalCallExpression(node *ast.CallExpression, env *object.Environment) object.Object {
+	if field, ok := node.Function.(*ast.FieldExpression); ok {
+		return evalMemberCall(node, field, env)
+	}
 	function := eval(node.Function, env)
+	return evalResolvedCall(node, function, env)
+}
+
+func evalResolvedCall(node *ast.CallExpression, function object.Object, env *object.Environment) object.Object {
 	if isEvaluationExit(function) {
 		return function
 	}

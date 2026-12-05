@@ -8,16 +8,16 @@ import (
 
 func TestStringOperationsInPrograms(t *testing.T) {
 	for _, source := range []string{
-		"split(\"a,,b\", \",\")[1] == \"\"",
-		"len(split(\"日本🙂\", \"\")) == len(\"日本🙂\")",
-		"replace(\"猫と猫\", \"猫\", \"犬\") == \"犬と犬\"",
-		"trim(\"\\t\\n　abc \") == \"abc\"",
-		"upper(\"école\") == \"ÉCOLE\"",
-		"lower(\"ÉCOLE\") == \"école\"",
+		"\"a,,b\".split(\",\")[1] == \"\"",
+		"\"日本🙂\".split(\"\").len() == \"日本🙂\".len()",
+		"\"猫と猫\".replace(\"猫\", \"犬\") == \"犬と犬\"",
+		"\"\\t\\n　abc \".trim() == \"abc\"",
+		"\"école\".upper() == \"ÉCOLE\"",
+		"\"ÉCOLE\".lower() == \"école\"",
 		"\"こんにちは\"[1] == \"ん\"",
 		"\"日🙂本\"[1] == \"🙂\"",
 		"\"é\"[1] == \"́\"",
-		"\"abc\"[len(\"abc\") - 1] == \"c\"",
+		"\"abc\"[\"abc\".len() - 1] == \"c\"",
 		"{\"日\": 42}[\"日本\"[0]] == 42",
 		"\"日\"[1] == none()",
 		"\"\"[0] == none()",
@@ -27,11 +27,11 @@ func TestStringOperationsInPrograms(t *testing.T) {
 		"\"abc\"[-4] == none()",
 		"\"日🙂本\"[-2] == \"🙂\"",
 		"\"\"[-1] == none()",
-		"unwrap_or(get(\"abc\", -1), \"?\") == \"c\"",
+		"\"abc\".get(-1).unwrapOr(\"?\") == \"c\"",
 		"\"abc\"[(-9223372036854775807 - 1)] == none()",
-		"unwrap_or(get(\"日\", 1), \"?\") == \"?\"",
-		"let ch = get(\"日\", 2); if (!is_some(ch)) { true } else { false }",
-		"let s = \"ab\"; let f = upper; f(s) == \"AB\" && s == \"ab\"",
+		"\"日\".get(1).unwrapOr(\"?\") == \"?\"",
+		"let ch = \"日\".get(2); if (!ch.isSome()) { true } else { false }",
+		"let s = \"ab\"; let f = fn(x) { x.upper() }; f(s) == \"AB\" && s == \"ab\"",
 		"let mut n = 0; let next = fn() { n += 1; 1 }; \"abc\"[next()]; n == 1",
 		"let split = fn(a, b) { a }; split(\"x\", \"y\") == \"x\"",
 		"let s = \"abc\"; let f = fn(lazy value) { value }; f(s[1]) == \"b\"",
@@ -44,13 +44,13 @@ func TestStringOperationsInPrograms(t *testing.T) {
 
 func TestStringOperationsErrors(t *testing.T) {
 	for _, tc := range []struct{ source, want string }{
-		{"split(\"a\")", "wrong number of arguments to `split`. got=1, want=2"},
-		{"replace(\"a\", 1, \"b\")", "argument 2 to `replace` must be STRING, got INTEGER"},
-		{"upper(first([]))", "argument 1 to `upper` must be STRING, got OPTION"},
+		{"\"a\".split()", "wrong number of arguments to `split`. got=1, want=2"},
+		{"\"a\".replace(1, \"b\")", "argument 2 to `replace` must be STRING, got INTEGER"},
+		{"[].first().upper()", "argument 1 to `upper` must be STRING, got OPTION"},
 		{"\"a\"[0.0]", "string index must be INTEGER, got FLOAT"},
 		{"\"a\"[true]", "string index must be INTEGER, got BOOLEAN"},
 		{"\"a\"[1 / 0]", "division by zero"},
-		{"trim(missing)", "identifier not found: missing"},
+		{"missing.trim()", "identifier not found: missing"},
 	} {
 		t.Run(tc.source, func(t *testing.T) {
 			checkOperatorError(t, tc.source, tc.want)

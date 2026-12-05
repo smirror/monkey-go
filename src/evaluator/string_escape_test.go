@@ -17,7 +17,7 @@ func TestDecodedStringValuesAndEquality(t *testing.T) {
 	testBooleanObject(t, evalOperatorInput(t, "\"a\\nb\" == \"a\nb\""), true)
 	testBooleanObject(t, evalOperatorInput(t, "\"a\\nb\" != \"a\tb\""), true)
 	testIntegerObject(t, evalOperatorInput(t, "{\"a\\nb\": 42}[\"a\nb\"]"), 42)
-	testIntegerObject(t, evalOperatorInput(t, "len(\"あ\\n🙂\")"), 3)
+	testIntegerObject(t, evalOperatorInput(t, "\"あ\\n🙂\".len()"), 3)
 }
 
 func TestBlockCommentEvaluation(t *testing.T) {

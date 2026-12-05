@@ -20,20 +20,20 @@ func TestStableBindingNarrowing(t *testing.T) {
 		{"let f = fn(x: i64 | None) -> i64 { if (x == none()) { return 0; }; x + 2 }; f(none())", "i64"},
 		{"let x = [1][0]; if (x != none()) { let f = fn() { x + 2 }; f() } else { 0 }", "i64"},
 		{"let x = [1][0]; while x != none() { x + 2; break; }", "Unit"},
-		{"let x: Option[i64] = none(); if (!is_some(x)) { let absent: None = x; 0 } else { unwrap_or(x, 0) }", "i64"},
-		{"let r: Result[i64, String] = ok(1); if (is_ok(r)) { let s: Result[i64, Never] = r; unwrap_or(s, 0) } else { let e: Result[Never, String] = r; 0 }", "i64"},
-		{"let r: Result[i64, String] = err(\"x\"); if (is_ok(r)) { error_value(r) } else { error_value(r) }", "Union[Option[Never],Option[String]]"},
-		{"let x: Option[i64] | None = get([1], 0); if (is_some(x)) { unwrap_or(x, 0) } else { 0 }", "i64"},
-		{"let x = if (true) { some(1) } else { none() }; unwrap_or(x, 0)", "i64"},
+		{"let x: Option[i64] = none(); if (!x.isSome()) { let absent: None = x; 0 } else { x.unwrapOr(0) }", "i64"},
+		{"let r: Result[i64, String] = ok(1); if (r.isOk()) { let s: Result[i64, Never] = r; s.unwrapOr(0) } else { let e: Result[Never, String] = r; 0 }", "i64"},
+		{"let r: Result[i64, String] = err(\"x\"); if (r.isOk()) { r.errorValue() } else { r.errorValue() }", "Union[Option[Never],Option[String]]"},
+		{"let x: Option[i64] | None = [1].get(0); if (x.isSome()) { x.unwrapOr(0) } else { 0 }", "i64"},
+		{"let x = if (true) { some(1) } else { none() }; x.unwrapOr(0)", "i64"},
 		{"let x = [1][0]; if (x != none()) { x + 1 } else { return 0; }; x + 2", "i64"},
 		{"let x = [1][0]; if (true) { if (x == none()) { return 0; }; () }; x + 2", "i64"},
 		{"let x = [1][0]; if (false) { () } else { if (x == none()) { return 0; }; () }; x + 2", "i64"},
 		{"let x = [1][0]; true && (x != none()); false || (x == none())", "Bool"},
 		{"let x = [1][0]; false && (x != none()); true || (x == none())", "Bool"},
-		{"let x = [1][0]; if (is_some(get([1],0))) { 1 } else { 0 }", "i64"},
+		{"let x = [1][0]; if ([1].get(0).isSome()) { 1 } else { 0 }", "i64"},
 		{"let f = fn(x) { if (x == none()) { true } else { false } }; f(1)", "Bool"},
-		{"let r: Result[i64,String] | Result[Bool,i64] = ok(1); if (is_ok(r)) { 0 } else { 1 }; error_value(r)", "Option[Union[String,i64]]"},
-		{"let x: Option[i64] | Option[String] = some(1); if (is_some(x)) { 1 } else { 0 }; unwrap_or(x, 0)", "Union[String,i64]"},
+		{"let r: Result[i64,String] | Result[Bool,i64] = ok(1); if (r.isOk()) { 0 } else { 1 }; r.errorValue()", "Option[Union[String,i64]]"},
+		{"let x: Option[i64] | Option[String] = some(1); if (x.isSome()) { 1 } else { 0 }; x.unwrapOr(0)", "Union[String,i64]"},
 	} {
 		t.Run(tc.source, func(t *testing.T) { checkType(t, tc.source, tc.want) })
 	}
@@ -57,7 +57,7 @@ func TestNarrowingRejectsUnstableOrUnguardedReads(t *testing.T) {
 	} {
 		t.Run(source, func(t *testing.T) { reject(t, source, "operator + is not defined") })
 	}
-	reject(t, "let x: Option[i64] = some(1); if (is_some(x)) { x + 1 } else { 0 }", "operator + is not defined")
+	reject(t, "let x: Option[i64] = some(1); if (x.isSome()) { x + 1 } else { 0 }", "operator + is not defined")
 }
 
 func TestNarrowingChangesReadNotBinding(t *testing.T) {

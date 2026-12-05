@@ -13,7 +13,7 @@ func TestTaggedMatchValues(t *testing.T) {
 	}{
 		{"match some(42) { Some(x) => x, None => 0 }", 42},
 		{"match some(none()) { Some(Some(x)) => x, Some(None) => 42, None => 0 }", 42},
-		{"match err(\"bad\") { Ok(_) => 0, Err(e) => len(e) }", 3},
+		{"match err(\"bad\") { Ok(_) => 0, Err(e) => e.len() }", 3},
 		{"match ok(42) { Err(_) => 0, Ok(x) => x }", 42},
 		{"match 42 { Some(_) => 0, x => x }", 42},
 		{"match 42 { Err(_) => 0, _ => 42 }", 42},

@@ -12,7 +12,7 @@ func TestRuntimeEnvironmentBuiltins(t *testing.T) {
 	arguments := []string{"日本", "two words"}
 	env := NewRuntimeEnvironment(&out, arguments)
 	arguments[0] = "changed"
-	got := evalNamed(t, "runtime.mk", "let emit = fn() { print(args()[0], len(args())); }; emit()", env)
+	got := evalNamed(t, "runtime.mk", "let emit = fn() { print(args()[0], args().len()); }; emit()", env)
 	if got != UNIT {
 		t.Fatalf("print returned %v", got)
 	}
@@ -20,7 +20,7 @@ func TestRuntimeEnvironmentBuiltins(t *testing.T) {
 		t.Fatalf("unexpected session output: %q", out.String())
 	}
 	testIntegerObject(t, evalNamed(t, "runtime.mk", "let args = fn() { 42 }; args()", env), 42)
-	testIntegerObject(t, evalOperatorInput(t, "len(args())"), 0)
+	testIntegerObject(t, evalOperatorInput(t, "args().len()"), 0)
 	checkOperatorError(t, "args(1)", "wrong number of arguments to `args`. got=1, want=0")
 }
 

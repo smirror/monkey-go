@@ -26,17 +26,17 @@ func TestOptionEquality(t *testing.T) {
 
 func TestOptionPresenceAndControlFlow(t *testing.T) {
 	for _, source := range []string{
-		"is_some(some(false))",
+		"some(false).isSome()",
 		"some(fn() {}()) == some(())",
-		"!is_some(none())",
-		"if (is_some(none())) { false } else { true }",
-		"let mut n = 0; while is_some(none()) { n += 1; break; } n == 0",
-		"is_some(none()) && missing == 1 || true",
-		"unwrap_or(some(false), true) == false",
-		"unwrap_or(none(), 42) == 42",
-		"let mut n = 0; let x = unwrap_or(some(1), n += 1); n == 1 && x == 1",
+		"!none().isSome()",
+		"if (none().isSome()) { false } else { true }",
+		"let mut n = 0; while none().isSome() { n += 1; break; } n == 0",
+		"none().isSome() && missing == 1 || true",
+		"some(false).unwrapOr(true) == false",
+		"none().unwrapOr(42) == 42",
+		"let mut n = 0; let x = some(1).unwrapOr(n += 1); n == 1 && x == 1",
 		"let x = none(); let f = fn() { x }; f() == none()",
-		"let x = some(none()); !is_some(unwrap_or(x, some(1)))",
+		"let x = some(none()); !x.unwrapOr(some(1)).isSome()",
 		"if (none()) { true } else { false }",
 	} {
 		t.Run(source, func(t *testing.T) {
@@ -49,7 +49,7 @@ func TestOptionErrors(t *testing.T) {
 	for _, tc := range []struct{ source, want string }{
 		{"some(1) + 2", "type mismatch: OPTION + INTEGER"},
 		{"{none(): 1}", "unusable as hash key: OPTION"},
-		{"unwrap_or(some(1), 1 / 0)", "division by zero"},
+		{"some(1).unwrapOr(1 / 0)", "division by zero"},
 	} {
 		checkOperatorError(t, tc.source, tc.want)
 	}

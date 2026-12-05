@@ -12,8 +12,8 @@ func TestStructuralCollectionEquality(t *testing.T) {
 		"some([ok(1)]) == some([ok(1.0)])",
 		"ok([1]) != err([1])",
 		"let f = fn() { 1 }; [f] == [f] && [f] != [fn() { 1 }]",
-		"let a = [3, 2, 1]; let f = fn(x) { sort(x) }; f(a) == [1, 2, 3] && a == [3, 2, 1]",
-		"let a = [1, [2]]; let mut b = a; b = push(b, 3); a == [1, [2]] && b == [1, [2], 3]",
+		"let a = [3, 2, 1]; let f = fn(x) { x.sort() }; f(a) == [1, 2, 3] && a == [3, 2, 1]",
+		"let a = [1, [2]]; let mut b = a; b = b.push(3); a == [1, [2]] && b == [1, [2], 3]",
 	} {
 		t.Run(source, func(t *testing.T) {
 			testBooleanObject(t, evalOperatorInput(t, source), true)

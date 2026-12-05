@@ -1,6 +1,9 @@
 package semantic
 
-import "monkey-go/src/ast"
+import (
+	"monkey-go/src/ast"
+	"monkey-go/src/methods"
+)
 
 func (r *resolver) call(node *ast.CallExpression, ctx context) {
 	sig := r.resolveCallTarget(node.Function, ctx)
@@ -44,6 +47,13 @@ func (r *resolver) argumentFrame(expr ast.Expression, mode ArgumentMode, kind Fr
 }
 
 func (r *resolver) resolveCallTarget(expr ast.Expression, ctx context) signature {
+	if field, ok := expr.(*ast.FieldExpression); ok {
+		r.expression(field.Left, ctx)
+		if _, intrinsic := methods.Operation(field.Name.Literal); intrinsic {
+			return signature{known: true}
+		}
+		return signature{}
+	}
 	index, ok := expr.(*ast.IndexExpression)
 	if !ok || len(index.TypeArguments) == 0 {
 		r.expression(expr, ctx)

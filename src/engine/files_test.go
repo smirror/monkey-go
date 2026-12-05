@@ -20,7 +20,7 @@ func TestSessionFileAccessIsolation(t *testing.T) {
 	assertValue(t, session.Execute("read.mk", "read_file(\"data\")"), "Ok(日本)")
 	assertValue(t, denied.Execute("denied.mk", "read_file(\"data\")"), "Err(permission_denied)")
 	assertValue(t, denied.Execute("denied.mk", "write_file(\"data\", \"bad\")"), "Err(permission_denied)")
-	assertValue(t, session.Execute("read.mk", "let r = read_file(\"absent\"); if (is_ok(r)) { \"unexpected\" } else { unwrap_or(error_value(r), \"unknown\") }"), "not_found")
+	assertValue(t, session.Execute("read.mk", "let r = read_file(\"absent\"); if (r.isOk()) { \"unexpected\" } else { r.errorValue().unwrapOr(\"unknown\") }"), "not_found")
 	if got, err := os.ReadFile(filepath.Join(dir, "data")); err != nil || string(got) != "日本" {
 		t.Fatalf("file changed across sessions: %q, %v", got, err)
 	}
