@@ -67,3 +67,18 @@ func TestDiagnosticWithoutSource(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestTypedRecordUpdateConformance(t *testing.T) {
+	for _, tc := range []struct{ name, source, kind, inspect string }{
+		{"record-alias", "struct P{x:i64}; let a=new P{x:1}; let mut b=a; b.x+=41; (a,b)", "TUPLE", "(P {x: 1}, P {x: 42})"},
+		{"mixed-path", "struct P{x:i64}; struct B{m:Matrix[P]}; let a=new B{m:[new P{x:1};]}; let mut b=a; b.m[0,0].x=42; (a.m[0,0], b.m[0,0])", "TUPLE", "(P {x: 1}, P {x: 42})"},
+		{"explicit-ref", "struct P{r:Ref[i64]}; let a=new P{r:ref(1)}; let mut b=a; b.r.write(42); a.r.read()", "INTEGER", "42"},
+	} {
+		t.Run(tc.name,func(t *testing.T){
+			c := Case{Name:tc.name, Steps:[]Step{{File:"case.mk",Source:tc.source,Want:Outcome{Value:&Value{Type:tc.kind,Inspect:tc.inspect}}}}}
+			if err := c.Run(func(options engine.Options) Session { options.Typed=true; return interpreter(options) }); err!=nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}

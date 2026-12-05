@@ -40,3 +40,18 @@ func evalOperatorInputWithRecord(t *testing.T,env *object.Environment,source str
 	p:=expandMacroProgram(t,source,object.NewEnvironment())
 	return Eval(p,env)
 }
+
+func TestFieldUpdateHostRecord(t *testing.T) {
+	layout, _ := types.NewStruct("P", []types.Field{{Name:"x", Type:types.I64}})
+	p, ok := object.NewRecord(layout, []object.Object{&object.Integer{Value:1}})
+	if !ok { t.Fatal("record construction failed") }
+	env := object.NewEnvironment()
+	env.Set("p", p)
+	testIntegerObject(t,evalOperatorInputWithRecord(t,env,"p.x+=41"),42)
+	testIntegerObject(t,evalOperatorInputWithRecord(t,env,"p.x"),42)
+	if p.Inspect()!="P {x: 1}" { t.Fatal("original record mutated") }
+	assertRecordError(t,evalOperatorInputWithRecord(t,env,"p.y=1"),"unknown field y")
+	assertRecordError(t,evalOperatorInputWithRecord(t,env,"p.x.y=1"),"field update requires RECORD, got INTEGER")
+	assertRecordError(t,evalOperatorInputWithRecord(t,env,"p.x/=0"),"division by zero")
+	testIntegerObject(t,evalOperatorInputWithRecord(t,env,"p.x"),42)
+}

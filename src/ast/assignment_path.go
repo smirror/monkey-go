@@ -2,11 +2,13 @@ package ast
 
 import "slices"
 
-// AssignmentPath describes a mutable root and its ordered coordinates.
-// It is shared by lexical resolution, type checking and interpretation.
+// AssignmentPath describes a mutable root and ordered storage accesses.
+// Steps retain each bracket's coordinate group and each named field, so
+// a Matrix consumes exactly two coordinates within its own bracket.
+// Steps are IndexExpression or FieldExpression nodes, not ordinary reads.
 type AssignmentPath struct {
-	Root    *Identifier
-	Indices []Expression
+	Root  *Identifier
+	Steps []Expression
 }
 
 func AssignmentPathOf(expr Expression) AssignmentPath {
@@ -15,16 +17,16 @@ func AssignmentPathOf(expr Expression) AssignmentPath {
 		switch node := expr.(type) {
 		case *Identifier:
 			path.Root = node
-			slices.Reverse(path.Indices)
+			slices.Reverse(path.Steps)
 			return path
 		case *IndexExpression:
-			indices := node.Indices()
-			if len(indices) == 0 {
+			if len(node.Indices()) == 0 {
 				return AssignmentPath{}
 			}
-			for i := len(indices) - 1; i >= 0; i-- {
-				path.Indices = append(path.Indices, indices[i])
-			}
+			path.Steps = append(path.Steps, node)
+			expr = node.Left
+		case *FieldExpression:
+			path.Steps = append(path.Steps, node)
 			expr = node.Left
 		case *MacroExpansion:
 			expr = assignmentExpansion(node)

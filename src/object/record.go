@@ -35,6 +35,18 @@ func (r *Record) Get(name string) (Object, bool) {
 	return r.values[index], true
 }
 
+// With replaces one field in a new record, preserving the nominal layout.
+// The payload type is checked by the source type checker, as for NewRecord.
+func (r *Record) With(name string, value Object) (*Record, bool) {
+	index, _, ok := r.layout.FieldIndex(name)
+	if !ok || value == nil || value.Type() == NULL_OBJ || value.Type() == ERROR_OBJ {
+		return nil, false
+	}
+	values := slices.Clone(r.values)
+	values[index] = value
+	return &Record{layout: r.layout, values: values}, true
+}
+
 func (r *Record) Inspect() string {
 	fields := r.layout.Fields()
 	items := make([]string, len(fields))
