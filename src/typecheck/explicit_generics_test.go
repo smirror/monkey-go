@@ -45,7 +45,7 @@ func TestExplicitGenericFunctionRejections(t *testing.T) {
 		{"let f = fn[T](x: T) -> T { let inner = fn(y: T) -> T { y }; inner(1) }; f(1)", "cannot assign i64 to T"},
 		{"fn f[T](x: T) { f(x) }; f(1)", "cannot infer generic result type"},
 		{"fn f[T](x: T) { [] }; f(1)", "cannot infer generic result type"},
-		{"let f = fn[T](x) -> T { x }; f(1)", "require type annotations"},
+		{"let f = fn[T](x) { x }; f(1)", "cannot infer generic parameter type"},
 		{"let mut f = fn[T](x: T) -> T { x }; f(1)", "require an immutable let"},
 		{"let f: fn(i64)->i64 = fn[T](x: T) -> T { x }; f(1)", "monomorphic binding annotation"},
 		{"let f = fn[T](x: i64) -> i64 { x }; f(1)", "must occur in the function signature"},
