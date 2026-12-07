@@ -1,4 +1,4 @@
-# Checked Option/Result failure propagation (#270)
+# Checked Option/Result failure propagation
 
 ```monkey
 let lookup = fn(xs: Array[i64], i: i64) -> Option[i64] {
@@ -28,6 +28,6 @@ one another, and raw value-or-None unions are not automatically unwrapped.
 The operator binds like an index/member access, tighter than prefix and
 arithmetic operations. It works in function loops, match arms, and
 expanded macros. Top-level, deferred and unresolved argument boundaries
-are rejected in this first slice; a nested explicit function has its own
+are rejected; a nested explicit function has its own
 boundary. Unchecked interpretation rejects ? before evaluating its
-operand. No changes to Compiler/VM, constraints, or result-type inference.
+operand.

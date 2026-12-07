@@ -1,6 +1,6 @@
-# Checked bytecode version 1 (#213, #214)
+# Checked bytecode version 1
 
-This first Compiler/VM slice is a Go API, separate from the interpreter.
+The Compiler/VM is a Go API, separate from the interpreter.
 It compiles a successful result from `engine.AnalyzeTypes` and never
 falls back to interpreter execution. The compiler consumes the expanded
 AST, resolved binding IDs, checked literal types and operator table; it
@@ -38,15 +38,13 @@ uninitialized slots and Boolean control operands.
 Unsupported syntax produces a source-located compile diagnostic:
 functions/closures, lazy calls, builtin calls, loops, hash maps, match,
 macro-expansion frames, compound assignment, imports and persistent VM
-sessions. These are subsequent slices of #213–#216, not silently executed
-by a fallback. Operator-constraint and annotation-inference decisions
-4/5 remain provisional. No CLI engine selection is introduced yet.
+sessions. Unsupported code is rejected instead of being executed by a fallback. The CLI uses the interpreter.
 
 Checked const declarations use their folded initializers in the existing
 literal pool/array lowering. No constant evaluator runs in the VM; tuple
 and Matrix constants still require an interpreter because those runtime
 types are outside bytecode version 1.
 
-The non-default-width integer and f32 interpreter types are not
+Non-default-width integer and f32 interpreter types are not
 supported in bytecode version 1. Compilation rejects those values, including folded
 narrow constants, rather than silently widening them.

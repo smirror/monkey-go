@@ -1,4 +1,4 @@
-# Compile-time constants (#263)
+# Compile-time constants
 
 ```monkey
 const LIMIT = 6 * 7;
@@ -29,7 +29,7 @@ and Array, Tuple and Matrix literals of constant values. Pure macro
 expansions with one expression are accepted after expansion. Calls
 (including methods, conversions and tagged constructors), assignments,
 loops, general blocks, function/Ref/record/hash construction, indexing
-and other expressions are not supported in this initial slice. Both
+and other expressions are not supported in constant expressions. Both
 selected and skipped branches are validated for purity; only the selected
 branch is evaluated. Forward and self references are rejected by name
 resolution; even immutable let bindings are not constant dependencies.
@@ -39,22 +39,16 @@ literal fitting as normal execution. Integer overflow, division by zero
 and nonfinite float results become located type-stage diagnostics.
 There is a per-initializer limit of 4096 expression nodes (including
 expanded references), nesting depth 128, 64 KiB per string and 1 MiB of
-total evaluated string bytes. These conservative initial limits prevent
-unbounded expansion and allocation; they do not claim to bound the
-general language parser or type checker.
+total evaluated string bytes. These limits apply to constant initializers, not general source code.
 
-Analysis stores private folded literal trees by binding ID. Backends get
-copies and materialize values; no runtime object is used as a compile-time
-dependency. Analysis-only sessions retain constants after a successful
-submission. Typed execution retains only visible executed declarations
-using normal REPL reconciliation, including partial runtime failure.
+Analysis-only sessions retain constants after successful checking.
+Typed REPL sessions retain only declarations reached during execution,
+including when a later expression fails.
 Invalid constant expressions reject the entire submission before output
 or mutable changes occur. Unchecked interpretation rejects const
 declarations rather than evaluating them as ordinary let.
 
-The interpreter and the existing compiler's supported literal/array
-subset consume folded initializers. There are no new VM instructions
-or general compile-time function execution in this change.
+Constant expressions do not support general compile-time function calls.
 
 Narrow numeric constants preserve their checked width, including
 binary32 rounding at each operation and narrow integer overflow checks.

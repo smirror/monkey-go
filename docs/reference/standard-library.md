@@ -1,0 +1,203 @@
+# Standard library
+
+Use built-in functions for global operations and receiver methods for data operations.
+See [receiver methods](intrinsic-methods.md) for the available methods and
+[language specification](language-spec.md) for evaluation and collection rules.
+
+## Type inspection and explicit conversions
+
+```monkey
+type(1)          // "INTEGER"
+type(1.0)        // "FLOAT"
+int(-3.9)        // -3
+int("0012")      // 12
+float("1.25e2")  // 125.0
+float(true)      // 1.0
+string(1.0)      // "1.0"
+string(false)    // "false"
+```
+
+All four functions take exactly one argument. `type(value)` returns the
+stable uppercase runtime type name (for example, `INTEGER`, `FLOAT`,
+`BOOLEAN`, `STRING`, `ARRAY`, `HASHMAP`, `FUNCTION`, `BUILTIN`,
+`RANGE`, `OPTION`, `RESULT`, or `UNIT`). It does not create type objects or perform
+static type checking.
+
+| Input | `int(value)` | `float(value)` | `string(value)` |
+|---|---|---|---|
+| i64 | Same value | binary64 rounding (nearest, ties to even) | Signed decimal |
+| f64 | Truncate toward zero; checked int64 bounds | Same finite value | Shortest round-tripping decimal, retaining Float syntax |
+| Boolean | false → 0, true → 1 | false → 0.0, true → 1.0 | `"false"` or `"true"` |
+| String | Signed decimal integer | Signed decimal number with optional fraction and exponent | Same string |
+| Unit or other unsupported types | Runtime error | Runtime error | Runtime error |
+
+Numeric strings use ASCII digits and an optional leading sign; leading
+zeros are accepted and interpreted as decimal. `int("1.0")` and
+`int("1e3")` are rejected, as are whitespace, hexadecimal notation,
+underscores and empty strings. `float()` uses the decimal grammar
+for source literals, also accepting integer text and an optional sign.
+`.5`, `1.`, NaN and infinities are rejected. Overflow and invalid
+conversions are runtime diagnostics, not Unit or None results. Float underflow and
+signed zero follow the normal binary64 rules.
+
+`string()` is scalar formatting, not general serialization; collections,
+functions and Unit are not silently stringified.
+These explicit conversions do not change implicit arithmetic, equality,
+truthiness, hash-key or range rules. See [fixed-width numbers](fixed-numeric.md) for additional numeric widths and conversions.
+
+## String functions
+
+```monkey
+"a,,b".split(",")           // ["a", "", "b"]
+"日本🙂".split("")          // ["日", "本", "🙂"]
+"猫と猫".replace("猫", "犬") // "犬と犬"
+"  text  ".trim()             // "text"
+"école".upper()               // "ÉCOLE"
+"ÉCOLE".lower()               // "école"
+```
+
+All string functions are non-mutating, require exactly the documented number
+of String arguments, and return runtime errors for invalid argument types or
+arity. `s.split(sep)` retains empty fields; an empty separator splits into
+UTF-8 decoding units, and `"".split("")` returns an empty array.
+`s.replace(old, new)` replaces all non-overlapping matches. An empty
+`old` inserts the replacement before, between and after decoding units.
+`s.trim()` removes leading and trailing Unicode whitespace.
+`s.upper()` and `s.lower()` use locale-independent simple Unicode case
+mapping; they do not implement locale-specific or
+multi-code-point case mappings. No normalization is performed.
+
+## Collection functions
+
+```monkey
+let a = [3, 1, 2];
+a.map(fn(x) { x * 2 })          // [6, 2, 4]
+a.filter(fn(x) { x > 1 })       // [3, 2]
+a.sort()                          // [1, 2, 3]
+a.sort(fn(x, y) { x > y })      // [3, 2, 1]
+a.reverse()                       // [2, 1, 3]
+a                                // [3, 1, 2]
+{"b": 2, "a": 1}.keys()           // [a, b]
+{"b": 2, "a": 1}.values()         // [1, 2]
+```
+
+These six methods return fresh arrays, including empty results. They do not
+mutate the input container or deep-copy its elements. Map and filter call
+their callback once per element, in input order. Callbacks receive evaluated
+element values, even if their parameters are by-name. A callback may be a
+user function or builtin. User-function arity is checked even for empty input;
+builtin arity is checked when called. Filter requires a Boolean predicate.
+Map accepts Unit and explicit Options (including None) as ordinary values;
+legacy host Null/nil results are rejected.
+Callback errors propagate immediately with the original diagnostic; prior
+side effects are not rolled back and no partial result is returned.
+
+Sort is stable and accepts either all numbers (Integer and finite Float
+may mix, using exact numeric comparison) or all Strings (lexicographic UTF-8
+byte order, without normalization). Other element types or number/string
+mixtures require a comparator. `arr.sort(fn(a, b) { ... })` takes a two-argument
+Boolean predicate returning true when a must precede b. It must define a
+strict weak order; consistency is the caller's responsibility. Equal elements
+retain input order. Sorting takes O(n log n) comparisons and O(n) auxiliary
+storage and stops immediately on a callback diagnostic.
+
+Keys and values use the same deterministic order: Boolean (false then true),
+Integer (signed ascending), String (lexicographic). This is canonical order,
+not insertion order; it does not change hash literal evaluation or the
+existing hash display. The same unmodified hash produces corresponding key
+and value arrays.
+
+## Standard input
+
+`input()` and `input("prompt")` read one line from the session's input.
+The optional prompt is written without a newline to the same output as
+`print`, before reading. The return value is a Result containing an Option:
+`Ok(Some(line))` for a line, `Ok(None)` for EOF, or `Err(code)` for failure.
+
+```monkey
+let response = input("Name: ");
+if (response.isOk()) {
+    let line = response.unwrapOr(none());
+    if (line.isSome()) {
+        print("Hello, " + line.unwrapOr(""));
+    }
+} else {
+    print(response.errorValue());
+}
+```
+
+LF and CRLF delimiters are removed; a final unterminated line is accepted
+(a final CR is removed). Empty lines are Some(""),
+not EOF. Invalid UTF-8 returns Err(invalid_utf8); unavailable input returns
+Err(input_unavailable). Reader errors, oversized lines (scanner buffer limit
+1 MiB including delimiter), and prompt write failures return Err(io_error).
+A reader/scanner failure is terminal for that stream. Invalid argument type
+or arity is a runtime diagnostic, not a Result. 
+
+CLI scripts receive standard input. REPL source collection and program
+input consume the same buffered line stream sequentially: while a program
+calls input, the next line is data, even if it spells exit. Only the REPL
+source collector recognizes exit and multiline syntax.
+
+## File access
+
+File I/O is disabled by default, including in embedded sessions and the REPL.
+Grant a directory explicitly for file execution:
+
+```sh
+./monkey run --fs-root ./data program.mk
+./monkey run --fs-root ./data --fs-write program.mk
+```
+
+Flags precede the source filename. The source file is loaded by the host as
+before; the root applies to program file I/O, not source loading. The first
+command grants reading only; the second grants reading and writing.
+
+```monkey
+let data = read_file("input.txt"); // Ok(text) or Err(code)
+if (data.isOk()) {
+    print(data.unwrapOr(""));
+} else {
+    print(data.errorValue().unwrapOr("unknown"));
+}
+write_file("output.txt", "日本"); // Ok(6) with write grant
+```
+
+Both operations return Result values; access denial, missing files, invalid
+paths or UTF-8, and filesystem failures are recoverable. Wrong argument
+types or arity are runtime diagnostics. Read preserves newline bytes; write
+creates or replaces a file (new file mode 0600 subject to umask), requires
+existing parent directories and is not atomic. Success returns the number
+of UTF-8 bytes written. Reads and writes are limited to 16 MiB per call.
+Failure codes are `permission_denied`, `invalid_path`, `not_found`,
+`invalid_utf8`, `too_large`, `not_regular_file`, and `io_error`.
+Raw OS error strings and absolute host paths are not included in results.
+
+Paths must be slash-separated relative paths within the granted directory;
+absolute paths, dot/parent components, backslashes and NULs are rejected.
+The root confines path resolution, including symlink traversal. Only regular files are accepted after opening.
+The root must be a trusted, dedicated directory: this is a filesystem
+capability, not a process sandbox. It does not isolate mount points, hard
+links, special-file opening (which may block), resource usage across calls
+or trusted host code. Do not grant a directory with such unsafe entries to
+untrusted scripts. Writes may be partially applied if I/O fails.
+
+## Other built-in functions
+
+| Function | Behavior |
+| --- | --- |
+| `print(...)` | Write values to standard output; return Unit. |
+| `args()` | Return the source file's command-line arguments as strings. |
+| `range(end)`, `range(start, end)`, `range(start, end, step)` | Lazy integer range; end is exclusive and step must be nonzero. |
+| `some(value)`, `none()` | Construct an Option. |
+| `ok(value)`, `err(value)` | Construct a Result. |
+| `ref(value)` | Create an explicit shared reference. |
+| `import(path)` | Load a source module; see [module loading](language-spec.md#8-module-loading). |
+
+```monkey
+print("Hello", 42);
+for i in range(3) { print(i); }
+```
+
+See [pattern matching](pattern-matching.md), [failure propagation](failure-propagation.md),
+and [shared references](ref-types.md) for examples.

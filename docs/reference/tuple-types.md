@@ -1,4 +1,4 @@
-# Tuples (#264, fixed-length values)
+# Tuples
 
 A tuple is a positional, fixed-length value, with one static type per
 position. Use a comma inside parentheses to construct a tuple, and the
@@ -29,15 +29,12 @@ existing index rules.
 Tuples and Arrays are distinct runtime values. type reports TUPLE;
 equality compares corresponding elements structurally with the shared
 numeric equality rules. Tuples are not hash keys. Assignment of existing
-tuple values is invariant in this initial slice, while contextual tuple
+tuple values is invariant while contextual tuple
 literals may adopt the expected positional types. No new implicit
 conversion of variables is introduced.
 
-This slice supports construction, returning and passing tuples, length,
-lookup and equality in the interpreter and checked mode. Destructuring
-binders and tuple match patterns are supported; see
-[pattern matching](pattern-matching.md). The compiler/VM is
-not modified by this work; unsupported tuples are diagnosed in that backend.
+Tuples support construction, passing and returning values, length, lookup,
+equality, destructuring and [pattern matching](pattern-matching.md).
 
 ## Destructuring declarations
 

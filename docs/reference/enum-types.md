@@ -1,4 +1,4 @@
-# Nominal enums and tagged sums (#266)
+# Nominal enums and tagged sums
 
 ```monkey
 enum Event {
@@ -22,7 +22,7 @@ Both zero-payload variants with or without empty parentheses are accepted;
 the canonical display omits empty parentheses. Declaration and pattern
 payload lists allow a trailing comma; construction follows ordinary call
 argument syntax. Generic and recursive declarations, forward references and
-explicit integer discriminants are not supported in this first slice.
+explicit integer discriminants are not supported currently.
 
 Qualified construction uses `Type.Variant`, sharing ordinary member/call
 syntax rather than a separate Enum operator. No global constructor binding,
@@ -43,16 +43,13 @@ Existing Option and Result syntax and runtime objects are unchanged.
 coverage. Each payload position is recursively matched and typed. All
 inhabited variants must be covered; literal restrictions within a variant
 must also be exhaustive. Wildcards and binding patterns cover all remaining
-possibilities. Payload products share cached type domains; repeated nested
-closed types do not require eagerly expanding their Cartesian products.
+possibilities. 
 
 Type declarations are direct top-level statements. Like Struct declarations,
 they commit only after successful whole-submission checking and remain
 available across typed REPL inputs. Unchecked declarations and patterns
 are rejected; an unchecked member expression cannot resolve a type name
-as a runtime receiver. Enum execution is interpreter-only; no new VM
-instructions are introduced. Generic enum layout instantiation and recursive
-ADT representation remain separate follow-up work.
+as a runtime receiver. 
 
 See [member access and qualification](member-access.md) for the shared dot
 syntax and ambiguity rule.

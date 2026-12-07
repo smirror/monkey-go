@@ -1,4 +1,4 @@
-# Pattern matching (#201)
+# Pattern matching
 
 ```monkey
 let item: Option[i64] = [1, 2].get(0);
@@ -49,9 +49,8 @@ by literals alone; open numeric/string domains require a remaining binder
 or wildcard. Duplicate or impossible literal arms are diagnosed. Arbitrary
 expressions in patterns are not allowed.
 
-The keyword match is reserved. Guards, record patterns and
-if-let shorthand are separate additions. Decisions 4 and 5
-about constraint inference and annotation omission are unaffected.
+The keyword match is reserved. Guards, record patterns and if-let
+shorthand are not supported.
 
 ## Tuple patterns
 
@@ -67,11 +66,9 @@ A tuple pattern must have the same arity as its subject. A singleton
 pattern requires a comma, e.g. (x,); () remains the Unit pattern. Tuples
 can contain nested tagged, tuple, literal, wildcard or binding patterns.
 A binder name may occur only once in an arm. Each binder has its own
-positional type and immutable arm-local scope. Coverage subtracts a
-product of positional regions, preserving correlations across arms.
+positional type and immutable arm-local scope. Coverage checks combinations of positional patterns.
 A missing combination is non-exhaustive; an already covered combination
-is unreachable. Wide tuples are not expanded eagerly into all possible
-value combinations. Whole-tuple read types remain conservative.
+is unreachable.
 
 ## Enum patterns
 
@@ -85,6 +82,5 @@ match Event.Move(20, 22) {
 
 Qualified enum patterns resolve the nominal declaration and exact tag.
 Payload positions can contain nested tagged, literal, tuple, enum or
-binding patterns. Coverage checks all inhabited variants and subtracts
-payload products, including correlations between positions. See
+binding patterns. Coverage checks all inhabited variants and combinations of payload patterns. See
 [enum types](enum-types.md).
