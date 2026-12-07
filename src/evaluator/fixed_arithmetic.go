@@ -2,7 +2,7 @@ package evaluator
 
 import (
 	"math"
-	"math/big"
+	"monkey-go/src/fixedint"
 	"monkey-go/src/object"
 	"monkey-go/src/types"
 )
@@ -26,34 +26,40 @@ func evalFixedBinary(operator string,left,right object.Object) object.Object {
 	if types.Equal(op.Result,types.F32) {
 		return evalFloat32Arithmetic(operator,left.(*object.Float32).Value,right.(*object.Float32).Value)
 	}
-	a,_:=object.BigIntegerNumber(left)
-	b,_:=object.BigIntegerNumber(right)
-	return evalBigIntegerArithmetic(operator,op.Result,a,b)
+	a,_:=object.FixedIntegerNumber(left)
+	b,_:=object.FixedIntegerNumber(right)
+	return evalFixedIntegerArithmetic(operator,op.Result,a,b)
 }
 
-func evalBigIntegerArithmetic(operator string,typ *types.Type,left,right *big.Int) object.Object {
-	var value big.Int
+func evalFixedIntegerArithmetic(operator string,typ *types.Type,left,right fixedint.Value) object.Object {
+	var value fixedint.Value
+	var ok bool
 	switch operator {
 	case "+":
-		value.Add(left,right)
+		value,ok=left.Add(right)
 	case "-":
-		value.Sub(left,right)
+		value,ok=left.Sub(right)
 	case "*":
-		value.Mul(left,right)
-	case "/":
-		if right.Sign()==0 { return newError("division by zero") }
-		value.Quo(left,right)
-	case "%":
-		if right.Sign()==0 { return newError("modulo by zero") }
-		value.Rem(left,right)
+		value,ok=left.Mul(right)
+	case "/","%":
+		q,r,valid:=left.QuoRem(right)
+		if !valid {
+			if operator=="%" {return newError("modulo by zero")}
+			return newError("division by zero")
+		}
+		value,ok=q,true
+		if operator=="%" {value=r}
 	default:
 		return newError("operator %s is not defined for %s",operator,typ)
 	}
-	return checkedFixedInteger(typ,&value)
+	if !ok {
+		return newError("integer overflow for %s",typ)
+	}
+	return checkedFixedInteger(typ,value)
 }
 
-func checkedFixedInteger(typ *types.Type,value *big.Int) object.Object {
-	out,ok:=object.NewFixedIntegerBig(typ,value)
+func checkedFixedInteger(typ *types.Type,value fixedint.Value) object.Object {
+	out,ok:=object.NewFixedIntegerValue(typ,value)
 	if !ok {
 		return newError("integer overflow for %s",typ)
 	}
@@ -65,8 +71,8 @@ func evalFixedNegation(value object.Object) object.Object {
 	if _,err:=types.Unary("-",typ);err!=nil {
 		return newError("operator - is not defined for %s",typ)
 	}
-	if integer,ok:=object.BigIntegerNumber(value);ok {
-		return checkedFixedInteger(typ,integer.Neg(integer))
+	if integer,ok:=object.FixedIntegerNumber(value);ok {
+		return checkedFixedInteger(typ,integer.Neg())
 	}
 	return checkedFloat32(-value.(*object.Float32).Value)
 }

@@ -3,7 +3,6 @@ package object
 import (
 	"cmp"
 	"math"
-	"math/big"
 )
 
 // CompareNumbers compares finite Integer/Float operands without rounding an
@@ -54,24 +53,20 @@ func compareIntFloat(i int64, f float64) int {
 
 func wideInteger(value Object) bool {
 	v,ok:=value.(*FixedInteger)
-	return ok && !v.value.IsInt64()
-}
-
-// SetInt is exact at its automatic precision; SetFloat64 is also exact.
-// The comparison never rounds the large integer to the float's precision.
-func exactBigFloat(value Object) *big.Float {
-	if integer,ok:=BigIntegerNumber(value);ok {
-		return new(big.Float).SetInt(integer)
-	}
-	f,_:=FloatingNumber(value)
-	return new(big.Float).SetFloat64(f)
+	if !ok {return false}
+	_,fits:=v.value.Int64()
+	return !fits
 }
 
 func compareWideNumbers(left,right Object) int {
-	if l,ok:=BigIntegerNumber(left);ok {
-		if r,ok:=BigIntegerNumber(right);ok {
+	if l,ok:=FixedIntegerNumber(left);ok {
+		if r,ok:=FixedIntegerNumber(right);ok {
 			return l.Cmp(r)
 		}
+		f,_:=FloatingNumber(right)
+		return l.CmpFloat64(f)
 	}
-	return exactBigFloat(left).Cmp(exactBigFloat(right))
+	f,_:=FloatingNumber(left)
+	r,_:=FixedIntegerNumber(right)
+	return -r.CmpFloat64(f)
 }

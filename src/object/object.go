@@ -207,7 +207,8 @@ func (ao *Array) Inspect() string {
 type HashKey struct {
 	Type  ObjectType
 	Value uint64
-	WideInteger string // canonical value outside the signed i64 range
+	WideHigh uint64 // high magnitude word outside the signed i64 range
+	WideTag uint8 // 0: legacy key, 1: positive wide integer, 2: negative wide integer
 }
 
 type Hashable interface {

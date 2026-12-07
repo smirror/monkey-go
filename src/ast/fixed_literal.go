@@ -2,6 +2,7 @@ package ast
 
 import (
 	"monkey-go/src/token"
+	"monkey-go/src/fixedint"
 	"monkey-go/src/types"
 )
 
@@ -11,7 +12,7 @@ type FixedLiteral struct {
 	SourceLocation
 	Token token.Token
 	Descriptor *types.Type
-	Integer string // canonical decimal, including signed 128-bit values
+	Integer fixedint.Value // already checked; no runtime parsing or heap backing
 	Float float32
 }
 

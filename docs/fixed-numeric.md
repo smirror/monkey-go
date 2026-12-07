@@ -73,13 +73,21 @@ name for other numeric runtime objects.
 
 ## Representation and execution
 
-The existing i64 path retains native int64 arithmetic. Non-default
-integer widths share a private immutable math/big.Int representation;
-all results are checked against the declared width. Copies at the host
-API boundary prevent mutation through big.Int aliases. The use of
-math/big is an implementation detail, not arbitrary precision in the
-language. Integer literal magnitudes and conversion strings are bounded
-before large backing values are allocated.
+The existing i64 path retains native int64 arithmetic. All non-default
+integer widths share an immutable, fixed-size two-word signed magnitude
+(`src/fixedint`). Arithmetic uses machine-word operations and
+`math/bits`; small magnitudes take the single-word division path,
+while 128-bit division uses normalized quotient estimation. Results
+are checked by one declared-width rule; no backing big.Int is allocated
+by the arithmetic kernel. Wide integer comparison and hash keys also
+avoid allocation or decimal formatting. Checked literal values are
+stored directly in lowered syntax, not parsed on each evaluation.
+
+`math/big` remains useful at parsing, formatting, explicit conversion,
+and host API boundaries and as a differential testing oracle. It does
+not define the runtime integer representation. Copies at the host
+boundary prevent mutation through big.Int aliases. Integer magnitudes
+and conversion strings remain bounded. See [integer performance](integer-performance.md).
 
 Constant evaluation uses the same literal fitting and operators, with
 width-preserving frozen values. Calls remain outside the constant

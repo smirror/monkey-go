@@ -7,6 +7,7 @@ import (
 	"math"
 	"math/big"
 	"monkey-go/src/ast"
+	"monkey-go/src/fixedint"
 	"monkey-go/src/token"
 	"monkey-go/src/types"
 	"strconv"
@@ -66,8 +67,8 @@ func Fixed(expr ast.Expression, expected *types.Type) (*ast.FixedLiteral,error) 
 			if !types.IntegerFitsBig(expected,integer) {
 				return nil,fmt.Errorf("integer literal out of range for %s",expected)
 			}
-			out.Integer=integer.String()
-			out.Token=token.Token{Type:token.INT,Literal:out.Integer,Span:expr.Span()}
+			out.Integer,_=fixedint.FromBig(integer) // checked width above
+			out.Token=token.Token{Type:token.INT,Literal:integer.String(),Span:expr.Span()}
 		} else {
 			f,accuracy:=new(big.Float).SetInt(integer).Float32()
 			if accuracy!=big.Exact || math.IsInf(float64(f),0) {
