@@ -49,7 +49,7 @@ func (e *encoder) apply(fn function, args []term) (term, error) {
 	defer func() {
 		if depth == 0 { delete(e.active, fn.node) } else { e.active[fn.node] = depth }
 	}()
-	body, err := e.block(fn.node.Body, env, true)
+	body, err := e.block(fn.node.Body, env, true, true)
 	if err != nil { return term{}, err }
 	if !types.Equal(body.typ, fn.typ.Arguments()[0]) {
 		return term{}, unsupported(fn.node, "result type mismatch")
@@ -57,20 +57,24 @@ func (e *encoder) apply(fn function, args []term) (term, error) {
 	return e.result(body.typ, body.value, app("and", safe, body.safe)), nil
 }
 
-// Only final returns in a function body are supported. Branches cannot exit
-// their enclosing function or modify the incoming environment.
-func (e *encoder) block(block *ast.BlockStatement, env bindings, tailReturn bool) (term, error) {
+// Only final returns in a function body are supported. Direct local state
+// changes are allowed in a function or loop body when explicitly enabled;
+// expression branches may not modify their incoming environment.
+func (e *encoder) block(block *ast.BlockStatement, env bindings, tailReturn, allowState bool) (term, error) {
 	if block == nil { return term{}, fmt.Errorf("verification requires a value-producing block") }
-	if len(block.Statements) == 0 { return term{}, unsupported(block, "empty block") }
+	if len(block.Statements) == 0 {
+		if allowState && !tailReturn { return term{"", "true", types.UnitType}, nil }
+		return term{}, unsupported(block, "empty block")
+	}
 	safe := "true"
 	var result term
 	for i, stmt := range block.Statements {
 		var err error
 		switch n := stmt.(type) {
 		case *ast.ExpressionStatement:
-			result, err = e.expression(n.Expression, env)
+			result, err = e.statementExpression(n.Expression, env, allowState && e.maxLoopIterations > 0)
 		case *ast.LetStatement:
-			if n.Mutable || n.Constant { return term{}, unsupported(n, "only immutable local let bindings are supported") }
+			if n.Constant || (n.Mutable && (!allowState || e.maxLoopIterations == 0)) { return term{}, unsupported(n, "mutable locals require explicit loop verification in a stateful block; const is unsupported") }
 			result, err = e.expression(n.Value, env)
 			if err == nil {
 				id := e.analysis.Declarations[n.Name]
@@ -79,6 +83,12 @@ func (e *encoder) block(block *ast.BlockStatement, env bindings, tailReturn bool
 				}
 				env[id] = term{result.value, "true", result.typ}
 			}
+		case *ast.WhileStatement:
+			if !allowState || e.maxLoopIterations == 0 { return term{}, unsupported(n, "while requires explicit loop verification in a stateful block") }
+			result, err = e.whileLoop(n, env)
+		case *ast.ForInStatement:
+			if !allowState || e.maxLoopIterations == 0 { return term{}, unsupported(n, "for requires explicit loop verification in a stateful block") }
+			result, err = e.forLoop(n, env)
 		case *ast.ReturnStatement:
 			if !tailReturn || i != len(block.Statements)-1 || n.ReturnValue == nil {
 				return term{}, unsupported(n, "only a final value return is supported")
@@ -153,9 +163,9 @@ func (e *encoder) conditional(n *ast.IfExpression, typ *types.Type, env bindings
 	if !types.Equal(cond.typ, types.Bool) || n.Alternative == nil {
 		return term{}, unsupported(n, "if requires Bool and two value branches")
 	}
-	a, err := e.block(n.Consequence, maps.Clone(env), false)
+	a, err := e.block(n.Consequence, maps.Clone(env), false, false)
 	if err != nil { return term{}, err }
-	b, err := e.block(n.Alternative, maps.Clone(env), false)
+	b, err := e.block(n.Alternative, maps.Clone(env), false, false)
 	if err != nil { return term{}, err }
 	if !types.Equal(a.typ, typ) || !types.Equal(b.typ, typ) {
 		return term{}, unsupported(n, "if branches must have the same scalar type")
