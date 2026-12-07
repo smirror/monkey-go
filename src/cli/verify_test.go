@@ -1,0 +1,42 @@
+package cli
+
+import (
+	"strings"
+	"os"
+	"os/exec"
+	"testing"
+)
+
+func TestVerifyExportDoesNotExecute(t *testing.T) {
+	path:=writeProgram(t,"fn f(x:u64){x-x}; print(42)")
+	code,out,errOut:=invoke([]string{"verify","--function","f","--emit-smt",path},"")
+	if code!=ExitOK || errOut!="" || !strings.Contains(out,"(check-sat)") ||
+		strings.Contains(out,"\n42\n") || strings.Contains(out,"verified") {
+		t.Fatalf("%d %q %q",code,out,errOut)
+	}
+}
+
+func TestVerifyRejectsInvalidOrUnsupportedSource(t *testing.T) {
+	for _,source:=range []string{"let = 1","fn f(x:i64){print(x);x}"} {
+		code,_,_:=invoke([]string{"verify","--function","f","--emit-smt",writeProgram(t,source)},"")
+		if code==ExitOK {t.Fatalf("accepted %q",source)}
+	}
+	code,_,_:=invoke([]string{"verify"},"")
+	if code!=ExitUsage {t.Fatal(code)}
+}
+
+func TestVerifyExitStatusWithZ3(t *testing.T) {
+	if _, err := exec.LookPath("z3"); err != nil {
+		if os.Getenv("MONKEY_REQUIRE_Z3") == "1" { t.Fatal(err) }
+		t.Skip("optional z3 executable not installed")
+	}
+	for _, tc := range []struct{ source, want string; code int }{
+		{"fn f(x:u8){x-x}", "f: verified", ExitOK},
+		{"fn f(x:u8){x+1}", "f: failed", ExitFailure},
+	}{
+		code,out,errOut:=invoke([]string{"verify","--function","f",writeProgram(t,tc.source)},"")
+		if code!=tc.code || errOut!="" || !strings.Contains(out,tc.want) {
+			t.Fatalf("%d %q %q",code,out,errOut)
+		}
+	}
+}

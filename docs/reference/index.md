@@ -39,3 +39,7 @@ Use the following topic references for more detailed examples and rules.
 - [Pattern matching](./pattern-matching.md)
 - [Option and Result propagation](./failure-propagation.md)
 - [Standard library](./standard-library.md)
+
+## Verification
+
+- [SMT verification](./verification.md)

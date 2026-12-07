@@ -14,6 +14,7 @@ This README covers getting started and working with the repository. **Language s
 
 - Go 1.27.4 or later (as specified in [go.mod](go.mod)).
 - Node.js 22.19 or later is optional, for the documentation site only.
+- Z3 is optional, for SMT verification only.
 
 ## Quick start
 
@@ -50,6 +51,14 @@ print(message);
 ```
 
 `run` executes the file; `check` parses and expands macros without evaluating it. The optional `--types` flag enables static checking (and typed execution for `run` and `repl`). Running without a subcommand starts the REPL. See [typed execution](docs/reference/typed-execution.md) for details.
+
+### Optional verification
+
+```sh
+./monkey verify --function name program.mk
+```
+
+Verify integer safety and optional function contracts using Z3. See [SMT verification](docs/reference/verification.md).
 
 ### Runtime permissions and arguments
 

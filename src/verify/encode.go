@@ -1,0 +1,166 @@
+package verify
+
+import (
+	"fmt"
+	"maps"
+	"monkey-go/src/ast"
+	"monkey-go/src/literalfit"
+	"monkey-go/src/semantic"
+	"monkey-go/src/types"
+	"strconv"
+)
+
+type bindings map[semantic.BindingID]term
+
+func unsupported(node ast.Node, message string) error {
+	span := node.Span()
+	if span.Source != nil {
+		return fmt.Errorf("%s:%d:%d: verification unsupported: %s", span.Source.Name, span.Start.Line, span.Start.Column, message)
+	}
+	return fmt.Errorf("verification unsupported: %s", message)
+}
+
+func (e *encoder) apply(fn function, args []term) (term, error) {
+	if err := signature(fn); err != nil { return term{}, unsupported(fn.node, err.Error()) }
+	if e.active[fn.node] { return term{}, unsupported(fn.node, "recursive calls") }
+	if len(args) != len(fn.node.Parameters) { return term{}, fmt.Errorf("contract or call parameter count mismatch") }
+	env := make(bindings)
+	safe := "true"
+	for i, param := range fn.node.Parameters {
+		arg := args[i]
+		if !types.Equal(arg.typ, fn.typ.Parameters()[i].Type) {
+			return term{}, unsupported(param, "parameter type mismatch")
+		}
+		id := e.analysis.Declarations[param]
+		if id == 0 { return term{}, unsupported(param, "missing resolved parameter") }
+		env[id] = term{arg.value, "true", arg.typ}
+		safe = app("and", safe, arg.safe)
+	}
+	e.active[fn.node] = true
+	defer delete(e.active, fn.node)
+	body, err := e.block(fn.node.Body, env, true)
+	if err != nil { return term{}, err }
+	if !types.Equal(body.typ, fn.typ.Arguments()[0]) {
+		return term{}, unsupported(fn.node, "result type mismatch")
+	}
+	return e.result(body.typ, body.value, app("and", safe, body.safe)), nil
+}
+
+// Only final returns in a function body are supported. Branches cannot exit
+// their enclosing function or modify the incoming environment.
+func (e *encoder) block(block *ast.BlockStatement, env bindings, tailReturn bool) (term, error) {
+	if block == nil { return term{}, fmt.Errorf("verification requires a value-producing block") }
+	if len(block.Statements) == 0 { return term{}, unsupported(block, "empty block") }
+	safe := "true"
+	var result term
+	for i, stmt := range block.Statements {
+		var err error
+		switch n := stmt.(type) {
+		case *ast.ExpressionStatement:
+			result, err = e.expression(n.Expression, env)
+		case *ast.LetStatement:
+			if n.Mutable || n.Constant { return term{}, unsupported(n, "only immutable local let bindings are supported") }
+			result, err = e.expression(n.Value, env)
+			if err == nil {
+				id := e.analysis.Declarations[n.Name]
+				if id == 0 || !types.Equal(result.typ, e.analysis.BindingTypes[id]) {
+					return term{}, unsupported(n, "missing or incompatible local binding")
+				}
+				env[id] = term{result.value, "true", result.typ}
+			}
+		case *ast.ReturnStatement:
+			if !tailReturn || i != len(block.Statements)-1 || n.ReturnValue == nil {
+				return term{}, unsupported(n, "only a final value return is supported")
+			}
+			result, err = e.expression(n.ReturnValue, env)
+		default:
+			return term{}, unsupported(stmt, fmt.Sprintf("statement %T", stmt))
+		}
+		if err != nil { return term{}, err }
+		safe = e.define("Bool", app("and", safe, result.safe))
+	}
+	return term{result.value, safe, result.typ}, nil
+}
+
+func (e *encoder) expression(node ast.Expression, env bindings) (term, error) {
+	e.budget--
+	if e.budget < 0 { return term{}, unsupported(node, "expression expansion limit exceeded") }
+	typ := e.analysis.Types[node]
+	if !scalar(typ) {
+		return term{}, unsupported(node, "only checked integer and Bool expressions are supported")
+	}
+	if value, ok := literalfit.IntegerValue(node); ok && typ.Kind() == types.Integer {
+		if !types.IntegerFitsBig(typ, value) { return term{}, unsupported(node, "integer literal out of range") }
+		return term{numeral(value), "true", typ}, nil
+	}
+	switch n := node.(type) {
+	case *ast.Boolean:
+		return term{strconv.FormatBool(n.Value), "true", typ}, nil
+	case *ast.Identifier:
+		ref := e.analysis.References[n]
+		t, ok := env[ref.Binding]
+		if !ok || ref.Use != semantic.Read || !types.Equal(t.typ, typ) {
+			return term{}, unsupported(n, "nonlocal or unsupported binding")
+		}
+		return t, nil
+	case *ast.PrefixExpression:
+		return e.prefix(n, typ, env)
+	case *ast.InfixExpression:
+		return e.binary(n, typ, env)
+	case *ast.IfExpression:
+		return e.conditional(n, typ, env)
+	case *ast.CallExpression:
+		return e.call(n, typ, env)
+	default:
+		return term{}, unsupported(node, fmt.Sprintf("expression %T", node))
+	}
+}
+
+func (e *encoder) prefix(n *ast.PrefixExpression, typ *types.Type, env bindings) (term, error) {
+	x, err := e.expression(n.Right, env)
+	if err != nil { return term{}, err }
+	switch {
+	case n.Operator == "!" && types.Equal(x.typ, types.Bool) && types.Equal(typ, types.Bool):
+		return e.result(typ, app("not", x.value), x.safe), nil
+	case n.Operator == "-" && x.typ.Kind() == types.Integer && x.typ.Signed() && types.Equal(x.typ, typ):
+		v := e.define("Int", app("-", x.value))
+		return e.result(typ, v, app("and", x.safe, inRange(v, typ))), nil
+	default:
+		return term{}, unsupported(n, "prefix operation")
+	}
+}
+
+func (e *encoder) conditional(n *ast.IfExpression, typ *types.Type, env bindings) (term, error) {
+	cond, err := e.expression(n.Condition, env)
+	if err != nil { return term{}, err }
+	if !types.Equal(cond.typ, types.Bool) || n.Alternative == nil {
+		return term{}, unsupported(n, "if requires Bool and two value branches")
+	}
+	a, err := e.block(n.Consequence, maps.Clone(env), false)
+	if err != nil { return term{}, err }
+	b, err := e.block(n.Alternative, maps.Clone(env), false)
+	if err != nil { return term{}, err }
+	if !types.Equal(a.typ, typ) || !types.Equal(b.typ, typ) {
+		return term{}, unsupported(n, "if branches must have the same scalar type")
+	}
+	return e.result(typ, app("ite", cond.value, a.value, b.value),
+		app("and", cond.safe, app("ite", cond.value, a.safe, b.safe))), nil
+}
+
+func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings) (term, error) {
+	name, ok := n.Function.(*ast.Identifier)
+	if !ok { return term{}, unsupported(n, "only direct calls to checked top-level functions are supported") }
+	fn, ok := e.functions[e.analysis.References[name].Binding]
+	if !ok { return term{}, unsupported(n, "builtin, dynamic or local function call") }
+	var args []term
+	for _, arg := range n.Arguments {
+		t, err := e.expression(arg, env)
+		if err != nil { return term{}, err }
+		args = append(args, t)
+	}
+	out, err := e.apply(fn, args)
+	if err == nil && !types.Equal(out.typ, typ) {
+		return term{}, unsupported(n, "call result type mismatch")
+	}
+	return out, err
+}

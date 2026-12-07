@@ -1,0 +1,190 @@
+// Package verify translates a conservative subset of checked Monkey functions
+// into counterexample queries. It does not evaluate Monkey programs.
+package verify
+
+import (
+	"fmt"
+	"monkey-go/src/ast"
+	"monkey-go/src/semantic"
+	"monkey-go/src/typecheck"
+	"monkey-go/src/types"
+	"strings"
+)
+
+type Options struct {
+	Function string
+	Requires string // optional predicate with the same parameter types
+	Ensures  string // optional predicate with parameters followed by the result
+	Prove    bool   // require a Bool result to be true
+}
+
+type Input struct {
+	Name, Symbol string
+}
+
+// Query contains declarations and assertions, without check-sat or model commands.
+type Query struct {
+	SMTLIB string
+	Inputs []Input
+}
+
+func (q Query) Script() string { return q.SMTLIB + "(check-sat)\n" }
+
+type term struct {
+	value, safe string
+	typ         *types.Type
+}
+
+type function struct {
+	node *ast.FunctionLiteral
+	typ  *types.Type
+}
+
+type encoder struct {
+	analysis *semantic.Analysis
+	functions map[semantic.BindingID]function
+	active map[*ast.FunctionLiteral]bool
+	out strings.Builder
+	next, budget int
+}
+
+// Build checks only the named function and its supported callees, assuming
+// their declarations have been reached. Every call and arithmetic operation
+// is modeled, including failures in intermediate expressions.
+func Build(checked *typecheck.Result, options Options) (Query, error) {
+	if checked == nil || checked.Next == nil || len(checked.Diagnostics) != 0 ||
+		checked.Analysis == nil || checked.Analysis.Next == nil || checked.Analysis.Program == nil {
+		return Query{}, fmt.Errorf("verification requires successful static analysis")
+	}
+	if options.Function == "" {
+		return Query{}, fmt.Errorf("a verification function is required")
+	}
+	e := encoder{
+		analysis: checked.Analysis, functions: make(map[semantic.BindingID]function),
+		active: make(map[*ast.FunctionLiteral]bool), budget: 4096,
+	}
+	e.collectFunctions()
+	target, err := e.lookup(options.Function)
+	if err != nil { return Query{}, err }
+	e.out.WriteString("(set-logic QF_NIA)\n(set-option :produce-models true)\n")
+	args, inputs, err := e.declareInputs(target)
+	if err != nil { return Query{}, err }
+	pre, err := e.precondition(options.Requires, args)
+	if err != nil { return Query{}, err }
+	body, err := e.apply(target, args)
+	if err != nil { return Query{}, err }
+	post, err := e.postcondition(options, args, body)
+	if err != nil { return Query{}, err }
+	bad := app("or", app("not", pre.safe), app("and", pre.value,
+		app("not", app("and", body.safe, post.safe, post.value))))
+	fmt.Fprintf(&e.out, "(assert %s)\n", bad)
+	return Query{SMTLIB: e.out.String(), Inputs: inputs}, nil
+}
+
+func (e *encoder) collectFunctions() {
+	for _, stmt := range e.analysis.Program.Statements {
+		decl, ok := stmt.(*ast.LetStatement)
+		if !ok || decl.Mutable || decl.Constant { continue }
+		fn, ok := decl.Value.(*ast.FunctionLiteral)
+		if !ok { continue }
+		id := e.analysis.Declarations[decl.Name]
+		if id != 0 {
+			e.functions[id] = function{fn, e.analysis.BindingTypes[id]}
+		}
+	}
+}
+
+func (e *encoder) lookup(name string) (function, error) {
+	binding, ok := e.analysis.Next.Lookup(name)
+	if ok {
+		if fn, found := e.functions[binding.ID]; found {
+			return fn, nil
+		}
+	}
+	return function{}, fmt.Errorf("%q must name a visible top-level immutable function declaration", name)
+}
+
+func scalar(t *types.Type) bool {
+	return t.Kind() == types.Boolean || (t.Kind() == types.Integer && types.RuntimeNumeric(t))
+}
+
+func sortOf(t *types.Type) string {
+	if t.Kind() == types.Boolean { return "Bool" }
+	return "Int"
+}
+
+func signature(fn function) error {
+	if fn.typ.Kind() != types.Function || !scalar(fn.typ.Arguments()[0]) ||
+		len(fn.typ.Parameters()) != len(fn.node.Parameters) {
+		return fmt.Errorf("only monomorphic integer/Bool functions are supported")
+	}
+	for i, param := range fn.typ.Parameters() {
+		if param.ByName || fn.node.Parameters[i].Mutable || !scalar(param.Type) {
+			return fmt.Errorf("only immutable eager integer/Bool parameters are supported")
+		}
+	}
+	return nil
+}
+
+func (e *encoder) declareInputs(fn function) ([]term, []Input, error) {
+	if err := signature(fn); err != nil { return nil, nil, err }
+	var args []term
+	var inputs []Input
+	for i, param := range fn.typ.Parameters() {
+		symbol := fmt.Sprintf("p%d", i)
+		fmt.Fprintf(&e.out, "(declare-const %s %s)\n", symbol, sortOf(param.Type))
+		if param.Type.Kind() == types.Integer {
+			fmt.Fprintf(&e.out, "(assert %s)\n", inRange(symbol, param.Type))
+		}
+		args = append(args, term{symbol, "true", param.Type})
+		inputs = append(inputs, Input{fn.node.Parameters[i].Value, symbol})
+	}
+	return args, inputs, nil
+}
+
+func (e *encoder) precondition(name string, args []term) (term, error) {
+	if name == "" { return term{"true", "true", types.Bool}, nil }
+	fn, err := e.lookup(name)
+	if err != nil { return term{}, err }
+	return e.predicate(fn, args)
+}
+
+func (e *encoder) postcondition(options Options, args []term, body term) (term, error) {
+	result := term{"true", "true", types.Bool}
+	if options.Prove {
+		if !types.Equal(body.typ, types.Bool) {
+			return term{}, fmt.Errorf("--prove requires a Bool result")
+		}
+		result.value = body.value
+	}
+	if options.Ensures == "" { return result, nil }
+	fn, err := e.lookup(options.Ensures)
+	if err != nil { return term{}, err }
+	postArgs := append(append([]term(nil), args...), body)
+	post, err := e.predicate(fn, postArgs)
+	if err != nil { return term{}, err }
+	return term{app("and", result.value, post.value), post.safe, types.Bool}, nil
+}
+
+func (e *encoder) predicate(fn function, args []term) (term, error) {
+	t, err := e.apply(fn, args)
+	if err == nil && !types.Equal(t.typ, types.Bool) {
+		err = fmt.Errorf("contract functions must return Bool")
+	}
+	return t, err
+}
+
+func app(op string, args ...string) string {
+	return "(" + op + " " + strings.Join(args, " ") + ")"
+}
+
+func (e *encoder) define(sort, value string) string {
+	e.next++
+	name := fmt.Sprintf("v%d", e.next)
+	fmt.Fprintf(&e.out, "(define-fun %s () %s %s)\n", name, sort, value)
+	return name
+}
+
+func (e *encoder) result(typ *types.Type, value, safe string) term {
+	return term{e.define(sortOf(typ), value), e.define("Bool", safe), typ}
+}

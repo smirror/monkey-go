@@ -1,0 +1,36 @@
+name: Verification
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'go.mod'
+      - 'go.sum'
+      - '.github/workflows/verification.yml'
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'go.mod'
+      - 'go.sum'
+      - '.github/workflows/verification.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Install optional SMT solver
+        run: sudo apt-get update && sudo apt-get install -y z3
+      - name: Verify checked integer semantics
+        env:
+          MONKEY_REQUIRE_Z3: '1'
+        run: go test ./src/verify ./src/cli -count=1
