@@ -75,7 +75,7 @@ var builtins = map[string]*object.Builtin{
 
 			switch arg := args[0].(type) {
 			case *object.Array:
-				return &object.Integer{Value: int64(len(arg.Elements))}
+				return &object.Integer{Value: int64(arg.Len())}
 			case *object.Tuple:
 				return &object.Integer{Value: int64(len(arg.Elements))}
 			case *object.String:
@@ -99,14 +99,7 @@ var builtins = map[string]*object.Builtin{
 					args[0].Type())
 			}
 
-			arr := args[0].(*object.Array)
-			length := len(arr.Elements)
-
-			newElements := make([]object.Object, length+1)
-			copy(newElements, arr.Elements)
-			newElements[length] = args[1]
-
-			return &object.Array{Elements: newElements}
+			return args[0].(*object.Array).Push(args[1])
 		},
 	},
 	"args": newArgsBuiltin(nil),

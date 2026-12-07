@@ -71,19 +71,17 @@ func (it *rangeIterator) advance() {
 }
 
 func (a *Array) Iterator() Iterator {
-	return &arrayIterator{elements: a.Elements}
+	return &arrayIterator{array: *a}
 }
 
 type arrayIterator struct {
-	elements []Object
-	index    int
+	array Array
+	index int
 }
 
 func (it *arrayIterator) Next() (Object, bool) {
-	if it.index >= len(it.elements) {
-		return nil, false
-	}
-	value := it.elements[it.index]
+	value, ok := it.array.At(int64(it.index))
+	if !ok { return nil, false }
 	it.index++
 	return value, true
 }

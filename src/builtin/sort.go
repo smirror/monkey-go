@@ -2,7 +2,6 @@ package builtin
 
 import (
 	"monkey-go/src/object"
-	"slices"
 )
 
 // lessFunc returns whether left must precede right and can terminate sorting
@@ -17,18 +16,18 @@ func Sort(resolve ResolveCallback, args ...object.Object) object.Object {
 	if !ok {
 		return runtimeError("argument 1 to `sort` must be ARRAY, got %s", args[0].Type())
 	}
-	less, err := sortComparator(resolve, array.Elements, args[1:])
+	less, err := sortComparator(resolve, array, args[1:])
 	if err != nil {
 		return err
 	}
-	values := slices.Clone(array.Elements)
+	values := array.CopyElements()
 	if err := mergeSort(values, make([]object.Object, len(values)), less); err != nil {
 		return err
 	}
 	return &object.Array{Elements: values}
 }
 
-func sortComparator(resolve ResolveCallback, values []object.Object, args []object.Object) (lessFunc, *object.Error) {
+func sortComparator(resolve ResolveCallback, values *object.Array, args []object.Object) (lessFunc, *object.Error) {
 	if len(args) == 0 {
 		return defaultComparator(values)
 	}
@@ -41,18 +40,20 @@ func sortComparator(resolve ResolveCallback, values []object.Object, args []obje
 	}, nil
 }
 
-func defaultComparator(values []object.Object) (lessFunc, *object.Error) {
-	if len(values) == 0 {
+func defaultComparator(values *object.Array) (lessFunc, *object.Error) {
+	first, present := values.At(0)
+	if !present {
 		return numericLess, nil
 	}
-	if _, ok := values[0].(*object.String); ok {
+	if _, ok := first.(*object.String); ok {
 		return stringComparator(values)
 	}
 	return numericComparator(values)
 }
 
-func stringComparator(values []object.Object) (lessFunc, *object.Error) {
-	for _, value := range values {
+func stringComparator(values *object.Array) (lessFunc, *object.Error) {
+	it := values.Iterator()
+	for value, ok := it.Next(); ok; value, ok = it.Next() {
 		if _, ok := value.(*object.String); !ok {
 			return nil, runtimeError("sort requires all strings or all numbers without a comparator")
 		}
@@ -60,8 +61,9 @@ func stringComparator(values []object.Object) (lessFunc, *object.Error) {
 	return stringLess, nil
 }
 
-func numericComparator(values []object.Object) (lessFunc, *object.Error) {
-	for _, value := range values {
+func numericComparator(values *object.Array) (lessFunc, *object.Error) {
+	it := values.Iterator()
+	for value, ok := it.Next(); ok; value, ok = it.Next() {
 		if err := sortableNumber(value); err != nil {
 			return nil, err
 		}

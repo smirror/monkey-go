@@ -21,12 +21,7 @@ func Rest(args ...object.Object) object.Object {
 }
 
 func arrayTail(array *object.Array) object.Object {
-	if len(array.Elements) == 0 {
-		return &object.Array{}
-	}
-	elements := make([]object.Object, len(array.Elements)-1)
-	copy(elements, array.Elements[1:])
-	return &object.Array{Elements: elements}
+	return array.Tail()
 }
 
 func arrayUnary(name string, args []object.Object, apply func(*object.Array) object.Object) object.Object {

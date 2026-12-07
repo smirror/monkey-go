@@ -52,23 +52,27 @@ func ArrayToMatrix(args ...object.Object) object.Object {
 func arrayToMatrix(array *object.Array) object.Object {
 	columns := 0
 	var elements []object.Object
-	for _, value := range array.Elements {
+	it := array.Iterator()
+	for value, present := it.Next(); present; value, present = it.Next() {
 		row, ok := value.(*object.Array)
 		if !ok {
 			return runtimeError("to_matrix requires an array of arrays")
 		}
 		if columns == 0 {
-			columns = len(row.Elements)
+			columns = row.Len()
 		}
-		if columns == 0 || len(row.Elements) != columns {
+		if columns == 0 || row.Len() != columns {
 			return Err(&object.String{Value: "matrix requires nonempty rectangular rows"})
 		}
-		elements = append(elements, row.Elements...)
+		for i := 0; i < row.Len(); i++ {
+			item, _ := row.At(int64(i))
+			elements = append(elements, item)
+		}
 	}
-	if len(array.Elements) == 0 {
+	if array.Len() == 0 {
 		return Err(&object.String{Value: "matrix requires nonempty rectangular rows"})
 	}
-	matrix, ok := object.NewMatrix(len(array.Elements), columns, elements)
+	matrix, ok := object.NewMatrix(array.Len(), columns, elements)
 	if !ok {
 		return runtimeError("matrix requires ordinary non-null elements")
 	}
