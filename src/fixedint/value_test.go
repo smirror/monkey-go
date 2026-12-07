@@ -98,7 +98,7 @@ func TestExactFloatComparison(t *testing.T) {
 		}
 	}
 	values:=[]Value{{},{lo:1},{lo:math.MaxUint64},{hi:1},{hi:1,lo:1},{hi:math.MaxUint64,lo:math.MaxUint64}}
-	floats:=[]float64{-0.0,math.Copysign(0,-1),0.5,math.SmallestNonzeroFloat64,0x1p63,0x1p64,math.Nextafter(0x1p64,0),math.Nextafter(0x1p128,0),0x1p128,math.MaxFloat64}
+	floats:=[]float64{0.0,math.Copysign(0,-1),0.5,math.SmallestNonzeroFloat64,0x1p63,0x1p64,math.Nextafter(0x1p64,0),math.Nextafter(0x1p128,0),0x1p128,math.MaxFloat64}
 	for _,v:=range values {
 		for _,f:=range floats {
 			for _,integer:=range []Value{v,v.Neg()} {
