@@ -94,6 +94,12 @@ func modifyDeclarationChildren(node Statement, visit Modifier) Statement {
 		return modifyStruct(n, visit)
 	case *EnumStatement:
 		return modifyEnum(n, visit)
+	case *MethodStatement:
+		out := *n
+		out.Binding = copyIdentifier(n.Binding, visit)
+		out.Receiver = modifyType(n.Receiver, visit)
+		out.Function = visit(n.Function).(*FunctionLiteral)
+		return &out
 	case *LetStatement:
 		copyNode := *n
 		copyNode.Name = copyIdentifier(n.Name, visit)

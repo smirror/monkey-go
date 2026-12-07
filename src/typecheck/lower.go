@@ -55,6 +55,10 @@ func (l interpreterLowering) node(node ast.Node) (ast.Node, bool) {
 		return erasedTypeDeclaration(n.Token, n.Span()), false
 	case *ast.EnumStatement:
 		return erasedTypeDeclaration(n.Token, n.Span()), false
+	case *ast.MethodStatement:
+		out := *n
+		out.ResolvedBinding = uint64(l.result.Analysis.Declarations[n.Binding])
+		return &out, true
 	default:
 		return l.valueNode(node)
 	}
@@ -73,6 +77,11 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 	case *ast.CallExpression:
 		if field, ok := n.Function.(*ast.FieldExpression); ok && l.result.Analysis.TypeMembers[field] {
 			return l.enumMember(field, n.Arguments, n.Span()), true
+		}
+		if id := l.result.Analysis.MethodCalls[n]; id != 0 {
+			out := *n
+			out.ResolvedMethod = l.result.Analysis.Bindings[id].Symbol.Name
+			return &out, true
 		}
 	case *ast.Pattern:
 		if n.Kind == ast.EnumPattern {

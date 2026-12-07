@@ -535,3 +535,11 @@ and `value.member` share the same source expression grammar. Resolution
 distinguishes type names and runtime values before checking operations.
 If both namespaces contain the visible qualifier, report an ambiguity
 rather than silently choosing one. See [member access](member-access.md).
+
+### User-defined methods
+
+`fn Point.distance(self, other: Point) -> f64 { ... }` declares a
+method on an existing nominal Struct or Enum, called exclusively with
+`point.distance(other)`. The explicit receiver is a value parameter.
+`mut self` changes only the local value; callers replace their value
+explicitly if desired. See [user-defined methods](user-methods.md).

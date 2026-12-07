@@ -118,7 +118,7 @@ func (c *checker) isNoneCall(node ast.Expression) bool {
 
 func (c *checker) refinePredicate(node *ast.CallExpression, truth bool, base flowFacts) flowFacts {
 	field, ok := node.Function.(*ast.FieldExpression)
-	if !ok || len(node.Arguments) != 0 || c.result.Analysis.TypeMembers[field] || c.nodes[field.Left].Kind() == types.Struct {
+	if !ok || len(node.Arguments) != 0 || c.result.Analysis.TypeMembers[field] || c.result.Analysis.MethodCalls[node] != 0 || c.nodes[field.Left].Kind() == types.Struct {
 		return base
 	}
 	name, ok := field.Left.(*ast.Identifier)

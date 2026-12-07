@@ -51,7 +51,8 @@ func (r *resolver) resolveCallTarget(expr ast.Expression, ctx context) signature
 		if r.member(field, ctx) {
 			return signature{known: true}
 		}
-		if _, intrinsic := methods.Operation(field.Name.Literal); intrinsic {
+		declared := r.captureMethodCandidates(field.Name.Literal, ctx)
+		if _, intrinsic := methods.Operation(field.Name.Literal); intrinsic || declared {
 			return signature{known: true}
 		}
 		return signature{}
