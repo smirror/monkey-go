@@ -15,6 +15,9 @@ func (c *checker) call(node *ast.CallExpression, expected *types.Type, ret *retu
 		return c.memberCall(node, field, expected, ret)
 	}
 	if name := c.builtinName(node.Function); name != "" {
+		if name=="import" && c.imports!=nil {
+			return c.staticImport(node)
+		}
 		return c.builtinCall(name, node, expected, ret)
 	}
 	if fn, ok := node.Function.(*ast.FunctionLiteral); ok {

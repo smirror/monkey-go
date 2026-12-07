@@ -41,6 +41,10 @@ func (c *checker) updateFieldType(collection *types.Type, field *ast.FieldExpres
 	if collection == nil || collection.Kind() == types.Never {
 		return collection
 	}
+	if collection.IsModuleNamespace() {
+		c.errorAt(field.Span(),"module exports are immutable; copy the exported value into a local binding")
+		return nil
+	}
 	if collection.Kind() != types.Struct {
 		c.errorAt(field.Name.Span, "cannot update field %s on %s", field.Name.Literal, Display(collection))
 		return nil

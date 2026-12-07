@@ -66,3 +66,7 @@ as concrete receivers. See [interface constraints](interface-constraints.md).
 A concrete generic enum application can also qualify a member, as in
 `Choice[i64].Value(42)`. A bracketed value subscript retains its ordinary
 meaning when the qualifier is a value, not a declared type.
+
+Checked module namespaces also use the same dot grammar, e.g. `math.add(1, 2)`.
+They expose only statically named exports and have no writable fields.
+See [typed modules](typed-modules.md).

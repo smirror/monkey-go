@@ -50,8 +50,8 @@ let add = fn(a: i64, b: i64) -> i64 { a + b };
   annotated higher-rank boundaries. Mutable cells are not implicitly generalized.
   Higher-order callbacks use input types as contextual parameter types.
   By-name arguments check their deferred result, including local returns.
-- Builtin signatures are checked without executing callbacks or I/O. Dynamic
-  imports, general overloaded builtin values/aliases, broad overload solving
+- Builtin signatures are checked without executing callbacks or I/O. Computed
+  import paths, general overloaded builtin values/aliases, broad overload solving
   and full definite-return analysis are not supported.
   Explicit named generic declarations and same-instantiation recursion are
   supported. Parameter and result annotations may be omitted when inference
@@ -158,3 +158,8 @@ specialization. See [interface constraints](interface-constraints.md).
 Generic Struct and Enum applications retain declaration identity and invariant
 type arguments. Constructor inference uses payloads and expected types;
 checked runtime layouts must be concrete. See [named types](type-declarations.md).
+
+Literal-path imports in checked sessions can expose a statically typed,
+immutable module namespace. Each export has its own closed type; module
+source must be granted and checked before execution. See
+[typed modules](typed-modules.md).

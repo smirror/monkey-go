@@ -12,6 +12,7 @@ Use the following topic references for more detailed examples and rules.
 - [Language specification](./language-spec.md)
 - [Typed execution](./typed-execution.md)
 - [Static type checking](./type-checking.md)
+- [Typed modules](./typed-modules.md)
 - [Fixed-width numeric values](./fixed-numeric.md)
 - [Constants](./constants.md)
 

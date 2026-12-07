@@ -63,6 +63,7 @@ type Result struct {
 }
 
 type checker struct {
+	imports ImportResolver
 	typeNames          map[string]*types.Type
 	declaredTypes map[string]*types.Type
 	genericTypes map[string]*types.Nominal
@@ -92,6 +93,12 @@ type returns struct {
 // Check resolves and checks a successfully parsed, macro-expanded program.
 // A failed submission cannot mutate the prior lexical or type state.
 func Check(program *ast.Program, previous *State) *Result {
+	return CheckWithImports(program,previous,nil)
+}
+
+// CheckWithImports resolves statically known import dependencies through an
+// explicitly supplied source-analysis capability, never by evaluating code.
+func CheckWithImports(program *ast.Program, previous *State, imports ImportResolver) *Result {
 	if previous == nil || previous.names == nil {
 		previous = NewState(semantic.Options{})
 	}
@@ -106,6 +113,7 @@ func Check(program *ast.Program, previous *State) *Result {
 		return result
 	}
 	c := &checker{
+		imports: imports,
 		result: result, bindings: maps.Clone(previous.bindings), schemes: maps.Clone(previous.schemes),
 		nodes: make(map[ast.Node]*types.Type), generalized: make(map[types.ID]bool),
 		flow: make(flowFacts), declaredTypes: cloneOrMake(previous.declaredTypes),

@@ -518,7 +518,9 @@ source location; runtime failures retain their original source and stack.
 Direct import call sites add frames; callback-invoked imports use the
 ordinary callback diagnostic contract. check only parses/expands the supplied
 source and does not load imports. There is no package registry, reload mechanism, static dependency
-resolution or cross-module macro export. Typed imports are not supported.
+resolution or cross-module macro export. Checked execution supports literal-path imports with a statically checked,
+immutable export namespace and dot access. See [typed modules](typed-modules.md).
+The ordinary unchecked HashMap module rules above remain unchanged.
 
 ## 9. Additional language features
 
