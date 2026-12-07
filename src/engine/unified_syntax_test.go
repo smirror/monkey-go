@@ -57,3 +57,21 @@ func TestStandardTagShortConstructors(t *testing.T) {
 		}
 	}
 }
+
+func TestStandardScalarConversionAliases(t *testing.T) {
+	for _, options:=range []Options{{},{Typed:true}} {
+		s:=NewSession(options)
+		for _,tc:=range []struct{source,want string}{
+			{"(int(-3.9)==i64(-3.9),int(\"0012\")==i64(\"0012\"),int(true)==i64(true))","(true, true, true)"},
+			{"(float(\"1.25e2\")==f64(\"1.25e2\"),float(true)==f64(true),float(42)==f64(42))","(true, true, true)"},
+			{"(string(1.0)==String(1.0),string(false)==String(false),string(42)==String(42))","(true, true, true)"},
+			{"(type(int(1)),type(i64(1)),type(float(1)),type(f64(1)),type(string(1)),type(String(1)))","(INTEGER, INTEGER, FLOAT, FLOAT, STRING, STRING)"},
+			{"(int(u8(255))==i64(u8(255)),float(f32(0.5))==f64(f32(0.5)),string(u8(255))==String(u8(255)))","(true, true, true)"},
+		}{
+			if options.Typed { executeTypedWant(t,s,tc.source,tc.want) } else {assertValue(t,s.Execute("conversions.mk",tc.source),tc.want)}
+		}
+		for _,source:=range []string{"int(\"9223372036854775808\")","i64(\"9223372036854775808\")"} {
+			typedFailureWant(t,s,source,"integer conversion overflow")
+		}
+	}
+}

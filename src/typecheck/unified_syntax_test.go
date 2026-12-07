@@ -52,6 +52,9 @@ func TestUnifiedTagsAndConversions(t *testing.T) {
 		{"u128(\"340282366920938463463374607431768211455\")","u128"},
 		{"f64(true)","f64"},
 		{"String(42)","String"},
+		{"int(-3.9)","i64"},
+		{"float(true)","f64"},
+		{"string(42)","String"},
 		{"type Byte=u8; Byte(255)","u8"},
 		{"let i64=fn(x:Bool){x}; i64(true)","Bool"},
 	}{

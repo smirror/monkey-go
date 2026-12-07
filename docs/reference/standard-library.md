@@ -9,12 +9,17 @@ See [receiver methods](intrinsic-methods.md) for the available methods and
 ```monkey
 type(1)          // "INTEGER"
 type(1.0)        // "FLOAT"
+int(-3.9)        // -3
+int("0012")      // 12
+float("1.25e2")  // 125.0
+float(true)      // 1.0
+string(1.0)      // "1.0"
+string(false)    // "false"
+
+// Explicit destination type names are equivalent.
 i64(-3.9)        // -3
-i64("0012")      // 12
-f64("1.25e2")  // 125.0
-f64(true)      // 1.0
+f64(true)        // 1.0
 String(1.0)      // "1.0"
-String(false)    // "false"
 ```
 
 All four functions take exactly one argument. `type(value)` returns the
@@ -23,7 +28,14 @@ stable uppercase runtime type name (for example, `INTEGER`, `FLOAT`,
 `RANGE`, `OPTION`, `RESULT`, or `UNIT`). It does not create type objects or perform
 static type checking.
 
-| Input | `i64(value)` | `f64(value)` | `String(value)` |
+The standard conversion functions `int(value)`, `float(value)` and
+`string(value)` are equivalent to `i64(value)`, `f64(value)` and
+`String(value)` respectively. The lowercase forms are standard names,
+not deprecated compatibility aliases. `String` remains the type name in
+annotations. Both spellings use the same conversion, range and rounding
+rules.
+
+| Input | `int(value)` / `i64(value)` | `float(value)` / `f64(value)` | `string(value)` / `String(value)` |
 |---|---|---|---|
 | i64 | Same value | binary64 rounding (nearest, ties to even) | Signed decimal |
 | f64 | Truncate toward zero; checked int64 bounds | Same finite value | Shortest round-tripping decimal, retaining Float syntax |
@@ -32,15 +44,15 @@ static type checking.
 | Unit or other unsupported types | Runtime error | Runtime error | Runtime error |
 
 Numeric strings use ASCII digits and an optional leading sign; leading
-zeros are accepted and interpreted as decimal. `i64("1.0")` and
-`i64("1e3")` are rejected, as are whitespace, hexadecimal notation,
-underscores and empty strings. `f64()` uses the decimal grammar
+zeros are accepted and interpreted as decimal. `int("1.0")` and
+`int("1e3")` are rejected, as are whitespace, hexadecimal notation,
+underscores and empty strings. `float()` uses the decimal grammar
 for source literals, also accepting integer text and an optional sign.
 `.5`, `1.`, NaN and infinities are rejected. Overflow and invalid
 conversions are runtime diagnostics, not Unit or None results. Float underflow and
 signed zero follow the normal binary64 rules.
 
-`String()` is scalar formatting, not general serialization; collections,
+`string()` is scalar formatting, not general serialization; collections,
 functions and Unit are not silently stringified.
 These explicit conversions do not change implicit arithmetic, equality,
 truthiness, hash-key or range rules. See [fixed-width numbers](fixed-numeric.md) for additional numeric widths and conversions.

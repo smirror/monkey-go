@@ -46,7 +46,7 @@ func (c *checker) scalarMemberError(field *ast.FieldExpression, call bool) bool 
 	// no member syntax. Non-default widths previously exposed .from.
 	if !types.FixedNumeric(target) {return false}
 	if call {
-		c.errorAt(field.Name.Span(),"unknown type member %s on %s; use %s(value) for conversion",field.Name.Literal,Display(target),name.Value)
+		c.errorAt(field.Name.Span,"unknown type member %s on %s; use %s(value) for conversion",field.Name.Literal,Display(target),name.Value)
 	} else {
 		c.errorAt(field.Span(),"numeric type %s has no value member %s; use %s(value)",Display(target),field.Name.Literal,name.Value)
 	}

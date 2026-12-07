@@ -53,6 +53,9 @@ The Rust-style `::` separator is not accepted. Instance methods use the
 same dot syntax; see [user-defined methods](user-methods.md).
 Scalar conversions use the destination type name directly, such as
 `i32(value)`, `u128(value)`, `f32(value)`, `i64(value)`, and `String(value)`.
+The standard lowercase conversion functions `int(value)`, `float(value)`
+and `string(value)` are equivalent to `i64(value)`, `f64(value)` and
+`String(value)`, respectively.
 A bare call first resolves ordinary lexical value bindings; when there is
 no visible value, a scalar type name or closed scalar alias names a conversion.
 Type-qualified `.from(...)` is not a scalar conversion form.

@@ -34,7 +34,7 @@ backslash-n, backslash-t, backslash-r, escaped backslash and escaped double
 quote. Unknown escapes are syntax errors. Raw newlines are accepted.
 
 Integer tokens contain ASCII digits. Ordinary integer literals default to i64;
-leading-zero forms use octal (010 is 8, 08 is invalid). `i64("010")`
+leading-zero forms use octal (010 is 8, 08 is invalid). `int("010")`
 instead parses decimal 10.
 Hex prefixes and digit separators are not single numeric literal tokens.
 A negative sign is a unary operator. See [fixed-width numbers](fixed-numeric.md)
