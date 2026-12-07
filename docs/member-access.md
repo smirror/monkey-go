@@ -51,11 +51,11 @@ the same enum. The parser has no uppercase/lowercase naming heuristic.
 
 ## Future extensions
 
-Apply the same rule to user-defined methods (#268), associated functions
-and constants, and typed modules (#271). Possible spellings are
-`point.distance()`, `Point.new(1, 2)`, `i64.MAX`, and
-`math.sqrt(2)`. These are design examples, not newly implemented
-features. Existing `new Point { ... }` and dynamic import behavior
+User-defined methods (#268) use the same rule, e.g. `point.distance()`.
+See [user-defined methods](user-methods.md). Associated functions and
+constants, and typed modules (#271), will follow the same rule. Possible
+future spellings are `Point.new(1, 2)`, `i64.MAX`, and `math.sqrt(2)`.
+These three are design examples, not implemented features. Existing `new Point { ... }` and dynamic import behavior
 remain unchanged until their own language changes. No class inheritance,
 implicit namespace conversions, overload search, or new qualification
 operator is required by this decision.

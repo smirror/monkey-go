@@ -47,6 +47,7 @@ type Binding struct {
 	Mutable   bool
 	ByName    bool
 	Recursive bool
+	MethodName string // private method closure, empty for ordinary bindings
 }
 
 type Access uint8
@@ -144,6 +145,7 @@ type Analysis struct {
 	Calls            map[*ast.CallExpression]Call
 	TypeApplications map[*ast.IndexExpression]bool // chosen type application, not value index
 	TypeMembers map[*ast.FieldExpression]bool // qualifier is a type name, not a runtime receiver
+	MethodCalls map[*ast.CallExpression]BindingID // selected by the type checker
 	Types            map[ast.Node]*types.Type
 	BindingTypes     map[BindingID]*types.Type
 	Diagnostics      []diagnostic.Diagnostic

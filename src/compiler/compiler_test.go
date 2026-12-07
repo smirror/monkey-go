@@ -138,3 +138,9 @@ func TestCheckedConstantPoolUsesFoldedInitializers(t *testing.T) {
 		t.Fatal("invalid constant was compiled")
 	}
 }
+
+func TestUserMethodsRemainInterpreterOnly(t *testing.T) {
+	checked:=engine.AnalyzeTypes("methods.mk","struct P{x:i64}; fn P.get(self){self.x}; new P{x:42}.get()")
+	if len(checked.Diagnostics)!=0 {t.Fatal(checked.Diagnostics)}
+	if p,reports:=compiler.Compile(checked);p!=nil || len(reports)==0 {t.Fatal("user method unexpectedly compiled")}
+}

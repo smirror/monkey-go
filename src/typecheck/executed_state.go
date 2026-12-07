@@ -20,5 +20,11 @@ func (s *State) WithExecutedBindings(visible map[ast.Symbol]uint64) (*State, err
 			return nil, fmt.Errorf("executed binding has no checked type: %s", symbol.Name)
 		}
 	}
-	return &State{names: names, bindings: maps.Clone(s.bindings), schemes: maps.Clone(s.schemes), declaredTypes: maps.Clone(s.declaredTypes), constants: maps.Clone(s.constants)}, nil
+	methods := maps.Clone(s.methods)
+	executed := make(map[semantic.BindingID]bool, len(visible))
+	for _, id := range visible {
+		executed[semantic.BindingID(id)] = true
+	}
+	maps.DeleteFunc(methods, func(_ methodKey, id semantic.BindingID) bool { return !executed[id] })
+	return &State{names: names, bindings: maps.Clone(s.bindings), schemes: maps.Clone(s.schemes), declaredTypes: maps.Clone(s.declaredTypes), constants: maps.Clone(s.constants), methods: methods}, nil
 }

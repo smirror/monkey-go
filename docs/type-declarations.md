@@ -46,8 +46,8 @@ Two separately declared structs with identical field types are not assignable
 to each other and compare unequal. A type alias preserves the original
 identity. Fields may use previously declared closed types. Empty structs,
 nested fields and explicit callable field types are supported. Generic,
-recursive and forward-referenced structs, structural record subtyping,
-user-defined methods are deferred. Direct top-level declarations only.
+recursive and forward-referenced structs, structural record subtyping are deferred;
+see [user-defined methods](user-methods.md) for methods. Direct top-level declarations only.
 
 The explicit new prefix avoids ambiguity with if/match/loop bodies; new and
 struct are contextual identifiers. Initializers must name each declared

@@ -13,15 +13,26 @@ func (c *checker) memberCall(node *ast.CallExpression, field *ast.FieldExpressio
 		return c.enumMember(field, node.Arguments, ret)
 	}
 	op, intrinsic := methods.Operation(field.Name.Literal)
-	receiver := c.expression(field.Left, methodReceiverHint(op, expected), ret)
+	var hint *types.Type
+	if _, literal := field.Left.(*ast.ArrayLiteral); literal {
+		hint = methodReceiverHint(op, expected)
+	}
+	receiver := c.expression(field.Left, hint, ret)
 	if receiver.Kind() == types.Never {
 		return receiver
 	}
 	if receiver == nil {
 		return nil
 	}
+	if id := c.methods[methodKey{receiver.ID(),field.Name.Literal}]; id != 0 {
+		return c.userMethodCall(node,field,id,ret)
+	}
 	if receiver.Kind() == types.Struct {
-		return c.recordMemberCall(node, field, receiver, intrinsic, ret)
+		return c.recordMemberCall(node, field, receiver, intrinsic || c.eagerMemberArguments(node), ret)
+	}
+	if receiver.Kind() == types.Enum {
+		c.errorAt(field.Name.Span,"unknown method %s on %s",field.Name.Literal,Display(receiver))
+		return nil
 	}
 	if !intrinsic {
 		c.errorAt(field.Name.Span, "unknown method %s on %s", field.Name.Literal, Display(receiver))

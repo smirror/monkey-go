@@ -41,7 +41,7 @@ Methods are not first-class bound values in this slice. To pass an operation
 as a callback, use an explicit function, e.g. fn(x) { x.len() }.
 Record callable fields retain their field values; where a field shares an
 intrinsic name and takes by-name arguments, read it into a binding first.
-No user-defined method declarations, classes, traits or VM support are added.
+User-defined methods on nominal types are described in [user-defined methods](user-methods.md). No classes, traits or VM support are added.
 
 The same dot syntax qualifies type members (currently Enum variants);
 see [member access](member-access.md). Intrinsic methods remain operations

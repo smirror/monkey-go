@@ -423,6 +423,7 @@ type CallExpression struct {
 	Token     token.Token // '(' token
 	Function  Expression  // Identifier or FunctionLiteral
 	Arguments []Expression
+	ResolvedMethod string // private closure symbol, set by checked lowering only
 }
 
 func (ce *CallExpression) expressionNode()      {}

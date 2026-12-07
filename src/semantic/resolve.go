@@ -56,6 +56,7 @@ func newAnalysis(program *ast.Program, state *State) *Analysis {
 		Loops:     make(map[ast.Statement]Loop), Controls: make(map[ast.Statement]LoopID),
 		Calls: make(map[*ast.CallExpression]Call), TypeApplications: make(map[*ast.IndexExpression]bool),
 		TypeMembers: make(map[*ast.FieldExpression]bool),
+		MethodCalls: make(map[*ast.CallExpression]BindingID),
 		Types: make(map[ast.Node]*types.Type), BindingTypes: make(map[BindingID]*types.Type),
 	}
 }
@@ -124,6 +125,8 @@ func (r *resolver) statement(node ast.Statement, ctx context) {
 		r.destructure(node, ctx)
 	case *ast.TypeAliasStatement, *ast.StructStatement, *ast.EnumStatement:
 		r.errorAt(node.Span(), "type declarations must be direct top-level statements")
+	case *ast.MethodStatement:
+		r.errorAt(node.Span(), "method declarations must be direct top-level statements")
 	case *ast.BlockStatement:
 		r.block(node, ctx)
 	case *ast.ReturnStatement:

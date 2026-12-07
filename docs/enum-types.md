@@ -56,3 +56,6 @@ ADT representation remain separate follow-up work.
 
 See [member access and qualification](member-access.md) for the shared dot
 syntax and ambiguity rule.
+
+Enum values support user-defined instance methods via the same
+[method declaration syntax](user-methods.md) as structs.

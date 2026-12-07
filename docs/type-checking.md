@@ -149,3 +149,9 @@ qualifiers separately from runtime receiver references; checked lowering
 uses that decision and the nominal layout. A visible type/value spelling
 collision is a diagnostic in member expressions. See
 [member access](member-access.md).
+
+User-defined method declarations use ordinary function body checking
+with an inferred nominal receiver type and a closed monomorphic
+signature. Member calls record the exact selected private binding ID;
+there is no name-based fallback or implicit receiver update. See
+[user-defined methods](user-methods.md).
