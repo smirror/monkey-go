@@ -55,3 +55,7 @@ declarations rather than evaluating them as ordinary let.
 The interpreter and the existing compiler's supported literal/array
 subset consume folded initializers. There are no new VM instructions
 or general compile-time function execution in this change.
+
+Narrow numeric constants preserve their checked width, including
+binary32 rounding at each operation and narrow integer overflow checks.
+Explicit conversion calls remain outside the constant expression subset.

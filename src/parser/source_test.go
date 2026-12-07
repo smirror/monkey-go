@@ -29,7 +29,7 @@ func TestSyntaxDiagnosticsIdentifyTheOffendingToken(t *testing.T) {
 		{"for i in @ {}", "illegal token \"@\"", position(9, 1, 10), position(10, 1, 11)},
 		{"let f = fn() {\n  1", "unterminated block: expected } before EOF", position(18, 2, 4), position(18, 2, 4)},
 		{"\"あ\n🙂", "unterminated string literal", position(0, 1, 1), position(9, 2, 2)},
-		{"9223372036854775808", "could not parse \"9223372036854775808\" as integer", position(0, 1, 1), position(19, 1, 20)},
+		{"340282366920938463463374607431768211456", "could not parse \"340282366920938463463374607431768211456\" as integer", position(0, 1, 1), position(39, 1, 40)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) { checkDiagnostic(t, tt) })

@@ -2,6 +2,7 @@ package typecheck
 
 import (
 	"monkey-go/src/ast"
+	"monkey-go/src/literalfit"
 	"monkey-go/src/types"
 )
 
@@ -23,8 +24,10 @@ func (c *checker) infer(node ast.Expression, expected *types.Type, ret *returns)
 	switch n := node.(type) {
 	case *ast.IntegerLiteral:
 		return c.integerLiteral(n, expected)
+	case *ast.WideIntegerLiteral:
+		return c.wideLiteral(n,expected)
 	case *ast.FloatLiteral:
-		return types.F64
+		return c.floatLiteral(n, expected)
 	case *ast.Boolean:
 		return types.Bool
 	case *ast.StringLiteral:
@@ -91,6 +94,12 @@ func (c *checker) callableOrMacro(node ast.Expression, expected *types.Type, ret
 }
 
 func (c *checker) prefix(node *ast.PrefixExpression, expected *types.Type, ret *returns) *types.Type {
+	if literalfit.WideLiteral(node) {
+		return c.wideLiteral(node,expected)
+	}
+	if typ,handled:=c.fixedLiteral(node,expected);handled {
+		return typ
+	}
 	right := c.expression(node.Right, prefixHint(node, expected), ret)
 	if right.Kind() == types.Never || right == nil {
 		return right

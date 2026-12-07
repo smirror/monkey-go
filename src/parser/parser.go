@@ -338,6 +338,9 @@ func (p *Parser) parserIntegerLiteral() ast.Expression {
 
 	value, err := strconv.ParseInt(p.curToken.Literal, 0, 64)
 	if err != nil {
+		if wide:=parseWideInteger(p.curToken);wide!=nil {
+			return wide
+		}
 		msg := fmt.Sprintf("could not parse %q as integer", p.curToken.Literal)
 		p.addError(msg, p.curToken)
 		return nil

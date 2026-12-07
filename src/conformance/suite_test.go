@@ -121,3 +121,33 @@ func TestTypedUserMethodConformance(t *testing.T) {
 		})
 	}
 }
+
+func TestFixedNumericConformance(t *testing.T) {
+	for _,tc:=range []struct{name,source,kind,inspect string}{
+		{"i32-arithmetic","let a:i32=20; a+22","I32","42"},
+		{"u8-constant","const a:u8=41; const b=a+1; b","U8","42"},
+		{"f32-rounding","let n:f32=16777216; (n+1)-n","F32","0.0"},
+		{"u32-exact-comparison","let n:u32=4294967295; n==4294967295.0","BOOLEAN","true"},
+	}{
+		t.Run(tc.name,func(t *testing.T){
+			c:=Case{Name:tc.name,Steps:[]Step{{File:"case.mk",Source:tc.source,Want:Outcome{Value:&Value{Type:tc.kind,Inspect:tc.inspect}}}}}
+			if err:=c.Run(func(options engine.Options)Session{options.Typed=true;return interpreter(options)});err!=nil{t.Fatal(err)}
+		})
+	}
+}
+
+func TestAllIntegerWidthsConformance(t *testing.T) {
+	for _,tc:=range []struct{name,source,kind,inspect string}{
+		{"i8-arithmetic","let x:i8=41; x+1","I8","42"},
+		{"i16-arithmetic","let x:i16=-32768; x+1","I16","-32767"},
+		{"u16-arithmetic","let x:u16=65535; x-1","U16","65534"},
+		{"u64-max","let x:u64=18446744073709551615; x","U64","18446744073709551615"},
+		{"i128-min","let x:i128=-170141183460469231731687303715884105728; x","I128","-170141183460469231731687303715884105728"},
+		{"u128-constant","const x:u128=18446744073709551616; const y=x+1; y","U128","18446744073709551617"},
+	}{
+		t.Run(tc.name,func(t *testing.T){
+			c:=Case{Name:tc.name,Steps:[]Step{{File:"case.mk",Source:tc.source,Want:Outcome{Value:&Value{Type:tc.kind,Inspect:tc.inspect}}}}}
+			if err:=c.Run(func(options engine.Options)Session{options.Typed=true;return interpreter(options)});err!=nil{t.Fatal(err)}
+		})
+	}
+}

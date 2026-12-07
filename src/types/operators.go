@@ -80,11 +80,18 @@ func numericBinary(operator string, left, right *Type) (Operation, error) {
 	case "<", "<=", ">", ">=":
 		return Operation{Bool, ExactNumericComparison}, nil
 	case "%":
-		if Equal(left, I64) && Equal(right, I64) {
-			return Operation{I64, Direct}, nil
+		if left.Kind() == Integer && Equal(left,right) {
+			return Operation{left, Direct}, nil
 		}
 	case "+", "-", "*", "/":
-		return arithmetic(left, right), nil
+		if Equal(left,right) {
+			return Operation{left,Direct},nil
+		}
+		// Retain the established default-width mixed arithmetic rule.
+		// Every other mixed width requires an explicit conversion.
+		if !FixedNumeric(left) && !FixedNumeric(right) {
+			return arithmetic(left, right), nil
+		}
 	}
 	return unsupportedOperator(operator, left, right)
 }
@@ -112,7 +119,7 @@ func Unary(operator string, operand *Type) (Operation, error) {
 		case "!":
 			return Operation{Bool, Direct}, nil
 		case "-":
-			if RuntimeNumeric(operand) {
+			if RuntimeNumeric(operand) && (operand.Kind() == Float || operand.Signed()) {
 				return Operation{operand, Direct}, nil
 			}
 		}

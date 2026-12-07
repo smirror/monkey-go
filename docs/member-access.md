@@ -67,3 +67,8 @@ factories and ordinary functions remain functions. Generic type member
 syntax and module/type lookup through nested namespaces will be specified
 when those features are implemented, using the dot rather than a new
 separator.
+
+Non-default numeric widths added in #267 use the associated conversion
+member Type.from(value), e.g. `i32.from(value)`, `u128.from(value)`,
+or `f32.from(value)`. These are checked type-member calls with no runtime
+receiver. Legacy int()/float() conversions for default widths remain.

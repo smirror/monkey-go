@@ -208,7 +208,11 @@ func copyLiteral(node Expression, visit Modifier) Expression {
 		return copyIdentifier(n, visit)
 	case *IntegerLiteral:
 		return copyValue(n)
+	case *WideIntegerLiteral:
+		return copyValue(n)
 	case *FloatLiteral:
+		return copyValue(n)
+	case *FixedLiteral:
 		return copyValue(n)
 	case *UnitLiteral:
 		return copyValue(n)

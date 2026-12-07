@@ -3,6 +3,7 @@ package ast
 import (
 	"bytes"
 	"monkey-go/src/token"
+	"monkey-go/src/types"
 	"strings"
 )
 
@@ -424,6 +425,7 @@ type CallExpression struct {
 	Function  Expression  // Identifier or FunctionLiteral
 	Arguments []Expression
 	ResolvedMethod string // private closure symbol, set by checked lowering only
+	NumericTarget *types.Type // checked static conversion, no runtime receiver
 }
 
 func (ce *CallExpression) expressionNode()      {}

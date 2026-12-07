@@ -2,7 +2,6 @@ package object
 
 import (
 	"errors"
-	"math"
 	"reflect"
 )
 
@@ -35,12 +34,7 @@ func (c *valueComparison) equal(left, right Object) (bool, error) {
 }
 
 func numeric(value Object) bool {
-	switch value.(type) {
-	case *Integer, *Float:
-		return true
-	default:
-		return false
-	}
+	return NumberDescriptor(value) != nil
 }
 
 func numericEquality(left, right Object) (bool, error) {
@@ -51,10 +45,7 @@ func numericEquality(left, right Object) (bool, error) {
 }
 
 func nonfinite(value Object) bool {
-	if f, ok := value.(*Float); ok {
-		return math.IsNaN(f.Value) || math.IsInf(f.Value, 0)
-	}
-	return false
+	return !FiniteNumber(value)
 }
 
 func (c *valueComparison) sameType(left, right Object) (bool, error) {

@@ -543,3 +543,12 @@ method on an existing nominal Struct or Enum, called exclusively with
 `point.distance(other)`. The explicit receiver is a value parameter.
 `mut self` changes only the local value; callers replace their value
 explicitly if desired. See [user-defined methods](user-methods.md).
+
+### Fixed-width numeric values
+
+The typed interpreter supports signed and unsigned integer widths
+8/16/32/64/128 and f32/f64. Defaults remain i64/f64. Literal fitting checks ranges
+or rounds a decimal f32 literal directly to binary32. Width-changing
+assignments of nonliteral values require an explicit conversion.
+See [fixed-width numbers](fixed-numeric.md) for operators, conversions,
+exact comparisons, and the runtime/bytecode boundary.

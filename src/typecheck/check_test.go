@@ -67,7 +67,7 @@ func TestScalarTypeErrors(t *testing.T) {
 		{"1 + true", "operator + is not defined"},
 		{"1 % 2.0", "operator % is not defined"},
 		{"-true", "operator - is not defined"},
-		{"let x: i32 = 1", "unknown or unsupported type"},
+		{"let x: f128 = 1", "unknown or unsupported type"},
 		{"let x: i64[String] = 1", "takes no type arguments"},
 		{"let x: Array[i64, String] = []", "invalid type arguments"},
 		{"for x in 1 {}", "cannot iterate"},

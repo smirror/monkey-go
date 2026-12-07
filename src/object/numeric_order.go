@@ -8,20 +8,22 @@ import (
 // CompareNumbers compares finite Integer/Float operands without rounding an
 // Integer to binary64. Callers must validate the numeric types and finiteness.
 func CompareNumbers(left, right Object) int {
-	if integer, ok := left.(*Integer); ok {
-		return compareIntegerToNumber(integer.Value, right)
+	if wideInteger(left) || wideInteger(right) {
+		return compareWideNumbers(left,right)
 	}
-	if integer, ok := right.(*Integer); ok {
-		return -compareIntFloat(integer.Value, left.(*Float).Value)
+	if l, ok := IntegerNumber(left); ok {
+		if r, ok := IntegerNumber(right); ok {
+			return cmp.Compare(l,r)
+		}
+		r,_ := FloatingNumber(right)
+		return compareIntFloat(l,r)
 	}
-	return cmp.Compare(left.(*Float).Value, right.(*Float).Value)
-}
-
-func compareIntegerToNumber(left int64, right Object) int {
-	if integer, ok := right.(*Integer); ok {
-		return cmp.Compare(left, integer.Value)
+	l,_ := FloatingNumber(left)
+	if r,ok := IntegerNumber(right); ok {
+		return -compareIntFloat(r,l)
 	}
-	return compareIntFloat(left, right.(*Float).Value)
+	r,_ := FloatingNumber(right)
+	return cmp.Compare(l,r)
 }
 
 // Avoid rounding the integer to float64 before comparing. Converting a
@@ -47,4 +49,24 @@ func compareIntFloat(i int64, f float64) int {
 		return 1
 	}
 	return 0
+}
+
+func wideInteger(value Object) bool {
+	v,ok:=value.(*FixedInteger)
+	if !ok {return false}
+	_,fits:=v.value.Int64()
+	return !fits
+}
+
+func compareWideNumbers(left,right Object) int {
+	if l,ok:=FixedIntegerNumber(left);ok {
+		if r,ok:=FixedIntegerNumber(right);ok {
+			return l.Cmp(r)
+		}
+		f,_:=FloatingNumber(right)
+		return l.CmpFloat64(f)
+	}
+	f,_:=FloatingNumber(left)
+	r,_:=FixedIntegerNumber(right)
+	return -r.CmpFloat64(f)
 }

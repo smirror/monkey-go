@@ -46,3 +46,7 @@ Checked const declarations use their folded initializers in the existing
 literal pool/array lowering. No constant evaluator runs in the VM; tuple
 and Matrix constants still require an interpreter because those runtime
 types are outside bytecode version 1.
+
+The non-default-width integer and f32 interpreter types are not
+supported in bytecode version 1. Compilation rejects those values, including folded
+narrow constants, rather than silently widening them.

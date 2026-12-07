@@ -3,6 +3,7 @@ package builtin
 import (
 	"errors"
 	"math"
+	"math/big"
 	"monkey-go/src/object"
 	"regexp"
 	"strconv"
@@ -42,6 +43,16 @@ func (c numericConversion) convert(value object.Object) object.Object {
 		return c.integer(value.Value)
 	case *object.Float:
 		return c.floating(value.Value)
+	case *object.FixedInteger:
+		integer:=value.BigValue()
+		if c.target==object.INTEGER_OBJ {
+			if !integer.IsInt64() { return runtimeError("integer conversion overflow") }
+			return integerValue(integer.Int64())
+		}
+		f,_:=new(big.Float).SetInt(integer).Float64()
+		return checkedFloat(f)
+	case *object.Float32:
+		return c.floating(float64(value.Value))
 	case *object.Boolean:
 		return c.integer(booleanInteger(value.Value))
 	case *object.String:
