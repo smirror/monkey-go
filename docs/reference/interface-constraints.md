@@ -59,9 +59,8 @@ signatures are accepted for compatibility; `method` is canonical.
 ## Generic checking
 
 A quantified parameter may name one previously declared interface:
-`fn read[T: Reader](value: T)`. Parameter annotations are required for
-explicit generics; result annotations may be inferred. Call-site type
-arguments are inferred or given explicitly. Generic bodies are checked using
+`fn read[T: Reader](value: T)`. The ordinary [generic signature inference](explicit-generics.md)
+rules apply. Call-site type arguments are inferred or given explicitly. Generic bodies are checked using
 rigid variables, with only the methods guaranteed by the declared bound.
 A rigid parameter with a different interface bound cannot satisfy the
 requirement merely because its method set is identical or larger.

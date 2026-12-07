@@ -149,8 +149,8 @@ signature. There is no implicit receiver update. See
 
 ## Interface constraints
 
-Closed structural method requirements may constrain quantified type parameters
+Closed nominal interface contracts may constrain quantified type parameters
 with `T: InterfaceName`. Generic bodies are checked against the contract;
-all inferred or explicit instantiations are verified against the nominal
-method set visible at that site. Bounds remain in effect through higher-order
+all inferred or explicit instantiations require an explicit implementation
+visible at that site. Bounds remain in effect through higher-order
 specialization. See [interface constraints](interface-constraints.md).

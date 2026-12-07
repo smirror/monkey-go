@@ -11,8 +11,7 @@ parameter does not change the type. Each call independently instantiates
 its type parameters. Polymorphic callables can be passed to annotated
 higher-order functions, returned, and bound to immutable aliases.
 
-Generic literals require explicit parameter annotations. A result annotation
-is optional when the body determines its type.
+Generic literals follow the [generic signature inference rules](explicit-generics.md).
 Higher-rank boundaries require explicit quantified annotations. Mutable
 bindings are not implicitly generalized. Quantified signatures must be
 alpha-equivalent; general higher-rank subsumption is not supported.
