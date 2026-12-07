@@ -29,7 +29,11 @@ func (p *Parser) parseInterfaceDeclaration() ast.Statement {
 }
 
 func (p *Parser) parseInterfaceMethod() (ast.InterfaceMethod,bool) {
-	if !p.expectPeek(token.FUNCTION) {return ast.InterfaceMethod{},false}
+	if p.peekTokenIs(token.IDENT) && p.peekToken.Literal == "method" {
+		p.nextToken()
+	} else if !p.expectPeek(token.FUNCTION) {
+		return ast.InterfaceMethod{}, false
+	}
 	start:=p.curToken
 	if !p.expectPeek(token.IDENT) {return ast.InterfaceMethod{},false}
 	name:=p.curToken

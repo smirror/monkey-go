@@ -24,6 +24,7 @@ type State struct {
 	constants map[semantic.BindingID]ast.Expression
 	methods map[methodKey]semantic.BindingID
 	interfaces map[string]*types.Interface
+	impls map[implKey]implementation
 }
 
 func NewState(options semantic.Options) *State {
@@ -35,6 +36,7 @@ func NewState(options semantic.Options) *State {
 		constants: make(map[semantic.BindingID]ast.Expression),
 		methods: make(map[methodKey]semantic.BindingID),
 		interfaces: make(map[string]*types.Interface),
+		impls: make(map[implKey]implementation),
 	}
 }
 
@@ -75,6 +77,7 @@ type checker struct {
 	methods            map[methodKey]semantic.BindingID
 	interfaces         map[string]*types.Interface
 	obligations        []constraintObligation
+	impls              map[implKey]implementation
 }
 
 type returns struct {
@@ -105,6 +108,7 @@ func Check(program *ast.Program, previous *State) *Result {
 		constants: cloneOrMake(previous.constants),
 		methods: cloneOrMake(previous.methods),
 		interfaces: cloneOrMake(previous.interfaces),
+		impls: cloneOrMake(previous.impls),
 	}
 	for id, scheme := range c.schemes {
 		c.rememberScheme(id, scheme)
@@ -194,6 +198,7 @@ func (c *checker) commit() {
 		constants: maps.Clone(c.constants),
 		methods: maps.Clone(c.methods),
 		interfaces: maps.Clone(c.interfaces),
+		impls: maps.Clone(c.impls),
 	}
 	maps.DeleteFunc(next.bindings, func(id semantic.BindingID, _ *types.Type) bool {
 		binding := analysis.Bindings[id]

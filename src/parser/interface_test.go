@@ -7,7 +7,7 @@ import (
 )
 
 func TestInterfaceAndBoundSyntax(t *testing.T) {
-	source:="interface Reader { fn read() -> i64; fn scale(i64) -> i64; };"
+	source:="interface Reader { method read() -> i64; method scale(i64) -> i64; };"
 	program:=parseLocatedProgram(t,source+" let read=fn[T: Reader](x:T)->i64{x.read()};")
 	d:=program.Statements[0].(*ast.InterfaceStatement)
 	if d.Name.Literal!="Reader" || len(d.Methods)!=2 || d.Methods[0].Signature.String()!="fn() -> i64" || d.Methods[1].Signature.String()!="fn(i64) -> i64" {

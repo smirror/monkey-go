@@ -4,9 +4,10 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync/atomic"
 )
 
-// Interface is a closed, structural method contract, not a value type.
+// Interface is a closed, nominal method contract, not a value type.
 // Signatures exclude the receiver and are invariant, including arity.
 type Requirement struct {
 	Name string
@@ -19,13 +20,14 @@ type Interface struct {
 	methods []Requirement
 }
 
+var nextInterface atomic.Uint64
+
 func NewInterface(name string, methods []Requirement) (*Interface,error) {
 	if name=="" || len(methods)==0 {
 		return nil,fmt.Errorf("interface requires at least one method")
 	}
 	sorted:=slices.Clone(methods)
 	slices.SortFunc(sorted,func(a,b Requirement)int{return strings.Compare(a.Name,b.Name)})
-	parts:=make([]string,len(sorted))
 	for i,m:=range sorted {
 		if m.Name=="" || i>0 && sorted[i-1].Name==m.Name {
 			return nil,fmt.Errorf("duplicate or empty interface method %s",m.Name)
@@ -36,9 +38,8 @@ func NewInterface(name string, methods []Requirement) (*Interface,error) {
 		for _,p:=range m.Signature.Parameters() {
 			if p.ByName {return nil,fmt.Errorf("interface method %s requires eager parameters",m.Name)}
 		}
-		parts[i]=fmt.Sprintf("%q:%s",m.Name,m.Signature.ID())
 	}
-	return &Interface{name:name,id:ID("interface{"+strings.Join(parts,";")+"}"),methods:sorted},nil
+	return &Interface{name:name,id:ID(fmt.Sprintf("interface#%d:%s", nextInterface.Add(1), name)),methods:sorted},nil
 }
 
 func (i *Interface) Name() string {return i.name}
@@ -51,15 +52,10 @@ func (i *Interface) Method(name string) (*Type,bool) {
 	return nil,false
 }
 
-// Includes allows a rigid parameter with a stronger contract to satisfy a
-// weaker one, without choosing a concrete implementation.
+// Includes recognizes only the same declared contract. Structural similarity
+// is not evidence of conformance.
 func (i *Interface) Includes(required *Interface) bool {
-	if i==nil || required==nil {return false}
-	for _,m:=range required.methods {
-		actual,ok:=i.Method(m.Name)
-		if !ok || !Equal(actual,m.Signature) {return false}
-	}
-	return true
+	return i != nil && required != nil && i.ID() == required.ID()
 }
 
 func (t *Type) Constraint() *Interface {
