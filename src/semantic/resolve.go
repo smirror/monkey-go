@@ -124,7 +124,7 @@ func (r *resolver) statement(node ast.Statement, ctx context) {
 		r.let(node, ctx)
 	case *ast.DestructureStatement:
 		r.destructure(node, ctx)
-	case *ast.TypeAliasStatement, *ast.StructStatement, *ast.EnumStatement:
+	case *ast.TypeAliasStatement, *ast.StructStatement, *ast.EnumStatement, *ast.InterfaceStatement:
 		r.errorAt(node.Span(), "type declarations must be direct top-level statements")
 	case *ast.MethodStatement:
 		r.errorAt(node.Span(), "method declarations must be direct top-level statements")
