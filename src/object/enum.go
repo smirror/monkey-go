@@ -40,7 +40,7 @@ func (e *Enum) Inspect() string {
 	if e.layout.Kind() != types.Enum {
 		return "<invalid enum>"
 	}
-	out := e.layout.EnumName() + "::" + e.variant
+	out := e.layout.EnumName() + "." + e.variant
 	if len(e.values) == 0 {
 		return out
 	}

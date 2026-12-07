@@ -66,10 +66,14 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 		return eraseFunctionAnnotations(n), true
 	case *ast.RecordLiteral:
 		return l.recordLiteral(n), true
-	case *ast.EnumLiteral:
-		out := *n
-		out.Layout = l.result.Analysis.Types[n.Type]
-		return &out, true
+	case *ast.FieldExpression:
+		if l.result.Analysis.TypeMembers[n] {
+			return l.enumMember(n, nil, n.Span()), true
+		}
+	case *ast.CallExpression:
+		if field, ok := n.Function.(*ast.FieldExpression); ok && l.result.Analysis.TypeMembers[field] {
+			return l.enumMember(field, n.Arguments, n.Span()), true
+		}
 	case *ast.Pattern:
 		if n.Kind == ast.EnumPattern {
 			out := *n

@@ -24,9 +24,12 @@ func (c *checker) enumDeclaration(node *ast.EnumStatement) *types.Type {
 }
 
 func (c *checker) enumVariant(qualifier *ast.TypeExpression, variant token.Token, arity int) (*types.Type, []*types.Type) {
-	layout := c.annotation(qualifier)
+	return c.checkedVariant(c.annotation(qualifier), qualifier.Span(), variant, arity)
+}
+
+func (c *checker) checkedVariant(layout *types.Type, span token.Span, variant token.Token, arity int) (*types.Type, []*types.Type) {
 	if layout.Kind() != types.Enum {
-		c.errorAt(qualifier.Span(), "qualified variant requires a declared enum")
+		c.errorAt(span, "qualified variant requires a declared enum")
 		return nil, nil
 	}
 	_, payload, ok := layout.VariantIndex(variant.Literal)
@@ -41,13 +44,17 @@ func (c *checker) enumVariant(qualifier *ast.TypeExpression, variant token.Token
 	return layout, payload
 }
 
-func (c *checker) enumLiteral(node *ast.EnumLiteral, ret *returns) *types.Type {
-	layout, payload := c.enumVariant(node.Type, node.Variant, len(node.Elements))
+// Source member syntax is resolved before typing. The field denotes a
+// nominal variant, not a first-class callable or a runtime receiver.
+func (c *checker) enumMember(field *ast.FieldExpression, elements []ast.Expression, ret *returns) *types.Type {
+	name := field.Left.(*ast.Identifier)
+	layout, payload := c.checkedVariant(c.declaredTypes[name.Value], name.Span(), field.Name, len(elements))
 	if layout == nil {
 		return nil
 	}
+	c.note(field, layout)
 	exits := false
-	for i, element := range node.Elements {
+	for i, element := range elements {
 		actual := c.expression(element, payload[i], ret)
 		exits = exits || actual.Kind() == types.Never
 	}

@@ -32,9 +32,11 @@ func (e *EnumStatement) String() string {
 	return "enum " + e.Name.Literal + " {" + strings.Join(variants, ", ") + "}"
 }
 
+// EnumLiteral is lowered executable syntax, not a separate source grammar.
+// The parser represents a qualified construction as ordinary member access.
 type EnumLiteral struct {
 	SourceLocation
-	Token token.Token // ::
+	Token token.Token // .
 	Type *TypeExpression
 	Variant token.Token
 	Elements []Expression
@@ -52,7 +54,7 @@ func (e *EnumLiteral) String() string {
 }
 
 func variantString(name, variant string, items []string) string {
-	out := name + "::" + variant
+	out := name + "." + variant
 	if len(items) != 0 {
 		out += "(" + strings.Join(items, ", ") + ")"
 	}

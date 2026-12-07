@@ -62,7 +62,8 @@ func (p *Parser) parseEnumVariant() (ast.EnumVariant, bool) {
 }
 
 // Nullary variants may omit parentheses. The same payload-list grammar
-// is used for variant declarations, constructions and patterns.
+// is used for variant declarations and patterns. Construction uses the
+// ordinary field/call grammar.
 func (p *Parser) parseEnumPayload(read func() bool) bool {
 	if !p.peekTokenIs(token.LPAREN) {
 		return true
@@ -86,31 +87,11 @@ func (p *Parser) parseEnumPayload(read func() bool) bool {
 func (p *Parser) enumQualifier() (*ast.TypeExpression, token.Token, bool) {
 	typ := &ast.TypeExpression{Token: p.curToken, Form: ast.NamedType}
 	p.locate(typ, p.curToken.Span)
-	p.nextToken() // ::
+	p.nextToken() // .
 	if !p.expectPeek(token.IDENT) {
 		return nil, token.Token{}, false
 	}
 	return typ, p.curToken, true
-}
-
-func (p *Parser) parseEnumLiteral() ast.Expression {
-	scope := p.peekToken
-	typ, variant, ok := p.enumQualifier()
-	if !ok {
-		return nil
-	}
-	node := &ast.EnumLiteral{Token: scope, Type: typ, Variant: variant}
-	if !p.parseEnumPayload(func() bool {
-		value := p.parseExpression(LOWEST)
-		if value == nil {
-			return false
-		}
-		node.Elements = append(node.Elements, value)
-		return true
-	}) {
-		return nil
-	}
-	return node
 }
 
 func (p *Parser) parseEnumPattern(pattern *ast.Pattern) bool {

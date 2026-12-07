@@ -143,3 +143,9 @@ payload positions per variant. Qualified constructors check exact arity and
 contextual payload types; qualified patterns resolve declaration identity,
 not just tag spelling. Coverage shares the existing product-region algorithm.
 See [enum types](enum-types.md).
+
+Member expressions use a single dot. Semantic resolution records type
+qualifiers separately from runtime receiver references; checked lowering
+uses that decision and the nominal layout. A visible type/value spelling
+collision is a diagnostic in member expressions. See
+[member access](member-access.md).

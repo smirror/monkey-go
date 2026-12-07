@@ -202,7 +202,7 @@ func cloneOrMake[K comparable, V any](source map[K]V) map[K]V {
 }
 
 func reservedTypeName(name string) bool {
-	return primitiveTypes[name] != nil || constructors[name] != types.Invalid
+	return types.IsSourceTypeName(name)
 }
 
 func (c *checker) reservedParameterName(name string) bool {

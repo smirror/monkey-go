@@ -277,9 +277,6 @@ func (p *Parser) parseIdentifier() ast.Expression {
 	if p.recordLiteralStart() {
 		return p.parseRecordLiteral()
 	}
-	if p.peekTokenIs(token.SCOPE) {
-		return p.parseEnumLiteral()
-	}
 	return identifier(p.curToken)
 }
 

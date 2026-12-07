@@ -17,18 +17,23 @@ func TestEnumSyntaxAndQualifiedPatterns(t *testing.T) {
 	if got:=decl.String();got!="enum Event {Idle, Move(i64, i64), Text(String)}" {
 		t.Fatal(got)
 	}
-	source = "Event::Move(1, 2)"
+	source = "Event.Move(1, 2)"
 	program = parseLocatedProgram(t,source)
-	literal := program.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.EnumLiteral)
-	if literal.Type.String()!="Event" || literal.Variant.Literal!="Move" || len(literal.Elements)!=2 || literal.String()!=source {
-		t.Fatal("qualified construction lost payload")
+	call := program.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.CallExpression)
+	field := call.Function.(*ast.FieldExpression)
+	if field.Left.(*ast.Identifier).Value!="Event" || field.Name.Literal!="Move" || len(call.Arguments)!=2 {
+		t.Fatal("construction must share ordinary member/call syntax")
 	}
-	checkSpanText(t,literal.Span(),source)
-	source="match x { Event::Move(Some(a), (b,c)) => a, Event::Idle => 0 }"
+	checkSpanText(t,call.Span(),source)
+	program = parseLocatedProgram(t, "Event.Idle")
+	if _, ok := program.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.FieldExpression); !ok {
+		t.Fatal("nullary construction must share ordinary field syntax")
+	}
+	source="match x { Event.Move(Some(a), (b,c)) => a, Event.Idle => 0 }"
 	program=parseLocatedProgram(t,source)
 	match:=program.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.MatchExpression)
 	pattern:=match.Arms[0].Pattern
-	if pattern.Kind!=ast.EnumPattern || pattern.EnumType.String()!="Event" || len(pattern.Binders())!=3 || pattern.String()!="Event::Move(Some(a), (b, c))" {
+	if pattern.Kind!=ast.EnumPattern || pattern.EnumType.String()!="Event" || len(pattern.Binders())!=3 || pattern.String()!="Event.Move(Some(a), (b, c))" {
 		t.Fatal("qualified pattern lost its nested binders")
 	}
 }
@@ -36,8 +41,9 @@ func TestEnumSyntaxAndQualifiedPatterns(t *testing.T) {
 func TestEnumSyntaxRejections(t *testing.T) {
 	for _,source:=range []string{
 		"enum E {}", "enum E { A(i64, }", "enum E { A B }", "enum E { A(", "enum E[T] { A(T) }",
-		"E::", "E::42", "E::A(,)", "E::A(1,", "match x { E::A(a,a) => a }",
-		"match x { E::A( => 1 }",
+		"E.", "E::A", "E::A(1)", "match x { E::A => 0 }",
+		"E.A(,)", "E.A(1,", "match x { E.A(a,a) => a }",
+		"match x { E.A( => 1 }",
 	} {
 		p:=New(lexer.New(source))
 		p.ParseProgram()

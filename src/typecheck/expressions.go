@@ -65,8 +65,6 @@ func (c *checker) collectionExpression(node ast.Expression, expected *types.Type
 		return c.hashMap(n, expected, ret)
 	case *ast.RecordLiteral:
 		return c.recordLiteral(n, ret)
-	case *ast.EnumLiteral:
-		return c.enumLiteral(n, ret)
 	case *ast.FieldExpression:
 		return c.recordField(n, ret)
 	case *ast.IndexExpression:
