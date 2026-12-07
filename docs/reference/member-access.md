@@ -70,3 +70,8 @@ meaning when the qualifier is a value, not a declared type.
 Checked module namespaces also use the same dot grammar, e.g. `math.add(1, 2)`.
 They expose only statically named exports and have no writable fields.
 See [typed modules](typed-modules.md).
+
+Module-qualified type names such as `lib.Point` can appear in annotations,
+record construction and enum patterns. `lib.Event.Value(x)` uses a public
+exported enum, not a runtime record field; an exported type name alone is
+not a value. See [typed modules](typed-modules.md).

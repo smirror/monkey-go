@@ -8,6 +8,11 @@ import (
 )
 
 func (c *checker) memberCall(node *ast.CallExpression, field *ast.FieldExpression, expected *types.Type, ret *returns) *types.Type {
+	if qualifier,chosen:=c.moduleEnumQualifier(field);chosen {
+		if qualifier==nil {return nil}
+		c.result.CallModes[node]=make([]semantic.ArgumentMode,len(node.Arguments))
+		return c.enumMemberForType(field,qualifier,node.Arguments,expected,ret)
+	}
 	if c.result.Analysis.TypeMembers[field] {
 		c.result.CallModes[node] = make([]semantic.ArgumentMode, len(node.Arguments))
 		if c.scalarMemberError(field,true) { return nil }

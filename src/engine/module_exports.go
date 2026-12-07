@@ -24,7 +24,7 @@ func moduleExportProgram(program *ast.Program) (*ast.Program,[]string,[]diagnost
 	}
 	names,values,reports:=moduleExportEntries(exports)
 	if len(reports)!=0 {return nil,nil,reports}
-	var result ast.Expression=&ast.TupleLiteral{Token:exports.Token,Elements:values}
+	var result ast.Expression=&ast.TupleLiteral{Token:exports.Token,Elements:values,ModuleExports:true}
 	if len(values)==0 {result=&ast.UnitLiteral{Token:exports.Token}}
 	ast.SetSpan(result,exports.Span())
 	final:=*stmt

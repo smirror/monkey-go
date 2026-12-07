@@ -8,7 +8,7 @@ import (
 
 // Type grammar (only after a declaration colon or a function result arrow):
 // type = atom { "|" atom }
-// atom = name [ "[" type { "," type } "]" ]
+// atom = [ module "." ] name [ "[" type { "," type } "]" ]
 //
 //	| "(" [ type ] ")" | "fn" "(" [ parameter { "," parameter } ] ")" "->" type
 //
@@ -69,11 +69,28 @@ func (p *Parser) parseType() *ast.TypeExpression {
 }
 
 func (p *Parser) parseTypeAtom() *ast.TypeExpression {
+	return p.parseTypeAtomQualified(true)
+}
+
+// Member declarations and patterns reserve the final dot for the member.
+// A preceding module qualifier may be recognized without consuming that dot.
+func (p *Parser) parseMemberTypeAtom() *ast.TypeExpression {
+	qualified := false
+	if p.curTokenIs(token.IDENT) && p.peekTokenIs(token.DOT) {
+		before := p.checkpoint()
+		candidate:=p.parseTypeAtomQualified(true)
+		qualified=candidate!=nil && p.peekTokenIs(token.DOT) && len(p.errors)==len(before.parser.errors)
+		p.restore(before)
+	}
+	return p.parseTypeAtomQualified(qualified)
+}
+
+func (p *Parser) parseTypeAtomQualified(qualified bool) *ast.TypeExpression {
 	start := p.curToken.Span
 	var result *ast.TypeExpression
 	switch p.curToken.Type {
 	case token.IDENT:
-		result = p.parseNamedType()
+		result = p.parseNamedType(qualified)
 	case token.LPAREN:
 		result = p.parseGroupedType()
 	case token.FUNCTION:
@@ -88,8 +105,14 @@ func (p *Parser) parseTypeAtom() *ast.TypeExpression {
 	return result
 }
 
-func (p *Parser) parseNamedType() *ast.TypeExpression {
+func (p *Parser) parseNamedType(qualified bool) *ast.TypeExpression {
 	named := &ast.TypeExpression{Token: p.curToken, Form: ast.NamedType}
+	if qualified && p.peekTokenIs(token.DOT) {
+		named.Qualifier = p.curToken
+		p.nextToken()
+		if !p.expectPeek(token.IDENT) { return nil }
+		named.Token = p.curToken
+	}
 	if !p.peekTokenIs(token.LBRACKET) {
 		return named
 	}

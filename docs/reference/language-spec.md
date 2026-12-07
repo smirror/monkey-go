@@ -72,7 +72,7 @@ a function may specify its result after ->. The separate type grammar is:
 
 ```text
 type       = atom { "|" atom }
-atom       = name [ "[" type { "," type } "]" ]
+atom       = [ module "." ] name [ "[" type { "," type } "]" ]
            | "(" [ type ] ")"
            | "fn" [ "[" typeParameter { "," typeParameter } "]" ] "(" [ parameter { "," parameter } ] ")" "->" type
 parameter  = [ "lazy" ] type

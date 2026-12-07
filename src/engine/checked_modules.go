@@ -83,25 +83,36 @@ func (g *moduleGraph) check(name modulePath) (*checkedModule,[]diagnostic.Diagno
 	if len(reports)!=0 {return nil,reports}
 	checked:=typecheck.CheckWithImports(program,newTypeState(),g.importer(name))
 	if len(checked.Diagnostics)!=0 {return nil,checked.Diagnostics}
-	layout,reports:=moduleLayout(name,names,checked.Type,program.Span())
+	layout,reports:=moduleLayout(name,names,checked,program)
 	if len(reports)!=0 {return nil,reports}
 	executable,err:=typecheck.LowerInterpreter(checked)
 	if err!=nil {return nil,moduleReports(program.Span(),"module lowering: %s",err)}
 	return &checkedModule{program:executable,layout:layout},nil
 }
 
-func moduleLayout(name modulePath,names []string,typ *types.Type,site token.Span) (*types.Type,[]diagnostic.Diagnostic) {
+func moduleLayout(name modulePath,names []string,checked *typecheck.Result,program *ast.Program) (*types.Type,[]diagnostic.Diagnostic) {
+	typ,site:=checked.Type,program.Span()
 	if len(names)==0 && !types.Equal(typ,types.UnitType) ||
 		len(names)!=0 && typ.Kind()!=types.Tuple {
 		return nil,moduleReports(site,"typed module must complete with its declared exports")
 	}
 	var fields []types.Field
+	exported:=make(map[string]types.ExportedType)
 	if len(names)!=0 {
 		values:=typ.Arguments()
 		if len(values)!=len(names) {return nil,moduleReports(site,"invalid checked module export layout")}
-		for i,key:=range names {fields=append(fields,types.Field{Name:key,Type:values[i]})}
+		tuple:=program.Statements[len(program.Statements)-1].(*ast.ExpressionStatement).Expression.(*ast.TupleLiteral)
+		for i,key:=range names {
+			if id,ok:=tuple.Elements[i].(*ast.Identifier);ok && checked.Analysis.TypeExports[id] {
+				entry,ok:=checked.Next.ExportedType(id.Value)
+				if !ok {return nil,moduleReports(id.Span(),"invalid checked type export %s",id.Value)}
+				exported[key]=entry
+				continue
+			}
+			fields=append(fields,types.Field{Name:key,Type:values[i]})
+		}
 	}
-	layout,err:=types.NewModuleNamespace(string(name),fields)
+	layout,err:=types.NewModuleNamespaceWithTypes(string(name),fields,exported)
 	if err!=nil {return nil,moduleReports(site,"invalid module exports: %s",err)}
 	return layout,nil
 }

@@ -88,7 +88,7 @@ func (p *Parser) parseEnumPayload(read func() bool) bool {
 }
 
 func (p *Parser) enumQualifier() (*ast.TypeExpression, token.Token, bool) {
-	typ := p.parseTypeAtom()
+	typ := p.parseMemberTypeAtom()
 	if typ == nil || !p.expectPeek(token.DOT) { return nil, token.Token{}, false }
 	if !p.expectPeek(token.IDENT) {
 		return nil, token.Token{}, false
@@ -101,7 +101,7 @@ func (p *Parser) parseEnumPattern(pattern *ast.Pattern) bool {
 	if !ok {
 		return false
 	}
-	if typ.Token.Literal=="Option" || typ.Token.Literal=="Result" {
+	if typ.Qualifier.Literal=="" && (typ.Token.Literal=="Option" || typ.Token.Literal=="Result") {
 		return p.parseQualifiedTagPattern(pattern,typ,variant)
 	}
 	pattern.Kind = ast.EnumPattern

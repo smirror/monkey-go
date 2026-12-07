@@ -48,7 +48,10 @@ func (c *checker) checkedVariant(layout *types.Type, span token.Span, variant to
 // Source member syntax is resolved before typing. The field denotes a
 // nominal variant, not a first-class callable or a runtime receiver.
 func (c *checker) enumMember(field *ast.FieldExpression, elements []ast.Expression, expected *types.Type, ret *returns) *types.Type {
-	qualifier := ast.TypeQualifier(field)
+	return c.enumMemberForType(field,ast.TypeQualifier(field),elements,expected,ret)
+}
+
+func (c *checker) enumMemberForType(field *ast.FieldExpression,qualifier *ast.TypeExpression,elements []ast.Expression,expected *types.Type,ret *returns) *types.Type {
 	layout, payload := c.checkedVariant(c.constructionLayout(qualifier, expected), qualifier.Span(), field.Name, len(elements))
 	if layout == nil {
 		return nil
@@ -64,4 +67,25 @@ func (c *checker) enumMember(field *ast.FieldExpression, elements []ast.Expressi
 		return types.NeverType
 	}
 	return c.solver.Resolve(layout)
+}
+
+// Qualified module type members are recognized from checked namespace
+// identity, not capitalization or a fallback after a value error.
+func (c *checker) moduleEnumQualifier(field *ast.FieldExpression) (*ast.TypeExpression,bool) {
+	member,ok:=field.Left.(*ast.FieldExpression)
+	if !ok {return nil,false}
+	owner,ok:=member.Left.(*ast.Identifier)
+	if !ok {return nil,false}
+	id:=c.result.Analysis.References[owner].Binding
+	namespace:=c.solver.Resolve(c.bindings[id])
+	if !namespace.IsModuleNamespace() {return nil,false}
+	if _,ok:=namespace.ExportedType(member.Name.Literal);!ok {return nil,false}
+	if b:=c.result.Analysis.Bindings[id];b.Mutable || b.ByName {
+		c.errorAt(owner.Span(),"type qualifier must be an immutable eager module binding")
+		return nil,true
+	}
+	qualifier:=ast.TypeQualifier(field)
+	c.result.Analysis.TypeQualifiers[qualifier]=id
+	c.result.Analysis.TypeMembers[field]=true
+	return qualifier,true
 }
