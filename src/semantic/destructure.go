@@ -3,6 +3,7 @@ package semantic
 import "monkey-go/src/ast"
 
 func (r *resolver) destructure(node *ast.DestructureStatement, ctx context) {
+	r.typeSyntax(node.Annotation,ctx)
 	// All initializer references resolve before any leaf is declared.
 	r.expression(node.Value, ctx)
 	r.declarePattern(node.Pattern, declaration{kind: LocalBinding, mutable: node.Mutable}, ctx)

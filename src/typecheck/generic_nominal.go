@@ -63,10 +63,15 @@ func (c *checker) applyNominal(node *ast.TypeExpression, decl *types.Nominal, ar
 // of the same declaration, or fresh variables constrained by the payloads.
 // Ordinary type annotations always require the full argument list.
 func (c *checker) constructionLayout(node *ast.TypeExpression, expected *types.Type) *types.Type {
+	if len(node.Arguments)!=0 {return c.annotation(node)}
 	decl := c.genericTypes[node.Token.Literal]
-	if decl == nil || len(node.Arguments) != 0 {
-		return c.annotation(node)
+	if node.Qualifier.Literal!="" {
+		entry,ok:=c.moduleType(node)
+		if !ok {return nil}
+		decl=entry.Generic
+		if decl==nil {return c.note(node,entry.Closed)}
 	}
+	if decl == nil {return c.annotation(node)}
 	if decl.Matches(expected) {
 		return c.note(node, expected)
 	}

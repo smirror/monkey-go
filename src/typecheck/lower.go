@@ -74,6 +74,8 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 		return eraseFunctionAnnotations(n), true
 	case *ast.RecordLiteral:
 		return l.recordLiteral(n), true
+	case *ast.TupleLiteral:
+		if n.ModuleExports {return l.moduleExportTuple(n),true}
 	case *ast.FieldExpression:
 		if l.result.Analysis.TypeMembers[n] {
 			if tag:=ast.TaggedConstructor(n); tag!="" {

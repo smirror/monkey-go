@@ -29,6 +29,7 @@ type TypeParameter struct {
 type TypeExpression struct {
 	SourceLocation
 	Token      token.Token
+	Qualifier token.Token // optional module namespace in a named type
 	Form       TypeForm
 	Arguments  []*TypeExpression
 	Parameters []TypeParameter
@@ -55,10 +56,12 @@ func (t *TypeExpression) String() string {
 }
 
 func (t *TypeExpression) namedString() string {
+	name := t.Token.Literal
+	if t.Qualifier.Literal != "" { name = t.Qualifier.Literal + "." + name }
 	if len(t.Arguments) == 0 {
-		return t.Token.Literal + annotationString(": ",t.Constraint)
+		return name + annotationString(": ",t.Constraint)
 	}
-	return t.Token.Literal + "[" + typeStrings(t.Arguments, ", ") + "]"
+	return name + "[" + typeStrings(t.Arguments, ", ") + "]"
 }
 
 func (t *TypeExpression) functionString() string {

@@ -98,3 +98,9 @@ executed method from an append-only, session-local registry. Entries
 retain their lexical closures; unexecuted declarations are not installed.
 Dispatch does not fall back to fields, free functions, or unrelated methods.
 See [interface constraints](../../docs/reference/interface-constraints.md).
+
+Module-qualified type expressions resolve the namespace's lexical binding ID
+without a runtime read or capture. Synthetic final module export tuples
+record type-only identifiers separately from value references. The checker
+validates those entries and publishes their descriptors; lowering erases
+them from runtime storage.

@@ -51,8 +51,64 @@ print(math.name)             // math
 - Return inside functions is supported; an early return from module
   initialization is rejected. Module-local macro and lexical definitions
   are isolated. The same name in another module is not the same declaration.
-  Public type-name imports, cross-module method/impl registration, and
-  cross-module macro exports are not part of this first typed module slice.
+  Public type names may be exported explicitly as described below.
+  Importing a module's method/impl registrations, interface contracts and
+  macro definitions is not yet supported.
+
+
+## Public type names
+
+A bare declared type in the final export map publishes its type name,
+without creating a runtime value. Concrete structs, enums, transparent
+aliases and generic nominal families can be exported. The export key
+is the public name, which may differ from the declaration name.
+
+```monkey
+// geometry.mk
+struct Point { x: i64, y: i64 }
+struct Box[T] { value: T }
+enum Event { Idle, Move(Point) }
+type Count = i64
+
+fn sum(p: Point) { p.x + p.y }
+{"Point": Point, "Box": Box, "Event": Event, "Count": Count, "sum": sum}
+```
+
+```monkey
+// main.mk
+let geo = import("geometry.mk")
+let p: geo.Point = new geo.Point { x: 20, y: 22 }
+let boxed: geo.Box[u8] = new geo.Box { value: 42 }
+type Position = geo.Point
+
+let event = geo.Event.Move(p)
+match event {
+    geo.Event.Idle => 0,
+    geo.Event.Move(v) => geo.sum(v),
+} // 42
+```
+
+Type qualification resolves an immutable eager binding whose checked type
+is a module namespace, in lexical declaration order. A type name is never
+a first-class value: reading `geo.Point` as a value is an error, and a
+type-only export is absent from the runtime namespace. If both a type and
+a value have the same bare export identifier, the module must disambiguate
+by renaming one. Type annotations and record constructors can refer to
+qualified generic families and infer construction arguments as usual.
+Qualified enum patterns use the same type syntax. Enum construction can
+infer a generic layout with `geo.Choice.Value(x)`; explicit concrete
+specializations can be named using `type Choice = geo.Choice[u8]` and
+then constructed with `Choice.Value(x)`. Direct bracketed module-qualified
+enum member expressions are not supported yet.
+
+Re-exporting a closed imported type via a local alias preserves its
+identity. Loading the same normalized module path again does not create
+new nominal types, even across REPL submissions. Different modules that
+declare identically shaped records or enums still have distinct identities.
+Only listed type names are public; private names cannot be used in
+qualified annotations. Existing local method declarations can use a
+qualified receiver, but a dependency's method and impl registrations
+do not automatically become visible to the importer.
 
 ## Checking and initialization
 

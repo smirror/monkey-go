@@ -145,6 +145,8 @@ type Analysis struct {
 	Calls            map[*ast.CallExpression]Call
 	TypeApplications map[*ast.IndexExpression]bool // chosen type application, not value index
 	TypeCalls map[*ast.CallExpression]bool // bare type-name conversion, not a value call
+	TypeExports map[*ast.Identifier]bool // type-only entries in a synthetic module export tuple
+	TypeQualifiers map[*ast.TypeExpression]BindingID // lexical namespace of qualified type syntax
 	TypeMembers map[*ast.FieldExpression]bool // qualifier is a type name, not a runtime receiver
 	MethodCalls map[*ast.CallExpression]BindingID // selected by the type checker
 	ConstraintCalls map[*ast.CallExpression]*types.Interface // checked generic receiver calls

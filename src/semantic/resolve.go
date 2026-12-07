@@ -56,6 +56,8 @@ func newAnalysis(program *ast.Program, state *State) *Analysis {
 		Loops:     make(map[ast.Statement]Loop), Controls: make(map[ast.Statement]LoopID),
 		Calls: make(map[*ast.CallExpression]Call), TypeApplications: make(map[*ast.IndexExpression]bool),
 		TypeCalls: make(map[*ast.CallExpression]bool),
+		TypeExports: make(map[*ast.Identifier]bool),
+		TypeQualifiers: make(map[*ast.TypeExpression]BindingID),
 		TypeMembers: make(map[*ast.FieldExpression]bool),
 		MethodCalls: make(map[*ast.CallExpression]BindingID),
 		ConstraintCalls: make(map[*ast.CallExpression]*types.Interface),

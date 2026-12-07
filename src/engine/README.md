@@ -42,3 +42,11 @@ an import-signature resolver, not a filesystem or runtime capability.
 See [typed modules](../../docs/reference/typed-modules.md).
 
 See [type checking](../../docs/reference/type-checking.md) for inference and representation rules.
+
+Public type exports use a synthetic final tuple with analysis-only entries
+for bare type identifiers. The checker records their declaration identities;
+lowering erases those entries and the namespace layout stores their
+immutable static descriptors separately from runtime fields. Qualified
+annotations resolve the namespace binding in the shared semantic IR.
+No type names become runtime objects. Public type descriptors are preserved
+in the pinned checked module snapshot, including generic nominal identity.

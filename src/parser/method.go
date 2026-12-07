@@ -11,7 +11,7 @@ func (p *Parser) parseNamedCallableDeclaration() ast.Statement {
 	p.nextToken()
 	name := p.curToken
 	if open.Literal == "method" {
-		receiver := p.parseTypeAtom()
+		receiver := p.parseMemberTypeAtom()
 		if receiver == nil || !p.expectPeek(token.DOT) || !p.expectPeek(token.IDENT) { return nil }
 		if node := p.parseMethodBody(open, receiver, p.curToken); node != nil { return node }
 		return nil

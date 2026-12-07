@@ -81,6 +81,7 @@ func (r *resolver) resolveCallTarget(expr ast.Expression, ctx context) signature
 	sig := r.callableSignature(index.Left)
 	if index.Index == nil || r.knownUserCallable(index.Left, sig) {
 		r.result.TypeApplications[index] = true
+		for _,arg:=range index.TypeArguments {r.typeSyntax(arg,ctx)}
 		return sig
 	}
 	r.subscriptCoordinates(index.Indices(), ctx)

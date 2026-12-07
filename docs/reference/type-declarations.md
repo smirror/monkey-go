@@ -122,3 +122,11 @@ are not first-class values, and an expression such as `E.A` is ambiguous
 if E is both a visible value and a type name. A pattern such as `E.A`
 has a type qualifier, since value-member access is not a pattern.
 See [member access](member-access.md).
+
+## Module-qualified types
+
+A typed module may export a concrete type or generic nominal family. Use
+`lib.Point`, `lib.Box[i64]` in annotations, and `new lib.Point { ... }` in
+construction. A local alias `type Point = lib.Point` preserves nominal
+identity. See [typed modules](typed-modules.md) for visibility and the
+static-only export contract.

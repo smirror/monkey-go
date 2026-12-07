@@ -61,3 +61,17 @@ func TestUnifiedSyntaxRejections(t *testing.T) {
 		if len(p.Diagnostics())==0 {t.Fatalf("accepted %q",source)}
 	}
 }
+
+func TestQualifiedTypeSyntax(t *testing.T) {
+	p:=parseLocatedProgram(t,"let p:lib.Box[i64]=new lib.Box[i64]{value:42}; type Alias=lib.Point; method Point.read(self){self.value}; match x{lib.Choice[i64].Value(v)=>v,lib.Choice[i64].Empty=>0}")
+	binder:=p.Statements[0].(*ast.LetStatement)
+	if binder.Name.Annotation.String()!="lib.Box[i64]" || binder.Value.(*ast.RecordLiteral).Type.String()!="lib.Box[i64]" {
+		t.Fatal("qualified type or generic argument lost")
+	}
+	decl:=p.Statements[1].(*ast.TypeAliasStatement)
+	if decl.Target.String()!="lib.Point" {t.Fatal(decl.Target)}
+	method:=p.Statements[2].(*ast.MethodStatement)
+	if method.Receiver.String()!="Point" || method.Name.Literal!="read" {t.Fatal("method qualifier consumed its member")}
+	m:=p.Statements[3].(*ast.ExpressionStatement).Expression.(*ast.MatchExpression)
+	if m.Arms[0].Pattern.String()!="lib.Choice[i64].Value(v)" {t.Fatal(m.Arms[0].Pattern)}
+}

@@ -104,6 +104,12 @@ func (c *checker) annotationArguments(nodes []*ast.TypeExpression) []*types.Type
 }
 
 func (c *checker) namedType(node *ast.TypeExpression) *types.Type {
+	if node.Qualifier.Literal!="" {
+		entry,ok:=c.moduleType(node)
+		if !ok {return nil}
+		if entry.Generic!=nil {return c.applyNominal(node,entry.Generic,c.annotationArguments(node.Arguments))}
+		return c.declaredAnnotation(node,entry.Closed)
+	}
 	name := node.Token.Literal
 	if typ := c.typeNames[name]; typ != nil {
 		if len(node.Arguments) != 0 {

@@ -26,6 +26,7 @@ func (r *resolver) annotationShape(node *ast.TypeExpression) annotationShape {
 }
 
 func (r *resolver) namedAnnotationShape(node *ast.TypeExpression) annotationShape {
+	if node.Qualifier.Literal != "" {return annotationShape{}}
 	if len(node.Arguments) == 0 {
 		return r.state.typeShapes[node.Token.Literal]
 	}
