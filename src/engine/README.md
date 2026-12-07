@@ -58,3 +58,7 @@ reconciliation keeps only successfully initialized namespace identities.
 The interpreter shares a nominal registry across isolated checked module
 environments, with nested initialization transactions for registration.
 No user code runs while building module signatures.
+
+See [performance measurement](../conformance/PERFORMANCE.md) for the
+correctness-checked phase and session benchmarks. Production execution has
+no timing hooks or benchmarking dependencies.
