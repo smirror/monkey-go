@@ -9,6 +9,12 @@ import (
 // stored Option value. Absence at any coordinate yields None.
 func (c *checker) subscript(node *ast.IndexExpression, ret *returns) *types.Type {
 	collection := c.expression(node.Left, nil, ret)
+	if collection==nil {return nil}
+	if !c.chooseMemberBracket(node,false) {return nil}
+	return c.subscriptCollection(node,collection,ret)
+}
+
+func (c *checker) subscriptCollection(node *ast.IndexExpression,collection *types.Type,ret *returns) *types.Type {
 	if collection.Kind() == types.Matrix {
 		return c.matrixRead(collection, node.Indices(), false, node, ret)
 	}

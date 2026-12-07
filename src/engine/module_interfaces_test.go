@@ -42,6 +42,8 @@ func TestPublicModuleInterfacesAndMethods(t *testing.T) {
 	executeTypedWant(t,s,`let api=import("api.mk"); let nums=import("numbers.mk"); nums.initial`,"42")
 	executeTypedWant(t,s,`let n=new nums.Number{value:19}; n.read()+n.times(2)`,"59")
 	executeTypedWant(t,s,`api.double(n)`,"42")
+	executeTypedWant(t,s,`api.compare[nums.Number](n,n)`,"true")
+	typedFailureWant(t,s,`api.double[nums.Number](n)`,"named generic parameters")
 	executeTypedWant(t,s,`api.double(new nums.Box[i64]{value:21})`,"42")
 	executeTypedWant(t,s,`api.double(nums.Signal.Value(21))`,"42")
 	executeTypedWant(t,s,`fn read[T:api.Reader](x:T){x.read()}; read[nums.Number](n)`,"21")

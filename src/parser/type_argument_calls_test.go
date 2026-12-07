@@ -12,6 +12,10 @@ func TestBracketCallCandidates(t *testing.T) {
 		value  bool
 	}{
 		{"f[i64](1)", 1, true},
+		{"lib.identity[i64](1)",1,true},
+		{"lib.identity[lib.Box[i64]](x)",1,true},
+		{"lib.identity[fn(i64)->i64](f)",1,false},
+		{"record.items[i+1](2)",0,true},
 		{"f[Array[i64]]([])", 1, true},
 		{"f[HashMap[String,i64]]({})", 1, false},
 		{"f[i64,String](1,\"x\")", 2, true},
@@ -37,5 +41,18 @@ func TestBracketCallCandidates(t *testing.T) {
 	index := program.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.IndexExpression)
 	if len(index.TypeArguments) != 0 || index.Index == nil {
 		t.Fatal("ordinary index acquired type arguments")
+	}
+}
+
+func TestQualifiedEnumBracketCandidate(t *testing.T) {
+	for _,source:=range []string{"lib.Choice[u8].Value(42)","lib.Choice[u8].Empty","lib.Choice[lib.Box[i64]].Empty"} {
+		program:=parseLocatedProgram(t,source)
+		expr:=program.Statements[0].(*ast.ExpressionStatement).Expression
+		if call,ok:=expr.(*ast.CallExpression);ok {expr=call.Function}
+		field:=expr.(*ast.FieldExpression)
+		owner,typ:=ast.ModuleTypeQualifier(field)
+		if owner==nil || owner.Value!="lib" || typ.Token.Literal!="Choice" || len(typ.Arguments)!=1 {
+			t.Fatalf("qualified candidate lost: %s",source)
+		}
 	}
 }

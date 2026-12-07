@@ -143,6 +143,7 @@ type Analysis struct {
 	Loops            map[ast.Statement]Loop
 	Controls         map[ast.Statement]LoopID
 	Calls            map[*ast.CallExpression]Call
+	MemberBrackets map[*ast.IndexExpression]*BracketAlternatives // deferred member bracket choice
 	TypeApplications map[*ast.IndexExpression]bool // chosen type application, not value index
 	TypeCalls map[*ast.CallExpression]bool // bare type-name conversion, not a value call
 	RootModuleImports map[*ast.LetStatement]bool // direct immutable top-level imports activate public method signatures
