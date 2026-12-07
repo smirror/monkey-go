@@ -54,7 +54,8 @@ let add = fn(a: i64, b: i64) -> i64 { a + b };
   imports, general overloaded builtin values/aliases, broad overload solving
   and full definite-return analysis are not supported.
   Explicit named generic declarations and same-instantiation recursion are
-  supported; see [explicit generics](explicit-generics.md). Typed direct
+  supported. Generic parameters require annotations; the result type may be
+  inferred when it is fully determined. See [explicit generics](explicit-generics.md). Typed direct
   callback literals and callable bindings are supported; builtin-as-value
   signatures need further work.
 

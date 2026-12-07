@@ -5,7 +5,7 @@ interface Reader {
     fn read() -> i64;
 }
 
-fn read[T: Reader](value: T) -> i64 {
+fn read[T: Reader](value: T) {
     value.read()
 }
 
@@ -44,9 +44,9 @@ it does not implicitly write back to the caller. Extra methods are allowed.
 ## Generic checking
 
 A quantified parameter may name one previously declared interface:
-`fn read[T: Reader](value: T) -> i64`. Existing parameter/result annotations
-remain required; call-site type arguments are inferred normally or given
-explicitly. Generic bodies are checked using rigid variables and may call
+`fn read[T: Reader](value: T) -> i64`. Parameter annotations are required;
+the result annotation can be omitted when the body determines its type.
+Call-site type arguments are inferred normally or given explicitly. Generic bodies are checked using rigid variables and may call
 only methods guaranteed by the declared bound. A stronger structural
 bound can satisfy a weaker one in a nested generic call. Constraint
 requirements do not make numeric operators, fields or other operations
