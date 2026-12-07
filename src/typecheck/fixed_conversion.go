@@ -5,30 +5,7 @@ import (
 	"monkey-go/src/types"
 )
 
-func (c *checker) fixedQualifier(field *ast.FieldExpression) *types.Type {
-	identifier, ok := field.Left.(*ast.Identifier)
-	if !ok { return nil }
-	name:=identifier.Value
-	typ:=c.declaredTypes[name]
-	if typ==nil {
-		typ,_=types.SourcePrimitive(name)
-	}
-	if types.FixedNumeric(typ) {
-		return typ
-	}
-	return nil
-}
-
-func (c *checker) fixedConversion(node *ast.CallExpression,field *ast.FieldExpression,target *types.Type,ret *returns) *types.Type {
-	if field.Name.Literal!="from" {
-		c.errorAt(field.Name.Span,"unknown type member %s on %s",field.Name.Literal,Display(target))
-		return nil
-	}
-	return c.convertScalar(node,field,target,ret)
-}
-
-// Direct type-name calls and legacy qualified conversions share checks and
-// the same runtime scalar conversion implementation.
+// Scalar type calls share the existing checked conversion semantics.
 func (c *checker) typeConversion(node *ast.CallExpression, ret *returns) *types.Type {
 	name:=node.Function.(*ast.Identifier)
 	target:=c.declaredTypes[name.Value]

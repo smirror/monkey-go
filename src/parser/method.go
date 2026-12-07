@@ -6,7 +6,6 @@ import (
 )
 
 // Normalize named functions and methods to the same callable representation.
-// The previous qualified fn syntax remains accepted for compatibility.
 func (p *Parser) parseNamedCallableDeclaration() ast.Statement {
 	open := p.curToken
 	p.nextToken()
@@ -14,14 +13,6 @@ func (p *Parser) parseNamedCallableDeclaration() ast.Statement {
 	if open.Literal == "method" {
 		receiver := p.parseTypeAtom()
 		if receiver == nil || !p.expectPeek(token.DOT) || !p.expectPeek(token.IDENT) { return nil }
-		if node := p.parseMethodBody(open, receiver, p.curToken); node != nil { return node }
-		return nil
-	}
-	if p.peekTokenIs(token.DOT) {
-		receiver := &ast.TypeExpression{Token: name, Form: ast.NamedType}
-		p.locate(receiver, name.Span)
-		p.nextToken()
-		if !p.expectPeek(token.IDENT) { return nil }
 		if node := p.parseMethodBody(open, receiver, p.curToken); node != nil { return node }
 		return nil
 	}

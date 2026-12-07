@@ -49,9 +49,11 @@ func TestStandardTagShortConstructors(t *testing.T) {
 		for _,tc:=range []struct{source,want string}{
 			{"(some(42)==Option.Some(42),none()==Option.None,ok(42)==Result.Ok(42),err(\"bad\")==Result.Err(\"bad\"))","(true, true, true, true)"},
 			{"match some(42){Option.Some(v)=>v,Option.None=>0}","42"},
-			{"let r:Result[i64,String]=ok(42); match r{Result.Ok(v)=>v,Result.Err(_)=>0}","42"},
 		}{
-			if options.Typed { executeTypedWant(t,s,tc.source,tc.want) } else if tc.source[:5]!="let r" {assertValue(t,s.Execute("tags.mk",tc.source),tc.want)}
+			if options.Typed { executeTypedWant(t,s,tc.source,tc.want) } else {assertValue(t,s.Execute("tags.mk",tc.source),tc.want)}
+		}
+		if options.Typed {
+			executeTypedWant(t,s,"let r:Result[i64,String]=ok(42); match r{Result.Ok(v)=>v,Result.Err(_)=>0}","42")
 		}
 	}
 }

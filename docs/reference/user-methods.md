@@ -21,7 +21,7 @@ q.sum(); // 10
 
 A direct top-level declaration `method Type.name(self, ...)` attaches
 an operation to a previously declared nominal Struct or Enum. It reuses
-the callable header and body. The old qualified `fn` syntax is accepted for compatibility.
+the callable header and body.
 The first parameter must be `self` or `mut self`, with its type
 inferred from the qualifier. Other parameters and the return value use
 ordinary annotation/inference rules; the resulting signature must be

@@ -54,7 +54,7 @@ definitions. A matching method alone never implies conformance.
 
 A standalone method uses `method Type.name(self, ...)`. Inside `interface`
 and `impl`, the enclosing declaration supplies its owner, so no method keyword
-is necessary. Older prefixed signatures remain accepted during migration.
+is necessary.
 
 ## Generic checking
 

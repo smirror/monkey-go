@@ -55,7 +55,7 @@ Scalar conversions use the destination type name directly, such as
 `i32(value)`, `u128(value)`, `f32(value)`, `i64(value)`, and `String(value)`.
 A bare call first resolves ordinary lexical value bindings; when there is
 no visible value, a scalar type name or closed scalar alias names a conversion.
-The older conversion spellings remain accepted during migration.
+Type-qualified `.from(...)` is not a scalar conversion form.
 
 Interface-constrained generic receivers use the same member-call syntax
 as concrete receivers. See [interface constraints](interface-constraints.md).

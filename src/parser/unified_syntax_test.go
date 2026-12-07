@@ -51,6 +51,9 @@ func TestUnifiedSyntaxRejections(t *testing.T) {
 		"interface R {read()->i64}", "interface R {read(self,x)->i64}",
 		"interface R {read(self,x: impl R)->i64}",
 		"impl N: R {read(self)}","macro name(x,x){x}",
+		"fn Number.read(self){self.value}",
+		"interface R {method read()->i64;}",
+		"impl N: R {method read(self){1}}",
 		"match x{Option.Ok(v)=>v}", "match x{Result.Some(v)=>v}",
 		"match x{Option.Some()=>0}", "match x{Option[i64].Some(v)=>v}",
 	}{

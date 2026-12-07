@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"monkey-go/src/ast"
 	"monkey-go/src/literalfit"
-	"monkey-go/src/types"
 )
 
 // LowerInterpreter creates an executable copy only from a successful
@@ -98,11 +97,6 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 				out.Arguments=make([]ast.Expression,len(n.Arguments))
 				for i,arg:=range n.Arguments {out.Arguments[i]=ast.Rewrite(arg,l.node).(ast.Expression)}
 				return &out,false
-			}
-			if target:=l.result.Analysis.Types[field];types.FixedNumeric(target) {
-				out:=*n
-				out.ConversionTarget=target
-				return &out,true
 			}
 			return l.enumMember(field, n.Arguments, n.Span()), true
 		}

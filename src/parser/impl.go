@@ -21,9 +21,6 @@ func (p *Parser) parseImplDeclaration() ast.Statement {
 	for !p.peekTokenIs(token.RBRACE) {
 		if !p.expectPeek(token.IDENT) { return nil }
 		open := p.curToken
-		if open.Literal == "method" && p.peekTokenIs(token.IDENT) {
-			p.nextToken() // previous prefixed spelling
-		}
 		copyReceiver := *receiver
 		method := p.parseMethodBody(open, &copyReceiver, p.curToken)
 		if method == nil { return nil }

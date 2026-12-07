@@ -18,6 +18,6 @@ func TestGenericNominalExecutionAcrossSubmissions(t *testing.T) {
 func TestGenericNominalConcreteMethods(t *testing.T) {
 	s:=NewSession(Options{Typed:true})
 	executeTypedWant(t,s,"struct Box[T]{value:T}; method Box[i64].get(self){self.value}; method Box[String].get(self){self.value.len()}; (new Box{value:42}.get(),new Box{value:\"abc\"}.get())","(42, 3)")
-	executeTypedWant(t,s,"interface Reader{method read()->i64}; impl Box[i64]: Reader {method read(self){self.value}}; impl Box[String]: Reader {method read(self){self.value.len()}}; fn read[T:Reader](x:T){x.read()}; (read(new Box{value:42}),read(new Box{value:\"abc\"}))","(42, 3)")
+	executeTypedWant(t,s,"interface Reader{read(self)->i64}; impl Box[i64]: Reader {read(self){self.value}}; impl Box[String]: Reader {read(self){self.value.len()}}; fn read[T:Reader](x:T){x.read()}; (read(new Box{value:42}),read(new Box{value:\"abc\"}))","(42, 3)")
 	typedFailureWant(t,s,"read(new Box{value:true})","missing explicit impl")
 }

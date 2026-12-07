@@ -10,9 +10,6 @@ import (
 func (c *checker) memberCall(node *ast.CallExpression, field *ast.FieldExpression, expected *types.Type, ret *returns) *types.Type {
 	if c.result.Analysis.TypeMembers[field] {
 		c.result.CallModes[node] = make([]semantic.ArgumentMode, len(node.Arguments))
-		if target:=c.fixedQualifier(field);target!=nil {
-			return c.fixedConversion(node,field,target,ret)
-		}
 		if ast.IsTaggedQualifier(field) { return c.taggedMember(field,node.Arguments,expected,ret) }
 		return c.enumMember(field, node.Arguments, expected, ret)
 	}

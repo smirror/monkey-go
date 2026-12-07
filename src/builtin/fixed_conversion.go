@@ -12,7 +12,7 @@ import (
 
 var decimalInteger = regexp.MustCompile(`^[+-]?[0-9]+$`)
 
-// ConvertFixed implements Type.from(value). All integer targets share
+// ConvertFixed implements non-default-width Type(value). All integer targets share
 // checked range semantics, including u64 and signed/unsigned 128 bits.
 func ConvertFixed(target *types.Type,value object.Object) object.Object {
 	if !types.FixedNumeric(target) {

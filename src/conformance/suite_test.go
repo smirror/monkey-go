@@ -112,8 +112,8 @@ func TestTypedEnumConformance(t *testing.T) {
 
 func TestTypedUserMethodConformance(t *testing.T) {
 	for _,tc:=range []struct{name,source,kind,inspect string}{
-		{"method-value","struct P{x:i64}; fn P.shift(mut self,n:i64)->P{self.x+=n;self}; let a=new P{x:1}; (a,a.shift(41))","TUPLE","(P {x: 1}, P {x: 42})"},
-		{"enum-method","enum E{A,B(i64)}; fn E.value(self){match self{E.A=>0,E.B(n)=>n}}; E.B(42).value()","INTEGER","42"},
+		{"method-value","struct P{x:i64}; method P.shift(mut self,n:i64)->P{self.x+=n;self}; let a=new P{x:1}; (a,a.shift(41))","TUPLE","(P {x: 1}, P {x: 42})"},
+		{"enum-method","enum E{A,B(i64)}; method E.value(self){match self{E.A=>0,E.B(n)=>n}}; E.B(42).value()","INTEGER","42"},
 	}{
 		t.Run(tc.name,func(t *testing.T){
 			c:=Case{Name:tc.name,Steps:[]Step{{File:"case.mk",Source:tc.source,Want:Outcome{Value:&Value{Type:tc.kind,Inspect:tc.inspect}}}}}
@@ -154,8 +154,8 @@ func TestAllIntegerWidthsConformance(t *testing.T) {
 
 func TestInterfaceConstraintConformance(t *testing.T) {
 	for _,tc:=range []struct{name,source,kind,inspect string}{
-		{"struct-constraint","interface Reader{method read()->i64}; let f=fn[T:Reader](x:T)->i64{x.read()}; struct P{x:i64}; impl P: Reader {method read(self){self.x}}; f(new P{x:42})","INTEGER","42"},
-		{"enum-constraint","interface Reader{method read()->i64}; enum E{Value(i64)}; impl E: Reader {method read(self){match self{E.Value(n)=>n}}}; let f=fn[T:Reader](x:T)->i64{x.read()}; f[E](E.Value(42))","INTEGER","42"},
+		{"struct-constraint","interface Reader{read(self)->i64}; let f=fn[T:Reader](x:T)->i64{x.read()}; struct P{x:i64}; impl P: Reader {read(self){self.x}}; f(new P{x:42})","INTEGER","42"},
+		{"enum-constraint","interface Reader{read(self)->i64}; enum E{Value(i64)}; impl E: Reader {read(self){match self{E.Value(n)=>n}}}; let f=fn[T:Reader](x:T)->i64{x.read()}; f[E](E.Value(42))","INTEGER","42"},
 	}{
 		t.Run(tc.name,func(t *testing.T){
 			c:=Case{Name:tc.name,Steps:[]Step{{File:"case.mk",Source:tc.source,Want:Outcome{Value:&Value{Type:tc.kind,Inspect:tc.inspect}}}}}

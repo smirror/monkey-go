@@ -2,6 +2,7 @@ package ast
 
 import (
 	"monkey-go/src/token"
+	"strconv"
 	"strings"
 )
 
@@ -23,7 +24,13 @@ func (n *InterfaceStatement) TokenLiteral() string {return n.Token.Literal}
 func (n *InterfaceStatement) String() string {
 	items:=make([]string,len(n.Methods))
 	for i,m:=range n.Methods {
-		items[i]="method "+m.Name.Literal+strings.TrimPrefix(m.Signature.String(),"fn")
+		params:=[]string{"self"}
+		for j,param:=range m.Signature.Parameters {
+			name:="p"+strconv.Itoa(j+1)
+			if param.ByName { name="lazy "+name }
+			params=append(params,name+": "+param.Type.String())
+		}
+		items[i]=m.Name.Literal+"("+strings.Join(params,", ")+") -> "+m.Signature.Result.String()
 	}
 	return "interface "+n.Name.Literal+" {"+strings.Join(items,"; ")+"}"
 }

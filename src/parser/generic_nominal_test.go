@@ -7,7 +7,7 @@ import (
 )
 
 func TestGenericNominalSyntax(t *testing.T) {
-	p:=parseLocatedProgram(t,"struct Pair[A,B]{first:A,second:B}; enum Choice[T]{Empty,Value(T)}; new Pair[i64,String]{first:1,second:\"x\"}; Choice[i64].Value(1); match x{Choice[i64].Value(v)=>v,Choice[i64].Empty=>0}; method Pair[i64,String].get(self){self.first}; impl Pair[i64,String]: Reader {method read(self){self.first}}")
+	p:=parseLocatedProgram(t,"struct Pair[A,B]{first:A,second:B}; enum Choice[T]{Empty,Value(T)}; new Pair[i64,String]{first:1,second:\"x\"}; Choice[i64].Value(1); match x{Choice[i64].Value(v)=>v,Choice[i64].Empty=>0}; method Pair[i64,String].get(self){self.first}; impl Pair[i64,String]: Reader {read(self){self.first}}")
 	s:=p.Statements[0].(*ast.StructStatement)
 	e:=p.Statements[1].(*ast.EnumStatement)
 	if len(s.TypeParameters)!=2 || len(e.TypeParameters)!=1 || s.TypeParameters[1].String()!="B" {t.Fatal("type parameters lost")}
