@@ -6,7 +6,7 @@ identity[i64](42);
 identity("text");
 
 fn repeat[T](x: T, n: i64) -> T {
-    if (n == 0) { x } else { repeat[T](x, n - 1) }
+    if n == 0 { x } else { repeat[T](x, n - 1) }
 }
 repeat[String]("text", 3);
 ```
@@ -55,7 +55,7 @@ additional type parameters or infer a signature from later calls. For example:
 
 ```monkey
 fn identity[T](x) -> T { x }
-fn wrap[T](x: T) { some(x) }
+fn wrap[T](x: T) { Option.Some(x) }
 fn apply[T](f: fn(T) -> T, x) { f(x) }
 identity(42); // 42
 wrap("text"); // Some(text)
@@ -78,3 +78,7 @@ inferred or explicit; explicit implementations are checked at instantiation,
 including through specialization, callbacks and higher-rank values.
 Automatic inference of method constraints is not supported. See
 [interface constraints](interface-constraints.md).
+
+Anonymous interface bounds use `fn read(value: impl Reader) { value.read() }`.
+Each such parameter adds an independent quantified binder after any named
+binders; only named type arguments can be specified explicitly at calls.

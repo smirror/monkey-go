@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/object"
+	"monkey-go/src/types"
 )
 
 func runtimeError(format string, args ...any) *object.Error {
@@ -67,4 +68,14 @@ func formatFloat(value *object.Float) object.Object {
 		return runtimeError("non-finite float value")
 	}
 	return &object.String{Value: value.Inspect()}
+}
+
+// ConvertScalar is shared by type-name calls and the legacy conversions.
+func ConvertScalar(target *types.Type,value object.Object) object.Object {
+	switch {
+	case types.Equal(target,types.I64): return integerConversion.convert(value)
+	case types.Equal(target,types.F64): return floatConversion.convert(value)
+	case types.Equal(target,types.Text): return toString(value)
+	default: return ConvertFixed(target,value)
+	}
 }

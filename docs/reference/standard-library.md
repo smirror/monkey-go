@@ -9,12 +9,12 @@ See [receiver methods](intrinsic-methods.md) for the available methods and
 ```monkey
 type(1)          // "INTEGER"
 type(1.0)        // "FLOAT"
-int(-3.9)        // -3
-int("0012")      // 12
-float("1.25e2")  // 125.0
-float(true)      // 1.0
-string(1.0)      // "1.0"
-string(false)    // "false"
+i64(-3.9)        // -3
+i64("0012")      // 12
+f64("1.25e2")  // 125.0
+f64(true)      // 1.0
+String(1.0)      // "1.0"
+String(false)    // "false"
 ```
 
 All four functions take exactly one argument. `type(value)` returns the
@@ -23,7 +23,7 @@ stable uppercase runtime type name (for example, `INTEGER`, `FLOAT`,
 `RANGE`, `OPTION`, `RESULT`, or `UNIT`). It does not create type objects or perform
 static type checking.
 
-| Input | `int(value)` | `float(value)` | `string(value)` |
+| Input | `i64(value)` | `f64(value)` | `String(value)` |
 |---|---|---|---|
 | i64 | Same value | binary64 rounding (nearest, ties to even) | Signed decimal |
 | f64 | Truncate toward zero; checked int64 bounds | Same finite value | Shortest round-tripping decimal, retaining Float syntax |
@@ -32,15 +32,15 @@ static type checking.
 | Unit or other unsupported types | Runtime error | Runtime error | Runtime error |
 
 Numeric strings use ASCII digits and an optional leading sign; leading
-zeros are accepted and interpreted as decimal. `int("1.0")` and
-`int("1e3")` are rejected, as are whitespace, hexadecimal notation,
-underscores and empty strings. `float()` uses the decimal grammar
+zeros are accepted and interpreted as decimal. `i64("1.0")` and
+`i64("1e3")` are rejected, as are whitespace, hexadecimal notation,
+underscores and empty strings. `f64()` uses the decimal grammar
 for source literals, also accepting integer text and an optional sign.
 `.5`, `1.`, NaN and infinities are rejected. Overflow and invalid
 conversions are runtime diagnostics, not Unit or None results. Float underflow and
 signed zero follow the normal binary64 rules.
 
-`string()` is scalar formatting, not general serialization; collections,
+`String()` is scalar formatting, not general serialization; collections,
 functions and Unit are not silently stringified.
 These explicit conversions do not change implicit arithmetic, equality,
 truthiness, hash-key or range rules. See [fixed-width numbers](fixed-numeric.md) for additional numeric widths and conversions.
@@ -116,9 +116,9 @@ The optional prompt is written without a newline to the same output as
 
 ```monkey
 let response = input("Name: ");
-if (response.isOk()) {
-    let line = response.unwrapOr(none());
-    if (line.isSome()) {
+if response.isOk() {
+    let line = response.unwrapOr(Option.None);
+    if line.isSome() {
         print("Hello, " + line.unwrapOr(""));
     }
 } else {
@@ -155,7 +155,7 @@ command grants reading only; the second grants reading and writing.
 
 ```monkey
 let data = read_file("input.txt"); // Ok(text) or Err(code)
-if (data.isOk()) {
+if data.isOk() {
     print(data.unwrapOr(""));
 } else {
     print(data.errorValue().unwrapOr("unknown"));
@@ -189,8 +189,8 @@ untrusted scripts. Writes may be partially applied if I/O fails.
 | `print(...)` | Write values to standard output; return Unit. |
 | `args()` | Return the source file's command-line arguments as strings. |
 | `range(end)`, `range(start, end)`, `range(start, end, step)` | Lazy integer range; end is exclusive and step must be nonzero. |
-| `some(value)`, `none()` | Construct an Option. |
-| `ok(value)`, `err(value)` | Construct a Result. |
+| `Option.Some(value)`, `Option.None` | Construct an Option. |
+| `Result.Ok(value)`, `Result.Err(value)` | Construct a Result. |
 | `ref(value)` | Create an explicit shared reference. |
 | `import(path)` | Load a source module; see [module loading](language-spec.md#8-module-loading). |
 

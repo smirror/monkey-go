@@ -1,0 +1,59 @@
+package parser
+
+import (
+	"monkey-go/src/ast"
+	"monkey-go/src/lexer"
+	"testing"
+)
+
+func TestUnifiedDeclarations(t *testing.T) {
+	source:="type Reader = interface { read(self) -> i64; scale(self,n:i64) -> i64; };"
+	program:=parseLocatedProgram(t,source+" type Box[T] = struct { value:T }; type Choice[T] = enum { Empty,Value(T) }; impl Box[i64]: Reader { read(self){self.value} scale(self,n){self.value*n} }; macro twice(x){x+x}; fn compare(a: impl Reader,b: impl Reader){a.read()==b.read()};")
+	if len(program.Statements)!=6 { t.Fatalf("statement count: %d",len(program.Statements)) }
+	contract:=program.Statements[0].(*ast.InterfaceStatement)
+	checkSpanText(t,contract.Span(),source)
+	if contract.Name.Literal!="Reader" || len(contract.Methods)!=2 ||
+		contract.Methods[0].Signature.String()!="fn() -> i64" ||
+		contract.Methods[1].Signature.String()!="fn(i64) -> i64" {t.Fatal("wrong interface signatures")}
+	box:=program.Statements[1].(*ast.StructStatement)
+	choice:=program.Statements[2].(*ast.EnumStatement)
+	if len(box.TypeParameters)!=1 || len(choice.TypeParameters)!=1 {t.Fatal("generic type parameters lost")}
+	impl:=program.Statements[3].(*ast.ImplStatement)
+	if len(impl.Methods)!=2 || impl.Methods[0].Name.Literal!="read" || impl.Methods[1].Name.Literal!="scale" {t.Fatal("impl methods lost")}
+	macro:=program.Statements[4].(*ast.LetStatement)
+	if _,ok:=macro.Value.(*ast.MacroLiteral);!ok || macro.Name.Value!="twice" {t.Fatal("named macro was not normalized")}
+	fn:=program.Statements[5].(*ast.LetStatement).Value.(*ast.FunctionLiteral)
+	if len(fn.TypeParameters)!=2 || fn.TypeParameters[0].Token.Literal==fn.TypeParameters[1].Token.Literal {t.Fatal("anonymous bounds are not independent")}
+	for i,param:=range fn.TypeParameters {
+		if param.Constraint.String()!="Reader" || fn.Parameters[i].Annotation.Token.Literal!=param.Token.Literal {t.Fatal("anonymous bound lost")}
+	}
+}
+
+func TestUnifiedControlAndTagPatterns(t *testing.T) {
+	for _,source:=range []string{
+		"if true {1} else {2}", "if (true) && false {1} else {2}",
+		"while (x) && y {break}", "if (x > 0) {x}",
+	}{
+		parseLocatedProgram(t,source)
+	}
+	p:=parseLocatedProgram(t,"match x{Option.Some(v)=>v,Option.None=>0}")
+	m:=p.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.MatchExpression)
+	if m.Arms[0].Pattern.Kind!=ast.SomePattern || m.Arms[0].Pattern.String()!="Option.Some(v)" ||
+		m.Arms[1].Pattern.Kind!=ast.NonePattern || m.Arms[1].Pattern.String()!="Option.None" {
+		t.Fatal("qualified tag patterns were not normalized")
+	}
+}
+
+func TestUnifiedSyntaxRejections(t *testing.T) {
+	for _,source:=range []string{
+		"type Box[T] = T", "type Reader[T] = interface {read(self)->i64}",
+		"type R = interface {read()->i64}", "type R = interface {read(self,x)->i64}",
+		"type R = interface {read(self,x: impl R)->i64}",
+		"impl N: R {read(self)}","macro name(x,x){x}",
+		"match x{Option.Ok(v)=>v}", "match x{Result.Some(v)=>v}",
+		"match x{Option.Some()=>0}", "match x{Option[i64].Some(v)=>v}",
+	}{
+		p:=New(lexer.New(source));p.ParseProgram()
+		if len(p.Diagnostics())==0 {t.Fatalf("accepted %q",source)}
+	}
+}

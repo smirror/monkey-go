@@ -1,0 +1,44 @@
+package engine
+
+import "testing"
+
+func TestUnifiedSyntaxEndToEnd(t *testing.T) {
+	s:=NewSession(Options{Typed:true})
+	executeTypedWant(t,s,`
+type Reader = interface { read(self) -> i64; }
+type Number = struct { value:i64 }
+type Signal = enum { Empty, Value(i64) }
+impl Number: Reader { read(self){self.value} }
+impl Signal: Reader { read(self){match self{Signal.Empty=>0,Signal.Value(n)=>n}} }
+fn compare(a:impl Reader,b:impl Reader){a.read()==b.read()}
+macro twice(x){x+x}
+let n=new Number{value:twice(21)}
+compare(n,Signal.Value(42))
+`,"true")
+	executeTypedWant(t,s,"type Box[T] = struct { value:T }; method Box[i64].double(self){self.value*2}; new Box{value:21}.double()","42")
+	executeTypedWant(t,s,"fn keep[T](x:T,reader:impl Reader)->T{x}; keep[String](\"text\",n)","text")
+	executeTypedWant(t,s,"fn read(x:impl Reader){x.read()}; let f:fn(impl Reader)->i64=read; f(Signal.Value(42))","42")
+	executeTypedWant(t,s,"let a=Option.Some(42); match a{Option.Some(v)=>v,Option.None=>0}","42")
+	executeTypedWant(t,s,"let r:Result[i64,String]=Result.Err(\"bad\"); match r{Result.Ok(v)=>v,Result.Err(_)=>42}","42")
+	executeTypedWant(t,s,"let x=[42][0]; if x!=Option.None{x}else{0}","42")
+	executeTypedWant(t,s,"fn f(x:Option[i64])->Option[i64]{let n=x?;Option.Some(n+1)}; (f(Option.Some(41)),f(Option.None))","(Some(42), None)")
+	executeTypedWant(t,s,"let some=fn(x:i64){0}; Option.Some(42).unwrapOr(0)","42")
+	executeTypedWant(t,s,"(i64(\"42\"),String(42),u8(255),f32(0.5))","(42, 42, 255, 0.5)")
+	executeTypedWant(t,s,"type Byte=u8; Byte(42)","42")
+	typedFailureWant(t,s,"u8(256)","integer conversion overflow")
+	typedFailureWant(t,s,"compare(n,42)","does not satisfy interface Reader")
+	executeTypedWant(t,s,"compare(n,Signal.Value(42))","true")
+}
+
+func TestUnifiedUncheckedSyntax(t *testing.T) {
+	s:=NewSession(Options{})
+	for _,tc:=range []struct{source,want string}{
+		{"macro twice(x){x+x}; if true {twice(21)}else{0}","42"},
+		{"match Option.Some(42){Option.Some(v)=>v,Option.None=>0}","42"},
+		{"match Result.Err(\"bad\"){Result.Ok(v)=>v,Result.Err(_)=>42}","42"},
+		{"i64(\"42\")","42"},
+		{"u8(42)","42"},
+	}{
+		assertValue(t,s.Execute("unified.mk",tc.source),tc.want)
+	}
+}

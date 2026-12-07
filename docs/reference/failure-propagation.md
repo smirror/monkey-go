@@ -3,11 +3,11 @@
 ```monkey
 let lookup = fn(xs: Array[i64], i: i64) -> Option[i64] {
     let value = xs.get(i)?;
-    some(value + 1)
+    Option.Some(value + 1)
 };
 let read = fn(path: String) -> Result[String, String] {
     let content = read_file(path)?;
-    ok(content)
+    Result.Ok(content)
 };
 ```
 

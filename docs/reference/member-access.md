@@ -9,14 +9,14 @@ type determine the operation. Prefer one public spelling for each data
 operation; do not add free-function aliases for receiver methods.
 
 ```monkey
-enum Event { Idle, Move(i64, i64) }
+type Event = enum { Idle, Move(i64, i64) }
 let event = Event.Move(20, 22);
 match event {
     Event.Idle => 0,
     Event.Move(x, y) => x + y,
 };
 
-struct Point { x: i64, y: i64 }
+type Point = struct { x: i64, y: i64 }
 let point = new Point { x: 1, y: 2 };
 point.x;
 [3, 1, 2].sort().get(0);
@@ -44,16 +44,18 @@ point.x;
 - Type members are not writable storage. Instance updates retain existing
   mutable-root and value semantics. No implicit Ref dereference.
 
-For example, `enum E { A }; let E = [1]; E.A` and `E.len()` are
+For example, `type E = enum { A }; let E = [1]; E.A` and `E.len()` are
 ambiguous expressions in that scope, whereas `E` alone is the value
 and `let x: E = ...` uses the type namespace. A type alias can qualify
 the same enum. The parser has no uppercase/lowercase naming heuristic.
 
 The Rust-style `::` separator is not accepted. Instance methods use the
 same dot syntax; see [user-defined methods](user-methods.md).
-Non-default numeric widths provide explicit conversions such as
-`i32.from(value)`, `u128.from(value)`, and `f32.from(value)`.
-The default-width `int()` and `float()` conversions remain available.
+Scalar conversions use the destination type name directly, such as
+`i32(value)`, `u128(value)`, `f32(value)`, `i64(value)`, and `String(value)`.
+A bare call first resolves ordinary lexical value bindings; when there is
+no visible value, a scalar type name or closed scalar alias names a conversion.
+The older conversion spellings remain accepted during migration.
 
 Interface-constrained generic receivers use the same member-call syntax
 as concrete receivers. See [interface constraints](interface-constraints.md).

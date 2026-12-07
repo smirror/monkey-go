@@ -426,7 +426,8 @@ type CallExpression struct {
 	Arguments []Expression
 	ResolvedMethod string // private closure symbol, set by checked lowering only
 	ConstrainedMethod bool // checked method requirement, dispatched by nominal receiver identity
-	NumericTarget *types.Type // checked static conversion, no runtime receiver
+	ConversionTarget *types.Type // checked static scalar conversion, no runtime receiver
+	BuiltinTarget string // checked Option/Result tag, independent of lexical value bindings
 }
 
 func (ce *CallExpression) expressionNode()      {}

@@ -1,6 +1,7 @@
 package parser
 
 import (
+	"fmt"
 	"monkey-go/src/ast"
 	"monkey-go/src/token"
 )
@@ -18,6 +19,33 @@ func (p *Parser) parseBindingType(binder *ast.Identifier) bool {
 	p.nextToken()
 	binder.Annotation = p.parseType()
 	return binder.Annotation != nil
+}
+
+// impl Contract is permitted only in a callable parameter position.
+func (p *Parser) parseCallableParameterType() *ast.TypeExpression {
+	if p.curTokenIs(token.IDENT) && p.curToken.Literal=="impl" && p.peekTokenIs(token.IDENT) {
+		open:=p.curToken
+		p.nextToken()
+		contract:=&ast.TypeExpression{Token:p.curToken,Form:ast.NamedType}
+		p.locate(contract,p.curToken.Span)
+		typ:=&ast.TypeExpression{Token:open,Form:ast.ImplType,Constraint:contract}
+		p.locate(typ,open.Span)
+		return typ
+	}
+	return p.parseType()
+}
+
+// Lower each anonymous bound to an independent, unspellable quantified
+// parameter. Both explicit and anonymous binders use the existing checker.
+func anonymousParameter(typ *ast.TypeExpression, binders *[]*ast.TypeExpression) *ast.TypeExpression {
+	if typ==nil || typ.Form!=ast.ImplType { return typ }
+	binder:=*typ
+	binder.Form=ast.NamedType
+	binder.Token.Literal=fmt.Sprintf("$impl$%d",len(*binders))
+	*binders=append(*binders,&binder)
+	annotation:=binder
+	annotation.Constraint=nil
+	return &annotation
 }
 
 func (p *Parser) parseType() *ast.TypeExpression {
@@ -130,10 +158,9 @@ func (p *Parser) parseTypeParameters(fn *ast.TypeExpression) bool {
 		if byName {
 			p.nextToken()
 		}
-		typ := p.parseType()
-		if typ == nil {
-			return false
-		}
+		typ := p.parseCallableParameterType()
+		if typ == nil { return false }
+		typ=anonymousParameter(typ,&fn.TypeParameters)
 		fn.Parameters = append(fn.Parameters, ast.TypeParameter{Type: typ, ByName: byName})
 		if !p.peekTokenIs(token.COMMA) {
 			return true

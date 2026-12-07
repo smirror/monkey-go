@@ -1,7 +1,7 @@
 # User-defined methods
 
 ```monkey
-struct Point { x: i64, y: i64 }
+type Point = struct { x: i64, y: i64 }
 
 method Point.sum(self) {
     self.x + self.y
@@ -63,7 +63,8 @@ In the typed REPL, a method becomes available when execution reaches its
 declaration. Methods require typed execution.
 
 Nominal user methods can satisfy [explicit interface constraints](interface-constraints.md)
-when registered in an `impl Type: Interface { ... }` block. A method can also
+when registered in an `impl Type: Interface { ... }` block, using
+`name(self, ...) { ... }` without the redundant method keyword. A method can also
 be defined directly inside the block, with types supplied by its contract. A generic body may call
 the methods required by its declared interface bound. The same method
 call and value-receiver semantics apply.

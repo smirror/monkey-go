@@ -62,7 +62,7 @@ let add = fn(a: i64, b: i64) -> i64 { a + b };
 ## Flow-sensitive narrowing
 
 Stable immutable, eager bindings may acquire a narrower read type from
-`x == none()`, `x != none()`, `x.isSome()`, or `x.isOk()` using the
+`x == Option.None`, `x != Option.None`, `x.isSome()`, or `x.isOk()` using the
 resolved intrinsic method identities. Negation, short-circuit and/or, both if branches,
 early exits, and the true path of while conditions propagate those facts.
 At a normal control-flow join only facts supported by all remaining paths

@@ -77,13 +77,30 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 		return l.recordLiteral(n), true
 	case *ast.FieldExpression:
 		if l.result.Analysis.TypeMembers[n] {
+			if tag:=ast.TaggedConstructor(n); tag!="" {
+				out:=&ast.CallExpression{Token:n.Token,Function:n,BuiltinTarget:tag}
+				ast.SetSpan(out,n.Span())
+				return out,false
+			}
 			return l.enumMember(n, nil, n.Span()), true
 		}
 	case *ast.CallExpression:
+		if l.result.Analysis.TypeCalls[n] {
+			out:=*n
+			out.ConversionTarget=l.result.Analysis.Types[n.Function]
+			return &out,true
+		}
 		if field, ok := n.Function.(*ast.FieldExpression); ok && l.result.Analysis.TypeMembers[field] {
+			if tag:=ast.TaggedConstructor(field); tag!="" {
+				out:=*n
+				out.BuiltinTarget=tag
+				out.Arguments=make([]ast.Expression,len(n.Arguments))
+				for i,arg:=range n.Arguments {out.Arguments[i]=ast.Rewrite(arg,l.node).(ast.Expression)}
+				return &out,false
+			}
 			if target:=l.result.Analysis.Types[field];types.FixedNumeric(target) {
 				out:=*n
-				out.NumericTarget=target
+				out.ConversionTarget=target
 				return &out,true
 			}
 			return l.enumMember(field, n.Arguments, n.Span()), true

@@ -13,6 +13,7 @@ func (c *checker) memberCall(node *ast.CallExpression, field *ast.FieldExpressio
 		if target:=c.fixedQualifier(field);target!=nil {
 			return c.fixedConversion(node,field,target,ret)
 		}
+		if ast.IsTaggedQualifier(field) { return c.taggedMember(field,node.Arguments,expected,ret) }
 		return c.enumMember(field, node.Arguments, expected, ret)
 	}
 	op, intrinsic := methods.Operation(field.Name.Literal)

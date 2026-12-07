@@ -30,6 +30,7 @@ func evalRecordLiteral(node *ast.RecordLiteral, env *object.Environment) object.
 }
 
 func evalRecordField(node *ast.FieldExpression, env *object.Environment) object.Object {
+	if tag:=uncheckedTaggedMember(node,env);tag!="" {return evalTagConstructor(tag,nil,env)}
 	value := eval(node.Left, env)
 	if isEvaluationExit(value) {
 		return value

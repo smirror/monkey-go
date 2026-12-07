@@ -9,6 +9,7 @@ import (
 // Record fields retain their own values and calling conventions. Intrinsics
 // are only resolved on non-record receivers, never through the environment.
 func evalMemberCall(node *ast.CallExpression, field *ast.FieldExpression, env *object.Environment) object.Object {
+	if tag:=uncheckedTaggedMember(field,env);tag!="" {return evalTagConstructor(tag,node.Arguments,env)}
 	receiver := eval(field.Left, env)
 	if isEvaluationExit(receiver) {
 		return receiver

@@ -5,7 +5,7 @@ import (
 	"monkey-go/src/token"
 )
 
-// impl Type: Interface { method name(self, ...) { ... } }
+// impl Type: Interface { name(self, ...) { ... } }
 func (p *Parser) parseImplDeclaration() ast.Statement {
 	node := &ast.ImplStatement{Token: p.curToken}
 	p.nextToken()
@@ -19,13 +19,11 @@ func (p *Parser) parseImplDeclaration() ast.Statement {
 	node.Binding = identifier(hidden)
 	if !p.expectPeek(token.LBRACE) { return nil }
 	for !p.peekTokenIs(token.RBRACE) {
-		if !p.peekTokenIs(token.IDENT) || p.peekToken.Literal != "method" {
-			p.addError("expected method declaration in impl block", p.peekToken)
-			return nil
-		}
-		p.nextToken()
-		open := p.curToken
 		if !p.expectPeek(token.IDENT) { return nil }
+		open := p.curToken
+		if open.Literal == "method" && p.peekTokenIs(token.IDENT) {
+			p.nextToken() // previous prefixed spelling
+		}
 		copyReceiver := *receiver
 		method := p.parseMethodBody(open, &copyReceiver, p.curToken)
 		if method == nil { return nil }

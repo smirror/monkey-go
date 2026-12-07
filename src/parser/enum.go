@@ -101,6 +101,9 @@ func (p *Parser) parseEnumPattern(pattern *ast.Pattern) bool {
 	if !ok {
 		return false
 	}
+	if typ.Token.Literal=="Option" || typ.Token.Literal=="Result" {
+		return p.parseQualifiedTagPattern(pattern,typ,variant)
+	}
 	pattern.Kind = ast.EnumPattern
 	pattern.EnumType = typ
 	pattern.Variant = variant
@@ -112,4 +115,27 @@ func (p *Parser) parseEnumPattern(pattern *ast.Pattern) bool {
 		pattern.Elements = append(pattern.Elements, element)
 		return true
 	})
+}
+
+func (p *Parser) parseQualifiedTagPattern(pattern *ast.Pattern, typ *ast.TypeExpression, variant token.Token) bool {
+	if len(typ.Arguments)!=0 {
+		p.addError("Option and Result patterns use an unparameterized tag qualifier",variant)
+		return false
+	}
+	kind,ok:=ast.TagPatternKind(typ.Token.Literal,variant.Literal)
+	if !ok {p.addError("unknown Option/Result pattern tag",variant);return false}
+	pattern.Token=variant
+	pattern.Kind=kind
+	pattern.EnumType=typ // retain the qualified source spelling for display/copy
+	if kind==ast.NonePattern {
+		if p.peekTokenIs(token.LPAREN) {
+			p.nextToken()
+			return p.expectPeek(token.RPAREN)
+		}
+		return true
+	}
+	if !p.expectPeek(token.LPAREN) {return false}
+	p.nextToken()
+	pattern.Payload=p.parsePattern()
+	return pattern.Payload!=nil && p.expectPeek(token.RPAREN)
 }

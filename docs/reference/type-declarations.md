@@ -10,7 +10,9 @@ let f: Identity = fn[U](x: U) -> U { x };
 f[UserId](entry[0]);
 ```
 
-A type alias is exactly its target type, not a new nominal type. Aliases
+All type declarations use `type Name = Definition`. A type alias is exactly
+its target type, not a new nominal type. A struct, enum or interface
+definition on the right creates a distinct declaration. Aliases
 are non-generic declarations of closed types; a target may include
 existing quantified callable types and structural constructors. Earlier
 aliases are visible in later annotations and explicit type arguments.
@@ -29,7 +31,7 @@ Unchecked execution rejects type declarations.
 ## Nominal structs
 
 ```monkey
-struct Point { x: f64, y: f64 }
+type Point = struct { x: f64, y: f64 }
 let p = new Point { y: 2, x: 1 };
 p.x;
 type Position = Point;
@@ -61,8 +63,8 @@ an explicit callable annotation.
 ## Generic nominal types
 
 ```monkey
-struct Box[T] { value: T }
-struct Pair[A, B] { first: A, second: B }
+type Box[T] = struct { value: T }
+type Pair[A, B] = struct { first: A, second: B }
 
 let a = new Box[i64] { value: 42 };
 let b = new Box { value: "text" };
@@ -94,7 +96,7 @@ declarations, bounded nominal parameters and recursive types are not supported.
 ## Field updates
 
 ```monkey
-struct Point { x: i64, y: i64 }
+type Point = struct { x: i64, y: i64 }
 let a = new Point { x: 1, y: 2 };
 let mut b = a;
 b.x += 41;
