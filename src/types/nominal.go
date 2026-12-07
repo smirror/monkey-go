@@ -113,3 +113,13 @@ func (n *Nominal) instantiate(args []*Type) *Type {
 	}
 	return t
 }
+
+
+// NominalIdentity returns the declaration identity, not an application ID.
+func (t *Type) NominalIdentity() ID {
+	if t.Kind()!=Struct && t.Kind()!=Enum {return ""}
+	if t.nominal!=nil {return t.nominal.id}
+	return t.ID()
+}
+
+func (n *Nominal) ID() ID {return n.id}

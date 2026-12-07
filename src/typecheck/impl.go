@@ -14,21 +14,19 @@ type implKey struct {
 type implementation struct {
 	marker semantic.BindingID
 	methods map[string]semantic.BindingID
+	importedMethods map[string]types.ModuleMethod
+	receiver *types.Type
+	contract *types.Interface
 }
 
 func (c *checker) implDeclaration(node *ast.ImplStatement) *types.Type {
 	layout := c.annotation(node.Receiver)
-	if layout.Kind() != types.Struct && layout.Kind() != types.Enum {
-		c.errorAt(node.Receiver.Span(), "impl receiver requires a declared struct or enum")
-		return nil
-	}
-	contract := c.interfaces[node.Contract.Literal]
-	if contract == nil {
-		c.errorAt(node.Contract.Span, "unknown interface constraint %s", node.Contract.Literal)
-		return nil
-	}
+	if !c.validMethodOwner(layout,node.Receiver.Span(),"impl") {return nil}
+	contract:=c.interfaceNamed(node.Contract)
+	if contract==nil {return nil}
 	key := implKey{layout.ID(), contract.ID()}
-	if _, exists := c.impls[key]; exists {
+	_, imported:=findImportedImpl(c.moduleImports,key)
+	if _, exists := c.impls[key]; exists || imported {
 		c.errorAt(node.Span(), "duplicate impl of %s for %s", contract.Name(), Display(layout))
 		return nil
 	}
@@ -45,22 +43,29 @@ func (c *checker) implDeclaration(node *ast.ImplStatement) *types.Type {
 	// Allow reuse of a previously declared method if it has the exact
 	// signature. Explicit registration is still required per contract.
 	witness := make(map[string]semantic.BindingID)
+	foreign:=make(map[string]types.ModuleMethod)
 	for _, requirement := range contract.Methods() {
-		id := c.methods[methodKey{layout.ID(), requirement.Name}]
-		fn := c.solver.Resolve(c.bindings[id])
-		if fn.Kind() != types.Function || len(fn.Parameters()) == 0 {
-			c.errorAt(node.Span(), "%s does not satisfy interface %s: missing method %s", Display(layout), contract.Name(), requirement.Name)
+		key:=methodKey{layout.ID(),requirement.Name}
+		id:=c.methods[key]
+		var bound *types.Type
+		if id!=0 {
+			bound=boundMethodSignature(c.solver.Resolve(c.bindings[id]))
+			witness[requirement.Name]=id
+		} else if method,ok:=findImportedMethod(c.moduleImports,key);ok {
+			bound=method.Signature
+			foreign[requirement.Name]=method
+		}
+		if bound==nil {
+			c.errorAt(node.Span(),"%s does not satisfy interface %s: missing method %s",Display(layout),contract.Name(),requirement.Name)
 			return nil
 		}
-		bound := functionType(fn.Parameters()[1:], fn.Arguments()[0])
-		if !types.Equal(bound, requirement.Signature) {
-			c.errorAt(node.Span(), "%s does not satisfy interface %s: method %s has %s, expected %s", Display(layout), contract.Name(), requirement.Name, Display(bound), Display(requirement.Signature))
+		if !types.Equal(bound,requirement.Signature) {
+			c.errorAt(node.Span(),"%s does not satisfy interface %s: method %s has %s, expected %s",Display(layout),contract.Name(),requirement.Name,Display(bound),Display(requirement.Signature))
 			return nil
 		}
-		witness[requirement.Name] = id
 	}
 	c.bind(node.Binding, types.UnitType)
 	c.impls = maps.Clone(c.impls)
-	c.impls[key] = implementation{marker: c.binding(node.Binding), methods: witness}
+	c.impls[key] = implementation{marker:c.binding(node.Binding),methods:witness,importedMethods:foreign,receiver:layout,contract:contract}
 	return types.UnitType
 }

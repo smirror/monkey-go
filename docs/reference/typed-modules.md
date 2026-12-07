@@ -51,16 +51,15 @@ print(math.name)             // math
 - Return inside functions is supported; an early return from module
   initialization is rejected. Module-local macro and lexical definitions
   are isolated. The same name in another module is not the same declaration.
-  Public type names may be exported explicitly as described below.
-  Importing a module's method/impl registrations, interface contracts and
-  macro definitions is not yet supported.
+  Public types and interface contracts may be exported explicitly as
+  described below. Macro definitions are not exported.
 
 
 ## Public type names
 
 A bare declared type in the final export map publishes its type name,
 without creating a runtime value. Concrete structs, enums, transparent
-aliases and generic nominal families can be exported. The export key
+aliases, generic nominal families and interface contracts can be exported. The export key
 is the public name, which may differ from the declaration name.
 
 ```monkey
@@ -106,9 +105,71 @@ identity. Loading the same normalized module path again does not create
 new nominal types, even across REPL submissions. Different modules that
 declare identically shaped records or enums still have distinct identities.
 Only listed type names are public; private names cannot be used in
-qualified annotations. Existing local method declarations can use a
-qualified receiver, but a dependency's method and impl registrations
-do not automatically become visible to the importer.
+qualified annotations.
+
+## Public interfaces and methods
+
+```monkey
+// reader.mk
+interface Reader { read(self) -> i64; }
+fn double(x: impl Reader) { x.read()*2 }
+{"Reader": Reader, "double": double}
+```
+
+```monkey
+// numbers.mk
+let api = import("reader.mk")
+struct Number { value: i64 }
+impl Number: api.Reader {
+    read(self) { self.value }
+}
+{"Number": Number}
+```
+
+```monkey
+// main.mk
+let api = import("reader.mk")
+let numbers = import("numbers.mk")
+
+let n = new numbers.Number { value: 21 }
+print(n.read())       // 21
+print(api.double(n))  // 42
+
+struct Local { value: i64 }
+impl Local: api.Reader {
+    read(self) { self.value }
+}
+fn read[T: api.Reader](x: T) { x.read() }
+print(api.double(new Local { value: 21 })) // 42
+```
+
+Qualified interface names are constraints, not value types. The same
+nominal contract is used by `impl Type: api.Reader`, `T: api.Reader` and
+`x: impl api.Reader`. Identically shaped contracts from different modules
+are distinct. Interface aliases are not introduced by this feature.
+
+A direct immutable top-level `let name = import("...")` makes the public
+methods and explicit impls of exported nominal receivers available to
+subsequent checking. An import inside a function or computed namespace
+expression does not create ambient conformance. Re-exporting a closed
+type through an alias carries the visible methods and impls of that type.
+Public generic families expose methods of their explicitly implemented
+concrete applications. The methods of an unexported receiver are private.
+Successfully initialized imports remain active across REPL submissions
+and shadowing; a failed initialization does not activate them.
+
+Dependency modules may define methods and impls only for nominal types
+they declare themselves, including concrete applications of their own
+generic families. This prevents competing cross-module method definitions.
+The entry program may extend types from an explicitly imported defining
+module (not just a re-export), with the same duplicate-method and impl
+checks as local types. The existing explicit impl rule still applies.
+
+Runtime lexical environments stay isolated. The session shares only the
+checked nominal method registry. Each module initializes its registrations
+transactionally: calls during initialization can use declarations already
+executed, but failed initialization cannot publish them. A successful
+nested dependency remains initialized even if its importer fails.
 
 ## Checking and initialization
 

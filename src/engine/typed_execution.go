@@ -47,7 +47,7 @@ func (s *Session) executeChecked(program *ast.Program, tentative *typecheck.Stat
 		s.typedFailure = err
 		return typedBoundaryFailure(err)
 	}
-	s.typedState = next
+	s.typedState = next.WithInitializedModules(s.modules.initializedNamespaces())
 	if failure, ok := value.(*object.Error); ok {
 		return Result{Diagnostics: []diagnostic.Diagnostic{failure.Diagnostic()}}
 	}

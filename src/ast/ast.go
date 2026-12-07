@@ -425,7 +425,7 @@ type CallExpression struct {
 	Function  Expression  // Identifier or FunctionLiteral
 	Arguments []Expression
 	ResolvedMethod string // private closure symbol, set by checked lowering only
-	ConstrainedMethod bool // checked method requirement, dispatched by nominal receiver identity
+	ConstrainedMethod bool // checked constrained/imported method, resolved by nominal receiver identity
 	ConversionTarget *types.Type // checked static scalar conversion, no runtime receiver
 	BuiltinTarget string // checked Option/Result tag, independent of lexical value bindings
 }

@@ -21,6 +21,7 @@ func (c *checker) enumDeclaration(node *ast.EnumStatement) *types.Type {
 		return nil
 	}
 	c.declaredTypes[node.Name.Literal] = layout
+	c.ownedNominals[layout.NominalIdentity()]=true
 	return types.UnitType
 }
 

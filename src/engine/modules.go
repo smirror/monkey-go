@@ -35,6 +35,7 @@ type moduleLoader struct {
 	ready   map[modulePath]object.Object
 	loading map[modulePath]bool
 	checked *moduleGraph // non-nil only in typed sessions
+	methodRoot *object.Environment // shares only the nominal registry
 }
 
 func newModuleLoader(options ModuleOptions, runtime evaluator.RuntimeOptions) *moduleLoader {
@@ -53,7 +54,11 @@ func (l *moduleLoader) environment(importer modulePath) *object.Environment {
 			return l.load(importer, name)
 		}
 	}
-	return evaluator.NewRuntimeEnvironmentWithOptions(options)
+	env:=evaluator.NewRuntimeEnvironmentWithOptions(options)
+	if l.checked!=nil {
+		if l.methodRoot==nil {l.methodRoot=env} else {env.ShareNominalMethods(l.methodRoot)}
+	}
+	return env
 }
 
 func (l *moduleLoader) load(importer modulePath, name string) object.Object {

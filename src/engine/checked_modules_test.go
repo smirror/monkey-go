@@ -192,9 +192,11 @@ func TestTypedModuleTypeOnlyExportsAndAmbiguity(t *testing.T) {
 	s:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:files}})
 	executeTypedWant(t,s,`let m=import("only.mk"); let p:m.P=new m.P{x:42}; p.x`,"42")
 	typedFailureWant(t,s,`m.P`,"unknown field")
+	executeTypedWant(t,s,`let contracts=import("contract.mk"); struct R{value:i64}; impl R: contracts.Reader {read(self){self.value}}; fn read(r:impl contracts.Reader){r.read()}; read(new R{value:42})`,"42")
+	typedFailureWant(t,s,`let x:contracts.Reader=new R{value:42}`,"only a generic constraint")
+	typedFailureWant(t,s,`contracts.Reader`,"unknown field")
 	for _,tc:=range []struct{source,want string}{
 		{`import("mixed.mk")`,"ambiguous module export"},
-		{`import("contract.mk")`,"only concrete types and generic struct/enum families"},
 	}{
 		res:=s.Execute("typed.mk",tc.source)
 		if len(res.Diagnostics)==0 || !strings.Contains(res.Diagnostics[0].Message,tc.want) {

@@ -102,7 +102,7 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 			}
 			return l.enumMember(field, n.Arguments, n.Span()), true
 		}
-		if l.result.Analysis.ConstraintCalls[n]!=nil {
+		if l.result.Analysis.ConstraintCalls[n]!=nil || l.result.Analysis.ImportedMethodCalls[n].Receiver!=nil {
 			out:=*n
 			out.ConstrainedMethod=true
 			return &out,true

@@ -104,3 +104,8 @@ execute this subset.
 A concrete application can implement a contract, for example
 `impl Box[i64]: Reader { read(self) { self.value } }`.
 This does not register an implementation for other type arguments.
+
+Public interface contracts can be exported by a checked module and used as
+`impl Type: lib.Reader`, `fn f[T: lib.Reader](x: T)` or
+`fn f(x: impl lib.Reader)`. See [typed modules](typed-modules.md) for
+activation, ownership, and initialization rules.

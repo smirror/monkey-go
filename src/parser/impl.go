@@ -13,9 +13,10 @@ func (p *Parser) parseImplDeclaration() ast.Statement {
 	if receiver == nil { return nil }
 	node.Receiver = receiver
 	if !p.expectPeek(token.COLON) || !p.expectPeek(token.IDENT) { return nil }
-	node.Contract = p.curToken
+	node.Contract=p.parseConstraintName()
+	if node.Contract==nil {return nil}
 	hidden := p.curToken
-	hidden.Literal = "$impl$" + receiver.String() + ":" + node.Contract.Literal
+	hidden.Literal = "$impl$" + receiver.String() + ":" + node.Contract.String()
 	node.Binding = identifier(hidden)
 	if !p.expectPeek(token.LBRACE) { return nil }
 	for !p.peekTokenIs(token.RBRACE) {

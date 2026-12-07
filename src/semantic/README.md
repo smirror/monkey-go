@@ -104,3 +104,10 @@ without a runtime read or capture. Synthetic final module export tuples
 record type-only identifiers separately from value references. The checker
 validates those entries and publishes their descriptors; lowering erases
 them from runtime storage.
+
+Imported method calls and imported conformance witnesses are separate IR
+entries carrying checked receiver identities and signatures, never another
+source unit's lexical binding IDs. Direct immutable root import declarations
+are identified by lexical resolution and checked before their public method
+metadata is activated. Interface qualification uses the existing lexical
+type-qualifier side table.

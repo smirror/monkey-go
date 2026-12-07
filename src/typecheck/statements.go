@@ -82,6 +82,7 @@ func (c *checker) let(node *ast.LetStatement, ret *returns) *types.Type {
 		c.note(node.Value, actual)
 	}
 	c.bind(node.Name, actual)
+	if c.result.Analysis.RootModuleImports[node] && actual.IsModuleNamespace() {c.activateModule(actual,node)}
 	return actual
 }
 

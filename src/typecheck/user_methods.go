@@ -20,16 +20,13 @@ func (c *checker) methodDeclaration(node *ast.MethodStatement) *types.Type {
 
 func (c *checker) methodWithContract(node *ast.MethodStatement, contract *types.Type) *types.Type {
 	layout := c.annotation(node.Receiver)
-	if layout.Kind() != types.Struct && layout.Kind() != types.Enum {
-		c.errorAt(node.Receiver.Span(),"method receiver requires a declared struct or enum")
-		return nil
-	}
+	if !c.validMethodOwner(layout,node.Receiver.Span(),"method") {return nil}
 	fn := node.Function
 	if !c.validMethodHeader(node) {
 		return nil
 	}
 	key := methodKey{layout.ID(),node.Name.Literal}
-	if c.methods[key] != 0 {
+	if _,imported:=findImportedMethod(c.moduleImports,key);c.methods[key]!=0 || imported {
 		c.errorAt(node.Name.Span,"duplicate method %s on %s",key.name,Display(layout))
 		return nil
 	}
