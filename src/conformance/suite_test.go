@@ -135,3 +135,19 @@ func TestFixedNumericConformance(t *testing.T) {
 		})
 	}
 }
+
+func TestAllIntegerWidthsConformance(t *testing.T) {
+	for _,tc:=range []struct{name,source,kind,inspect string}{
+		{"i8-arithmetic","let x:i8=41; x+1","I8","42"},
+		{"i16-arithmetic","let x:i16=-32768; x+1","I16","-32767"},
+		{"u16-arithmetic","let x:u16=65535; x-1","U16","65534"},
+		{"u64-max","let x:u64=18446744073709551615; x","U64","18446744073709551615"},
+		{"i128-min","let x:i128=-170141183460469231731687303715884105728; x","I128","-170141183460469231731687303715884105728"},
+		{"u128-constant","const x:u128=18446744073709551616; const y=x+1; y","U128","18446744073709551617"},
+	}{
+		t.Run(tc.name,func(t *testing.T){
+			c:=Case{Name:tc.name,Steps:[]Step{{File:"case.mk",Source:tc.source,Want:Outcome{Value:&Value{Type:tc.kind,Inspect:tc.inspect}}}}}
+			if err:=c.Run(func(options engine.Options)Session{options.Typed=true;return interpreter(options)});err!=nil{t.Fatal(err)}
+		})
+	}
+}

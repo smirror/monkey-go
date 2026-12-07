@@ -1,6 +1,7 @@
 package evaluator
 
 import (
+	"math/big"
 	"monkey-go/src/ast"
 	"monkey-go/src/object"
 	"monkey-go/src/types"
@@ -12,5 +13,7 @@ func FixedLiteralValue(node *ast.FixedLiteral) object.Object {
 	if types.Equal(node.Descriptor,types.F32) {
 		return checkedFloat32(node.Float)
 	}
-	return checkedFixedInteger(node.Descriptor,node.Integer)
+	value,ok:=new(big.Int).SetString(node.Integer,10)
+	if !ok {return newError("invalid checked integer literal")}
+	return checkedFixedInteger(node.Descriptor,value)
 }

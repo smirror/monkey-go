@@ -35,7 +35,7 @@ func TestImmutableStructLayout(t *testing.T){
 
 func TestStructDescriptorValidation(t *testing.T) {
 	if _,err:=NewStruct("",nil);err==nil{t.Fatal("missing name accepted")}
-	wide,_:=Numeric(Integer,128,true)
+	wide,_:=Numeric(Float,16,false)
 	for _,fields:=range [][]Field{
 		{{Name:"",Type:I64}},
 		{{Name:"x",Type:nil}},

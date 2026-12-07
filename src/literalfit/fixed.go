@@ -12,82 +12,120 @@ import (
 	"strconv"
 )
 
-// NumericLiteral reports the source forms that may adopt an expected width.
-// A computed expression or a variable is deliberately never a literal.
-func NumericLiteral(expr ast.Expression) bool {
-	switch n:=expr.(type) {
-	case *ast.IntegerLiteral,*ast.FloatLiteral:
-		return true
-	case *ast.PrefixExpression:
-		if n.Operator=="-" {
-			switch n.Right.(type) {
-			case *ast.IntegerLiteral,*ast.FloatLiteral:
-				return true
-			}
-		}
+func literalSource(expr ast.Expression) (ast.Expression,bool) {
+	if prefix,ok:=expr.(*ast.PrefixExpression);ok && prefix.Operator=="-" {
+		return prefix.Right,true
 	}
-	return false
+	return expr,false
 }
 
-// Fixed returns a width-preserving literal if the source form can fit the
-// expected type. Decimal f32 text is rounded directly to binary32.
+func NumericLiteral(expr ast.Expression) bool {
+	source,_:=literalSource(expr)
+	switch source.(type) {
+	case *ast.IntegerLiteral,*ast.WideIntegerLiteral,*ast.FloatLiteral:
+		return true
+	default:
+		return false
+	}
+}
+
+func WideLiteral(expr ast.Expression) bool {
+	source,_:=literalSource(expr)
+	_,ok:=source.(*ast.WideIntegerLiteral)
+	return ok
+}
+
+// IntegerValue returns a fresh signed integer for a direct literal or unary
+// minus on a literal, not a computed expression.
+func IntegerValue(expr ast.Expression) (*big.Int,bool) {
+	source,negative:=literalSource(expr)
+	var value *big.Int
+	switch n:=source.(type) {
+	case *ast.IntegerLiteral:
+		value=big.NewInt(n.Value)
+	case *ast.WideIntegerLiteral:
+		var ok bool
+		value,ok=new(big.Int).SetString(n.Magnitude,10)
+		if !ok {return nil,false}
+	default:
+		return nil,false
+	}
+	if negative {value.Neg(value)}
+	return value,true
+}
+
+// Fixed preserves width and parses decimal f32 text directly to binary32.
 func Fixed(expr ast.Expression, expected *types.Type) (*ast.FixedLiteral,error) {
 	if !types.FixedNumeric(expected) || !NumericLiteral(expr) {
 		return nil,nil
 	}
-	sign:=int64(1)
-	source:=expr
-	if prefix,ok:=expr.(*ast.PrefixExpression);ok {
-		sign=-1
-		source=prefix.Right
-	}
 	out:=&ast.FixedLiteral{Descriptor:expected}
-	switch n:=source.(type) {
-	case *ast.IntegerLiteral:
-		// The parser's positive integer literal is at most MaxInt64.
-		value:=n.Value*sign
+	source,negative:=literalSource(expr)
+	if integer,ok:=IntegerValue(expr);ok {
 		if expected.Kind()==types.Integer {
-			if !types.IntegerFits(expected,value) {
+			if !types.IntegerFitsBig(expected,integer) {
 				return nil,fmt.Errorf("integer literal out of range for %s",expected)
 			}
-			out.Integer=value
-			out.Token=token.Token{Type:token.INT,Literal:strconv.FormatInt(value,10),Span:expr.Span()}
+			out.Integer=integer.String()
+			out.Token=token.Token{Type:token.INT,Literal:out.Integer,Span:expr.Span()}
 		} else {
-			f,accuracy:=new(big.Float).SetInt64(value).Float32()
-			if accuracy!=big.Exact {
+			f,accuracy:=new(big.Float).SetInt(integer).Float32()
+			if accuracy!=big.Exact || math.IsInf(float64(f),0) {
 				return nil,fmt.Errorf("integer literal is not exactly representable as f32")
 			}
-			if value==0 && sign<0 {
-				f=float32(math.Copysign(0,-1))
-			}
+			if integer.Sign()==0 && negative {f=float32(math.Copysign(0,-1))}
 			out.Float=f
 			out.Token=token.Token{Type:token.FLOAT,Literal:strconv.FormatFloat(float64(f),'g',-1,32),Span:expr.Span()}
 		}
-	case *ast.FloatLiteral:
-		if !types.Equal(expected,types.F32) {
-			return nil,nil // float-to-integer needs explicit conversion
-		}
+	} else if n,ok:=source.(*ast.FloatLiteral);ok && types.Equal(expected,types.F32) {
 		text:=n.Token.Literal
-		if text=="" {
-			text=strconv.FormatFloat(n.Value,'g',-1,64)
-		}
-		if sign<0 {
-			text="-"+text
-		}
+		if text=="" {text=strconv.FormatFloat(n.Value,'g',-1,64)}
+		if negative {text="-"+text}
 		value,err:=strconv.ParseFloat(text,32)
 		if err!=nil || math.IsNaN(value) || math.IsInf(value,0) {
 			return nil,fmt.Errorf("float literal out of range for f32")
 		}
 		out.Float=float32(value)
 		out.Token=token.Token{Type:token.FLOAT,Literal:text,Span:expr.Span()}
+	} else {
+		return nil,nil
 	}
 	ast.SetSpan(out,expr.Span())
 	return out,nil
 }
 
-// Materialize is used only on successfully checked syntax. The original
-// checked AST and source locations remain intact.
+// MaterializeWide checks the whole signed source magnitude. In particular,
+// -2^63 is a valid i64 literal even though its positive magnitude is not.
+func MaterializeWide(expr ast.Expression,typ *types.Type) (ast.Expression,error) {
+	if !WideLiteral(expr) {return nil,nil}
+	if types.FixedNumeric(typ) {return Fixed(expr,typ)}
+	integer,ok:=IntegerValue(expr)
+	if !ok {return nil,fmt.Errorf("invalid integer literal")}
+	tok:=token.Token{Type:token.INT,Literal:integer.String(),Span:expr.Span()}
+	if types.Equal(typ,types.F64) {
+		f,accuracy:=new(big.Float).SetInt(integer).Float64()
+		if accuracy!=big.Exact || math.IsInf(f,0) {
+			return nil,fmt.Errorf("integer literal is not exactly representable as f64")
+		}
+		tok.Type=token.FLOAT
+		out:=&ast.FloatLiteral{Token:tok,Value:f}
+		ast.SetSpan(out,expr.Span())
+		return out,nil
+	}
+	if !integer.IsInt64() {
+		return nil,fmt.Errorf("integer literal out of range for i64; provide a wider integer type")
+	}
+	out:=&ast.IntegerLiteral{Token:tok,Value:integer.Int64()}
+	ast.SetSpan(out,expr.Span())
+	return out,nil
+}
+
+// Materialize operates on successfully checked source, not runtime values.
 func Materialize(expr ast.Expression, typ *types.Type) ast.Expression {
+	if WideLiteral(expr) {
+		if out,err:=MaterializeWide(expr,typ);err==nil {return out}
+		return nil
+	}
 	if fixed,err:=Fixed(expr,typ);err==nil && fixed!=nil {
 		return fixed
 	}

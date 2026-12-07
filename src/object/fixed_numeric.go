@@ -2,35 +2,45 @@ package object
 
 import (
 	"math"
+	"math/big"
 	"monkey-go/src/types"
 	"strconv"
 	"strings"
 )
 
-// FixedInteger covers the supported <=32-bit integer widths. Keeping the
-// value and descriptor private prevents accidental creation of invalid
-// narrow integers through the normal construction API.
+// FixedInteger is immutable, including its big.Int backing storage.
+// Every supported non-default integer width uses the same representation.
+// The constructor and accessor copy their input/output to prevent aliasing.
 type FixedInteger struct {
-	value int64
+	value big.Int
 	descriptor *types.Type
 }
 
-func NewFixedInteger(typ *types.Type, value int64) (*FixedInteger,bool) {
-	if !types.FixedNumeric(typ) || !types.IntegerFits(typ,value) {
+func NewFixedInteger(typ *types.Type,value int64) (*FixedInteger,bool) {
+	return NewFixedIntegerBig(typ,big.NewInt(value))
+}
+
+func NewFixedIntegerBig(typ *types.Type,value *big.Int) (*FixedInteger,bool) {
+	if !types.FixedNumeric(typ) || !types.IntegerFitsBig(typ,value) {
 		return nil,false
 	}
-	return &FixedInteger{value:value,descriptor:typ},true
+	out:=&FixedInteger{descriptor:typ}
+	out.value.Set(value)
+	return out,true
 }
 
 func (v *FixedInteger) Type() ObjectType { return ObjectType(strings.ToUpper(v.descriptor.String())) }
-func (v *FixedInteger) Inspect() string { return strconv.FormatInt(v.value,10) }
-func (v *FixedInteger) Value() int64 { return v.value }
+func (v *FixedInteger) Inspect() string { return v.value.String() }
+func (v *FixedInteger) BigValue() *big.Int { return new(big.Int).Set(&v.value) }
 func (v *FixedInteger) Descriptor() *types.Type { return v.descriptor }
 
-// Integer equality is numeric across widths; normalize the hash identity
-// as well, so equal integer keys remain equal in union-key maps.
+// Integer equality is numeric across widths. Large values require the
+// complete canonical magnitude, not a truncated low 64-bit hash.
 func (v *FixedInteger) HashKey() HashKey {
-	return HashKey{Type:INTEGER_OBJ,Value:uint64(v.value)}
+	if v.value.IsInt64() {
+		return HashKey{Type:INTEGER_OBJ,Value:uint64(v.value.Int64())}
+	}
+	return HashKey{Type:INTEGER_OBJ,WideInteger:v.value.String()}
 }
 
 // Float32 holds an actual binary32 value, not an unrounded binary64.
@@ -66,9 +76,23 @@ func IntegerNumber(value Object) (int64,bool) {
 	case *Integer:
 		return v.Value,true
 	case *FixedInteger:
-		return v.value,true
+		if v.value.IsInt64() {
+			return v.value.Int64(),true
+		}
+		return 0,false
 	default:
 		return 0,false
+	}
+}
+
+func BigIntegerNumber(value Object) (*big.Int,bool) {
+	switch v:=value.(type) {
+	case *Integer:
+		return big.NewInt(v.Value),true
+	case *FixedInteger:
+		return v.BigValue(),true
+	default:
+		return nil,false
 	}
 }
 

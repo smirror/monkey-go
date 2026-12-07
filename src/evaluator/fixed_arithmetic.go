@@ -2,6 +2,7 @@ package evaluator
 
 import (
 	"math"
+	"math/big"
 	"monkey-go/src/object"
 	"monkey-go/src/types"
 )
@@ -25,19 +26,34 @@ func evalFixedBinary(operator string,left,right object.Object) object.Object {
 	if types.Equal(op.Result,types.F32) {
 		return evalFloat32Arithmetic(operator,left.(*object.Float32).Value,right.(*object.Float32).Value)
 	}
-	a,_:=object.IntegerNumber(left)
-	b,_:=object.IntegerNumber(right)
-	// All supported narrow integers fit int64. Existing checked integer
-	// operators also catch the u32 multiplication that exceeds int64.
-	value:=evalIntegerInfixExpression(operator,&object.Integer{Value:a},&object.Integer{Value:b})
-	if integer,ok:=value.(*object.Integer);ok {
-		return checkedFixedInteger(op.Result,integer.Value)
-	}
-	return value
+	a,_:=object.BigIntegerNumber(left)
+	b,_:=object.BigIntegerNumber(right)
+	return evalBigIntegerArithmetic(operator,op.Result,a,b)
 }
 
-func checkedFixedInteger(typ *types.Type,value int64) object.Object {
-	out,ok:=object.NewFixedInteger(typ,value)
+func evalBigIntegerArithmetic(operator string,typ *types.Type,left,right *big.Int) object.Object {
+	var value big.Int
+	switch operator {
+	case "+":
+		value.Add(left,right)
+	case "-":
+		value.Sub(left,right)
+	case "*":
+		value.Mul(left,right)
+	case "/":
+		if right.Sign()==0 { return newError("division by zero") }
+		value.Quo(left,right)
+	case "%":
+		if right.Sign()==0 { return newError("modulo by zero") }
+		value.Rem(left,right)
+	default:
+		return newError("operator %s is not defined for %s",operator,typ)
+	}
+	return checkedFixedInteger(typ,&value)
+}
+
+func checkedFixedInteger(typ *types.Type,value *big.Int) object.Object {
+	out,ok:=object.NewFixedIntegerBig(typ,value)
 	if !ok {
 		return newError("integer overflow for %s",typ)
 	}
@@ -49,8 +65,8 @@ func evalFixedNegation(value object.Object) object.Object {
 	if _,err:=types.Unary("-",typ);err!=nil {
 		return newError("operator - is not defined for %s",typ)
 	}
-	if integer,ok:=object.IntegerNumber(value);ok {
-		return checkedFixedInteger(typ,-integer)
+	if integer,ok:=object.BigIntegerNumber(value);ok {
+		return checkedFixedInteger(typ,integer.Neg(integer))
 	}
 	return checkedFloat32(-value.(*object.Float32).Value)
 }

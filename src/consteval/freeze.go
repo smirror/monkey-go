@@ -18,7 +18,7 @@ func freeze(value object.Object, span token.Span) ast.Expression {
 	case *object.Float:
 		expr = &ast.FloatLiteral{Token: constantToken(token.FLOAT, v.Inspect(), span), Value: v.Value}
 	case *object.FixedInteger:
-		expr = &ast.FixedLiteral{Token:constantToken(token.INT,v.Inspect(),span),Descriptor:v.Descriptor(),Integer:v.Value()}
+		expr = &ast.FixedLiteral{Token:constantToken(token.INT,v.Inspect(),span),Descriptor:v.Descriptor(),Integer:v.Inspect()}
 	case *object.Float32:
 		expr = &ast.FixedLiteral{Token:constantToken(token.FLOAT,v.Inspect(),span),Descriptor:types.F32,Float:v.Value}
 	case *object.Boolean:

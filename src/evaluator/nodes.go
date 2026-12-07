@@ -3,6 +3,8 @@ package evaluator
 import (
 	"monkey-go/src/ast"
 	"monkey-go/src/builtin"
+	"monkey-go/src/literalfit"
+	"monkey-go/src/types"
 	"monkey-go/src/object"
 )
 
@@ -68,6 +70,8 @@ func evalLiteral(node ast.Expression, env *object.Environment) object.Object {
 	switch node := node.(type) {
 	case *ast.IntegerLiteral:
 		return &object.Integer{Value: node.Value}
+	case *ast.WideIntegerLiteral:
+		return newError("integer literal out of range for i64; provide a wider checked type")
 	case *ast.FloatLiteral:
 		return finiteFloat(node.Value)
 	case *ast.FixedLiteral:
@@ -132,6 +136,11 @@ func evalReturnStatement(node *ast.ReturnStatement, env *object.Environment) obj
 }
 
 func evalPrefixExpressionNode(node *ast.PrefixExpression, env *object.Environment) object.Object {
+	if literalfit.WideLiteral(node) {
+		value,err:=literalfit.MaterializeWide(node,types.I64)
+		if err!=nil {return newError("%s",err.Error())}
+		return eval(value,env)
+	}
 	right := eval(node.Right, env)
 	if isEvaluationExit(right) {
 		return right

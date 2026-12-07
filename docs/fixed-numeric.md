@@ -1,73 +1,90 @@
 # Fixed-width numeric values (#267)
 
-The initial interpreter widths are i64 (default integer), f64 (default
-float), i32, u8, u32 and f32. i32 is useful for signed external data,
-u8 for bytes, u32 for unsigned 32-bit data, and f32 for binary32 numerical
-semantics. i8/i16/u16/u64 and wider or smaller float/integer widths remain
-unimplemented until needed. No suffix grammar is added.
+The interpreter supports the complete conventional integer width set:
+i8, i16, i32, i64, i128, u8, u16, u32, u64 and u128, plus f32 and f64.
+Defaults remain i64 and f64. Integer ranges are -2^(N-1) through
+2^(N-1)-1 for signed N-bit types and 0 through 2^N-1 for unsigned types.
+There is no arbitrary-precision source integer type and no suffix grammar.
 
 ```monkey
-let count: i32 = -2147483648;
 let byte: u8 = 255;
-let word: u32 = 4294967295;
+let word: u64 = 18446744073709551615;
+let minimum: i128 = -170141183460469231731687303715884105728;
+let maximum: u128 = 340282366920938463463374607431768211455;
 let ratio: f32 = 0.1;
-let values: Array[f32] = [1, 2.5, 3];
 
-let next = i32.from(42);
-let rounded = f32.from(16777217);
+let next = u128.from("18446744073709551616");
+let values: Array[f32] = [1, 2.5, 3];
 ```
 
 ## Literals and conversions
 
-Unannotated integer and decimal literals retain i64/f64. An expected
-integer width accepts an integer literal (including unary-minus literal)
-only within range. An integer literal fits a float width only if exactly
-representable. A decimal literal in an f32 context is parsed directly
-to binary32 using nearest-even rounding, including subnormals and signed
-zero. Overflow to infinity is rejected; underflow to a finite rounded
-value or zero is allowed. The same literal fitting applies to arguments,
-returns, array/matrix elements, fields, enum payloads, and narrow
-HashMap keys. A literal in an arithmetic operation with a known narrow
-operand may fit that operand's width. Computed expressions and variables
-do not change width implicitly, including widening.
+Unannotated integer and decimal literals retain i64/f64. Source integer
+magnitudes up to 128 bits can be parsed without truncation; a magnitude
+outside i64 needs a supported expected type. The whole unary-minus
+literal is checked, including signed minima. Unannotated -2^63 is i64.
+Explicit scalar conversions, numeric comparisons with a typed counterpart,
+and literal patterns can select an exact wider representation for a
+large integer literal. A literal beyond 128 bits is a syntax error;
+there is no implicit arbitrary-precision fallback.
 
-Use Type.from(value) for an explicit narrow conversion, consistent with
-dot qualification. It accepts supported integers/floats, Bool and decimal
-String inputs. Integer conversions truncate finite floats toward zero and
-then check range; negative values outside unsigned range fail. Decimal
-integer strings require integer syntax. f32 conversions round to nearest
-even, reject nonfinite results, and parse decimal text directly. int(),
-float() and string() accept the new types, retaining the existing default
-targets. There are no duplicate free-function spellings for the narrow
-conversions. Positional indices and range() still require i64; explicit
-int() converts a narrow integer if needed.
+An expected integer width accepts an integer literal only within range.
+An integer literal fits a float width only if exactly representable.
+A decimal literal in an f32 context is parsed directly to binary32,
+with nearest-even rounding, subnormals and signed zero. Overflow to
+infinity is rejected; underflow to a finite rounded value or zero is
+allowed. Literal fitting also applies to arguments, returns, array/matrix
+elements, fields, enum payloads and integer HashMap keys. A literal in
+an arithmetic operation with a known non-default operand may fit that
+operand's width. Computed expressions and variables do not change width
+implicitly, including widening.
+
+Use Type.from(value) for the non-default widths, consistent with dot
+qualification. Inputs may be supported integers/floats, Bool or decimal
+String. Integer conversions truncate finite floats toward zero and
+check the target range. Decimal integer strings require integer syntax.
+f32 conversions round to nearest even and reject nonfinite results;
+decimal text is parsed directly. int(), float() and string() accept all
+implemented widths, retaining their existing targets. int() rejects
+values outside i64. There are no extra global conversion functions
+for the new widths. Positional indices and range() still require i64.
 
 ## Arithmetic and equality
 
-Same-width arithmetic returns the same width. Narrow integer +, -, *, /
-and % use checked arithmetic: overflow, unsigned underflow, division or
-modulo by zero are diagnostics. Division truncates toward zero, remainder
-has the dividend's sign, and negation is defined only for signed integers
-and floats. f32 arithmetic rounds each operation to binary32; nonfinite
-results and division by zero fail. Mixed-width arithmetic requires
-explicit conversion except for the existing i64/f64 mixed-arithmetic
-rule. Comparisons and equality compare represented numeric values
-exactly across widths without rounding operands to a common lower
-precision. In particular, an f32 representation of 0.1 is not equal to
-the f64 representation of 0.1. Literal patterns use this same exact
-comparison; a pattern outside the subject width is incompatible.
-Numeric match coverage still requires a catch-all for open domains.
+Same-width arithmetic returns the same width. Integer +, -, *, / and %
+are checked: overflow, unsigned underflow, division or modulo by zero
+are diagnostics. Division truncates toward zero and remainder has the
+dividend's sign. Negation is defined only for signed integers and floats.
+f32 rounds each operation to binary32, rejecting nonfinite results and
+division by zero. Mixed-width arithmetic requires explicit conversion
+except for the existing i64/f64 rule. Comparisons and equality compare
+represented numeric values exactly across widths. In particular, u128's
+maximum is strictly less than the f64 representation of 2^128, and f32
+0.1 is not equal to f64 0.1. Literal patterns use the same comparison;
+out-of-domain patterns are incompatible. Numeric match coverage continues
+to require a catch-all for open domains.
 
-Integer keys remain hashable and equal integer values share a hash
-identity across widths. Floating values remain unhashable. Default
-numeric sorting uses exact comparison. Type annotations distinguish
-widths; type() retains the legacy INTEGER/FLOAT tags for i64/f64 and
-reports I32/U8/U32/F32 for the new runtime objects.
+Integer keys are hashable; equal integer values share a key identity
+across widths, including values outside signed i64. Large integer keys
+retain the entire canonical value, not a truncated low word. Floating
+values remain unhashable. Default numeric sorting uses exact comparison.
+type() retains INTEGER/FLOAT for i64/f64 and reports the uppercase width
+name for other numeric runtime objects.
 
-The constant evaluator uses the same checked literal fitting and
-operators. Folded constants preserve width; calls are not enabled
-inside const by this change. Interpreter storage is still boxed:
-adding width semantics does not imply compact numeric arrays, FFI,
-or GPU support. The existing compiler rejects narrow values until
-bytecode/runtime representation support is added; no VM instructions
-are changed in this slice.
+## Representation and execution
+
+The existing i64 path retains native int64 arithmetic. Non-default
+integer widths share a private immutable math/big.Int representation;
+all results are checked against the declared width. Copies at the host
+API boundary prevent mutation through big.Int aliases. The use of
+math/big is an implementation detail, not arbitrary precision in the
+language. Integer literal magnitudes and conversion strings are bounded
+before large backing values are allocated.
+
+Constant evaluation uses the same literal fitting and operators, with
+width-preserving frozen values. Calls remain outside the constant
+expression subset. Interpreter storage is boxed; fixed-width semantics
+do not imply compact arrays, FFI or GPU support. Existing bytecode v1
+rejects non-default-width values rather than silently narrowing/widening.
+No new VM instructions are introduced. f16 and f128 are not implemented:
+math/big.Float alone is not an IEEE binary128 representation.

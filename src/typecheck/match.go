@@ -92,7 +92,7 @@ func (c *checker) bindPattern(pattern *ast.Pattern, matched []matchRegion) {
 		c.bind(pattern.Name, typ)
 	}
 	if pattern.Kind == ast.LiteralPattern {
-		c.expression(pattern.Literal, nil, nil)
+		c.expression(pattern.Literal, wideLiteralHint(pattern.Literal), nil)
 	}
 	if pattern.Payload != nil {
 		c.bindPattern(pattern.Payload, regionPayloads(matched))

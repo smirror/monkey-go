@@ -41,7 +41,12 @@ func TestNumericDescriptors(t *testing.T) {
 		{Integer, 8, false, true, "u8"},
 		{Integer, 32, false, true, "u32"},
 		{Float, 32, false, true, "f32"},
-		{Integer, 128, true, false, "i128"},
+		{Integer, 8, true, true, "i8"},
+		{Integer, 16, true, true, "i16"},
+		{Integer, 128, true, true, "i128"},
+		{Integer, 16, false, true, "u16"},
+		{Integer, 64, false, true, "u64"},
+		{Integer, 128, false, true, "u128"},
 		{Float, 16, false, false, "f16"},
 		{Float, 64, false, true, "f64"},
 	} {

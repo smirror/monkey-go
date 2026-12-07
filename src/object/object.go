@@ -207,6 +207,7 @@ func (ao *Array) Inspect() string {
 type HashKey struct {
 	Type  ObjectType
 	Value uint64
+	WideInteger string // canonical value outside the signed i64 range
 }
 
 type Hashable interface {

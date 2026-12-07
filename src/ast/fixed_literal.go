@@ -11,10 +11,22 @@ type FixedLiteral struct {
 	SourceLocation
 	Token token.Token
 	Descriptor *types.Type
-	Integer int64
+	Integer string // canonical decimal, including signed 128-bit values
 	Float float32
 }
 
 func (n *FixedLiteral) expressionNode() {}
 func (n *FixedLiteral) TokenLiteral() string { return n.Token.Literal }
 func (n *FixedLiteral) String() string { return n.Token.Literal }
+
+// WideIntegerLiteral is source syntax for a positive integer magnitude
+// outside i64. Its immutable decimal representation survives AST copying.
+type WideIntegerLiteral struct {
+	SourceLocation
+	Token token.Token
+	Magnitude string
+}
+
+func (n *WideIntegerLiteral) expressionNode() {}
+func (n *WideIntegerLiteral) TokenLiteral() string { return n.Token.Literal }
+func (n *WideIntegerLiteral) String() string { return n.Token.Literal }

@@ -65,7 +65,7 @@ func numericPatternKey(typ *types.Type, literal ast.Expression) (string, bool) {
 func representablePatternNumber(typ *types.Type, rational *big.Rat) bool {
 	switch typ.Kind() {
 	case types.Integer:
-		return rational.IsInt() && rational.Num().IsInt64() && types.IntegerFits(typ,rational.Num().Int64())
+		return rational.IsInt() && types.IntegerFitsBig(typ,rational.Num())
 	case types.Float:
 		if types.Equal(typ,types.F32) {
 			_,exact:=rational.Float32()
@@ -82,6 +82,9 @@ func literalRational(literal ast.Expression) *big.Rat {
 	switch value := literal.(type) {
 	case *ast.IntegerLiteral:
 		return new(big.Rat).SetInt64(value.Value)
+	case *ast.WideIntegerLiteral:
+		integer,ok:=new(big.Int).SetString(value.Magnitude,10)
+		if ok {return new(big.Rat).SetInt(integer)}
 	case *ast.FloatLiteral:
 		return new(big.Rat).SetFloat64(value.Value)
 	case *ast.PrefixExpression:

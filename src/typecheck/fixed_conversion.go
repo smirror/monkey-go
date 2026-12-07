@@ -25,7 +25,7 @@ func (c *checker) fixedConversion(node *ast.CallExpression,field *ast.FieldExpre
 	if !c.arity(node,1,1) {
 		return nil
 	}
-	actual:=c.expression(node.Arguments[0],nil,ret)
+	actual:=c.expression(node.Arguments[0],wideLiteralHint(node.Arguments[0]),ret)
 	c.note(field,target)
 	if actual.Kind()==types.Never {
 		return actual

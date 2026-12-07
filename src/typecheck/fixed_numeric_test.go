@@ -84,7 +84,7 @@ func TestFixedLiteralLoweringPreservesSource(t *testing.T) {
 	if err!=nil {t.Fatal(err)}
 	a:=lowered.Statements[0].(*ast.LetStatement).Value.(*ast.FixedLiteral)
 	b:=lowered.Statements[1].(*ast.LetStatement).Value.(*ast.FixedLiteral)
-	if !types.Equal(a.Descriptor,types.I32) || a.Integer!=-2147483648 || a.Span()!=original.Span() || !types.Equal(b.Descriptor,types.F32) || b.Float!=float32(0.1) {
+	if !types.Equal(a.Descriptor,types.I32) || a.Integer!="-2147483648" || a.Span()!=original.Span() || !types.Equal(b.Descriptor,types.F32) || b.Float!=float32(0.1) {
 		t.Fatal("numeric literal was not lowered exactly")
 	}
 }

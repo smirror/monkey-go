@@ -68,7 +68,7 @@ syntax and module/type lookup through nested namespaces will be specified
 when those features are implemented, using the dot rather than a new
 separator.
 
-Numeric types added in #267 use the associated conversion member
-`i32.from(value)`, `u8.from(value)`, `u32.from(value)`, or
-`f32.from(value)`. These are checked type-member calls with no runtime
+Non-default numeric widths added in #267 use the associated conversion
+member Type.from(value), e.g. `i32.from(value)`, `u128.from(value)`,
+or `f32.from(value)`. These are checked type-member calls with no runtime
 receiver. Legacy int()/float() conversions for default widths remain.

@@ -108,9 +108,15 @@ func primitive(kind Kind, name string) *Type {
 var (
 	I64       = &Type{kind: Integer, id: "i64", bits: 64, signed: true}
 	F64       = &Type{kind: Float, id: "f64", bits: 64}
+	I8        = &Type{kind: Integer, id: "i8", bits: 8, signed: true}
+	I16       = &Type{kind: Integer, id: "i16", bits: 16, signed: true}
 	I32       = &Type{kind: Integer, id: "i32", bits: 32, signed: true}
+	I128      = &Type{kind: Integer, id: "i128", bits: 128, signed: true}
 	U8        = &Type{kind: Integer, id: "u8", bits: 8}
+	U16       = &Type{kind: Integer, id: "u16", bits: 16}
 	U32       = &Type{kind: Integer, id: "u32", bits: 32}
+	U64       = &Type{kind: Integer, id: "u64", bits: 64}
+	U128      = &Type{kind: Integer, id: "u128", bits: 128}
 	F32       = &Type{kind: Float, id: "f32", bits: 32}
 	Bool      = primitive(Boolean, "Bool")
 	Text      = primitive(String, "String")

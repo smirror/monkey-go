@@ -68,3 +68,26 @@ func numericOperandHint(expr ast.Expression, other *types.Type) *types.Type {
 	}
 	return nil
 }
+
+func (c *checker) wideLiteral(node ast.Expression,expected *types.Type) *types.Type {
+	target:=expected
+	if !types.RuntimeNumeric(target) {target=types.I64}
+	_,err:=literalfit.MaterializeWide(node,target)
+	if err!=nil {
+		c.errorAt(node.Span(),"%s",err.Error())
+		return nil
+	}
+	return target
+}
+
+// Explicit conversions and literal patterns can use a wide integer
+// literal's exact value without changing the ordinary i64 default.
+func wideLiteralHint(node ast.Expression) *types.Type {
+	if !literalfit.WideLiteral(node) {return nil}
+	value,ok:=literalfit.IntegerValue(node)
+	if !ok {return nil}
+	for _,typ:=range []*types.Type{types.I64,types.I128,types.U128} {
+		if types.IntegerFitsBig(typ,value) {return typ}
+	}
+	return nil
+}
