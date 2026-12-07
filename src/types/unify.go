@@ -127,7 +127,7 @@ func (s *Solver) Resolve(t *Type) *Type {
 	args := s.resolveArguments(t.args)
 	switch t.Kind() {
 	case Struct, Enum:
-		return t.nominal.instantiate(args)
+		return t.reapplyNominal(args)
 	case Union:
 		result, _ := Join(args...)
 		return result

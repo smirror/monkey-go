@@ -85,6 +85,12 @@ func (n *Nominal) Apply(args ...*Type) (*Type, error) {
 	return n.instantiate(args), nil
 }
 
+// Avoid rebuilding fields/payloads on unchanged substitutions or solver passes.
+func (t *Type) reapplyNominal(args []*Type) *Type {
+	if slices.EqualFunc(t.args, args, Equal) { return t }
+	return t.nominal.instantiate(args)
+}
+
 // Reconstruct only from already validated arity and arguments. Substitution
 // and solver resolution share this path so a family retains its identity.
 func (n *Nominal) instantiate(args []*Type) *Type {

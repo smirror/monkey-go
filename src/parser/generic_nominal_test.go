@@ -23,10 +23,12 @@ func TestGenericNominalSyntax(t *testing.T) {
 		p.Statements[6].(*ast.ImplStatement).Receiver.String()!="Pair[i64, String]" {t.Fatal("method receiver type arguments lost")}
 	copy:=ast.Modify(s,func(n ast.Node) ast.Node{return n}).(*ast.StructStatement)
 	if copy.TypeParameters[0]==s.TypeParameters[0] {t.Fatal("generic declaration copy shares parameter node")}
-	p=parseLocatedProgram(t,"items[i].len()")
-	call=p.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.CallExpression)
-	index:=call.Function.(*ast.FieldExpression).Left.(*ast.IndexExpression)
-	if index.Index==nil {t.Fatal("value subscript alternative lost")}
+	for _, source := range []string{"items[i].len()", "items[m[i,j]].len()", "items[i,j].len()"} {
+		p=parseLocatedProgram(t,source)
+		call=p.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.CallExpression)
+		index:=call.Function.(*ast.FieldExpression).Left.(*ast.IndexExpression)
+		if index.Index==nil {t.Fatalf("value subscript alternative lost: %s",source)}
+	}
 }
 
 func TestMalformedGenericNominalSyntax(t *testing.T) {
