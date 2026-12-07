@@ -40,7 +40,7 @@ func TestEnumSyntaxAndQualifiedPatterns(t *testing.T) {
 
 func TestEnumSyntaxRejections(t *testing.T) {
 	for _,source:=range []string{
-		"enum E {}", "enum E { A(i64, }", "enum E { A B }", "enum E { A(", "enum E[T] { A(T) }",
+		"enum E {}", "enum E { A(i64, }", "enum E { A B }", "enum E { A(", "enum E[] { A }",
 		"E.", "E::A", "E::A(1)", "match x { E::A => 0 }",
 		"E.A(,)", "E.A(1,", "match x { E.A(a,a) => a }",
 		"match x { E.A( => 1 }",

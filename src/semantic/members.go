@@ -17,8 +17,8 @@ func (r *resolver) member(field *ast.FieldExpression, ctx context) bool {
 }
 
 func (r *resolver) qualifiedMember(field *ast.FieldExpression, ctx context, write bool) bool {
-	name, ok := field.Left.(*ast.Identifier)
-	if !ok {
+	name, _ := ast.MemberTypeQualifier(field)
+	if name == nil {
 		return false
 	}
 	_, declared := r.state.typeShapes[name.Value]

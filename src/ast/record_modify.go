@@ -2,6 +2,7 @@ package ast
 
 func modifyStruct(node *StructStatement, visit Modifier) *StructStatement {
 	out := *node
+	if node.TypeParameters != nil { out.TypeParameters = modifyNodes(node.TypeParameters, visit) }
 	out.Fields = make([]StructField, len(node.Fields))
 	for i, field := range node.Fields {
 		out.Fields[i] = StructField{Name: field.Name, Type: modifyType(field.Type, visit)}

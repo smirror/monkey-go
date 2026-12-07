@@ -132,7 +132,7 @@ evaluation during checking. The initializer must resolve to a closed type;
 empty collections require an annotation. Other code is still never executed
 during analysis. See [compile-time constants](constants.md).
 
-Enum declarations define nominal, closed types with zero or more typed
+Enum declarations define nominal types with zero or more typed
 payload positions per variant. Qualified constructors check exact arity and
 contextual payload types; qualified patterns resolve declaration identity,
 not just tag spelling. Coverage checks combinations of payload patterns.
@@ -154,3 +154,7 @@ with `T: InterfaceName`. Generic bodies are checked against the contract;
 all inferred or explicit instantiations require an explicit implementation
 visible at that site. Bounds remain in effect through higher-order
 specialization. See [interface constraints](interface-constraints.md).
+
+Generic Struct and Enum applications retain declaration identity and invariant
+type arguments. Constructor inference uses payloads and expected types;
+checked runtime layouts must be concrete. See [named types](type-declarations.md).

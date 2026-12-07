@@ -17,6 +17,9 @@ func (p *Parser) parseStructDeclaration() ast.Statement {
 	node := &ast.StructStatement{Token: p.curToken}
 	p.nextToken()
 	node.Name = p.curToken
+	params, ok := p.parseOptionalGenericParameters(token.FUNCTION)
+	if !ok { return nil }
+	node.TypeParameters = params
 	if !p.expectPeek(token.LBRACE) {
 		return nil
 	}
@@ -37,8 +40,8 @@ func (p *Parser) parseStructDeclaration() ast.Statement {
 func (p *Parser) parseRecordLiteral() ast.Expression {
 	node := &ast.RecordLiteral{Token: p.curToken}
 	p.nextToken()
-	node.Type = &ast.TypeExpression{Token: p.curToken, Form: ast.NamedType}
-	p.locate(node.Type, p.curToken.Span)
+	node.Type = p.parseTypeAtom()
+	if node.Type == nil { return nil }
 	if !p.expectPeek(token.LBRACE) {
 		return nil
 	}

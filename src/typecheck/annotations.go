@@ -23,14 +23,21 @@ func displayType(t *types.Type, names map[types.ID]string) string {
 	case types.Quantified:
 		return displayQuantified(t, names)
 	case types.Struct:
-		return t.StructName()
+		return displayNominal(t.StructName(), t.Arguments(), names)
 	case types.Enum:
-		return t.EnumName()
+		return displayNominal(t.EnumName(), t.Arguments(), names)
 	case types.Function:
 		return displayFunction(t, names)
 	default:
 		return displayComposite(t, names)
 	}
+}
+
+func displayNominal(name string, args []*types.Type, names map[types.ID]string) string {
+	if len(args) == 0 { return name }
+	items := make([]string, len(args))
+	for i, arg := range args { items[i] = displayType(arg, names) }
+	return name + "[" + strings.Join(items, ",") + "]"
 }
 
 func displayVariable(t *types.Type) string {
@@ -103,6 +110,9 @@ func (c *checker) namedType(node *ast.TypeExpression) *types.Type {
 			c.errorAt(node.Span(), "type parameter %s takes no type arguments", name)
 		}
 		return typ
+	}
+	if declaration := c.genericTypes[name]; declaration != nil {
+		return c.applyNominal(node, declaration, c.annotationArguments(node.Arguments))
 	}
 	if typ := c.declaredTypes[name]; typ != nil {
 		return c.declaredAnnotation(node, typ)

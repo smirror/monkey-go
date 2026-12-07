@@ -16,6 +16,7 @@ type EnumStatement struct {
 	SourceLocation
 	Token token.Token
 	Name token.Token
+	TypeParameters []*TypeExpression
 	Variants []EnumVariant
 }
 
@@ -29,7 +30,9 @@ func (e *EnumStatement) String() string {
 			variants[i] += "(" + typeStrings(variant.Payload, ", ") + ")"
 		}
 	}
-	return "enum " + e.Name.Literal + " {" + strings.Join(variants, ", ") + "}"
+	name := e.Name.Literal
+	if len(e.TypeParameters) != 0 { name += "[" + typeStrings(e.TypeParameters, ", ") + "]" }
+	return "enum " + name + " {" + strings.Join(variants, ", ") + "}"
 }
 
 // EnumLiteral is lowered executable syntax, not a separate source grammar.
@@ -63,6 +66,7 @@ func variantString(name, variant string, items []string) string {
 
 func modifyEnum(node *EnumStatement, visit Modifier) *EnumStatement {
 	out := *node
+	if node.TypeParameters != nil { out.TypeParameters = modifyNodes(node.TypeParameters, visit) }
 	out.Variants = make([]EnumVariant, len(node.Variants))
 	for i, variant := range node.Variants {
 		out.Variants[i] = EnumVariant{Name: variant.Name, Payload: modifyNodes(variant.Payload, visit)}

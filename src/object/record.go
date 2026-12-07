@@ -14,7 +14,7 @@ type Record struct {
 }
 
 func NewRecord(layout *types.Type, values []Object) (*Record, bool) {
-	if layout.Kind() != types.Struct || len(layout.Fields()) != len(values) {
+	if layout.Kind() != types.Struct || !types.Concrete(layout) || len(layout.Fields()) != len(values) {
 		return nil, false
 	}
 	for _, value := range values {

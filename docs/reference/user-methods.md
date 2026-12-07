@@ -67,3 +67,7 @@ when registered in an `impl Type: Interface { ... }` block. A method can also
 be defined directly inside the block, with types supplied by its contract. A generic body may call
 the methods required by its declared interface bound. The same method
 call and value-receiver semantics apply.
+
+Concrete generic applications may be receivers, for example
+`method Box[i64].get(self) { self.value }`. Different applications have
+separate method sets; a generic receiver declaration is not yet supported.

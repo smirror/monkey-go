@@ -84,3 +84,7 @@ generic implementations, multiple bounds, interface inheritance, generic
 interface methods, associated types, default methods, intrinsic conformance
 and user-defined operators are not supported. The compiler/VM does not
 execute this subset.
+
+A concrete application can implement a contract, for example
+`impl Box[i64]: Reader { method read(self) { self.value } }`.
+This does not register an implementation for other type arguments.

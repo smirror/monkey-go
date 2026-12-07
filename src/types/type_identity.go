@@ -17,6 +17,10 @@ func canonicalType(t *Type, names map[ID]string, depth int) string {
 		return canonicalQuantified(t, names, depth)
 	case Function:
 		return canonicalCallable(t, names, depth)
+	case Struct, Enum:
+		if t.nominal != nil {
+			return string(t.nominal.id) + "<" + strings.Join(canonicalArguments(t.args, names, depth), ",") + ">"
+		}
 	case Union:
 		members := canonicalArguments(t.args, names, depth)
 		slices.Sort(members)

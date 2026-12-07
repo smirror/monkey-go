@@ -7,7 +7,7 @@ import (
 	"slices"
 )
 
-// Keep both parses only at a named bracket followed by a call. A normal
+// Keep both parses only at a named bracket followed by a call or member. A normal
 // index remains a value expression until lexical resolution proves that
 // the receiver is a known function. Type-only syntax has no value fallback.
 type parseCheckpoint struct {
@@ -56,15 +56,18 @@ func (p *Parser) canStartTypeArgument() bool {
 }
 
 func (p *Parser) validBracketCall(before parseCheckpoint) bool {
-	return p.peekTokenIs(token.LPAREN) && len(p.errors) == len(before.parser.errors)
+	return (p.peekTokenIs(token.LPAREN) || p.peekTokenIs(token.DOT)) && len(p.errors) == len(before.parser.errors)
 }
 
 // A comma-separated bracket can also be a value subscript. Keep both
 // alternatives until lexical resolution identifies a known callable.
 func (p *Parser) valueIndexAlternative(left ast.Expression, args []*ast.TypeExpression, before parseCheckpoint) *ast.IndexExpression {
-	for _, arg := range args {
-		if !canBeValueIndex(arg) {
-			return nil
+	// A bracketed member receiver may be an ordinary value subscript,
+	// including a nested multi-coordinate expression. Try its actual value
+	// grammar rather than the conservative call-argument heuristic.
+	if !p.peekTokenIs(token.DOT) {
+		for _, arg := range args {
+			if !canBeValueIndex(arg) { return nil }
 		}
 	}
 	p.restore(before)

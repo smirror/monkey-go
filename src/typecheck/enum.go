@@ -10,6 +10,7 @@ func (c *checker) enumDeclaration(node *ast.EnumStatement) *types.Type {
 	if !c.typeNameAvailable(node.Name) {
 		return nil
 	}
+	if len(node.TypeParameters) != 0 { return c.genericEnumDeclaration(node) }
 	variants := make([]types.Variant, len(node.Variants))
 	for i, variant := range node.Variants {
 		variants[i] = types.Variant{Name: variant.Name.Literal, Payload: c.annotationArguments(variant.Payload)}
@@ -46,13 +47,14 @@ func (c *checker) checkedVariant(layout *types.Type, span token.Span, variant to
 
 // Source member syntax is resolved before typing. The field denotes a
 // nominal variant, not a first-class callable or a runtime receiver.
-func (c *checker) enumMember(field *ast.FieldExpression, elements []ast.Expression, ret *returns) *types.Type {
-	name := field.Left.(*ast.Identifier)
-	layout, payload := c.checkedVariant(c.declaredTypes[name.Value], name.Span(), field.Name, len(elements))
+func (c *checker) enumMember(field *ast.FieldExpression, elements []ast.Expression, expected *types.Type, ret *returns) *types.Type {
+	qualifier := ast.TypeQualifier(field)
+	layout, payload := c.checkedVariant(c.constructionLayout(qualifier, expected), qualifier.Span(), field.Name, len(elements))
 	if layout == nil {
 		return nil
 	}
 	c.note(field, layout)
+	c.requireRuntimeLayout(field, layout)
 	exits := false
 	for i, element := range elements {
 		actual := c.expression(element, payload[i], ret)
@@ -61,5 +63,5 @@ func (c *checker) enumMember(field *ast.FieldExpression, elements []ast.Expressi
 	if exits {
 		return types.NeverType
 	}
-	return layout
+	return c.solver.Resolve(layout)
 }
