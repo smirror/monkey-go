@@ -529,8 +529,8 @@ portable program guarantees.
 ### Type alias declarations
 
 `type Name = Type` introduces a top-level type alias in checked source.
-`type Name = struct { ... }`, `type Name = enum { ... }` and
-`type Name = interface { ... }` share the same declaration form.
+Nominal types and contracts use their own declaration keywords:
+`struct Name { ... }`, `enum Name { ... }` and `interface Name { ... }`.
 A type declaration is not a value binding; `type(value)` retains its builtin meaning.
 See [type declarations](type-declarations.md).
 
@@ -597,7 +597,7 @@ bindings and the explicitly supported pure expression subset. See [compile-time 
 
 ### Nominal enum values
 
-`type Event = enum { Idle, Move(i64, i64) }` defines a nominal tagged sum.
+`enum Event { Idle, Move(i64, i64) }` defines a nominal tagged sum.
 Construct variants using `Event.Idle` or `Event.Move(1, 2)` and
 match with qualified variant patterns. Payloads are immutable values and
 match coverage includes nested payload domains. See [enum types](enum-types.md).
@@ -629,7 +629,7 @@ exact comparisons, and constant expressions.
 
 ### Explicit interface constraints
 
-`type Reader = interface { read(self) -> i64; }` declares a method contract.
+`interface Reader { read(self) -> i64; }` declares a method contract.
 `fn[T: Reader](x: T) -> i64 { x.read() }` checks the generic body against
 that contract, and each type argument must provide the required methods.
 A Struct or Enum satisfies the contract through an explicit
@@ -637,19 +637,18 @@ A Struct or Enum satisfies the contract through an explicit
 block, the enclosing declaration supplies the method owner. Matching methods alone are not conformance. Interface names are bounds,
 not first-class runtime types. See [interface constraints](interface-constraints.md).
 
-Generic nominal types use square brackets: `type Box[T] = struct { value: T }` and
-`type Choice[T] = enum { Empty, Value(T) }`. See [named types](type-declarations.md)
+Generic nominal types use square brackets: `struct Box[T] { value: T }` and
+`enum Choice[T] { Empty, Value(T) }`. See [named types](type-declarations.md)
 and [enum types](enum-types.md) for construction and inference rules.
 
 The shorthand `fn read(value: impl Reader) { value.read() }` introduces a fresh
 anonymous generic type parameter for that argument. No interface value or
 new dynamic dispatch semantics are introduced. See [interface constraints](interface-constraints.md).
 
-### Syntax migration
+### Standard tag constructor aliases
 
-The canonical grammar is described above. Previous declaration spellings
-(`struct Name`, `enum Name`, `interface Name`, qualified `fn Type.name`,
-`method` inside `impl`, and `let name = macro(...)`) are accepted during
-migration. Legacy scalar conversion and tag constructor spellings also
-remain accepted temporarily. New code should use the canonical forms;
-compatibility aliases do not introduce additional runtime operations.
+The standard prelude provides `some(value)`, `none()`, `ok(value)` and
+`err(value)` as short constructors equivalent to `Option.Some(value)`,
+`Option.None`, `Result.Ok(value)` and `Result.Err(value)`. Qualified
+constructors remain available even when a short name is shadowed.
+Both forms reuse the same tag representations.

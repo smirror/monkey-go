@@ -7,8 +7,8 @@ import (
 )
 
 func TestUnifiedDeclarations(t *testing.T) {
-	source:="type Reader = interface { read(self) -> i64; scale(self,n:i64) -> i64; };"
-	program:=parseLocatedProgram(t,source+" type Box[T] = struct { value:T }; type Choice[T] = enum { Empty,Value(T) }; impl Box[i64]: Reader { read(self){self.value} scale(self,n){self.value*n} }; macro twice(x){x+x}; fn compare(a: impl Reader,b: impl Reader){a.read()==b.read()};")
+	source:="interface Reader { read(self) -> i64; scale(self,n:i64) -> i64; };"
+	program:=parseLocatedProgram(t,source+" struct Box[T] { value:T }; enum Choice[T] { Empty,Value(T) }; impl Box[i64]: Reader { read(self){self.value} scale(self,n){self.value*n} }; macro twice(x){x+x}; fn compare(a: impl Reader,b: impl Reader){a.read()==b.read()};")
 	if len(program.Statements)!=6 { t.Fatalf("statement count: %d",len(program.Statements)) }
 	contract:=program.Statements[0].(*ast.InterfaceStatement)
 	checkSpanText(t,contract.Span(),source)
@@ -46,9 +46,10 @@ func TestUnifiedControlAndTagPatterns(t *testing.T) {
 
 func TestUnifiedSyntaxRejections(t *testing.T) {
 	for _,source:=range []string{
-		"type Box[T] = T", "type Reader[T] = interface {read(self)->i64}",
-		"type R = interface {read()->i64}", "type R = interface {read(self,x)->i64}",
-		"type R = interface {read(self,x: impl R)->i64}",
+		"type Box[T] = T", "interface Reader[T] {read(self)->i64}",
+		"type R = struct { value:i64 }", "type R = enum { A }", "type R = interface { read(self)->i64 }",
+		"interface R {read()->i64}", "interface R {read(self,x)->i64}",
+		"interface R {read(self,x: impl R)->i64}",
 		"impl N: R {read(self)}","macro name(x,x){x}",
 		"match x{Option.Ok(v)=>v}", "match x{Result.Some(v)=>v}",
 		"match x{Option.Some()=>0}", "match x{Option[i64].Some(v)=>v}",

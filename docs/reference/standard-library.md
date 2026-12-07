@@ -201,3 +201,8 @@ for i in range(3) { print(i); }
 
 See [pattern matching](pattern-matching.md), [failure propagation](failure-propagation.md),
 and [shared references](ref-types.md) for examples.
+
+The default short constructors `some(value)`, `none()`, `ok(value)` and
+`err(value)` are equivalent to the qualified Option/Result constructors.
+They are ordinary prelude functions; qualified construction does not
+resolve through a shadowing local binding of a short constructor name.

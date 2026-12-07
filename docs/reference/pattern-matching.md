@@ -73,7 +73,7 @@ is unreachable.
 ## Enum patterns
 
 ```monkey
-type Event = enum { Idle, Move(i64, i64) }
+enum Event { Idle, Move(i64, i64) }
 match Event.Move(20, 22) {
     Event.Idle => 0,
     Event.Move(x, y) => x + y,

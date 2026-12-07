@@ -3,10 +3,10 @@ package typecheck_test
 import "testing"
 
 const readerTypes = `
-type Reader = interface { read(self) -> i64; }
-type Number = struct { value:i64 }
+interface Reader { read(self) -> i64; }
+struct Number { value:i64 }
 impl Number: Reader { read(self){self.value} }
-type Signal = enum { Empty,Value(i64) }
+enum Signal { Empty,Value(i64) }
 impl Signal: Reader { read(self){match self{Signal.Empty=>0,Signal.Value(n)=>n}} }
 `
 
@@ -27,7 +27,7 @@ func TestAnonymousImplBounds(t *testing.T) {
 func TestAnonymousImplRejections(t *testing.T) {
 	for _,tc:=range []struct{source,want string}{
 		{"fn f(x:impl Reader){x.read()}; f(42)","does not satisfy interface Reader"},
-		{"type Fake=struct{value:i64}; method Fake.read(self){self.value}; fn f(x:impl Reader){x.read()}; f(new Fake{value:42})","missing explicit impl"},
+		{"struct Fake{value:i64}; method Fake.read(self){self.value}; fn f(x:impl Reader){x.read()}; f(new Fake{value:42})","missing explicit impl"},
 		{"fn same[T:Reader](a:T,b:T){a.read()==b.read()}; same(new Number{value:1},Signal.Value(1))","cannot assign"},
 		{"fn f(x:impl Missing){x}","unknown interface constraint"},
 		{"fn f(x:impl Reader){x.other()}","has no method other"},
@@ -65,7 +65,7 @@ func TestUnifiedTagsAndConversions(t *testing.T) {
 		{"Result.Ok()","wrong number of arguments"},
 		{"i64(true,false)","wrong number of arguments"},
 		{"i64([1])","cannot convert"},
-		{"type N=struct{value:i64}; N(1)","not a scalar conversion target"},
+		{"struct N{value:i64}; N(1)","not a scalar conversion target"},
 		{"let Option=1; Option.Some(42)","ambiguous member qualifier"},
 	}{
 		t.Run(tc.source,func(t *testing.T){reject(t,tc.source,tc.want)})

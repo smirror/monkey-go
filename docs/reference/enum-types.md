@@ -1,7 +1,7 @@
 # Nominal enums and tagged sums
 
 ```monkey
-type Event = enum {
+enum Event {
     Idle,
     Move(i64, i64),
     Text(String),
@@ -35,7 +35,7 @@ A payload evaluation exit propagates without constructing the enum.
 Generic enum applications include every type argument in their identity:
 
 ```monkey
-type Choice[T] = enum { Empty, Value(T) }
+enum Choice[T] { Empty, Value(T) }
 let a = Choice[i64].Value(42);
 let b = Choice.Value("text");
 let c: Choice[i64] = Choice.Empty;

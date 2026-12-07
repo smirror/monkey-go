@@ -20,10 +20,6 @@ func (p *Parser) parseStructDeclaration() ast.Statement {
 	params, ok := p.parseOptionalGenericParameters(token.FUNCTION)
 	if !ok { return nil }
 	node.TypeParameters = params
-	return p.parseStructBody(node)
-}
-
-func (p *Parser) parseStructBody(node *ast.StructStatement) ast.Statement {
 	if !p.expectPeek(token.LBRACE) {
 		return nil
 	}

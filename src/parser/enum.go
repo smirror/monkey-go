@@ -16,10 +16,6 @@ func (p *Parser) parseEnumDeclaration() ast.Statement {
 	params, ok := p.parseOptionalGenericParameters(token.FUNCTION)
 	if !ok { return nil }
 	node.TypeParameters = params
-	return p.parseEnumBody(node)
-}
-
-func (p *Parser) parseEnumBody(node *ast.EnumStatement) ast.Statement {
 	if !p.expectPeek(token.LBRACE) {
 		return nil
 	}

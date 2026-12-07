@@ -1,7 +1,7 @@
 # User-defined methods
 
 ```monkey
-type Point = struct { x: i64, y: i64 }
+struct Point { x: i64, y: i64 }
 
 method Point.sum(self) {
     self.x + self.y

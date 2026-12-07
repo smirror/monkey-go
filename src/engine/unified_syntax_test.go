@@ -5,9 +5,9 @@ import "testing"
 func TestUnifiedSyntaxEndToEnd(t *testing.T) {
 	s:=NewSession(Options{Typed:true})
 	executeTypedWant(t,s,`
-type Reader = interface { read(self) -> i64; }
-type Number = struct { value:i64 }
-type Signal = enum { Empty, Value(i64) }
+interface Reader { read(self) -> i64; }
+struct Number { value:i64 }
+enum Signal { Empty, Value(i64) }
 impl Number: Reader { read(self){self.value} }
 impl Signal: Reader { read(self){match self{Signal.Empty=>0,Signal.Value(n)=>n}} }
 fn compare(a:impl Reader,b:impl Reader){a.read()==b.read()}
@@ -15,7 +15,7 @@ macro twice(x){x+x}
 let n=new Number{value:twice(21)}
 compare(n,Signal.Value(42))
 `,"true")
-	executeTypedWant(t,s,"type Box[T] = struct { value:T }; method Box[i64].double(self){self.value*2}; new Box{value:21}.double()","42")
+	executeTypedWant(t,s,"struct Box[T] { value:T }; method Box[i64].double(self){self.value*2}; new Box{value:21}.double()","42")
 	executeTypedWant(t,s,"fn keep[T](x:T,reader:impl Reader)->T{x}; keep[String](\"text\",n)","text")
 	executeTypedWant(t,s,"fn read(x:impl Reader){x.read()}; let f:fn(impl Reader)->i64=read; f(Signal.Value(42))","42")
 	executeTypedWant(t,s,"let a=Option.Some(42); match a{Option.Some(v)=>v,Option.None=>0}","42")
@@ -40,5 +40,18 @@ func TestUnifiedUncheckedSyntax(t *testing.T) {
 		{"u8(42)","42"},
 	}{
 		assertValue(t,s.Execute("unified.mk",tc.source),tc.want)
+	}
+}
+
+func TestStandardTagShortConstructors(t *testing.T) {
+	for _, options:=range []Options{{},{Typed:true}} {
+		s:=NewSession(options)
+		for _,tc:=range []struct{source,want string}{
+			{"(some(42)==Option.Some(42),none()==Option.None,ok(42)==Result.Ok(42),err(\"bad\")==Result.Err(\"bad\"))","(true, true, true, true)"},
+			{"match some(42){Option.Some(v)=>v,Option.None=>0}","42"},
+			{"let r:Result[i64,String]=ok(42); match r{Result.Ok(v)=>v,Result.Err(_)=>0}","42"},
+		}{
+			if options.Typed { executeTypedWant(t,s,tc.source,tc.want) } else if tc.source[:5]!="let r" {assertValue(t,s.Execute("tags.mk",tc.source),tc.want)}
+		}
 	}
 }

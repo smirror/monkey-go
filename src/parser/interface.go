@@ -15,10 +15,6 @@ func (p *Parser) parseInterfaceDeclaration() ast.Statement {
 	node:=&ast.InterfaceStatement{Token:p.curToken}
 	p.nextToken()
 	node.Name=p.curToken
-	return p.parseInterfaceBody(node)
-}
-
-func (p *Parser) parseInterfaceBody(node *ast.InterfaceStatement) ast.Statement {
 	if !p.expectPeek(token.LBRACE) {return nil}
 	for !p.peekTokenIs(token.RBRACE) {
 		m,ok:=p.parseInterfaceMethod()

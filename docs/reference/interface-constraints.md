@@ -1,7 +1,7 @@
 # Explicit interface constraints
 
 ```monkey
-type Reader = interface {
+interface Reader {
     read(self) -> i64;
 }
 
@@ -9,7 +9,7 @@ fn read[T: Reader](value: T) {
     value.read()
 }
 
-type Number = struct { value: i64 }
+struct Number { value: i64 }
 
 impl Number: Reader {
     read(self) {
@@ -17,7 +17,7 @@ impl Number: Reader {
     }
 }
 
-type Signal = enum { Empty, Value(i64) }
+enum Signal { Empty, Value(i64) }
 
 impl Signal: Reader {
     read(self) {
