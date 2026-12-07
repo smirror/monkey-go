@@ -3,11 +3,11 @@
 ```monkey
 struct Point { x: i64, y: i64 }
 
-fn Point.sum(self) {
+method Point.sum(self) {
     self.x + self.y
 }
 
-fn Point.move(mut self, dx: i64, dy: i64) -> Point {
+method Point.move(mut self, dx: i64, dy: i64) -> Point {
     self.x += dx;
     self.y += dy;
     self
@@ -19,9 +19,9 @@ p.sum(); // 3
 q.sum(); // 10
 ```
 
-A direct top-level declaration `fn Type.method(self, ...)` attaches
+A direct top-level declaration `method Type.name(self, ...)` attaches
 an operation to a previously declared nominal Struct or Enum. It reuses
-the callable header and body; there is no impl block or class syntax.
+the callable header and body. The old qualified `fn` syntax is accepted for compatibility.
 The first parameter must be `self` or `mut self`, with its type
 inferred from the qualifier. Other parameters and the return value use
 ordinary annotation/inference rules; the resulting signature must be
@@ -62,7 +62,8 @@ A declaration evaluates to Unit. A failed static check installs no methods.
 In the typed REPL, a method becomes available when execution reaches its
 declaration. Methods require typed execution.
 
-Nominal user methods can satisfy [structural interface constraints](interface-constraints.md)
-without an explicit implementation declaration. A generic body may call
+Nominal user methods can satisfy [explicit interface constraints](interface-constraints.md)
+when registered in an `impl Type: Interface { ... }` block. A method can also
+be defined directly inside the block, with types supplied by its contract. A generic body may call
 the methods required by its declared interface bound. The same method
 call and value-receiver semantics apply.

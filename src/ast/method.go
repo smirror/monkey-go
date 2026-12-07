@@ -23,5 +23,5 @@ func (m *MethodStatement) statementNode() {}
 func (m *MethodStatement) TokenLiteral() string { return m.Token.Literal }
 func (m *MethodStatement) String() string {
 	// Reuse the ordinary function syntax, with a qualified declaration name.
-	return "fn " + m.Receiver.String() + "." + m.Name.Literal + strings.TrimPrefix(m.Function.String(), "fn")
+	return "method " + m.Receiver.String() + "." + m.Name.Literal + strings.TrimPrefix(m.Function.String(), "fn")
 }

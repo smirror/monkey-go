@@ -11,7 +11,7 @@ func TestExplicitGenericFunctions(t *testing.T) {
 		{"fn wrap[T](x: T) { some(x) }; wrap(1)", "Option[i64]"},
 		{"fn[T](x: T) { x }(1)", "i64"},
 		{"fn outer[T](x: T) { fn inner[U](y: U) { (x, y) }; inner(true) }; outer(1)", "Tuple[i64,Bool]"},
-		{"interface Reader{fn read()->i64}; fn read[T:Reader](x:T){x.read()}; struct P{x:i64}; fn P.read(self)->i64{self.x}; read(new P{x:42})", "i64"},
+		{"interface Reader{method read()->i64}; fn read[T:Reader](x:T){x.read()}; struct P{x:i64}; impl P: Reader {method read(self){self.x}}; read(new P{x:42})", "i64"},
 		{"let first = fn[T,U](x: T, y: U) -> T { x }; first(1,\"s\")", "i64"},
 		{"let wrap = fn[T](x: T) -> Option[T] { some(x) }; wrap(1)", "Option[i64]"},
 		{"let empty = fn[T]() -> Array[T] { [] }; let xs: Array[i64] = empty(); xs", "Array[i64]"},

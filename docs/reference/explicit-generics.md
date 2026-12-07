@@ -65,11 +65,11 @@ Higher-rank and impredicative inference are not automatic. Different quantified 
 alpha-equivalence rather than general subsumption. See
 [higher-rank types](higher-rank-types.md) and [typed execution](typed-execution.md).
 
-## Structural interface bounds
+## Explicit interface bounds
 
-Use `fn read[T: Reader](x: T) -> i64` to require a named structural interface.
+Use `fn read[T: Reader](x: T) -> i64` to require a named nominal interface.
 The bound is part of the quantified function type. Type arguments may be
-inferred or explicit; required methods are checked at instantiation,
+inferred or explicit; explicit implementations are checked at instantiation,
 including through specialization, callbacks and higher-rank values.
 Automatic inference of method constraints is not supported. See
 [interface constraints](interface-constraints.md).

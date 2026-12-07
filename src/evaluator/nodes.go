@@ -20,7 +20,7 @@ func evalStatement(node ast.Statement, env *object.Environment) object.Object {
 		return evalDestructure(node, env)
 	case *ast.MethodStatement:
 		return evalMethodDeclaration(node, env)
-	case *ast.TypeAliasStatement, *ast.StructStatement, *ast.EnumStatement, *ast.InterfaceStatement:
+	case *ast.TypeAliasStatement, *ast.StructStatement, *ast.EnumStatement, *ast.InterfaceStatement, *ast.ImplStatement:
 		return newError("type declarations require static checking")
 	default:
 		return evalControlStatement(node, env)

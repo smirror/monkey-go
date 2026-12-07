@@ -9,7 +9,7 @@ import (
 
 func TestNamedFunctionDeclarationSyntax(t *testing.T) {
 	source := "fn read[T: Reader](lazy x: T) -> i64 { x.read() };"
-	program := parseLocatedProgram(t, source+" fn Point.read(self) { self.x } read(p)")
+	program := parseLocatedProgram(t, source+" method Point.read(self) { self.x } read(p)")
 	if len(program.Statements) != 3 {
 		t.Fatalf("expected three statements, got %d", len(program.Statements))
 	}

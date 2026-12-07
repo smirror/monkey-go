@@ -200,6 +200,12 @@ func (p *Parser) parseStatementNode() ast.Statement {
 }
 
 func (p *Parser) parseContextualStatement() ast.Statement {
+	if p.curTokenIs(token.IDENT) && p.curToken.Literal == "method" && p.peekTokenIs(token.IDENT) {
+		return p.parseNamedCallableDeclaration()
+	}
+	if p.curTokenIs(token.IDENT) && p.curToken.Literal == "impl" && p.peekTokenIs(token.IDENT) {
+		return p.parseImplDeclaration()
+	}
 	if p.typeAliasStart() {
 		return p.parseTypeAlias()
 	}

@@ -145,6 +145,8 @@ func (c *checker) declarationOrControl(node ast.Statement, ret *returns) *types.
 		return c.methodDeclaration(n)
 	case *ast.InterfaceStatement:
 		return c.interfaceDeclaration(n)
+	case *ast.ImplStatement:
+		return c.implDeclaration(n)
 	default:
 		return c.control(node, ret)
 	}

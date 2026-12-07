@@ -23,7 +23,7 @@ func (n *InterfaceStatement) TokenLiteral() string {return n.Token.Literal}
 func (n *InterfaceStatement) String() string {
 	items:=make([]string,len(n.Methods))
 	for i,m:=range n.Methods {
-		items[i]="fn "+m.Name.Literal+strings.TrimPrefix(m.Signature.String(),"fn")
+		items[i]="method "+m.Name.Literal+strings.TrimPrefix(m.Signature.String(),"fn")
 	}
 	return "interface "+n.Name.Literal+" {"+strings.Join(items,"; ")+"}"
 }

@@ -7,7 +7,7 @@ import (
 )
 
 func TestQualifiedMethodDeclarationSyntax(t *testing.T) {
-	source := "fn Point.move(mut self, dx:i64) -> Point { self.x += dx; self };"
+	source := "method Point.move(mut self, dx:i64) -> Point { self.x += dx; self };"
 	program := parseLocatedProgram(t,source+" let p=1;")
 	if len(program.Statements)!=2 {t.Fatal("method consumed next statement")}
 	m := program.Statements[0].(*ast.MethodStatement)

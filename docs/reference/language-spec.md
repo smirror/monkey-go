@@ -52,7 +52,7 @@ comma-separated identifiers, optionally prefixed with lazy, mut, or lazy mut
 (in that order for a mutable by-name parameter). Function and macro
 bodies use braces. A named function declaration uses `fn name(parameters) { ... }`;
 an anonymous function expression uses `fn(parameters) { ... }`. A qualified
-method uses `fn Type.name(self, ...) { ... }`. Array and hash literals use brackets and braces respectively.
+method uses `method Type.name(self, ...) { ... }`. Array and hash literals use brackets and braces respectively.
 A comma inside parentheses constructs a fixed tuple, such as (1, "text")
 or (1,). Empty parentheses remain Unit. Destructure a tuple with
 let (x, y) = value, or let mut (x, y) for mutable leaves. All names are
@@ -609,7 +609,7 @@ rather than silently choosing one. See [member access](member-access.md).
 
 ### User-defined methods
 
-`fn Point.distance(self, other: Point) -> f64 { ... }` declares a
+`method Point.distance(self, other: Point) -> f64 { ... }` declares a
 method on an existing nominal Struct or Enum, called exclusively with
 `point.distance(other)`. The explicit receiver is a value parameter.
 `mut self` changes only the local value; callers replace their value
@@ -624,11 +624,11 @@ assignments of nonliteral values require an explicit conversion.
 See [fixed-width numbers](fixed-numeric.md) for operators, conversions,
 exact comparisons, and constant expressions.
 
-### Structural interface constraints
+### Explicit interface constraints
 
-`interface Reader { fn read() -> i64; }` declares a method contract.
+`interface Reader { method read() -> i64; }` declares a method contract.
 `fn[T: Reader](x: T) -> i64 { x.read() }` checks the generic body against
 that contract, and each type argument must provide the required methods.
-Struct and Enum methods satisfy the contract implicitly; no impl block
-or separate trait implementation is needed. Interface names are bounds,
+A Struct or Enum satisfies the contract through an explicit
+`impl Type: Interface { ... }` block. Matching methods alone are not conformance. Interface names are bounds,
 not first-class runtime types. See [interface constraints](interface-constraints.md).

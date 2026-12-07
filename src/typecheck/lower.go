@@ -57,6 +57,8 @@ func (l interpreterLowering) node(node ast.Node) (ast.Node, bool) {
 		return erasedTypeDeclaration(n.Token, n.Span()), false
 	case *ast.InterfaceStatement:
 		return erasedTypeDeclaration(n.Token,n.Span()),false
+	case *ast.ImplStatement:
+		return l.impl(n), false
 	case *ast.MethodStatement:
 		out := *n
 		out.ResolvedBinding = uint64(l.result.Analysis.Declarations[n.Binding])
