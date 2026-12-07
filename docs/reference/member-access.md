@@ -54,3 +54,6 @@ same dot syntax; see [user-defined methods](user-methods.md).
 Non-default numeric widths provide explicit conversions such as
 `i32.from(value)`, `u128.from(value)`, and `f32.from(value)`.
 The default-width `int()` and `float()` conversions remain available.
+
+Interface-constrained generic receivers use the same member-call syntax
+as concrete receivers. See [interface constraints](interface-constraints.md).

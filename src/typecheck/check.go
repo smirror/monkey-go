@@ -23,6 +23,7 @@ type State struct {
 	declaredTypes map[string]*types.Type
 	constants map[semantic.BindingID]ast.Expression
 	methods map[methodKey]semantic.BindingID
+	interfaces map[string]*types.Interface
 }
 
 func NewState(options semantic.Options) *State {
@@ -33,6 +34,7 @@ func NewState(options semantic.Options) *State {
 		declaredTypes: make(map[string]*types.Type),
 		constants: make(map[semantic.BindingID]ast.Expression),
 		methods: make(map[methodKey]semantic.BindingID),
+		interfaces: make(map[string]*types.Interface),
 	}
 }
 
@@ -71,6 +73,8 @@ type checker struct {
 	flow               flowFacts
 	constants          map[semantic.BindingID]ast.Expression
 	methods            map[methodKey]semantic.BindingID
+	interfaces         map[string]*types.Interface
+	obligations        []constraintObligation
 }
 
 type returns struct {
@@ -100,6 +104,7 @@ func Check(program *ast.Program, previous *State) *Result {
 		flow: make(flowFacts), declaredTypes: cloneOrMake(previous.declaredTypes),
 		constants: cloneOrMake(previous.constants),
 		methods: cloneOrMake(previous.methods),
+		interfaces: cloneOrMake(previous.interfaces),
 	}
 	for id, scheme := range c.schemes {
 		c.rememberScheme(id, scheme)
@@ -154,6 +159,9 @@ func (c *checker) finish() {
 	if len(c.result.Diagnostics) != 0 {
 		return
 	}
+	if !c.checkObligations() {
+		return
+	}
 	for _, node := range c.order {
 		resolved := c.solver.Resolve(c.nodes[node])
 		if c.hasUnbound(resolved) {
@@ -185,6 +193,7 @@ func (c *checker) commit() {
 		declaredTypes: maps.Clone(c.declaredTypes),
 		constants: maps.Clone(c.constants),
 		methods: maps.Clone(c.methods),
+		interfaces: maps.Clone(c.interfaces),
 	}
 	maps.DeleteFunc(next.bindings, func(id semantic.BindingID, _ *types.Type) bool {
 		binding := analysis.Bindings[id]

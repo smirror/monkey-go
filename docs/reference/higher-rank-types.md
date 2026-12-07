@@ -17,3 +17,8 @@ bindings are not implicitly generalized. Quantified signatures must be
 alpha-equivalent; general higher-rank subsumption is not supported.
 
 See [explicit generics](explicit-generics.md) for complete examples.
+
+A quantified parameter may have a named structural interface bound,
+for example `fn[T: Reader](T) -> i64`. Alpha-equivalence includes the
+required method set. Instantiation and specialization validate all
+bounds. See [interface constraints](interface-constraints.md).

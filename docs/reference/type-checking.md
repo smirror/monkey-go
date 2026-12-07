@@ -145,3 +145,11 @@ User-defined method declarations use ordinary function body checking
 with an inferred nominal receiver type and a closed monomorphic
 signature. There is no implicit receiver update. See
 [user-defined methods](user-methods.md).
+
+## Interface constraints
+
+Closed structural method requirements may constrain quantified type parameters
+with `T: InterfaceName`. Generic bodies are checked against the contract;
+all inferred or explicit instantiations are verified against the nominal
+method set visible at that site. Bounds remain in effect through higher-order
+specialization. See [interface constraints](interface-constraints.md).

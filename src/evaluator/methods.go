@@ -16,6 +16,9 @@ func evalMemberCall(node *ast.CallExpression, field *ast.FieldExpression, env *o
 	if node.ResolvedMethod != "" {
 		return evalUserMethod(node, receiver, env)
 	}
+	if node.ConstrainedMethod {
+		return evalConstrainedMethod(node,field,receiver,env)
+	}
 	if record, ok := receiver.(*object.Record); ok {
 		function, present := record.Get(field.Name.Literal)
 		if !present {

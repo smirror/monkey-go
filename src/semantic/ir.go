@@ -146,8 +146,20 @@ type Analysis struct {
 	TypeApplications map[*ast.IndexExpression]bool // chosen type application, not value index
 	TypeMembers map[*ast.FieldExpression]bool // qualifier is a type name, not a runtime receiver
 	MethodCalls map[*ast.CallExpression]BindingID // selected by the type checker
+	ConstraintCalls map[*ast.CallExpression]*types.Interface // checked generic receiver calls
+	ConstraintWitnesses []ConstraintWitness // statically discharged type argument obligations
 	Types            map[ast.Node]*types.Type
 	BindingTypes     map[BindingID]*types.Type
 	Diagnostics      []diagnostic.Diagnostic
 	Next             *State // non-nil only after successful resolution
+}
+
+// ConstraintWitness records a checked instantiation. A rigid argument
+// delegates to its enclosing contract; a concrete argument has exact
+// implementation binding IDs for every required method.
+type ConstraintWitness struct {
+	Span token.Span
+	Argument *types.Type
+	Contract *types.Interface
+	Methods map[string]BindingID
 }

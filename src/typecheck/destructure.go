@@ -22,7 +22,7 @@ func (c *checker) bindDestructure(pattern *ast.Pattern, typ *types.Type, special
 	switch pattern.Kind {
 	case ast.BindingPattern:
 		if specialize && typ.Kind() == types.Quantified {
-			typ = types.Instantiate(typ)
+			typ = c.instantiate(typ,pattern.Span())
 		}
 		c.bind(pattern.Name, typ)
 	case ast.TuplePattern:

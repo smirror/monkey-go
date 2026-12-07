@@ -11,6 +11,7 @@ type Environment struct {
 	builtins     map[string]*Builtin
 	outer        *Environment
 	macroContext *ast.SyntaxContext
+	methods map[methodIdentity]*Function // shared session registry for checked constrained calls
 }
 
 type bindingCell struct {
@@ -23,11 +24,12 @@ func NewEnclosedEnvironment(outer *Environment) *Environment {
 	env := NewEnvironment()
 	env.outer = outer
 	env.builtins = outer.builtins
+	env.methods = outer.methods
 	return env
 }
 
 func NewEnvironment() *Environment {
-	return &Environment{store: make(map[ast.Symbol]*bindingCell)}
+	return &Environment{store: make(map[ast.Symbol]*bindingCell),methods:make(map[methodIdentity]*Function)}
 }
 
 // NewEnvironmentWithBuiltins creates a root environment with session-local

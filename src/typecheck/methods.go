@@ -27,6 +27,9 @@ func (c *checker) memberCall(node *ast.CallExpression, field *ast.FieldExpressio
 	if receiver == nil {
 		return nil
 	}
+	if receiver.Constraint()!=nil && c.solver.IsRigid(receiver.ID()) {
+		return c.constrainedMethodCall(node,field,receiver.Constraint(),ret)
+	}
 	if id := c.methods[methodKey{receiver.ID(),field.Name.Literal}]; id != 0 {
 		return c.userMethodCall(node,field,id,ret)
 	}
@@ -67,7 +70,7 @@ func (c *checker) recordMemberCall(node *ast.CallExpression, field *ast.FieldExp
 		// same-named lazy callable field must be read into a binding first.
 		params := fn
 		if fn.Kind() == types.Quantified {
-			params = types.Instantiate(fn)
+			params = fn.Arguments()[0] // inspect modes without instantiating type arguments
 		}
 		if params.Kind() == types.Function {
 			for _, param := range params.Parameters() {

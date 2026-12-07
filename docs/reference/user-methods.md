@@ -61,3 +61,8 @@ inheritance, overload search or new ownership model is introduced.
 A declaration evaluates to Unit. A failed static check installs no methods.
 In the typed REPL, a method becomes available when execution reaches its
 declaration. Methods require typed execution.
+
+Nominal user methods can satisfy [structural interface constraints](interface-constraints.md)
+without an explicit implementation declaration. A generic body may call
+the methods required by its declared interface bound. The same method
+call and value-receiver semantics apply.

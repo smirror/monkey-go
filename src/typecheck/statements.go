@@ -78,7 +78,7 @@ func (c *checker) let(node *ast.LetStatement, ret *returns) *types.Type {
 	if expected != nil {
 		actual = expected
 	} else if node.Mutable && actual.Kind() == types.Quantified {
-		actual = types.Instantiate(actual)
+		actual = c.instantiate(actual,node.Value.Span())
 		c.note(node.Value, actual)
 	}
 	c.bind(node.Name, actual)
@@ -143,6 +143,8 @@ func (c *checker) declarationOrControl(node ast.Statement, ret *returns) *types.
 		return c.enumDeclaration(n)
 	case *ast.MethodStatement:
 		return c.methodDeclaration(n)
+	case *ast.InterfaceStatement:
+		return c.interfaceDeclaration(n)
 	default:
 		return c.control(node, ret)
 	}

@@ -18,6 +18,7 @@ func displayQuantified(typ *types.Type, outer map[types.ID]string) string {
 		name := uniqueTypeParameterName(variable, i, used)
 		names[variable.ID()] = name
 		rendered[i] = name
+		if bound:=variable.Constraint();bound!=nil {rendered[i]+=":"+bound.Name()}
 	}
 	body := displayType(typ.Arguments()[0], names)
 	return "fn[" + strings.Join(rendered, ",") + "]" + strings.TrimPrefix(body, "fn")

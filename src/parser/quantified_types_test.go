@@ -22,7 +22,7 @@ func TestInvalidQuantifiedCallableTypes(t *testing.T) {
 	for _, source := range []string{
 		"let f: fn[](i64)->i64 = none()",
 		"let f: fn[T,T](T)->T = none()",
-		"let f: fn[T: Number](T)->T = none()",
+		"let f: fn[T:](T)->T = none()",
 	} {
 		p := New(lexer.New(source))
 		p.ParseProgram()

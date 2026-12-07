@@ -81,3 +81,15 @@ The resolver does not perform type inference, evaluate truthiness of
 general expressions, infer arbitrary call modes, or provide a complete
 CFG/definite-return analysis. The semantic boundary tests are deliberately
 separate from dynamic conformance fixtures.
+
+## Interface-constrained calls
+
+Checked analysis records a required method contract at each constrained
+call and the concrete binding witnesses for discharged instantiation
+obligations. Concrete calls retain their statically selected lexical
+binding. Checked generic bodies execute with erased type parameters:
+the receiver's nominal declaration identity and method name select an
+executed method from an append-only, session-local registry. Entries
+retain their lexical closures; unexecuted declarations are not installed.
+Dispatch does not fall back to fields, free functions, or unrelated methods.
+See [interface constraints](../../docs/reference/interface-constraints.md).

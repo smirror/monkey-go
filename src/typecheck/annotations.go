@@ -107,6 +107,10 @@ func (c *checker) namedType(node *ast.TypeExpression) *types.Type {
 	if typ := c.declaredTypes[name]; typ != nil {
 		return c.declaredAnnotation(node, typ)
 	}
+	if c.interfaces[name]!=nil {
+		c.errorAt(node.Span(),"interface %s is only a generic constraint",name)
+		return nil
+	}
 	if primitive, ok := types.SourcePrimitive(name); ok {
 		return c.primitiveAnnotation(node, primitive)
 	}

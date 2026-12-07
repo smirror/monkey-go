@@ -13,6 +13,9 @@ func (r *resolver) rootStatements(nodes []ast.Statement, ctx context) {
 			r.state.typeShapes[decl.Name.Literal] = annotationShape{}
 		case *ast.MethodStatement:
 			r.methodDeclaration(decl, ctx)
+		case *ast.InterfaceStatement:
+			r.state.typeShapes[decl.Name.Literal]=annotationShape{}
+			for _,m:=range decl.Methods {r.state.interfaceMethods[m.Name.Literal]=true}
 		default:
 			r.statement(node, ctx)
 		}

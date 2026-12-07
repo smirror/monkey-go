@@ -155,8 +155,13 @@ func (s *Solver) resolveParameters(params []Parameter) []Parameter {
 // NewRigidVariable declares a universally quantified type in a generic
 // body. Inference may bind a fresh variable to it, but cannot specialize it.
 func (s *Solver) NewRigidVariable(name string) *Type {
+	return s.NewConstrainedRigidVariable(name,nil)
+}
+
+func (s *Solver) NewConstrainedRigidVariable(name string, constraint *Interface) *Type {
 	v := FreshVariable()
 	v.variableName = name
+	v.constraint = constraint
 	if s.rigid == nil {
 		s.rigid = make(map[ID]bool)
 	}

@@ -53,6 +53,7 @@ type Type struct {
 	args         []*Type
 	params       []Parameter
 	variableName string // source label for an explicitly declared type variable
+	constraint *Interface // immutable method requirement on a quantified variable
 	bound []*Type // universally quantified variables
 	structName string
 	fields []Field

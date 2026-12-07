@@ -55,9 +55,12 @@ func (l interpreterLowering) node(node ast.Node) (ast.Node, bool) {
 		return erasedTypeDeclaration(n.Token, n.Span()), false
 	case *ast.EnumStatement:
 		return erasedTypeDeclaration(n.Token, n.Span()), false
+	case *ast.InterfaceStatement:
+		return erasedTypeDeclaration(n.Token,n.Span()),false
 	case *ast.MethodStatement:
 		out := *n
 		out.ResolvedBinding = uint64(l.result.Analysis.Declarations[n.Binding])
+		out.ReceiverLayout=l.result.Analysis.Types[n.Receiver]
 		return &out, true
 	default:
 		return l.valueNode(node)
@@ -82,6 +85,11 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 				return &out,true
 			}
 			return l.enumMember(field, n.Arguments, n.Span()), true
+		}
+		if l.result.Analysis.ConstraintCalls[n]!=nil {
+			out:=*n
+			out.ConstrainedMethod=true
+			return &out,true
 		}
 		if id := l.result.Analysis.MethodCalls[n]; id != 0 {
 			out := *n

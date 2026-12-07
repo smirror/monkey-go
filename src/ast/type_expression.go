@@ -33,6 +33,7 @@ type TypeExpression struct {
 	Parameters []TypeParameter
 	TypeParameters []*TypeExpression // quantified callable binders
 	Result     *TypeExpression
+	Constraint *TypeExpression // only on quantified parameter declarations
 }
 
 func (t *TypeExpression) TokenLiteral() string { return t.Token.Literal }
@@ -52,7 +53,7 @@ func (t *TypeExpression) String() string {
 
 func (t *TypeExpression) namedString() string {
 	if len(t.Arguments) == 0 {
-		return t.Token.Literal
+		return t.Token.Literal + annotationString(": ",t.Constraint)
 	}
 	return t.Token.Literal + "[" + typeStrings(t.Arguments, ", ") + "]"
 }

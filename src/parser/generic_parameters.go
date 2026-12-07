@@ -6,8 +6,8 @@ import (
 	"monkey-go/src/token"
 )
 
-// Only a nonempty list of names is accepted here. Type constraints and
-// explicit type arguments at call sites have independent grammar decisions.
+// A nonempty list of names with optional named interface bounds.
+// Explicit type arguments at call sites keep the existing type grammar.
 func (p *Parser) parseGenericParameterNames() ([]*ast.TypeExpression, bool) {
 	p.nextToken() // [
 	names := make(map[string]bool)
@@ -23,7 +23,14 @@ func (p *Parser) parseGenericParameterNames() ([]*ast.TypeExpression, bool) {
 		}
 		names[name] = true
 		param := &ast.TypeExpression{Token: p.curToken, Form: ast.NamedType}
-		p.locate(param, p.curToken.Span)
+		start := p.curToken.Span
+		if p.peekTokenIs(token.COLON) {
+			p.nextToken()
+			if !p.expectPeek(token.IDENT) { return nil,false }
+			param.Constraint = &ast.TypeExpression{Token:p.curToken,Form:ast.NamedType}
+			p.locate(param.Constraint,p.curToken.Span)
+		}
+		p.locate(param,start)
 		params = append(params, param)
 		if !p.peekTokenIs(token.COMMA) {
 			break

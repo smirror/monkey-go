@@ -151,3 +151,15 @@ func TestAllIntegerWidthsConformance(t *testing.T) {
 		})
 	}
 }
+
+func TestInterfaceConstraintConformance(t *testing.T) {
+	for _,tc:=range []struct{name,source,kind,inspect string}{
+		{"struct-constraint","interface Reader{fn read()->i64}; let f=fn[T:Reader](x:T)->i64{x.read()}; struct P{x:i64}; fn P.read(self){self.x}; f(new P{x:42})","INTEGER","42"},
+		{"enum-constraint","interface Reader{fn read()->i64}; enum E{Value(i64)}; fn E.read(self){match self{E.Value(n)=>n}}; let f=fn[T:Reader](x:T)->i64{x.read()}; f[E](E.Value(42))","INTEGER","42"},
+	}{
+		t.Run(tc.name,func(t *testing.T){
+			c:=Case{Name:tc.name,Steps:[]Step{{File:"case.mk",Source:tc.source,Want:Outcome{Value:&Value{Type:tc.kind,Inspect:tc.inspect}}}}}
+			if err:=c.Run(func(options engine.Options)Session{options.Typed=true;return interpreter(options)});err!=nil{t.Fatal(err)}
+		})
+	}
+}
