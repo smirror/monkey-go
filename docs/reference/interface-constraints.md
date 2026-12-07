@@ -1,4 +1,4 @@
-# Structural interface constraints (#269)
+# Structural interface constraints
 
 ```monkey
 interface Reader {
@@ -20,14 +20,13 @@ fn Signal.read(self) -> i64 {
     }
 }
 
-read(new Number { value: 42 });
-read[Signal](Signal.Value(21));
+read(new Number { value: 42 }); // 42
+read[Signal](Signal.Value(21)); // 21
 ```
 
 ## Contract and syntax
 
-Use one Go-style structural interface mechanism, not separate Interface
-and Trait mechanisms. A direct top-level interface declaration contains
+A direct top-level interface declaration contains
 one or more named method signatures, separated by semicolons (the final
 semicolon is optional). Requirements use the existing function type
 grammar, without self, named value parameters, bodies or lazy parameters.
@@ -38,7 +37,7 @@ duplicate/reserved type names, empty interfaces and unknown types fail.
 A Struct or Enum satisfies the contract when its declared instance methods
 contain every required signature; no implements or impl statement is
 needed. Type aliases share the nominal method set. Callable record fields
-and intrinsic methods do not count in this initial implementation.
+and intrinsic methods do not satisfy interface requirements.
 A method's local mut self is compatible with an ordinary value receiver:
 it does not implicitly write back to the caller. Extra methods are allowed.
 
@@ -64,26 +63,19 @@ the submission is accepted. The method set is captured at the instantiation
 site, so a later declaration cannot retroactively satisfy an earlier use.
 Unresolved obligations cannot escape through unconstrained generalization.
 
-## Execution and boundaries
+## Execution and limitations
 
 Interface names are constraints only, not first-class value types.
-No interface wrapper, type erasure conversion, object inheritance or
-new ownership rules are added. A concrete method call still lowers
-directly to its existing lexical closure. The interpreter executes
-checked generic bodies with erased type parameters: a constrained call
-uses the receiver's nominal declaration identity to look up the exact
-registered method, without trying fields, free functions or unrelated
-methods. The session-local registry contains only executed checked method
-declarations and shares their lexical closures; a method may be declared
-after the generic definition but must be available at the concrete
-instantiation site. Receiver and eager arguments evaluate once in order.
-Checked analysis records the method contract at the call and concrete
-implementation binding IDs for each discharged instantiation obligation.
+A constrained call invokes the instance method of its receiver, not a field
+or free function. A method may be declared after the generic definition but
+must be available at the concrete instantiation site. Only executed method
+declarations are available at runtime. The receiver and eager arguments
+evaluate once in order; methods retain their lexical captures and value
+semantics.
 
-No VM instructions or compiler monomorphization are added. The compiler
-rejects this unsupported executable subset. Constraint inference from
-method use, first-class interface values, union/intrinsic conformance,
-multiple bounds, generic interface methods, associated types, default
-methods and user-defined operators are deferred. The initial explicit
-bound syntax does not settle the earlier open decision about automatic
-constraint inference.
+Interfaces and constrained generic execution require typed execution
+(`--types`). Automatic constraint inference, interface values,
+union/intrinsic conformance, multiple bounds on one type parameter,
+generic interface methods, associated types, default methods and
+user-defined operators are not supported. The compiler/VM does not
+execute this subset.

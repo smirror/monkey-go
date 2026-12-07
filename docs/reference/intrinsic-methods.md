@@ -2,8 +2,7 @@
 
 Data operations have one public spelling. Old free-function names are not
 builtins, even as first-class values; an ordinary user function may still
-use such a name. No macro expansion, lexical free-function lookup or implicit
-receiver injection into user functions occurs.
+use such a name. A free function with the same name does not intercept a method call.
 
 | Receiver | Methods |
 | --- | --- |
@@ -37,12 +36,12 @@ Option/Result narrowing, invariant Ref payloads, and Matrix shape checks.
 Value-returning operations do not mutate the receiver (e.g. push returns a
 new Array). Ref.write is the explicit shared-mutation boundary.
 
-Methods are not first-class bound values in this slice. To pass an operation
+Methods are not first-class bound values. To pass an operation
 as a callback, use an explicit function, e.g. fn(x) { x.len() }.
 Record callable fields retain their field values; where a field shares an
 intrinsic name and takes by-name arguments, read it into a binding first.
-User-defined methods on nominal types are described in [user-defined methods](user-methods.md). No classes, traits or VM support are added.
+User-defined methods on nominal types are described in [user-defined methods](user-methods.md).
 
-The same dot syntax qualifies type members (currently Enum variants);
+The same dot syntax qualifies type members, including Enum variants and numeric conversions;
 see [member access](member-access.md). Intrinsic methods remain operations
 on values, and type qualification does not evaluate a runtime receiver.

@@ -1,6 +1,6 @@
 # Unified member access and qualification
 
-## Design rule
+## Dot syntax
 
 Use one member separator, the dot. Do not introduce a different operator
 for types, modules, namespaces, static members, or instances. The syntax
@@ -49,30 +49,11 @@ ambiguous expressions in that scope, whereas `E` alone is the value
 and `let x: E = ...` uses the type namespace. A type alias can qualify
 the same enum. The parser has no uppercase/lowercase naming heuristic.
 
-## Future extensions
-
-User-defined methods (#268) use the same rule, e.g. `point.distance()`.
-See [user-defined methods](user-methods.md). Associated functions and
-constants, and typed modules (#271), will follow the same rule. Possible
-future spellings are `Point.new(1, 2)`, `i64.MAX`, and `math.sqrt(2)`.
-These three are design examples, not implemented features. Existing `new Point { ... }` and dynamic import behavior
-remain unchanged until their own language changes. No class inheritance,
-implicit namespace conversions, overload search, or new qualification
-operator is required by this decision.
-
-The Rust-style double colon is not accepted. Constructors with payloads
-are ordinary member calls at the syntax level; the checker lowers the
-resolved Enum operation for the interpreter. Existing Option/Result
-factories and ordinary functions remain functions. Generic type member
-syntax and module/type lookup through nested namespaces will be specified
-when those features are implemented, using the dot rather than a new
-separator.
-
-Non-default numeric widths added in #267 use the associated conversion
-member Type.from(value), e.g. `i32.from(value)`, `u128.from(value)`,
-or `f32.from(value)`. These are checked type-member calls with no runtime
-receiver. Legacy int()/float() conversions for default widths remain.
+The Rust-style `::` separator is not accepted. Instance methods use the
+same dot syntax; see [user-defined methods](user-methods.md).
+Non-default numeric widths provide explicit conversions such as
+`i32.from(value)`, `u128.from(value)`, and `f32.from(value)`.
+The default-width `int()` and `float()` conversions remain available.
 
 Interface-constrained generic receivers use the same member-call syntax
-as concrete receivers, with no additional operator. See
-[interface constraints](interface-constraints.md).
+as concrete receivers. See [interface constraints](interface-constraints.md).

@@ -1,4 +1,4 @@
-# Non-destructive indexed value updates (#261)
+# Non-destructive indexed value updates
 
 ```monkey
 let a = [[1, 2]];
@@ -12,9 +12,9 @@ counts["new"] += 2;
 
 The only multidimensional subscript syntax is a single bracket with
 comma-separated coordinates: `array[i]`, `matrix[i, j]`, `tensor[i, j, k]`.
-Consecutive brackets such as `b[0][0]` are rejected. Nested Arrays and HashMaps retain their existing storage representation.
+Consecutive brackets such as `b[0][0]` are rejected. Nested Arrays and HashMaps support multiple coordinates in one subscript.
 Rectangular Matrix values are distinct and consume exactly two remaining
-coordinates within a subscript group. A field step may follow a Matrix cell. Slice selectors remain future work.
+coordinates within a subscript group. A field step may follow a Matrix cell. Slice selectors are not supported.
 
 An update path must be rooted in a mutable binding. The root cell and
 original value are captured first; indices are evaluated once, left to
@@ -38,7 +38,7 @@ side effects, and effects preceding a failed update, are not rolled back.
 No partial update path is installed on failure. String/tuple indexed
 writes and implicit Ref dereference remain unsupported. A Ref's explicit
 write() operation is separate.
-The VM is unchanged; the compiler explicitly rejects multidimensional reads until it supports them.
+
 
 ## Named record fields
 

@@ -1,25 +1,12 @@
 ---
-title: Monkey Go documentation
-description: Language specification and implementation reference.
+title: Monkey Go
+description: Learn the language and look up its current syntax and behavior.
 ---
 
 Monkey Go is an implementation of the Monkey programming language in Go.
-The documents below are the existing source of truth; proposed and partially
-implemented features are identified in the individual documents.
 
-## Language
+- [Get started](https://github.com/smirror/monkey-go#quick-start) — build the CLI, run a program, and use the REPL.
+- [Language reference](./reference/index.md) — syntax, code examples, built-in operations, type rules and runtime behavior.
 
-- [Interpreter baseline](./language-spec.md)
-- [Tagged pattern matching](./pattern-matching.md)
-- [Explicit generic function declarations](./explicit-generics.md)
-- [M4 language decisions](./m4-decisions.md)
-
-## Static analysis and implementation
-
-- [Static type model](./static-type-model.md)
-- [Static type checking](./type-checking.md)
-- [Static analysis and session state](./type-analysis-session.md)
-- [Shared semantic IR](./semantic-ir.md)
-
-For installation, running programs, and REPL usage, see the
-[repository README](https://github.com/smirror/monkey-go#readme).
+The reference describes the features available in the current interpreter,
+including features that require typed execution.

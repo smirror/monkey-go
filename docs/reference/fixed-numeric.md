@@ -1,4 +1,4 @@
-# Fixed-width numeric values (#267)
+# Fixed-width numeric values
 
 The interpreter supports the complete conventional integer width set:
 i8, i16, i32, i64, i128, u8, u16, u32, u64 and u128, plus f32 and f64.
@@ -71,28 +71,6 @@ values remain unhashable. Default numeric sorting uses exact comparison.
 type() retains INTEGER/FLOAT for i64/f64 and reports the uppercase width
 name for other numeric runtime objects.
 
-## Representation and execution
-
-The existing i64 path retains native int64 arithmetic. All non-default
-integer widths share an immutable, fixed-size two-word signed magnitude
-(`src/fixedint`). Arithmetic uses machine-word operations and
-`math/bits`; small magnitudes take the single-word division path,
-while 128-bit division uses normalized quotient estimation. Results
-are checked by one declared-width rule; no backing big.Int is allocated
-by the arithmetic kernel. Wide integer comparison and hash keys also
-avoid allocation or decimal formatting. Checked literal values are
-stored directly in lowered syntax, not parsed on each evaluation.
-
-`math/big` remains useful at parsing, formatting, explicit conversion,
-and host API boundaries and as a differential testing oracle. It does
-not define the runtime integer representation. Copies at the host
-boundary prevent mutation through big.Int aliases. Integer magnitudes
-and conversion strings remain bounded. See [integer performance](integer-performance.md).
-
-Constant evaluation uses the same literal fitting and operators, with
-width-preserving frozen values. Calls remain outside the constant
-expression subset. Interpreter storage is boxed; fixed-width semantics
-do not imply compact arrays, FFI or GPU support. Existing bytecode v1
-rejects non-default-width values rather than silently narrowing/widening.
-No new VM instructions are introduced. f16 and f128 are not implemented:
-math/big.Float alone is not an IEEE binary128 representation.
+Constant evaluation uses the same literal fitting and operators, preserving
+numeric width. Explicit conversion calls are not permitted in constant
+expressions. The available floating-point widths are f32 and f64.

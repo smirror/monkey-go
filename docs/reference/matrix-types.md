@@ -1,4 +1,4 @@
-# Rectangular matrix values (#315)
+# Rectangular matrix values
 
 Ordinary arrays and rectangular matrices are separate types.
 
@@ -41,9 +41,5 @@ and elements structurally. Explicit Ref elements retain their identity.
 - `a.toMatrix()`: Result[Matrix[T],String]; ragged or empty rows give Err.
   The input must be Array[Array[T]]. No implicit conversion.
 
-Storage is a private, flat row-major slice of ordinary runtime objects.
-It is not unboxed numeric storage or a SIMD implementation. Higher-rank
-tensors, zero-sized matrices, slicing, broadcasting, matrix arithmetic,
-shape-dependent types, and compiler/VM execution are not implemented here.
-The existing compiler rejects unsupported Matrix literals and multi-coordinate
-access rather than interpreting them as ordinary Arrays.
+Higher-rank tensors, zero-sized matrices, slicing, broadcasting, matrix
+arithmetic, and shape-dependent types are not supported.

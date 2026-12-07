@@ -48,15 +48,15 @@ its annotation. If the callable shape is unknown during name resolution,
 provide a callable annotation; ordinary indexing keeps its meaning.
 
 Explicit generic definitions still require parameter and result annotations.
-Constraint inference and broader annotation omission (decisions 4/5) remain
-provisional. This slice is annotation-directed, not automatic higher-rank
-or impredicative inference. Different quantified signatures require
+Higher-rank and impredicative inference are not automatic. Different quantified signatures require
 alpha-equivalence rather than general subsumption. See
 [higher-rank types](higher-rank-types.md) and [typed execution](typed-execution.md).
 
-Named structural interface bounds are available as `fn[T: Reader](x:T)->i64`.
-The bound is part of quantified type identity. Type arguments may be inferred
-or explicit; required methods are checked at instantiation, including through
-specialization, callbacks and higher-rank values. Automatic inference of the
-required method set from an unconstrained body remains deferred. See
+## Structural interface bounds
+
+Use `fn[T: Reader](x: T) -> i64` to require a named structural interface.
+The bound is part of the quantified function type. Type arguments may be
+inferred or explicit; required methods are checked at instantiation,
+including through specialization, callbacks and higher-rank values.
+Automatic inference of method constraints is not supported. See
 [interface constraints](interface-constraints.md).

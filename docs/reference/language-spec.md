@@ -1,13 +1,17 @@
-# Monkey language — normative interpreter baseline
+# Language specification
 
-Status: reference behavior through M3 standard input, Result chaining and module
-loading (#208, #209, #210), Unit (#250), explicit mutable bindings (#251), labeled loops (#277), and structural value equality (#260). This specification is a versioned
-baseline, not a static type-system design. Normative requirements below are
-shared by the interpreter and future VM/JIT; examples are illustrative. Changes
-to these requirements MUST update the conformance fixtures and relevant unit
-tests in the same PR. See [conformance](https://github.com/smirror/monkey-go/blob/main/src/conformance/cases.json).
+This reference describes the current Monkey language and its observable behavior.
+Examples use the interpreter; typed-only features require `--types` (see
+[typed execution](typed-execution.md)).
 
 ## 1. Source, tokens and syntax
+
+```monkey
+// A line comment
+/* A block comment */
+let message = "Hello, Monkey!";
+let pair: Tuple[i64, String] = (42, message); // typed execution
+```
 
 Source spans preserve the original source snapshot. A span is a half-open range
 with zero-based UTF-8 byte offsets, one-based lines and rune columns. CRLF is a
@@ -16,7 +20,7 @@ Malformed tokens, incomplete strings/comments and parser errors are syntax
 diagnostics, and a submission with any syntax diagnostics MUST NOT evaluate.
 
 Identifiers start with an ASCII letter or underscore; subsequent characters may
-also be ASCII digits (#253).
+also be ASCII digits.
 Reserved words are fn, macro, let, true, false, if, else, return, for, in, while,
 break, continue and match. lazy, ident and mut are contextual modifiers/annotations, not
 reserved globally. null is an ordinary identifier, not a literal. The
@@ -29,12 +33,12 @@ syntax inside a block comment has no effect. Double-quoted strings decode
 backslash-n, backslash-t, backslash-r, escaped backslash and escaped double
 quote. Unknown escapes are syntax errors. Raw newlines are accepted.
 
-Integer tokens contain ASCII digits, interpreted by the current parser as
-signed int64 via Go base-0 parsing: leading zero denotes octal (010 is 8, 08 is
-invalid). This is an explicit compatibility rule, not a recommendation for
-future syntax. int("010") instead parses decimal 10. Hex prefixes and digit
-separators are not single numeric literal tokens. A negative sign is a unary
-operator; MinInt64 can be expressed as (-9223372036854775807 - 1).
+Integer tokens contain ASCII digits. Ordinary integer literals default to i64;
+leading-zero forms use octal (010 is 8, 08 is invalid). `int("010")`
+instead parses decimal 10.
+Hex prefixes and digit separators are not single numeric literal tokens.
+A negative sign is a unary operator. See [fixed-width numbers](fixed-numeric.md)
+for wide integer literals and contextual fitting.
 
 Float tokens use digits, optional fractional part with digits on both sides of
 the dot, and/or exponent e/E with optional sign and mandatory digits. They
@@ -57,7 +61,7 @@ require a newline, closing brace or EOF. This is not an exhaustive grammar;
 parser recovery messages and malformed-source edge cases are covered by the
 parser tests.
 
-### Type annotation syntax (#253)
+### Type annotation syntax
 
 A let or let mut binder may be followed by colon and a type expression.
 Function parameters (including lazy/mut) may have the same annotation;
@@ -67,8 +71,9 @@ a function may specify its result after ->. The separate type grammar is:
 type       = atom { "|" atom }
 atom       = name [ "[" type { "," type } "]" ]
            | "(" [ type ] ")"
-           | "fn" [ "[" name { "," name } "]" ] "(" [ parameter { "," parameter } ] ")" "->" type
+           | "fn" [ "[" typeParameter { "," typeParameter } "]" ] "(" [ parameter { "," parameter } ] ")" "->" type
 parameter  = [ "lazy" ] type
+typeParameter = name [ ":" name ]
 ```
 
 Examples: i64, Array[Option[i64]], i64 | None, fn(lazy i64) -> String,
@@ -80,20 +85,18 @@ the fn keyword, as in `fn[T](x: T) -> T { x }`. Ordinary indexing/array literals
 retain their meaning. Explicit type argument calls use `f[T](x)`; lexical
 resolution distinguishes known callable bindings from ordinary value indexing.
 Quantified callable types such as `fn[T](T) -> T` may occur in annotations.
+A type parameter may have a named [interface bound](interface-constraints.md),
+for example `fn[T: Reader](T) -> i64`.
 See [explicit generic declarations](explicit-generics.md). Angle-bracket type arguments are not
 accepted; ordinary >=, ||, and comparison expressions keep their meaning.
 Type names are not value identifiers; macro identifier parameters do not
 substitute type names. Macro parameter : ident remains a syntax annotation,
-not a type. All type syntax nodes retain source positions and are copied
-during AST rewrites and macro expansion.
+not a type.
 
-The parser records syntax without resolving names, validating constructor
-arity, or inferring types. The current unchecked evaluator explicitly
-rejects annotated declarations or function literals when evaluated, before
-initializing a binding or creating the function. Opt-in typed execution
-checks and lowers the source before evaluating. Plain check still parses
-and expands only; check --types adds semantic and type analysis.
-See [static type model](static-type-model.md).
+Unchecked execution rejects annotated declarations and function literals.
+Use typed execution to check types before evaluating. Plain check parses
+and expands macros only; check --types also checks names and types.
+See [static type checking](type-checking.md).
 
 ### Tagged match expressions
 
@@ -108,17 +111,25 @@ rejects non-exhaustive and unreachable/incompatible tagged arms before
 execution. Scalar literal patterns use existing exact equality. Bool and Unit
 have finite coverage; open numeric and string domains need a wildcard or
 binding for the remaining values. Tuple patterns have fixed arity and recursively match positional elements.
-Guards remain a separate extension.
+Guards are not supported.
 See [pattern matching](pattern-matching.md).
 
 ## 2. Evaluation and operators
 
-The runtime is dynamically typed. A mutable binding may still change its value's
-type; static type enforcement is a separate future stage.
+```monkey
+let n = 10;
+n + 3; // 13
+n / 3; // 3
+n % 3; // 1
+1 == 1.0; // true
+```
+
+In dynamic execution a mutable binding may change its value's type.
+In typed execution it retains its declared or inferred type.
 Expressions normally evaluate once, left to right; logical short circuit,
 lazy parameters, and macro expansion are explicit exceptions. Array elements
 and ordinary call arguments are evaluated in source order. Hash literal pairs
-have unspecified evaluation order because the current AST uses a map; programs
+have unspecified evaluation order; programs
 MUST NOT rely on pair evaluation order or duplicate-key resolution.
 
 Precedence, highest first:
@@ -140,12 +151,12 @@ Parentheses override grouping. Ordered comparisons are binary, not mathematical
 comparison chains. && and logical OR return Boolean results and do not evaluate
 an unnecessary right operand. ! returns the negation of truthiness.
 
-Integer is signed 64-bit. Arithmetic is checked: addition, subtraction,
+The default integer type is signed 64-bit i64. Arithmetic is checked: addition, subtraction,
 multiplication, division and negation overflow, division by zero, and remainder
 by zero are terminating runtime diagnostics. Integer division truncates toward
 zero; a nonzero remainder has the dividend's sign. MinInt64 % -1 is zero.
 
-Float is finite IEEE 754 binary64, with nearest-even rounding. Mixed Integer/
+The default floating-point type f64 is finite IEEE 754 binary64, with nearest-even rounding. Mixed Integer/
 Float arithmetic promotes Integer to Float (which may lose precision). Float
 and mixed numeric comparisons compare represented values exactly, not via
 rounded integer promotion. +0.0 and -0.0 compare equal; non-finite results
@@ -166,10 +177,17 @@ not cause unbounded traversal. Host objects must be valid and not mutated
 concurrently during equality. Non-finite numeric payload comparisons diagnose
 as before. Array/HashMap operations are non-destructive: assignments and
 argument passing may share storage, but normal Monkey operations cannot
-mutate another binding's collection. Explicit nested updates (#261) must
-preserve value independence; COW/packed layouts (#272) remain optimizations.
+mutate another binding's collection. Explicit nested updates must
+preserve value independence.
 
 ## 3. Bindings, scopes and control flow
+
+```monkey
+let mut total = 0;
+for i in range(1, 5) { total += i; }
+let add = fn(a, b) { a + b };
+if (total == 10) { add(total, 2) } else { 0 }; // 12
+```
 
 let declares an immutable binding; let mut declares a mutable binding. Both
 evaluate their initializer and return its value. Every declaration creates a
@@ -188,9 +206,7 @@ returns the stored value. Compound assignment additionally captures the old
 value once and applies the corresponding binary operator. A later shadowing
 declaration cannot redirect the store. Failure or a control-flow exit
 prevents the store but does not roll back earlier side effects. The %= operator
-is not supported. The Go host's Set/SetSymbol declare new
-mutable cells for compatibility; DeclareSymbol explicitly chooses mutability.
-Resolved Binding.Set and Reassign cannot modify an immutable cell.
+is not supported.
 
 if selects only one branch; a branch block executes in the surrounding scope
 (not an implicit new lexical scope). With else, it returns the selected
@@ -213,6 +229,17 @@ child scope per iteration. Assignments to mutable outer bindings remain
 visible. Body-local names do not persist into the next iteration. Both loops discard
 body results and return Unit on normal completion or break.
 
+```monkey
+let mut visits = 0;
+outer: for i in range(3) {
+    for j in range(5) {
+        if (j == 2) { break outer; }
+        visits += 1;
+    }
+}
+visits; // 2
+```
+
 Bare break exits the innermost loop and bare continue proceeds to its next
 iteration. A loop may have a label (identifier followed by colon before for
 or while). break label exits that enclosing loop; continue label proceeds to
@@ -224,13 +251,19 @@ enclosing loop may be targeted there. Duplicate simultaneously active label
 names in source, unknown targets and labels on non-loop statements are syntax
 diagnostics; names can be reused in non-overlapping scopes.
 
-The parser binds each explicit control reference to an immutable loop
-identity, not a runtime variable. AST copies preserve it. Only the matching
-loop consumes a targeted control signal; inner loops propagate it unchanged.
+A targeted control statement is consumed only by its target loop.
 The target loop's normal completion or break yields Unit. Neither bare nor
 targeted control may cross a function or deferred-argument boundary; control
 inserted by macro expansion that violates this boundary is diagnosed if
 evaluated. Return and diagnostics propagate through all loops.
+
+```monkey
+let ignore = fn(lazy x) { 42 };
+ignore(1 / 0); // 42; argument is never evaluated
+let mut n = 0;
+let twice = fn(lazy x) { x + x };
+twice(n = n + 1); // 3; n is now 2
+```
 
 Functions are first-class closures over the lexical bindings visible when
 created. Mutable captured cells are shared; later declarations, including
@@ -255,6 +288,17 @@ continue to delimit statements rather than discard their values.
 
 ## 4. Macros
 
+```monkey
+let twice = macro(x) { x + x; };
+twice(3 + 1); // 8
+```
+
+```monkey
+let remember = macro(name: ident, value) { let name = value; name + 1; };
+remember(saved, 40); // 41
+saved; // 40
+```
+
 Top-level let name = macro(parameters) { ... } definitions are registered
 before runtime evaluation and removed from the executable program. Macro
 calls are expanded as syntax templates, outside-in, before evaluation; an
@@ -275,10 +319,18 @@ Mutability of introduced declarations and parameter/loop binders survives
 expansion. Assignments, including explicit identifier parameters, respect
 mutability at the resolved runtime binding. See macro hygiene tests for
 shadowing and source-location contracts.
-Macro syntax is still experimental; quotation/AST transformation is not
-part of this baseline.
+Macros are syntax templates; quotation and AST transformation are not
+supported.
 
 ## 5. Values and collections
+
+```monkey
+let xs = [1, 2, 3];
+xs[-1]; // 3
+xs.get(3); // None
+"日本"[1]; // 本
+{"a": 42}["a"]; // 42
+```
 
 Runtime type names include INTEGER, FLOAT, BOOLEAN, STRING, ARRAY, HASHMAP,
 FUNCTION, BUILTIN, RANGE, OPTION, RESULT and UNIT. type(value)
@@ -316,6 +368,13 @@ order is not specified.
 
 ## 6. Explicit absence, recoverable failure and diagnostics
 
+```monkey
+some(42).unwrapOr(0); // 42
+none().unwrapOr(0); // 0
+ok(21).andThen(fn(x) { ok(x * 2) }); // Ok(42)
+err("missing").orElse(fn(e) { ok(0) }); // Ok(0)
+```
+
 Unit has exactly one ordinary value (), with runtime type UNIT. All
 Units compare equal, independently of host object identity; Unit is distinct
 from every other type, is falsey under the current dynamic rules, is not
@@ -332,8 +391,8 @@ result.andThen(fn) calls a Result-returning callback only on Ok, preserving
 Err unchanged. result.orElse(fn) calls one only on Err, preserving Ok.
 Arguments are eager, callback bodies conditional; callable type and known
 arity are checked even on inactive branches. Callback diagnostics propagate
-unchanged. No automatic early return, catch-all try/catch or Go panic capture
-is introduced.
+unchanged. In typed functions, postfix `?` can propagate Option/Result failure.
+See [failure propagation](failure-propagation.md). There is no try/catch.
 
 Runtime diagnostics stop the current submission and propagate through
 functions, loops, operators, macros and builtin callbacks. They carry
@@ -345,15 +404,15 @@ No Go panic is a language-level failure mechanism. A failed submission does
 not roll back earlier executed statements or registered macro definitions.
 A parse failure prevents runtime evaluation and macro registration.
 
-Normal source evaluation no longer constructs legacy Null. The deprecated
-Go object.Null and evaluator.NULL remain for host API compatibility only;
-host-injected Null is outside the language guarantee and is falsey. Empty
-submission and internal nil remain distinct from Unit. Static type checking,
-exhaustiveness, generic type representations, automatic propagation syntax and
-migration of existing recoverable errors are future design work. Direct index success has a value-or-None contract,
-not a statically uniform Option[T] result.
+There is no `null` literal. Empty submissions have no result, distinct from Unit.
+Direct indexing returns a value or None, not a uniform Option[T].
 
 ## 7. Host capabilities and standard library
+
+```monkey
+print("Hello", args());
+let line = input("Name: ");
+```
 
 A session owns its runtime and macro environments. Separate sessions are
 independent; the host serializes calls to the same session. Empty or
@@ -366,14 +425,8 @@ the last value, and reports diagnostics separately. args returns a fresh
 array of program arguments, excluding the source filename. print uses the
 session's writer and yields Unit; output failure is an IO diagnostic.
 
-int, float and string implement checked explicit scalar conversions as
-specified in the README: decimal strings, int64 range, finite binary64,
-truncation toward zero, Boolean 0/1, and round-tripping float formatting.
-Invalid conversions are currently runtime diagnostics. split/replace/trim/
-upper/lower operate on Strings as described in the README (Unicode simple
-case mappings, Unicode whitespace, exact non-overlapping replacement and
-empty separator splitting into decoding units). Arity and type errors are
-diagnostics, not implicit coercions.
+For numeric and string conversions, string methods, and other built-in
+operations, see [standard library](standard-library.md).
 
 read_file and write_file require explicit session-owned rooted file grants.
 Read/write are independent; zero grants deny. Only relative localized slash
@@ -381,7 +434,7 @@ paths within the trusted root are accepted, UTF-8 regular-file text only,
 at most 16 MiB per operation. Read returns Ok(text); write returns Ok(byte
 count). Recoverable failures return Err(stable code), never raw OS paths or
 error strings. File writes are non-atomic. This capability is not a complete
-process sandbox; restrictions and grant flags are documented in README.
+process sandbox; see [standard library](standard-library.md) for permissions and failure codes.
 
 input() / input(prompt) uses the session's single shared line reader. It
 returns Ok(Some(line)) for a line, including empty lines, Ok(None) at EOF,
@@ -393,6 +446,18 @@ REPL source and program input consume the same stream sequentially, but
 only the source collector interprets commands or multiline syntax.
 
 ## 8. Module loading
+
+```monkey
+// math.mk
+let add = fn(a, b) { a + b };
+{"add": add}
+```
+
+```monkey
+// main.mk (run with --module-root .)
+let math = import("math.mk");
+print(math["add"](20, 22)); // 42
+```
 
 import(path) is an ordinary runtime builtin, not a keyword. It requires an
 explicit host-owned module-source capability, independent of file-I/O grants.
@@ -429,28 +494,14 @@ or macro failure in an imported module retains its first diagnostic and
 source location; runtime failures retain their original source and stack.
 Direct import call sites add frames; callback-invoked imports use the
 ordinary callback diagnostic contract. check only parses/expands the supplied
-source and does not load imports. No package registry, reload mechanism,
-static dependency resolution or cross-module macro exports are specified.
+source and does not load imports. There is no package registry, reload mechanism, static dependency
+resolution or cross-module macro export. Typed imports are not supported.
 
-## 9. Observable conformance and intentionally unspecified behavior
+## 9. Additional language features
 
-The engine adapter must return a typed value (or no value), stdout, and
-structured diagnostics. Conformance tests compare type and stable Inspect
-representation, stdout bytes, diagnostic kinds/messages, source locations and
-stack frames. HashMap display ordering, address identity across executions,
-timing, allocation, host OS error details and unspecified evaluation order
-must not be used as portable conformance expectations. Identity-sensitive
-cases compare values within a single submission rather than host addresses.
-
-Known compatibility boundaries: leading-zero integer literal parsing differs
-from int(string); if-block scope differs from loop/function scope; Unit
-and absence are distinct; hash literal pair order is unspecified.
-These are deliberately recorded instead of silently changed by the VM.
-Switch/match, static types, and VM/JIT behavior beyond this baseline require
-subsequent specification amendments. Current interpreter semantics are not a claim of
-static safety. The baseline covers all implemented core semantics, but the
-full grammar and host-specific failure mapping still use the implementation
-and unit tests as supplementary reference.
+The following features have focused reference pages. HashMap display order,
+host timing and allocation, and unspecified evaluation order are not
+portable program guarantees.
 
 ### Type alias declarations
 
@@ -473,14 +524,13 @@ The last coordinate uses the ordinary direct-index contract.
 Array and HashMap update paths must have a mutable root binding. They
 rebuild the changed path, evaluate indices and RHS at most once, and return
 the new leaf value. See [value updates](value-updates.md) for failure and map
-insertion rules. Range/slice selectors (for example `matrix[0:3, 0:3]`) are
-planned for the same bracket syntax, but are not implemented by this change.
+insertion rules. Range/slice selectors (for example `matrix[0:3, 0:3]`) are not supported.
 
 ### Checked failure propagation
 
 In a checked function with a known Option or Result return type, postfix
 `?` extracts the success payload or returns the original failure tag.
-It cannot cross a deferred argument boundary or propagate evaluator
+It cannot cross a deferred argument boundary or propagate runtime
 diagnostics. See [failure propagation](failure-propagation.md).
 
 ### Explicit shared references
@@ -518,8 +568,7 @@ See [value updates](value-updates.md).
 `const name = expression` and `const name: Type = expression` declare
 immutable bindings whose initializers must be safely evaluable during
 static checking. Unlike let, const may depend only on earlier const
-bindings and the explicitly supported pure expression subset. The checked
-backend receives an already folded literal. See [compile-time constants](constants.md).
+bindings and the explicitly supported pure expression subset. See [compile-time constants](constants.md).
 
 ### Nominal enum values
 
@@ -551,14 +600,13 @@ The typed interpreter supports signed and unsigned integer widths
 or rounds a decimal f32 literal directly to binary32. Width-changing
 assignments of nonliteral values require an explicit conversion.
 See [fixed-width numbers](fixed-numeric.md) for operators, conversions,
-exact comparisons, and the runtime/bytecode boundary.
+exact comparisons, and constant expressions.
 
 ### Structural interface constraints
 
 `interface Reader { fn read() -> i64; }` declares a method contract.
-`fn[T: Reader](x:T)->i64 { x.read() }` checks the generic body against
+`fn[T: Reader](x: T) -> i64 { x.read() }` checks the generic body against
 that contract, and each type argument must provide the required methods.
 Struct and Enum methods satisfy the contract implicitly; no impl block
 or separate trait implementation is needed. Interface names are bounds,
-not first-class runtime types in this slice. See
-[interface constraints](interface-constraints.md).
+not first-class runtime types. See [interface constraints](interface-constraints.md).
