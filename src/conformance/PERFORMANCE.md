@@ -115,3 +115,9 @@ Keep semantics unchanged: no mandatory user-visible manual copies or
 ownership syntax. The interpreter baseline is independent of further VM
 work; comparisons for modules, loops, closures and typed narrow-width
 values must wait until the VM actually supports them.
+
+## Recorded baseline
+
+[Initial CI measurements (2026-12-07)](baselines/2026-12-07.md) preserve the
+measured environment, all observed medians/ranges, artifact and initial
+bottleneck hypotheses. Use a stable-machine rerun for optimization decisions.
