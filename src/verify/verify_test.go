@@ -38,7 +38,7 @@ func TestBuildContractQuery(t *testing.T) {
 
 func TestRejectUnsupportedVerification(t *testing.T) {
 	for _, tc := range []struct{source string; options verify.Options}{
-		{"fn f(x:f64){x+1.0}",verify.Options{Function:"f"}},
+		{"fn f(x:f64,y:i64){x+y}",verify.Options{Function:"f"}},
 		{"let mut n=1; fn f(x:i64){n+x}",verify.Options{Function:"f"}},
 		{"fn f(x:i64){let mut n=x; n+=1; n}",verify.Options{Function:"f"}},
 		{"fn f(x:i64){print(x); x}",verify.Options{Function:"f"}},

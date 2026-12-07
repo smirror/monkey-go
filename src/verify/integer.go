@@ -29,6 +29,9 @@ func (e *encoder) binary(n *ast.InfixExpression, typ *types.Type, env bindings) 
 	if err != nil { return term{}, err }
 	b, err := e.expression(n.Right, env)
 	if err != nil { return term{}, err }
+	if a.typ.Kind()==types.Float || b.typ.Kind()==types.Float {
+		return e.floatBinary(n,typ,a,b)
+	}
 	switch n.Operator {
 	case "&&", "||":
 		if !types.Equal(a.typ, types.Bool) || !types.Equal(b.typ, types.Bool) || !types.Equal(typ, types.Bool) {

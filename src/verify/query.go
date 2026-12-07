@@ -46,6 +46,7 @@ type encoder struct {
 	active map[*ast.FunctionLiteral]bool
 	out strings.Builder
 	next, budget int
+	usesFloat bool
 }
 
 // Build checks only the named function and its supported callees, assuming
@@ -66,7 +67,6 @@ func Build(checked *typecheck.Result, options Options) (Query, error) {
 	e.collectFunctions()
 	target, err := e.lookup(options.Function)
 	if err != nil { return Query{}, err }
-	e.out.WriteString("(set-logic QF_NIA)\n(set-option :produce-models true)\n")
 	args, inputs, err := e.declareInputs(target)
 	if err != nil { return Query{}, err }
 	pre, err := e.precondition(options.Requires, args)
@@ -78,7 +78,10 @@ func Build(checked *typecheck.Result, options Options) (Query, error) {
 	bad := app("or", app("not", pre.safe), app("and", pre.value,
 		app("not", app("and", body.safe, post.safe, post.value))))
 	fmt.Fprintf(&e.out, "(assert %s)\n", bad)
-	return Query{SMTLIB: e.out.String(), Inputs: inputs}, nil
+	logic := "QF_NIA"
+	if e.usesFloat {logic = "ALL"}
+	header := "(set-logic "+logic+")\n(set-option :produce-models true)\n"
+	return Query{SMTLIB: header+e.out.String(), Inputs: inputs}, nil
 }
 
 func (e *encoder) collectFunctions() {
@@ -105,22 +108,27 @@ func (e *encoder) lookup(name string) (function, error) {
 }
 
 func scalar(t *types.Type) bool {
-	return t.Kind() == types.Boolean || (t.Kind() == types.Integer && types.RuntimeNumeric(t))
+	return t.Kind() == types.Boolean || types.RuntimeNumeric(t)
 }
 
 func sortOf(t *types.Type) string {
-	if t.Kind() == types.Boolean { return "Bool" }
-	return "Int"
+	switch t.Kind() {
+	case types.Boolean: return "Bool"
+	case types.Float:
+		if types.Equal(t,types.F32) {return "(_ FloatingPoint 8 24)"}
+		return "(_ FloatingPoint 11 53)"
+	default: return "Int"
+	}
 }
 
 func signature(fn function) error {
 	if fn.typ.Kind() != types.Function || !scalar(fn.typ.Arguments()[0]) ||
 		len(fn.typ.Parameters()) != len(fn.node.Parameters) {
-		return fmt.Errorf("only monomorphic integer/Bool functions are supported")
+		return fmt.Errorf("only monomorphic numeric/Bool functions are supported")
 	}
 	for i, param := range fn.typ.Parameters() {
 		if param.ByName || fn.node.Parameters[i].Mutable || !scalar(param.Type) {
-			return fmt.Errorf("only immutable eager integer/Bool parameters are supported")
+			return fmt.Errorf("only immutable eager numeric/Bool parameters are supported")
 		}
 	}
 	return nil
@@ -133,8 +141,12 @@ func (e *encoder) declareInputs(fn function) ([]term, []Input, error) {
 	for i, param := range fn.typ.Parameters() {
 		symbol := fmt.Sprintf("p%d", i)
 		fmt.Fprintf(&e.out, "(declare-const %s %s)\n", symbol, sortOf(param.Type))
-		if param.Type.Kind() == types.Integer {
+		switch param.Type.Kind() {
+		case types.Integer:
 			fmt.Fprintf(&e.out, "(assert %s)\n", inRange(symbol, param.Type))
+		case types.Float:
+			e.usesFloat=true
+			fmt.Fprintf(&e.out,"(assert %s)\n",finiteFloat(symbol))
 		}
 		args = append(args, term{symbol, "true", param.Type})
 		inputs = append(inputs, Input{fn.node.Parameters[i].Value, symbol})
@@ -186,5 +198,6 @@ func (e *encoder) define(sort, value string) string {
 }
 
 func (e *encoder) result(typ *types.Type, value, safe string) term {
+	if typ.Kind()==types.Float {e.usesFloat=true}
 	return term{e.define(sortOf(typ), value), e.define("Bool", safe), typ}
 }

@@ -66,18 +66,30 @@ exits nonzero. SAT results include input values when the solver can retrieve
 them. `--emit-smt` explicitly exports a query without solving; its exit
 status does not indicate a proof.
 
+## Floating-point verification
+
+Same-width `f32` and `f64` parameters/results and arithmetic use IEEE 754
+floating-point sorts, round-to-nearest ties-to-even, and exact encoded
+literal bits. The verifier restricts inputs to finite values and checks
+for non-finite intermediate results and division by either signed zero.
+Subnormal results and rounding are permitted, not modeled as exact real
+arithmetic. Numeric comparisons use IEEE equality/order. Mixed-width and
+integer/float operations and explicit conversions remain unsupported.
+SMT queries involving floats can be more expensive; unknown and timeout
+remain non-proofs.
+
 ## Supported subset
 
 Verification performs static checking without executing source. Select a
 top-level immutable monomorphic function using `--function`. The selected
 function and its direct, nonrecursive calls must use immutable eager scalar
-parameters and integer/Bool results. Supported operations include integer
+parameters and numeric/Bool results. Supported operations include integer
 arithmetic and comparisons, boolean logic, short-circuit operators, if/else
 expressions, immutable local bindings and final value returns. Integer
 widths and overflow checks match the typed interpreter; signed division
 truncates toward zero and remainder follows the dividend's sign.
 
-Recursion, loops, floats, collections, shared references, mutation, I/O,
+Recursion, loops, mixed numeric conversions, collections, shared references, mutation, I/O,
 dynamic calls, generic functions and other unsupported expressions are
 rejected, including in unreachable branches. Verification is for the selected
 function under its input assumptions, not for module initialization, arbitrary

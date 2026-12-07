@@ -87,7 +87,11 @@ func (e *encoder) expression(node ast.Expression, env bindings) (term, error) {
 	if e.budget < 0 { return term{}, unsupported(node, "expression expansion limit exceeded") }
 	typ := e.analysis.Types[node]
 	if !scalar(typ) {
-		return term{}, unsupported(node, "only checked integer and Bool expressions are supported")
+		return term{}, unsupported(node, "only checked numeric and Bool expressions are supported")
+	}
+	if typ.Kind()==types.Float {
+		e.usesFloat=true
+		if literal,ok:=floatLiteralTerm(node,typ);ok {return literal,nil}
 	}
 	if value, ok := literalfit.IntegerValue(node); ok && typ.Kind() == types.Integer {
 		if !types.IntegerFitsBig(typ, value) { return term{}, unsupported(node, "integer literal out of range") }
@@ -122,6 +126,8 @@ func (e *encoder) prefix(n *ast.PrefixExpression, typ *types.Type, env bindings)
 	switch {
 	case n.Operator == "!" && types.Equal(x.typ, types.Bool) && types.Equal(typ, types.Bool):
 		return e.result(typ, app("not", x.value), x.safe), nil
+	case n.Operator=="-" && x.typ.Kind()==types.Float && types.Equal(x.typ,typ):
+		return e.result(typ,app("fp.neg",x.value),x.safe),nil
 	case n.Operator == "-" && x.typ.Kind() == types.Integer && x.typ.Signed() && types.Equal(x.typ, typ):
 		v := e.define("Int", app("-", x.value))
 		return e.result(typ, v, app("and", x.safe, inRange(v, typ))), nil
