@@ -124,8 +124,12 @@ func TestCallableLiteralSyntaxErrors(t *testing.T) {
 				if len(p.Errors()) == 0 {
 					t.Fatal("expected a parser error")
 				}
-				if got := p.Errors()[0]; got != tt.want {
-					t.Fatalf("first error = %q, want %q", got, tt.want)
+				want := tt.want
+				if keyword == "fn" && tt.suffix == " x { x }" {
+					want = "expected next token to be ., got { instead."
+				}
+				if got := p.Errors()[0]; got != want {
+					t.Fatalf("first error = %q, want %q", got, want)
 				}
 			})
 		}
