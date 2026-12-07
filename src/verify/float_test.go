@@ -37,6 +37,9 @@ func TestZ3FloatingVerification(t *testing.T) {
 		{"f64-rounding",`fn f(){let x:f64=9007199254740992; (x+1)-x==0}`,`f()`,verify.Options{Function:"f",Prove:true},verify.Verified,"true",""},
 		{"f32-overflow",`fn f()->f32{let x:f32=340282346638528859811704183484516925440.0; x+x}`,`f()`,verify.Options{Function:"f"},verify.Failed,"","non-finite"},
 		{"guarded-contract",`fn pre(x:f32){x==2.0}; fn f(x:f32){x*x}; fn post(x:f32,r:f32){r==4.0}`,`let x:f32=2.0; f(x)`,verify.Options{Function:"f",Requires:"pre",Ensures:"post"},verify.Verified,"4.0",""},
+		{"exact-mixed-floats",`fn f(){let a:f32=0.1; a!=0.1}`,`f()`,verify.Options{Function:"f",Prove:true},verify.Verified,"true",""},
+		{"exact-int-float",`fn f(){9007199254740993!=9007199254740992.0}`,`f()`,verify.Options{Function:"f",Prove:true},verify.Verified,"true",""},
+		{"default-width-promotion",`fn f(){let n:i64=9007199254740993; n+0.0==9007199254740992.0}`,`f()`,verify.Options{Function:"f",Prove:true},verify.Verified,"true",""},
 		{"false-property",`fn f(x:f32){x>0.0}`,`let x:f32=-1.0; f(x)`,verify.Options{Function:"f",Prove:true},verify.Failed,"false",""},
 	}{
 		t.Run(tc.name,func(t *testing.T){

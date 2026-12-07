@@ -34,20 +34,22 @@ func finiteFloat(value string) string {
 // and division by either signed zero. IEEE equality (not SMT structural
 // equality) is required because +0 and -0 compare equal in Monkey.
 func (e *encoder) floatBinary(n *ast.InfixExpression,typ *types.Type,a,b term) (term,error) {
-	if a.typ.Kind()!=types.Float || !types.Equal(a.typ,b.typ) {
-		return term{},unsupported(n,"mixed-width or integer/float operations are not supported in verification")
-	}
 	e.usesFloat=true
 	safe:=app("and",a.safe,b.safe)
 	switch n.Operator {
 	case "==","!=","<","<=",">",">=":
-		if !types.Equal(typ,types.Bool) {return term{},unsupported(n,"floating comparison result")}
-		op:=map[string]string{"==":"fp.eq","!=":"fp.eq","<":"fp.lt","<=":"fp.leq",">":"fp.gt",">=":"fp.geq"}[n.Operator]
-		value:=app(op,a.value,b.value)
-		if n.Operator=="!=" {value=app("not",value)}
-		return e.result(typ,value,safe),nil
+		return e.floatCompare(n,typ,a,b,safe)
 	case "+","-","*","/":
-		if !types.Equal(typ,a.typ) {return term{},unsupported(n,"floating arithmetic result")}
+		if types.Equal(typ,types.F64) {
+			// Only the language's existing default-width i64/f64
+			// arithmetic promotion is implicit. Round the signed integer
+			// exactly once to binary64, before the arithmetic operation.
+			a=promoteDefaultInteger(a)
+			b=promoteDefaultInteger(b)
+		}
+		if a.typ.Kind()!=types.Float || !types.Equal(a.typ,b.typ) || !types.Equal(typ,a.typ) {
+			return term{},unsupported(n,"mixed-width floating arithmetic requires explicit conversion")
+		}
 		op:=map[string]string{"+":"fp.add","-":"fp.sub","*":"fp.mul","/":"fp.div"}[n.Operator]
 		value:=e.define(sortOf(typ),app(op,"RNE",a.value,b.value))
 		if n.Operator=="/" {safe=app("and",safe,app("not",app("fp.isZero",b.value)))}
@@ -55,4 +57,43 @@ func (e *encoder) floatBinary(n *ast.InfixExpression,typ *types.Type,a,b term) (
 	default:
 		return term{},unsupported(n,"floating operator "+n.Operator)
 	}
+}
+
+
+func promoteDefaultInteger(value term) term {
+	if types.Equal(value.typ,types.I64) {
+		value.value=app("(_ to_fp 11 53)","RNE",app("(_ int2bv 64)",value.value))
+		value.typ=types.F64
+	}
+	return value
+}
+
+// Compare represented values exactly. Widen binary32 to binary64 without
+// loss; never round an integer to a float for a comparison. Mixed integer
+// comparisons use exact reals under the finite-value guards.
+func (e *encoder) floatCompare(n *ast.InfixExpression,typ *types.Type,a,b term,safe string) (term,error) {
+	if !types.Equal(typ,types.Bool) || !types.RuntimeNumeric(a.typ) || !types.RuntimeNumeric(b.typ) {
+		return term{},unsupported(n,"floating comparison requires numeric operands")
+	}
+	var value string
+	if a.typ.Kind()==types.Float && b.typ.Kind()==types.Float {
+		if !types.Equal(a.typ,b.typ) {
+			if types.Equal(a.typ,types.F32) {a.value=app("(_ to_fp 11 53)","RNE",a.value)}
+			if types.Equal(b.typ,types.F32) {b.value=app("(_ to_fp 11 53)","RNE",b.value)}
+		}
+		op:=map[string]string{"==":"fp.eq","!=":"fp.eq","<":"fp.lt","<=":"fp.leq",">":"fp.gt",">=":"fp.geq"}[n.Operator]
+		value=app(op,a.value,b.value)
+		if n.Operator=="!=" {value=app("not",value)}
+	} else {
+		op:=n.Operator
+		if op=="==" {op="="}
+		if op=="!=" {op="distinct"}
+		value=app(op,exactNumericReal(a),exactNumericReal(b))
+	}
+	return e.result(typ,value,safe),nil
+}
+
+func exactNumericReal(value term) string {
+	if value.typ.Kind()==types.Float {return app("fp.to_real",value.value)}
+	return app("to_real",value.value)
 }

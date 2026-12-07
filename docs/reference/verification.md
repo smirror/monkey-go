@@ -73,8 +73,11 @@ floating-point sorts, round-to-nearest ties-to-even, and exact encoded
 literal bits. The verifier restricts inputs to finite values and checks
 for non-finite intermediate results and division by either signed zero.
 Subnormal results and rounding are permitted, not modeled as exact real
-arithmetic. Numeric comparisons use IEEE equality/order. Mixed-width and
-integer/float operations and explicit conversions remain unsupported.
+arithmetic. Numeric comparisons preserve represented values exactly across widths:
+binary32 widens losslessly to binary64, and mixed integer/float comparisons
+use exact reals under finite-value guards. Default-width i64/f64 arithmetic
+uses the existing rounded i64-to-f64 promotion. Other mixed-width arithmetic
+and explicit conversions remain unsupported.
 SMT queries involving floats can be more expensive; unknown and timeout
 remain non-proofs.
 
@@ -89,7 +92,7 @@ expressions, immutable local bindings and final value returns. Integer
 widths and overflow checks match the typed interpreter; signed division
 truncates toward zero and remainder follows the dividend's sign.
 
-Recursion, loops, mixed numeric conversions, collections, shared references, mutation, I/O,
+Recursion, loops, explicit numeric conversions, collections, shared references, mutation, I/O,
 dynamic calls, generic functions and other unsupported expressions are
 rejected, including in unreachable branches. Verification is for the selected
 function under its input assumptions, not for module initialization, arbitrary
