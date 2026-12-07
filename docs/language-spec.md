@@ -552,3 +552,13 @@ or rounds a decimal f32 literal directly to binary32. Width-changing
 assignments of nonliteral values require an explicit conversion.
 See [fixed-width numbers](fixed-numeric.md) for operators, conversions,
 exact comparisons, and the runtime/bytecode boundary.
+
+### Structural interface constraints
+
+`interface Reader { fn read() -> i64; }` declares a method contract.
+`fn[T: Reader](x:T)->i64 { x.read() }` checks the generic body against
+that contract, and each type argument must provide the required methods.
+Struct and Enum methods satisfy the contract implicitly; no impl block
+or separate trait implementation is needed. Interface names are bounds,
+not first-class runtime types in this slice. See
+[interface constraints](interface-constraints.md).

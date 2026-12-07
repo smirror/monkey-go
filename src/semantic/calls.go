@@ -52,7 +52,7 @@ func (r *resolver) resolveCallTarget(expr ast.Expression, ctx context) signature
 			return signature{known: true}
 		}
 		declared := r.captureMethodCandidates(field.Name.Literal, ctx)
-		if _, intrinsic := methods.Operation(field.Name.Literal); intrinsic || declared {
+		if _, intrinsic := methods.Operation(field.Name.Literal); intrinsic || declared || r.state.interfaceMethods[field.Name.Literal] {
 			return signature{known: true}
 		}
 		return signature{}

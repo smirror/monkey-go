@@ -31,5 +31,6 @@ func modifyTypeChildren(node *TypeExpression, visit Modifier) *TypeExpression {
 		}
 	}
 	copied.Result = modifyType(node.Result, visit)
+	copied.Constraint = modifyType(node.Constraint,visit)
 	return &copied
 }

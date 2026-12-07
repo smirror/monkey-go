@@ -72,3 +72,7 @@ Non-default numeric widths added in #267 use the associated conversion
 member Type.from(value), e.g. `i32.from(value)`, `u128.from(value)`,
 or `f32.from(value)`. These are checked type-member calls with no runtime
 receiver. Legacy int()/float() conversions for default widths remain.
+
+Interface-constrained generic receivers use the same member-call syntax
+as concrete receivers, with no additional operator. See
+[interface constraints](interface-constraints.md).

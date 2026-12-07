@@ -11,7 +11,7 @@ func (c *checker) expression(node ast.Expression, expected *types.Type, ret *ret
 		return types.UnitType
 	}
 	wanted := c.solver.Resolve(expected)
-	typ := specializeForContext(c.infer(node, wanted, ret), wanted)
+	typ := c.specializeForContext(c.infer(node, wanted, ret), wanted,node.Span())
 	if expected != nil {
 		c.require(typ, expected, node.Span())
 	}

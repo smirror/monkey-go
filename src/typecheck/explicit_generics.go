@@ -129,7 +129,15 @@ func (c *checker) declareTypeParameters(parameters []*ast.TypeExpression) []*typ
 			continue
 		}
 		seen[name] = true
-		typ := c.solver.NewRigidVariable(name)
+		var constraint *types.Interface
+		if parameter.Constraint!=nil {
+			constraint=c.interfaces[parameter.Constraint.Token.Literal]
+			if constraint==nil {
+				c.errorAt(parameter.Constraint.Span(),"unknown interface constraint %s",parameter.Constraint.Token.Literal)
+				continue
+			}
+		}
+		typ := c.solver.NewConstrainedRigidVariable(name,constraint)
 		c.typeNames[name] = typ
 		c.activeRigids[typ.ID()] = true
 		c.generalized[typ.ID()] = true
@@ -206,5 +214,5 @@ func reservedTypeName(name string) bool {
 }
 
 func (c *checker) reservedParameterName(name string) bool {
-	return reservedTypeName(name) || c.declaredTypes[name] != nil
+	return reservedTypeName(name) || c.declaredTypes[name] != nil || c.interfaces[name]!=nil
 }

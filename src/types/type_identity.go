@@ -43,10 +43,16 @@ func canonicalQuantified(t *Type, names map[ID]string, depth int) string {
 	if local == nil {
 		local = make(map[ID]string)
 	}
+	var constraints []string
 	for i, variable := range t.bound {
 		local[variable.ID()] = fmt.Sprintf("@%d.%d", depth, i)
+		if variable.constraint!=nil {
+			constraints=append(constraints,fmt.Sprintf("%d:%s",i,variable.constraint.ID()))
+		}
 	}
-	return fmt.Sprintf("forall[%d](%s)", len(t.bound), canonicalType(t.args[0], local, depth+1))
+	prefix:=fmt.Sprintf("forall[%d]",len(t.bound))
+	if len(constraints)!=0 {prefix+="<"+strings.Join(constraints,",")+">"}
+	return prefix+"("+canonicalType(t.args[0],local,depth+1)+")"
 }
 
 func canonicalCallable(t *Type, names map[ID]string, depth int) string {

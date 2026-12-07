@@ -19,3 +19,8 @@ literals. It does not settle the owner's pending decisions about constraint
 inference or annotation omission. Different quantified signatures currently
 require alpha-equivalence, not a general higher-rank subsumption algorithm.
 No implicit generalization of mutable cells or arbitrary effectful expressions.
+
+A quantified parameter may have a named structural interface bound.
+Alpha-equivalence includes the required method set. Instantiation and
+specialization validate all bounds rather than erasing them. See
+[interface constraints](interface-constraints.md).

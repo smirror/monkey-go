@@ -2,6 +2,7 @@ package ast
 
 import (
 	"monkey-go/src/token"
+	"monkey-go/src/types"
 	"strings"
 )
 
@@ -15,6 +16,7 @@ type MethodStatement struct {
 	Binding *Identifier
 	Function *FunctionLiteral
 	ResolvedBinding uint64 // checked lowering only
+	ReceiverLayout *types.Type // checked nominal dispatch identity
 }
 
 func (m *MethodStatement) statementNode() {}

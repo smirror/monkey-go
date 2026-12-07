@@ -1,0 +1,42 @@
+package parser
+
+import (
+	"monkey-go/src/ast"
+	"monkey-go/src/lexer"
+	"testing"
+)
+
+func TestInterfaceAndBoundSyntax(t *testing.T) {
+	source:="interface Reader { fn read() -> i64; fn scale(i64) -> i64; };"
+	program:=parseLocatedProgram(t,source+" let read=fn[T: Reader](x:T)->i64{x.read()};")
+	d:=program.Statements[0].(*ast.InterfaceStatement)
+	if d.Name.Literal!="Reader" || len(d.Methods)!=2 || d.Methods[0].Signature.String()!="fn() -> i64" || d.Methods[1].Signature.String()!="fn(i64) -> i64" {
+		t.Fatal("interface signature not preserved")
+	}
+	checkSpanText(t,d.Span(),source)
+	fn:=program.Statements[1].(*ast.LetStatement).Value.(*ast.FunctionLiteral)
+	bound:=fn.TypeParameters[0]
+	if bound.String()!="T: Reader" || bound.Constraint.Token.Literal!="Reader" {
+		t.Fatal("constraint not preserved")
+	}
+	checkSpanText(t,bound.Span(),"T: Reader")
+	program=parseLocatedProgram(t,"let f: fn[T: Reader](T)->i64 = none()")
+	if got:=program.Statements[0].(*ast.LetStatement).Name.Annotation.String();got!="fn[T: Reader](T) -> i64" {
+		t.Fatal(got)
+	}
+}
+
+func TestMalformedInterfaceSyntax(t *testing.T) {
+	for _,source:=range []string{
+		"interface I { fn read() }",
+		"interface I { fn read() -> i64 {42} }",
+		"interface I { fn read[T](T)->T; }",
+		"interface I { fn read( }",
+		"interface I { fn a()->i64 fn b()->i64 }",
+		"interface I { fn a()->i64;",
+		"fn[T:]() {}",
+	} {
+		p:=New(lexer.New(source));p.ParseProgram()
+		if len(p.Diagnostics())==0 {t.Fatalf("accepted %q",source)}
+	}
+}

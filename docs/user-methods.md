@@ -68,3 +68,8 @@ REPL reconciliation removes unexecuted method bindings after a runtime
 failure. Methods are not yet available in unchecked execution or VM.
 The checked semantic IR preserves selected method binding IDs for a
 future compiler. No VM instructions are added.
+
+Nominal user methods can satisfy [structural interface constraints](interface-constraints.md)
+without an explicit implementation declaration. Concrete calls retain their
+existing resolved binding; a generic body may use a statically checked
+constraint call dispatched through the executed nominal method registry.

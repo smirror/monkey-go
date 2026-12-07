@@ -38,7 +38,7 @@ func (c *checker) builtinName(expr ast.Expression) string {
 func (c *checker) callFunction(node *ast.CallExpression, fn *types.Type, ret *returns) *types.Type {
 	fn = c.solver.Resolve(fn)
 	if fn.Kind() == types.Quantified {
-		fn = types.Instantiate(fn)
+		fn = c.instantiate(fn,node.Span())
 		c.note(node.Function, fn)
 	}
 	if fn.Kind() == types.Never {

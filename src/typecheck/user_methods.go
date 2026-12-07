@@ -1,6 +1,7 @@
 package typecheck
 
 import (
+	"maps"
 	"monkey-go/src/ast"
 	"monkey-go/src/semantic"
 	"monkey-go/src/types"
@@ -35,6 +36,8 @@ func (c *checker) methodDeclaration(node *ast.MethodStatement) *types.Type {
 	shape := c.shape(fn,nil)
 	shape.params[0].Type = layout
 	id := c.binding(node.Binding)
+	// Earlier constraint instantiations retain their declaration-order view.
+	c.methods=maps.Clone(c.methods)
 	c.methods[key] = id
 	c.bind(node.Binding,functionType(shape.params,shape.result))
 	typ := c.functionBody(fn,shape)

@@ -173,3 +173,9 @@ func TestWideLiteralBackendBoundary(t *testing.T) {
 		assertSameValue(t,actual.Value,expected.Value)
 	}
 }
+
+func TestInterfaceConstraintRemainsInterpreterOnly(t *testing.T) {
+	checked:=engine.AnalyzeTypes("interfaces.mk","interface Reader{fn read()->i64}; let f=fn[T:Reader](x:T)->i64{x.read()}; struct P{x:i64}; fn P.read(self){self.x}; f(new P{x:42})")
+	if len(checked.Diagnostics)!=0 {t.Fatal(checked.Diagnostics)}
+	if p,reports:=compiler.Compile(checked);p!=nil || len(reports)==0 {t.Fatal("unsupported interface constraints compiled")}
+}

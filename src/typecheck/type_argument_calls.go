@@ -35,6 +35,7 @@ func (c *checker) explicitSignature(index *ast.IndexExpression) *types.Type {
 		c.errorAt(index.Span(), "recursive calls must preserve the current type arguments")
 		return nil
 	}
+	c.addConstraintObligations(types.FreeVariables(s.typ),replacements,index.Span())
 	fn := substitute(c.solver.Resolve(s.typ), replacements)
 	c.note(name, fn)
 	return fn

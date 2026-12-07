@@ -156,3 +156,12 @@ with an inferred nominal receiver type and a closed monomorphic
 signature. Member calls record the exact selected private binding ID;
 there is no name-based fallback or implicit receiver update. See
 [user-defined methods](user-methods.md).
+
+## Interface constraints
+
+Closed structural method requirements may constrain quantified type parameters
+with `T: InterfaceName`. Generic bodies are checked against the contract;
+all inferred or explicit instantiations are verified against the nominal
+method set visible at that site. Type-only obligations survive higher-order
+specialization, and checked IR records concrete method binding witnesses.
+See [interface constraints](interface-constraints.md).

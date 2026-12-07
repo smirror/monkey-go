@@ -14,7 +14,7 @@ func (c *checker) declaredAnnotation(node *ast.TypeExpression, typ *types.Type) 
 }
 
 func (c *checker) typeNameAvailable(name token.Token) bool {
-	if reservedTypeName(name.Literal) || c.declaredTypes[name.Literal] != nil {
+	if reservedTypeName(name.Literal) || c.declaredTypes[name.Literal] != nil || c.interfaces[name.Literal]!=nil {
 		c.errorAt(name.Span, "duplicate or reserved type name %s", name.Literal)
 		return false
 	}
