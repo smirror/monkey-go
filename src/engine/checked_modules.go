@@ -81,7 +81,7 @@ func (g *moduleGraph) check(name modulePath) (*checkedModule,[]diagnostic.Diagno
 	if len(reports)!=0 {return nil,reports}
 	program,names,reports:=moduleExportProgram(parsed.(*ast.Program))
 	if len(reports)!=0 {return nil,reports}
-	checked:=typecheck.CheckWithImports(program,newTypeState(),g.importer(name))
+	checked:=typecheck.CheckModule(program,newTypeState(),g.importer(name))
 	if len(checked.Diagnostics)!=0 {return nil,checked.Diagnostics}
 	layout,reports:=moduleLayout(name,names,checked,program)
 	if len(reports)!=0 {return nil,reports}
@@ -112,7 +112,7 @@ func moduleLayout(name modulePath,names []string,checked *typecheck.Result,progr
 			fields=append(fields,types.Field{Name:key,Type:values[i]})
 		}
 	}
-	layout,err:=types.NewModuleNamespaceWithTypes(string(name),fields,exported)
+	layout,err:=types.NewModuleNamespaceWithMembers(string(name),fields,exported,checked.Next.PublicModuleMembers(exported))
 	if err!=nil {return nil,moduleReports(site,"invalid module exports: %s",err)}
 	return layout,nil
 }
@@ -120,7 +120,11 @@ func moduleLayout(name modulePath,names []string,checked *typecheck.Result,progr
 func (l *moduleLoader) evaluateChecked(name modulePath) object.Object {
 	plan:=l.checked.plans[name]
 	if plan==nil {return moduleError("typed import has no checked source snapshot: %s",name)}
-	value:=evaluator.Eval(plan.program,l.environment(name))
+	env:=l.environment(name)
+	finish:=env.BeginNominalMethodTransaction()
+	committed:=false
+	defer func(){finish(committed)}()
+	value:=evaluator.Eval(plan.program,env)
 	if failure,ok:=value.(*object.Error);ok {return failure}
 	var values []object.Object
 	switch result:=value.(type) {
@@ -130,5 +134,17 @@ func (l *moduleLoader) evaluateChecked(name modulePath) object.Object {
 	}
 	namespace,ok:=object.NewRecord(plan.layout,values)
 	if !ok {return moduleError("invalid checked module namespace: %s",name)}
+	committed=true
 	return namespace
+}
+
+// The checked state may only retain capabilities of namespaces whose
+// initialization has actually completed. A cached source plan is not enough.
+func (l *moduleLoader) initializedNamespaces() map[types.ID]bool {
+	ready:=make(map[types.ID]bool)
+	if l.checked==nil {return ready}
+	for path:=range l.ready {
+		if plan:=l.checked.plans[path];plan!=nil {ready[plan.layout.ID()]=true}
+	}
+	return ready
 }

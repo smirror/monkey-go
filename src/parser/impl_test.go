@@ -11,7 +11,7 @@ func TestImplDeclarationSyntax(t *testing.T) {
 	program := parseLocatedProgram(t, source+" let x=1;")
 	if len(program.Statements)!=2 { t.Fatal("impl consumed next statement") }
 	decl := program.Statements[0].(*ast.ImplStatement)
-	if decl.Receiver.String()!="Number" || decl.Contract.Literal!="Reader" || len(decl.Methods)!=2 ||
+	if decl.Receiver.String()!="Number" || decl.Contract.Token.Literal!="Reader" || len(decl.Methods)!=2 ||
 		decl.Methods[0].Name.Literal!="read" || decl.Methods[1].Receiver.String()!="Number" ||
 		!decl.Methods[1].Function.Parameters[0].Mutable {
 		t.Fatal("impl header or methods lost")
@@ -32,5 +32,17 @@ func TestMalformedImplSyntax(t *testing.T) {
 	} {
 		p:=New(lexer.New(source));p.ParseProgram()
 		if len(p.Diagnostics())==0 {t.Fatalf("accepted %q",source)}
+	}
+}
+
+func TestQualifiedContractSyntax(t *testing.T) {
+	p:=parseLocatedProgram(t,"impl Number: lib.Reader { read(self){self.value} }; fn read[T:lib.Reader](x:T){x.read()}; fn twice(x:impl lib.Reader){x.read()*2}")
+	decl:=p.Statements[0].(*ast.ImplStatement)
+	if decl.Contract.String()!="lib.Reader" {t.Fatal(decl.Contract)}
+	clone:=ast.Modify(decl,func(node ast.Node)ast.Node{return node}).(*ast.ImplStatement)
+	if clone.Contract==decl.Contract || clone.Contract.String()!="lib.Reader" {t.Fatal("contract copy lost")}
+	for _,stmt:=range p.Statements[1:] {
+		fn:=stmt.(*ast.LetStatement).Value.(*ast.FunctionLiteral)
+		if fn.TypeParameters[0].Constraint.String()!="lib.Reader" {t.Fatal("qualified bound lost")}
 	}
 }

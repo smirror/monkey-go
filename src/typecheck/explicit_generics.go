@@ -148,11 +148,8 @@ func (c *checker) declareTypeParameters(parameters []*ast.TypeExpression) []*typ
 		seen[name] = true
 		var constraint *types.Interface
 		if parameter.Constraint!=nil {
-			constraint=c.interfaces[parameter.Constraint.Token.Literal]
-			if constraint==nil {
-				c.errorAt(parameter.Constraint.Span(),"unknown interface constraint %s",parameter.Constraint.Token.Literal)
-				continue
-			}
+			constraint=c.interfaceNamed(parameter.Constraint)
+			if constraint==nil {continue}
 		}
 		typ := c.solver.NewConstrainedRigidVariable(name,constraint)
 		c.typeNames[name] = typ

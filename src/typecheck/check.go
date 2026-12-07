@@ -23,6 +23,8 @@ type State struct {
 	declaredTypes map[string]*types.Type
 	genericTypes map[string]*types.Nominal
 	constants map[semantic.BindingID]ast.Expression
+	ownedNominals map[types.ID]bool
+	moduleImports map[types.ID]*types.Type
 	methods map[methodKey]semantic.BindingID
 	interfaces map[string]*types.Interface
 	impls map[implKey]implementation
@@ -36,6 +38,8 @@ func NewState(options semantic.Options) *State {
 		declaredTypes: make(map[string]*types.Type),
 		genericTypes: make(map[string]*types.Nominal),
 		constants: make(map[semantic.BindingID]ast.Expression),
+		ownedNominals: make(map[types.ID]bool),
+		moduleImports: make(map[types.ID]*types.Type),
 		methods: make(map[methodKey]semantic.BindingID),
 		interfaces: make(map[string]*types.Interface),
 		impls: make(map[implKey]implementation),
@@ -64,6 +68,9 @@ type Result struct {
 
 type checker struct {
 	imports ImportResolver
+	moduleDefinition bool
+	ownedNominals map[types.ID]bool
+	moduleImports map[types.ID]*types.Type
 	typeNames          map[string]*types.Type
 	declaredTypes map[string]*types.Type
 	genericTypes map[string]*types.Nominal
@@ -99,6 +106,16 @@ func Check(program *ast.Program, previous *State) *Result {
 // CheckWithImports resolves statically known import dependencies through an
 // explicitly supplied source-analysis capability, never by evaluating code.
 func CheckWithImports(program *ast.Program, previous *State, imports ImportResolver) *Result {
+	return checkWithImports(program,previous,imports,false)
+}
+
+// CheckModule checks a separate module definition. Only its own nominal
+// types may acquire methods/impls; entry programs retain local extensions.
+func CheckModule(program *ast.Program, previous *State, imports ImportResolver) *Result {
+	return checkWithImports(program,previous,imports,true)
+}
+
+func checkWithImports(program *ast.Program, previous *State, imports ImportResolver,moduleDefinition bool) *Result {
 	if previous == nil || previous.names == nil {
 		previous = NewState(semantic.Options{})
 	}
@@ -113,7 +130,9 @@ func CheckWithImports(program *ast.Program, previous *State, imports ImportResol
 		return result
 	}
 	c := &checker{
-		imports: imports,
+		imports: imports, moduleDefinition:moduleDefinition,
+		ownedNominals:cloneOrMake(previous.ownedNominals),
+		moduleImports:cloneOrMake(previous.moduleImports),
 		result: result, bindings: maps.Clone(previous.bindings), schemes: maps.Clone(previous.schemes),
 		nodes: make(map[ast.Node]*types.Type), generalized: make(map[types.ID]bool),
 		flow: make(flowFacts), declaredTypes: cloneOrMake(previous.declaredTypes),
@@ -210,6 +229,8 @@ func (c *checker) commit() {
 		declaredTypes: maps.Clone(c.declaredTypes),
 		genericTypes: maps.Clone(c.genericTypes),
 		constants: maps.Clone(c.constants),
+		ownedNominals: maps.Clone(c.ownedNominals),
+		moduleImports: maps.Clone(c.moduleImports),
 		methods: maps.Clone(c.methods),
 		interfaces: maps.Clone(c.interfaces),
 		impls: maps.Clone(c.impls),

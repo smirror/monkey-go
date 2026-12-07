@@ -26,8 +26,8 @@ func (p *Parser) parseCallableParameterType() *ast.TypeExpression {
 	if p.curTokenIs(token.IDENT) && p.curToken.Literal=="impl" && p.peekTokenIs(token.IDENT) {
 		open:=p.curToken
 		p.nextToken()
-		contract:=&ast.TypeExpression{Token:p.curToken,Form:ast.NamedType}
-		p.locate(contract,p.curToken.Span)
+		contract:=p.parseConstraintName()
+		if contract==nil {return nil}
 		typ:=&ast.TypeExpression{Token:open,Form:ast.ImplType,Constraint:contract}
 		p.locate(typ,open.Span)
 		return typ
@@ -202,4 +202,20 @@ func (p *Parser) isLazyTypeParameter() bool {
 	default:
 		return false
 	}
+}
+
+
+// Constraints are named interface declarations, optionally qualified by an
+// imported module. They do not admit arbitrary type expressions.
+func (p *Parser) parseConstraintName() *ast.TypeExpression {
+	start:=p.curToken.Span
+	typ:=&ast.TypeExpression{Token:p.curToken,Form:ast.NamedType}
+	if p.peekTokenIs(token.DOT) {
+		typ.Qualifier=p.curToken
+		p.nextToken()
+		if !p.expectPeek(token.IDENT) {return nil}
+		typ.Token=p.curToken
+	}
+	p.locate(typ,start)
+	return typ
 }

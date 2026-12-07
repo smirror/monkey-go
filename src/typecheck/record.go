@@ -20,6 +20,7 @@ func (c *checker) structDeclaration(node *ast.StructStatement) *types.Type {
 		return nil
 	}
 	c.declaredTypes[node.Name.Literal] = layout
+	c.ownedNominals[layout.NominalIdentity()]=true
 	return types.UnitType
 }
 

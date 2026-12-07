@@ -78,20 +78,32 @@ func NewModuleNamespace(path string, fields []Field) (*Type,error) {
 type ExportedType struct {
 	Closed *Type
 	Generic *Nominal
+	Contract *Interface // public constraint, never a value type
+	Owned bool // nominal declaration belongs to this source unit
 }
 
 func NewModuleNamespaceWithTypes(path string,fields []Field, exported map[string]ExportedType) (*Type,error) {
+	return NewModuleNamespaceWithMembers(path,fields,exported,ModuleMembers{})
+}
+
+func NewModuleNamespaceWithMembers(path string,fields []Field,exported map[string]ExportedType,members ModuleMembers) (*Type,error) {
 	layout,err:=NewStruct("module "+path,fields)
 	if err!=nil {return nil,err}
 	for name,entry:=range exported {
 		_,_,value:=layout.FieldIndex(name)
-		if name=="" || value || (entry.Closed==nil)==(entry.Generic==nil) ||
+		count:=0
+		if entry.Closed!=nil {count++}
+		if entry.Generic!=nil {count++}
+		if entry.Contract!=nil {count++}
+		if name=="" || value || count!=1 ||
 			entry.Closed!=nil && (!Concrete(entry.Closed) || !availableDescriptor(entry.Closed)) {
 			return nil,fmt.Errorf("invalid or duplicate exported type %s",name)
 		}
 	}
 	layout.moduleNamespace=true
 	layout.moduleTypes=maps.Clone(exported)
+	if err:=layout.validateModuleMembers(members);err!=nil {return nil,err}
+	layout.moduleMembers=members.clone()
 	return layout,nil
 }
 

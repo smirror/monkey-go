@@ -32,6 +32,7 @@ func (c *checker) genericStructDeclaration(node *ast.StructStatement) *types.Typ
 		return nil
 	}
 	c.genericTypes[node.Name.Literal] = decl
+	c.ownedNominals[decl.ID()]=true
 	return types.UnitType
 }
 
@@ -50,6 +51,7 @@ func (c *checker) genericEnumDeclaration(node *ast.EnumStatement) *types.Type {
 		return nil
 	}
 	c.genericTypes[node.Name.Literal] = decl
+	c.ownedNominals[decl.ID()]=true
 	return types.UnitType
 }
 
@@ -68,6 +70,10 @@ func (c *checker) constructionLayout(node *ast.TypeExpression, expected *types.T
 	if node.Qualifier.Literal!="" {
 		entry,ok:=c.moduleType(node)
 		if !ok {return nil}
+		if entry.Contract!=nil {
+			c.errorAt(node.Span(),"interface %s is only a generic constraint",node.String())
+			return nil
+		}
 		decl=entry.Generic
 		if decl==nil {return c.note(node,entry.Closed)}
 	}

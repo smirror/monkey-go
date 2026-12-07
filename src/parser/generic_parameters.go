@@ -27,8 +27,8 @@ func (p *Parser) parseGenericParameterNames() ([]*ast.TypeExpression, bool) {
 		if p.peekTokenIs(token.COLON) {
 			p.nextToken()
 			if !p.expectPeek(token.IDENT) { return nil,false }
-			param.Constraint = &ast.TypeExpression{Token:p.curToken,Form:ast.NamedType}
-			p.locate(param.Constraint,p.curToken.Span)
+			param.Constraint=p.parseConstraintName()
+			if param.Constraint==nil {return nil,false}
 		}
 		p.locate(param,start)
 		params = append(params, param)

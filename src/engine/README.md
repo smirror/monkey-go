@@ -50,3 +50,11 @@ immutable static descriptors separately from runtime fields. Qualified
 annotations resolve the namespace binding in the shared semantic IR.
 No type names become runtime objects. Public type descriptors are preserved
 in the pinned checked module snapshot, including generic nominal identity.
+
+Public module methods and conformance witnesses retain nominal receiver and
+contract identity instead of transferring source-unit-local binding IDs.
+The root checker activates signatures at direct immutable imports; runtime
+reconciliation keeps only successfully initialized namespace identities.
+The interpreter shares a nominal registry across isolated checked module
+environments, with nested initialization transactions for registration.
+No user code runs while building module signatures.
