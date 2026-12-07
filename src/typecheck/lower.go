@@ -78,7 +78,7 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 	case *ast.FieldExpression:
 		if l.result.Analysis.TypeMembers[n] {
 			if tag:=ast.TaggedConstructor(n); tag!="" {
-				out:=&ast.CallExpression{Token:n.Token,Function:n,BuiltinTarget:tag}
+				out:=&ast.CallExpression{Token:n.Token,Function:ast.Modify(n,func(node ast.Node) ast.Node{return node}).(ast.Expression),BuiltinTarget:tag}
 				ast.SetSpan(out,n.Span())
 				return out,false
 			}
@@ -94,6 +94,7 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 			if tag:=ast.TaggedConstructor(field); tag!="" {
 				out:=*n
 				out.BuiltinTarget=tag
+				out.Function=ast.Modify(field,func(node ast.Node) ast.Node{return node}).(ast.Expression)
 				out.Arguments=make([]ast.Expression,len(n.Arguments))
 				for i,arg:=range n.Arguments {out.Arguments[i]=ast.Rewrite(arg,l.node).(ast.Expression)}
 				return &out,false
