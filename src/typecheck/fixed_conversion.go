@@ -8,8 +8,7 @@ import (
 // Scalar type calls share the existing checked conversion semantics.
 func (c *checker) typeConversion(node *ast.CallExpression, ret *returns) *types.Type {
 	name:=node.Function.(*ast.Identifier)
-	target:=c.declaredTypes[name.Value]
-	if target==nil {target,_=types.SourcePrimitive(name.Value)}
+	target:=c.scalarTypeNamed(name.Value)
 	if !types.ScalarConversionTarget(target) {
 		c.errorAt(name.Span(),"type %s is not a scalar conversion target",name.Value)
 		return nil
@@ -27,4 +26,29 @@ func (c *checker) convertScalar(node *ast.CallExpression, callee ast.Expression,
 		return nil
 	}
 	return target
+}
+
+// Scalar type names have no callable or value members. Keep their
+// diagnostics separate from enum variant resolution, without a second
+// conversion grammar.
+func (c *checker) scalarTypeNamed(name string) *types.Type {
+	typ:=c.declaredTypes[name]
+	if typ==nil {typ,_=types.SourcePrimitive(name)}
+	if !types.ScalarConversionTarget(typ) {return nil}
+	return typ
+}
+
+func (c *checker) scalarMemberError(field *ast.FieldExpression, call bool) bool {
+	name,ok:=field.Left.(*ast.Identifier)
+	if !ok {return false}
+	target:=c.scalarTypeNamed(name.Value)
+	// Preserve the existing general enum diagnostic for types that had
+	// no member syntax. Non-default widths previously exposed .from.
+	if !types.FixedNumeric(target) {return false}
+	if call {
+		c.errorAt(field.Name.Span(),"unknown type member %s on %s; use %s(value) for conversion",field.Name.Literal,Display(target),name.Value)
+	} else {
+		c.errorAt(field.Span(),"numeric type %s has no value member %s; use %s(value)",Display(target),field.Name.Literal,name.Value)
+	}
+	return true
 }

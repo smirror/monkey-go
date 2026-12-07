@@ -74,6 +74,7 @@ func (c *checker) requireRecordFields(node *ast.RecordLiteral, fields recordFiel
 
 func (c *checker) recordField(node *ast.FieldExpression, expected *types.Type, ret *returns) *types.Type {
 	if c.result.Analysis.TypeMembers[node] {
+		if c.scalarMemberError(node,false) { return nil }
 		if ast.IsTaggedQualifier(node) { return c.taggedMember(node,nil,expected,ret) }
 		return c.enumMember(node, nil, expected, ret)
 	}

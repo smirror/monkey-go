@@ -65,7 +65,7 @@ func TestUnifiedTagsAndConversions(t *testing.T) {
 		{"Result.Ok()","wrong number of arguments"},
 		{"i64(true,false)","wrong number of arguments"},
 		{"i64([1])","cannot convert"},
-		{"u8.from(42)","qualified variant requires a declared enum"},
+		{"u8.from(42)","unknown type member"},
 		{"struct N{value:i64}; N(1)","not a scalar conversion target"},
 		{"let Option=1; Option.Some(42)","ambiguous member qualifier"},
 	}{
