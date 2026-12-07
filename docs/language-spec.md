@@ -520,3 +520,18 @@ immutable bindings whose initializers must be safely evaluable during
 static checking. Unlike let, const may depend only on earlier const
 bindings and the explicitly supported pure expression subset. The checked
 backend receives an already folded literal. See [compile-time constants](constants.md).
+
+### Nominal enum values
+
+`enum Event { Idle, Move(i64, i64) }` defines a closed nominal tagged sum.
+Construct variants using `Event.Idle` or `Event.Move(1, 2)` and
+match with qualified variant patterns. Payloads are immutable values and
+match coverage includes nested payload domains. See [enum types](enum-types.md).
+
+### Unified member access
+
+The single dot is the only member/qualification separator: `Type.member`
+and `value.member` share the same source expression grammar. Resolution
+distinguishes type names and runtime values before checking operations.
+If both namespaces contain the visible qualifier, report an ambiguity
+rather than silently choosing one. See [member access](member-access.md).

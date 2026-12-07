@@ -8,6 +8,10 @@ import (
 )
 
 func (c *checker) memberCall(node *ast.CallExpression, field *ast.FieldExpression, expected *types.Type, ret *returns) *types.Type {
+	if c.result.Analysis.TypeMembers[field] {
+		c.result.CallModes[node] = make([]semantic.ArgumentMode, len(node.Arguments))
+		return c.enumMember(field, node.Arguments, ret)
+	}
 	op, intrinsic := methods.Operation(field.Name.Literal)
 	receiver := c.expression(field.Left, methodReceiverHint(op, expected), ret)
 	if receiver.Kind() == types.Never {

@@ -201,6 +201,9 @@ func (p *Parser) parseContextualStatement() ast.Statement {
 	if p.structDeclarationStart() {
 		return p.parseStructDeclaration()
 	}
+	if p.enumDeclarationStart() {
+		return p.parseEnumDeclaration()
+	}
 	if p.curTokenIs(token.IDENT) && p.peekTokenIs(token.COLON) {
 		return p.parseLabeledLoop()
 	}

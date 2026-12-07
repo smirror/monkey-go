@@ -12,45 +12,66 @@ type matchRegion struct {
 	tag   ast.PatternKind
 	typ   *types.Type
 	child *matchRegion
+	variant string // nominal enum tag
 	fields [][]matchRegion // product of independent positional regions
 	exact string // a finite scalar value, empty for an open domain
 	excluded map[string]bool
 }
 
+// Cache immutable type domains within one match analysis. A closed enum
+// can refer to earlier enums multiple times without eagerly expanding the
+// entire repeated payload tree.
+type regionBuilder map[types.ID][]matchRegion
+
 func matchRegions(typ *types.Type) []matchRegion {
+	return make(regionBuilder).regions(typ)
+}
+
+func (b regionBuilder) regions(typ *types.Type) []matchRegion {
+	if cached, ok := b[typ.ID()]; ok {
+		return cached
+	}
+	regions := b.build(typ)
+	b[typ.ID()] = regions
+	return regions
+}
+
+func (b regionBuilder) build(typ *types.Type) []matchRegion {
 	switch typ.Kind() {
 	case types.Invalid, types.Never:
 		return nil
 	case types.Union:
-		return unionMatchRegions(typ.Arguments())
+		return b.unionRegions(typ.Arguments())
 	case types.None:
 		return []matchRegion{{tag: ast.NonePattern, typ: types.NoneType}}
 	case types.Option, types.Result:
-		return taggedMatchRegions(typ)
+		return b.taggedRegions(typ)
 	case types.Boolean, types.Unit:
 		return finiteScalarRegions(typ)
 	case types.Tuple:
-		return tupleMatchRegions(typ)
+		return b.tupleRegions(typ)
+	case types.Enum:
+		return b.enumRegions(typ)
 	default:
 		return []matchRegion{{tag: ast.WildcardPattern, typ: typ}}
 	}
 }
 
-func unionMatchRegions(members []*types.Type) []matchRegion {
+func (b regionBuilder) unionRegions(members []*types.Type) []matchRegion {
 	var regions []matchRegion
 	for _, member := range members {
-		regions = append(regions, matchRegions(member)...)
+		regions = append(regions, b.regions(member)...)
 	}
 	return regions
 }
 
-func taggedMatchRegions(typ *types.Type) []matchRegion {
+func (b regionBuilder) taggedRegions(typ *types.Type) []matchRegion {
 	args := typ.Arguments()
 	if typ.Kind() == types.Option {
-		return append(matchRegions(types.NoneType), wrapMatchRegions(ast.SomePattern, matchRegions(args[0]))...)
+		return append([]matchRegion{{tag: ast.NonePattern, typ: types.NoneType}}, wrapMatchRegions(ast.SomePattern, b.regions(args[0]))...)
 	}
-	return append(wrapMatchRegions(ast.OkPattern, matchRegions(args[0])),
-		wrapMatchRegions(ast.ErrPattern, matchRegions(args[1]))...)
+	return append(wrapMatchRegions(ast.OkPattern, b.regions(args[0])),
+		wrapMatchRegions(ast.ErrPattern, b.regions(args[1]))...)
 }
 
 func wrapMatchRegions(tag ast.PatternKind, children []matchRegion) []matchRegion {
@@ -90,6 +111,8 @@ func splitMatchRegion(region matchRegion, pattern *ast.Pattern) (matched, remain
 		return splitLiteralRegion(region, pattern.Literal)
 	case ast.TuplePattern:
 		return splitTupleRegion(region, pattern)
+	case ast.EnumPattern:
+		return splitEnumRegion(region, pattern)
 	}
 	if region.tag != pattern.Kind {
 		return nil, single

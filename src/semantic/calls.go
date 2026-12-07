@@ -48,7 +48,9 @@ func (r *resolver) argumentFrame(expr ast.Expression, mode ArgumentMode, kind Fr
 
 func (r *resolver) resolveCallTarget(expr ast.Expression, ctx context) signature {
 	if field, ok := expr.(*ast.FieldExpression); ok {
-		r.expression(field.Left, ctx)
+		if r.member(field, ctx) {
+			return signature{known: true}
+		}
 		if _, intrinsic := methods.Operation(field.Name.Literal); intrinsic {
 			return signature{known: true}
 		}

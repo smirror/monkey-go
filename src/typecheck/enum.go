@@ -1,0 +1,65 @@
+package typecheck
+
+import (
+	"monkey-go/src/ast"
+	"monkey-go/src/token"
+	"monkey-go/src/types"
+)
+
+func (c *checker) enumDeclaration(node *ast.EnumStatement) *types.Type {
+	if !c.typeNameAvailable(node.Name) {
+		return nil
+	}
+	variants := make([]types.Variant, len(node.Variants))
+	for i, variant := range node.Variants {
+		variants[i] = types.Variant{Name: variant.Name.Literal, Payload: c.annotationArguments(variant.Payload)}
+	}
+	layout, err := types.NewEnum(node.Name.Literal, variants)
+	if err != nil {
+		c.errorAt(node.Span(), "%s", err.Error())
+		return nil
+	}
+	c.declaredTypes[node.Name.Literal] = layout
+	return types.UnitType
+}
+
+func (c *checker) enumVariant(qualifier *ast.TypeExpression, variant token.Token, arity int) (*types.Type, []*types.Type) {
+	return c.checkedVariant(c.annotation(qualifier), qualifier.Span(), variant, arity)
+}
+
+func (c *checker) checkedVariant(layout *types.Type, span token.Span, variant token.Token, arity int) (*types.Type, []*types.Type) {
+	if layout.Kind() != types.Enum {
+		c.errorAt(span, "qualified variant requires a declared enum")
+		return nil, nil
+	}
+	_, payload, ok := layout.VariantIndex(variant.Literal)
+	if !ok {
+		c.errorAt(variant.Span, "unknown variant %s on %s", variant.Literal, Display(layout))
+		return nil, nil
+	}
+	if len(payload) != arity {
+		c.errorAt(variant.Span, "variant %s requires %d payload values, got %d", variant.Literal, len(payload), arity)
+		return nil, nil
+	}
+	return layout, payload
+}
+
+// Source member syntax is resolved before typing. The field denotes a
+// nominal variant, not a first-class callable or a runtime receiver.
+func (c *checker) enumMember(field *ast.FieldExpression, elements []ast.Expression, ret *returns) *types.Type {
+	name := field.Left.(*ast.Identifier)
+	layout, payload := c.checkedVariant(c.declaredTypes[name.Value], name.Span(), field.Name, len(elements))
+	if layout == nil {
+		return nil
+	}
+	c.note(field, layout)
+	exits := false
+	for i, element := range elements {
+		actual := c.expression(element, payload[i], ret)
+		exits = exits || actual.Kind() == types.Never
+	}
+	if exits {
+		return types.NeverType
+	}
+	return layout
+}

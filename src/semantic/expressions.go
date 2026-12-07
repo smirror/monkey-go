@@ -55,7 +55,7 @@ func (r *resolver) collectionExpression(expr ast.Expression, ctx context) {
 	case *ast.RecordLiteral:
 		r.recordLiteral(node, ctx)
 	case *ast.FieldExpression:
-		r.expression(node.Left, ctx)
+		r.member(node, ctx)
 	case *ast.IndexExpression:
 		r.expression(node.Left, ctx)
 		r.subscriptCoordinates(node.Indices(), ctx)
@@ -90,6 +90,9 @@ func (r *resolver) assignment(node *ast.InfixExpression, use Use, ctx context) {
 
 func (r *resolver) assignmentPath(path ast.AssignmentPath, use Use, ctx context) {
 	if len(path.Steps) != 0 {
+		if field, ok := path.Steps[0].(*ast.FieldExpression); ok && r.qualifiedMember(field, ctx, true) {
+			return
+		}
 		use = ReadWrite
 	}
 	r.reference(path.Root, use, ctx)

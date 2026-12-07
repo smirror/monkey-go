@@ -80,3 +80,15 @@ The declared field type is invariant. Only the changed path is rebuilt;
 the original record and existing aliases remain unchanged. No new fields,
 implicit Ref dereference, mutation of a temporary receiver or implicit
 row assignment are introduced. See [value updates](value-updates.md).
+
+## Nominal enums
+
+Closed nominal enums share the type namespace and declaration-order rules
+with structs. Type aliases preserve enum identity and may qualify variants.
+See [enum types](enum-types.md) for construction and pattern matching.
+
+A type name may qualify an available type member with a dot. Type names
+are not first-class values, and an expression such as `E.A` is ambiguous
+if E is both a visible value and a type name. A pattern such as `E.A`
+has a type qualifier, since value-member access is not a pattern.
+See [member access](member-access.md).

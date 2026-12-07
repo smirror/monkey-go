@@ -24,6 +24,8 @@ func displayType(t *types.Type, names map[types.ID]string) string {
 		return displayQuantified(t, names)
 	case types.Struct:
 		return t.StructName()
+	case types.Enum:
+		return t.EnumName()
 	case types.Function:
 		return displayFunction(t, names)
 	default:
@@ -61,17 +63,6 @@ func displayComposite(t *types.Type, names map[types.ID]string) string {
 		rendered[i] = displayType(arg, names)
 	}
 	return name + "[" + strings.Join(rendered, ",") + "]"
-}
-
-var primitiveTypes = map[string]*types.Type{
-	"i64": types.I64, "f64": types.F64, "Bool": types.Bool,
-	"String": types.Text, "Unit": types.UnitType, "None": types.NoneType,
-	"Never": types.NeverType, "Range": types.IntRange,
-}
-
-var constructors = map[string]types.Kind{
-	"Array": types.Array, "HashMap": types.HashMap,
-	"Option": types.Option, "Result": types.Result, "Tuple": types.Tuple, "Ref": types.Ref, "Matrix": types.Matrix,
 }
 
 func (c *checker) annotation(node *ast.TypeExpression) *types.Type {
@@ -116,10 +107,10 @@ func (c *checker) namedType(node *ast.TypeExpression) *types.Type {
 	if typ := c.declaredTypes[name]; typ != nil {
 		return c.declaredAnnotation(node, typ)
 	}
-	if primitive, ok := primitiveTypes[name]; ok {
+	if primitive, ok := types.SourcePrimitive(name); ok {
 		return c.primitiveAnnotation(node, primitive)
 	}
-	if kind, ok := constructors[name]; ok {
+	if kind, ok := types.SourceConstructor(name); ok {
 		return c.constructorAnnotation(node, kind)
 	}
 	c.errorAt(node.Span(), "unknown or unsupported type: %s", name)

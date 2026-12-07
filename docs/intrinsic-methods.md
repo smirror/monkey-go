@@ -42,3 +42,7 @@ as a callback, use an explicit function, e.g. fn(x) { x.len() }.
 Record callable fields retain their field values; where a field shares an
 intrinsic name and takes by-name arguments, read it into a binding first.
 No user-defined method declarations, classes, traits or VM support are added.
+
+The same dot syntax qualifies type members (currently Enum variants);
+see [member access](member-access.md). Intrinsic methods remain operations
+on values, and type qualification does not evaluate a runtime receiver.

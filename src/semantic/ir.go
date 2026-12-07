@@ -143,6 +143,7 @@ type Analysis struct {
 	Controls         map[ast.Statement]LoopID
 	Calls            map[*ast.CallExpression]Call
 	TypeApplications map[*ast.IndexExpression]bool // chosen type application, not value index
+	TypeMembers map[*ast.FieldExpression]bool // qualifier is a type name, not a runtime receiver
 	Types            map[ast.Node]*types.Type
 	BindingTypes     map[BindingID]*types.Type
 	Diagnostics      []diagnostic.Diagnostic

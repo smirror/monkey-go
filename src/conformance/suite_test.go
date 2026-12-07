@@ -95,3 +95,17 @@ func TestTypedConstantConformance(t *testing.T) {
 		})
 	}
 }
+
+func TestTypedEnumConformance(t *testing.T) {
+	for _,tc:=range []struct{name,source,kind,inspect string}{
+		{"enum-nullary","enum Status{Idle,Running(i64)}; Status.Idle","ENUM","Status.Idle"},
+		{"enum-payload","enum E{A,B(i64,i64)}; match E.B(20,22){E.A=>0,E.B(x,y)=>x+y}","INTEGER","42"},
+		{"enum-nominal","enum E{A}; enum F{A}; E.A==F.A","BOOLEAN","false"},
+		{"enum-nested","enum E{A,B(i64)}; match some(E.B(42)){None=>0,Some(E.A)=>0,Some(E.B(x))=>x}","INTEGER","42"},
+	}{
+		t.Run(tc.name,func(t *testing.T){
+			c:=Case{Name:tc.name,Steps:[]Step{{File:"case.mk",Source:tc.source,Want:Outcome{Value:&Value{Type:tc.kind,Inspect:tc.inspect}}}}}
+			if err:=c.Run(func(options engine.Options)Session{options.Typed=true;return interpreter(options)});err!=nil{t.Fatal(err)}
+		})
+	}
+}

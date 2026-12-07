@@ -49,7 +49,7 @@ by literals alone; open numeric/string domains require a remaining binder
 or wildcard. Duplicate or impossible literal arms are diagnosed. Arbitrary
 expressions in patterns are not allowed.
 
-The keyword match is reserved. Guards, enum/record patterns and
+The keyword match is reserved. Guards, record patterns and
 if-let shorthand are separate additions. Decisions 4 and 5
 about constraint inference and annotation omission are unaffected.
 
@@ -72,3 +72,19 @@ product of positional regions, preserving correlations across arms.
 A missing combination is non-exhaustive; an already covered combination
 is unreachable. Wide tuples are not expanded eagerly into all possible
 value combinations. Whole-tuple read types remain conservative.
+
+## Enum patterns
+
+```monkey
+enum Event { Idle, Move(i64, i64) }
+match Event.Move(20, 22) {
+    Event.Idle => 0,
+    Event.Move(x, y) => x + y,
+};
+```
+
+Qualified enum patterns resolve the nominal declaration and exact tag.
+Payload positions can contain nested tagged, literal, tuple, enum or
+binding patterns. Coverage checks all inhabited variants and subtracts
+payload products, including correlations between positions. See
+[enum types](enum-types.md).

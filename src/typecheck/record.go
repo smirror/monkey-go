@@ -71,6 +71,9 @@ func (c *checker) requireRecordFields(node *ast.RecordLiteral, fields recordFiel
 }
 
 func (c *checker) recordField(node *ast.FieldExpression, ret *returns) *types.Type {
+	if c.result.Analysis.TypeMembers[node] {
+		return c.enumMember(node, nil, ret)
+	}
 	receiver := c.expression(node.Left, nil, ret)
 	if receiver.Kind() == types.Never {
 		return receiver
