@@ -133,6 +133,9 @@ go test ./src/conformance -v
 go test ./src/conformance -run '^$' -bench BenchmarkInterpreter -benchmem
 ```
 
+For phase-by-phase timings, typed workloads, and fresh CLI process latency/RSS,
+see [performance measurement](src/conformance/PERFORMANCE.md).
+
 Lexer, parser, evaluator, and built-in packages also contain native fuzz targets; run them individually with `go test -fuzz`. The test suite includes regression, conformance, and property-based coverage.
 
 ## References

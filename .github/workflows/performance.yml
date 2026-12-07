@@ -1,0 +1,44 @@
+name: Performance
+
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'scripts/performance.py'
+      - 'scripts/test_performance.py'
+      - 'go.mod'
+      - 'go.sum'
+      - '.github/workflows/performance.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'scripts/performance.py'
+      - 'scripts/test_performance.py'
+      - 'go.mod'
+      - 'go.sum'
+      - '.github/workflows/performance.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Test measurement report
+        run: python3 -m unittest discover -s scripts -p 'test_performance.py'
+      - name: Measure checked workloads and CLI
+        run: python3 scripts/performance.py --output "${RUNNER_TEMP}/monkey-performance" --repeats 3 --benchtime 100ms --process-samples 7
+      - name: Preserve measurements
+        uses: actions/upload-artifact@v7
+        with:
+          name: monkey-performance-${{ github.sha }}
+          path: ${{ runner.temp }}/monkey-performance/
+          if-no-files-found: error
