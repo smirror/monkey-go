@@ -19,7 +19,9 @@ access class, and read/write use. Binding records contain lexical symbol
 (including syntax context), source span, kind, frame, scope, slot, mutability,
 lazy parameter and recursive initialization metadata. Builtins use a
 separate registry, not mutable cells. Module imports are distinguished
-when the original builtin is statically recognizable; typed imports are unsupported. Hosts may explicitly supply
+when the original builtin is statically recognizable. The resolver still
+performs no source reads: the subsequent checker accepts an explicitly
+supplied import-signature resolver for literal dependency paths. Hosts may explicitly supply
 external globals/modules. The type checker populates type information after resolution.
 
 Frames distinguish root, functions, by-name argument thunks and candidates

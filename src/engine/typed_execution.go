@@ -22,7 +22,8 @@ func (s *Session) executeTyped(filename, source string) Result {
 	if s.typedFailure != nil {
 		return typedBoundaryFailure(s.typedFailure)
 	}
-	checked, macros := analyzeSubmission(filename, source, s.typedState, s.macroEnv)
+	staged := s.modules.checked.stage()
+	checked, macros := analyzeSubmissionWithImports(filename,source,s.typedState,s.macroEnv,staged.importer(modulePath(staged.options.Entry)))
 	if len(checked.Diagnostics) != 0 {
 		return Result{Diagnostics: checked.Diagnostics}
 	}
@@ -33,6 +34,7 @@ func (s *Session) executeTyped(filename, source string) Result {
 	// No code, I/O or persistent macro registration happens before here.
 	// Once evaluation starts, preserve existing partial-effect semantics.
 	s.macroEnv = macros
+	s.modules.checked=staged
 	return s.executeChecked(executable, checked.Next)
 }
 

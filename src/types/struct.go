@@ -65,3 +65,16 @@ func (t *Type) FieldIndex(name string) (int, *Type, bool) {
 	}
 	return 0, nil, false
 }
+
+// NewModuleNamespace uses a closed record layout for heterogeneous exports.
+// The name is diagnostic metadata; identity is per checked module snapshot.
+func NewModuleNamespace(path string, fields []Field) (*Type,error) {
+	layout,err:=NewStruct("module "+path,fields)
+	if err!=nil {return nil,err}
+	layout.moduleNamespace=true
+	return layout,nil
+}
+
+func (t *Type) IsModuleNamespace() bool {
+	return t.Kind()==Struct && t.moduleNamespace
+}

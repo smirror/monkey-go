@@ -4,8 +4,9 @@
 and checks types without evaluating the program. Existing `monkey check`
 remains syntax/macro-only. Static semantic/type errors use the existing
 source-located diagnostic format and failure exit code; syntax/macro errors
-retain their usage exit code. No program output, input, file operations,
-or module loading is performed. Only the source file is read.
+retain their usage exit code. No program output, input or data-file operations are performed. By default
+only the entry source is read; `--types --module-root DIR` additionally
+grants dependency source reads without executing modules.
 
 Go hosts can use `engine.AnalyzeTypes(filename, source)` for one source unit,
 or `engine.NewTypeSession()` to analyze multiple submissions:
@@ -28,6 +29,16 @@ existing cross-submission name-shadowing rules.
 This analysis API is also the basis for opt-in typed execution.
 Ordinary run, REPL and engine.Session.Execute retain dynamic semantics
 unless typed mode is selected. See [typed execution](../../docs/reference/typed-execution.md)
-for user-visible checked execution and session behavior. Typed imports are unsupported.
+for user-visible checked execution and session behavior.
+
+`NewTypeSessionWithModules(ModuleOptions{Source: source, Entry: entry})`
+checks static module dependencies without a runtime environment. Both
+analysis and execution stage their module graph until a successful check.
+The graph owns checked source snapshots and closed namespace layouts;
+execution initializes those exact lowered programs on demand and caches
+successful values in the existing rooted loader. A rejected check never
+installs its tentative dependency graph. The type checker receives only
+an import-signature resolver, not a filesystem or runtime capability.
+See [typed modules](../../docs/reference/typed-modules.md).
 
 See [type checking](../../docs/reference/type-checking.md) for inference and representation rules.
