@@ -183,7 +183,7 @@ func (p *Parser) parseStatementNode() ast.Statement {
 		return p.parseConstStatement()
 	case token.FUNCTION:
 		if p.peekTokenIs(token.IDENT) {
-			return p.parseMethodDeclaration()
+			return p.parseNamedCallableDeclaration()
 		}
 		return p.parseExpressionStatement()
 	case token.RETURN:
