@@ -3,6 +3,7 @@ package typecheck
 import (
 	"monkey-go/src/ast"
 	"monkey-go/src/consteval"
+	"monkey-go/src/literalfit"
 	"monkey-go/src/token"
 	"monkey-go/src/types"
 )
@@ -34,8 +35,8 @@ func (c *checker) constantDeclaration(node *ast.LetStatement, ret *returns) *typ
 		c.errorAt(node.Span(), "cannot infer const type; provide an annotation")
 		return nil
 	}
-	folded, failure := consteval.Fold(node.Value, lookup, func(literal *ast.IntegerLiteral) bool {
-		return types.Equal(c.solver.Resolve(c.nodes[literal]), types.F64)
+	folded, failure := consteval.Fold(node.Value, lookup, func(expr ast.Expression) ast.Expression {
+		return literalfit.Materialize(expr,c.solver.Resolve(c.nodes[expr]))
 	})
 	if failure != nil {
 		c.errorAt(failure.Span, "constant evaluation: %s", failure.Message)

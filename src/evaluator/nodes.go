@@ -70,6 +70,8 @@ func evalLiteral(node ast.Expression, env *object.Environment) object.Object {
 		return &object.Integer{Value: node.Value}
 	case *ast.FloatLiteral:
 		return finiteFloat(node.Value)
+	case *ast.FixedLiteral:
+		return FixedLiteralValue(node)
 	case *ast.Boolean:
 		return nativeBoolToBooleanObject(node.Value)
 	case *ast.UnitLiteral:
@@ -168,6 +170,9 @@ func declareFunction(node *ast.LetStatement, literal *ast.FunctionLiteral, env *
 }
 
 func evalCallExpression(node *ast.CallExpression, env *object.Environment) object.Object {
+	if node.NumericTarget!=nil {
+		return evalFixedConversion(node,env)
+	}
 	if field, ok := node.Function.(*ast.FieldExpression); ok {
 		return evalMemberCall(node, field, env)
 	}

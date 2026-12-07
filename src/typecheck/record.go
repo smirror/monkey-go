@@ -72,6 +72,10 @@ func (c *checker) requireRecordFields(node *ast.RecordLiteral, fields recordFiel
 
 func (c *checker) recordField(node *ast.FieldExpression, ret *returns) *types.Type {
 	if c.result.Analysis.TypeMembers[node] {
+		if target:=c.fixedQualifier(node);target!=nil {
+			c.errorAt(node.Span(),"numeric type %s has no value member %s; use %s.from(value)",Display(target),node.Name.Literal,Display(target))
+			return nil
+		}
 		return c.enumMember(node, nil, ret)
 	}
 	receiver := c.expression(node.Left, nil, ret)

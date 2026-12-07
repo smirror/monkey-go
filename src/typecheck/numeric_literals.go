@@ -3,12 +3,16 @@ package typecheck
 import (
 	"math/big"
 	"monkey-go/src/ast"
+	"monkey-go/src/literalfit"
 	"monkey-go/src/types"
 )
 
 // Only literals may fit a different expected numeric type. Keep the checked
 // type on the original AST for the future typed execution lowering pass.
 func (c *checker) integerLiteral(node *ast.IntegerLiteral, expected *types.Type) *types.Type {
+	if typ, handled := c.fixedLiteral(node, expected); handled {
+		return typ
+	}
 	if !types.Equal(expected, types.F64) {
 		return types.I64
 	}
@@ -30,6 +34,37 @@ func prefixHint(node *ast.PrefixExpression, expected *types.Type) *types.Type {
 		if _, ok := node.Right.(*ast.IntegerLiteral); ok {
 			return expected
 		}
+	}
+	return nil
+}
+
+func (c *checker) fixedLiteral(node ast.Expression, expected *types.Type) (*types.Type,bool) {
+	value,err:=literalfit.Fixed(node,expected)
+	if err!=nil {
+		c.errorAt(node.Span(),"%s",err.Error())
+		return nil,true
+	}
+	if value==nil {
+		return nil,false
+	}
+	if prefix,ok:=node.(*ast.PrefixExpression);ok {
+		// A signed literal is checked as a whole. In particular the
+		// positive magnitude of the i32 minimum need not fit i32.
+		c.expression(prefix.Right,nil,nil)
+	}
+	return expected,true
+}
+
+func (c *checker) floatLiteral(node *ast.FloatLiteral, expected *types.Type) *types.Type {
+	if typ,handled:=c.fixedLiteral(node,expected);handled {
+		return typ
+	}
+	return types.F64
+}
+
+func numericOperandHint(expr ast.Expression, other *types.Type) *types.Type {
+	if types.FixedNumeric(other) && literalfit.NumericLiteral(expr) {
+		return other
 	}
 	return nil
 }

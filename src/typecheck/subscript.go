@@ -13,7 +13,7 @@ func (c *checker) subscript(node *ast.IndexExpression, ret *returns) *types.Type
 		return c.matrixRead(collection, node.Indices(), false, node, ret)
 	}
 	if len(node.AdditionalIndices) == 0 {
-		index := c.expression(node.Index, nil, ret)
+		index := c.expression(node.Index, c.hashKeyHint(collection,node.Index), ret)
 		return c.positionalIndexType(collection, index, indexSite{syntax: node.Index, span: node.Span()})
 	}
 	if collection.Kind() == types.Never {
@@ -24,7 +24,7 @@ func (c *checker) subscript(node *ast.IndexExpression, ret *returns) *types.Type
 		if collection.Kind() == types.Matrix {
 			return c.matrixRead(collection, indices[i:], i != 0, node, ret)
 		}
-		index := c.subscriptCoordinate(coordinate, i != 0, ret)
+		index := c.subscriptCoordinateExpected(coordinate, i != 0, c.hashKeyHint(collection,coordinate), ret)
 		if index.Kind() == types.Never {
 			if i == 0 {
 				return index
@@ -52,13 +52,22 @@ func (c *checker) subscript(node *ast.IndexExpression, ret *returns) *types.Type
 // Later coordinates may not run if an earlier lookup is absent. Merge
 // normal flows so facts established only on the evaluated path do not leak.
 func (c *checker) subscriptCoordinate(node ast.Expression, optional bool, ret *returns) *types.Type {
+	return c.subscriptCoordinateExpected(node,optional,nil,ret)
+}
+
+func (c *checker) subscriptCoordinateExpected(node ast.Expression, optional bool, expected *types.Type, ret *returns) *types.Type {
 	if !optional {
-		return c.expression(node, nil, ret)
+		return c.expression(node, expected, ret)
 	}
 	before := c.flow
 	value, after := c.inFlow(before, func() *types.Type {
-		return c.expression(node, nil, ret)
+		return c.expression(node, expected, ret)
 	})
 	c.flow = mergeNormalFlow(flowBranch{value, after}, flowBranch{types.NoneType, before})
 	return value
+}
+
+func (c *checker) hashKeyHint(collection *types.Type,expr ast.Expression) *types.Type {
+	key:=typeArgument(c.solver.Resolve(collection),types.HashMap,0)
+	return numericOperandHint(expr,key)
 }

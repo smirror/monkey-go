@@ -42,6 +42,10 @@ func (c numericConversion) convert(value object.Object) object.Object {
 		return c.integer(value.Value)
 	case *object.Float:
 		return c.floating(value.Value)
+	case *object.FixedInteger:
+		return c.integer(value.Value())
+	case *object.Float32:
+		return c.floating(float64(value.Value))
 	case *object.Boolean:
 		return c.integer(booleanInteger(value.Value))
 	case *object.String:

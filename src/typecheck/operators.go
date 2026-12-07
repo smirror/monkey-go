@@ -2,6 +2,7 @@ package typecheck
 
 import (
 	"monkey-go/src/ast"
+	"monkey-go/src/literalfit"
 	"monkey-go/src/token"
 	"monkey-go/src/types"
 )
@@ -13,8 +14,7 @@ func (c *checker) infix(node *ast.InfixExpression, ret *returns) *types.Type {
 	case token.AND, token.OR:
 		return c.logicalOperands(node, ret)
 	default:
-		left := c.expression(node.Left, nil, ret)
-		right := c.expression(node.Right, nil, ret)
+		left,right := c.binaryOperands(node,ret)
 		return c.binary(node, node.Operator, left, right)
 	}
 }
@@ -86,7 +86,7 @@ func (c *checker) assignValue(node *ast.InfixExpression, read, target *types.Typ
 		}
 		return target
 	}
-	right := c.expression(node.Right, nil, ret)
+	right := c.expression(node.Right, numericOperandHint(node.Right,read), ret)
 	value := c.binary(node, node.Operator[:1], read, right)
 	c.require(value, target, node.Span())
 	if value.Kind() == types.Never {
@@ -123,4 +123,25 @@ func flowAfterLogical(node *ast.InfixExpression, evaluated flowBranch, skipped f
 		return skipped
 	}
 	return mergeNormalFlow(evaluated, flowBranch{types.Bool, skipped})
+}
+
+func (c *checker) binaryOperands(node *ast.InfixExpression,ret *returns) (*types.Type,*types.Type) {
+	switch node.Operator {
+	case "+","-","*","/","%":
+		if literalfit.NumericLiteral(node.Left) && !literalfit.NumericLiteral(node.Right) {
+			// Only a pure literal is checked second. Runtime evaluation
+			// order is unchanged; the right operand is never checked twice.
+			right:=c.expression(node.Right,nil,ret)
+			left:=c.expression(node.Left,numericOperandHint(node.Left,right),ret)
+			return left,right
+		}
+		left:=c.expression(node.Left,nil,ret)
+		right:=c.expression(node.Right,numericOperandHint(node.Right,left),ret)
+		return left,right
+	default:
+		// Comparisons use exact numeric values without contextual rounding.
+		left:=c.expression(node.Left,nil,ret)
+		right:=c.expression(node.Right,nil,ret)
+		return left,right
+	}
 }

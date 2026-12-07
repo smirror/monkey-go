@@ -12,10 +12,11 @@ lexical/type snapshots, committed only on success.
 - Annotation syntax uses square brackets (Python style): `let xs: Array[i64] = []`,
   `let m: HashMap[String, i64] = {}`, `fn(x: i64) -> i64 { x }`. Unannotated
   literals infer i64, f64, Bool, String or Unit. A direct integer literal,
-  including unary minus on a literal, may fit an expected f64 only when it
-  is exactly representable. Other numeric assignments require explicit
+  including unary minus on a literal, may fit a supported expected integer
+  type within range or a float type when exactly representable. Decimal
+  float literals may fit f32 by direct binary32 rounding. Other numeric assignments require explicit
   conversion. The checked AST records the target type for typed lowering.
-  Other fixed widths and new runtime types are deferred.
+  Other fixed widths are deferred; see [fixed-width numbers](fixed-numeric.md).
 - Mutable bindings retain their declared/inferred type. Shadowing creates a
   new binding ID. Static conditions and logical operands require Bool.
   Unchecked execution retains truthiness during migration. Existing mixed
@@ -30,7 +31,7 @@ lexical/type snapshots, committed only on success.
   `(x,)` and empty parentheses remain Unit. Destructuring let supports
   nested tuples, wildcards and Unit with irrefutable shape checking. See [tuple types](tuple-types.md).
 - Arrays infer a common element type or a union. HashMap keys/values are
-  inferred separately; keys must be hashable (i64, Bool, String and unions
+  inferred separately; keys must be hashable (supported integers, Bool, String and unions
   of these). Empty collections need an expected type or subsequent type
   constraints. Mutable collections are invariant. Non-destructive push may
   return a widened array. No implicit conversion or deep copying is required.

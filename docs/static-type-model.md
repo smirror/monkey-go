@@ -12,8 +12,8 @@ square brackets (Array[i64]). The encoding is not source syntax. Equality is
 structural, not pointer identity or `object.Object.Type()`. Built-in integer
 and float types use Rust-style names; unannotated literals default to i64 and
 f64 unless contextual literal inference provides another supported width.
-Only i64/f64 have existing numeric runtime representations; descriptors for
-other widths do not enable their use (#267). Bool, String, Unit, None, Never
+The interpreter supports i64/f64 and i32/u8/u32/f32; descriptors for
+other widths do not enable their use. See [fixed-width numbers](fixed-numeric.md). Bool, String, Unit, None, Never
 and Range have distinct descriptors. Never denotes unreachable/no normal
 return; it is not Unit, None, or a runtime object. Invalid input and unresolved
 inference variables are not dynamic types. Runtime `type()` still reports
@@ -41,7 +41,8 @@ matching is deferred; use explicit annotations or checker constraints where
 necessary. Assignability is separate: identical concrete types, Never as
 bottom, union membership/widening, and None to Option[T]. Containers and
 Ref are invariant initially. Numeric assignment permits exact contextual fitting of integer literals
-to f64; other assignments do not implicitly convert numeric types.
+to f64 and supported narrow widths under their literal fitting rules;
+other assignments do not implicitly convert numeric types.
 Generalization and instantiation of user generics, value restrictions for
 mutable bindings and closure effects, recursive function signatures,
 control-flow narrowing, record/enum identity and typed imports are subsequent

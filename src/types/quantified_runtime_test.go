@@ -8,7 +8,7 @@ func TestQuantifiedRuntimeDescriptor(t *testing.T) {
 	if _, err := Binary("==", poly, poly); err != nil {
 		t.Fatal(err)
 	}
-	wide, _ := Numeric(Integer, 32, true)
+	wide, _ := Numeric(Integer, 128, true)
 	fn, _ := Callable([]Parameter{{Type: v}}, wide)
 	unsupported, _ := Quantify([]*Type{v}, fn)
 	if _, err := Binary("==", unsupported, unsupported); err == nil {

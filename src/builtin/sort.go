@@ -70,17 +70,13 @@ func numericComparator(values []object.Object) (lessFunc, *object.Error) {
 }
 
 func sortableNumber(value object.Object) *object.Error {
-	switch number := value.(type) {
-	case *object.Integer:
-		return nil
-	case *object.Float:
-		if !isFinite(number.Value) {
-			return runtimeError("non-finite float value")
-		}
-		return nil
-	default:
+	if object.NumberDescriptor(value)==nil {
 		return runtimeError("sort requires all strings or all numbers without a comparator")
 	}
+	if !object.FiniteNumber(value) {
+		return runtimeError("non-finite float value")
+	}
+	return nil
 }
 
 func numericLess(left, right object.Object) (bool, *object.Error) {

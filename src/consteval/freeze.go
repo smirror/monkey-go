@@ -4,6 +4,7 @@ import (
 	"monkey-go/src/ast"
 	"monkey-go/src/object"
 	"monkey-go/src/token"
+	"monkey-go/src/types"
 )
 
 // The folder can produce only these closed value kinds. Materialize them
@@ -16,6 +17,10 @@ func freeze(value object.Object, span token.Span) ast.Expression {
 		expr = &ast.IntegerLiteral{Token: constantToken(token.INT, v.Inspect(), span), Value: v.Value}
 	case *object.Float:
 		expr = &ast.FloatLiteral{Token: constantToken(token.FLOAT, v.Inspect(), span), Value: v.Value}
+	case *object.FixedInteger:
+		expr = &ast.FixedLiteral{Token:constantToken(token.INT,v.Inspect(),span),Descriptor:v.Descriptor(),Integer:v.Value()}
+	case *object.Float32:
+		expr = &ast.FixedLiteral{Token:constantToken(token.FLOAT,v.Inspect(),span),Descriptor:types.F32,Float:v.Value}
 	case *object.Boolean:
 		kind := token.FALSE
 		if v.Value {

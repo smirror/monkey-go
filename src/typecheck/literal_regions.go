@@ -65,8 +65,12 @@ func numericPatternKey(typ *types.Type, literal ast.Expression) (string, bool) {
 func representablePatternNumber(typ *types.Type, rational *big.Rat) bool {
 	switch typ.Kind() {
 	case types.Integer:
-		return rational.IsInt() && rational.Num().IsInt64()
+		return rational.IsInt() && rational.Num().IsInt64() && types.IntegerFits(typ,rational.Num().Int64())
 	case types.Float:
+		if types.Equal(typ,types.F32) {
+			_,exact:=rational.Float32()
+			return exact
+		}
 		_, exact := rational.Float64()
 		return exact
 	default:

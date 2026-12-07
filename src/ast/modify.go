@@ -210,6 +210,8 @@ func copyLiteral(node Expression, visit Modifier) Expression {
 		return copyValue(n)
 	case *FloatLiteral:
 		return copyValue(n)
+	case *FixedLiteral:
+		return copyValue(n)
 	case *UnitLiteral:
 		return copyValue(n)
 	case *Boolean:

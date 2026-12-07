@@ -151,6 +151,8 @@ func evalMinusPrefixOperatorExpression(right object.Object) object.Object {
 		return evalIntegerNegate(value.Value)
 	case *object.Float:
 		return finiteFloat(-value.Value)
+	case *object.FixedInteger, *object.Float32:
+		return evalFixedNegation(right)
 	default:
 		return newError("unknown operator: -%s", right.Type())
 	}
@@ -159,6 +161,9 @@ func evalMinusPrefixOperatorExpression(right object.Object) object.Object {
 func evalInfixExpression(operator string, left, right object.Object) object.Object {
 	if operator == "==" || operator == "!=" {
 		return evalEqualityExpression(operator, left, right)
+	}
+	if fixedOperand(left) || fixedOperand(right) {
+		return evalFixedBinary(operator,left,right)
 	}
 	if usesFloatArithmetic(left, right) {
 		return evalFloatInfixExpression(operator, left, right)

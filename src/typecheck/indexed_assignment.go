@@ -30,7 +30,7 @@ func (c *checker) updateSubscriptType(target *types.Type, access *ast.IndexExpre
 		if target.Kind() == types.Matrix {
 			return c.matrixWrite(target, indices[i:], access, ret)
 		}
-		index := c.expression(step, nil, ret)
+		index := c.expression(step, c.hashKeyHint(target,step), ret)
 		target = c.updateElementType(target, index, step)
 	}
 	return target

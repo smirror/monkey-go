@@ -3,7 +3,7 @@ package typecheck
 import (
 	"fmt"
 	"monkey-go/src/ast"
-	"monkey-go/src/token"
+	"monkey-go/src/literalfit"
 	"monkey-go/src/types"
 )
 
@@ -76,6 +76,11 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 		}
 	case *ast.CallExpression:
 		if field, ok := n.Function.(*ast.FieldExpression); ok && l.result.Analysis.TypeMembers[field] {
+			if target:=l.result.Analysis.Types[field];types.FixedNumeric(target) {
+				out:=*n
+				out.NumericTarget=target
+				return &out,true
+			}
 			return l.enumMember(field, n.Arguments, n.Span()), true
 		}
 		if id := l.result.Analysis.MethodCalls[n]; id != 0 {
@@ -95,13 +100,10 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 		if l.result.Analysis.TypeApplications[n] {
 			return n.Left, true
 		}
-	case *ast.IntegerLiteral:
-		if types.Equal(l.result.Analysis.Types[n], types.F64) {
-			tok := n.Token
-			tok.Type = token.FLOAT
-			literal := &ast.FloatLiteral{Token: tok, Value: float64(n.Value)}
-			ast.SetSpan(literal, n.Span())
-			return literal, false
+	}
+	if expr,ok:=node.(ast.Expression);ok {
+		if literal:=literalfit.Materialize(expr,l.result.Analysis.Types[node]);literal!=nil {
+			return literal,false
 		}
 	}
 	return node, true

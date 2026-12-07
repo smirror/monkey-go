@@ -48,10 +48,15 @@ func toString(value object.Object) object.Object {
 	switch value := value.(type) {
 	case *object.String:
 		return value
-	case *object.Integer, *object.Boolean:
+	case *object.Integer, *object.FixedInteger, *object.Boolean:
 		return &object.String{Value: value.Inspect()}
 	case *object.Float:
 		return formatFloat(value)
+	case *object.Float32:
+		if !object.FiniteNumber(value) {
+			return runtimeError("non-finite float value")
+		}
+		return &object.String{Value:value.Inspect()}
 	default:
 		return unsupportedConversion(object.STRING_OBJ, value)
 	}

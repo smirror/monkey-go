@@ -7,6 +7,10 @@ import (
 )
 
 func (c *compiler) expression(node ast.Expression) {
+	if _,fixed:=node.(*ast.FixedLiteral);fixed || types.FixedNumeric(c.checked.Analysis.Types[node]) {
+		c.fail(node,"fixed-width numeric values require interpreter")
+		return
+	}
 	if value, ok := c.literal(node); ok {
 		c.constant(value, node.Span())
 		return

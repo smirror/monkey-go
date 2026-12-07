@@ -49,7 +49,7 @@ func (v *validator) expression(expr ast.Expression, depth int) *Failure {
 		return fail(expr, "constant expression exceeds evaluation limit")
 	}
 	switch n := expr.(type) {
-	case *ast.IntegerLiteral, *ast.FloatLiteral, *ast.Boolean, *ast.StringLiteral, *ast.UnitLiteral:
+	case *ast.IntegerLiteral, *ast.FloatLiteral, *ast.FixedLiteral, *ast.Boolean, *ast.StringLiteral, *ast.UnitLiteral:
 		return nil
 	case *ast.Identifier:
 		var value ast.Expression

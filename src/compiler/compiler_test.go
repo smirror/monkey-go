@@ -144,3 +144,11 @@ func TestUserMethodsRemainInterpreterOnly(t *testing.T) {
 	if len(checked.Diagnostics)!=0 {t.Fatal(checked.Diagnostics)}
 	if p,reports:=compiler.Compile(checked);p!=nil || len(reports)==0 {t.Fatal("user method unexpectedly compiled")}
 }
+
+func TestCompilerRejectsUnsupportedFixedWidthValues(t *testing.T) {
+	for _,source:=range []string{"let x:i32=42; x","let x:f32=0.1; x","const x:u8=42; x","const a:Array[u8]=[1,2]; a","u32.from(42)"} {
+		checked:=engine.AnalyzeTypes("fixed.mk",source)
+		if len(checked.Diagnostics)!=0 {t.Fatal(checked.Diagnostics)}
+		if p,reports:=compiler.Compile(checked);p!=nil || len(reports)==0 {t.Fatal("narrow value entered legacy bytecode",source)}
+	}
+}

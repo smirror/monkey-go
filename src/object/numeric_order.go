@@ -8,20 +8,19 @@ import (
 // CompareNumbers compares finite Integer/Float operands without rounding an
 // Integer to binary64. Callers must validate the numeric types and finiteness.
 func CompareNumbers(left, right Object) int {
-	if integer, ok := left.(*Integer); ok {
-		return compareIntegerToNumber(integer.Value, right)
+	if l, ok := IntegerNumber(left); ok {
+		if r, ok := IntegerNumber(right); ok {
+			return cmp.Compare(l,r)
+		}
+		r,_ := FloatingNumber(right)
+		return compareIntFloat(l,r)
 	}
-	if integer, ok := right.(*Integer); ok {
-		return -compareIntFloat(integer.Value, left.(*Float).Value)
+	l,_ := FloatingNumber(left)
+	if r,ok := IntegerNumber(right); ok {
+		return -compareIntFloat(r,l)
 	}
-	return cmp.Compare(left.(*Float).Value, right.(*Float).Value)
-}
-
-func compareIntegerToNumber(left int64, right Object) int {
-	if integer, ok := right.(*Integer); ok {
-		return cmp.Compare(left, integer.Value)
-	}
-	return compareIntFloat(left, right.(*Float).Value)
+	r,_ := FloatingNumber(right)
+	return cmp.Compare(l,r)
 }
 
 // Avoid rounding the integer to float64 before comparing. Converting a

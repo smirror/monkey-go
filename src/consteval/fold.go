@@ -9,11 +9,11 @@ import (
 
 // Fold returns a fresh literal tree, independent of runtime objects. Integer
 // literal fitting uses the checked type of each original source literal.
-func Fold(expr ast.Expression, lookup Lookup, floatLiteral func(*ast.IntegerLiteral) bool) (ast.Expression, *Failure) {
+func Fold(expr ast.Expression, lookup Lookup, materialize func(ast.Expression) ast.Expression) (ast.Expression, *Failure) {
 	if f := Validate(expr, lookup); f != nil {
 		return nil, f
 	}
-	folder := folder{lookup: lookup, floatLiteral: floatLiteral}
+	folder := folder{lookup: lookup, materialize: materialize}
 	value, failure := folder.expression(expr, 0)
 	if failure != nil {
 		return nil, failure
@@ -23,7 +23,7 @@ func Fold(expr ast.Expression, lookup Lookup, floatLiteral func(*ast.IntegerLite
 
 type folder struct {
 	lookup Lookup
-	floatLiteral func(*ast.IntegerLiteral) bool
+	materialize func(ast.Expression) ast.Expression
 	nodes, bytes int
 }
 
@@ -32,12 +32,16 @@ func (f *folder) expression(expr ast.Expression, depth int) (object.Object, *Fai
 	if f.nodes > maxNodes || depth > maxDepth {
 		return nil, fail(expr, "constant expression exceeds evaluation limit")
 	}
+	if f.materialize!=nil {
+		if literal:=f.materialize(expr);literal!=nil {
+			expr=literal
+		}
+	}
 	switch n := expr.(type) {
 	case *ast.IntegerLiteral:
-		if f.floatLiteral != nil && f.floatLiteral(n) {
-			return &object.Float{Value: float64(n.Value)}, nil
-		}
 		return &object.Integer{Value: n.Value}, nil
+	case *ast.FixedLiteral:
+		return checkedValue(n,evaluator.FixedLiteralValue(n))
 	case *ast.FloatLiteral:
 		if math.IsNaN(n.Value) || math.IsInf(n.Value, 0) {
 			return nil, fail(n, "non-finite float value")

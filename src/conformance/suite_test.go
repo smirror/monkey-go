@@ -121,3 +121,17 @@ func TestTypedUserMethodConformance(t *testing.T) {
 		})
 	}
 }
+
+func TestFixedNumericConformance(t *testing.T) {
+	for _,tc:=range []struct{name,source,kind,inspect string}{
+		{"i32-arithmetic","let a:i32=20; a+22","I32","42"},
+		{"u8-constant","const a:u8=41; const b=a+1; b","U8","42"},
+		{"f32-rounding","let n:f32=16777216; (n+1)-n","F32","0.0"},
+		{"u32-exact-comparison","let n:u32=4294967295; n==4294967295.0","BOOLEAN","true"},
+	}{
+		t.Run(tc.name,func(t *testing.T){
+			c:=Case{Name:tc.name,Steps:[]Step{{File:"case.mk",Source:tc.source,Want:Outcome{Value:&Value{Type:tc.kind,Inspect:tc.inspect}}}}}
+			if err:=c.Run(func(options engine.Options)Session{options.Typed=true;return interpreter(options)});err!=nil{t.Fatal(err)}
+		})
+	}
+}

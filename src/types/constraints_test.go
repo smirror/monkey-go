@@ -66,8 +66,8 @@ func TestOccursCheckInFunctionParameters(t *testing.T) {
 }
 
 func TestOperatorAvailabilityAndNever(t *testing.T) {
-	f32, _ := Numeric(Float, 32, false)
-	fn := callable(t, []Parameter{{Type: f32}}, UnitType)
+	f16, _ := Numeric(Float, 16, false)
+	fn := callable(t, []Parameter{{Type: f16}}, UnitType)
 	if _, err := Binary("==", fn, fn); err == nil {
 		t.Fatal("unsupported parameter width accepted")
 	}

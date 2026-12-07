@@ -108,6 +108,10 @@ func primitive(kind Kind, name string) *Type {
 var (
 	I64       = &Type{kind: Integer, id: "i64", bits: 64, signed: true}
 	F64       = &Type{kind: Float, id: "f64", bits: 64}
+	I32       = &Type{kind: Integer, id: "i32", bits: 32, signed: true}
+	U8        = &Type{kind: Integer, id: "u8", bits: 8}
+	U32       = &Type{kind: Integer, id: "u32", bits: 32}
+	F32       = &Type{kind: Float, id: "f32", bits: 32}
 	Bool      = primitive(Boolean, "Bool")
 	Text      = primitive(String, "String")
 	UnitType  = primitive(Unit, "Unit")
@@ -162,7 +166,7 @@ func floatType(bits int, signed bool) (*Type, error) {
 }
 
 func RuntimeNumeric(t *Type) bool {
-	return Equal(t, I64) || Equal(t, F64)
+	return Equal(t, I64) || Equal(t, F64) || FixedNumeric(t)
 }
 
 // Apply builds a structural constructor. It does not claim that the language
