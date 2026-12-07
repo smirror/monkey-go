@@ -22,7 +22,10 @@ func unsupported(node ast.Node, message string) error {
 
 func (e *encoder) apply(fn function, args []term) (term, error) {
 	if err := signature(fn); err != nil { return term{}, unsupported(fn.node, err.Error()) }
-	if e.active[fn.node] { return term{}, unsupported(fn.node, "recursive calls") }
+	depth := e.active[fn.node]
+	if depth > 0 && e.maxRecursionDepth == 0 {
+		return term{}, unsupported(fn.node, "recursive calls require an explicit recursion bound")
+	}
 	if len(args) != len(fn.node.Parameters) { return term{}, fmt.Errorf("contract or call parameter count mismatch") }
 	env := make(bindings)
 	safe := "true"
@@ -36,8 +39,16 @@ func (e *encoder) apply(fn function, args []term) (term, error) {
 		env[id] = term{arg.value, "true", arg.typ}
 		safe = app("and", safe, arg.safe)
 	}
-	e.active[fn.node] = true
-	defer delete(e.active, fn.node)
+	// A reachable cutoff is an unsatisfied safety obligation, never a
+	// successful proof obtained by assuming recursion away.
+	if depth > 0 && depth >= e.maxRecursionDepth {
+		typ := fn.typ.Arguments()[0]
+		return term{cutoffValue(typ), "false", typ}, nil
+	}
+	e.active[fn.node] = depth + 1
+	defer func() {
+		if depth == 0 { delete(e.active, fn.node) } else { e.active[fn.node] = depth }
+	}()
 	body, err := e.block(fn.node.Body, env, true)
 	if err != nil { return term{}, err }
 	if !types.Equal(body.typ, fn.typ.Arguments()[0]) {
@@ -169,4 +180,17 @@ func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings) (te
 		return term{}, unsupported(n, "call result type mismatch")
 	}
 	return out, err
+}
+
+// The cutoff value is immaterial on safe paths. It must still be well-sorted.
+func cutoffValue(typ *types.Type) string {
+	switch typ.Kind() {
+	case types.Boolean:
+		return "false"
+	case types.Float:
+		if types.Equal(typ, types.F32) { return "(_ +zero 8 24)" }
+		return "(_ +zero 11 53)"
+	default:
+		return "0"
+	}
 }
