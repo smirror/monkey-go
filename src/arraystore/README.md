@@ -49,3 +49,8 @@ large append workloads improve. Heterogeneous arrays must retain their
 original values and types, and packed widths must not coerce or narrow
 values. HashMap/Matrix/Record storage and VM/FFI integration remain separate
 follow-up work.
+
+## Initial results
+
+See [the measured baseline](BASELINE.md) for all 150 conditions, environment,
+raw measurements link and the integration decision.
