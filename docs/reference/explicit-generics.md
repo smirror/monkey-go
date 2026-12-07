@@ -1,13 +1,13 @@
 # Explicit generic and quantified callable types
 
 ```monkey
-let identity = fn[T](x: T) -> T { x };
+fn identity[T](x: T) -> T { x }
 identity[i64](42);
 identity("text");
 
-let repeat = fn[T](x: T, n: i64) -> T {
+fn repeat[T](x: T, n: i64) -> T {
     if (n == 0) { x } else { repeat[T](x, n - 1) }
-};
+}
 repeat[String]("text", 3);
 ```
 
@@ -21,15 +21,15 @@ ordinary value indexing.
 ## Higher-rank callable types
 
 ```monkey
-let use = fn(f: fn[T](T) -> T) -> String {
+fn use(f: fn[T](T) -> T) -> String {
     f(42);
     f("text")
-};
+}
 use(identity);
 
-let make = fn() -> fn[T](T) -> T {
+fn make() -> fn[T](T) -> T {
     fn[U](x: U) -> U { x }
-};
+}
 let f = make();
 f(1);
 f[String]("text");
@@ -54,7 +54,7 @@ alpha-equivalence rather than general subsumption. See
 
 ## Structural interface bounds
 
-Use `fn[T: Reader](x: T) -> i64` to require a named structural interface.
+Use `fn read[T: Reader](x: T) -> i64` to require a named structural interface.
 The bound is part of the quantified function type. Type arguments may be
 inferred or explicit; required methods are checked at instantiation,
 including through specialization, callbacks and higher-rank values.

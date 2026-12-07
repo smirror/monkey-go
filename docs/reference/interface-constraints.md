@@ -5,9 +5,9 @@ interface Reader {
     fn read() -> i64;
 }
 
-let read = fn[T: Reader](value: T) -> i64 {
+fn read[T: Reader](value: T) -> i64 {
     value.read()
-};
+}
 
 struct Number { value: i64 }
 fn Number.read(self) -> i64 { self.value }
@@ -44,7 +44,7 @@ it does not implicitly write back to the caller. Extra methods are allowed.
 ## Generic checking
 
 A quantified parameter may name one previously declared interface:
-`fn[T: Reader](value: T) -> i64`. Existing parameter/result annotations
+`fn read[T: Reader](value: T) -> i64`. Existing parameter/result annotations
 remain required; call-site type arguments are inferred normally or given
 explicitly. Generic bodies are checked using rigid variables and may call
 only methods guaranteed by the declared bound. A stronger structural

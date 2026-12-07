@@ -50,7 +50,9 @@ ordinary expression, optionally parenthesized. if requires a parenthesized
 condition, with a block and optional else block. Function parameters are
 comma-separated identifiers, optionally prefixed with lazy, mut, or lazy mut
 (in that order for a mutable by-name parameter). Function and macro
-bodies use braces. Array and hash literals use brackets and braces respectively.
+bodies use braces. A named function declaration uses `fn name(parameters) { ... }`;
+an anonymous function expression uses `fn(parameters) { ... }`. A qualified
+method uses `fn Type.name(self, ...) { ... }`. Array and hash literals use brackets and braces respectively.
 A comma inside parentheses constructs a fixed tuple, such as (1, "text")
 or (1,). Empty parentheses remain Unit. Destructure a tuple with
 let (x, y) = value, or let mut (x, y) for mutable leaves. All names are
@@ -185,7 +187,7 @@ preserve value independence.
 ```monkey
 let mut total = 0;
 for i in range(1, 5) { total += i; }
-let add = fn(a, b) { a + b };
+fn add(a, b) { a + b }
 if (total == 10) { add(total, 2) } else { 0 }; // 12
 ```
 
@@ -265,10 +267,30 @@ let twice = fn(lazy x) { x + x };
 twice(n = n + 1); // 3; n is now 2
 ```
 
+### Functions
+
+```monkey
+fn add(a, b) { a + b }
+let alias = add;
+alias(20, 22); // 42
+
+fn identity[T](x: T) -> T { x } // typed execution
+identity[i64](42); // 42
+```
+
+A named function declares an immutable binding at the point of declaration.
+`fn name(...) { ... }` has the same semantics as
+`let name = fn(...) { ... }`, including the declaration's result value,
+lexical scope, self-recursion and shadowing. It may be used inside a block
+or another function. An optional trailing semicolon is allowed.
+Anonymous function literals remain expressions; use `let mut name = fn(...)`
+for a reassignable function-valued binding. Named functions do not introduce
+forward declarations or implicit hoisting.
+
 Functions are first-class closures over the lexical bindings visible when
 created. Mutable captured cells are shared; later declarations, including
 REPL submissions, cannot change their identity or introduce previously
-unbound names into that capture. Direct let/let mut function-literal
+unbound names into that capture. Named functions and direct let/let mut function-literal
 declarations support self-recursion; general forward references and mutual
 recursion without prior mutable bindings are not provided at this stage.
 Each call creates a child scope with exact-arity parameters. Parameters are

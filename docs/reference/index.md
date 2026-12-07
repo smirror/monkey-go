@@ -26,6 +26,7 @@ Use the following topic references for more detailed examples and rules.
 
 ## Functions and methods
 
+- [Functions](./language-spec.md#functions)
 - [Explicit generics](./explicit-generics.md)
 - [Structural interface constraints](./interface-constraints.md)
 - [Higher-rank callable types](./higher-rank-types.md)

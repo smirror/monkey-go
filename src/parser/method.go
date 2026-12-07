@@ -5,17 +5,22 @@ import (
 	"monkey-go/src/token"
 )
 
-// fn Type.method(self, ...) -> Result { ... } reuses the ordinary callable
-// header and body. Receiver qualification is resolved during checking.
-func (p *Parser) parseMethodDeclaration() ast.Statement {
+// Named functions and qualified methods share a callable header and body.
+// An unqualified name declares the same immutable binding as let name = fn(...).
+func (p *Parser) parseNamedCallableDeclaration() ast.Statement {
 	open := p.curToken
 	p.nextToken()
-	receiver := &ast.TypeExpression{Token:p.curToken, Form:ast.NamedType}
-	p.locate(receiver,p.curToken.Span)
-	if !p.expectPeek(token.DOT) || !p.expectPeek(token.IDENT) {
-		return nil
-	}
 	name := p.curToken
+	var receiver *ast.TypeExpression
+	if p.peekTokenIs(token.DOT) {
+		receiver = &ast.TypeExpression{Token: name, Form: ast.NamedType}
+		p.locate(receiver, name.Span)
+		p.nextToken()
+		if !p.expectPeek(token.IDENT) {
+			return nil
+		}
+		name = p.curToken
+	}
 	header, ok := p.parseCallableHeader(token.FUNCTION)
 	if !ok {
 		return nil
@@ -24,12 +29,22 @@ func (p *Parser) parseMethodDeclaration() ast.Statement {
 	if body == nil {
 		return nil
 	}
-	fn := &ast.FunctionLiteral{Token:open, TypeParameters:header.typeParams, Parameters:header.params, ReturnType:header.result, Body:body}
-	p.locate(fn,open.Span)
+	fn := &ast.FunctionLiteral{
+		Token: open, TypeParameters: header.typeParams,
+		Parameters: header.params, ReturnType: header.result, Body: body,
+	}
+	p.locate(fn, open.Span)
 	if p.peekTokenIs(token.SEMICOLON) {
 		p.nextToken()
 	}
+	if receiver == nil {
+		// Keep the source span of fn while normalizing the AST to an ordinary
+		// let binding. All existing macro, recursion and type rules apply.
+		binding := open
+		binding.Type, binding.Literal = token.LET, "let"
+		return &ast.LetStatement{Token: binding, Name: identifier(name), Value: fn}
+	}
 	hidden := name
 	hidden.Literal = "$method$" + receiver.Token.Literal + "." + name.Literal
-	return &ast.MethodStatement{Token:open, Receiver:receiver, Name:name, Binding:identifier(hidden), Function:fn}
+	return &ast.MethodStatement{Token: open, Receiver: receiver, Name: name, Binding: identifier(hidden), Function: fn}
 }
