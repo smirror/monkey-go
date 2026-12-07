@@ -13,3 +13,9 @@ of different quantified signatures remains conservative (alpha-equivalence
 only). Mutable collection invariance remains unchanged.
 
 General higher-rank subsumption and implicit impredicative inference are not supported.
+
+Generic nominal applications store their immutable declaration family and
+invariant arguments. Reapplying a family during substitution or unification
+preserves nominal identity and substitutes field/variant types; it must not
+allocate a fresh declaration identity. Runtime allocation requires a closed
+application until the interpreter has reified type argument support.

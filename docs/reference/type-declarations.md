@@ -10,7 +10,9 @@ let f: Identity = fn[U](x: U) -> U { x };
 f[UserId](entry[0]);
 ```
 
-A type alias is exactly its target type, not a new nominal type. Aliases
+`type Name = Type` is reserved for aliases. A type alias is exactly its
+target type, not a new nominal type. `struct Name`, `enum Name` and
+`interface Name` define distinct nominal declarations or contracts. Aliases
 are non-generic declarations of closed types; a target may include
 existing quantified callable types and structural constructors. Earlier
 aliases are visible in later annotations and explicit type arguments.
@@ -40,9 +42,9 @@ p == q;
 A struct declaration creates a nominal identity and an ordered field layout.
 Two separately declared structs with identical field types are not assignable
 to each other and compare unequal. A type alias preserves the original
-identity. Fields may use previously declared closed types. Empty structs,
-nested fields and explicit callable field types are supported. Generic,
-recursive and forward-referenced structs, and structural record subtyping are not supported;
+identity. Fields may use previously declared types and declared generic parameters.
+Empty structs, nested fields and explicit callable field types are supported.
+Recursive and forward-referenced structs and structural record subtyping are not supported;
 see [user-defined methods](user-methods.md) for methods. Direct top-level declarations only.
 
 The explicit new prefix avoids ambiguity with if/match/loop bodies; new and
@@ -57,6 +59,39 @@ RECORD.
 A callable-valued field can be called normally; when lexical resolution
 needs to know its evaluation mode or explicit type arguments, bind it with
 an explicit callable annotation.
+
+## Generic nominal types
+
+```monkey
+struct Box[T] { value: T }
+struct Pair[A, B] { first: A, second: B }
+
+let a = new Box[i64] { value: 42 };
+let b = new Box { value: "text" };
+let c: Box[u8] = new Box { value: 255 };
+
+fn get[T](box: Box[T]) {
+    box.value
+}
+
+get(a); // 42
+get(b); // text
+```
+
+Generic Struct and Enum declarations have an immutable declaration identity.
+Every argument participates in the applied type's identity, even when unused.
+Applications are invariant; `Box[i64]` and `Box[u8]` are distinct types.
+Type annotations require all type arguments. Constructors can infer arguments
+from initializers/payloads or an expected application of the same declaration.
+If inference cannot determine the concrete runtime layout, an annotation is
+required. A closed type alias preserves the application identity.
+
+Generic functions can consume values of `Box[T]`, including reading and
+updating their fields under the ordinary value rules. Constructing an open
+nominal application inside an erased generic function is not supported yet:
+the runtime needs concrete nominal identity. Concrete specializations may
+have methods and explicit interface implementations. Generic receiver
+declarations, bounded nominal parameters and recursive types are not supported.
 
 ## Field updates
 
@@ -87,3 +122,11 @@ are not first-class values, and an expression such as `E.A` is ambiguous
 if E is both a visible value and a type name. A pattern such as `E.A`
 has a type qualifier, since value-member access is not a pattern.
 See [member access](member-access.md).
+
+## Module-qualified types
+
+A typed module may export a concrete type or generic nominal family. Use
+`lib.Point`, `lib.Box[i64]` in annotations, and `new lib.Point { ... }` in
+construction. A local alias `type Point = lib.Point` preserves nominal
+identity. See [typed modules](typed-modules.md) for visibility and the
+static-only export contract.

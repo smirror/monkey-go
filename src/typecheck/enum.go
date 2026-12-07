@@ -10,6 +10,7 @@ func (c *checker) enumDeclaration(node *ast.EnumStatement) *types.Type {
 	if !c.typeNameAvailable(node.Name) {
 		return nil
 	}
+	if len(node.TypeParameters) != 0 { return c.genericEnumDeclaration(node) }
 	variants := make([]types.Variant, len(node.Variants))
 	for i, variant := range node.Variants {
 		variants[i] = types.Variant{Name: variant.Name.Literal, Payload: c.annotationArguments(variant.Payload)}
@@ -20,6 +21,7 @@ func (c *checker) enumDeclaration(node *ast.EnumStatement) *types.Type {
 		return nil
 	}
 	c.declaredTypes[node.Name.Literal] = layout
+	c.ownedNominals[layout.NominalIdentity()]=true
 	return types.UnitType
 }
 
@@ -46,13 +48,17 @@ func (c *checker) checkedVariant(layout *types.Type, span token.Span, variant to
 
 // Source member syntax is resolved before typing. The field denotes a
 // nominal variant, not a first-class callable or a runtime receiver.
-func (c *checker) enumMember(field *ast.FieldExpression, elements []ast.Expression, ret *returns) *types.Type {
-	name := field.Left.(*ast.Identifier)
-	layout, payload := c.checkedVariant(c.declaredTypes[name.Value], name.Span(), field.Name, len(elements))
+func (c *checker) enumMember(field *ast.FieldExpression, elements []ast.Expression, expected *types.Type, ret *returns) *types.Type {
+	return c.enumMemberForType(field,ast.TypeQualifier(field),elements,expected,ret)
+}
+
+func (c *checker) enumMemberForType(field *ast.FieldExpression,qualifier *ast.TypeExpression,elements []ast.Expression,expected *types.Type,ret *returns) *types.Type {
+	layout, payload := c.checkedVariant(c.constructionLayout(qualifier, expected), qualifier.Span(), field.Name, len(elements))
 	if layout == nil {
 		return nil
 	}
 	c.note(field, layout)
+	c.requireRuntimeLayout(field, layout)
 	exits := false
 	for i, element := range elements {
 		actual := c.expression(element, payload[i], ret)
@@ -61,5 +67,27 @@ func (c *checker) enumMember(field *ast.FieldExpression, elements []ast.Expressi
 	if exits {
 		return types.NeverType
 	}
-	return layout
+	return c.solver.Resolve(layout)
+}
+
+// Qualified module type members are recognized from checked namespace
+// identity, not capitalization or a fallback after a value error.
+func (c *checker) moduleEnumQualifier(field *ast.FieldExpression) (*ast.TypeExpression,bool) {
+	owner,qualifier:=ast.ModuleTypeQualifier(field)
+	if qualifier==nil {return nil,false}
+	id:=c.result.Analysis.References[owner].Binding
+	namespace:=c.solver.Resolve(c.bindings[id])
+	if !namespace.IsModuleNamespace() {return nil,false}
+	if _,ok:=namespace.ExportedType(qualifier.Token.Literal);!ok {return nil,false}
+	if index,ok:=field.Left.(*ast.IndexExpression);ok {
+		if c.result.Analysis.MemberBrackets[index]==nil {return nil,false}
+		if !c.chooseMemberBracket(index,true) {return nil,true}
+	}
+	if b:=c.result.Analysis.Bindings[id];b.Mutable || b.ByName {
+		c.errorAt(owner.Span(),"type qualifier must be an immutable eager module binding")
+		return nil,true
+	}
+	c.result.Analysis.TypeQualifiers[qualifier]=id
+	c.result.Analysis.TypeMembers[field]=true
+	return qualifier,true
 }

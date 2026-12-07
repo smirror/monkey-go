@@ -46,13 +46,14 @@ are decimal. Overflowing or invalid literals are syntax diagnostics.
 
 The only for syntax is '[label:] for [mut] name in expression { statements }'. A
 while loop may also have a label. while takes an
-ordinary expression, optionally parenthesized. if requires a parenthesized
-condition, with a block and optional else block. Function parameters are
+ordinary expression, optionally parenthesized. if also takes an ordinary expression,
+with a block and optional else block. Parentheses are ordinary grouping
+and are not required for either condition. Function parameters are
 comma-separated identifiers, optionally prefixed with lazy, mut, or lazy mut
 (in that order for a mutable by-name parameter). Function and macro
 bodies use braces. A named function declaration uses `fn name(parameters) { ... }`;
 an anonymous function expression uses `fn(parameters) { ... }`. A qualified
-method uses `fn Type.name(self, ...) { ... }`. Array and hash literals use brackets and braces respectively.
+method uses `method Type.name(self, ...) { ... }`. Array and hash literals use brackets and braces respectively.
 A comma inside parentheses constructs a fixed tuple, such as (1, "text")
 or (1,). Empty parentheses remain Unit. Destructure a tuple with
 let (x, y) = value, or let mut (x, y) for mutable leaves. All names are
@@ -71,7 +72,7 @@ a function may specify its result after ->. The separate type grammar is:
 
 ```text
 type       = atom { "|" atom }
-atom       = name [ "[" type { "," type } "]" ]
+atom       = [ module "." ] name [ "[" type { "," type } "]" ]
            | "(" [ type ] ")"
            | "fn" [ "[" typeParameter { "," typeParameter } "]" ] "(" [ parameter { "," parameter } ] ")" "->" type
 parameter  = [ "lazy" ] type
@@ -104,7 +105,7 @@ See [static type checking](type-checking.md).
 
 A match evaluates its subject once and tries comma-separated arms in source
 order. Each arm is pattern => expression or pattern => { statements }.
-Patterns are Some(p), None, Ok(p), Err(p), _, or an immutable identifier
+Patterns are Option.Some(p), Option.None, Result.Ok(p), Result.Err(p), _, or an immutable identifier
 binding. Tag patterns can nest. Every arm has its own lexical scope.
 A matching arm contributes its normal value to the match expression;
 return, loop control and diagnostics propagate. The unchecked interpreter
@@ -188,7 +189,7 @@ preserve value independence.
 let mut total = 0;
 for i in range(1, 5) { total += i; }
 fn add(a, b) { a + b }
-if (total == 10) { add(total, 2) } else { 0 }; // 12
+if total == 10 { add(total, 2) } else { 0 }; // 12
 ```
 
 let declares an immutable binding; let mut declares a mutable binding. Both
@@ -235,7 +236,7 @@ body results and return Unit on normal completion or break.
 let mut visits = 0;
 outer: for i in range(3) {
     for j in range(5) {
-        if (j == 2) { break outer; }
+        if j == 2 { break outer; }
         visits += 1;
     }
 }
@@ -311,17 +312,17 @@ continue to delimit statements rather than discard their values.
 ## 4. Macros
 
 ```monkey
-let twice = macro(x) { x + x; };
+macro twice(x) { x + x; };
 twice(3 + 1); // 8
 ```
 
 ```monkey
-let remember = macro(name: ident, value) { let name = value; name + 1; };
+macro remember(name: ident, value) { let name = value; name + 1; };
 remember(saved, 40); // 41
 saved; // 40
 ```
 
-Top-level let name = macro(parameters) { ... } definitions are registered
+Top-level macro name(parameters) { ... } definitions are registered
 before runtime evaluation and removed from the executable program. Macro
 calls are expanded as syntax templates, outside-in, before evaluation; an
 unused argument is neither expanded nor executed. Repeated occurrences
@@ -391,18 +392,18 @@ order is not specified.
 ## 6. Explicit absence, recoverable failure and diagnostics
 
 ```monkey
-some(42).unwrapOr(0); // 42
-none().unwrapOr(0); // 0
-ok(21).andThen(fn(x) { ok(x * 2) }); // Ok(42)
-err("missing").orElse(fn(e) { ok(0) }); // Ok(0)
+Option.Some(42).unwrapOr(0); // 42
+Option.None.unwrapOr(0); // 0
+Result.Ok(21).andThen(fn(x) { Result.Ok(x * 2) }); // Ok(42)
+Result.Err("missing").orElse(fn(e) { Result.Ok(0) }); // Ok(0)
 ```
 
 Unit has exactly one ordinary value (), with runtime type UNIT. All
 Units compare equal, independently of host object identity; Unit is distinct
 from every other type, is falsey under the current dynamic rules, is not
 hashable, and can be stored, passed, returned and wrapped as a payload.
-Option represents presence or absence. some(()) is present and differs from
-none(). isSome() tests presence. Result represents Ok or Err with an ordinary
+Option represents presence or absence. Option.Some(()) is present and differs from
+Option.None. isSome() tests presence. Result represents Ok or Err with an ordinary
 non-null payload (including Unit); ok/err construct those tags.
 isOk() tests success; errorValue() returns Some(payload) for Err and None for
 Ok. unwrapOr(fallback) accepts either tagged type and returns the present/success
@@ -517,7 +518,9 @@ source location; runtime failures retain their original source and stack.
 Direct import call sites add frames; callback-invoked imports use the
 ordinary callback diagnostic contract. check only parses/expands the supplied
 source and does not load imports. There is no package registry, reload mechanism, static dependency
-resolution or cross-module macro export. Typed imports are not supported.
+resolution or cross-module macro export. Checked execution supports literal-path imports with a statically checked,
+immutable export namespace and dot access. See [typed modules](typed-modules.md).
+The ordinary unchecked HashMap module rules above remain unchanged.
 
 ## 9. Additional language features
 
@@ -528,7 +531,9 @@ portable program guarantees.
 ### Type alias declarations
 
 `type Name = Type` introduces a top-level type alias in checked source.
-It is not a value binding; `type(value)` retains its builtin meaning.
+Nominal types and contracts use their own declaration keywords:
+`struct Name { ... }`, `enum Name { ... }` and `interface Name { ... }`.
+A type declaration is not a value binding; `type(value)` retains its builtin meaning.
 See [type declarations](type-declarations.md).
 
 ### Subscripts and indexed value updates
@@ -594,7 +599,7 @@ bindings and the explicitly supported pure expression subset. See [compile-time 
 
 ### Nominal enum values
 
-`enum Event { Idle, Move(i64, i64) }` defines a closed nominal tagged sum.
+`enum Event { Idle, Move(i64, i64) }` defines a nominal tagged sum.
 Construct variants using `Event.Idle` or `Event.Move(1, 2)` and
 match with qualified variant patterns. Payloads are immutable values and
 match coverage includes nested payload domains. See [enum types](enum-types.md).
@@ -609,7 +614,7 @@ rather than silently choosing one. See [member access](member-access.md).
 
 ### User-defined methods
 
-`fn Point.distance(self, other: Point) -> f64 { ... }` declares a
+`method Point.distance(self, other: Point) -> f64 { ... }` declares a
 method on an existing nominal Struct or Enum, called exclusively with
 `point.distance(other)`. The explicit receiver is a value parameter.
 `mut self` changes only the local value; callers replace their value
@@ -624,11 +629,28 @@ assignments of nonliteral values require an explicit conversion.
 See [fixed-width numbers](fixed-numeric.md) for operators, conversions,
 exact comparisons, and constant expressions.
 
-### Structural interface constraints
+### Explicit interface constraints
 
-`interface Reader { fn read() -> i64; }` declares a method contract.
+`interface Reader { read(self) -> i64; }` declares a method contract.
 `fn[T: Reader](x: T) -> i64 { x.read() }` checks the generic body against
 that contract, and each type argument must provide the required methods.
-Struct and Enum methods satisfy the contract implicitly; no impl block
-or separate trait implementation is needed. Interface names are bounds,
+A Struct or Enum satisfies the contract through an explicit
+`impl Type: Interface { ... }` block. Within the contract and implementation
+block, the enclosing declaration supplies the method owner. Matching methods alone are not conformance. Interface names are bounds,
 not first-class runtime types. See [interface constraints](interface-constraints.md).
+
+Generic nominal types use square brackets: `struct Box[T] { value: T }` and
+`enum Choice[T] { Empty, Value(T) }`. See [named types](type-declarations.md)
+and [enum types](enum-types.md) for construction and inference rules.
+
+The shorthand `fn read(value: impl Reader) { value.read() }` introduces a fresh
+anonymous generic type parameter for that argument. No interface value or
+new dynamic dispatch semantics are introduced. See [interface constraints](interface-constraints.md).
+
+### Standard tag constructor aliases
+
+The standard prelude provides `some(value)`, `none()`, `ok(value)` and
+`err(value)` as short constructors equivalent to `Option.Some(value)`,
+`Option.None`, `Result.Ok(value)` and `Result.Err(value)`. Qualified
+constructors remain available even when a short name is shadowed.
+Both forms reuse the same tag representations.

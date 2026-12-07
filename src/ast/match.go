@@ -51,7 +51,12 @@ func (p *Pattern) String() string {
 		}
 		return variantString(p.EnumType.String(), p.Variant.Literal, items)
 	case SomePattern, OkPattern, ErrPattern:
-		return p.Token.Literal + "(" + p.Payload.String() + ")"
+		name:=p.Token.Literal
+		if p.EnumType!=nil {name=p.EnumType.String()+"."+name}
+		return name + "(" + p.Payload.String() + ")"
+	case NonePattern:
+		if p.EnumType!=nil {return p.EnumType.String()+"."+p.Token.Literal}
+		return p.Token.Literal
 	default:
 		return p.Token.Literal
 	}

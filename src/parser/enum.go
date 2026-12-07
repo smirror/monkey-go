@@ -13,6 +13,9 @@ func (p *Parser) parseEnumDeclaration() ast.Statement {
 	node := &ast.EnumStatement{Token: p.curToken}
 	p.nextToken()
 	node.Name = p.curToken
+	params, ok := p.parseOptionalGenericParameters(token.FUNCTION)
+	if !ok { return nil }
+	node.TypeParameters = params
 	if !p.expectPeek(token.LBRACE) {
 		return nil
 	}
@@ -85,9 +88,8 @@ func (p *Parser) parseEnumPayload(read func() bool) bool {
 }
 
 func (p *Parser) enumQualifier() (*ast.TypeExpression, token.Token, bool) {
-	typ := &ast.TypeExpression{Token: p.curToken, Form: ast.NamedType}
-	p.locate(typ, p.curToken.Span)
-	p.nextToken() // .
+	typ := p.parseMemberTypeAtom()
+	if typ == nil || !p.expectPeek(token.DOT) { return nil, token.Token{}, false }
 	if !p.expectPeek(token.IDENT) {
 		return nil, token.Token{}, false
 	}
@@ -98,6 +100,9 @@ func (p *Parser) parseEnumPattern(pattern *ast.Pattern) bool {
 	typ, variant, ok := p.enumQualifier()
 	if !ok {
 		return false
+	}
+	if typ.Qualifier.Literal=="" && (typ.Token.Literal=="Option" || typ.Token.Literal=="Result") {
+		return p.parseQualifiedTagPattern(pattern,typ,variant)
 	}
 	pattern.Kind = ast.EnumPattern
 	pattern.EnumType = typ
@@ -110,4 +115,27 @@ func (p *Parser) parseEnumPattern(pattern *ast.Pattern) bool {
 		pattern.Elements = append(pattern.Elements, element)
 		return true
 	})
+}
+
+func (p *Parser) parseQualifiedTagPattern(pattern *ast.Pattern, typ *ast.TypeExpression, variant token.Token) bool {
+	if len(typ.Arguments)!=0 {
+		p.addError("Option and Result patterns use an unparameterized tag qualifier",variant)
+		return false
+	}
+	kind,ok:=ast.TagPatternKind(typ.Token.Literal,variant.Literal)
+	if !ok {p.addError("unknown Option/Result pattern tag",variant);return false}
+	pattern.Token=variant
+	pattern.Kind=kind
+	pattern.EnumType=typ // retain the qualified source spelling for display/copy
+	if kind==ast.NonePattern {
+		if p.peekTokenIs(token.LPAREN) {
+			p.nextToken()
+			return p.expectPeek(token.RPAREN)
+		}
+		return true
+	}
+	if !p.expectPeek(token.LPAREN) {return false}
+	p.nextToken()
+	pattern.Payload=p.parsePattern()
+	return pattern.Payload!=nil && p.expectPeek(token.RPAREN)
 }

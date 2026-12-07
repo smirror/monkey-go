@@ -52,14 +52,6 @@ print(message);
 
 `run` executes the file; `check` parses and expands macros without evaluating it. The optional `--types` flag enables static checking (and typed execution for `run` and `repl`). Running without a subcommand starts the REPL. See [typed execution](docs/reference/typed-execution.md) for details.
 
-### Optional verification
-
-```sh
-./monkey verify --function name program.mk
-```
-
-Verify integer safety and optional function contracts using Z3. See [SMT verification](docs/reference/verification.md).
-
 ### Runtime permissions and arguments
 
 File and module access are disabled by default. Explicitly grant directories as needed:
@@ -79,6 +71,14 @@ Arguments following the program path are available to the program through `args(
 ```
 
 Standard input is available to CLI programs. For syntax, module behavior, built-ins, and other language-level rules, consult the [language specification](docs/reference/language-spec.md).
+
+### Optional verification
+
+```sh
+./monkey verify --function name program.mk
+```
+
+Verify integer safety and optional function contracts using Z3. See [SMT verification](docs/reference/verification.md).
 
 ## Documentation
 
@@ -141,6 +141,9 @@ Run the execution-engine conformance suite and interpreter benchmarks:
 go test ./src/conformance -v
 go test ./src/conformance -run '^$' -bench BenchmarkInterpreter -benchmem
 ```
+
+For phase-by-phase timings, typed workloads, and fresh CLI process latency/RSS,
+see [performance measurement](src/conformance/PERFORMANCE.md).
 
 Lexer, parser, evaluator, and built-in packages also contain native fuzz targets; run them individually with `go test -fuzz`. The test suite includes regression, conformance, and property-based coverage.
 

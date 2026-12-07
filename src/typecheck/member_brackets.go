@@ -1,0 +1,39 @@
+package typecheck
+
+import (
+	"monkey-go/src/ast"
+	"monkey-go/src/types"
+)
+
+// Commit only the chosen alternative's diagnostics and captures. The
+// other syntax is not part of execution or generic capture analysis.
+func (c *checker) chooseMemberBracket(index *ast.IndexExpression, typeArguments bool) bool {
+	alternatives:=c.result.Analysis.MemberBrackets[index]
+	if alternatives==nil {return true}
+	reports:=alternatives.ValueDiagnostics
+	if typeArguments {reports=alternatives.TypeDiagnostics}
+	if len(reports)!=0 {
+		c.result.Diagnostics=append(c.result.Diagnostics,reports...)
+		return false
+	}
+	if !typeArguments {alternatives.InstallValueCaptures(c.result.Analysis)}
+	return true
+}
+
+func (c *checker) memberBracketCall(node *ast.CallExpression,index *ast.IndexExpression,ret *returns) *types.Type {
+	// A member's actual checked type determines whether brackets specialize
+	// a callable or index a collection. Evaluate/check that receiver once.
+	receiver:=c.expression(index.Left,nil,ret)
+	if receiver.Kind()==types.Never || receiver==nil {return receiver}
+	if receiver.Kind()==types.Function || receiver.Kind()==types.Quantified {
+		if !c.chooseMemberBracket(index,true) {return nil}
+		fn:=c.specializeScheme(index,schemeFromQuantified(receiver),false)
+		if fn==nil {return nil}
+		c.result.Analysis.TypeApplications[index]=true
+		c.note(index,fn)
+		return c.callFunction(node,fn,ret)
+	}
+	if !c.chooseMemberBracket(index,false) {return nil}
+	fn:=c.note(index,c.subscriptCollection(index,receiver,ret))
+	return c.callFunction(node,fn,ret)
+}

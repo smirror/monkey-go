@@ -59,7 +59,7 @@ func (e *encoder) compare(n *ast.InfixExpression, typ *types.Type, a, b term) (t
 	if op == "!=" { op = "distinct" }
 	ints := a.typ.Kind() == types.Integer && b.typ.Kind() == types.Integer
 	bools := types.Equal(a.typ, types.Bool) && types.Equal(b.typ, types.Bool)
-	if !ints && !(bools && (op == "=" || op == "distinct")) {
+	if !ints && (!bools || (op != "=" && op != "distinct")) {
 		return term{}, unsupported(n, "comparison operands")
 	}
 	return e.result(typ, app(op, a.value, b.value), app("and", a.safe, b.safe)), nil

@@ -12,6 +12,7 @@ import (
 type resolver struct {
 	result *Analysis
 	state  *State
+	bracketCaptures map[FrameID]map[BindingID]Capture // optional deferred value-coordinate captures
 }
 
 type context struct {
@@ -55,6 +56,12 @@ func newAnalysis(program *ast.Program, state *State) *Analysis {
 		Functions: make(map[*ast.FunctionLiteral]FrameID),
 		Loops:     make(map[ast.Statement]Loop), Controls: make(map[ast.Statement]LoopID),
 		Calls: make(map[*ast.CallExpression]Call), TypeApplications: make(map[*ast.IndexExpression]bool),
+		MemberBrackets: make(map[*ast.IndexExpression]*BracketAlternatives),
+		TypeCalls: make(map[*ast.CallExpression]bool),
+		RootModuleImports: make(map[*ast.LetStatement]bool),
+		ImportedMethodCalls: make(map[*ast.CallExpression]types.ModuleMethod),
+		TypeExports: make(map[*ast.Identifier]bool),
+		TypeQualifiers: make(map[*ast.TypeExpression]BindingID),
 		TypeMembers: make(map[*ast.FieldExpression]bool),
 		MethodCalls: make(map[*ast.CallExpression]BindingID),
 		ConstraintCalls: make(map[*ast.CallExpression]*types.Interface),
@@ -124,7 +131,7 @@ func (r *resolver) statement(node ast.Statement, ctx context) {
 		r.let(node, ctx)
 	case *ast.DestructureStatement:
 		r.destructure(node, ctx)
-	case *ast.TypeAliasStatement, *ast.StructStatement, *ast.EnumStatement, *ast.InterfaceStatement:
+	case *ast.TypeAliasStatement, *ast.StructStatement, *ast.EnumStatement, *ast.InterfaceStatement, *ast.ImplStatement:
 		r.errorAt(node.Span(), "type declarations must be direct top-level statements")
 	case *ast.MethodStatement:
 		r.errorAt(node.Span(), "method declarations must be direct top-level statements")

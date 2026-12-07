@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/object"
+	"monkey-go/src/types"
 )
 
 func runtimeError(format string, args ...any) *object.Error {
@@ -31,17 +32,23 @@ func TypeOf(args ...object.Object) object.Object {
 
 // Int explicitly converts scalar values to a signed 64-bit integer.
 func Int(args ...object.Object) object.Object {
-	return unary("int", args, integerConversion.convert)
+	return unary("int", args, func(value object.Object) object.Object {
+		return ConvertScalar(types.I64,value)
+	})
 }
 
 // Float explicitly converts scalar values to a finite binary64 value.
 func Float(args ...object.Object) object.Object {
-	return unary("float", args, floatConversion.convert)
+	return unary("float", args, func(value object.Object) object.Object {
+		return ConvertScalar(types.F64,value)
+	})
 }
 
 // String formats a scalar value. It is not a general serialization operation.
 func String(args ...object.Object) object.Object {
-	return unary("string", args, toString)
+	return unary("string", args, func(value object.Object) object.Object {
+		return ConvertScalar(types.Text,value)
+	})
 }
 
 func toString(value object.Object) object.Object {
@@ -67,4 +74,14 @@ func formatFloat(value *object.Float) object.Object {
 		return runtimeError("non-finite float value")
 	}
 	return &object.String{Value: value.Inspect()}
+}
+
+// ConvertScalar is shared by type-name calls and standard conversion functions.
+func ConvertScalar(target *types.Type,value object.Object) object.Object {
+	switch {
+	case types.Equal(target,types.I64): return integerConversion.convert(value)
+	case types.Equal(target,types.F64): return floatConversion.convert(value)
+	case types.Equal(target,types.Text): return toString(value)
+	default: return ConvertFixed(target,value)
+	}
 }

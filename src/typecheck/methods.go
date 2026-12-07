@@ -8,12 +8,16 @@ import (
 )
 
 func (c *checker) memberCall(node *ast.CallExpression, field *ast.FieldExpression, expected *types.Type, ret *returns) *types.Type {
+	if qualifier,chosen:=c.moduleEnumQualifier(field);chosen {
+		if qualifier==nil {return nil}
+		c.result.CallModes[node]=make([]semantic.ArgumentMode,len(node.Arguments))
+		return c.enumMemberForType(field,qualifier,node.Arguments,expected,ret)
+	}
 	if c.result.Analysis.TypeMembers[field] {
 		c.result.CallModes[node] = make([]semantic.ArgumentMode, len(node.Arguments))
-		if target:=c.fixedQualifier(field);target!=nil {
-			return c.fixedConversion(node,field,target,ret)
-		}
-		return c.enumMember(field, node.Arguments, ret)
+		if c.scalarMemberError(field,true) { return nil }
+		if ast.IsTaggedQualifier(field) { return c.taggedMember(field,node.Arguments,expected,ret) }
+		return c.enumMember(field, node.Arguments, expected, ret)
 	}
 	op, intrinsic := methods.Operation(field.Name.Literal)
 	var hint *types.Type
@@ -30,8 +34,14 @@ func (c *checker) memberCall(node *ast.CallExpression, field *ast.FieldExpressio
 	if receiver.Constraint()!=nil && c.solver.IsRigid(receiver.ID()) {
 		return c.constrainedMethodCall(node,field,receiver.Constraint(),ret)
 	}
-	if id := c.methods[methodKey{receiver.ID(),field.Name.Literal}]; id != 0 {
+	key:=methodKey{receiver.ID(),field.Name.Literal}
+	if id := c.methods[key]; id != 0 {
 		return c.userMethodCall(node,field,id,ret)
+	}
+	if method,ok:=findImportedMethod(c.moduleImports,key);ok {
+		c.result.Analysis.ImportedMethodCalls[node]=method
+		c.note(field,method.Signature)
+		return c.callFunction(node,method.Signature,ret)
 	}
 	if receiver.Kind() == types.Struct {
 		return c.recordMemberCall(node, field, receiver, intrinsic || c.eagerMemberArguments(node), ret)

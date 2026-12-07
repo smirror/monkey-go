@@ -1,27 +1,74 @@
 package object
 
-import "monkey-go/src/types"
+import (
+	"maps"
+	"monkey-go/src/types"
+)
 
 type methodIdentity struct {
 	receiver types.ID
 	name string
 }
 
-// Methods are installed only by an executed, checked declaration. The
-// registry is session-local and append-only, shared by captured environments.
-// This permits erased generic code to dispatch to types declared later,
-// without changing its captured lexical value bindings.
+// Each session owns one registry. Module initialization uses a transaction
+// overlay: checked calls made during initialization can see the newly
+// executed declarations, but a failed initialization publishes none of
+// those registrations. Successfully initialized nested modules commit
+// independently, just like the module value cache.
+type nominalMethodRegistry struct {
+	ready map[methodIdentity]*Function
+	pending []map[methodIdentity]*Function
+}
+
+func newNominalMethodRegistry() *nominalMethodRegistry {
+	return &nominalMethodRegistry{ready:make(map[methodIdentity]*Function)}
+}
+
+// ShareNominalMethods shares only the checked nominal registry, not
+// lexical bindings, builtin capabilities or captured environments.
+func (e *Environment) ShareNominalMethods(root *Environment) {
+	e.methods=root.methods
+}
+
+// BeginNominalMethodTransaction must be finished once, in LIFO order.
+// Engine sessions serialize all execution, including nested imports.
+func (e *Environment) BeginNominalMethodTransaction() func(bool) {
+	registry:=e.methods
+	registry.pending=append(registry.pending,make(map[methodIdentity]*Function))
+	return func(commit bool) {
+		last:=len(registry.pending)-1
+		methods:=registry.pending[last]
+		registry.pending[last]=nil
+		registry.pending=registry.pending[:last]
+		if commit {maps.Copy(registry.ready,methods)}
+	}
+}
+
+func (r *nominalMethodRegistry) lookup(key methodIdentity) (*Function,bool) {
+	for i:=len(r.pending)-1;i>=0;i-- {
+		if fn,ok:=r.pending[i][key];ok {return fn,true}
+	}
+	fn,ok:=r.ready[key]
+	return fn,ok
+}
+
+// Registration requires an executed checked declaration and a unique
+// receiver/name. Concrete local calls still use their lexical binding;
+// checked imported and constrained calls use this nominal registry.
 func (e *Environment) RegisterNominalMethod(layout *types.Type,name string,fn *Function) bool {
-	if (layout.Kind()!=types.Struct && layout.Kind()!=types.Enum) || name=="" || fn==nil || e.methods==nil {
+	if (layout.Kind()!=types.Struct && layout.Kind()!=types.Enum) || layout.IsModuleNamespace() || name=="" || fn==nil || e.methods==nil {
 		return false
 	}
 	key:=methodIdentity{layout.ID(),name}
-	if _,exists:=e.methods[key];exists {return false}
-	e.methods[key]=fn
+	if _,exists:=e.methods.lookup(key);exists {return false}
+	target:=e.methods.ready
+	if n:=len(e.methods.pending);n!=0 {target=e.methods.pending[n-1]}
+	target[key]=fn
 	return true
 }
 
 func (e *Environment) LookupNominalMethod(receiver Object,name string) (*Function,bool) {
+	if e.methods==nil {return nil,false}
 	var layout *types.Type
 	switch v:=receiver.(type) {
 	case *Record:
@@ -31,6 +78,5 @@ func (e *Environment) LookupNominalMethod(receiver Object,name string) (*Functio
 	default:
 		return nil,false
 	}
-	fn,ok:=e.methods[methodIdentity{layout.ID(),name}]
-	return fn,ok
+	return e.methods.lookup(methodIdentity{layout.ID(),name})
 }

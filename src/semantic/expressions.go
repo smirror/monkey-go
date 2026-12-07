@@ -49,7 +49,7 @@ func (r *resolver) collectionExpression(expr ast.Expression, ctx context) {
 	case *ast.MatrixLiteral:
 		r.sequence(node.Elements, ctx)
 	case *ast.TupleLiteral:
-		r.sequence(node.Elements, ctx)
+		if node.ModuleExports {r.moduleExports(node,ctx)} else {r.sequence(node.Elements,ctx)}
 	case *ast.HashMapLiteral:
 		r.hashMap(node, ctx)
 	case *ast.RecordLiteral:
@@ -57,6 +57,11 @@ func (r *resolver) collectionExpression(expr ast.Expression, ctx context) {
 	case *ast.FieldExpression:
 		r.member(node, ctx)
 	case *ast.IndexExpression:
+		if r.memberBracket(node,ctx) {return}
+		if node.Index == nil {
+			r.errorAt(node.Span(), "type-only arguments require a generic call or declared type member")
+			return
+		}
 		r.expression(node.Left, ctx)
 		r.subscriptCoordinates(node.Indices(), ctx)
 	default:
@@ -104,6 +109,9 @@ func (r *resolver) assignmentPath(path ast.AssignmentPath, use Use, ctx context)
 }
 
 func (r *resolver) function(node *ast.FunctionLiteral, ctx context) {
+	for _,param:=range node.TypeParameters {r.typeSyntax(param,ctx)}
+	for _,param:=range node.Parameters {r.typeSyntax(param.Annotation,ctx)}
+	r.typeSyntax(node.ReturnType,ctx)
 	local := r.enterFrame(ctx, FunctionFrame, FunctionScope)
 	r.result.Functions[node] = local.scope.info.Frame
 	for _, param := range node.Parameters {

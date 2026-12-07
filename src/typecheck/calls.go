@@ -7,13 +7,18 @@ import (
 )
 
 func (c *checker) call(node *ast.CallExpression, expected *types.Type, ret *returns) *types.Type {
-	if index, ok := node.Function.(*ast.IndexExpression); ok && c.result.Analysis.TypeApplications[index] {
-		return c.explicitCall(node, index, ret)
+	if c.result.Analysis.TypeCalls[node] { return c.typeConversion(node,ret) }
+	if index, ok := node.Function.(*ast.IndexExpression); ok {
+		if c.result.Analysis.TypeApplications[index] {return c.explicitCall(node,index,ret)}
+		if c.result.Analysis.MemberBrackets[index]!=nil {return c.memberBracketCall(node,index,ret)}
 	}
 	if field, ok := node.Function.(*ast.FieldExpression); ok {
 		return c.memberCall(node, field, expected, ret)
 	}
 	if name := c.builtinName(node.Function); name != "" {
+		if name=="import" && c.imports!=nil {
+			return c.staticImport(node)
+		}
 		return c.builtinCall(name, node, expected, ret)
 	}
 	if fn, ok := node.Function.(*ast.FunctionLiteral); ok {

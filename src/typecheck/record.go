@@ -9,6 +9,7 @@ func (c *checker) structDeclaration(node *ast.StructStatement) *types.Type {
 	if !c.typeNameAvailable(node.Name) {
 		return nil
 	}
+	if len(node.TypeParameters) != 0 { return c.genericStructDeclaration(node) }
 	fields := make([]types.Field, len(node.Fields))
 	for i, field := range node.Fields {
 		fields[i] = types.Field{Name: field.Name.Literal, Type: c.annotation(field.Type)}
@@ -19,15 +20,17 @@ func (c *checker) structDeclaration(node *ast.StructStatement) *types.Type {
 		return nil
 	}
 	c.declaredTypes[node.Name.Literal] = layout
+	c.ownedNominals[layout.NominalIdentity()]=true
 	return types.UnitType
 }
 
-func (c *checker) recordLiteral(node *ast.RecordLiteral, ret *returns) *types.Type {
-	layout := c.annotation(node.Type)
+func (c *checker) recordLiteral(node *ast.RecordLiteral, expected *types.Type, ret *returns) *types.Type {
+	layout := c.constructionLayout(node.Type, expected)
 	if layout.Kind() != types.Struct {
 		c.errorAt(node.Type.Span(), "record construction requires a declared struct")
 		return nil
 	}
+	c.requireRuntimeLayout(node.Type, layout)
 	fields := recordFields{layout: layout, seen: make(map[string]bool)}
 	exits := false
 	for _, field := range node.Fields {
@@ -41,7 +44,7 @@ func (c *checker) recordLiteral(node *ast.RecordLiteral, ret *returns) *types.Ty
 	if exits {
 		return types.NeverType
 	}
-	return layout
+	return c.solver.Resolve(layout)
 }
 
 type recordFields struct {
@@ -70,13 +73,15 @@ func (c *checker) requireRecordFields(node *ast.RecordLiteral, fields recordFiel
 	}
 }
 
-func (c *checker) recordField(node *ast.FieldExpression, ret *returns) *types.Type {
+func (c *checker) recordField(node *ast.FieldExpression, expected *types.Type, ret *returns) *types.Type {
+	if qualifier,chosen:=c.moduleEnumQualifier(node);chosen {
+		if qualifier==nil {return nil}
+		return c.enumMemberForType(node,qualifier,nil,expected,ret)
+	}
 	if c.result.Analysis.TypeMembers[node] {
-		if target:=c.fixedQualifier(node);target!=nil {
-			c.errorAt(node.Span(),"numeric type %s has no value member %s; use %s.from(value)",Display(target),node.Name.Literal,Display(target))
-			return nil
-		}
-		return c.enumMember(node, nil, ret)
+		if c.scalarMemberError(node,false) { return nil }
+		if ast.IsTaggedQualifier(node) { return c.taggedMember(node,nil,expected,ret) }
+		return c.enumMember(node, nil, expected, ret)
 	}
 	receiver := c.expression(node.Left, nil, ret)
 	if receiver.Kind() == types.Never {

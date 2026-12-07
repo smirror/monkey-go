@@ -9,6 +9,7 @@ type TupleLiteral struct {
 	SourceLocation
 	Token token.Token
 	Elements []Expression
+	ModuleExports bool // synthetic final tuple in a checked module only
 }
 
 func (t *TupleLiteral) expressionNode() {}

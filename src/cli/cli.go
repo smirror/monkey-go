@@ -3,6 +3,7 @@ package cli
 
 import (
 	"fmt"
+	"flag"
 	"io"
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/engine"
@@ -19,7 +20,7 @@ const (
 	ExitUsage   = 2
 )
 
-const usage = "Usage: monkey [repl [--types] [--module-root DIR] | run [--types] [--module-root DIR] [--fs-root DIR] [--fs-write] <file> [args...] | check [--types] <file> | verify --function NAME [options] <file> | help]\n"
+const usage = "Usage: monkey [repl [--types] [--module-root DIR] | run [--types] [--module-root DIR] [--fs-root DIR] [--fs-write] <file> [args...] | check [--types] [--module-root DIR] <file> | verify --function NAME [options] <file> | help]\n"
 
 // Streams separates the process boundary from the command implementation.
 // Callers supply non-nil readers and writers.
@@ -94,12 +95,20 @@ type fileExecution struct {
 }
 
 func runCheck(args []string, streams Streams) int {
-	mode := fileExecution{checkOnly: true}
-	if len(args) > 0 && args[0] == "--types" {
-		mode.checkTypes = true
-		args = args[1:]
+	flags:=flag.NewFlagSet("check",flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	typed:=flags.Bool("types",false,"check types")
+	path:=flags.String("module-root","","grant module source loading")
+	if err:=flags.Parse(args);err!=nil {return usageError(streams.Err,err.Error())}
+	if flags.NArg()!=1 {
+		if flags.NArg()==0 {return usageError(streams.Err,"missing source file")}
+		return usageError(streams.Err,"check takes exactly one source file")
 	}
-	return executeFile(args, streams, mode)
+	if *path!="" && !*typed {return usageError(streams.Err,"check --module-root requires --types")}
+	modules,root,err:=moduleGrant(*path,flags.Arg(0))
+	if err!=nil {return ioFailure(streams.Err,err)}
+	defer closeRoot(root)
+	return executeFile(flags.Args(),streams,fileExecution{checkOnly:true,checkTypes:*typed,modules:modules})
 }
 
 func executeFile(args []string, streams Streams, mode fileExecution) int {
@@ -119,7 +128,7 @@ func executeFile(args []string, streams Streams, mode fileExecution) int {
 func processSource(args []string, source string, streams Streams, mode fileExecution) int {
 	if mode.checkOnly {
 		if mode.checkTypes {
-			result := engine.AnalyzeTypes(args[0], source)
+			result := engine.NewTypeSessionWithModules(mode.modules).Analyze(args[0], source)
 			return reportDiagnostics(streams.Err, result.Diagnostics)
 		}
 		return reportDiagnostics(streams.Err, engine.Check(args[0], source))

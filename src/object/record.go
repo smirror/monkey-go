@@ -14,7 +14,7 @@ type Record struct {
 }
 
 func NewRecord(layout *types.Type, values []Object) (*Record, bool) {
-	if layout.Kind() != types.Struct || len(layout.Fields()) != len(values) {
+	if layout.Kind() != types.Struct || !types.Concrete(layout) || len(layout.Fields()) != len(values) {
 		return nil, false
 	}
 	for _, value := range values {
@@ -38,6 +38,7 @@ func (r *Record) Get(name string) (Object, bool) {
 // With replaces one field in a new record, preserving the nominal layout.
 // The payload type is checked by the source type checker, as for NewRecord.
 func (r *Record) With(name string, value Object) (*Record, bool) {
+	if r.layout.IsModuleNamespace() {return nil,false}
 	index, _, ok := r.layout.FieldIndex(name)
 	if !ok || value == nil || value.Type() == NULL_OBJ || value.Type() == ERROR_OBJ {
 		return nil, false

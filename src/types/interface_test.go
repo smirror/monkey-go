@@ -8,9 +8,9 @@ func TestInterfaceIdentityAndQuantification(t *testing.T) {
 	a,err:=NewInterface("A",[]Requirement{{Name:"read",Signature:read},{Name:"scale",Signature:scale}})
 	if err!=nil {t.Fatal(err)}
 	b,err:=NewInterface("B",[]Requirement{{Name:"scale",Signature:scale},{Name:"read",Signature:read}})
-	if err!=nil || a.ID()!=b.ID() {t.Fatal("structural interface identity",err)}
+	if err!=nil || a.ID()==b.ID() {t.Fatal("nominal interface identity",err)}
 	small,_:=NewInterface("Small",[]Requirement{{Name:"read",Signature:read}})
-	if !a.Includes(small) || small.Includes(a) || (*Interface)(nil).Includes(a) {t.Fatal("contract inclusion")}
+	if !a.Includes(a) || a.Includes(small) || small.Includes(a) || a.Includes(b) || (*Interface)(nil).Includes(a) {t.Fatal("contract inclusion")}
 	copy:=a.Methods();copy[0].Name="wrong"
 	if _,ok:=a.Method("read");!ok {t.Fatal("contract was mutated")}
 	var solver Solver
@@ -20,7 +20,7 @@ func TestInterfaceIdentityAndQuantification(t *testing.T) {
 	p,_:=Quantify([]*Type{x},callable(t,[]Parameter{{Type:x}},I64))
 	q,_:=Quantify([]*Type{y},callable(t,[]Parameter{{Type:y}},I64))
 	r,_:=Quantify([]*Type{z},callable(t,[]Parameter{{Type:z}},I64))
-	if !Equal(p,q)||Equal(p,r)||!Concrete(p) {t.Fatal("quantified constraints lost identity")}
+	if Equal(p,q)||Equal(p,r)||!Concrete(p) {t.Fatal("quantified constraints lost identity")}
 	body,bindings:=InstantiateWithBindings(p)
 	fresh:=bindings[x.ID()]
 	if fresh.ID()==x.ID() || fresh.Constraint()!=a || !Equal(body.Parameters()[0].Type,fresh) {t.Fatal("instantiation dropped contract")}

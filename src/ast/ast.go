@@ -425,8 +425,9 @@ type CallExpression struct {
 	Function  Expression  // Identifier or FunctionLiteral
 	Arguments []Expression
 	ResolvedMethod string // private closure symbol, set by checked lowering only
-	ConstrainedMethod bool // checked method requirement, dispatched by nominal receiver identity
-	NumericTarget *types.Type // checked static conversion, no runtime receiver
+	ConstrainedMethod bool // checked constrained/imported method, resolved by nominal receiver identity
+	ConversionTarget *types.Type // checked static scalar conversion, no runtime receiver
+	BuiltinTarget string // checked Option/Result tag, independent of lexical value bindings
 }
 
 func (ce *CallExpression) expressionNode()      {}
@@ -486,7 +487,7 @@ type IndexExpression struct {
 	Left          Expression
 	Index             Expression        // first coordinate; nil for type-only call syntax
 	AdditionalIndices []Expression      // remaining coordinates in the same brackets
-	TypeArguments     []*TypeExpression // candidate before a named call
+	TypeArguments     []*TypeExpression // candidate before a named/member call or member access
 }
 
 func (ie *IndexExpression) expressionNode()      {}

@@ -9,14 +9,22 @@ import (
 )
 
 // TypeSession is a persistent analysis-only session. It has no runtime
-// environment or I/O capabilities. Calls must be serialized by its owner.
+// environment or program I/O capabilities. A separate module-source grant
+// may be supplied for static dependencies. Calls must be serialized.
 type TypeSession struct {
 	state  *typecheck.State
 	macros *object.Environment
+	modules *moduleGraph
 }
 
 func NewTypeSession() *TypeSession {
+	return NewTypeSessionWithModules(ModuleOptions{})
+}
+
+// NewTypeSessionWithModules grants only source reads, not program I/O.
+func NewTypeSessionWithModules(options ModuleOptions) *TypeSession {
 	return &TypeSession{
+		modules: newModuleGraph(options),
 		state:  newTypeState(),
 		macros: object.NewEnvironment(),
 	}
@@ -30,10 +38,12 @@ func (s *TypeSession) Analyze(filename, source string) *typecheck.Result {
 	if s.state == nil {
 		*s = *NewTypeSession()
 	}
-	result, macros := analyzeSubmission(filename, source, s.state, s.macros)
+	staged := s.modules.stage()
+	result, macros := analyzeSubmissionWithImports(filename,source,s.state,s.macros,staged.importer(modulePath(staged.options.Entry)))
 	if result.Next != nil && len(result.Diagnostics) == 0 {
 		s.state = result.Next
 		s.macros = macros
+		s.modules=staged
 	}
 	return result
 }
@@ -51,11 +61,11 @@ func newTypeState() *typecheck.State {
 // Analyze a tentative source submission using the same boundary for
 // analysis-only clients and checked execution. Neither the lexical nor
 // macro snapshot is installed here; its caller owns the commit policy.
-func analyzeSubmission(filename, source string, state *typecheck.State, macros *object.Environment) (*typecheck.Result, *object.Environment) {
+func analyzeSubmissionWithImports(filename,source string,state *typecheck.State,macros *object.Environment,imports typecheck.ImportResolver) (*typecheck.Result,*object.Environment) {
 	staged := macros.Capture()
 	program, diagnostics := prepare(filename, source, staged)
 	if len(diagnostics) != 0 {
 		return &typecheck.Result{Diagnostics: diagnostics}, staged
 	}
-	return typecheck.Check(program.(*ast.Program), state), staged
+	return typecheck.CheckWithImports(program.(*ast.Program), state, imports), staged
 }

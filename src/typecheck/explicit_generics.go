@@ -30,9 +30,6 @@ func (c *checker) namedGenericFunction(node *ast.LetStatement, fn *ast.FunctionL
 // Check the definition once with rigid type parameters. Only after the
 // body is valid do we construct a first-class quantified callable.
 func (c *checker) checkExplicitGeneric(fn *ast.FunctionLiteral, binder *ast.Identifier, remember bool) *types.Type {
-	if !c.validGenericAnnotations(fn) {
-		return nil
-	}
 	outerBindings := maps.Clone(c.bindings)
 	restore := c.enterTypeParameterScope()
 	defer restore()
@@ -48,8 +45,7 @@ func (c *checker) checkExplicitGeneric(fn *ast.FunctionLiteral, binder *ast.Iden
 	// Do not publish a quantified signature with an unresolved inference
 	// variable. Only the declared type parameters (including enclosing
 	// rigid parameters) may remain free in an inferred signature.
-	if fn.ReturnType == nil && !c.inferredGenericSignatureIsClosed(typ) {
-		c.errorAt(fn.Span(), "cannot infer generic result type; provide a result annotation")
+	if !c.checkInferredGenericSignature(fn, typ) {
 		return nil
 	}
 	if !c.noRigidEscape(fn, outerBindings, ids) {
@@ -100,14 +96,23 @@ func (c *checker) beginGenericRecursion(binder *ast.Identifier, provisional *typ
 	return id
 }
 
-func (c *checker) validGenericAnnotations(fn *ast.FunctionLiteral) bool {
-	// Parameters still declare their types; result types may be inferred
-	// from the checked body without specializing the rigid type parameters.
-	for _, param := range fn.Parameters {
-		if param.Annotation == nil {
-			c.errorAt(param.Span(), "explicit generic function parameters require type annotations")
+// An explicit list of type parameters is exhaustive: inference can resolve
+// missing annotations to concrete or already declared rigid types, but
+// cannot silently introduce another universally quantified parameter.
+func (c *checker) checkInferredGenericSignature(fn *ast.FunctionLiteral, typ *types.Type) bool {
+	if typ.Kind() != types.Function {
+		return false
+	}
+	params := typ.Parameters()
+	for i, param := range fn.Parameters {
+		if param.Annotation == nil && !c.inferredGenericSignatureIsClosed(params[i].Type) {
+			c.errorAt(param.Span(), "cannot infer generic parameter type for %s; provide a parameter annotation", param.Value)
 			return false
 		}
+	}
+	if fn.ReturnType == nil && !c.inferredGenericSignatureIsClosed(typ.Arguments()[0]) {
+		c.errorAt(fn.Span(), "cannot infer generic result type; provide a result annotation")
+		return false
 	}
 	return true
 }
@@ -143,11 +148,8 @@ func (c *checker) declareTypeParameters(parameters []*ast.TypeExpression) []*typ
 		seen[name] = true
 		var constraint *types.Interface
 		if parameter.Constraint!=nil {
-			constraint=c.interfaces[parameter.Constraint.Token.Literal]
-			if constraint==nil {
-				c.errorAt(parameter.Constraint.Span(),"unknown interface constraint %s",parameter.Constraint.Token.Literal)
-				continue
-			}
+			constraint=c.interfaceNamed(parameter.Constraint)
+			if constraint==nil {continue}
 		}
 		typ := c.solver.NewConstrainedRigidVariable(name,constraint)
 		c.typeNames[name] = typ
@@ -226,5 +228,5 @@ func reservedTypeName(name string) bool {
 }
 
 func (c *checker) reservedParameterName(name string) bool {
-	return reservedTypeName(name) || c.declaredTypes[name] != nil || c.interfaces[name]!=nil
+	return reservedTypeName(name) || c.declaredTypes[name] != nil || c.genericTypes[name] != nil || c.interfaces[name]!=nil
 }

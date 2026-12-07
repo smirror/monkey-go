@@ -56,6 +56,10 @@ type Type struct {
 	constraint *Interface // immutable method requirement on a quantified variable
 	bound []*Type // universally quantified variables
 	structName string
+	moduleNamespace bool // internal closed module export layout, not a source type name
+	moduleMembers ModuleMembers // immutable checked public signatures and impls
+	moduleTypes map[string]ExportedType // static-only namespace exports; never runtime fields
+	nominal *Nominal
 	fields []Field
 	variants []Variant
 }

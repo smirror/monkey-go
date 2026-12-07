@@ -32,15 +32,17 @@ const maxModuleDepth = 64
 type moduleLoader struct {
 	options ModuleOptions
 	runtime evaluator.RuntimeOptions
-	ready   map[modulePath]*object.HashMap
+	ready   map[modulePath]object.Object
 	loading map[modulePath]bool
+	checked *moduleGraph // non-nil only in typed sessions
+	methodRoot *object.Environment // shares only the nominal registry
 }
 
 func newModuleLoader(options ModuleOptions, runtime evaluator.RuntimeOptions) *moduleLoader {
 	return &moduleLoader{
 		options: options,
 		runtime: runtime,
-		ready:   make(map[modulePath]*object.HashMap),
+		ready:   make(map[modulePath]object.Object),
 		loading: make(map[modulePath]bool),
 	}
 }
@@ -52,7 +54,11 @@ func (l *moduleLoader) environment(importer modulePath) *object.Environment {
 			return l.load(importer, name)
 		}
 	}
-	return evaluator.NewRuntimeEnvironmentWithOptions(options)
+	env:=evaluator.NewRuntimeEnvironmentWithOptions(options)
+	if l.checked!=nil {
+		if l.methodRoot==nil {l.methodRoot=env} else {env.ShareNominalMethods(l.methodRoot)}
+	}
+	return env
 }
 
 func (l *moduleLoader) load(importer modulePath, name string) object.Object {
@@ -75,9 +81,15 @@ func (l *moduleLoader) initialize(name modulePath) object.Object {
 	}
 	l.loading[name] = true
 	defer delete(l.loading, name)
-	namespace := l.evaluate(name)
-	if exports, ok := namespace.(*object.HashMap); ok {
-		l.ready[name] = exports
+	var namespace object.Object
+	if l.checked!=nil {
+		namespace=l.evaluateChecked(name)
+	} else {
+		namespace=l.evaluate(name)
+	}
+	switch namespace.(type) {
+	case *object.HashMap, *object.Record:
+		l.ready[name] = namespace
 	}
 	return namespace
 }

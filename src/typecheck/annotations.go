@@ -23,14 +23,21 @@ func displayType(t *types.Type, names map[types.ID]string) string {
 	case types.Quantified:
 		return displayQuantified(t, names)
 	case types.Struct:
-		return t.StructName()
+		return displayNominal(t.StructName(), t.Arguments(), names)
 	case types.Enum:
-		return t.EnumName()
+		return displayNominal(t.EnumName(), t.Arguments(), names)
 	case types.Function:
 		return displayFunction(t, names)
 	default:
 		return displayComposite(t, names)
 	}
+}
+
+func displayNominal(name string, args []*types.Type, names map[types.ID]string) string {
+	if len(args) == 0 { return name }
+	items := make([]string, len(args))
+	for i, arg := range args { items[i] = displayType(arg, names) }
+	return name + "[" + strings.Join(items, ",") + "]"
 }
 
 func displayVariable(t *types.Type) string {
@@ -97,12 +104,25 @@ func (c *checker) annotationArguments(nodes []*ast.TypeExpression) []*types.Type
 }
 
 func (c *checker) namedType(node *ast.TypeExpression) *types.Type {
+	if node.Qualifier.Literal!="" {
+		entry,ok:=c.moduleType(node)
+		if !ok {return nil}
+		if entry.Contract!=nil {
+			c.errorAt(node.Span(),"interface %s is only a generic constraint",node.String())
+			return nil
+		}
+		if entry.Generic!=nil {return c.applyNominal(node,entry.Generic,c.annotationArguments(node.Arguments))}
+		return c.declaredAnnotation(node,entry.Closed)
+	}
 	name := node.Token.Literal
 	if typ := c.typeNames[name]; typ != nil {
 		if len(node.Arguments) != 0 {
 			c.errorAt(node.Span(), "type parameter %s takes no type arguments", name)
 		}
 		return typ
+	}
+	if declaration := c.genericTypes[name]; declaration != nil {
+		return c.applyNominal(node, declaration, c.annotationArguments(node.Arguments))
 	}
 	if typ := c.declaredTypes[name]; typ != nil {
 		return c.declaredAnnotation(node, typ)

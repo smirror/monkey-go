@@ -31,6 +31,7 @@ execution are not installed (type declarations and macros follow their
 separate declaration rules). Constant initializers are checked and folded
 before execution; invalid initializers prevent execution of the submission.
 
-Typed imports are not supported. Static checking does not prevent all
+Typed imports require an explicit module-source grant; see
+[typed modules](typed-modules.md). Static checking does not prevent all
 runtime errors. For rules on annotations, inference, assignability and
 narrowing, see [static type checking](type-checking.md).

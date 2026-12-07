@@ -48,6 +48,8 @@ func substituteStructure(t *Type, replacements map[ID]*Type) *Type {
 		args[i] = Substitute(arg, replacements)
 	}
 	switch t.Kind() {
+	case Struct, Enum:
+		return t.reapplyNominal(args)
 	case Union:
 		joined, _ := Join(args...)
 		return joined

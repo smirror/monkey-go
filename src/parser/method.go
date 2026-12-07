@@ -5,46 +5,44 @@ import (
 	"monkey-go/src/token"
 )
 
-// Named functions and qualified methods share a callable header and body.
-// An unqualified name declares the same immutable binding as let name = fn(...).
+// Normalize named functions and methods to the same callable representation.
 func (p *Parser) parseNamedCallableDeclaration() ast.Statement {
 	open := p.curToken
 	p.nextToken()
 	name := p.curToken
-	var receiver *ast.TypeExpression
-	if p.peekTokenIs(token.DOT) {
-		receiver = &ast.TypeExpression{Token: name, Form: ast.NamedType}
-		p.locate(receiver, name.Span)
-		p.nextToken()
-		if !p.expectPeek(token.IDENT) {
-			return nil
-		}
-		name = p.curToken
+	if open.Literal == "method" {
+		receiver := p.parseMemberTypeAtom()
+		if receiver == nil || !p.expectPeek(token.DOT) || !p.expectPeek(token.IDENT) { return nil }
+		if node := p.parseMethodBody(open, receiver, p.curToken); node != nil { return node }
+		return nil
 	}
+	fn := p.parseDeclaredFunction(open)
+	if fn == nil { return nil }
+	binding := open
+	binding.Type, binding.Literal = token.LET, "let"
+	return &ast.LetStatement{Token: binding, Name: identifier(name), Value: fn}
+}
+
+func (p *Parser) parseDeclaredFunction(open token.Token) *ast.FunctionLiteral {
 	header, ok := p.parseCallableHeader(token.FUNCTION)
-	if !ok {
-		return nil
-	}
+	if !ok { return nil }
 	body := p.parseCallableBody()
-	if body == nil {
-		return nil
-	}
-	fn := &ast.FunctionLiteral{
-		Token: open, TypeParameters: header.typeParams,
-		Parameters: header.params, ReturnType: header.result, Body: body,
-	}
+	if body == nil { return nil }
+	fnToken := open
+	fnToken.Type, fnToken.Literal = token.FUNCTION, "fn"
+	fn := &ast.FunctionLiteral{Token: fnToken, TypeParameters: header.typeParams,
+		Parameters: header.params, ReturnType: header.result, Body: body}
 	p.locate(fn, open.Span)
-	if p.peekTokenIs(token.SEMICOLON) {
-		p.nextToken()
-	}
-	if receiver == nil {
-		// Keep the source span of fn while normalizing the AST to an ordinary
-		// let binding. All existing macro, recursion and type rules apply.
-		binding := open
-		binding.Type, binding.Literal = token.LET, "let"
-		return &ast.LetStatement{Token: binding, Name: identifier(name), Value: fn}
-	}
+	if p.peekTokenIs(token.SEMICOLON) { p.nextToken() }
+	return fn
+}
+
+func (p *Parser) parseMethodBody(open token.Token, receiver *ast.TypeExpression, name token.Token) *ast.MethodStatement {
+	fn := p.parseDeclaredFunction(open)
+	if fn == nil { return nil }
 	hidden := name
-	hidden.Literal = "$method$" + receiver.Token.Literal + "." + name.Literal
-	return &ast.MethodStatement{Token: open, Receiver: receiver, Name: name, Binding: identifier(hidden), Function: fn}
+	hidden.Literal = "$method$" + receiver.String() + "." + name.Literal
+	node := &ast.MethodStatement{Token: open, Receiver: receiver, Name: name, Binding: identifier(hidden), Function: fn}
+	p.locate(node, open.Span)
+	return node
 }

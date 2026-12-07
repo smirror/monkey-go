@@ -82,6 +82,7 @@ func (c *checker) let(node *ast.LetStatement, ret *returns) *types.Type {
 		c.note(node.Value, actual)
 	}
 	c.bind(node.Name, actual)
+	if c.result.Analysis.RootModuleImports[node] && actual.IsModuleNamespace() {c.activateModule(actual,node)}
 	return actual
 }
 
@@ -145,6 +146,8 @@ func (c *checker) declarationOrControl(node ast.Statement, ret *returns) *types.
 		return c.methodDeclaration(n)
 	case *ast.InterfaceStatement:
 		return c.interfaceDeclaration(n)
+	case *ast.ImplStatement:
+		return c.implDeclaration(n)
 	default:
 		return c.control(node, ret)
 	}

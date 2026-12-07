@@ -6,18 +6,33 @@ func (r *resolver) rootStatements(nodes []ast.Statement, ctx context) {
 	for _, node := range nodes {
 		switch decl := node.(type) {
 		case *ast.TypeAliasStatement:
+			r.typeSyntax(decl.Target,ctx)
 			r.state.typeShapes[decl.Name.Literal] = r.annotationShape(decl.Target)
 		case *ast.StructStatement:
+			for _,param:=range decl.TypeParameters {r.typeSyntax(param,ctx)}
+			for _,field:=range decl.Fields {r.typeSyntax(field.Type,ctx)}
 			r.state.typeShapes[decl.Name.Literal] = annotationShape{}
 		case *ast.EnumStatement:
+			for _,param:=range decl.TypeParameters {r.typeSyntax(param,ctx)}
+			for _,variant:=range decl.Variants {for _,typ:=range variant.Payload {r.typeSyntax(typ,ctx)}}
 			r.state.typeShapes[decl.Name.Literal] = annotationShape{}
 		case *ast.MethodStatement:
 			r.methodDeclaration(decl, ctx)
+		case *ast.ImplStatement:
+			r.typeSyntax(decl.Receiver,ctx)
+			r.typeSyntax(decl.Contract,ctx)
+			for _, method := range decl.Methods {
+				r.methodDeclaration(method, ctx)
+			}
+			r.declare(declaration{name: decl.Binding, kind: LocalBinding}, ctx)
 		case *ast.InterfaceStatement:
 			r.state.typeShapes[decl.Name.Literal]=annotationShape{}
-			for _,m:=range decl.Methods {r.state.interfaceMethods[m.Name.Literal]=true}
+			for _,m:=range decl.Methods {r.typeSyntax(m.Signature,ctx);r.state.interfaceMethods[m.Name.Literal]=true}
 		default:
 			r.statement(node, ctx)
+			if binding,ok:=node.(*ast.LetStatement);ok && !binding.Mutable && !binding.Constant && r.isModuleImport(binding.Value) {
+				r.result.RootModuleImports[binding]=true
+			}
 		}
 	}
 }

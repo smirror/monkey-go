@@ -15,17 +15,18 @@ type methodKey struct {
 // Methods are declaration-ordered, closed functions. The first parameter
 // is an ordinary value binding with its type supplied by the qualifier.
 func (c *checker) methodDeclaration(node *ast.MethodStatement) *types.Type {
+	return c.methodWithContract(node, nil)
+}
+
+func (c *checker) methodWithContract(node *ast.MethodStatement, contract *types.Type) *types.Type {
 	layout := c.annotation(node.Receiver)
-	if layout.Kind() != types.Struct && layout.Kind() != types.Enum {
-		c.errorAt(node.Receiver.Span(),"method receiver requires a declared struct or enum")
-		return nil
-	}
+	if !c.validMethodOwner(layout,node.Receiver.Span(),"method") {return nil}
 	fn := node.Function
 	if !c.validMethodHeader(node) {
 		return nil
 	}
 	key := methodKey{layout.ID(),node.Name.Literal}
-	if c.methods[key] != 0 {
+	if _,imported:=findImportedMethod(c.moduleImports,key);c.methods[key]!=0 || imported {
 		c.errorAt(node.Name.Span,"duplicate method %s on %s",key.name,Display(layout))
 		return nil
 	}
@@ -33,7 +34,16 @@ func (c *checker) methodDeclaration(node *ast.MethodStatement) *types.Type {
 		c.errorAt(node.Name.Span,"method %s conflicts with field on %s",key.name,Display(layout))
 		return nil
 	}
-	shape := c.shape(fn,nil)
+	var expected *types.Type
+	if contract != nil {
+		params := append([]types.Parameter{{Type: layout}}, contract.Parameters()...)
+		expected = functionType(params, contract.Arguments()[0])
+		if len(fn.Parameters) != len(params) {
+			c.errorAt(node.Span(), "method %s has wrong parameter count", key.name)
+			return nil
+		}
+	}
+	shape := c.shape(fn,expected)
 	shape.params[0].Type = layout
 	id := c.binding(node.Binding)
 	// Earlier constraint instantiations retain their declaration-order view.
@@ -44,6 +54,10 @@ func (c *checker) methodDeclaration(node *ast.MethodStatement) *types.Type {
 	typ = c.solver.Resolve(typ)
 	if !types.Concrete(typ) {
 		c.errorAt(node.Span(),"cannot infer closed method type; provide annotations")
+		return nil
+	}
+	if expected != nil && !types.Equal(typ, expected) {
+		c.errorAt(node.Span(), "method %s has %s, expected %s", key.name, Display(typ), Display(expected))
 		return nil
 	}
 	c.bind(node.Binding,typ)

@@ -4,11 +4,11 @@ import "testing"
 
 func TestConstrainedGenericMethodsAcrossSubmissions(t *testing.T) {
 	s:=NewSession(Options{Typed:true})
-	executeTypedWant(t,s,"interface Reader{fn read()->i64};","()")
+	executeTypedWant(t,s,"interface Reader{read(self)->i64};","()")
 	// Define and capture the generic function before any implementation.
 	executeTypedWant(t,s,"let read=fn[T:Reader](x:T)->i64{x.read()}; let relay=fn[T:Reader](x:T)->i64{read(x)}; ()","()")
-	executeTypedWant(t,s,"struct P{x:i64}; fn P.read(self)->i64{self.x}; let p=new P{x:42}; p.read()","42")
-	executeTypedWant(t,s,"enum E{Empty,Value(i64)}; fn E.read(self)->i64{match self{E.Empty=>0,E.Value(n)=>n}}; (read(p),read[E](E.Value(21)),relay(p))","(42, 21, 42)")
+	executeTypedWant(t,s,"struct P{x:i64}; impl P: Reader {read(self){self.x}}; let p=new P{x:42}; p.read()","42")
+	executeTypedWant(t,s,"enum E{Empty,Value(i64)}; impl E: Reader {read(self){match self{E.Empty=>0,E.Value(n)=>n}}}; (read(p),read[E](E.Value(21)),relay(p))","(42, 21, 42)")
 	executeTypedWant(t,s,"let alias=read; alias(p)","42")
 	executeTypedWant(t,s,"let f:fn(P)->i64=read; f(p)","42")
 	executeTypedWant(t,s,"[p,p].map(read)","[42, 42]")
@@ -20,25 +20,25 @@ func TestConstrainedGenericMethodsAcrossSubmissions(t *testing.T) {
 
 func TestConstraintMethodsEvaluateReceiverAndArgumentsOnce(t *testing.T) {
 	s:=NewSession(Options{Typed:true})
-	executeTypedWant(t,s,"interface Scaler{fn scale(i64)->i64}; let call=fn[T:Scaler](x:T,n:i64)->i64{x.scale(n)}; let mut count=0; struct P{x:i64}; fn P.scale(self,n:i64)->i64{count=count*10+3;self.x*n}; let make=fn()->P{count=count*10+1;new P{x:21}}; let arg=fn()->i64{count=count*10+2;2}; call(make(),arg())","42")
+	executeTypedWant(t,s,"interface Scaler{scale(self, p1: i64)->i64}; let call=fn[T:Scaler](x:T,n:i64)->i64{x.scale(n)}; let mut count=0; struct P{x:i64}; impl P: Scaler {scale(self,n){count=count*10+3;self.x*n}}; let make=fn()->P{count=count*10+1;new P{x:21}}; let arg=fn()->i64{count=count*10+2;2}; call(make(),arg())","42")
 	executeTypedWant(t,s,"count","123")
 	executeTypedWant(t,s,"let count=0; call(make(),arg()); count","0")
 	executeTypedWant(t,s,"let rec=fn[T:Scaler](x:T,n:i64)->i64{if(n==0){x.scale(2)}else{rec[T](x,n-1)}}; rec(new P{x:21},3)","42")
-	executeTypedWant(t,s,"let twice=macro(x){x+x}; struct Q{x:i64}; fn Q.scale(self,n:i64)->i64{twice(self.x)*n}; call(new Q{x:7},3)","42")
+	executeTypedWant(t,s,"let twice=macro(x){x+x}; struct Q{x:i64}; impl Q: Scaler {scale(self,n){twice(self.x)*n}}; call(new Q{x:7},3)","42")
 }
 
 func TestConstraintRegistryAndExecutedMethods(t *testing.T) {
 	s:=NewSession(Options{Typed:true})
-	executeTypedWant(t,s,"interface Reader{fn read()->i64}; let read=fn[T:Reader](x:T)->i64{x.read()}; struct P{x:i64}; let p=new P{x:42}; ()","()")
-	typedFailureWant(t,s,"1/0; fn P.read(self)->i64{self.x};","division by zero")
-	typedFailureWant(t,s,"read(p)","missing method read")
-	executeTypedWant(t,s,"fn P.read(self)->i64{self.x}; read(p)","42")
-	typedFailureWant(t,s,"fn P.read(self)->i64{0}","duplicate method")
+	executeTypedWant(t,s,"interface Reader{read(self)->i64}; let read=fn[T:Reader](x:T)->i64{x.read()}; struct P{x:i64}; let p=new P{x:42}; ()","()")
+	typedFailureWant(t,s,"1/0; impl P: Reader {read(self){self.x}};","division by zero")
+	typedFailureWant(t,s,"read(p)","missing explicit impl")
+	executeTypedWant(t,s,"impl P: Reader {read(self){self.x}}; read(p)","42")
+	typedFailureWant(t,s,"impl P: Reader {read(self){0}}","duplicate impl")
 	executeTypedWant(t,s,"read(p)","42")
-	typedFailureWant(t,s,"interface Wrong{fn bad()->Missing}","unknown or unsupported type")
+	typedFailureWant(t,s,"interface Wrong{bad(self)->Missing}","unknown or unsupported type")
 	typedFailureWant(t,s,"let f=fn[T:Wrong](x:T)->T{x}","unknown interface constraint")
-	typedFailureWant(t,NewSession(Options{}),"interface Reader{fn read()->i64}","type declarations require static checking")
+	typedFailureWant(t,NewSession(Options{}),"interface Reader{read(self)->i64}","type declarations require static checking")
 	other:=NewSession(Options{Typed:true})
-	executeTypedWant(t,other,"interface Reader{fn read()->i64}; let read=fn[T:Reader](x:T)->i64{x.read()}; struct P{x:i64}; ()","()")
-	typedFailureWant(t,other,"read(new P{x:42})","missing method read")
+	executeTypedWant(t,other,"interface Reader{read(self)->i64}; let read=fn[T:Reader](x:T)->i64{x.read()}; struct P{x:i64}; ()","()")
+	typedFailureWant(t,other,"read(new P{x:42})","missing explicit impl")
 }

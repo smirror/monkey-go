@@ -50,19 +50,19 @@ let add = fn(a: i64, b: i64) -> i64 { a + b };
   annotated higher-rank boundaries. Mutable cells are not implicitly generalized.
   Higher-order callbacks use input types as contextual parameter types.
   By-name arguments check their deferred result, including local returns.
-- Builtin signatures are checked without executing callbacks or I/O. Dynamic
-  imports, general overloaded builtin values/aliases, broad overload solving
+- Builtin signatures are checked without executing callbacks or I/O. Computed
+  import paths, general overloaded builtin values/aliases, broad overload solving
   and full definite-return analysis are not supported.
   Explicit named generic declarations and same-instantiation recursion are
-  supported. Generic parameters require annotations; the result type may be
-  inferred when it is fully determined. See [explicit generics](explicit-generics.md). Typed direct
+  supported. Parameter and result annotations may be omitted when inference
+  determines the signature using concrete types or declared rigid parameters. See [explicit generics](explicit-generics.md). Typed direct
   callback literals and callable bindings are supported; builtin-as-value
   signatures need further work.
 
 ## Flow-sensitive narrowing
 
 Stable immutable, eager bindings may acquire a narrower read type from
-`x == none()`, `x != none()`, `x.isSome()`, or `x.isOk()` using the
+`x == Option.None`, `x != Option.None`, `x.isSome()`, or `x.isOk()` using the
 resolved intrinsic method identities. Negation, short-circuit and/or, both if branches,
 early exits, and the true path of while conditions propagate those facts.
 At a normal control-flow join only facts supported by all remaining paths
@@ -132,7 +132,7 @@ evaluation during checking. The initializer must resolve to a closed type;
 empty collections require an annotation. Other code is still never executed
 during analysis. See [compile-time constants](constants.md).
 
-Enum declarations define nominal, closed types with zero or more typed
+Enum declarations define nominal types with zero or more typed
 payload positions per variant. Qualified constructors check exact arity and
 contextual payload types; qualified patterns resolve declaration identity,
 not just tag spelling. Coverage checks combinations of payload patterns.
@@ -149,8 +149,17 @@ signature. There is no implicit receiver update. See
 
 ## Interface constraints
 
-Closed structural method requirements may constrain quantified type parameters
+Closed nominal interface contracts may constrain quantified type parameters
 with `T: InterfaceName`. Generic bodies are checked against the contract;
-all inferred or explicit instantiations are verified against the nominal
-method set visible at that site. Bounds remain in effect through higher-order
+all inferred or explicit instantiations require an explicit implementation
+visible at that site. Bounds remain in effect through higher-order
 specialization. See [interface constraints](interface-constraints.md).
+
+Generic Struct and Enum applications retain declaration identity and invariant
+type arguments. Constructor inference uses payloads and expected types;
+checked runtime layouts must be concrete. See [named types](type-declarations.md).
+
+Literal-path imports in checked sessions can expose a statically typed,
+immutable module namespace. Each export has its own closed type; module
+source must be granted and checked before execution. See
+[typed modules](typed-modules.md).

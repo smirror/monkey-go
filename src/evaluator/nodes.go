@@ -20,7 +20,7 @@ func evalStatement(node ast.Statement, env *object.Environment) object.Object {
 		return evalDestructure(node, env)
 	case *ast.MethodStatement:
 		return evalMethodDeclaration(node, env)
-	case *ast.TypeAliasStatement, *ast.StructStatement, *ast.EnumStatement, *ast.InterfaceStatement:
+	case *ast.TypeAliasStatement, *ast.StructStatement, *ast.EnumStatement, *ast.InterfaceStatement, *ast.ImplStatement:
 		return newError("type declarations require static checking")
 	default:
 		return evalControlStatement(node, env)
@@ -179,8 +179,20 @@ func declareFunction(node *ast.LetStatement, literal *ast.FunctionLiteral, env *
 }
 
 func evalCallExpression(node *ast.CallExpression, env *object.Environment) object.Object {
-	if node.NumericTarget!=nil {
+	if node.ConversionTarget!=nil {
 		return evalFixedConversion(node,env)
+	}
+	if node.BuiltinTarget!="" {
+		return evalTagConstructor(node.BuiltinTarget,node.Arguments,env)
+	}
+	if name,ok:=node.Function.(*ast.Identifier);ok {
+		if target,ok:=types.SourcePrimitive(name.Value);ok && types.ScalarConversionTarget(target) && !visibleValue(name,env) {
+			// Unchecked code can use the same scalar conversion syntax;
+			// source aliases still require successful static analysis.
+			copy:=*node
+			copy.ConversionTarget=target
+			return evalFixedConversion(&copy,env)
+		}
 	}
 	if field, ok := node.Function.(*ast.FieldExpression); ok {
 		return evalMemberCall(node, field, env)

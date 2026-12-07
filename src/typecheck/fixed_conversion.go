@@ -5,34 +5,50 @@ import (
 	"monkey-go/src/types"
 )
 
-func (c *checker) fixedQualifier(field *ast.FieldExpression) *types.Type {
-	name:=field.Left.(*ast.Identifier).Value
-	typ:=c.declaredTypes[name]
-	if typ==nil {
-		typ,_=types.SourcePrimitive(name)
+// Scalar type calls share the existing checked conversion semantics.
+func (c *checker) typeConversion(node *ast.CallExpression, ret *returns) *types.Type {
+	name:=node.Function.(*ast.Identifier)
+	target:=c.scalarTypeNamed(name.Value)
+	if !types.ScalarConversionTarget(target) {
+		c.errorAt(name.Span(),"type %s is not a scalar conversion target",name.Value)
+		return nil
 	}
-	if types.FixedNumeric(typ) {
-		return typ
-	}
-	return nil
+	return c.convertScalar(node,name,target,ret)
 }
 
-func (c *checker) fixedConversion(node *ast.CallExpression,field *ast.FieldExpression,target *types.Type,ret *returns) *types.Type {
-	if field.Name.Literal!="from" {
-		c.errorAt(field.Name.Span,"unknown type member %s on %s",field.Name.Literal,Display(target))
-		return nil
-	}
-	if !c.arity(node,1,1) {
-		return nil
-	}
+func (c *checker) convertScalar(node *ast.CallExpression, callee ast.Expression, target *types.Type, ret *returns) *types.Type {
+	if !c.arity(node,1,1) {return nil}
 	actual:=c.expression(node.Arguments[0],wideLiteralHint(node.Arguments[0]),ret)
-	c.note(field,target)
-	if actual.Kind()==types.Never {
-		return actual
-	}
+	c.note(callee,target)
+	if actual.Kind()==types.Never {return actual}
 	if !types.ExplicitConversion(c.solver.Resolve(actual),target) {
 		c.errorAt(node.Span(),"cannot convert %s to %s",Display(actual),Display(target))
 		return nil
 	}
 	return target
+}
+
+// Scalar type names have no callable or value members. Keep their
+// diagnostics separate from enum variant resolution, without a second
+// conversion grammar.
+func (c *checker) scalarTypeNamed(name string) *types.Type {
+	typ:=c.declaredTypes[name]
+	if typ==nil {typ,_=types.SourcePrimitive(name)}
+	if !types.ScalarConversionTarget(typ) {return nil}
+	return typ
+}
+
+func (c *checker) scalarMemberError(field *ast.FieldExpression, call bool) bool {
+	name,ok:=field.Left.(*ast.Identifier)
+	if !ok {return false}
+	target:=c.scalarTypeNamed(name.Value)
+	// Preserve the existing general enum diagnostic for types that had
+	// no member syntax. Non-default widths previously exposed .from.
+	if !types.FixedNumeric(target) {return false}
+	if call {
+		c.errorAt(field.Name.Span,"unknown type member %s on %s; use %s(value) for conversion",field.Name.Literal,Display(target),name.Value)
+	} else {
+		c.errorAt(field.Span(),"numeric type %s has no value member %s; use %s(value)",Display(target),field.Name.Literal,name.Value)
+	}
+	return true
 }

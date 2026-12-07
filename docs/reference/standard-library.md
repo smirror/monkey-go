@@ -15,6 +15,11 @@ float("1.25e2")  // 125.0
 float(true)      // 1.0
 string(1.0)      // "1.0"
 string(false)    // "false"
+
+// Explicit destination type names are equivalent.
+i64(-3.9)        // -3
+f64(true)        // 1.0
+String(1.0)      // "1.0"
 ```
 
 All four functions take exactly one argument. `type(value)` returns the
@@ -23,7 +28,14 @@ stable uppercase runtime type name (for example, `INTEGER`, `FLOAT`,
 `RANGE`, `OPTION`, `RESULT`, or `UNIT`). It does not create type objects or perform
 static type checking.
 
-| Input | `int(value)` | `float(value)` | `string(value)` |
+The standard conversion functions `int(value)`, `float(value)` and
+`string(value)` are equivalent to `i64(value)`, `f64(value)` and
+`String(value)` respectively. The lowercase forms are standard names,
+not deprecated compatibility aliases. `String` remains the type name in
+annotations. Both spellings use the same conversion, range and rounding
+rules.
+
+| Input | `int(value)` / `i64(value)` | `float(value)` / `f64(value)` | `string(value)` / `String(value)` |
 |---|---|---|---|
 | i64 | Same value | binary64 rounding (nearest, ties to even) | Signed decimal |
 | f64 | Truncate toward zero; checked int64 bounds | Same finite value | Shortest round-tripping decimal, retaining Float syntax |
@@ -116,9 +128,9 @@ The optional prompt is written without a newline to the same output as
 
 ```monkey
 let response = input("Name: ");
-if (response.isOk()) {
-    let line = response.unwrapOr(none());
-    if (line.isSome()) {
+if response.isOk() {
+    let line = response.unwrapOr(Option.None);
+    if line.isSome() {
         print("Hello, " + line.unwrapOr(""));
     }
 } else {
@@ -155,7 +167,7 @@ command grants reading only; the second grants reading and writing.
 
 ```monkey
 let data = read_file("input.txt"); // Ok(text) or Err(code)
-if (data.isOk()) {
+if data.isOk() {
     print(data.unwrapOr(""));
 } else {
     print(data.errorValue().unwrapOr("unknown"));
@@ -189,8 +201,8 @@ untrusted scripts. Writes may be partially applied if I/O fails.
 | `print(...)` | Write values to standard output; return Unit. |
 | `args()` | Return the source file's command-line arguments as strings. |
 | `range(end)`, `range(start, end)`, `range(start, end, step)` | Lazy integer range; end is exclusive and step must be nonzero. |
-| `some(value)`, `none()` | Construct an Option. |
-| `ok(value)`, `err(value)` | Construct a Result. |
+| `Option.Some(value)`, `Option.None` | Construct an Option. |
+| `Result.Ok(value)`, `Result.Err(value)` | Construct a Result. |
 | `ref(value)` | Create an explicit shared reference. |
 | `import(path)` | Load a source module; see [module loading](language-spec.md#8-module-loading). |
 
@@ -201,3 +213,8 @@ for i in range(3) { print(i); }
 
 See [pattern matching](pattern-matching.md), [failure propagation](failure-propagation.md),
 and [shared references](ref-types.md) for examples.
+
+The default short constructors `some(value)`, `none()`, `ok(value)` and
+`err(value)` are equivalent to the qualified Option/Result constructors.
+They are ordinary prelude functions; qualified construction does not
+resolve through a shadowing local binding of a short constructor name.

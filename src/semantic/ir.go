@@ -143,7 +143,13 @@ type Analysis struct {
 	Loops            map[ast.Statement]Loop
 	Controls         map[ast.Statement]LoopID
 	Calls            map[*ast.CallExpression]Call
+	MemberBrackets map[*ast.IndexExpression]*BracketAlternatives // deferred member bracket choice
 	TypeApplications map[*ast.IndexExpression]bool // chosen type application, not value index
+	TypeCalls map[*ast.CallExpression]bool // bare type-name conversion, not a value call
+	RootModuleImports map[*ast.LetStatement]bool // direct immutable top-level imports activate public method signatures
+	ImportedMethodCalls map[*ast.CallExpression]types.ModuleMethod // exact external checked signature
+	TypeExports map[*ast.Identifier]bool // type-only entries in a synthetic module export tuple
+	TypeQualifiers map[*ast.TypeExpression]BindingID // lexical namespace of qualified type syntax
 	TypeMembers map[*ast.FieldExpression]bool // qualifier is a type name, not a runtime receiver
 	MethodCalls map[*ast.CallExpression]BindingID // selected by the type checker
 	ConstraintCalls map[*ast.CallExpression]*types.Interface // checked generic receiver calls
@@ -162,4 +168,5 @@ type ConstraintWitness struct {
 	Argument *types.Type
 	Contract *types.Interface
 	Methods map[string]BindingID
+	ImportedMethods map[string]types.ModuleMethod // not local lexical IDs
 }

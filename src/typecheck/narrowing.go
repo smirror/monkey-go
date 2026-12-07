@@ -112,13 +112,20 @@ func (c *checker) noneComparison(node *ast.InfixExpression) (*ast.Identifier, bo
 }
 
 func (c *checker) isNoneCall(node ast.Expression) bool {
+	if field,ok:=node.(*ast.FieldExpression); ok {
+		return c.result.Analysis.TypeMembers[field] && ast.TaggedConstructor(field)=="none"
+	}
 	call, ok := node.(*ast.CallExpression)
-	return ok && len(call.Arguments) == 0 && c.builtinName(call.Function) == "none"
+	if !ok || len(call.Arguments)!=0 {return false}
+	if field,ok:=call.Function.(*ast.FieldExpression);ok {
+		return c.result.Analysis.TypeMembers[field] && ast.TaggedConstructor(field)=="none"
+	}
+	return c.builtinName(call.Function)=="none"
 }
 
 func (c *checker) refinePredicate(node *ast.CallExpression, truth bool, base flowFacts) flowFacts {
 	field, ok := node.Function.(*ast.FieldExpression)
-	if !ok || len(node.Arguments) != 0 || c.result.Analysis.TypeMembers[field] || c.result.Analysis.MethodCalls[node] != 0 || c.result.Analysis.ConstraintCalls[node]!=nil || c.nodes[field.Left].Kind() == types.Struct {
+	if !ok || len(node.Arguments) != 0 || c.result.Analysis.TypeMembers[field] || c.result.Analysis.MethodCalls[node] != 0 || c.result.Analysis.ConstraintCalls[node]!=nil || c.result.Analysis.ImportedMethodCalls[node].Receiver!=nil || c.nodes[field.Left].Kind() == types.Struct {
 		return base
 	}
 	name, ok := field.Left.(*ast.Identifier)

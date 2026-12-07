@@ -20,7 +20,7 @@ func TestFixedWidthRuntimeValues(t *testing.T) {
 	executeTypedWant(t,s,"let b:u32=7; b%3","1")
 	executeTypedWant(t,s,"word==4294967295","true")
 	executeTypedWant(t,s,"word<4294967296.0","true")
-	executeTypedWant(t,s,"byte==i32.from(255)","true")
+	executeTypedWant(t,s,"byte==i32(255)","true")
 	executeTypedWant(t,s,"type(1)","INTEGER")
 	executeTypedWant(t,s,"type(1.0)","FLOAT")
 	for _,tc:=range []struct{source,want string}{
@@ -65,31 +65,31 @@ func TestBinary32RoundingAndExactComparison(t *testing.T) {
 func TestFixedConversions(t *testing.T) {
 	s:=NewSession(Options{Typed:true})
 	for _,tc:=range []struct{source,want string}{
-		{"i32.from(\"-2147483648\")","-2147483648"},{"u32.from(\"4294967295\")","4294967295"},
-		{"u8.from(255.9)","255"},{"u8.from(-0.9)","0"},{"i32.from(-1.9)","-1"},
-		{"u8.from(true)","1"},{"f32.from(false)","0.0"},{"f32.from(\"1.5\")","1.5"},
+		{"i32(\"-2147483648\")","-2147483648"},{"u32(\"4294967295\")","4294967295"},
+		{"u8(255.9)","255"},{"u8(-0.9)","0"},{"i32(-1.9)","-1"},
+		{"u8(true)","1"},{"f32(false)","0.0"},{"f32(\"1.5\")","1.5"},
 		{"let n:i32=42; int(n)","42"},{"float(n)","42.0"},{"string(n)","42"},
-		{"string(f32.from(0.1))","0.1"},{"type(f32.from(16777217))","F32"},
-		{"type Byte=u8; type(Byte.from(42))","U8"},
+		{"string(f32(0.1))","0.1"},{"type(f32(16777217))","F32"},
+		{"type Byte=u8; type(Byte(42))","U8"},
 	} {executeTypedWant(t,s,tc.source,tc.want)}
 	for _,tc:=range []struct{source,want string}{
-		{"u8.from(256)","integer conversion overflow"},{"u8.from(-1)","integer conversion overflow"},
-		{"u32.from(4294967296)","integer conversion overflow"},{"i32.from(2147483648)","integer conversion overflow"},
-		{"i32.from(\"x\")","invalid integer string"},{"f32.from(\"NaN\")","invalid float string"},
-		{"f32.from(\"1e40\")","float conversion overflow"},{"f32.from(1e40)","non-finite float value"},
+		{"u8(256)","integer conversion overflow"},{"u8(-1)","integer conversion overflow"},
+		{"u32(4294967296)","integer conversion overflow"},{"i32(2147483648)","integer conversion overflow"},
+		{"i32(\"x\")","invalid integer string"},{"f32(\"NaN\")","invalid float string"},
+		{"f32(\"1e40\")","float conversion overflow"},{"f32(1e40)","non-finite float value"},
 	} {typedFailureWant(t,s,tc.source,tc.want)}
 }
 
 func TestFixedValuesInCollectionsMethodsAndConstants(t *testing.T) {
 	s:=NewSession(Options{Typed:true})
 	executeTypedWant(t,s,"const bytes:Array[u8]=[1,2,255]; let mut a=bytes; a[0]+=41; (a,bytes)","([42, 2, 255], [1, 2, 255])")
-	executeTypedWant(t,s,"type(a.get(0).unwrapOr(u8.from(0)))","U8")
+	executeTypedWant(t,s,"type(a.get(0).unwrapOr(u8(0)))","U8")
 	executeTypedWant(t,s,"let mut h:HashMap[u8,i32]={1:40}; h[1]+=2; h.get(1)","Some(42)")
 	executeTypedWant(t,s,"let h2:HashMap[i64,i64]={1:42}; h==h2","true")
-	executeTypedWant(t,s,"let n:u32=4294967295; [n,0,1.5,u8.from(1)].sort()","[0, 1, 1.5, 4294967295]")
+	executeTypedWant(t,s,"let n:u32=4294967295; [n,0,1.5,u8(1)].sort()","[0, 1, 1.5, 4294967295]")
 	executeTypedWant(t,s,"let mut m:Matrix[f32]=[1,2;3,4]; m[0,1]+=0.5; m","[1.0, 2.5; 3.0, 4.0]")
-	executeTypedWant(t,s,"type(m.get(0,1).unwrapOr(f32.from(0)))","F32")
-	executeTypedWant(t,s,"struct P{x:i32}; fn P.next(mut self)->P{self.x+=1;self}; new P{x:41}.next().x","42")
+	executeTypedWant(t,s,"type(m.get(0,1).unwrapOr(f32(0)))","F32")
+	executeTypedWant(t,s,"struct P{x:i32}; method P.next(mut self)->P{self.x+=1;self}; new P{x:41}.next().x","42")
 	executeTypedWant(t,s,"enum E{A(u8)}; match E.A(42){E.A(n)=>type(n)}","U8")
 	executeTypedWant(t,s,"let id=fn[T](x:T)->T{x}; type(id[u8](42))","U8")
 	executeTypedWant(t,s,"const limit:u8=254; const next=limit+1; type(next)","U8")

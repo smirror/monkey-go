@@ -9,13 +9,14 @@ import (
 	"slices"
 )
 
-// The map is a declaration-order snapshot. The checker replaces (rather
-// than mutates) the method map at every new method declaration.
+// The implementation map is a declaration-order snapshot, replaced rather
+// than mutated whenever an explicit implementation is registered.
 type constraintObligation struct {
 	argument *types.Type
 	contract *types.Interface
 	span token.Span
-	methods map[methodKey]semantic.BindingID
+	impls map[implKey]implementation
+	moduleImports map[types.ID]*types.Type
 }
 
 func (c *checker) interfaceDeclaration(node *ast.InterfaceStatement) *types.Type {
@@ -46,7 +47,7 @@ func (c *checker) addConstraintObligations(vars,replacements map[types.ID]*types
 	for _,id:=range slices.Sorted(maps.Keys(replacements)) {
 		if bound:=vars[id].Constraint();bound!=nil {
 			c.obligations=append(c.obligations,constraintObligation{
-				argument:replacements[id],contract:bound,span:span,methods:c.methods,
+				argument:replacements[id],contract:bound,span:span,impls:c.impls,moduleImports:c.moduleImports,
 			})
 		}
 	}
@@ -73,23 +74,26 @@ func (c *checker) satisfiesConstraint(actual *types.Type,o constraintObligation)
 		c.errorAt(o.span,"%s does not satisfy interface %s: requires nominal method implementations",Display(actual),o.contract.Name())
 		return false
 	}
-	witness:=make(map[string]semantic.BindingID)
-	for _,m:=range o.contract.Methods() {
-		id:=o.methods[methodKey{actual.ID(),m.Name}]
-		fn:=c.solver.Resolve(c.bindings[id])
-		if fn.Kind()!=types.Function || len(fn.Parameters())==0 {
-			c.errorAt(o.span,"%s does not satisfy interface %s: missing method %s",Display(actual),o.contract.Name(),m.Name)
-			return false
-		}
-		bound:=functionType(fn.Parameters()[1:],fn.Arguments()[0])
-		if !types.Equal(bound,m.Signature) {
-			c.errorAt(o.span,"%s does not satisfy interface %s: method %s has %s, expected %s",Display(actual),o.contract.Name(),m.Name,Display(bound),Display(m.Signature))
-			return false
-		}
-		witness[m.Name]=id
+	key:=implKey{actual.ID(),o.contract.ID()}
+	if impl,ok:=o.impls[key];ok {
+		c.result.Analysis.ConstraintWitnesses=append(c.result.Analysis.ConstraintWitnesses,semantic.ConstraintWitness{Span:o.span,Argument:actual,Contract:o.contract,Methods:maps.Clone(impl.methods),ImportedMethods:maps.Clone(impl.importedMethods)})
+		return true
 	}
-	c.result.Analysis.ConstraintWitnesses=append(c.result.Analysis.ConstraintWitnesses,semantic.ConstraintWitness{Span:o.span,Argument:actual,Contract:o.contract,Methods:witness})
-	return true
+	if _,ok:=findImportedImpl(o.moduleImports,key);ok {
+		foreign:=make(map[string]types.ModuleMethod)
+		for _,required:=range o.contract.Methods() {
+			method,found:=findImportedMethod(o.moduleImports,methodKey{actual.ID(),required.Name})
+			if !found || !types.Equal(method.Signature,required.Signature) {
+				c.errorAt(o.span,"invalid imported implementation of %s",o.contract.Name())
+				return false
+			}
+			foreign[required.Name]=method
+		}
+		c.result.Analysis.ConstraintWitnesses=append(c.result.Analysis.ConstraintWitnesses,semantic.ConstraintWitness{Span:o.span,Argument:actual,Contract:o.contract,ImportedMethods:foreign})
+		return true
+	}
+	c.errorAt(o.span,"%s does not satisfy interface %s: missing explicit impl",Display(actual),o.contract.Name())
+	return false
 }
 
 func (c *checker) constrainedMethodCall(node *ast.CallExpression,field *ast.FieldExpression,contract *types.Interface,ret *returns) *types.Type {

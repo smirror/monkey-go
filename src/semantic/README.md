@@ -19,7 +19,9 @@ access class, and read/write use. Binding records contain lexical symbol
 (including syntax context), source span, kind, frame, scope, slot, mutability,
 lazy parameter and recursive initialization metadata. Builtins use a
 separate registry, not mutable cells. Module imports are distinguished
-when the original builtin is statically recognizable; typed imports are unsupported. Hosts may explicitly supply
+when the original builtin is statically recognizable. The resolver still
+performs no source reads: the subsequent checker accepts an explicitly
+supplied import-signature resolver for literal dependency paths. Hosts may explicitly supply
 external globals/modules. The type checker populates type information after resolution.
 
 Frames distinguish root, functions, by-name argument thunks and candidates
@@ -86,10 +88,35 @@ separate from dynamic conformance fixtures.
 
 Checked analysis records a required method contract at each constrained
 call and the concrete binding witnesses for discharged instantiation
-obligations. Concrete calls retain their statically selected lexical
+obligations. Explicit impl registrations are checked by nominal receiver and
+contract identity, with an immutable declaration-order snapshot. Completion
+markers ensure unexecuted impl blocks cannot satisfy later REPL obligations.
+Concrete calls retain their statically selected lexical
 binding. Checked generic bodies execute with erased type parameters:
 the receiver's nominal declaration identity and method name select an
 executed method from an append-only, session-local registry. Entries
 retain their lexical closures; unexecuted declarations are not installed.
 Dispatch does not fall back to fields, free functions, or unrelated methods.
 See [interface constraints](../../docs/reference/interface-constraints.md).
+
+Module-qualified type expressions resolve the namespace's lexical binding ID
+without a runtime read or capture. Synthetic final module export tuples
+record type-only identifiers separately from value references. The checker
+validates those entries and publishes their descriptors; lowering erases
+them from runtime storage.
+
+Imported method calls and imported conformance witnesses are separate IR
+entries carrying checked receiver identities and signatures, never another
+source unit's lexical binding IDs. Direct immutable root import declarations
+are identified by lexical resolution and checked before their public method
+metadata is activated. Interface qualification uses the existing lexical
+type-qualifier side table.
+
+Member brackets retain deferred type/value interpretations when both are
+syntactically possible. Lexical resolution records type qualifiers and
+value-coordinate diagnostics/captures separately; checked receiver typing
+selects the interpretation. Read-only value-coordinate syntax permits
+this deferral without changing control flow or declarations. Macro-expanded
+coordinates that are no longer read-only retain ordinary index semantics.
+Only the selected value-coordinate captures become part of the checked
+frame, and the interpreter erases only selected type applications.

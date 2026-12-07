@@ -17,8 +17,8 @@ func (r *resolver) member(field *ast.FieldExpression, ctx context) bool {
 }
 
 func (r *resolver) qualifiedMember(field *ast.FieldExpression, ctx context, write bool) bool {
-	name, ok := field.Left.(*ast.Identifier)
-	if !ok {
+	name, args := ast.MemberTypeQualifier(field)
+	if name == nil {
 		return false
 	}
 	_, declared := r.state.typeShapes[name.Value]
@@ -34,6 +34,7 @@ func (r *resolver) qualifiedMember(field *ast.FieldExpression, ctx context, writ
 		r.errorAt(field.Span(), "cannot assign to type member %s.%s", name.Value, field.Name.Literal)
 		return true
 	}
+	for _,arg:=range args {r.typeSyntax(arg,ctx)}
 	r.result.TypeMembers[field] = true
 	return true
 }

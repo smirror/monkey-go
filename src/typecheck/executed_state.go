@@ -26,5 +26,7 @@ func (s *State) WithExecutedBindings(visible map[ast.Symbol]uint64) (*State, err
 		executed[semantic.BindingID(id)] = true
 	}
 	maps.DeleteFunc(methods, func(_ methodKey, id semantic.BindingID) bool { return !executed[id] })
-	return &State{names: names, bindings: maps.Clone(s.bindings), schemes: maps.Clone(s.schemes), declaredTypes: maps.Clone(s.declaredTypes), constants: maps.Clone(s.constants), methods: methods, interfaces:maps.Clone(s.interfaces)}, nil
+	impls := maps.Clone(s.impls)
+	maps.DeleteFunc(impls, func(_ implKey, impl implementation) bool { return !executed[impl.marker] })
+	return &State{ownedNominals:maps.Clone(s.ownedNominals),moduleImports:maps.Clone(s.moduleImports),impls: impls, names: names, bindings: maps.Clone(s.bindings), schemes: maps.Clone(s.schemes), declaredTypes: maps.Clone(s.declaredTypes), genericTypes: maps.Clone(s.genericTypes), constants: maps.Clone(s.constants), methods: methods, interfaces:maps.Clone(s.interfaces)}, nil
 }

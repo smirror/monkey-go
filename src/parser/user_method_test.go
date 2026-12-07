@@ -7,7 +7,7 @@ import (
 )
 
 func TestQualifiedMethodDeclarationSyntax(t *testing.T) {
-	source := "fn Point.move(mut self, dx:i64) -> Point { self.x += dx; self };"
+	source := "method Point.move(mut self, dx:i64) -> Point { self.x += dx; self };"
 	program := parseLocatedProgram(t,source+" let p=1;")
 	if len(program.Statements)!=2 {t.Fatal("method consumed next statement")}
 	m := program.Statements[0].(*ast.MethodStatement)
@@ -16,7 +16,7 @@ func TestQualifiedMethodDeclarationSyntax(t *testing.T) {
 	}
 	checkSpanText(t,m.Span(),source)
 	if m.Binding.Value=="move" || m.Binding.Value=="Point" {t.Fatal("method must use a private binding")}
-	for _, source := range []string{"fn P.() {}", "fn P.move(", "fn P move(self) {}", "fn P.move(self)"} {
+	for _, source := range []string{"method P.() {}", "method P.move(", "method P move(self) {}", "method P.move(self)"} {
 		p:=New(lexer.New(source)); p.ParseProgram()
 		if len(p.Errors())==0 {t.Fatalf("accepted %q",source)}
 	}

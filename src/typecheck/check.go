@@ -21,9 +21,13 @@ type State struct {
 	bindings map[semantic.BindingID]*types.Type
 	schemes  map[semantic.BindingID]scheme
 	declaredTypes map[string]*types.Type
+	genericTypes map[string]*types.Nominal
 	constants map[semantic.BindingID]ast.Expression
+	ownedNominals map[types.ID]bool
+	moduleImports map[types.ID]*types.Type
 	methods map[methodKey]semantic.BindingID
 	interfaces map[string]*types.Interface
+	impls map[implKey]implementation
 }
 
 func NewState(options semantic.Options) *State {
@@ -32,9 +36,13 @@ func NewState(options semantic.Options) *State {
 		bindings: make(map[semantic.BindingID]*types.Type),
 		schemes:  make(map[semantic.BindingID]scheme),
 		declaredTypes: make(map[string]*types.Type),
+		genericTypes: make(map[string]*types.Nominal),
 		constants: make(map[semantic.BindingID]ast.Expression),
+		ownedNominals: make(map[types.ID]bool),
+		moduleImports: make(map[types.ID]*types.Type),
 		methods: make(map[methodKey]semantic.BindingID),
 		interfaces: make(map[string]*types.Interface),
+		impls: make(map[implKey]implementation),
 	}
 }
 
@@ -59,8 +67,14 @@ type Result struct {
 }
 
 type checker struct {
+	imports ImportResolver
+	moduleDefinition bool
+	ownedNominals map[types.ID]bool
+	moduleImports map[types.ID]*types.Type
 	typeNames          map[string]*types.Type
 	declaredTypes map[string]*types.Type
+	genericTypes map[string]*types.Nominal
+	runtimeLayouts []runtimeLayout
 	activeRigids       map[types.ID]bool
 	activeGenericCalls map[semantic.BindingID]scheme
 	result             *Result
@@ -75,6 +89,7 @@ type checker struct {
 	methods            map[methodKey]semantic.BindingID
 	interfaces         map[string]*types.Interface
 	obligations        []constraintObligation
+	impls              map[implKey]implementation
 }
 
 type returns struct {
@@ -85,6 +100,22 @@ type returns struct {
 // Check resolves and checks a successfully parsed, macro-expanded program.
 // A failed submission cannot mutate the prior lexical or type state.
 func Check(program *ast.Program, previous *State) *Result {
+	return CheckWithImports(program,previous,nil)
+}
+
+// CheckWithImports resolves statically known import dependencies through an
+// explicitly supplied source-analysis capability, never by evaluating code.
+func CheckWithImports(program *ast.Program, previous *State, imports ImportResolver) *Result {
+	return checkWithImports(program,previous,imports,false)
+}
+
+// CheckModule checks a separate module definition. Only its own nominal
+// types may acquire methods/impls; entry programs retain local extensions.
+func CheckModule(program *ast.Program, previous *State, imports ImportResolver) *Result {
+	return checkWithImports(program,previous,imports,true)
+}
+
+func checkWithImports(program *ast.Program, previous *State, imports ImportResolver,moduleDefinition bool) *Result {
 	if previous == nil || previous.names == nil {
 		previous = NewState(semantic.Options{})
 	}
@@ -99,12 +130,17 @@ func Check(program *ast.Program, previous *State) *Result {
 		return result
 	}
 	c := &checker{
+		imports: imports, moduleDefinition:moduleDefinition,
+		ownedNominals:cloneOrMake(previous.ownedNominals),
+		moduleImports:cloneOrMake(previous.moduleImports),
 		result: result, bindings: maps.Clone(previous.bindings), schemes: maps.Clone(previous.schemes),
 		nodes: make(map[ast.Node]*types.Type), generalized: make(map[types.ID]bool),
 		flow: make(flowFacts), declaredTypes: cloneOrMake(previous.declaredTypes),
+		genericTypes: cloneOrMake(previous.genericTypes),
 		constants: cloneOrMake(previous.constants),
 		methods: cloneOrMake(previous.methods),
 		interfaces: cloneOrMake(previous.interfaces),
+		impls: cloneOrMake(previous.impls),
 	}
 	for id, scheme := range c.schemes {
 		c.rememberScheme(id, scheme)
@@ -159,7 +195,7 @@ func (c *checker) finish() {
 	if len(c.result.Diagnostics) != 0 {
 		return
 	}
-	if !c.checkObligations() {
+	if !c.checkObligations() || !c.checkRuntimeLayouts() {
 		return
 	}
 	for _, node := range c.order {
@@ -191,9 +227,13 @@ func (c *checker) commit() {
 	next := &State{
 		names: analysis.Next, bindings: maps.Clone(c.bindings), schemes: maps.Clone(c.schemes),
 		declaredTypes: maps.Clone(c.declaredTypes),
+		genericTypes: maps.Clone(c.genericTypes),
 		constants: maps.Clone(c.constants),
+		ownedNominals: maps.Clone(c.ownedNominals),
+		moduleImports: maps.Clone(c.moduleImports),
 		methods: maps.Clone(c.methods),
 		interfaces: maps.Clone(c.interfaces),
+		impls: maps.Clone(c.impls),
 	}
 	maps.DeleteFunc(next.bindings, func(id semantic.BindingID, _ *types.Type) bool {
 		binding := analysis.Bindings[id]

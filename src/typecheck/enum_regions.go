@@ -33,6 +33,7 @@ func (c *checker) resolveMatchPattern(pattern *ast.Pattern) (*ast.Pattern, bool)
 		if layout == nil {
 			return nil, false
 		}
+		c.requireRuntimeLayout(pattern.EnumType, layout)
 		out.EnumLayout = layout
 	}
 	if pattern.Payload != nil {

@@ -1,13 +1,14 @@
 package parser
 
 import (
+	"fmt"
 	"monkey-go/src/ast"
 	"monkey-go/src/token"
 )
 
 // Type grammar (only after a declaration colon or a function result arrow):
 // type = atom { "|" atom }
-// atom = name [ "[" type { "," type } "]" ]
+// atom = [ module "." ] name [ "[" type { "," type } "]" ]
 //
 //	| "(" [ type ] ")" | "fn" "(" [ parameter { "," parameter } ] ")" "->" type
 //
@@ -18,6 +19,33 @@ func (p *Parser) parseBindingType(binder *ast.Identifier) bool {
 	p.nextToken()
 	binder.Annotation = p.parseType()
 	return binder.Annotation != nil
+}
+
+// impl Contract is permitted only in a callable parameter position.
+func (p *Parser) parseCallableParameterType() *ast.TypeExpression {
+	if p.curTokenIs(token.IDENT) && p.curToken.Literal=="impl" && p.peekTokenIs(token.IDENT) {
+		open:=p.curToken
+		p.nextToken()
+		contract:=p.parseConstraintName()
+		if contract==nil {return nil}
+		typ:=&ast.TypeExpression{Token:open,Form:ast.ImplType,Constraint:contract}
+		p.locate(typ,open.Span)
+		return typ
+	}
+	return p.parseType()
+}
+
+// Lower each anonymous bound to an independent, unspellable quantified
+// parameter. Both explicit and anonymous binders use the existing checker.
+func anonymousParameter(typ *ast.TypeExpression, binders *[]*ast.TypeExpression) *ast.TypeExpression {
+	if typ==nil || typ.Form!=ast.ImplType { return typ }
+	binder:=*typ
+	binder.Form=ast.NamedType
+	binder.Token.Literal=fmt.Sprintf("$impl$%d",len(*binders))
+	*binders=append(*binders,&binder)
+	annotation:=binder
+	annotation.Constraint=nil
+	return &annotation
 }
 
 func (p *Parser) parseType() *ast.TypeExpression {
@@ -41,11 +69,28 @@ func (p *Parser) parseType() *ast.TypeExpression {
 }
 
 func (p *Parser) parseTypeAtom() *ast.TypeExpression {
+	return p.parseTypeAtomQualified(true)
+}
+
+// Member declarations and patterns reserve the final dot for the member.
+// A preceding module qualifier may be recognized without consuming that dot.
+func (p *Parser) parseMemberTypeAtom() *ast.TypeExpression {
+	qualified := false
+	if p.curTokenIs(token.IDENT) && p.peekTokenIs(token.DOT) {
+		before := p.checkpoint()
+		candidate:=p.parseTypeAtomQualified(true)
+		qualified=candidate!=nil && p.peekTokenIs(token.DOT) && len(p.errors)==len(before.parser.errors)
+		p.restore(before)
+	}
+	return p.parseTypeAtomQualified(qualified)
+}
+
+func (p *Parser) parseTypeAtomQualified(qualified bool) *ast.TypeExpression {
 	start := p.curToken.Span
 	var result *ast.TypeExpression
 	switch p.curToken.Type {
 	case token.IDENT:
-		result = p.parseNamedType()
+		result = p.parseNamedType(qualified)
 	case token.LPAREN:
 		result = p.parseGroupedType()
 	case token.FUNCTION:
@@ -60,8 +105,14 @@ func (p *Parser) parseTypeAtom() *ast.TypeExpression {
 	return result
 }
 
-func (p *Parser) parseNamedType() *ast.TypeExpression {
+func (p *Parser) parseNamedType(qualified bool) *ast.TypeExpression {
 	named := &ast.TypeExpression{Token: p.curToken, Form: ast.NamedType}
+	if qualified && p.peekTokenIs(token.DOT) {
+		named.Qualifier = p.curToken
+		p.nextToken()
+		if !p.expectPeek(token.IDENT) { return nil }
+		named.Token = p.curToken
+	}
 	if !p.peekTokenIs(token.LBRACKET) {
 		return named
 	}
@@ -130,10 +181,9 @@ func (p *Parser) parseTypeParameters(fn *ast.TypeExpression) bool {
 		if byName {
 			p.nextToken()
 		}
-		typ := p.parseType()
-		if typ == nil {
-			return false
-		}
+		typ := p.parseCallableParameterType()
+		if typ == nil { return false }
+		typ=anonymousParameter(typ,&fn.TypeParameters)
 		fn.Parameters = append(fn.Parameters, ast.TypeParameter{Type: typ, ByName: byName})
 		if !p.peekTokenIs(token.COMMA) {
 			return true
@@ -152,4 +202,20 @@ func (p *Parser) isLazyTypeParameter() bool {
 	default:
 		return false
 	}
+}
+
+
+// Constraints are named interface declarations, optionally qualified by an
+// imported module. They do not admit arbitrary type expressions.
+func (p *Parser) parseConstraintName() *ast.TypeExpression {
+	start:=p.curToken.Span
+	typ:=&ast.TypeExpression{Token:p.curToken,Form:ast.NamedType}
+	if p.peekTokenIs(token.DOT) {
+		typ.Qualifier=p.curToken
+		p.nextToken()
+		if !p.expectPeek(token.IDENT) {return nil}
+		typ.Token=p.curToken
+	}
+	p.locate(typ,start)
+	return typ
 }

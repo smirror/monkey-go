@@ -1,8 +1,8 @@
-# Structural interface constraints
+# Explicit interface constraints
 
 ```monkey
 interface Reader {
-    fn read() -> i64;
+    read(self) -> i64;
 }
 
 fn read[T: Reader](value: T) {
@@ -10,13 +10,21 @@ fn read[T: Reader](value: T) {
 }
 
 struct Number { value: i64 }
-fn Number.read(self) -> i64 { self.value }
+
+impl Number: Reader {
+    read(self) {
+        self.value
+    }
+}
 
 enum Signal { Empty, Value(i64) }
-fn Signal.read(self) -> i64 {
-    match self {
-        Signal.Empty => 0,
-        Signal.Value(n) => n,
+
+impl Signal: Reader {
+    read(self) {
+        match self {
+            Signal.Empty => 0,
+            Signal.Value(n) => n,
+        }
     }
 }
 
@@ -26,56 +34,78 @@ read[Signal](Signal.Value(21)); // 21
 
 ## Contract and syntax
 
-A direct top-level interface declaration contains
-one or more named method signatures, separated by semicolons (the final
-semicolon is optional). Requirements use the existing function type
-grammar, without self, named value parameters, bodies or lazy parameters.
-For example `fn scale(i64) -> i64`. Each signature is closed and its
-parameter and result types are matched exactly. Duplicate method names,
-duplicate/reserved type names, empty interfaces and unknown types fail.
+A top-level interface declares one or more named method signatures, separated
+by semicolons (the final semicolon is optional). Signatures contain an explicit self receiver, named typed parameters and a
+result type without a body; for example `scale(self, n: i64) -> i64`. Requirements have closed, exact, eager callable
+signatures. Interfaces are nominal: two declarations with the same methods
+are distinct contracts.
 
-A Struct or Enum satisfies the contract when its declared instance methods
-contain every required signature; no implements or impl statement is
-needed. Type aliases share the nominal method set. Callable record fields
-and intrinsic methods do not satisfy interface requirements.
-A method's local mut self is compatible with an ordinary value receiver:
-it does not implicitly write back to the caller. Extra methods are allowed.
+A Struct or Enum implements an interface only after a matching top-level
+`impl Type: Interface { ... }` declaration. The implementation block contains
+method definitions whose receiver is the declared type. Parameter and result
+annotations may be omitted when supplied by the interface signature.
+An implementation may reuse already declared instance methods with exact
+matching signatures, so `impl Type: Interface {}` can explicitly register
+a complete existing method set. All requirements must be fulfilled;
+extra method declarations in the block and duplicate implementations are
+errors. Type aliases share the same nominal identity. A type has one instance
+method per name; multiple contracts may reuse it but cannot install competing
+definitions. A matching method alone never implies conformance.
+
+A standalone method uses `method Type.name(self, ...)`. Inside `interface`
+and `impl`, the enclosing declaration supplies its owner, so no method keyword
+is necessary.
 
 ## Generic checking
 
 A quantified parameter may name one previously declared interface:
-`fn read[T: Reader](value: T) -> i64`. Parameter annotations are required;
-the result annotation can be omitted when the body determines its type.
-Call-site type arguments are inferred normally or given explicitly. Generic bodies are checked using rigid variables and may call
-only methods guaranteed by the declared bound. A stronger structural
-bound can satisfy a weaker one in a nested generic call. Constraint
-requirements do not make numeric operators, fields or other operations
-available automatically.
+`fn read[T: Reader](value: T)`. The ordinary [generic signature inference](explicit-generics.md)
+rules apply. Call-site type arguments are inferred or given explicitly.
 
-Bounds are included in alpha-canonical quantified type identity. Two
-interfaces with identical method sets describe equivalent bounds even
-if their declaration names differ. Different quantified signatures are
-still invariant; no general higher-rank subsumption is introduced.
-Fresh instantiations retain obligations through calls, callbacks, mutable
-specialization and function annotations. Every obligation must resolve to
-a concrete conforming nominal type or a compatible rigid parameter before
-the submission is accepted. The method set is captured at the instantiation
-site, so a later declaration cannot retroactively satisfy an earlier use.
-Unresolved obligations cannot escape through unconstrained generalization.
+```monkey
+fn double(value: impl Reader) { value.read() * 2 }
+fn compare(a: impl Reader, b: impl Reader) { a.read() == b.read() }
+fn same[T: Reader](a: T, b: T) { a.read() == b.read() }
+```
+
+Each parameter annotated with `impl Reader` introduces its own anonymous
+quantified parameter. `compare` accepts independently chosen implementing
+types; `same` requires a single common type. Explicit type arguments specify
+only named binders (anonymous ones are inferred). The same shorthand is
+available in callable type annotations, e.g. `fn(impl Reader) -> i64`.
+It is not an interface value type and is not available in variable or result
+annotations outside a callable's parameter list.
+
+Generic bodies are checked using
+rigid variables, with only the methods guaranteed by the declared bound.
+A rigid parameter with a different interface bound cannot satisfy the
+requirement merely because its method set is identical or larger.
+
+Bounds participate in alpha-canonical quantified type identity.
+Instantiation and specialization resolve each obligation to a concrete
+registered implementation or the same enclosing rigid contract.
+The implementation must be visible at the instantiation site; subsequent
+declarations cannot retroactively satisfy earlier calls.
 
 ## Execution and limitations
 
-Interface names are constraints only, not first-class value types.
-A constrained call invokes the instance method of its receiver, not a field
-or free function. A method may be declared after the generic definition but
-must be available at the concrete instantiation site. Only executed method
-declarations are available at runtime. The receiver and eager arguments
-evaluate once in order; methods retain their lexical captures and value
-semantics.
+Interface names are constraints, not first-class value types. Calls invoke
+the receiver's checked nominal method, not a field or a free function.
+The receiver and eager arguments are evaluated once in order. Methods
+retain lexical captures and value semantics. In a typed REPL, an
+implementation is registered only when execution reaches the entire block.
 
-Interfaces and constrained generic execution require typed execution
-(`--types`). Automatic constraint inference, interface values,
-union/intrinsic conformance, multiple bounds on one type parameter,
-generic interface methods, associated types, default methods and
-user-defined operators are not supported. The compiler/VM does not
+Typed execution (`--types`) is required. Automatic constraint inference,
+generic implementations, multiple bounds, interface inheritance, generic
+interface methods, associated types, default methods, intrinsic conformance
+and user-defined operators are not supported. The compiler/VM does not
 execute this subset.
+
+A concrete application can implement a contract, for example
+`impl Box[i64]: Reader { read(self) { self.value } }`.
+This does not register an implementation for other type arguments.
+
+Public interface contracts can be exported by a checked module and used as
+`impl Type: lib.Reader`, `fn f[T: lib.Reader](x: T)` or
+`fn f(x: impl lib.Reader)`. See [typed modules](typed-modules.md) for
+activation, ownership, and initialization rules.
