@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"monkey-go/src/ast"
 	"monkey-go/src/literalfit"
-	"monkey-go/src/types"
 )
 
 // LowerInterpreter creates an executable copy only from a successful
@@ -77,14 +76,27 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 		return l.recordLiteral(n), true
 	case *ast.FieldExpression:
 		if l.result.Analysis.TypeMembers[n] {
+			if tag:=ast.TaggedConstructor(n); tag!="" {
+				out:=&ast.CallExpression{Token:n.Token,Function:ast.Modify(n,func(node ast.Node) ast.Node{return node}).(ast.Expression),BuiltinTarget:tag}
+				ast.SetSpan(out,n.Span())
+				return out,false
+			}
 			return l.enumMember(n, nil, n.Span()), true
 		}
 	case *ast.CallExpression:
+		if l.result.Analysis.TypeCalls[n] {
+			out:=*n
+			out.ConversionTarget=l.result.Analysis.Types[n.Function]
+			return &out,true
+		}
 		if field, ok := n.Function.(*ast.FieldExpression); ok && l.result.Analysis.TypeMembers[field] {
-			if target:=l.result.Analysis.Types[field];types.FixedNumeric(target) {
+			if tag:=ast.TaggedConstructor(field); tag!="" {
 				out:=*n
-				out.NumericTarget=target
-				return &out,true
+				out.BuiltinTarget=tag
+				out.Function=ast.Modify(field,func(node ast.Node) ast.Node{return node}).(ast.Expression)
+				out.Arguments=make([]ast.Expression,len(n.Arguments))
+				for i,arg:=range n.Arguments {out.Arguments[i]=ast.Rewrite(arg,l.node).(ast.Expression)}
+				return &out,false
 			}
 			return l.enumMember(field, n.Arguments, n.Span()), true
 		}

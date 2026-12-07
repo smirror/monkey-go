@@ -13,7 +13,7 @@ let minimum: i128 = -170141183460469231731687303715884105728;
 let maximum: u128 = 340282366920938463463374607431768211455;
 let ratio: f32 = 0.1;
 
-let next = u128.from("18446744073709551616");
+let next = u128("18446744073709551616");
 let values: Array[f32] = [1, 2.5, 3];
 ```
 
@@ -39,15 +39,17 @@ an arithmetic operation with a known non-default operand may fit that
 operand's width. Computed expressions and variables do not change width
 implicitly, including widening.
 
-Use Type.from(value) for the non-default widths, consistent with dot
-qualification. Inputs may be supported integers/floats, Bool or decimal
+Use the destination type name directly: Type(value) for every supported
+numeric width and String(value) for scalar formatting. The standard
+functions int(value), float(value) and string(value) are equivalent to
+i64(value), f64(value) and String(value), respectively. Inputs may be supported integers/floats, Bool or decimal
 String. Integer conversions truncate finite floats toward zero and
 check the target range. Decimal integer strings require integer syntax.
 f32 conversions round to nearest even and reject nonfinite results;
-decimal text is parsed directly. int(), float() and string() accept all
-implemented widths, retaining their existing targets. int() rejects
-values outside i64. There are no extra global conversion functions
-for the new widths. Positional indices and range() still require i64.
+decimal text is parsed directly. i64(), f64() and String() accept all
+implemented widths, retaining their existing targets. i64() rejects
+values outside i64. Closed scalar aliases can also name conversion targets
+in checked source. A bare type name is not a first-class function value. Positional indices and range() still require i64.
 
 ## Arithmetic and equality
 

@@ -2,7 +2,7 @@
 
 ```monkey
 interface Reader {
-    method read() -> i64;
+    read(self) -> i64;
 }
 
 fn read[T: Reader](value: T) {
@@ -12,7 +12,7 @@ fn read[T: Reader](value: T) {
 struct Number { value: i64 }
 
 impl Number: Reader {
-    method read(self) {
+    read(self) {
         self.value
     }
 }
@@ -20,7 +20,7 @@ impl Number: Reader {
 enum Signal { Empty, Value(i64) }
 
 impl Signal: Reader {
-    method read(self) {
+    read(self) {
         match self {
             Signal.Empty => 0,
             Signal.Value(n) => n,
@@ -35,9 +35,8 @@ read[Signal](Signal.Value(21)); // 21
 ## Contract and syntax
 
 A top-level interface declares one or more named method signatures, separated
-by semicolons (the final semicolon is optional). Signatures contain parameter
-types and a result type without self or a body; for example
-`method scale(i64) -> i64`. Requirements have closed, exact, eager callable
+by semicolons (the final semicolon is optional). Signatures contain an explicit self receiver, named typed parameters and a
+result type without a body; for example `scale(self, n: i64) -> i64`. Requirements have closed, exact, eager callable
 signatures. Interfaces are nominal: two declarations with the same methods
 are distinct contracts.
 
@@ -53,14 +52,31 @@ errors. Type aliases share the same nominal identity. A type has one instance
 method per name; multiple contracts may reuse it but cannot install competing
 definitions. A matching method alone never implies conformance.
 
-The previous qualified `fn Type.name` syntax and `fn` in interface
-signatures are accepted for compatibility; `method` is canonical.
+A standalone method uses `method Type.name(self, ...)`. Inside `interface`
+and `impl`, the enclosing declaration supplies its owner, so no method keyword
+is necessary.
 
 ## Generic checking
 
 A quantified parameter may name one previously declared interface:
 `fn read[T: Reader](value: T)`. The ordinary [generic signature inference](explicit-generics.md)
-rules apply. Call-site type arguments are inferred or given explicitly. Generic bodies are checked using
+rules apply. Call-site type arguments are inferred or given explicitly.
+
+```monkey
+fn double(value: impl Reader) { value.read() * 2 }
+fn compare(a: impl Reader, b: impl Reader) { a.read() == b.read() }
+fn same[T: Reader](a: T, b: T) { a.read() == b.read() }
+```
+
+Each parameter annotated with `impl Reader` introduces its own anonymous
+quantified parameter. `compare` accepts independently chosen implementing
+types; `same` requires a single common type. Explicit type arguments specify
+only named binders (anonymous ones are inferred). The same shorthand is
+available in callable type annotations, e.g. `fn(impl Reader) -> i64`.
+It is not an interface value type and is not available in variable or result
+annotations outside a callable's parameter list.
+
+Generic bodies are checked using
 rigid variables, with only the methods guaranteed by the declared bound.
 A rigid parameter with a different interface bound cannot satisfy the
 requirement merely because its method set is identical or larger.
@@ -86,5 +102,5 @@ and user-defined operators are not supported. The compiler/VM does not
 execute this subset.
 
 A concrete application can implement a contract, for example
-`impl Box[i64]: Reader { method read(self) { self.value } }`.
+`impl Box[i64]: Reader { read(self) { self.value } }`.
 This does not register an implementation for other type arguments.

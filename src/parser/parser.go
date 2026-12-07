@@ -186,6 +186,9 @@ func (p *Parser) parseStatementNode() ast.Statement {
 			return p.parseNamedCallableDeclaration()
 		}
 		return p.parseExpressionStatement()
+	case token.MACRO:
+		if p.peekTokenIs(token.IDENT) { return p.parseNamedMacroDeclaration() }
+		return p.parseExpressionStatement()
 	case token.RETURN:
 		return p.parseReturnStatement()
 	case token.FOR:
@@ -439,16 +442,11 @@ func (p *Parser) parseGroupedExpression() ast.Expression {
 func (p *Parser) parseIfExpression() ast.Expression {
 	expression := &ast.IfExpression{Token: p.curToken}
 
-	if !p.expectPeek(token.LPAREN) {
-		return nil
-	}
-
+	// Parentheses, when present, are ordinary expression grouping, just
+	// as in while/match. No separate parenthesized condition grammar.
 	p.nextToken()
 	expression.Condition = p.parseExpression(LOWEST)
-
-	if !p.expectPeek(token.RPAREN) {
-		return nil
-	}
+	if expression.Condition == nil { return nil }
 
 	if !p.expectPeek(token.LBRACE) {
 		return nil
@@ -575,9 +573,10 @@ func (p *Parser) parseFunctionParameterModifiers(ident *ast.Identifier) *ast.Ide
 
 func (p *Parser) parseParameterAnnotation(ident *ast.Identifier, callable token.TokenType) *ast.Identifier {
 	if callable != token.MACRO {
-		if p.parseBindingType(ident) {
-			return ident
-		}
+		p.nextToken() // colon
+		p.nextToken()
+		ident.Annotation = p.parseCallableParameterType()
+		if ident.Annotation != nil { return ident }
 		return nil
 	}
 	p.nextToken()

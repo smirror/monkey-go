@@ -3,37 +3,37 @@
 ```monkey
 let item: Option[i64] = [1, 2].get(0);
 match item {
-    Some(value) => value + 1,
-    None => 0,
+    Option.Some(value) => value + 1,
+    Option.None => 0,
 };
 
-let result: Result[i64, String] = err("not found");
+let result: Result[i64, String] = Result.Err("not found");
 match result {
-    Ok(value) => value,
-    Err(message) => { print(message); 0 },
+    Result.Ok(value) => value,
+    Result.Err(message) => { print(message); 0 },
 };
 ```
 
 The subject is evaluated once; arms are tried in source order. Each arm has
 a fresh lexical scope and immutable binders. A body may be an expression or
 block; its value is the match result. Return, break, continue and runtime
-diagnostics propagate. Supported patterns are Some(p), None, Ok(p), Err(p),
+diagnostics propagate. Supported patterns are Option.Some(p), Option.None, Result.Ok(p), Result.Err(p),
 _, a bare binding identifier, scalar literals, and fixed-length tuple
 patterns. Nested tags and tuples are supported.
 
 Static coverage partitions Option and Result tags and unions recursively,
 rejecting missing cases and unreachable/incompatible arms. A Result arm
 with Never payload is impossible. For direct indexing, match the raw
-T | None value with None and a binding/wildcard. No implicit unwrapping.
+T | None value with Option.None and a binding/wildcard. No implicit unwrapping.
 Unchecked execution reports an unmatched subject as a runtime diagnostic.
 
 ## Scalar literals
 
 ```monkey
-match some(true) {
-    Some(true) => "yes",
-    Some(false) => "no",
-    None => "missing",
+match Option.Some(true) {
+    Option.Some(true) => "yes",
+    Option.Some(false) => "no",
+    Option.None => "missing",
 };
 match 42 {
     0 => "zero",
@@ -55,9 +55,9 @@ shorthand are not supported.
 ## Tuple patterns
 
 ```monkey
-match (true, some(42)) {
-    (true, Some(v)) => v,
-    (true, None) => 0,
+match (true, Option.Some(42)) {
+    (true, Option.Some(v)) => v,
+    (true, Option.None) => 0,
     (false, _) => -1,
 };
 ```
@@ -84,3 +84,8 @@ Qualified enum patterns resolve the nominal declaration and exact tag.
 Payload positions can contain nested tagged, literal, tuple, enum or
 binding patterns. Coverage checks all inhabited variants and combinations of payload patterns. See
 [enum types](enum-types.md).
+
+Option and Result use the same qualified tag spelling for construction and
+patterns. In patterns the qualifier is the unparameterized `Option` or
+`Result`: it denotes the tag, not an exact nominal runtime type argument.
+Their dedicated runtime representations and absence semantics are unchanged.

@@ -127,6 +127,9 @@ func Unary(operator string, operand *Type) (Operation, error) {
 	return Operation{}, fmt.Errorf("operator %s is not defined for %s", operator, operand)
 }
 
+// ScalarConversionTarget recognizes the supported explicit conversion targets.
+func ScalarConversionTarget(t *Type) bool { return RuntimeNumeric(t) || Equal(t, Text) }
+
 // ExplicitConversion describes the existing int/float/string conversions.
 // Parsing, checked range/finite validation and rounding remain runtime
 // operations; the type rule does not promise a particular value succeeds.

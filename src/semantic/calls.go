@@ -3,15 +3,30 @@ package semantic
 import (
 	"monkey-go/src/ast"
 	"monkey-go/src/methods"
+	"monkey-go/src/types"
 )
 
 func (r *resolver) call(node *ast.CallExpression, ctx context) {
-	sig := r.resolveCallTarget(node.Function, ctx)
+	var sig signature
+	if r.typeCall(node, ctx) { sig=signature{known:true} } else { sig=r.resolveCallTarget(node.Function,ctx) }
 	call := Call{Arguments: make([]Argument, len(node.Arguments))}
 	for i, expr := range node.Arguments {
 		call.Arguments[i] = r.argument(expr, sig.mode(i), ctx)
 	}
 	r.result.Calls[node] = call
+}
+
+// Bare calls retain ordinary lexical value lookup. If no value is visible,
+// a declared type or a supported scalar type can name a conversion.
+func (r *resolver) typeCall(node *ast.CallExpression, ctx context) bool {
+	name,ok:=node.Function.(*ast.Identifier)
+	if !ok {return false}
+	if _,value:=ctx.scope.resolve(name.Symbol()); value || r.state.builtins[name.Value]!=0 {return false}
+	_,declared:=r.state.typeShapes[name.Value]
+	primitive,_:=types.SourcePrimitive(name.Value)
+	if !declared && !types.ScalarConversionTarget(primitive) {return false}
+	r.result.TypeCalls[node]=true
+	return true
 }
 
 func (sig signature) mode(index int) ArgumentMode {

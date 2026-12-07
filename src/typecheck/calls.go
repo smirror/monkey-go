@@ -7,6 +7,7 @@ import (
 )
 
 func (c *checker) call(node *ast.CallExpression, expected *types.Type, ret *returns) *types.Type {
+	if c.result.Analysis.TypeCalls[node] { return c.typeConversion(node,ret) }
 	if index, ok := node.Function.(*ast.IndexExpression); ok && c.result.Analysis.TypeApplications[index] {
 		return c.explicitCall(node, index, ret)
 	}

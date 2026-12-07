@@ -19,6 +19,13 @@ func (p *Parser) parseTypeAlias() ast.Statement {
 		return nil
 	}
 	p.nextToken()
+	if p.curTokenIs(token.IDENT) && p.peekTokenIs(token.LBRACE) {
+		switch p.curToken.Literal {
+		case "struct", "enum", "interface":
+			p.addError("use "+p.curToken.Literal+" Name { ... } for nominal declarations", p.curToken)
+			return nil
+		}
+	}
 	node.Target = p.parseType()
 	if node.Target == nil {
 		return nil

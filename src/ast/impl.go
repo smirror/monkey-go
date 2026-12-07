@@ -21,7 +21,7 @@ func (n *ImplStatement) TokenLiteral() string { return n.Token.Literal }
 func (n *ImplStatement) String() string {
 	items := make([]string, len(n.Methods))
 	for i, method := range n.Methods {
-		items[i] = "method " + method.Name.Literal + strings.TrimPrefix(method.Function.String(), "fn")
+		items[i] = method.Name.Literal + strings.TrimPrefix(method.Function.String(), "fn")
 	}
 	return "impl " + n.Receiver.String() + ": " + n.Contract.Literal + " {" + strings.Join(items, "; ") + "}"
 }

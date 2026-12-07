@@ -7,7 +7,7 @@ import (
 )
 
 func TestImplDeclarationSyntax(t *testing.T) {
-	source := "impl Number: Reader { method read(self) { self.value }; method scale(mut self, n) { self.value * n } };"
+	source := "impl Number: Reader { read(self) { self.value }; scale(mut self, n) { self.value * n } };"
 	program := parseLocatedProgram(t, source+" let x=1;")
 	if len(program.Statements)!=2 { t.Fatal("impl consumed next statement") }
 	decl := program.Statements[0].(*ast.ImplStatement)
@@ -27,8 +27,8 @@ func TestImplDeclarationSyntax(t *testing.T) {
 func TestMalformedImplSyntax(t *testing.T) {
 	for _, source := range []string{
 		"impl Number Reader {}","impl Number: {}","impl Number: Reader {",
-		"impl Number: Reader { let x=1 }","impl Number: Reader { method Number.read(self) {1} }",
-		"method read(self) {1}","method Number.read(self)",
+		"impl Number: Reader { let x=1 }","impl Number: Reader { Number.read(self) {1} }", "impl Number: Reader { method read(self) {1} }",
+		"read(self) {1}","method Number.read(self)",
 	} {
 		p:=New(lexer.New(source));p.ParseProgram()
 		if len(p.Diagnostics())==0 {t.Fatalf("accepted %q",source)}

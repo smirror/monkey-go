@@ -26,7 +26,7 @@ func displayQuantified(typ *types.Type, outer map[types.ID]string) string {
 
 func uniqueTypeParameterName(variable *types.Type, index int, used map[string]bool) string {
 	name := variable.VariableName()
-	if name == "" {
+	if name == "" || strings.HasPrefix(name, "$impl$") {
 		name = fmt.Sprintf("T%d", index+1)
 	}
 	for used[name] {

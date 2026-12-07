@@ -10,7 +10,9 @@ let f: Identity = fn[U](x: U) -> U { x };
 f[UserId](entry[0]);
 ```
 
-A type alias is exactly its target type, not a new nominal type. Aliases
+`type Name = Type` is reserved for aliases. A type alias is exactly its
+target type, not a new nominal type. `struct Name`, `enum Name` and
+`interface Name` define distinct nominal declarations or contracts. Aliases
 are non-generic declarations of closed types; a target may include
 existing quantified callable types and structural constructors. Earlier
 aliases are visible in later annotations and explicit type arguments.

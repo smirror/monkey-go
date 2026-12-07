@@ -4,7 +4,7 @@ import "testing"
 
 func TestExplicitImplExecutionAndReconciliation(t *testing.T) {
 	s:=NewSession(Options{Typed:true})
-	executeTypedWant(t,s,"interface Reader{method read()->i64}; interface Other{method read()->i64}; struct P{x:i64}; method P.read(self){self.x}; let p=new P{x:42}; fn read[T:Reader](x:T){x.read()}; ()","()")
+	executeTypedWant(t,s,"interface Reader{read(self)->i64}; interface Other{read(self)->i64}; struct P{x:i64}; method P.read(self){self.x}; let p=new P{x:42}; fn read[T:Reader](x:T){x.read()}; ()","()")
 	typedFailureWant(t,s,"read(p)","missing explicit impl")
 	typedFailureWant(t,s,"1/0; impl P: Reader {}","division by zero")
 	typedFailureWant(t,s,"read(p)","missing explicit impl")
@@ -15,6 +15,6 @@ func TestExplicitImplExecutionAndReconciliation(t *testing.T) {
 
 func TestImplContextualSignatureExecution(t *testing.T) {
 	s:=NewSession(Options{Typed:true})
-	executeTypedWant(t,s,"interface Scaler{method scale(i64)->i64}; struct P{x:i64}; impl P: Scaler {method scale(self,n){self.x*n}}; fn scale[T:Scaler](x:T,n:i64){x.scale(n)}; scale(new P{x:21},2)","42")
+	executeTypedWant(t,s,"interface Scaler{scale(self, p1: i64)->i64}; struct P{x:i64}; impl P: Scaler {scale(self,n){self.x*n}}; fn scale[T:Scaler](x:T,n:i64){x.scale(n)}; scale(new P{x:21},2)","42")
 	typedFailureWant(t,NewSession(Options{}),"impl P: Scaler {}","type declarations require static checking")
 }

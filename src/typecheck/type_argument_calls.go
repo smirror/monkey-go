@@ -4,6 +4,7 @@ import (
 	"monkey-go/src/ast"
 	"monkey-go/src/semantic"
 	"monkey-go/src/types"
+	"strings"
 )
 
 func (c *checker) explicitCall(node *ast.CallExpression, index *ast.IndexExpression, ret *returns) *types.Type {
@@ -27,9 +28,21 @@ func (c *checker) explicitSignature(index *ast.IndexExpression) *types.Type {
 		c.errorAt(index.Span(), "explicit type arguments require declared generic parameters")
 		return nil
 	}
-	replacements := c.explicitReplacements(index, s.vars)
-	if replacements == nil {
+	vars := types.FreeVariables(c.solver.Resolve(s.typ))
+	var named []types.ID
+	for _, id := range s.vars {
+		if v:=vars[id]; v!=nil && strings.HasPrefix(v.VariableName(),"$impl$") { continue }
+		named=append(named,id)
+	}
+	if len(named)==0 {
+		c.errorAt(index.Span(),"explicit type arguments require named generic parameters")
 		return nil
+	}
+	replacements := c.explicitReplacements(index, named)
+	if replacements == nil { return nil }
+	for _, id := range s.vars {
+		if _, ok:=replacements[id]; ok { continue }
+		if recursive { replacements[id]=vars[id] } else { replacements[id]=types.FreshVariable() }
 	}
 	if recursive && !preservesInstantiation(replacements) {
 		c.errorAt(index.Span(), "recursive calls must preserve the current type arguments")
