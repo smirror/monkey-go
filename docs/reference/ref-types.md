@@ -1,4 +1,4 @@
-# Explicit shared references (#262)
+# Explicit shared references
 
 ```monkey
 let cell: Ref[i64] = ref(1);
@@ -29,11 +29,9 @@ Structural containers compare embedded references by the same identity
 rule. References cannot be hash keys. Inspect is opaque (Ref(<shared>))
 and does not follow the payload, so displaying or comparing reference
 cycles terminates. Dynamic code and host values may create cycles; closed
-static types cannot yet express general recursive Ref layouts. Go GC
-reclaims unreachable cycles. Thread safety, borrowing, explicit lifetimes
-and automatic dereference are not introduced.
+static types cannot yet express general recursive Ref layouts. There is no automatic dereference, borrowing, or explicit lifetime syntax.
 
 Ordinary value operations remain non-destructive. The reference is the
 explicit boundary where updates may be observed through aliases. Nested
-array/map/record path updates rebuild their value containers (#261); there
-is no implicit update through a Ref. Compiler and VM are unchanged.
+array/map/record path updates rebuild their value containers; there
+is no implicit update through a Ref.

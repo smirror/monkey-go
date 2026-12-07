@@ -1,11 +1,13 @@
-# Static type checking (initial analysis, #255–#257)
+# Static type checking
 
-This opt-in analysis consumes the type syntax and shared semantic IR. It
-does not execute user code. Opt-in typed run and REPL use the same checker;
-ordinary check remains syntax/macro-only. Go hosts can use
-`engine.AnalyzeTypes(filename, source)` for a single source unit.
-`typecheck.Check(expandedProgram, previousState)` also supports persistent
-lexical/type snapshots, committed only on success.
+Use `--types` with `check`, `run` or `repl` to check source before execution.
+Ordinary `check` checks syntax and macro expansion only. See [typed execution](typed-execution.md).
+
+```monkey
+let name: String = "Monkey";
+let xs: Array[i64] = [1, 2];
+let add = fn(a: i64, b: i64) -> i64 { a + b };
+```
 
 ## Core rules
 
@@ -15,11 +17,9 @@ lexical/type snapshots, committed only on success.
   including unary minus on a literal, may fit a supported expected integer
   type within range or a float type when exactly representable. Decimal
   float literals may fit f32 by direct binary32 rounding. Other numeric assignments require explicit
-  conversion. The checked AST records the target type for typed lowering.
-  Other fixed widths are deferred; see [fixed-width numbers](fixed-numeric.md).
-- Mutable bindings retain their declared/inferred type. Shadowing creates a
-  new binding ID. Static conditions and logical operands require Bool.
-  Unchecked execution retains truthiness during migration. Existing mixed
+  conversion. See [fixed-width numbers](fixed-numeric.md) for supported numeric types.
+- Mutable bindings retain their declared/inferred type. Shadowing declares a new binding. Static conditions and logical operands require Bool.
+  Unchecked execution retains truthiness in dynamic mode. Existing mixed
   arithmetic promotion/comparison behavior is unchanged.
 - A branch with else joins normal result types; an if without else has Unit
   on normal completion. Return and loop controls have Never as their local
@@ -52,13 +52,13 @@ lexical/type snapshots, committed only on success.
   By-name arguments check their deferred result, including local returns.
 - Builtin signatures are checked without executing callbacks or I/O. Dynamic
   imports, general overloaded builtin values/aliases, broad overload solving
-  and full definite-return analysis are not implemented in this slice.
+  and full definite-return analysis are not supported.
   Explicit named generic declarations and same-instantiation recursion are
   supported; see [explicit generics](explicit-generics.md). Typed direct
   callback literals and callable bindings are supported; builtin-as-value
   signatures need further work.
 
-## Flow-sensitive narrowing (#258, first slice)
+## Flow-sensitive narrowing
 
 Stable immutable, eager bindings may acquire a narrower read type from
 `x == none()`, `x != none()`, `x.isSome()`, or `x.isOk()` using the
@@ -76,35 +76,27 @@ Result tag guards narrow the inactive payload to Never. Predicates and
 unwrapOr() also accept unions of their supported tagged alternatives.
 
 Non-global mutable local, parameter and iteration bindings may narrow if
-they are not captured by any closure or deferred/candidate frame. Assignment
+they are not captured by closures or deferred arguments. Assignment
 checks against the declared type and invalidates the read refinement.
 A condition cannot reintroduce a fact for a cell it writes. Loop backedges
 and unordered hash pairs conservatively discard mutable facts. Captured,
 global mutable, recursive and by-name bindings, repeated index/call
 expressions and unresolved generic types remain excluded. Tagged patterns safely extract Option and Result payloads with exhaustiveness
-checks. See [pattern matching](pattern-matching.md). User-defined predicates,
-other structural patterns and broader effect analysis are separate. Scalar literals
+checks. See [pattern matching](pattern-matching.md). User-defined predicates do not introduce narrowing facts. Scalar literals
 also participate in match coverage.
 Contradictory branches are still checked.
 
-## Compiler interface and limits
+## Additional type rules
 
-Analysis.Types and Analysis.BindingTypes hold resolved types tied to the
-expanded AST on success. The result also records generalized type variable
-identities, binary operation modes and resolved argument modes. Generalized
-functions still require instantiation/lowering. Semantic candidate frames
-for unknown callable modes need final lowering before bytecode compilation.
-The opt-in typed interpreter reconciles runtime state against actual
-executed declaration identities; see [typed execution](typed-execution.md). This pass is not a runtime safety
-guarantee for unchecked execution. Type diagnostics are source-located.
-
-The internal type ID encoding remains separate from source syntax.
-`typecheck.Display` presents square-bracket descriptors for diagnostics
-(e.g. Array[i64], Union[None,i64]). Runtime type() still reports object tags.
-
-See [higher-rank callable types](higher-rank-types.md) for explicit quantified
-annotations. Decisions 4/5 remain provisional; no general overload solving
-or automatic higher-rank inference is introduced.
+Types include Bool, String, Unit, None, Never, Range, numeric types,
+Array[T], HashMap[K,V], Option[T], Result[T,E], Tuple[T, ...], Matrix[T],
+Ref[T], function signatures, unions, and declared nominal types. Never
+denotes an expression with no normal result. Unions flatten nested unions,
+deduplicate members, and omit Never. Assignability supports identical
+types, widening to a containing union, Never, and None to Option[T].
+Mutable containers and Ref payloads are invariant. General overload
+solving and automatic higher-rank inference are not supported; use explicit
+annotations where necessary. See [higher-rank callable types](higher-rank-types.md).
 
 Type aliases are closed, declaration-ordered, top-level compile-time names;
 see [type declarations](type-declarations.md).
@@ -142,17 +134,14 @@ during analysis. See [compile-time constants](constants.md).
 Enum declarations define nominal, closed types with zero or more typed
 payload positions per variant. Qualified constructors check exact arity and
 contextual payload types; qualified patterns resolve declaration identity,
-not just tag spelling. Coverage shares the existing product-region algorithm.
+not just tag spelling. Coverage checks combinations of payload patterns.
 See [enum types](enum-types.md).
 
-Member expressions use a single dot. Semantic resolution records type
-qualifiers separately from runtime receiver references; checked lowering
-uses that decision and the nominal layout. A visible type/value spelling
+Member expressions use a single dot for both type qualification and value access. A visible type/value spelling
 collision is a diagnostic in member expressions. See
 [member access](member-access.md).
 
 User-defined method declarations use ordinary function body checking
 with an inferred nominal receiver type and a closed monomorphic
-signature. Member calls record the exact selected private binding ID;
-there is no name-based fallback or implicit receiver update. See
+signature. There is no implicit receiver update. See
 [user-defined methods](user-methods.md).

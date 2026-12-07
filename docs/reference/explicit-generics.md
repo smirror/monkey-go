@@ -48,8 +48,6 @@ its annotation. If the callable shape is unknown during name resolution,
 provide a callable annotation; ordinary indexing keeps its meaning.
 
 Explicit generic definitions still require parameter and result annotations.
-Constraint inference and broader annotation omission (decisions 4/5) remain
-provisional. This slice is annotation-directed, not automatic higher-rank
-or impredicative inference. Different quantified signatures require
+Higher-rank and impredicative inference are not automatic. Different quantified signatures require
 alpha-equivalence rather than general subsumption. See
 [higher-rank types](higher-rank-types.md) and [typed execution](typed-execution.md).

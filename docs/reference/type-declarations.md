@@ -1,4 +1,4 @@
-# Named types and aliases (#265)
+# Named types and aliases
 
 ```monkey
 type UserId = i64;
@@ -19,16 +19,12 @@ contextual keyword type does not replace the type(value) builtin.
 
 Only direct top-level declarations are supported, with no redefinition,
 reserved-type collisions, or forward/recursive alias dependencies. A
-generic parameter cannot shadow an already declared type name in this
-initial scope model. Invalid targets are diagnosed during checking.
+generic parameter cannot shadow an already declared type name. Invalid targets are diagnosed during checking.
 No runtime bindings are installed. A declaration yields Unit when
 executed after checked lowering. Like macros, type names commit with a
 successful whole submission before runtime evaluation, so a later
 runtime error does not roll them back; a failed check commits nothing.
 Unchecked execution rejects type declarations.
-
-Compiler/VM integration is deliberately untouched.
-
 
 ## Nominal structs
 
@@ -46,7 +42,7 @@ Two separately declared structs with identical field types are not assignable
 to each other and compare unequal. A type alias preserves the original
 identity. Fields may use previously declared closed types. Empty structs,
 nested fields and explicit callable field types are supported. Generic,
-recursive and forward-referenced structs, structural record subtyping are deferred;
+recursive and forward-referenced structs, and structural record subtyping are not supported;
 see [user-defined methods](user-methods.md) for methods. Direct top-level declarations only.
 
 The explicit new prefix avoids ambiguity with if/match/loop bodies; new and
@@ -56,12 +52,11 @@ in declaration order. A field access has the declared type, not an
 optional lookup; missing fields are static errors. Unchecked construction
 is rejected. Record values compare structurally within the same nominal
 type, are not hash keys, and have no direct in-place mutation API. type reports
-RECORD. Runtime descriptors have process-local declaration identities;
-no serialized layout ABI is introduced.
+RECORD.
 
 A callable-valued field can be called normally; when lexical resolution
 needs to know its evaluation mode or explicit type arguments, bind it with
-an explicit callable annotation. This does not extend inference rules 4/5.
+an explicit callable annotation.
 
 ## Field updates
 

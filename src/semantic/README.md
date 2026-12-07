@@ -1,10 +1,8 @@
-# Shared semantic IR (#254)
+# Shared semantic IR
 
-This phase adds an independent analysis pass; the dynamic interpreter and CLI
-retain their current behavior. Pass a successfully parsed, macro-expanded
+Semantic resolution is an independent analysis pass. Pass a successfully parsed, macro-expanded
 program to `semantic.Resolve`. This package never calls the interpreter,
-a host builtin, module source or I/O. Both the future checker and Compiler
-will consume the same analysis, rather than resolve names separately.
+a host builtin, module source or I/O. The checker and compiler consume resolved binding information rather than resolve names separately.
 
 ```go
 state := semantic.NewState(semantic.Options{Builtins: evaluator.BuiltinNames()})
@@ -21,10 +19,8 @@ access class, and read/write use. Binding records contain lexical symbol
 (including syntax context), source span, kind, frame, scope, slot, mutability,
 lazy parameter and recursive initialization metadata. Builtins use a
 separate registry, not mutable cells. Module imports are distinguished
-when the original builtin is statically recognizable; dynamic export types
-and static import signatures remain #271. Hosts may explicitly supply
-external globals/modules. Type side tables are initially empty; #255
-and subsequent checkers populate them using the #252 type model.
+when the original builtin is statically recognizable; typed imports are unsupported. Hosts may explicitly supply
+external globals/modules. The type checker populates type information after resolution.
 
 Frames distinguish root, functions, by-name argument thunks and candidates
 whose evaluation mode is not yet known. Slots are numbered per frame,
@@ -49,8 +45,7 @@ An if block shares its surrounding runtime scope. The resolver analyzes
 both branches independently. Literal Boolean conditions can select the
 binding namespace of the chosen path, while both branches are checked.
 For nonliteral conditions, differing or absent branch bindings are marked
-path-dependent; subsequent use requires a definite declaration (or a
-future flow-sensitive resolution rule). Logical short circuit has the
+path-dependent; subsequent use requires a definite declaration. Logical short circuit has the
 same join rule. This deliberately rejects some dynamically valid code.
 No arbitrary choice of a branch, implicit Any, or runtime name search
 stands in for a unique lexical binding. Repeated while-condition and
@@ -64,8 +59,7 @@ argument modes. For mutable or higher-order callable values, modes are
 explicitly unresolved; the resolver produces candidate thunk frames.
 A later type checker must finalize modes and eager lowering before VM
 compilation. Declarations escaping a candidate argument, return and
-cross-boundary loop control require a definite mode; the initial pass
-rejects these ambiguous cases. By-name arguments are analyzed even if
+cross-boundary loop control require a definite mode; resolution rejects these ambiguous cases. By-name arguments are analyzed even if
 not forced, so an unused missing identifier is not statically accepted.
 These are conservative checker boundaries, not changes to dynamic execution.
 
@@ -80,11 +74,10 @@ The caller must serialize use of a session. Runtime environments can snapshot
 visible root declaration IDs using ExecutedRootBindings. Semantic and typed
 states expose WithExecutedBindings to reconcile a checked tentative state
 against those installed identities without mutating the prior snapshot.
-Actual interpreter integration is separate under #259. Diagnostics are
+Diagnostics are
 source-located.
 
 The resolver does not perform type inference, evaluate truthiness of
 general expressions, infer arbitrary call modes, or provide a complete
 CFG/definite-return analysis. The semantic boundary tests are deliberately
-separate from dynamic conformance fixtures. Type checking, flow refinement,
-and integration are #255–#259; bytecode lowering is #213–#216.
+separate from dynamic conformance fixtures.

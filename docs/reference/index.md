@@ -1,0 +1,39 @@
+---
+title: Language reference
+description: Current Monkey syntax, examples, types, built-in operations, and runtime behavior.
+---
+
+Start with the [language specification](./language-spec.md) for variables,
+operators, control flow, functions, macros, collections, errors, and modules.
+Use the following topic references for more detailed examples and rules.
+
+## Basics and types
+
+- [Language specification](./language-spec.md)
+- [Typed execution](./typed-execution.md)
+- [Static type checking](./type-checking.md)
+- [Fixed-width numeric values](./fixed-numeric.md)
+- [Constants](./constants.md)
+
+## Data and value semantics
+
+- [Tuples](./tuple-types.md)
+- [Matrices](./matrix-types.md)
+- [Type aliases and structs](./type-declarations.md)
+- [Enums](./enum-types.md)
+- [Value updates](./value-updates.md)
+- [Shared references](./ref-types.md)
+
+## Functions and methods
+
+- [Explicit generics](./explicit-generics.md)
+- [Higher-rank callable types](./higher-rank-types.md)
+- [Member access](./member-access.md)
+- [User-defined methods](./user-methods.md)
+- [Receiver methods](./intrinsic-methods.md)
+
+## Error handling and library
+
+- [Pattern matching](./pattern-matching.md)
+- [Option and Result propagation](./failure-propagation.md)
+- [Standard library](./standard-library.md)

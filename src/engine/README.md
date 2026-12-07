@@ -1,4 +1,4 @@
-# Opt-in static analysis and session state (#259)
+# Engine sessions and static analysis
 
 `monkey check --types program.mk` parses, expands macros, resolves names,
 and checks types without evaluating the program. Existing `monkey check`
@@ -27,8 +27,7 @@ existing cross-submission name-shadowing rules.
 
 This analysis API is also the basis for opt-in typed execution.
 Ordinary run, REPL and engine.Session.Execute retain dynamic semantics
-unless typed mode is selected. See [typed execution](typed-execution.md)
-for checked lowering and runtime-state reconciliation. Typed imports and
-Compiler/VM lowering remain separate.
+unless typed mode is selected. See [typed execution](../../docs/reference/typed-execution.md)
+for user-visible checked execution and session behavior. Typed imports are unsupported.
 
-See [type checking](type-checking.md) for inference and representation rules.
+See [type checking](../../docs/reference/type-checking.md) for inference and representation rules.
