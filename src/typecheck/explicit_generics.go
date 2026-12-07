@@ -45,6 +45,13 @@ func (c *checker) checkExplicitGeneric(fn *ast.FunctionLiteral, binder *ast.Iden
 	if typ == nil {
 		return nil
 	}
+	// Do not publish a quantified signature with an unresolved inference
+	// variable. Only the declared type parameters (including enclosing
+	// rigid parameters) may remain free in an inferred signature.
+	if fn.ReturnType == nil && !c.inferredGenericSignatureIsClosed(typ) {
+		c.errorAt(fn.Span(), "cannot infer generic result type; provide a result annotation")
+		return nil
+	}
 	if !c.noRigidEscape(fn, outerBindings, ids) {
 		return nil
 	}
@@ -94,17 +101,22 @@ func (c *checker) beginGenericRecursion(binder *ast.Identifier, provisional *typ
 }
 
 func (c *checker) validGenericAnnotations(fn *ast.FunctionLiteral) bool {
-	// The owner has deferred deciding annotation omission and constraint
-	// inference. Retain this conservative grammar/checking boundary.
+	// Parameters still declare their types; result types may be inferred
+	// from the checked body without specializing the rigid type parameters.
 	for _, param := range fn.Parameters {
 		if param.Annotation == nil {
 			c.errorAt(param.Span(), "explicit generic function parameters require type annotations")
 			return false
 		}
 	}
-	if fn.ReturnType == nil {
-		c.errorAt(fn.Span(), "explicit generic functions require a result annotation")
-		return false
+	return true
+}
+
+func (c *checker) inferredGenericSignatureIsClosed(typ *types.Type) bool {
+	for id := range types.FreeVariables(c.solver.Resolve(typ)) {
+		if !c.activeRigids[id] {
+			return false
+		}
 	}
 	return true
 }

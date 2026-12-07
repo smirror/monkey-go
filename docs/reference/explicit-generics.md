@@ -47,7 +47,20 @@ function can be called with square-bracket type arguments without repeating
 its annotation. If the callable shape is unknown during name resolution,
 provide a callable annotation; ordinary indexing keeps its meaning.
 
-Explicit generic definitions still require parameter and result annotations.
+Explicit generic definitions require parameter type annotations. The result
+annotation may be omitted when the checked body determines a result type
+without unresolved inference variables. For example:
+
+```monkey
+fn identity[T](x: T) { x }
+fn wrap[T](x: T) { some(x) }
+identity(42); // 42
+wrap("text"); // Some(text)
+```
+
+Use an explicit result annotation when inference cannot determine the result,
+including ambiguous recursive results and empty collections without a known
+element type. Postfix `?` still requires a known Option or Result return type.
 Higher-rank and impredicative inference are not automatic. Different quantified signatures require
 alpha-equivalence rather than general subsumption. See
 [higher-rank types](higher-rank-types.md) and [typed execution](typed-execution.md).

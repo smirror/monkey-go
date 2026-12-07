@@ -5,6 +5,13 @@ import "testing"
 func TestExplicitGenericFunctions(t *testing.T) {
 	for _, tc := range []struct{ source, want string }{
 		{"let id = fn[T](x: T) -> T { x }; [id(1), id(\"s\")]", "Array[Union[String,i64]]"},
+		{"fn id[T](x: T) { x }; id", "fn[T](T)->T"},
+		{"fn id[T](x: T) { x }; [id(1), id(\"s\")]", "Array[Union[String,i64]]"},
+		{"fn id[T](x: T) { x }; id[String](\"s\")", "String"},
+		{"fn wrap[T](x: T) { some(x) }; wrap(1)", "Option[i64]"},
+		{"fn[T](x: T) { x }(1)", "i64"},
+		{"fn outer[T](x: T) { fn inner[U](y: U) { (x, y) }; inner(true) }; outer(1)", "Tuple[i64,Bool]"},
+		{"interface Reader{fn read()->i64}; fn read[T:Reader](x:T){x.read()}; struct P{x:i64}; fn P.read(self)->i64{self.x}; read(new P{x:42})", "i64"},
 		{"let first = fn[T,U](x: T, y: U) -> T { x }; first(1,\"s\")", "i64"},
 		{"let wrap = fn[T](x: T) -> Option[T] { some(x) }; wrap(1)", "Option[i64]"},
 		{"let empty = fn[T]() -> Array[T] { [] }; let xs: Array[i64] = empty(); xs", "Array[i64]"},
@@ -36,7 +43,8 @@ func TestExplicitGenericFunctionRejections(t *testing.T) {
 		{"let f = fn[T](x: T) -> T { f(1) }; f(1)", "cannot assign i64 to T"},
 		{"let f = fn[T](x: T) -> T { x + x }; f(1)", "annotate ambiguous operands"},
 		{"let f = fn[T](x: T) -> T { let inner = fn(y: T) -> T { y }; inner(1) }; f(1)", "cannot assign i64 to T"},
-		{"let f = fn[T](x: T) { x }; f(1)", "require a result annotation"},
+		{"fn f[T](x: T) { f(x) }; f(1)", "cannot infer generic result type"},
+		{"fn f[T](x: T) { [] }; f(1)", "cannot infer generic result type"},
 		{"let f = fn[T](x) -> T { x }; f(1)", "require type annotations"},
 		{"let mut f = fn[T](x: T) -> T { x }; f(1)", "require an immutable let"},
 		{"let f: fn(i64)->i64 = fn[T](x: T) -> T { x }; f(1)", "monomorphic binding annotation"},
