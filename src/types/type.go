@@ -56,6 +56,7 @@ type Type struct {
 	constraint *Interface // immutable method requirement on a quantified variable
 	bound []*Type // universally quantified variables
 	structName string
+	nominal *Nominal
 	fields []Field
 	variants []Variant
 }

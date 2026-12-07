@@ -15,6 +15,7 @@ type StructStatement struct {
 	SourceLocation
 	Token token.Token
 	Name token.Token
+	TypeParameters []*TypeExpression
 	Fields []StructField
 }
 
@@ -25,7 +26,9 @@ func (s *StructStatement) String() string {
 	for i, field := range s.Fields {
 		fields[i] = field.Name.Literal + ": " + field.Type.String()
 	}
-	return "struct " + s.Name.Literal + " {" + strings.Join(fields, ", ") + "}"
+	name := s.Name.Literal
+	if len(s.TypeParameters) != 0 { name += "[" + typeStrings(s.TypeParameters, ", ") + "]" }
+	return "struct " + name + " {" + strings.Join(fields, ", ") + "}"
 }
 
 type RecordField struct {

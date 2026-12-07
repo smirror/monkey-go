@@ -57,6 +57,10 @@ func (r *resolver) collectionExpression(expr ast.Expression, ctx context) {
 	case *ast.FieldExpression:
 		r.member(node, ctx)
 	case *ast.IndexExpression:
+		if node.Index == nil {
+			r.errorAt(node.Span(), "type-only arguments require a generic call or declared type member")
+			return
+		}
 		r.expression(node.Left, ctx)
 		r.subscriptCoordinates(node.Indices(), ctx)
 	default:

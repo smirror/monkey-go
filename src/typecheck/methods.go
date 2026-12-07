@@ -13,7 +13,7 @@ func (c *checker) memberCall(node *ast.CallExpression, field *ast.FieldExpressio
 		if target:=c.fixedQualifier(field);target!=nil {
 			return c.fixedConversion(node,field,target,ret)
 		}
-		return c.enumMember(field, node.Arguments, ret)
+		return c.enumMember(field, node.Arguments, expected, ret)
 	}
 	op, intrinsic := methods.Operation(field.Name.Literal)
 	var hint *types.Type

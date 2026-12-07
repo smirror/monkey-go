@@ -16,7 +16,7 @@ type Enum struct {
 
 func NewEnum(layout *types.Type, variant string, values []Object) (*Enum, bool) {
 	_, payload, ok := layout.VariantIndex(variant)
-	if !ok || len(values) != len(payload) {
+	if !ok || !types.Concrete(layout) || len(values) != len(payload) {
 		return nil, false
 	}
 	for _, value := range values {

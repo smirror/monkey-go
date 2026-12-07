@@ -594,7 +594,7 @@ bindings and the explicitly supported pure expression subset. See [compile-time 
 
 ### Nominal enum values
 
-`enum Event { Idle, Move(i64, i64) }` defines a closed nominal tagged sum.
+`enum Event { Idle, Move(i64, i64) }` defines a nominal tagged sum.
 Construct variants using `Event.Idle` or `Event.Move(1, 2)` and
 match with qualified variant patterns. Payloads are immutable values and
 match coverage includes nested payload domains. See [enum types](enum-types.md).
@@ -632,3 +632,7 @@ that contract, and each type argument must provide the required methods.
 A Struct or Enum satisfies the contract through an explicit
 `impl Type: Interface { ... }` block. Matching methods alone are not conformance. Interface names are bounds,
 not first-class runtime types. See [interface constraints](interface-constraints.md).
+
+Generic nominal types use square brackets: `struct Box[T] { value: T }` and
+`enum Choice[T] { Empty, Value(T) }`. See [named types](type-declarations.md)
+and [enum types](enum-types.md) for construction and inference rules.

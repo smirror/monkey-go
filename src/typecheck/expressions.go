@@ -67,9 +67,9 @@ func (c *checker) collectionExpression(node ast.Expression, expected *types.Type
 	case *ast.HashMapLiteral:
 		return c.hashMap(n, expected, ret)
 	case *ast.RecordLiteral:
-		return c.recordLiteral(n, ret)
+		return c.recordLiteral(n, expected, ret)
 	case *ast.FieldExpression:
-		return c.recordField(n, ret)
+		return c.recordField(n, expected, ret)
 	case *ast.IndexExpression:
 		return c.subscript(n, ret)
 	default:

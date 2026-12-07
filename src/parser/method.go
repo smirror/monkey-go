@@ -11,16 +11,18 @@ func (p *Parser) parseNamedCallableDeclaration() ast.Statement {
 	open := p.curToken
 	p.nextToken()
 	name := p.curToken
+	if open.Literal == "method" {
+		receiver := p.parseTypeAtom()
+		if receiver == nil || !p.expectPeek(token.DOT) || !p.expectPeek(token.IDENT) { return nil }
+		if node := p.parseMethodBody(open, receiver, p.curToken); node != nil { return node }
+		return nil
+	}
 	if p.peekTokenIs(token.DOT) {
 		receiver := &ast.TypeExpression{Token: name, Form: ast.NamedType}
 		p.locate(receiver, name.Span)
 		p.nextToken()
 		if !p.expectPeek(token.IDENT) { return nil }
 		if node := p.parseMethodBody(open, receiver, p.curToken); node != nil { return node }
-		return nil
-	}
-	if open.Literal == "method" {
-		p.addError("method declaration requires a qualified receiver and name", p.peekToken)
 		return nil
 	}
 	fn := p.parseDeclaredFunction(open)
@@ -48,7 +50,7 @@ func (p *Parser) parseMethodBody(open token.Token, receiver *ast.TypeExpression,
 	fn := p.parseDeclaredFunction(open)
 	if fn == nil { return nil }
 	hidden := name
-	hidden.Literal = "$method$" + receiver.Token.Literal + "." + name.Literal
+	hidden.Literal = "$method$" + receiver.String() + "." + name.Literal
 	node := &ast.MethodStatement{Token: open, Receiver: receiver, Name: name, Binding: identifier(hidden), Function: fn}
 	p.locate(node, open.Span)
 	return node

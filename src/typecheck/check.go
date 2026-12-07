@@ -21,6 +21,7 @@ type State struct {
 	bindings map[semantic.BindingID]*types.Type
 	schemes  map[semantic.BindingID]scheme
 	declaredTypes map[string]*types.Type
+	genericTypes map[string]*types.Nominal
 	constants map[semantic.BindingID]ast.Expression
 	methods map[methodKey]semantic.BindingID
 	interfaces map[string]*types.Interface
@@ -33,6 +34,7 @@ func NewState(options semantic.Options) *State {
 		bindings: make(map[semantic.BindingID]*types.Type),
 		schemes:  make(map[semantic.BindingID]scheme),
 		declaredTypes: make(map[string]*types.Type),
+		genericTypes: make(map[string]*types.Nominal),
 		constants: make(map[semantic.BindingID]ast.Expression),
 		methods: make(map[methodKey]semantic.BindingID),
 		interfaces: make(map[string]*types.Interface),
@@ -63,6 +65,8 @@ type Result struct {
 type checker struct {
 	typeNames          map[string]*types.Type
 	declaredTypes map[string]*types.Type
+	genericTypes map[string]*types.Nominal
+	runtimeLayouts []runtimeLayout
 	activeRigids       map[types.ID]bool
 	activeGenericCalls map[semantic.BindingID]scheme
 	result             *Result
@@ -105,6 +109,7 @@ func Check(program *ast.Program, previous *State) *Result {
 		result: result, bindings: maps.Clone(previous.bindings), schemes: maps.Clone(previous.schemes),
 		nodes: make(map[ast.Node]*types.Type), generalized: make(map[types.ID]bool),
 		flow: make(flowFacts), declaredTypes: cloneOrMake(previous.declaredTypes),
+		genericTypes: cloneOrMake(previous.genericTypes),
 		constants: cloneOrMake(previous.constants),
 		methods: cloneOrMake(previous.methods),
 		interfaces: cloneOrMake(previous.interfaces),
@@ -163,7 +168,7 @@ func (c *checker) finish() {
 	if len(c.result.Diagnostics) != 0 {
 		return
 	}
-	if !c.checkObligations() {
+	if !c.checkObligations() || !c.checkRuntimeLayouts() {
 		return
 	}
 	for _, node := range c.order {
@@ -195,6 +200,7 @@ func (c *checker) commit() {
 	next := &State{
 		names: analysis.Next, bindings: maps.Clone(c.bindings), schemes: maps.Clone(c.schemes),
 		declaredTypes: maps.Clone(c.declaredTypes),
+		genericTypes: maps.Clone(c.genericTypes),
 		constants: maps.Clone(c.constants),
 		methods: maps.Clone(c.methods),
 		interfaces: maps.Clone(c.interfaces),

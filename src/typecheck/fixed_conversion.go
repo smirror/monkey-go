@@ -6,7 +6,9 @@ import (
 )
 
 func (c *checker) fixedQualifier(field *ast.FieldExpression) *types.Type {
-	name:=field.Left.(*ast.Identifier).Value
+	identifier, ok := field.Left.(*ast.Identifier)
+	if !ok { return nil }
+	name:=identifier.Value
 	typ:=c.declaredTypes[name]
 	if typ==nil {
 		typ,_=types.SourcePrimitive(name)

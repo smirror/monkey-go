@@ -15,14 +15,14 @@ let answer = match event {
 };
 ```
 
-A declaration defines a closed nominal type, distinct from a Struct,
-integer, and every other enum declaration. Variants are named, and their
+A declaration defines a nominal type or a generic nominal family, distinct
+from a Struct, integer, and every other enum declaration. Variants are named, and their
 payloads are ordered zero or more previously resolvable closed types.
 Both zero-payload variants with or without empty parentheses are accepted;
 the canonical display omits empty parentheses. Declaration and pattern
 payload lists allow a trailing comma; construction follows ordinary call
-argument syntax. Generic and recursive declarations, forward references and
-explicit integer discriminants are not supported currently.
+argument syntax. Recursive declarations, forward references and explicit integer discriminants
+are not supported currently.
 
 Qualified construction uses `Type.Variant`, sharing ordinary member/call
 syntax rather than a separate Enum operator. No global constructor binding,
@@ -31,6 +31,25 @@ A type alias may qualify a variant of the same declaration. Type annotations
 are in the existing separate type namespace. Payload arguments evaluate
 exactly once, left to right, and use the declared contextual types.
 A payload evaluation exit propagates without constructing the enum.
+
+Generic enum applications include every type argument in their identity:
+
+```monkey
+enum Choice[T] { Empty, Value(T) }
+let a = Choice[i64].Value(42);
+let b = Choice.Value("text");
+let c: Choice[i64] = Choice.Empty;
+match a {
+    Choice[i64].Empty => 0,
+    Choice[i64].Value(x) => x,
+}
+```
+
+Type arguments may be explicit or inferred from a payload or expected type.
+A payload-free variant without contextual or explicit type arguments is
+ambiguous. Generic enum patterns currently require a concrete application
+or a closed type alias; an open qualifier such as `Choice[T]` is rejected
+because the interpreter erases generic function type arguments.
 
 The value owns an immutable payload and nominal layout; assignment of
 another variant to a mutable binding of the same enum type is allowed.

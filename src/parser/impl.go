@@ -9,13 +9,13 @@ import (
 func (p *Parser) parseImplDeclaration() ast.Statement {
 	node := &ast.ImplStatement{Token: p.curToken}
 	p.nextToken()
-	receiver := &ast.TypeExpression{Token: p.curToken, Form: ast.NamedType}
-	p.locate(receiver, p.curToken.Span)
+	receiver := p.parseTypeAtom()
+	if receiver == nil { return nil }
 	node.Receiver = receiver
 	if !p.expectPeek(token.COLON) || !p.expectPeek(token.IDENT) { return nil }
 	node.Contract = p.curToken
 	hidden := p.curToken
-	hidden.Literal = "$impl$" + receiver.Token.Literal + ":" + node.Contract.Literal
+	hidden.Literal = "$impl$" + receiver.String() + ":" + node.Contract.Literal
 	node.Binding = identifier(hidden)
 	if !p.expectPeek(token.LBRACE) { return nil }
 	for !p.peekTokenIs(token.RBRACE) {
