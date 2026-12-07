@@ -633,7 +633,8 @@ func (p *Parser) parseIndexExpression(left ast.Expression) ast.Expression {
 	if _, chained := left.(*ast.IndexExpression); chained {
 		p.addError("chained subscripts are not supported; use comma-separated coordinates in one pair of brackets", p.curToken)
 	}
-	if _, named := left.(*ast.Identifier); named {
+	switch left.(type) {
+	case *ast.Identifier, *ast.FieldExpression:
 		if candidate := p.tryTypeArgumentCall(left); candidate != nil {
 			return candidate
 		}

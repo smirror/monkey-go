@@ -119,7 +119,13 @@ func (r *resolver) access(b Binding, frame FrameID) Access {
 func (r *resolver) capture(b Binding, frame FrameID) {
 	for frame != b.Frame && frame != 0 {
 		f := r.result.Frames[frame]
-		f.Captures[b.ID] = Capture{Binding: b.ID, ByCell: b.Mutable || b.Recursive || b.ByName}
+		capture:=Capture{Binding:b.ID,ByCell:b.Mutable || b.Recursive || b.ByName}
+		if r.bracketCaptures!=nil {
+			if r.bracketCaptures[frame]==nil {r.bracketCaptures[frame]=make(map[BindingID]Capture)}
+			r.bracketCaptures[frame][b.ID]=capture
+		} else {
+			f.Captures[b.ID]=capture
+		}
 		frame = f.Parent
 	}
 }

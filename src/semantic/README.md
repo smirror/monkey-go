@@ -111,3 +111,12 @@ source unit's lexical binding IDs. Direct immutable root import declarations
 are identified by lexical resolution and checked before their public method
 metadata is activated. Interface qualification uses the existing lexical
 type-qualifier side table.
+
+Member brackets retain deferred type/value interpretations when both are
+syntactically possible. Lexical resolution records type qualifiers and
+value-coordinate diagnostics/captures separately; checked receiver typing
+selects the interpretation. Read-only value-coordinate syntax permits
+this deferral without changing control flow or declarations. Macro-expanded
+coordinates that are no longer read-only retain ordinary index semantics.
+Only the selected value-coordinate captures become part of the checked
+frame, and the interpreter erases only selected type applications.

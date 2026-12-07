@@ -7,9 +7,9 @@ import (
 	"slices"
 )
 
-// Keep both parses only at a named bracket followed by a call or member. A normal
-// index remains a value expression until lexical resolution proves that
-// the receiver is a known function. Type-only syntax has no value fallback.
+// Keep both parses at a named/member bracket followed by a call or member.
+// Lexical resolution or receiver typing selects explicit type arguments.
+// Ordinary value subscripts retain their existing semantics.
 type parseCheckpoint struct {
 	parser Parser
 	lexer  lexer.Lexer

@@ -487,7 +487,7 @@ type IndexExpression struct {
 	Left          Expression
 	Index             Expression        // first coordinate; nil for type-only call syntax
 	AdditionalIndices []Expression      // remaining coordinates in the same brackets
-	TypeArguments     []*TypeExpression // candidate before a named call
+	TypeArguments     []*TypeExpression // candidate before a named/member call or member access
 }
 
 func (ie *IndexExpression) expressionNode()      {}

@@ -82,3 +82,9 @@ Automatic inference of method constraints is not supported. See
 Anonymous interface bounds use `fn read(value: impl Reader) { value.read() }`.
 Each such parameter adds an independent quantified binder after any named
 binders; only named type arguments can be specified explicitly at calls.
+
+A member containing an explicitly generic callable, such as a module export,
+can also be specialized with `lib.identity[i64](42)`. Member brackets keep
+the type and value-coordinate candidates separate until the receiver has
+been checked. The discarded candidate cannot add lexical captures or
+produce diagnostics. See [typed modules](typed-modules.md).

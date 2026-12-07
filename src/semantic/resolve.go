@@ -12,6 +12,7 @@ import (
 type resolver struct {
 	result *Analysis
 	state  *State
+	bracketCaptures map[FrameID]map[BindingID]Capture // optional deferred value-coordinate captures
 }
 
 type context struct {
@@ -55,6 +56,7 @@ func newAnalysis(program *ast.Program, state *State) *Analysis {
 		Functions: make(map[*ast.FunctionLiteral]FrameID),
 		Loops:     make(map[ast.Statement]Loop), Controls: make(map[ast.Statement]LoopID),
 		Calls: make(map[*ast.CallExpression]Call), TypeApplications: make(map[*ast.IndexExpression]bool),
+		MemberBrackets: make(map[*ast.IndexExpression]*BracketAlternatives),
 		TypeCalls: make(map[*ast.CallExpression]bool),
 		RootModuleImports: make(map[*ast.LetStatement]bool),
 		ImportedMethodCalls: make(map[*ast.CallExpression]types.ModuleMethod),

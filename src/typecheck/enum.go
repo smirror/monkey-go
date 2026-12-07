@@ -73,19 +73,20 @@ func (c *checker) enumMemberForType(field *ast.FieldExpression,qualifier *ast.Ty
 // Qualified module type members are recognized from checked namespace
 // identity, not capitalization or a fallback after a value error.
 func (c *checker) moduleEnumQualifier(field *ast.FieldExpression) (*ast.TypeExpression,bool) {
-	member,ok:=field.Left.(*ast.FieldExpression)
-	if !ok {return nil,false}
-	owner,ok:=member.Left.(*ast.Identifier)
-	if !ok {return nil,false}
+	owner,qualifier:=ast.ModuleTypeQualifier(field)
+	if qualifier==nil {return nil,false}
 	id:=c.result.Analysis.References[owner].Binding
 	namespace:=c.solver.Resolve(c.bindings[id])
 	if !namespace.IsModuleNamespace() {return nil,false}
-	if _,ok:=namespace.ExportedType(member.Name.Literal);!ok {return nil,false}
+	if _,ok:=namespace.ExportedType(qualifier.Token.Literal);!ok {return nil,false}
+	if index,ok:=field.Left.(*ast.IndexExpression);ok {
+		if c.result.Analysis.MemberBrackets[index]==nil {return nil,false}
+		if !c.chooseMemberBracket(index,true) {return nil,true}
+	}
 	if b:=c.result.Analysis.Bindings[id];b.Mutable || b.ByName {
 		c.errorAt(owner.Span(),"type qualifier must be an immutable eager module binding")
 		return nil,true
 	}
-	qualifier:=ast.TypeQualifier(field)
 	c.result.Analysis.TypeQualifiers[qualifier]=id
 	c.result.Analysis.TypeMembers[field]=true
 	return qualifier,true

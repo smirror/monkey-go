@@ -77,6 +77,7 @@ func (r *resolver) resolveCallTarget(expr ast.Expression, ctx context) signature
 		r.expression(expr, ctx)
 		return r.callableSignature(expr)
 	}
+	if r.memberBracket(index,ctx) {return signature{}}
 	r.expression(index.Left, ctx)
 	sig := r.callableSignature(index.Left)
 	if index.Index == nil || r.knownUserCallable(index.Left, sig) {

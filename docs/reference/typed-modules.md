@@ -21,6 +21,7 @@ fn identity[T](x: T) { x }
 let math = import("math.mk")
 print(math.add(2))           // 42
 print(math.identity("text")) // text
+print(math.identity[u8](42)) // 42
 print(math.name)             // math
 ```
 
@@ -95,10 +96,14 @@ a value have the same bare export identifier, the module must disambiguate
 by renaming one. Type annotations and record constructors can refer to
 qualified generic families and infer construction arguments as usual.
 Qualified enum patterns use the same type syntax. Enum construction can
-infer a generic layout with `geo.Choice.Value(x)`; explicit concrete
-specializations can be named using `type Choice = geo.Choice[u8]` and
-then constructed with `Choice.Value(x)`. Direct bracketed module-qualified
-enum member expressions are not supported yet.
+infer a generic layout with `geo.Choice.Value(x)` or specify it directly
+with `geo.Choice[u8].Value(x)` and `geo.Choice[u8].Empty`. A public
+explicitly generic function also accepts `math.identity[u8](42)`.
+Qualified type arguments may themselves contain public types, for example
+`math.identity[geo.Box[u8]](boxed)`. The checker chooses type arguments
+from the checked callable or exported nominal type, rather than interpreting
+ordinary collection subscripts as type arguments. Only the selected
+interpretation is executed.
 
 Re-exporting a closed imported type via a local alias preserves its
 identity. Loading the same normalized module path again does not create

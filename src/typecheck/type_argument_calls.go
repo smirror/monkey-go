@@ -24,6 +24,11 @@ func (c *checker) explicitSignature(index *ast.IndexExpression) *types.Type {
 	}
 	id := c.result.Analysis.References[name].Binding
 	s, recursive := c.explicitScheme(id)
+	return c.specializeScheme(index,s,recursive)
+}
+
+// Member and bare-name calls share the same quantified binder rules.
+func (c *checker) specializeScheme(index *ast.IndexExpression,s scheme,recursive bool) *types.Type {
 	if !s.explicit {
 		c.errorAt(index.Span(), "explicit type arguments require declared generic parameters")
 		return nil
@@ -50,7 +55,7 @@ func (c *checker) explicitSignature(index *ast.IndexExpression) *types.Type {
 	}
 	c.addConstraintObligations(types.FreeVariables(s.typ),replacements,index.Span())
 	fn := substitute(c.solver.Resolve(s.typ), replacements)
-	c.note(name, fn)
+	c.note(index.Left, fn)
 	return fn
 }
 
