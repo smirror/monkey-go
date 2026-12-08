@@ -21,7 +21,7 @@ func unsupported(node ast.Node, message string) error {
 }
 
 func (e *encoder) apply(fn function, args []term) (term, error) {
-	if err := signature(fn); err != nil { return term{}, unsupported(fn.node, err.Error()) }
+	if err := e.signature(fn); err != nil { return term{}, unsupported(fn.node, err.Error()) }
 	depth := e.active[fn.node]
 	if depth > 0 && e.maxRecursionDepth == 0 {
 		return term{}, unsupported(fn.node, "recursive calls require an explicit recursion bound")
@@ -43,7 +43,7 @@ func (e *encoder) apply(fn function, args []term) (term, error) {
 	// successful proof obtained by assuming recursion away.
 	if depth > 0 && depth >= e.maxRecursionDepth {
 		typ := fn.typ.Arguments()[0]
-		return term{cutoffValue(typ), "false", typ}, nil
+		return term{e.placeholder(typ), "false", typ}, nil
 	}
 	e.active[fn.node] = depth + 1
 	defer func() {
@@ -107,9 +107,7 @@ func (e *encoder) expression(node ast.Expression, env bindings) (term, error) {
 	e.budget--
 	if e.budget < 0 { return term{}, unsupported(node, "expression expansion limit exceeded") }
 	typ := e.analysis.Types[node]
-	if !scalar(typ) {
-		return term{}, unsupported(node, "only checked numeric and Bool expressions are supported")
-	}
+	if err := e.register(typ); err != nil { return term{}, unsupported(node, err.Error()) }
 	if typ.Kind()==types.Float {
 		e.usesFloat=true
 		if literal,ok:=floatLiteralTerm(node,typ);ok {return literal,nil}
@@ -136,6 +134,16 @@ func (e *encoder) expression(node ast.Expression, env bindings) (term, error) {
 		return e.conditional(n, typ, env)
 	case *ast.CallExpression:
 		return e.call(n, typ, env)
+	case *ast.RecordLiteral:
+		return e.record(n, typ, env)
+	case *ast.TupleLiteral:
+		return e.tuple(n, typ, env)
+	case *ast.FieldExpression:
+		return e.field(n, typ, env)
+	case *ast.IndexExpression:
+		return e.tupleIndex(n, typ, env)
+	case *ast.MatchExpression:
+		return e.match(n, typ, env)
 	default:
 		return term{}, unsupported(node, fmt.Sprintf("expression %T", node))
 	}
@@ -168,13 +176,16 @@ func (e *encoder) conditional(n *ast.IfExpression, typ *types.Type, env bindings
 	b, err := e.block(n.Alternative, maps.Clone(env), false, false)
 	if err != nil { return term{}, err }
 	if !types.Equal(a.typ, typ) || !types.Equal(b.typ, typ) {
-		return term{}, unsupported(n, "if branches must have the same scalar type")
+		return term{}, unsupported(n, "if branches must have the same supported type")
 	}
 	return e.result(typ, app("ite", cond.value, a.value, b.value),
 		app("and", cond.safe, app("ite", cond.value, a.safe, b.safe))), nil
 }
 
 func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings) (term, error) {
+	if field, ok := n.Function.(*ast.FieldExpression); ok && e.analysis.TypeMembers[field] && typ.Kind()==types.Enum {
+		return e.enumValue(field, n.Arguments, typ, env)
+	}
 	name, ok := n.Function.(*ast.Identifier)
 	if !ok { return term{}, unsupported(n, "only direct calls to checked top-level functions are supported") }
 	fn, ok := e.functions[e.analysis.References[name].Binding]
