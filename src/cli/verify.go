@@ -19,6 +19,7 @@ func runVerify(args []string, streams Streams) int {
 	flags.StringVar(&options.Requires, "requires", "", "precondition predicate")
 	flags.StringVar(&options.Ensures, "ensures", "", "postcondition predicate")
 	flags.BoolVar(&options.Prove, "prove", false, "prove that the Bool result is true")
+	flags.BoolVar(&options.LocalRefEffects,"local-ref-effects",false,"verify isolated nonescaping local Ref reads and writes")
 	flags.IntVar(&options.MaxRecursionDepth, "max-recursion-depth", 0, "maximum active frames per function (0 rejects recursion; max 32)")
 	flags.IntVar(&options.MaxLoopIterations, "max-loop-iterations", 0, "maximum iterations per loop invocation (0 rejects loops; max 32)")
 	timeout := flags.Duration("timeout", 10*time.Second, "solver timeout")

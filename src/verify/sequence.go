@@ -43,6 +43,10 @@ func (e *encoder) refine(n ast.Node,value term,target *types.Type)(term,error){
 }
 
 func (e *encoder) compareAggregate(n ast.Node,a,b term)(string,error){
+	if a.typ.Kind()==types.Ref || b.typ.Kind()==types.Ref {
+		if a.typ.Kind()!=types.Ref || b.typ.Kind()!=types.Ref {return "",unsupported(n,"unsupported Ref comparison")}
+		return app("=",a.value,b.value),nil
+	}
 	if types.Equal(a.typ,b.typ) {return e.equalValue(a.typ,a.value,b.value)}
 	if b.typ.Kind()==types.None {a,b=b,a}
 	if a.typ.Kind()==types.None && (b.typ.Kind()==types.Option || nullablePayload(b.typ)!=nil) {
@@ -187,6 +191,9 @@ func (e *encoder) collectionMethod(n *ast.CallExpression,field *ast.FieldExpress
 	var args []term
 	for _,expr:=range n.Arguments {value,err:=e.expression(expr,env);if err!=nil {return term{},err};args=append(args,value)}
 	switch receiver.typ.Kind(){
+	case types.Ref:
+		if field.Name.Literal=="read" && len(args)==0 {return e.readLocalRef(n,receiver,t)}
+		return term{},unsupported(n,"Ref writes must be standalone statements")
 	case types.Array:
 		return e.arrayMethod(n,field.Name.Literal,receiver,args,t)
 	case types.Matrix:

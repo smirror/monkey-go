@@ -82,7 +82,7 @@ func (e *encoder) whileLoop(n *ast.WhileStatement, env bindings) (term, error) {
 		e.mergeLoopState(env, next, run)
 		active = run
 	}
-	return term{"", safe, types.UnitType}, nil
+	return term{"true", safe, types.UnitType}, nil
 }
 
 func (e *encoder) forLoop(n *ast.ForInStatement, env bindings) (term, error) {
@@ -130,5 +130,5 @@ func (e *encoder) forLoop(n *ast.ForInStatement, env bindings) (term, error) {
 		safe = e.define("Bool", app("and", safe, app("=>", run, app("and", inRange(current, types.I64), body.safe))))
 		e.mergeLoopState(env, next, run)
 	}
-	return term{"", safe, types.UnitType}, nil
+	return term{"true", safe, types.UnitType}, nil
 }
