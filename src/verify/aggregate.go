@@ -41,6 +41,7 @@ func (e *encoder) charge() error {
 // Register children before parents; the source language does not support
 // recursive nominal layouts. Never encode an unresolved or unsupported type.
 func (e *encoder) register(t *types.Type) error {
+	if types.Equal(t,types.UnitType) {return nil}
 	if scalar(t) {
 		if t.Kind()==types.Float {e.usesFloat=true}
 		return nil
@@ -100,12 +101,14 @@ func (e *encoder) register(t *types.Type) error {
 }
 
 func (e *encoder) sort(t *types.Type) string {
+	if types.Equal(t,types.UnitType) {return "Bool"}
 	if scalar(t) {return sortOf(t)}
 	return e.layouts[t.ID()].name
 }
 
 // Cutoff placeholders are unconstrained but can occur only on unsafe paths.
 func (e *encoder) placeholder(t *types.Type) string {
+	if types.Equal(t,types.UnitType) {return "true"}
 	if scalar(t) {return cutoffValue(t)}
 	e.next++
 	name:=fmt.Sprintf("cut%d",e.next)
@@ -119,6 +122,7 @@ func (e *encoder) valid(t *types.Type,value string) (string,error) {
 	case types.Integer: return inRange(value,t),nil
 	case types.Float: return finiteFloat(value),nil
 	case types.Boolean: return "true",nil
+	case types.Unit: return value,nil
 	case types.Array: return e.validSequence(t,value)
 	case types.Matrix: return e.validMatrix(t,value)
 	}
@@ -137,6 +141,7 @@ func (e *encoder) valid(t *types.Type,value string) (string,error) {
 
 func (e *encoder) equalValue(t *types.Type,a,b string) (string,error) {
 	if err:=e.charge();err!=nil {return "",err}
+	if types.Equal(t,types.UnitType){return "true",nil}
 	if t.Kind()==types.Float {return app("fp.eq",a,b),nil}
 	if scalar(t) {return app("=",a,b),nil}
 	if t.Kind()==types.Array {return e.equalSequence(t,a,b)}

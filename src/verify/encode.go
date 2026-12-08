@@ -48,6 +48,9 @@ func (e *encoder) apply(fn function, args []term) (term, error) {
 	defer func() {
 		if depth == 0 { delete(e.active, fn.node) } else { e.active[fn.node] = depth }
 	}()
+	previousHeap:=e.localHeap
+	e.localHeap=make(map[string]term)
+	defer func(){e.localHeap=previousHeap}()
 	body, err := e.block(fn.node.Body, env, true, true)
 	if err != nil { return term{}, err }
 	body,err=e.widen(fn.node,body,fn.typ.Arguments()[0]);if err!=nil {return term{},err}
@@ -60,7 +63,7 @@ func (e *encoder) apply(fn function, args []term) (term, error) {
 func (e *encoder) block(block *ast.BlockStatement, env bindings, tailReturn, allowState bool) (term, error) {
 	if block == nil { return term{}, fmt.Errorf("verification requires a value-producing block") }
 	if len(block.Statements) == 0 {
-		if allowState && !tailReturn { return term{"", "true", types.UnitType}, nil }
+		if allowState && !tailReturn { return term{"true", "true", types.UnitType}, nil }
 		return term{}, unsupported(block, "empty block")
 	}
 	safe := "true"
@@ -69,15 +72,22 @@ func (e *encoder) block(block *ast.BlockStatement, env bindings, tailReturn, all
 		var err error
 		switch n := stmt.(type) {
 		case *ast.ExpressionStatement:
-			result, err = e.statementExpression(n.Expression, env, allowState && e.maxLoopIterations > 0)
+			if write,ok:=e.localWriteCall(n.Expression);ok {
+				if !tailReturn || !e.localRefEffects {return term{},unsupported(n,"Ref writes require a straight-line function body and --local-ref-effects")}
+				result,err=e.writeLocalRef(write,env)
+			} else {result, err = e.statementExpression(n.Expression, env, allowState && e.maxLoopIterations > 0)}
 		case *ast.LetStatement:
 			if n.Constant || (n.Mutable && (!allowState || e.maxLoopIterations == 0)) { return term{}, unsupported(n, "mutable locals require explicit loop verification in a stateful block; const is unsupported") }
-			result, err = e.expression(n.Value, env)
-			if err == nil {
-				id := e.analysis.Declarations[n.Name]
-				if id==0 {return term{},unsupported(n,"missing local binding")}
-				result,err=e.widen(n,result,e.bindingType(id));if err!=nil {return term{},err}
-				env[id] = term{result.value, "true", result.typ}
+			id:=e.analysis.Declarations[n.Name]
+			if id==0 {return term{},unsupported(n,"missing local binding")}
+			target:=e.bindingType(id)
+			if target.Kind()==types.Ref {
+				if !tailReturn || !e.localRefEffects || n.Mutable {return term{},unsupported(n,"Ref bindings require immutable straight-line locals and --local-ref-effects")}
+				result,err=e.bindLocalRef(n.Value,target,env)
+			} else { result,err=e.expression(n.Value,env) }
+			if err==nil {
+				result,err=e.widen(n,result,target);if err!=nil{return term{},err}
+				env[id]=term{result.value,"true",result.typ}
 			}
 		case *ast.WhileStatement:
 			if !allowState || e.maxLoopIterations == 0 { return term{}, unsupported(n, "while requires explicit loop verification in a stateful block") }
@@ -103,6 +113,7 @@ func (e *encoder) expression(node ast.Expression, env bindings) (term, error) {
 	e.budget--
 	if e.budget < 0 { return term{}, unsupported(node, "expression expansion limit exceeded") }
 	typ := e.nodeType(node)
+	if typ.Kind()==types.Ref {return e.localRefValue(node,typ,env)}
 	if err := e.register(typ); err != nil { return term{}, unsupported(node, err.Error()) }
 	if typ.Kind()==types.Float {
 		e.usesFloat=true
@@ -115,6 +126,8 @@ func (e *encoder) expression(node ast.Expression, env bindings) (term, error) {
 	switch n := node.(type) {
 	case *ast.Boolean:
 		return term{strconv.FormatBool(n.Value), "true", typ}, nil
+	case *ast.UnitLiteral:
+		return term{"true","true",typ},nil
 	case *ast.Identifier:
 		ref := e.analysis.References[n]
 		t, ok := env[ref.Binding]

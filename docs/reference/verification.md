@@ -96,7 +96,7 @@ expressions, immutable local bindings and final value returns. Integer
 widths and overflow checks match the typed interpreter; signed division
 truncates toward zero and remainder follows the dividend's sign.
 
-Unbounded recursion and loops, shared references, nonlocal mutation, I/O,
+Unbounded recursion and loops, escaping references, nonlocal mutation, I/O,
 dynamic calls, open generic targets and other unsupported expressions are
 rejected, including in unreachable branches. Verification is for the selected
 function under its input assumptions, not for module initialization, arbitrary
@@ -208,3 +208,16 @@ with separate substitutions at each call. Only supported concrete types and
 operations are admitted; dynamic dispatch and constrained method calls are
 still rejected. A proof covers the reachable specializations, not every
 possible instantiation of a generic function.
+
+## Isolated local reference effects
+
+Opt in with `--local-ref-effects`. Immutable local bindings may allocate
+`ref(value)` in a straight-line function body, create aliases, read with
+`.read()`, compare identity, and update with standalone `.write(value)`
+statements. Each call has a separate nonescaping heap; scalar and supported
+closed aggregate payloads are allowed. Allocation produces fresh identities,
+copying a Ref retains its identity, and reading observes prior writes.
+Ref parameters, returns, nesting inside aggregates, mutable Ref bindings,
+allocation or writes in branches/loops, dynamic dispatch, and external I/O
+remain unsupported. Reads alone may be used in otherwise supported expressions.
+This models isolated heap effects, not an arbitrary externally shared heap.

@@ -18,6 +18,7 @@ type Options struct {
 	Prove    bool   // require a Bool result to be true
 	MaxRecursionDepth int // zero rejects recursion; positive bounds active frames per function
 	MaxLoopIterations int // zero rejects loops; positive bounds iterations per invocation
+	LocalRefEffects bool // permit isolated nonescaping local Ref effects
 }
 
 type Input struct {
@@ -53,6 +54,8 @@ type encoder struct {
 	usesFloat bool
 	layouts map[types.ID]layout
 	substitution map[types.ID]*types.Type
+	localRefEffects bool
+	localHeap map[string]term
 }
 
 // Build checks only the named function and its supported callees, assuming
@@ -77,6 +80,7 @@ func Build(checked *typecheck.Result, options Options) (Query, error) {
 		active: make(map[*ast.FunctionLiteral]int), budget: 4096,
 		maxRecursionDepth: options.MaxRecursionDepth,
 		maxLoopIterations: options.MaxLoopIterations,
+		localRefEffects: options.LocalRefEffects,
 	}
 	e.collectFunctions()
 	target, err := e.lookup(options.Function)
