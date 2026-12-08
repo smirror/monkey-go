@@ -26,6 +26,9 @@ func (e *encoder) widen(n ast.Node,value term,target *types.Type)(term,error){
 			return term{l.construct(1,[]string{value.value}),value.safe,target},nil
 		}
 	}
+	if value.typ.Kind()==types.Result && target.Kind()==types.Result {
+		return e.convertResult(n,value,target,false)
+	}
 	return term{},unsupported(n,"unsupported type widening")
 }
 
@@ -39,6 +42,7 @@ func (e *encoder) refine(n ast.Node,value term,target *types.Type)(term,error){
 	if target.Kind()==types.None && (value.typ.Kind()==types.Option || nullablePayload(value.typ)!=nil) {
 		return term{e.layouts[target.ID()].ctor(0),all(value.safe,l.test(0,value.value)),target},nil
 	}
+	if value.typ.Kind()==types.Result && target.Kind()==types.Result {return e.convertResult(n,value,target,true)}
 	return term{},unsupported(n,"unsupported flow refinement")
 }
 
@@ -131,6 +135,10 @@ func (e *encoder) tag(n ast.Node,tag string,items []ast.Expression,t *types.Type
 	case "none":
 		if len(items)!=0 || (t.Kind()!=types.None && t.Kind()!=types.Option) {return term{},unsupported(n,"None constructor layout")}
 		return e.result(t,e.layouts[t.ID()].ctor(0),"true"),nil
+	case "ok","err":
+		if len(items)!=1 || t.Kind()!=types.Result {return term{},unsupported(n,"Result constructor layout")}
+		v:=0;if tag=="err"{v=1}
+		return e.constructFields(n,t,v,items,env)
 	case "some":
 		if len(items)!=1 || t.Kind()!=types.Option {return term{},unsupported(n,"Some constructor layout")}
 		return e.constructFields(n,t,1,items,env)
@@ -206,6 +214,8 @@ func (e *encoder) collectionMethod(n *ast.CallExpression,field *ast.FieldExpress
 		if field.Name.Literal=="len" && len(args)==0 && types.Equal(t,types.I64) {
 			return e.result(t,strconv.Itoa(len(receiver.typ.Arguments())),receiver.safe),nil
 		}
+	case types.Result:
+		return e.resultMethod(n,field.Name.Literal,receiver,args,t)
 	case types.Option,types.None:
 		return e.optionMethod(n,field.Name.Literal,receiver,args,t)
 	}

@@ -255,7 +255,7 @@ func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings,allo
 	}
 	if !ok { return term{}, unsupported(n, "only direct calls to checked top-level functions are supported") }
 	binding:=e.analysis.Bindings[e.analysis.References[name].Binding]
-	if binding.Kind==semantic.BuiltinBinding && (binding.Symbol.Name=="none" || binding.Symbol.Name=="some") {
+	if binding.Kind==semantic.BuiltinBinding && (binding.Symbol.Name=="none" || binding.Symbol.Name=="some" || binding.Symbol.Name=="ok" || binding.Symbol.Name=="err") {
 		return e.tag(n,binding.Symbol.Name,n.Arguments,typ,env)
 	}
 	if binding.Kind==semantic.BuiltinBinding && (binding.Symbol.Name=="int" || binding.Symbol.Name=="float") {return e.numericConversion(n,typ,env)}
