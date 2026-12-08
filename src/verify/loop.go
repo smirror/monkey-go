@@ -1,0 +1,134 @@
+package verify
+
+import (
+	"maps"
+	"monkey-go/src/ast"
+	"monkey-go/src/semantic"
+	"monkey-go/src/types"
+	"slices"
+	"strconv"
+)
+
+func (e *encoder) statementExpression(node ast.Expression, env bindings, allowState bool) (term, error) {
+	n, ok := node.(*ast.InfixExpression)
+	if !ok { return e.expression(node, env) }
+	var arithmetic string
+	switch n.Operator {
+	case "=":
+	case "+=": arithmetic = "+"
+	case "-=": arithmetic = "-"
+	case "*=": arithmetic = "*"
+	case "/=": arithmetic = "/"
+	default: return e.expression(node, env)
+	}
+	if !allowState { return term{}, unsupported(n, "assignment outside a stateful statement") }
+	id, ok := n.Left.(*ast.Identifier)
+	if !ok { return term{}, unsupported(n, "only direct scalar local assignment is supported") }
+	ref := e.analysis.References[id]
+	old, present := env[ref.Binding]
+	binding := e.analysis.Bindings[ref.Binding]
+	if !present || !binding.Mutable || (ref.Use != semantic.Write && ref.Use != semantic.ReadWrite) || !scalar(old.typ) {
+		return term{}, unsupported(n, "assignment target is not a mutable local scalar")
+	}
+	value, err := e.expression(n.Right, env)
+	if err != nil { return term{}, err }
+	if !types.Equal(value.typ, old.typ) || !types.Equal(e.analysis.Types[n], old.typ) {
+		return term{}, unsupported(n, "assignment type mismatch")
+	}
+	if arithmetic != "" {
+		if old.typ.Kind() != types.Integer { return term{}, unsupported(n, "compound assignment requires integer operands") }
+		value = e.arithmetic(arithmetic, old.typ, old, value)
+	}
+	env[ref.Binding] = term{value.value, "true", value.typ}
+	return value, nil
+}
+
+// Merge only cells that existed before the body. New iteration locals are
+// discarded, exactly as with the interpreter's fresh enclosed environment.
+// Stable order makes SMT output reproducible.
+func (e *encoder) mergeLoopState(env, next bindings, run string) {
+	for _, id := range slices.Sorted(maps.Keys(env)) {
+		old, updated := env[id], next[id]
+		if old.value != updated.value {
+			env[id] = term{e.define(sortOf(old.typ), app("ite", run, updated.value, old.value)), "true", old.typ}
+		}
+	}
+}
+
+func (e *encoder) loopTick(node ast.Node) error {
+	e.budget--
+	if e.budget < 0 { return unsupported(node, "expression expansion limit exceeded") }
+	return nil
+}
+
+func (e *encoder) whileLoop(n *ast.WhileStatement, env bindings) (term, error) {
+	if n.Label.Present() { return term{}, unsupported(n, "labeled loops") }
+	active, safe := "true", "true"
+	for i := 0; i <= e.maxLoopIterations; i++ {
+		if err := e.loopTick(n); err != nil { return term{}, err }
+		cond, err := e.expression(n.Condition, env)
+		if err != nil { return term{}, err }
+		if !types.Equal(cond.typ, types.Bool) { return term{}, unsupported(n, "while requires Bool") }
+		safe = e.define("Bool", app("and", safe, app("=>", active, cond.safe)))
+		run := e.define("Bool", app("and", active, cond.value))
+		if i == e.maxLoopIterations {
+			safe = e.define("Bool", app("and", safe, app("not", run)))
+			break
+		}
+		next := maps.Clone(env)
+		body, err := e.block(n.Body, next, false, true)
+		if err != nil { return term{}, err }
+		safe = e.define("Bool", app("and", safe, app("=>", run, body.safe)))
+		e.mergeLoopState(env, next, run)
+		active = run
+	}
+	return term{"", safe, types.UnitType}, nil
+}
+
+func (e *encoder) forLoop(n *ast.ForInStatement, env bindings) (term, error) {
+	if n.Label.Present() || n.Variable.Mutable { return term{}, unsupported(n, "labeled loops and mutable iteration variables") }
+	call, ok := n.Iterable.(*ast.CallExpression)
+	if !ok { return term{}, unsupported(n, "only builtin range iteration is supported") }
+	name, ok := call.Function.(*ast.Identifier)
+	if !ok || name.Value != "range" || e.analysis.References[name].Access != semantic.BuiltinAccess {
+		return term{}, unsupported(n, "only resolved builtin range iteration is supported")
+	}
+	if len(call.Arguments) < 1 || len(call.Arguments) > 3 { return term{}, unsupported(n, "range arity") }
+	id := e.analysis.Declarations[n.Variable]
+	if id == 0 || !types.Equal(e.analysis.BindingTypes[id], types.I64) {
+		return term{}, unsupported(n, "range iteration binding must be i64")
+	}
+	var args []term
+	safe := "true"
+	for _, arg := range call.Arguments {
+		t, err := e.expression(arg, env)
+		if err != nil { return term{}, err }
+		if !types.Equal(t.typ, types.I64) { return term{}, unsupported(arg, "range arguments must be i64") }
+		args = append(args, t)
+		safe = e.define("Bool", app("and", safe, t.safe))
+	}
+	start, stop, step := "0", args[0].value, "1"
+	if len(args) >= 2 { start, stop = args[0].value, args[1].value }
+	if len(args) == 3 { step = args[2].value }
+	safe = e.define("Bool", app("and", safe, app("distinct", step, "0")))
+	positive := e.define("Bool", app(">", step, "0"))
+	// The interpreter stops on an overflowing range advance. Mathematical
+	// progression has the same emitted elements: the next number beyond
+	// i64 cannot satisfy the exclusive in-range stop comparison.
+	for i := 0; i <= e.maxLoopIterations; i++ {
+		if err := e.loopTick(n); err != nil { return term{}, err }
+		current := e.define("Int", app("+", start, app("*", strconv.Itoa(i), step)))
+		run := e.define("Bool", app("and", app("distinct", step, "0"), app("ite", positive, app("<", current, stop), app(">", current, stop))))
+		if i == e.maxLoopIterations {
+			safe = e.define("Bool", app("and", safe, app("not", run)))
+			break
+		}
+		next := maps.Clone(env)
+		next[id] = term{current, "true", types.I64}
+		body, err := e.block(n.Body, next, false, true)
+		if err != nil { return term{}, err }
+		safe = e.define("Bool", app("and", safe, app("=>", run, app("and", inRange(current, types.I64), body.safe))))
+		e.mergeLoopState(env, next, run)
+	}
+	return term{"", safe, types.UnitType}, nil
+}

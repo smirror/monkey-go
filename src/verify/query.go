@@ -17,6 +17,7 @@ type Options struct {
 	Ensures  string // optional predicate with parameters followed by the result
 	Prove    bool   // require a Bool result to be true
 	MaxRecursionDepth int // zero rejects recursion; positive bounds active frames per function
+	MaxLoopIterations int // zero rejects loops; positive bounds iterations per invocation
 }
 
 type Input struct {
@@ -46,6 +47,7 @@ type encoder struct {
 	functions map[semantic.BindingID]function
 	active map[*ast.FunctionLiteral]int
 	maxRecursionDepth int
+	maxLoopIterations int
 	out strings.Builder
 	next, budget int
 	usesFloat bool
@@ -65,10 +67,14 @@ func Build(checked *typecheck.Result, options Options) (Query, error) {
 	if options.MaxRecursionDepth < 0 || options.MaxRecursionDepth > 32 {
 		return Query{}, fmt.Errorf("max recursion depth must be between 0 and 32")
 	}
+	if options.MaxLoopIterations < 0 || options.MaxLoopIterations > 32 {
+		return Query{}, fmt.Errorf("max loop iterations must be between 0 and 32")
+	}
 	e := encoder{
 		analysis: checked.Analysis, functions: make(map[semantic.BindingID]function),
 		active: make(map[*ast.FunctionLiteral]int), budget: 4096,
 		maxRecursionDepth: options.MaxRecursionDepth,
+		maxLoopIterations: options.MaxLoopIterations,
 	}
 	e.collectFunctions()
 	target, err := e.lookup(options.Function)

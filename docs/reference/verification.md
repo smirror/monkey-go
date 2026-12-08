@@ -92,7 +92,7 @@ expressions, immutable local bindings and final value returns. Integer
 widths and overflow checks match the typed interpreter; signed division
 truncates toward zero and remainder follows the dividend's sign.
 
-Unbounded recursion, loops, explicit numeric conversions, collections, shared references, mutation, I/O,
+Unbounded recursion and loops, explicit numeric conversions, collections, shared references, nonlocal mutation, I/O,
 dynamic calls, generic functions and other unsupported expressions are
 rejected, including in unreachable branches. Verification is for the selected
 function under its input assumptions, not for module initialization, arbitrary
@@ -122,3 +122,35 @@ indicate that more unfolding is needed, rather than a real runtime error.
 This is not induction or a general termination prover. The existing expression
 expansion budget still applies, and no unsupported operation is silently
 ignored. Contract calls are subject to the same bound.
+
+## Bounded loops and local state
+
+Use `--max-loop-iterations N` (1–32 per loop invocation) to enable
+`while` with a pure Bool condition, and `for ... in range(...)` over the
+resolved builtin with one to three i64 arguments. Range arguments are
+computed once; signed steps and runtime zero-step errors are modeled.
+Scalar local `let mut` bindings and direct assignment statements (`=`,
+integer `+=`, `-=`, `*=`, `/=`) are enabled in the function and loop bodies.
+Only existing local scalar cells may be updated. Nested loops consume the
+same global expansion budget. Expression branches, conditions and arguments
+cannot mutate cells; break, continue, labels, early returns, arbitrary
+iterables, captured state and effects remain rejected.
+
+```monkey
+fn allowed(n: i64) { n >= 0 && n <= 4 }
+fn total(n: i64) -> i64 {
+    let mut sum = 0
+    for i in range(n) { sum += i; }
+    sum
+}
+fn correct(n: i64, result: i64) { result == n*(n-1)/2 }
+```
+
+```sh
+./monkey verify --function total --requires allowed --ensures correct --max-loop-iterations 4 program.mk
+```
+
+After unfolding, the encoder checks the next loop condition rather than
+assuming the loop has finished. A reachable cutoff fails the proof; SAT
+may mean insufficient unfolding. This is not an invariant-based proof of
+arbitrary loops. No source code is evaluated by the verifier.
