@@ -42,3 +42,29 @@ jobs:
           name: monkey-performance-${{ github.sha }}
           path: ${{ runner.temp }}/monkey-performance/
           if-no-files-found: error
+
+  array-storage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Compare experimental storage
+        env:
+          GOMAXPROCS: '1'
+          GOGC: '100'
+          GOMEMLIMIT: 'off'
+        run: |
+          mkdir -p "${RUNNER_TEMP}/array-storage"
+          go version | tee "${RUNNER_TEMP}/array-storage/environment.txt"
+          git rev-parse HEAD | tee -a "${RUNNER_TEMP}/array-storage/environment.txt"
+          lscpu | tee -a "${RUNNER_TEMP}/array-storage/environment.txt"
+          go test ./src/arraystore -bench '^BenchmarkArrayStorage' -benchmem -count=3 -cpu=1 -benchtime=50ms | tee "${RUNNER_TEMP}/array-storage/bench.txt"
+        shell: bash
+      - uses: actions/upload-artifact@v7
+        with:
+          name: array-storage-${{ github.sha }}
+          path: ${{ runner.temp }}/array-storage/
+          if-no-files-found: error

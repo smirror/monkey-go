@@ -76,7 +76,7 @@ func (c *valueComparison) composite(left, right Object) (bool, error) {
 	}
 	switch l := left.(type) {
 	case *Array:
-		return c.sequences(l.Elements, right.(*Array).Elements)
+		return c.arrays(l, right.(*Array))
 	case *Tuple:
 		return c.sequences(l.Elements, right.(*Tuple).Elements)
 	case *Record:
@@ -104,4 +104,14 @@ func (c *valueComparison) visited(left, right Object) bool {
 	}
 	c.seen[pair] = true
 	return false
+}
+
+func (c *valueComparison) arrays(left, right *Array) (bool, error) {
+	if left.Len() != right.Len() { return false, nil }
+	for i := 0; i < left.Len(); i++ {
+		a, _ := left.At(int64(i))
+		b, _ := right.At(int64(i))
+		if equal, err := c.equal(a, b); !equal || err != nil { return equal, err }
+	}
+	return true, nil
 }

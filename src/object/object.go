@@ -185,6 +185,8 @@ func (b *Builtin) Type() ObjectType { return BUILTIN_OBJ }
 func (b *Builtin) Inspect() string  { return "builtin function" }
 
 type Array struct {
+	// Elements is retained for boxed Go-host compatibility. Runtime consumers
+	// should use Len, At, CopyElements, Push, With and Tail instead.
 	Elements []Object
 }
 
@@ -193,7 +195,8 @@ func (ao *Array) Inspect() string {
 	var out bytes.Buffer
 
 	var elements []string
-	for _, e := range ao.Elements {
+	for i := 0; i < ao.Len(); i++ {
+		e, _ := ao.At(int64(i))
 		elements = append(elements, e.Inspect())
 	}
 
