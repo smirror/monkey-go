@@ -31,9 +31,8 @@ func (e *encoder) apply(fn function, args []term) (term, error) {
 	safe := "true"
 	for i, param := range fn.node.Parameters {
 		arg := args[i]
-		if !types.Equal(arg.typ, fn.typ.Parameters()[i].Type) {
-			return term{}, unsupported(param, "parameter type mismatch")
-		}
+		var err error
+		arg,err=e.widen(param,arg,fn.typ.Parameters()[i].Type);if err!=nil {return term{},err}
 		id := e.analysis.Declarations[param]
 		if id == 0 { return term{}, unsupported(param, "missing resolved parameter") }
 		env[id] = term{arg.value, "true", arg.typ}
@@ -51,9 +50,7 @@ func (e *encoder) apply(fn function, args []term) (term, error) {
 	}()
 	body, err := e.block(fn.node.Body, env, true, true)
 	if err != nil { return term{}, err }
-	if !types.Equal(body.typ, fn.typ.Arguments()[0]) {
-		return term{}, unsupported(fn.node, "result type mismatch")
-	}
+	body,err=e.widen(fn.node,body,fn.typ.Arguments()[0]);if err!=nil {return term{},err}
 	return e.result(body.typ, body.value, app("and", safe, body.safe)), nil
 }
 
@@ -78,9 +75,8 @@ func (e *encoder) block(block *ast.BlockStatement, env bindings, tailReturn, all
 			result, err = e.expression(n.Value, env)
 			if err == nil {
 				id := e.analysis.Declarations[n.Name]
-				if id == 0 || !types.Equal(result.typ, e.analysis.BindingTypes[id]) {
-					return term{}, unsupported(n, "missing or incompatible local binding")
-				}
+				if id==0 {return term{},unsupported(n,"missing local binding")}
+				result,err=e.widen(n,result,e.analysis.BindingTypes[id]);if err!=nil {return term{},err}
 				env[id] = term{result.value, "true", result.typ}
 			}
 		case *ast.WhileStatement:
@@ -122,10 +118,10 @@ func (e *encoder) expression(node ast.Expression, env bindings) (term, error) {
 	case *ast.Identifier:
 		ref := e.analysis.References[n]
 		t, ok := env[ref.Binding]
-		if !ok || ref.Use != semantic.Read || !types.Equal(t.typ, typ) {
+		if !ok || ref.Use != semantic.Read {
 			return term{}, unsupported(n, "nonlocal or unsupported binding")
 		}
-		return t, nil
+		return e.refine(n,t,typ)
 	case *ast.PrefixExpression:
 		return e.prefix(n, typ, env)
 	case *ast.InfixExpression:
@@ -141,7 +137,11 @@ func (e *encoder) expression(node ast.Expression, env bindings) (term, error) {
 	case *ast.FieldExpression:
 		return e.field(n, typ, env)
 	case *ast.IndexExpression:
-		return e.tupleIndex(n, typ, env)
+		return e.index(n, typ, env)
+	case *ast.ArrayLiteral:
+		return e.arrayLiteral(n,typ,env)
+	case *ast.MatrixLiteral:
+		return e.matrixLiteral(n,typ,env)
 	case *ast.MatchExpression:
 		return e.match(n, typ, env)
 	default:
@@ -175,19 +175,27 @@ func (e *encoder) conditional(n *ast.IfExpression, typ *types.Type, env bindings
 	if err != nil { return term{}, err }
 	b, err := e.block(n.Alternative, maps.Clone(env), false, false)
 	if err != nil { return term{}, err }
-	if !types.Equal(a.typ, typ) || !types.Equal(b.typ, typ) {
-		return term{}, unsupported(n, "if branches must have the same supported type")
-	}
+	a,err=e.widen(n,a,typ);if err!=nil {return term{},err}
+	b,err=e.widen(n,b,typ);if err!=nil {return term{},err}
 	return e.result(typ, app("ite", cond.value, a.value, b.value),
 		app("and", cond.safe, app("ite", cond.value, a.safe, b.safe))), nil
 }
 
 func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings) (term, error) {
-	if field, ok := n.Function.(*ast.FieldExpression); ok && e.analysis.TypeMembers[field] && typ.Kind()==types.Enum {
-		return e.enumValue(field, n.Arguments, typ, env)
+	if field,ok:=n.Function.(*ast.FieldExpression);ok {
+		if e.analysis.TypeMembers[field] {
+			if tag:=ast.TaggedConstructor(field);tag!="" {return e.tag(n,tag,n.Arguments,typ,env)}
+			if typ.Kind()==types.Enum {return e.enumValue(field,n.Arguments,typ,env)}
+			return term{},unsupported(n,"unsupported type member call")
+		}
+		return e.collectionMethod(n,field,typ,env)
 	}
 	name, ok := n.Function.(*ast.Identifier)
 	if !ok { return term{}, unsupported(n, "only direct calls to checked top-level functions are supported") }
+	binding:=e.analysis.Bindings[e.analysis.References[name].Binding]
+	if binding.Kind==semantic.BuiltinBinding && (binding.Symbol.Name=="none" || binding.Symbol.Name=="some") {
+		return e.tag(n,binding.Symbol.Name,n.Arguments,typ,env)
+	}
 	fn, ok := e.functions[e.analysis.References[name].Binding]
 	if !ok { return term{}, unsupported(n, "builtin, dynamic or local function call") }
 	var args []term

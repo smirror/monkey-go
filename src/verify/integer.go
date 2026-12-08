@@ -30,10 +30,10 @@ func (e *encoder) binary(n *ast.InfixExpression, typ *types.Type, env bindings) 
 	b, err := e.expression(n.Right, env)
 	if err != nil { return term{}, err }
 	if !scalar(a.typ) || !scalar(b.typ) {
-		if (n.Operator!="==" && n.Operator!="!=") || !types.Equal(typ,types.Bool) || !types.Equal(a.typ,b.typ) {
-			return term{},unsupported(n,"aggregate equality requires matching supported types")
+		if (n.Operator!="==" && n.Operator!="!=") || !types.Equal(typ,types.Bool) {
+			return term{},unsupported(n,"unsupported aggregate comparison")
 		}
-		value, err := e.equalValue(a.typ,a.value,b.value)
+		value, err := e.compareAggregate(n,a,b)
 		if err != nil { return term{},err }
 		if n.Operator=="!=" { value=app("not",value) }
 		return e.result(typ,value,app("and",a.safe,b.safe)),nil

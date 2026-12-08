@@ -92,7 +92,7 @@ expressions, immutable local bindings and final value returns. Integer
 widths and overflow checks match the typed interpreter; signed division
 truncates toward zero and remainder follows the dividend's sign.
 
-Unbounded recursion and loops, explicit numeric conversions, arrays/matrices, shared references, nonlocal mutation, I/O,
+Unbounded recursion and loops, explicit numeric conversions, shared references, nonlocal mutation, I/O,
 dynamic calls, generic functions and other unsupported expressions are
 rejected, including in unreachable branches. Verification is for the selected
 function under its input assumptions, not for module initialization, arbitrary
@@ -168,7 +168,29 @@ Supported operations include record construction and field access, tuple
 literals and in-range constant tuple indices, enum construction, and pure
 match arms over enum/tuple patterns (including bindings, wildcards and
 supported scalar literals). Branches, calls and contracts can pass or return
-these closed values. Open type parameters, arbitrary unions, Option/Result,
+these closed values. Open type parameters, arbitrary unions, Result,
 dynamic tuple indices, aggregate path assignment, methods and references
 are not yet supported. Unsupported syntax fails rather than approximating a
 value. Aggregate queries use ALL; solver unknown/timeouts remain non-proofs.
+
+## Array, Matrix, Option and direct indexing
+
+Arrays use SMT sequences with their actual length, rather than a finite
+prefix of the input. Symbolic input lengths are constrained to i64 range
+and every in-bounds payload is constrained recursively (quantified SMT).
+Matrix layouts carry positive row/column dimensions and row-major sequence
+data with length equal to their product. No input length cap is assumed.
+Solver unknown/timeout is not a proof.
+
+Literals, Array len/push/rest/first/last/get, Matrix shape/get, and direct
+single Array or two-coordinate Matrix reads are supported. Negative indices
+count from the end. Direct reads produce the checked T | None; get returns
+Option[T] and eagerly evaluates both Matrix coordinates, whereas a direct
+Matrix read skips the column on an absent row. Some/None construction,
+matching, isSome and unwrapOr preserve present vs absent tags. For now,
+direct nullable unions are limited to two unambiguous alternatives (T
+cannot itself be None or Option). Arbitrary union widening, dynamic tuple
+indices, multiple nested coordinates, callbacks, Result, path assignments,
+and shape conversions remain unsupported. Equality of floating payload
+sequences uses element-wise fp.eq (signed zero); other arrays use exact
+sequence equality.
