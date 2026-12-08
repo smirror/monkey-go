@@ -28,7 +28,7 @@ func TestSpecializedGenericAndConversion(t *testing.T){
 		{"bool conversion","fn f(){int(true)==1}",verify.Verified},
 		{"f32 rounding","fn f(){f32(16777217)==16777216}",verify.Verified},
 		{"f64 rounding","fn f(){float(i64(9007199254740993))==9007199254740992.0}",verify.Verified},
-		{"float overflow","fn f(x:u128){f32(x)==0.0}",verify.Failed},
+		{"float overflow","fn f(){let x:u128=340282366920938463463374607431768211455; f32(x)==0.0}",verify.Failed},
 		{"shadowed conversion","fn float(x:i64){x}; fn f(x:i64){float(x)==x}",verify.Verified},
 	}{
 		t.Run(tc.name,func(t *testing.T){
