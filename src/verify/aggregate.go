@@ -74,6 +74,8 @@ func (e *encoder) register(t *types.Type) error {
 		payload:=nullablePayload(t)
 		if payload==nil {return fmt.Errorf("only nonambiguous T | None unions are supported")}
 		variants=[][]*types.Type{nil,{payload}}
+	case types.HashMap:
+		return e.registerMap(t)
 	case types.Array:
 		if !types.Concrete(t) {return fmt.Errorf("open array type")}
 		if err:=e.register(t.Arguments()[0]);err!=nil {return err}
@@ -129,6 +131,7 @@ func (e *encoder) valid(t *types.Type,value string) (string,error) {
 	case types.Boolean: return "true",nil
 	case types.Unit: return value,nil
 	case types.Never: return "false",nil
+	case types.HashMap: return e.validMap(t,value)
 	case types.Array: return e.validSequence(t,value)
 	case types.Matrix: return e.validMatrix(t,value)
 	}
@@ -150,6 +153,7 @@ func (e *encoder) equalValue(t *types.Type,a,b string) (string,error) {
 	if types.Equal(t,types.UnitType)||t.Kind()==types.Never{return "true",nil}
 	if t.Kind()==types.Float {return app("fp.eq",a,b),nil}
 	if scalar(t) {return app("=",a,b),nil}
+	if t.Kind()==types.HashMap {return e.equalMap(t,a,b)}
 	if t.Kind()==types.Array {return e.equalSequence(t,a,b)}
 	l:=e.layouts[t.ID()]
 	var cases []string

@@ -174,6 +174,8 @@ func (e *encoder) expressionValue(node ast.Expression, env bindings) (term, erro
 		return e.index(n, typ, env)
 	case *ast.ArrayLiteral:
 		return e.arrayLiteral(n,typ,env)
+	case *ast.HashMapLiteral:
+		return e.mapLiteral(n,typ,env)
 	case *ast.MatrixLiteral:
 		return e.matrixLiteral(n,typ,env)
 	case *ast.MatchExpression:
