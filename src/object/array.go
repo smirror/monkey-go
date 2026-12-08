@@ -31,7 +31,7 @@ func (a *Array) Push(value Object) *Array {
 	elements := make([]Object, a.Len()+1)
 	copy(elements, a.Elements)
 	elements[a.Len()] = value
-	return &Array{Elements: elements}
+	return a.updatedBoxed(elements)
 }
 
 // With returns a replacement snapshot. An invalid index returns the original
@@ -49,7 +49,7 @@ func (a *Array) With(index int64, value Object) (*Array, bool) {
 	}
 	elements := a.CopyElements()
 	elements[position] = value
-	return &Array{Elements: elements}, true
+	return a.updatedBoxed(elements), true
 }
 
 // Tail returns a fresh array, including an empty array for an empty input.
@@ -58,5 +58,5 @@ func (a *Array) Tail() *Array {
 	if a.storage!=nil {return a.Rebuild(a.CopyElements()[1:])}
 	elements := make([]Object, a.Len()-1)
 	copy(elements, a.Elements[1:])
-	return &Array{Elements: elements}
+	return a.Rebuild(elements)
 }

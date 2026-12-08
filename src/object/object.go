@@ -191,6 +191,7 @@ type Array struct {
 	// storage is non-nil only for explicit experimental arrays.
 	storage arrayStorage
 	mode ArrayStorageMode
+	edits uint8 // saturating count along an adaptive value's update lineage
 }
 
 func (ao *Array) Type() ObjectType { return ARRAY_OBJ }
