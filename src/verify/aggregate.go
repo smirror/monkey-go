@@ -190,7 +190,7 @@ func (e *encoder) tuple(n *ast.TupleLiteral,t *types.Type,env bindings)(term,err
 
 func (e *encoder) enumValue(n *ast.FieldExpression,expressions []ast.Expression,t *types.Type,env bindings)(term,error){
 	variant,_,ok:=t.VariantIndex(n.Name.Literal)
-	if !ok || !e.analysis.TypeMembers[n] || !types.Equal(e.analysis.Types[n],t) {return term{},unsupported(n,"unresolved enum constructor")}
+	if !ok || !e.analysis.TypeMembers[n] || !types.Equal(e.nodeType(n),t) {return term{},unsupported(n,"unresolved enum constructor")}
 	return e.constructFields(n,t,variant,expressions,env)
 }
 
@@ -244,7 +244,7 @@ func (e *encoder) pattern(p *ast.Pattern,t *types.Type,value string,env bindings
 	case ast.BindingPattern:
 		id:=e.analysis.Declarations[p.Name]
 		if id==0 {return "",unsupported(p,"missing pattern binder")}
-		narrowed,err:=e.refine(p,term{value,"true",t},e.analysis.BindingTypes[id])
+		narrowed,err:=e.refine(p,term{value,"true",t},e.bindingType(id))
 		if err!=nil {return "",err}
 		env[id]=term{narrowed.value,"true",narrowed.typ}
 		return narrowed.safe,nil
@@ -279,7 +279,7 @@ func (e *encoder) pattern(p *ast.Pattern,t *types.Type,value string,env bindings
 		if t.Kind()!=types.Tuple {return "",unsupported(p,"tuple pattern layout")}
 		return e.productPattern(p,t,0,value,env)
 	case ast.EnumPattern:
-		if t.Kind()!=types.Enum || !types.Equal(t,e.analysis.Types[p]) {return "",unsupported(p,"enum pattern layout")}
+		if t.Kind()!=types.Enum || !types.Equal(t,e.nodeType(p)) {return "",unsupported(p,"enum pattern layout")}
 		v,_,ok:=t.VariantIndex(p.Variant.Literal)
 		if !ok {return "",unsupported(p,"enum pattern variant")}
 		return e.productPattern(p,t,v,value,env)

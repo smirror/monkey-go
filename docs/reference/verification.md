@@ -77,7 +77,11 @@ arithmetic. Numeric comparisons preserve represented values exactly across width
 binary32 widens losslessly to binary64, and mixed integer/float comparisons
 use exact reals under finite-value guards. Default-width i64/f64 arithmetic
 uses the existing rounded i64-to-f64 promotion. Other mixed-width arithmetic
-and explicit conversions remain unsupported.
+remain unsupported without explicit conversion. Numeric and boolean inputs can
+be explicitly converted to supported integers and floats; integer conversion
+truncates toward zero and checks the target range, float conversion uses
+IEEE round-to-nearest ties-to-even and rejects non-finite results. String
+parsing conversions are unsupported.
 SMT queries involving floats can be more expensive; unknown and timeout
 remain non-proofs.
 
@@ -92,8 +96,8 @@ expressions, immutable local bindings and final value returns. Integer
 widths and overflow checks match the typed interpreter; signed division
 truncates toward zero and remainder follows the dividend's sign.
 
-Unbounded recursion and loops, explicit numeric conversions, shared references, nonlocal mutation, I/O,
-dynamic calls, generic functions and other unsupported expressions are
+Unbounded recursion and loops, shared references, nonlocal mutation, I/O,
+dynamic calls, open generic targets and other unsupported expressions are
 rejected, including in unreachable branches. Verification is for the selected
 function under its input assumptions, not for module initialization, arbitrary
 callers or the entire program. The current backend trusts the translation
@@ -194,3 +198,13 @@ indices, multiple nested coordinates, callbacks, Result, path assignments,
 and shape conversions remain unsupported. Equality of floating payload
 sequences uses element-wise fp.eq (signed zero); other arrays use exact
 sequence equality.
+
+## Concrete generic calls
+
+The selected verification function remains monomorphic. Its checked direct calls
+to top-level generic functions may use inferred or explicit type arguments.
+The encoder specializes the checked body using the call's concrete signature,
+with separate substitutions at each call. Only supported concrete types and
+operations are admitted; dynamic dispatch and constrained method calls are
+still rejected. A proof covers the reachable specializations, not every
+possible instantiation of a generic function.

@@ -76,7 +76,7 @@ func (e *encoder) block(block *ast.BlockStatement, env bindings, tailReturn, all
 			if err == nil {
 				id := e.analysis.Declarations[n.Name]
 				if id==0 {return term{},unsupported(n,"missing local binding")}
-				result,err=e.widen(n,result,e.analysis.BindingTypes[id]);if err!=nil {return term{},err}
+				result,err=e.widen(n,result,e.bindingType(id));if err!=nil {return term{},err}
 				env[id] = term{result.value, "true", result.typ}
 			}
 		case *ast.WhileStatement:
@@ -102,7 +102,7 @@ func (e *encoder) block(block *ast.BlockStatement, env bindings, tailReturn, all
 func (e *encoder) expression(node ast.Expression, env bindings) (term, error) {
 	e.budget--
 	if e.budget < 0 { return term{}, unsupported(node, "expression expansion limit exceeded") }
-	typ := e.analysis.Types[node]
+	typ := e.nodeType(node)
 	if err := e.register(typ); err != nil { return term{}, unsupported(node, err.Error()) }
 	if typ.Kind()==types.Float {
 		e.usesFloat=true
@@ -182,6 +182,7 @@ func (e *encoder) conditional(n *ast.IfExpression, typ *types.Type, env bindings
 }
 
 func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings) (term, error) {
+	if e.analysis.TypeCalls[n] { return e.numericConversion(n,typ,env) }
 	if field,ok:=n.Function.(*ast.FieldExpression);ok {
 		if e.analysis.TypeMembers[field] {
 			if tag:=ast.TaggedConstructor(field);tag!="" {return e.tag(n,tag,n.Arguments,typ,env)}
@@ -191,11 +192,15 @@ func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings) (te
 		return e.collectionMethod(n,field,typ,env)
 	}
 	name, ok := n.Function.(*ast.Identifier)
+	if index,explicit:=n.Function.(*ast.IndexExpression);explicit && e.analysis.TypeApplications[index] {
+		name,ok=index.Left.(*ast.Identifier)
+	}
 	if !ok { return term{}, unsupported(n, "only direct calls to checked top-level functions are supported") }
 	binding:=e.analysis.Bindings[e.analysis.References[name].Binding]
 	if binding.Kind==semantic.BuiltinBinding && (binding.Symbol.Name=="none" || binding.Symbol.Name=="some") {
 		return e.tag(n,binding.Symbol.Name,n.Arguments,typ,env)
 	}
+	if binding.Kind==semantic.BuiltinBinding && (binding.Symbol.Name=="int" || binding.Symbol.Name=="float") {return e.numericConversion(n,typ,env)}
 	fn, ok := e.functions[e.analysis.References[name].Binding]
 	if !ok { return term{}, unsupported(n, "builtin, dynamic or local function call") }
 	var args []term
@@ -204,7 +209,7 @@ func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings) (te
 		if err != nil { return term{}, err }
 		args = append(args, t)
 	}
-	out, err := e.apply(fn, args)
+	out, err := e.applySpecialized(n,fn,args)
 	if err == nil && !types.Equal(out.typ, typ) {
 		return term{}, unsupported(n, "call result type mismatch")
 	}
