@@ -45,7 +45,7 @@ func collectElements(array *object.Array, call Callback, transform elementTransf
 			elements = append(elements, result)
 		}
 	}
-	return &object.Array{Elements: elements}
+	return array.Rebuild(elements)
 }
 
 func mapResult(_ object.Object, result object.Object) (object.Object, bool, *object.Error) {

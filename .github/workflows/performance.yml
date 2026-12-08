@@ -62,6 +62,7 @@ jobs:
           git rev-parse HEAD | tee -a "${RUNNER_TEMP}/array-storage/environment.txt"
           lscpu | tee -a "${RUNNER_TEMP}/array-storage/environment.txt"
           go test ./src/arraystore -bench '^BenchmarkArrayStorage' -benchmem -count=3 -cpu=1 -benchtime=50ms | tee "${RUNNER_TEMP}/array-storage/bench.txt"
+          go test ./src/conformance -run '^TestExperimentalArray' -bench '^BenchmarkRuntimeArrayStorage' -benchmem -count=3 -cpu=1 -benchtime=100ms | tee "${RUNNER_TEMP}/array-storage/runtime-bench.txt"
         shell: bash
       - uses: actions/upload-artifact@v7
         with:

@@ -1,0 +1,166 @@
+package object
+
+import (
+	"monkey-go/src/arraystore"
+	"monkey-go/src/types"
+)
+
+// ArrayStorageMode is an experimental, session-local policy. The zero
+// value uses the original public boxed Elements slice.
+type ArrayStorageMode uint8
+
+const (
+	BoxedArrays ArrayStorageMode = iota
+	ChunkedArrays
+	PackedArrays
+)
+
+// NewArrayWithStorage copies element slots for a host-supplied array.
+// Experimental arrays require accessors; their Elements field is nil.
+func NewArrayWithStorage(values []Object,mode ArrayStorageMode)*Array{
+	if mode!=ChunkedArrays && mode!=PackedArrays {
+		return &Array{Elements:append([]Object(nil),values...)}
+	}
+	return newArrayWithStorage(values,mode)
+}
+
+func newArrayWithStorage(values []Object,mode ArrayStorageMode)*Array{
+	if mode!=ChunkedArrays && mode!=PackedArrays {return &Array{Elements:values}}
+	if mode==PackedArrays {
+		if packed:=newPackedStorage(values);packed!=nil {return &Array{storage:packed,mode:mode}}
+	}
+	return &Array{storage:newBoxedStorage(values),mode:mode}
+}
+
+// Rebuild adopts an already independent slice in compatibility mode;
+// experimental transforms select storage according to the original policy.
+func (a *Array) Rebuild(values []Object)*Array {return newArrayWithStorage(values,a.mode)}
+
+func (a *Array) experimentalPush(value Object)*Array{
+	if a.mode==PackedArrays && a.Len()==0 {
+		return newArrayWithStorage([]Object{value},a.mode)
+	}
+	if next,ok:=a.storage.Push(value);ok {return &Array{storage:next,mode:a.mode}}
+	elements:=a.CopyElements()
+	elements=append(elements,value)
+	return &Array{storage:newBoxedStorage(elements),mode:a.mode}
+}
+
+type arrayStorage interface{
+	Len() int
+	At(int64)(Object,bool)
+	Copy() []Object
+	Push(Object)(arrayStorage,bool)
+	With(int64,Object)(arrayStorage,bool)
+}
+
+// hybrid retains a small contiguous representation, converting once on
+// growth past one block. The threshold is an experimental policy only.
+type hybrid[T any] struct{
+	flat arraystore.Flat[T]
+	chunks arraystore.Chunked[T]
+	chunked bool
+}
+
+func newHybrid[T any](values []T)hybrid[T]{
+	if len(values)>arraystore.BlockSize {return hybrid[T]{chunks:arraystore.NewChunked(values),chunked:true}}
+	return hybrid[T]{flat:arraystore.NewFlat(values)}
+}
+func (a hybrid[T]) Len()int{
+	if a.chunked{return a.chunks.Len()}
+	return a.flat.Len()
+}
+func (a hybrid[T]) At(index int64)(T,bool){
+	if a.chunked{return a.chunks.At(index)}
+	return a.flat.At(index)
+}
+func (a hybrid[T]) Copy()[]T{
+	if a.chunked{return a.chunks.Copy()}
+	return a.flat.Copy()
+}
+func (a hybrid[T]) Push(value T)hybrid[T]{
+	if a.chunked{return hybrid[T]{chunks:a.chunks.Push(value),chunked:true}}
+	if a.Len()>=arraystore.BlockSize {
+		return newHybrid(append(a.flat.Copy(),value))
+	}
+	return hybrid[T]{flat:a.flat.Push(value)}
+}
+func (a hybrid[T]) With(index int64,value T)(hybrid[T],bool){
+	if a.chunked{
+		next,ok:=a.chunks.With(index,value)
+		return hybrid[T]{chunks:next,chunked:true},ok
+	}
+	next,ok:=a.flat.With(index,value)
+	return hybrid[T]{flat:next},ok
+}
+
+// typedStorage provides one concrete primitive specialization or boxed
+// Object slots. Boxing happens only when the runtime asks for an Object.
+type typedStorage[T any] struct{
+	values hybrid[T]
+	unbox func(Object)(T,bool)
+	box func(T)Object
+}
+
+func (a *typedStorage[T]) Len()int{return a.values.Len()}
+func (a *typedStorage[T]) At(index int64)(Object,bool){
+	value,ok:=a.values.At(index)
+	if !ok{return nil,false}
+	return a.box(value),true
+}
+func (a *typedStorage[T]) Copy()[]Object{
+	values:=make([]Object,a.Len())
+	for i:=range values{values[i],_=a.At(int64(i))}
+	return values
+}
+func (a *typedStorage[T]) Push(value Object)(arrayStorage,bool){
+	raw,ok:=a.unbox(value);if !ok{return nil,false}
+	return &typedStorage[T]{a.values.Push(raw),a.unbox,a.box},true
+}
+func (a *typedStorage[T]) With(index int64,value Object)(arrayStorage,bool){
+	raw,ok:=a.unbox(value);if !ok{return nil,false}
+	next,ok:=a.values.With(index,raw);if !ok{return nil,false}
+	return &typedStorage[T]{next,a.unbox,a.box},true
+}
+
+func newBoxedStorage(values []Object)arrayStorage{
+	return &typedStorage[Object]{newHybrid(values),func(v Object)(Object,bool){return v,true},func(v Object)Object{return v}}
+}
+
+func tryPacked[T any](values []Object,unbox func(Object)(T,bool),box func(T)Object)arrayStorage{
+	raw:=make([]T,len(values))
+	for i,value:=range values {
+		converted,ok:=unbox(value);if !ok{return nil}
+		raw[i]=converted
+	}
+	return &typedStorage[T]{newHybrid(raw),unbox,box}
+}
+
+func newPackedStorage(values []Object)arrayStorage{
+	if len(values)==0{return nil}
+	switch first:=values[0].(type){
+	case *Integer:
+		return tryPacked(values,unboxI64,func(v int64)Object{return &Integer{Value:v}})
+	case *Float:
+		return tryPacked(values,unboxF64,func(v float64)Object{return &Float{Value:v}})
+	case *Float32:
+		return tryPacked(values,unboxF32,func(v float32)Object{return &Float32{Value:v}})
+	case *FixedInteger:
+		if first!=nil && types.Equal(first.Descriptor(),types.U8){return tryPacked(values,unboxU8,boxU8)}
+	}
+	return nil
+}
+func unboxI64(value Object)(int64,bool){
+	v,ok:=value.(*Integer);if !ok||v==nil{return 0,false};return v.Value,true
+}
+func unboxF64(value Object)(float64,bool){
+	v,ok:=value.(*Float);if !ok||v==nil{return 0,false};return v.Value,true
+}
+func unboxF32(value Object)(float32,bool){
+	v,ok:=value.(*Float32);if !ok||v==nil{return 0,false};return v.Value,true
+}
+func unboxU8(value Object)(uint8,bool){
+	v,ok:=value.(*FixedInteger);if !ok||v==nil||!types.Equal(v.Descriptor(),types.U8){return 0,false}
+	n,ok:=IntegerNumber(v);if !ok||n<0||n>255{return 0,false};return uint8(n),true
+}
+func boxU8(v uint8)Object{value,_:=NewFixedInteger(types.U8,int64(v));return value}

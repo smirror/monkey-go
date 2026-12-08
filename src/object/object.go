@@ -188,6 +188,9 @@ type Array struct {
 	// Elements is retained for boxed Go-host compatibility. Runtime consumers
 	// should use Len, At, CopyElements, Push, With and Tail instead.
 	Elements []Object
+	// storage is non-nil only for explicit experimental arrays.
+	storage arrayStorage
+	mode ArrayStorageMode
 }
 
 func (ao *Array) Type() ObjectType { return ARRAY_OBJ }
