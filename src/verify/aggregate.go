@@ -65,6 +65,11 @@ func (e *encoder) register(t *types.Type) error {
 	case types.Option:
 		payload:=t.Arguments()[0]
 		variants=[][]*types.Type{nil,{payload}}
+	case types.Result:
+		args:=t.Arguments()
+		variants=[][]*types.Type{{args[0]},{args[1]}}
+	case types.Never:
+		return nil
 	case types.Union:
 		payload:=nullablePayload(t)
 		if payload==nil {return fmt.Errorf("only nonambiguous T | None unions are supported")}
@@ -101,7 +106,7 @@ func (e *encoder) register(t *types.Type) error {
 }
 
 func (e *encoder) sort(t *types.Type) string {
-	if types.Equal(t,types.UnitType) {return "Bool"}
+	if types.Equal(t,types.UnitType) || t.Kind()==types.Never {return "Bool"}
 	if scalar(t) {return sortOf(t)}
 	return e.layouts[t.ID()].name
 }
@@ -123,6 +128,7 @@ func (e *encoder) valid(t *types.Type,value string) (string,error) {
 	case types.Float: return finiteFloat(value),nil
 	case types.Boolean: return "true",nil
 	case types.Unit: return value,nil
+	case types.Never: return "false",nil
 	case types.Array: return e.validSequence(t,value)
 	case types.Matrix: return e.validMatrix(t,value)
 	}
@@ -141,7 +147,7 @@ func (e *encoder) valid(t *types.Type,value string) (string,error) {
 
 func (e *encoder) equalValue(t *types.Type,a,b string) (string,error) {
 	if err:=e.charge();err!=nil {return "",err}
-	if types.Equal(t,types.UnitType){return "true",nil}
+	if types.Equal(t,types.UnitType)||t.Kind()==types.Never{return "true",nil}
 	if t.Kind()==types.Float {return app("fp.eq",a,b),nil}
 	if scalar(t) {return app("=",a,b),nil}
 	if t.Kind()==types.Array {return e.equalSequence(t,a,b)}
@@ -257,6 +263,14 @@ func (e *encoder) pattern(p *ast.Pattern,t *types.Type,value string,env bindings
 		if t.Kind()==types.None {return "true",nil}
 		if t.Kind()==types.Option || nullablePayload(t)!=nil {return e.layouts[t.ID()].test(0,value),nil}
 		return "",unsupported(p,"None pattern layout")
+	case ast.OkPattern,ast.ErrPattern:
+		if t.Kind()!=types.Result {return "",unsupported(p,"Result pattern layout")}
+		v:=0;if p.Kind==ast.ErrPattern {v=1}
+		payload:=t.Arguments()[v]
+		if payload.Kind()==types.Never {return "false",nil}
+		l:=e.layouts[t.ID()]
+		part,err:=e.pattern(p.Payload,payload,l.field(v,0,value),env);if err!=nil{return "",err}
+		return all(l.test(v,value),part),nil
 	case ast.SomePattern:
 		if t.Kind()!=types.Option {return "",unsupported(p,"Some pattern requires Option")}
 		l:=e.layouts[t.ID()]

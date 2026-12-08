@@ -176,7 +176,7 @@ Supported operations include record construction and field access, tuple
 literals and in-range constant tuple indices, enum construction, and pure
 match arms over enum/tuple patterns (including bindings, wildcards and
 supported scalar literals). Branches, calls and contracts can pass or return
-these closed values. Open type parameters, arbitrary unions, Result,
+these closed values. Open type parameters, arbitrary unions,
 dynamic tuple indices, arbitrary methods and escaping references
 are not yet supported. Unsupported syntax fails rather than approximating a
 value. Aggregate queries use ALL; solver unknown/timeouts remain non-proofs.
@@ -198,7 +198,7 @@ Matrix read skips the column on an absent row. Some/None construction,
 matching, isSome and unwrapOr preserve present vs absent tags. For now,
 direct nullable unions are limited to two unambiguous alternatives (T
 cannot itself be None or Option). Arbitrary union widening, dynamic tuple
-indices, callbacks, Result, nested optional reads,
+indices, callbacks, nested optional reads,
 and shape conversions remain unsupported. HashMap assignments remain unsupported. Equality of floating payload
 sequences uses element-wise fp.eq (signed zero); other arrays use exact
 sequence equality.
@@ -233,3 +233,7 @@ Ref values nested in aggregates or payloads, mutable Ref bindings,
 effectful match branches and external I/O remain unsupported.
 This proves effects within the selected invocation tree, not an arbitrary
 externally shared heap or postconditions on external reference arguments.
+
+## Result values
+
+Result uses distinct Ok and Err constructors, with uninhabited Never payloads excluded by validity constraints. Constructors, matching, isOk, errorValue, eager unwrapOr, and compatible tagged widening/refinement are supported. An Err is an ordinary value, not a verifier failure. Propagation (`?`) and callback combinators remain unsupported.
