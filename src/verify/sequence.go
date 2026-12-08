@@ -7,43 +7,36 @@ import (
 	"strconv"
 )
 
-func nullablePayload(t *types.Type) *types.Type {
-	if t.Kind()!=types.Union {return nil}
-	args:=t.Arguments()
-	if len(args)!=2 {return nil}
-	if args[1].Kind()==types.None {args[0],args[1]=args[1],args[0]}
-	if args[0].Kind()!=types.None || args[1].Kind()==types.Option || args[1].Kind()==types.None || args[1].Kind()==types.Union {return nil}
-	return args[1]
-}
-
 func (e *encoder) widen(n ast.Node,value term,target *types.Type)(term,error){
-	if types.Equal(value.typ,target) {return value,nil}
-	if err:=e.register(target);err!=nil {return term{},unsupported(n,err.Error())}
-	if target.Kind()==types.Option || nullablePayload(target)!=nil {
-		l:=e.layouts[target.ID()]
-		if value.typ.Kind()==types.None {return term{l.ctor(0),value.safe,target},nil}
-		if payload:=nullablePayload(target);types.Equal(value.typ,payload) {
-			return term{l.construct(1,[]string{value.value}),value.safe,target},nil
-		}
+	if types.Equal(value.typ,target){return value,nil}
+	if err:=e.register(target);err!=nil{return term{},unsupported(n,err.Error())}
+	if !types.Assignable(value.typ,target){return term{},unsupported(n,"unsupported type widening")}
+	if value.typ.Kind()==types.Never{return term{e.placeholder(target),"false",target},nil}
+	if value.typ.Kind()==types.Union{return e.convertUnion(n,value,target,false)}
+	if target.Kind()==types.Union{return e.intoUnion(n,value,target,false)}
+	if target.Kind()==types.Option {
+		if value.typ.Kind()==types.None{return term{e.layouts[target.ID()].ctor(0),value.safe,target},nil}
+		if value.typ.Kind()==types.Option{return e.convertOption(n,value,target,false)}
 	}
-	if value.typ.Kind()==types.Result && target.Kind()==types.Result {
-		return e.convertResult(n,value,target,false)
-	}
+	if value.typ.Kind()==types.Result && target.Kind()==types.Result{return e.convertResult(n,value,target,false)}
 	return term{},unsupported(n,"unsupported type widening")
 }
 
 func (e *encoder) refine(n ast.Node,value term,target *types.Type)(term,error){
-	if types.Equal(value.typ,target) {return value,nil}
-	if err:=e.register(target);err!=nil {return term{},unsupported(n,err.Error())}
-	l:=e.layouts[value.typ.ID()]
-	if payload:=nullablePayload(value.typ);payload!=nil && types.Equal(payload,target) {
-		return term{l.field(1,0,value.value),all(value.safe,l.test(1,value.value)),target},nil
-	}
-	if target.Kind()==types.None && (value.typ.Kind()==types.Option || nullablePayload(value.typ)!=nil) {
+	if types.Equal(value.typ,target){return value,nil}
+	if types.Assignable(value.typ,target){return e.widen(n,value,target)}
+	if err:=e.register(target);err!=nil{return term{},unsupported(n,err.Error())}
+	if value.typ.Kind()==types.Union{return e.convertUnion(n,value,target,true)}
+	if target.Kind()==types.Union{return e.intoUnion(n,value,target,true)}
+	if target.Kind()==types.None && value.typ.Kind()==types.Option {
+		l:=e.layouts[value.typ.ID()]
 		return term{e.layouts[target.ID()].ctor(0),all(value.safe,l.test(0,value.value)),target},nil
 	}
-	if value.typ.Kind()==types.Result && target.Kind()==types.Result {return e.convertResult(n,value,target,true)}
-	return term{},unsupported(n,"unsupported flow refinement")
+	if value.typ.Kind()==types.Option && target.Kind()==types.Option{return e.convertOption(n,value,target,true)}
+	if value.typ.Kind()==types.Result && target.Kind()==types.Result{return e.convertResult(n,value,target,true)}
+	// Incompatible alternatives cannot satisfy this checked narrowing.
+	// Keep the failure as an explicit safety obligation, never an assumption.
+	return term{e.placeholder(target),"false",target},nil
 }
 
 func (e *encoder) compareAggregate(n ast.Node,a,b term)(string,error){
@@ -51,18 +44,7 @@ func (e *encoder) compareAggregate(n ast.Node,a,b term)(string,error){
 		if a.typ.Kind()!=types.Ref || b.typ.Kind()!=types.Ref {return "",unsupported(n,"unsupported Ref comparison")}
 		return app("=",a.value,b.value),nil
 	}
-	if types.Equal(a.typ,b.typ) {return e.equalValue(a.typ,a.value,b.value)}
-	if b.typ.Kind()==types.None {a,b=b,a}
-	if a.typ.Kind()==types.None && (b.typ.Kind()==types.Option || nullablePayload(b.typ)!=nil) {
-		return e.layouts[b.typ.ID()].test(0,b.value),nil
-	}
-	if nullablePayload(b.typ)!=nil {a,b=b,a}
-	if payload:=nullablePayload(a.typ);types.Equal(payload,b.typ) {
-		l:=e.layouts[a.typ.ID()]
-		equal,err:=e.equalValue(b.typ,l.field(1,0,a.value),b.value);if err!=nil {return "",err}
-		return all(l.test(1,a.value),equal),nil
-	}
-	return "",unsupported(n,"unsupported comparison between distinct aggregate types")
+	return e.equalAcross(a.typ,a.value,b.typ,b.value)
 }
 
 func (e *encoder) quantifiedIndex(sequence string,body func(string)(string,error))(string,error){
@@ -88,16 +70,16 @@ func (e *encoder) validMatrix(t *types.Type,value string)(string,error){
 	return all(inRange(rows,types.I64),inRange(cols,types.I64),app(">",rows,"0"),app(">",cols,"0"),app("=",app("*",rows,cols),app("seq.len",data)),valid),nil
 }
 
-func hasFloat(t *types.Type)bool {
-	if t.Kind()==types.Float {return true}
-	for _,child:=range t.Arguments(){if hasFloat(child){return true}}
-	for _,field:=range t.Fields(){if hasFloat(field.Type){return true}}
-	for _,variant:=range t.Variants(){for _,payload:=range variant.Payload{if hasFloat(payload){return true}}}
+func semanticEqualityRequired(t *types.Type)bool {
+	if t.Kind()==types.Float || t.Kind()==types.Union {return true}
+	for _,child:=range t.Arguments(){if semanticEqualityRequired(child){return true}}
+	for _,field:=range t.Fields(){if semanticEqualityRequired(field.Type){return true}}
+	for _,variant:=range t.Variants(){for _,payload:=range variant.Payload{if semanticEqualityRequired(payload){return true}}}
 	return false
 }
 
 func (e *encoder) equalSequence(t *types.Type,a,b string)(string,error){
-	if !hasFloat(t) {return app("=",a,b),nil}
+	if !semanticEqualityRequired(t) {return app("=",a,b),nil}
 	inside,err:=e.quantifiedIndex(a,func(index string)(string,error){
 		return e.equalValue(t.Arguments()[0],app("seq.nth",a,index),app("seq.nth",b,index))
 	});if err!=nil {return "",err}
@@ -153,12 +135,18 @@ func position(length,index string)(string,string){
 	return p,all(app("<=","0",p),app("<",p,length))
 }
 
-func (e *encoder) lookupValue(n ast.Node,t,element *types.Type,present,value,safe string)(term,error){
-	if t.Kind()==types.Option && types.Equal(t.Arguments()[0],element) || types.Equal(nullablePayload(t),element) {
+func (e *encoder) lookupValue(n ast.Node,t,element *types.Type,present,value,safe string,explicit bool)(term,error){
+	if explicit {
+		if t.Kind()!=types.Option || !types.Equal(t.Arguments()[0],element){return term{},unsupported(n,"get must preserve its checked Option type")}
 		l:=e.layouts[t.ID()]
 		return e.result(t,app("ite",present,l.construct(1,[]string{value}),l.ctor(0)),safe),nil
 	}
-	return term{},unsupported(n,"lookup result must preserve the checked Option or nullable union")
+	// A raw read removes only the outer lookup tag. Its result may itself
+	// be a union or Option (including a stored None).
+	if err:=e.register(types.NoneType);err!=nil{return term{},err}
+	found,err:=e.widen(n,term{value,"true",element},t);if err!=nil{return term{},err}
+	absent,err:=e.widen(n,term{e.layouts[types.NoneType.ID()].ctor(0),"true",types.NoneType},t);if err!=nil{return term{},err}
+	return e.result(t,app("ite",present,found.value,absent.value),all(safe,app("ite",present,found.safe,absent.safe))),nil
 }
 
 func (e *encoder) collectionLookup(n ast.Node,receiver term,coords []term,t *types.Type,eager bool)(term,error){
@@ -168,7 +156,7 @@ func (e *encoder) collectionLookup(n ast.Node,receiver term,coords []term,t *typ
 	case types.Array:
 		if len(coords)!=1 {return term{},unsupported(n,"array lookup arity")}
 		p,present:=position(app("seq.len",receiver.value),coords[0].value)
-		return e.lookupValue(n,t,receiver.typ.Arguments()[0],present,app("seq.nth",receiver.value,p),all(receiver.safe,coords[0].safe))
+		return e.lookupValue(n,t,receiver.typ.Arguments()[0],present,app("seq.nth",receiver.value,p),all(receiver.safe,coords[0].safe),eager)
 	case types.Matrix:
 		if len(coords)!=2 {return term{},unsupported(n,"matrix lookup arity")}
 		l:=e.layouts[receiver.typ.ID()]
@@ -178,7 +166,7 @@ func (e *encoder) collectionLookup(n ast.Node,receiver term,coords []term,t *typ
 		colSafe:=coords[1].safe
 		if !eager {colSafe=app("=>",rowPresent,colSafe)}
 		index:=app("+",app("*",row,cols),col)
-		return e.lookupValue(n,t,receiver.typ.Arguments()[0],all(rowPresent,colPresent),app("seq.nth",data,index),all(receiver.safe,coords[0].safe,colSafe))
+		return e.lookupValue(n,t,receiver.typ.Arguments()[0],all(rowPresent,colPresent),app("seq.nth",data,index),all(receiver.safe,coords[0].safe,colSafe),eager)
 	default:return term{},unsupported(n,"unsupported collection lookup")
 	}
 }

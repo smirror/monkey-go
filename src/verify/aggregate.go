@@ -71,9 +71,12 @@ func (e *encoder) register(t *types.Type) error {
 	case types.Never:
 		return nil
 	case types.Union:
-		payload:=nullablePayload(t)
-		if payload==nil {return fmt.Errorf("only nonambiguous T | None unions are supported")}
-		variants=[][]*types.Type{nil,{payload}}
+		for _,member:=range t.Arguments(){
+			if member.Kind()==types.None{
+				if err:=e.register(member);err!=nil{return err}
+				variants=append(variants,nil)
+			}else{variants=append(variants,[]*types.Type{member})}
+		}
 	case types.HashMap:
 		return e.registerMap(t)
 	case types.Array:
@@ -153,6 +156,7 @@ func (e *encoder) equalValue(t *types.Type,a,b string) (string,error) {
 	if types.Equal(t,types.UnitType)||t.Kind()==types.Never{return "true",nil}
 	if t.Kind()==types.Float {return app("fp.eq",a,b),nil}
 	if scalar(t) {return app("=",a,b),nil}
+	if t.Kind()==types.Union {return e.equalAcross(t,a,t,b)}
 	if t.Kind()==types.HashMap {return e.equalMap(t,a,b)}
 	if t.Kind()==types.Array {return e.equalSequence(t,a,b)}
 	l:=e.layouts[t.ID()]
@@ -254,6 +258,8 @@ func (e *encoder) match(n *ast.MatchExpression,t *types.Type,env bindings)(term,
 
 func (e *encoder) pattern(p *ast.Pattern,t *types.Type,value string,env bindings)(string,error){
 	if err:=e.charge();err!=nil {return "",err}
+	// A binding matches every value; its statically narrowed descriptor
+	// is a separate obligation on reads, not permission to skip this arm.
 	switch p.Kind {
 	case ast.WildcardPattern: return "true",nil
 	case ast.BindingPattern:
@@ -261,14 +267,17 @@ func (e *encoder) pattern(p *ast.Pattern,t *types.Type,value string,env bindings
 		if id==0 {return "",unsupported(p,"missing pattern binder")}
 		narrowed,err:=e.refine(p,term{value,"true",t},e.bindingType(id))
 		if err!=nil {return "",err}
-		env[id]=term{narrowed.value,"true",narrowed.typ}
-		return narrowed.safe,nil
+		env[id]=narrowed
+		return "true",nil
+	}
+	if t.Kind()==types.Union{return e.unionPattern(p,t,value,env)}
+	switch p.Kind {
 	case ast.NonePattern:
 		if t.Kind()==types.None {return "true",nil}
-		if t.Kind()==types.Option || nullablePayload(t)!=nil {return e.layouts[t.ID()].test(0,value),nil}
-		return "",unsupported(p,"None pattern layout")
+		if t.Kind()==types.Option {return e.layouts[t.ID()].test(0,value),nil}
+		return "false",nil
 	case ast.OkPattern,ast.ErrPattern:
-		if t.Kind()!=types.Result {return "",unsupported(p,"Result pattern layout")}
+		if t.Kind()!=types.Result {return "false",nil}
 		v:=0;if p.Kind==ast.ErrPattern {v=1}
 		payload:=t.Arguments()[v]
 		if payload.Kind()==types.Never {return "false",nil}
@@ -276,33 +285,21 @@ func (e *encoder) pattern(p *ast.Pattern,t *types.Type,value string,env bindings
 		part,err:=e.pattern(p.Payload,payload,l.field(v,0,value),env);if err!=nil{return "",err}
 		return all(l.test(v,value),part),nil
 	case ast.SomePattern:
-		if t.Kind()!=types.Option {return "",unsupported(p,"Some pattern requires Option")}
+		if t.Kind()!=types.Option || t.Arguments()[0].Kind()==types.Never {return "false",nil}
 		l:=e.layouts[t.ID()]
 		part,err:=e.pattern(p.Payload,t.Arguments()[0],l.field(1,0,value),env)
 		if err!=nil {return "",err}
 		return all(l.test(1,value),part),nil
 	case ast.LiteralPattern:
-		if payload:=nullablePayload(t);payload!=nil {
-			l:=e.layouts[t.ID()]
-			part,err:=e.pattern(p,payload,l.field(1,0,value),env);if err!=nil {return "",err}
-			return all(l.test(1,value),part),nil
-		}
-		literal,err:=e.expression(p.Literal,env);if err!=nil {return "",err}
-		if !scalar(t) || !scalar(literal.typ) {return "",unsupported(p,"non-scalar pattern")}
-		if types.Equal(t,literal.typ) {
-			equal,err:=e.equalValue(t,value,literal.value);if err!=nil {return "",err}
-			return app("and",literal.safe,equal),nil
-		}
-		if types.RuntimeNumeric(t) && types.RuntimeNumeric(literal.typ) {
-			if t.Kind()==types.Integer && literal.typ.Kind()==types.Integer {return app("and",literal.safe,app("=",value,literal.value)),nil}
-			return app("and",literal.safe,app("=",exactNumericReal(term{value,"true",t}),exactNumericReal(literal))),nil
-		}
-		return "",unsupported(p,"pattern literal type mismatch")
+		literal,err:=e.expression(p.Literal,env);if err!=nil{return "",err}
+		equal,err:=e.equalAcross(t,value,literal.typ,literal.value)
+		if err!=nil{return "",err}
+		return all(literal.safe,equal),nil
 	case ast.TuplePattern:
-		if t.Kind()!=types.Tuple {return "",unsupported(p,"tuple pattern layout")}
+		if t.Kind()!=types.Tuple || len(t.Arguments())!=len(p.Elements){return "false",nil}
 		return e.productPattern(p,t,0,value,env)
 	case ast.EnumPattern:
-		if t.Kind()!=types.Enum || !types.Equal(t,e.nodeType(p)) {return "",unsupported(p,"enum pattern layout")}
+		if t.Kind()!=types.Enum || !types.Equal(t,e.nodeType(p)) {return "false",nil}
 		v,_,ok:=t.VariantIndex(p.Variant.Literal)
 		if !ok {return "",unsupported(p,"enum pattern variant")}
 		return e.productPattern(p,t,v,value,env)

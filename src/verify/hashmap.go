@@ -54,7 +54,7 @@ func (e *encoder) validMap(t *types.Type,value string)(string,error){
 }
 
 func (e *encoder) equalMap(t *types.Type,a,b string)(string,error){
-	if !hasFloat(t){return app("=",a,b),nil}
+	if !semanticEqualityRequired(t){return app("=",a,b),nil}
 	return e.quantifyMapKey(t,func(k string)(string,error){
 		return e.equalValue(e.mapOptionType(t),app("select",a,k),app("select",b,k))
 	})
@@ -123,5 +123,5 @@ func (e *encoder) mapLookup(n ast.Node,receiver term,coords []term,t *types.Type
 		if !types.Equal(t,opt){return term{},unsupported(n,"HashMap get result type")}
 		return e.result(t,entry,safe),nil
 	}
-	return e.lookupValue(n,t,args[1],l.test(1,entry),l.field(1,0,entry),safe)
+	return e.lookupValue(n,t,args[1],l.test(1,entry),l.field(1,0,entry),safe,false)
 }
