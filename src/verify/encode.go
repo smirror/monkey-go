@@ -28,6 +28,7 @@ func (e *encoder) apply(fn function, args []term) (term, error) {
 	}
 	if len(args) != len(fn.node.Parameters) { return term{}, fmt.Errorf("contract or call parameter count mismatch") }
 	env := make(bindings)
+	borrowed:=make(map[string]term)
 	safe := "true"
 	for i, param := range fn.node.Parameters {
 		arg := args[i]
@@ -35,6 +36,11 @@ func (e *encoder) apply(fn function, args []term) (term, error) {
 		arg,err=e.widen(param,arg,fn.typ.Parameters()[i].Type);if err!=nil {return term{},err}
 		id := e.analysis.Declarations[param]
 		if id == 0 { return term{}, unsupported(param, "missing resolved parameter") }
+		if arg.typ.Kind()==types.Ref {
+			payload,ok:=e.localHeap[arg.value]
+			if !ok || !types.Equal(payload.typ,arg.typ.Arguments()[0]) {return term{},unsupported(param,"Ref is not a live caller cell")}
+			borrowed[arg.value]=payload
+		}
 		env[id] = term{arg.value, "true", arg.typ}
 		safe = app("and", safe, arg.safe)
 	}
@@ -49,17 +55,20 @@ func (e *encoder) apply(fn function, args []term) (term, error) {
 		if depth == 0 { delete(e.active, fn.node) } else { e.active[fn.node] = depth }
 	}()
 	previousHeap:=e.localHeap
-	e.localHeap=make(map[string]term)
+	// Copy only the explicitly borrowed identities. Aliased arguments share
+	// one entry; fresh allocations are private and cannot escape by result.
+	e.localHeap=maps.Clone(borrowed)
 	defer func(){e.localHeap=previousHeap}()
 	body, err := e.block(fn.node.Body, env, true, true)
 	if err != nil { return term{}, err }
 	body,err=e.widen(fn.node,body,fn.typ.Arguments()[0]);if err!=nil {return term{},err}
+	for key:=range borrowed {previousHeap[key]=e.localHeap[key]}
 	return e.result(body.typ, body.value, app("and", safe, body.safe)), nil
 }
 
-// Only final returns in a function body are supported. Direct local state
-// changes are allowed in a function or loop body when explicitly enabled;
-// expression branches may not modify their incoming environment.
+// Only final returns in a function body are supported. Statement-level
+// conditionals and bounded loops merge existing value and heap cells;
+// nested expression contexts remain read-only with respect to caller state.
 func (e *encoder) block(block *ast.BlockStatement, env bindings, tailReturn, allowState bool) (term, error) {
 	if block == nil { return term{}, fmt.Errorf("verification requires a value-producing block") }
 	if len(block.Statements) == 0 {
@@ -73,18 +82,18 @@ func (e *encoder) block(block *ast.BlockStatement, env bindings, tailReturn, all
 		switch n := stmt.(type) {
 		case *ast.ExpressionStatement:
 			if write,ok:=e.localWriteCall(n.Expression);ok {
-				if !tailReturn || !e.localRefEffects {return term{},unsupported(n,"Ref writes require a straight-line function body and --local-ref-effects")}
+				if !allowState || !e.localRefEffects {return term{},unsupported(n,"Ref writes require a stateful statement and --local-ref-effects")}
 				result,err=e.writeLocalRef(write,env)
-			} else {result, err = e.statementExpression(n.Expression, env, allowState && e.maxLoopIterations > 0)}
+			} else {result, err = e.statementExpression(n.Expression, env, allowState)}
 		case *ast.LetStatement:
 			if n.Constant || (n.Mutable && (!allowState || e.maxLoopIterations == 0)) { return term{}, unsupported(n, "mutable locals require explicit loop verification in a stateful block; const is unsupported") }
 			id:=e.analysis.Declarations[n.Name]
 			if id==0 {return term{},unsupported(n,"missing local binding")}
 			target:=e.bindingType(id)
 			if target.Kind()==types.Ref {
-				if !tailReturn || !e.localRefEffects || n.Mutable {return term{},unsupported(n,"Ref bindings require immutable straight-line locals and --local-ref-effects")}
+				if !allowState || !e.localRefEffects || n.Mutable {return term{},unsupported(n,"Ref bindings require immutable stateful locals and --local-ref-effects")}
 				result,err=e.bindLocalRef(n.Value,target,env)
-			} else { result,err=e.expression(n.Value,env) }
+			} else { result,err=e.statementValue(n.Value,env,allowState) }
 			if err==nil {
 				result,err=e.widen(n,result,target);if err!=nil{return term{},err}
 				env[id]=term{result.value,"true",result.typ}
@@ -99,7 +108,7 @@ func (e *encoder) block(block *ast.BlockStatement, env bindings, tailReturn, all
 			if !tailReturn || i != len(block.Statements)-1 || n.ReturnValue == nil {
 				return term{}, unsupported(n, "only a final value return is supported")
 			}
-			result, err = e.expression(n.ReturnValue, env)
+			result, err = e.statementValue(n.ReturnValue, env,allowState)
 		default:
 			return term{}, unsupported(stmt, fmt.Sprintf("statement %T", stmt))
 		}
@@ -140,9 +149,9 @@ func (e *encoder) expression(node ast.Expression, env bindings) (term, error) {
 	case *ast.InfixExpression:
 		return e.binary(n, typ, env)
 	case *ast.IfExpression:
-		return e.conditional(n, typ, env)
+		return e.conditional(n, typ, env,false)
 	case *ast.CallExpression:
-		return e.call(n, typ, env)
+		return e.call(n, typ, env,false)
 	case *ast.RecordLiteral:
 		return e.record(n, typ, env)
 	case *ast.TupleLiteral:
@@ -178,23 +187,59 @@ func (e *encoder) prefix(n *ast.PrefixExpression, typ *types.Type, env bindings)
 	}
 }
 
-func (e *encoder) conditional(n *ast.IfExpression, typ *types.Type, env bindings) (term, error) {
-	cond, err := e.expression(n.Condition, env)
-	if err != nil { return term{}, err }
-	if !types.Equal(cond.typ, types.Bool) || n.Alternative == nil {
-		return term{}, unsupported(n, "if requires Bool and two value branches")
+// statementValue is the sole context that may transfer caller Ref state
+// through a direct call or merge stateful if branches. Arguments, conditions,
+// assignment coordinates/RHS and nested operators still use expression.
+func (e *encoder) statementValue(n ast.Expression,env bindings,allowState bool)(term,error){
+	if allowState && (e.localRefEffects || e.maxLoopIterations>0) {
+		typ:=e.nodeType(n)
+		switch x:=n.(type){
+		case *ast.IfExpression:
+			if err:=e.charge();err!=nil{return term{},err}
+			if err:=e.register(typ);err!=nil{return term{},unsupported(n,err.Error())}
+			return e.conditional(x,typ,env,true)
+		case *ast.CallExpression:
+			if e.localRefEffects && typ.Kind()!=types.Ref {
+				if err:=e.charge();err!=nil{return term{},err}
+				if err:=e.register(typ);err!=nil{return term{},unsupported(n,err.Error())}
+				return e.call(x,typ,env,true)
+			}
+		}
 	}
-	a, err := e.block(n.Consequence, maps.Clone(env), false, false)
-	if err != nil { return term{}, err }
-	b, err := e.block(n.Alternative, maps.Clone(env), false, false)
-	if err != nil { return term{}, err }
-	a,err=e.widen(n,a,typ);if err!=nil {return term{},err}
-	b,err=e.widen(n,b,typ);if err!=nil {return term{},err}
-	return e.result(typ, app("ite", cond.value, a.value, b.value),
-		app("and", cond.safe, app("ite", cond.value, a.safe, b.safe))), nil
+	return e.expression(n,env)
 }
 
-func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings) (term, error) {
+func (e *encoder) conditional(n *ast.IfExpression, typ *types.Type, env bindings,allowState bool) (term, error) {
+	cond, err := e.expression(n.Condition, env)
+	if err != nil { return term{}, err }
+	if !types.Equal(cond.typ,types.Bool){return term{},unsupported(n,"if requires Bool")}
+	left,right:=maps.Clone(env),maps.Clone(env)
+	a,heapA,err:=e.scopedBlock(n.Consequence,left,allowState)
+	if err!=nil{return term{},err}
+	b:=term{"true","true",types.UnitType}
+	heapB:=maps.Clone(e.localHeap)
+	if n.Alternative!=nil {
+		b,heapB,err=e.scopedBlock(n.Alternative,right,allowState)
+		if err!=nil{return term{},err}
+		a,err=e.widen(n,a,typ);if err!=nil{return term{},err}
+		b,err=e.widen(n,b,typ);if err!=nil{return term{},err}
+	} else {
+		if !types.Equal(typ,types.UnitType){return term{},unsupported(n,"if without else must yield Unit")}
+		a=term{"true",a.safe,types.UnitType}
+	}
+	if allowState {
+		// Both branches start from the same state. Select the false branch
+		// first, then override with true-branch values. No new branch-local
+		// binding or heap identity is visible after the join.
+		e.mergeLoopState(env,right,app("not",cond.value))
+		e.mergeLoopState(env,left,cond.value)
+		e.mergeHeap(heapB,app("not",cond.value))
+		e.mergeHeap(heapA,cond.value)
+	}
+	return e.result(typ,app("ite",cond.value,a.value,b.value),all(cond.safe,app("ite",cond.value,a.safe,b.safe))),nil
+}
+
+func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings,allowShared bool) (term, error) {
 	if e.analysis.TypeCalls[n] { return e.numericConversion(n,typ,env) }
 	if field,ok:=n.Function.(*ast.FieldExpression);ok {
 		if e.analysis.TypeMembers[field] {
@@ -220,6 +265,7 @@ func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings) (te
 	for _, arg := range n.Arguments {
 		t, err := e.expression(arg, env)
 		if err != nil { return term{}, err }
+		if t.typ.Kind()==types.Ref && !allowShared {return term{},unsupported(arg,"shared Ref calls require a stateful statement or initializer")}
 		args = append(args, t)
 	}
 	out, err := e.applySpecialized(n,fn,args)

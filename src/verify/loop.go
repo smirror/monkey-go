@@ -11,7 +11,7 @@ import (
 
 func (e *encoder) statementExpression(node ast.Expression, env bindings, allowState bool) (term, error) {
 	n, ok := node.(*ast.InfixExpression)
-	if !ok { return e.expression(node, env) }
+	if !ok { return e.statementValue(node,env,allowState) }
 	var arithmetic string
 	switch n.Operator {
 	case "=":
@@ -19,9 +19,9 @@ func (e *encoder) statementExpression(node ast.Expression, env bindings, allowSt
 	case "-=": arithmetic = "-"
 	case "*=": arithmetic = "*"
 	case "/=": arithmetic = "/"
-	default: return e.expression(node, env)
+	default: return e.statementValue(node,env,allowState)
 	}
-	if !allowState { return term{}, unsupported(n, "assignment outside a stateful statement") }
+	if !allowState || e.maxLoopIterations==0 { return term{}, unsupported(n, "assignment requires explicit local-state verification") }
 	path:=ast.AssignmentPathOf(n.Left)
 	if path.Root==nil {return term{},unsupported(n,"unsupported assignment path")}
 	ref:=e.analysis.References[path.Root]
@@ -80,10 +80,11 @@ func (e *encoder) whileLoop(n *ast.WhileStatement, env bindings) (term, error) {
 			break
 		}
 		next := maps.Clone(env)
-		body, err := e.block(n.Body, next, false, true)
+		body,heap,err:=e.scopedBlock(n.Body,next,true)
 		if err != nil { return term{}, err }
 		safe = e.define("Bool", app("and", safe, app("=>", run, body.safe)))
-		e.mergeLoopState(env, next, run)
+		e.mergeLoopState(env,next,run)
+		e.mergeHeap(heap,run)
 		active = run
 	}
 	return term{"true", safe, types.UnitType}, nil
@@ -130,10 +131,11 @@ func (e *encoder) forLoop(n *ast.ForInStatement, env bindings) (term, error) {
 		}
 		next := maps.Clone(env)
 		next[id] = term{current, "true", types.I64}
-		body, err := e.block(n.Body, next, false, true)
+		body,heap,err:=e.scopedBlock(n.Body,next,true)
 		if err != nil { return term{}, err }
 		safe = e.define("Bool", app("and", safe, app("=>", run, app("and", inRange(current, types.I64), body.safe))))
-		e.mergeLoopState(env, next, run)
+		e.mergeLoopState(env,next,run)
+		e.mergeHeap(heap,run)
 	}
 	return term{"true", safe, types.UnitType}, nil
 }

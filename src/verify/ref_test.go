@@ -33,14 +33,15 @@ func TestLocalReferenceEffects(t *testing.T){
 	}
 }
 
-func TestRejectEscapingAndConditionalReferenceEffects(t *testing.T){
+func TestRejectEscapingAndNestedReferenceEffects(t *testing.T){
 	for _,tc:=range []struct{source string;enabled bool}{
 		{"fn f(){let r=ref(1); r.read()}",false},
 		{"fn f(r:Ref[i64]){r.read()}",true},
 		{"fn f(){ref(1)}",true},
 		{"fn f(){let r=ref(1); let a=[r]; a}",true},
-		{"fn f(x:Bool){let r=ref(1); if x {r.write(2); true} else {false}}",true},
-		{"fn f(){let r=ref(1); while false {r.write(2)}; r.read()}",true},
+		{"fn f(x:Bool){let r=ref(1); x && (if x {r.write(2); true} else {false})}",true},
+		{"fn g(r:Ref[i64]){r.write(2); true}; fn f(x:Bool){let r=ref(1); x && g(r)}",true},
+		{"fn g(r:Ref[i64])->Ref[i64]{r}; fn f(){let r=ref(1); let a=g(r); a.read()}",true},
 		{"fn f(){let r=ref(1); print(r.read()); r.read()}",true},
 	}{
 		t.Run(tc.source,func(t *testing.T){

@@ -18,7 +18,7 @@ type Options struct {
 	Prove    bool   // require a Bool result to be true
 	MaxRecursionDepth int // zero rejects recursion; positive bounds active frames per function
 	MaxLoopIterations int // zero rejects loops; positive bounds iterations per invocation
-	LocalRefEffects bool // permit isolated nonescaping local Ref effects
+	LocalRefEffects bool // permit nonescaping Ref effects within the selected invocation tree
 }
 
 type Input struct {
@@ -149,7 +149,12 @@ func (e *encoder) signature(fn function) error {
 		if param.ByName || fn.node.Parameters[i].Mutable {
 			return fmt.Errorf("only immutable eager parameters are supported")
 		}
-		if err := e.register(param.Type); err != nil { return err }
+		if param.Type.Kind()==types.Ref {
+			if !e.localRefEffects {return fmt.Errorf("reference parameters require --local-ref-effects")}
+			// Only direct internal calls can bind a Ref identity. A payload
+			// cannot itself contain a Ref or any other unsupported value.
+			if err:=e.register(param.Type.Arguments()[0]);err!=nil{return err}
+		} else if err := e.register(param.Type); err != nil { return err }
 	}
 	return nil
 }
@@ -159,6 +164,7 @@ func (e *encoder) declareInputs(fn function) ([]term, []Input, error) {
 	var args []term
 	var inputs []Input
 	for i, param := range fn.typ.Parameters() {
+		if param.Type.Kind()==types.Ref{return nil,nil,fmt.Errorf("verification entry cannot receive an external Ref")}
 		symbol := fmt.Sprintf("p%d", i)
 		fmt.Fprintf(&e.out, "(declare-const %s %s)\n", symbol, e.sort(param.Type))
 		valid, err := e.valid(param.Type, symbol)

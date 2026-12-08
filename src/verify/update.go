@@ -102,9 +102,10 @@ func (e *encoder) arrayForLoop(n *ast.ForInStatement,env bindings)(term,error){
 		}
 		next:=maps.Clone(env)
 		next[id]=term{app("seq.nth",array.value,index),"true",element}
-		body,err:=e.block(n.Body,next,false,true);if err!=nil{return term{},err}
+		body,heap,err:=e.scopedBlock(n.Body,next,true);if err!=nil{return term{},err}
 		safe=e.define("Bool",all(safe,app("=>",run,body.safe)))
 		e.mergeLoopState(env,next,run)
+		e.mergeHeap(heap,run)
 	}
 	return term{"true",safe,types.UnitType},nil
 }
