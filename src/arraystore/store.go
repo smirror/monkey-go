@@ -104,3 +104,18 @@ func (a Chunked[T]) Copy() []T {
 	for _,block:=range a.blocks {offset+=copy(out[offset:],block)}
 	return out
 }
+
+// Visit invokes the visitor in logical order, passing element values rather
+// than exposing the immutable backing slice. Reference elements retain their
+// ordinary shallow identity.
+func (a Flat[T]) Visit(visit func(T)) {
+	for _,value:=range a.elements {visit(value)}
+}
+
+// Visit traverses the blocks directly; no index normalization, division,
+// temporary contiguous copy or backing-slice exposure is needed.
+func (a Chunked[T]) Visit(visit func(T)) {
+	for _,block:=range a.blocks {
+		for _,value:=range block {visit(value)}
+	}
+}
