@@ -236,4 +236,20 @@ externally shared heap or postconditions on external reference arguments.
 
 ## Result values
 
-Result uses distinct Ok and Err constructors, with uninhabited Never payloads excluded by validity constraints. Constructors, matching, isOk, errorValue, eager unwrapOr, and compatible tagged widening/refinement are supported. An Err is an ordinary value, not a verifier failure. Propagation (`?`) and callback combinators remain unsupported.
+Result uses distinct Ok and Err constructors, with uninhabited Never payloads excluded by validity constraints. Constructors, matching, isOk, errorValue, eager unwrapOr, and compatible tagged widening/refinement are supported. An Err is an ordinary value, not a verifier failure. Callback combinators remain unsupported.
+
+## Checked failure propagation
+
+Within a function with a known Option or Result return type, postfix ? in
+an immutable initializer, ordinary expression statement, or final value
+return can extract a success payload or return the enclosing failure tag.
+Strict expression trees (arithmetic, constructors, eager direct calls,
+record/tuple/array literals, single-coordinate reads) preserve evaluation
+order, including diagnostics before a failed operand and skipping the
+remaining computation after it. Calls have independent return boundaries.
+Later statements, including supported shared Ref writes and bounded loops,
+are guarded by the remaining normal path. Err/None are not runtime errors.
+This slice deliberately rejects propagation in a short-circuit/conditional/
+match/loop body, multi-coordinate read, assignment, mutable initializer,
+Ref allocation or write, and other unsupported contexts. Such contexts
+are rejected even when unreachable, rather than assumed safe.

@@ -56,6 +56,7 @@ type encoder struct {
 	substitution map[types.ID]*types.Type
 	localRefEffects bool
 	localHeap map[string]term
+	propagation *propagationFlow
 }
 
 // Build checks only the named function and its supported callees, assuming
