@@ -133,11 +133,14 @@ Use `--max-loop-iterations N` (1–32 per loop invocation) to enable
 `while` with a pure Bool condition, and `for ... in range(...)` over the
 resolved builtin with one to three i64 arguments. Range arguments are
 computed once; signed steps and runtime zero-step errors are modeled.
-Scalar local `let mut` bindings and direct assignment statements (`=`,
+Local `let mut` value bindings and assignment statements (`=`,
 integer `+=`, `-=`, `*=`, `/=`) are enabled in the function and loop bodies.
-Only existing local scalar cells may be updated. Nested loops consume the
+Array, Matrix and Struct paths rebuild their containers inside-out, retaining
+copied values, with bounds and integer-overflow safety checks. Array iteration
+captures a snapshot of the iterable, with the same cutoff obligation as range.
+Only existing local value cells may be updated. Nested loops consume the
 same global expansion budget. Expression branches, conditions and arguments
-cannot mutate cells; break, continue, labels, early returns, arbitrary
+cannot mutate cells; break, continue, labels, early returns, other
 iterables, captured state and effects remain rejected.
 
 ```monkey
@@ -173,7 +176,7 @@ literals and in-range constant tuple indices, enum construction, and pure
 match arms over enum/tuple patterns (including bindings, wildcards and
 supported scalar literals). Branches, calls and contracts can pass or return
 these closed values. Open type parameters, arbitrary unions, Result,
-dynamic tuple indices, aggregate path assignment, methods and references
+dynamic tuple indices, arbitrary methods and escaping references
 are not yet supported. Unsupported syntax fails rather than approximating a
 value. Aggregate queries use ALL; solver unknown/timeouts remain non-proofs.
 
@@ -194,8 +197,8 @@ Matrix read skips the column on an absent row. Some/None construction,
 matching, isSome and unwrapOr preserve present vs absent tags. For now,
 direct nullable unions are limited to two unambiguous alternatives (T
 cannot itself be None or Option). Arbitrary union widening, dynamic tuple
-indices, multiple nested coordinates, callbacks, Result, path assignments,
-and shape conversions remain unsupported. Equality of floating payload
+indices, callbacks, Result, nested optional reads,
+and shape conversions remain unsupported. HashMap assignments remain unsupported. Equality of floating payload
 sequences uses element-wise fp.eq (signed zero); other arrays use exact
 sequence equality.
 

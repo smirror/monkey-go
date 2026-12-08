@@ -22,25 +22,29 @@ func (e *encoder) statementExpression(node ast.Expression, env bindings, allowSt
 	default: return e.expression(node, env)
 	}
 	if !allowState { return term{}, unsupported(n, "assignment outside a stateful statement") }
-	id, ok := n.Left.(*ast.Identifier)
-	if !ok { return term{}, unsupported(n, "only direct scalar local assignment is supported") }
-	ref := e.analysis.References[id]
-	old, present := env[ref.Binding]
-	binding := e.analysis.Bindings[ref.Binding]
-	if !present || !binding.Mutable || (ref.Use != semantic.Write && ref.Use != semantic.ReadWrite) || !scalar(old.typ) {
-		return term{}, unsupported(n, "assignment target is not a mutable local scalar")
+	path:=ast.AssignmentPathOf(n.Left)
+	if path.Root==nil {return term{},unsupported(n,"unsupported assignment path")}
+	ref:=e.analysis.References[path.Root]
+	root,present:=env[ref.Binding]
+	binding:=e.analysis.Bindings[ref.Binding]
+	if !present || !binding.Mutable || (ref.Use!=semantic.Write && ref.Use!=semantic.ReadWrite) || root.typ.Kind()==types.Ref {
+		return term{},unsupported(n,"assignment requires a mutable local value")
 	}
-	value, err := e.expression(n.Right, env)
-	if err != nil { return term{}, err }
-	if !types.Equal(value.typ, old.typ) || !types.Equal(e.nodeType(n), old.typ) {
-		return term{}, unsupported(n, "assignment type mismatch")
+	old,slots,err:=e.captureValuePath(path,root,env)
+	if err!=nil{return term{},err}
+	value,err:=e.expression(n.Right,env)
+	if err!=nil{return term{},err}
+	value,err=e.widen(n,value,old.typ);if err!=nil{return term{},err}
+	if !types.Equal(e.nodeType(n),old.typ){return term{},unsupported(n,"assignment result type mismatch")}
+	if arithmetic!="" {
+		if old.typ.Kind()!=types.Integer{return term{},unsupported(n,"compound assignment requires integer operands")}
+		value=e.arithmetic(arithmetic,old.typ,old,value)
 	}
-	if arithmetic != "" {
-		if old.typ.Kind() != types.Integer { return term{}, unsupported(n, "compound assignment requires integer operands") }
-		value = e.arithmetic(arithmetic, old.typ, old, value)
-	}
-	env[ref.Binding] = term{value.value, "true", value.typ}
-	return value, nil
+	safe:=all(old.safe,value.safe)
+	replacement:=value
+	for i:=len(slots)-1;i>=0;i-- {replacement=slots[i].replace(e,replacement)}
+	env[ref.Binding]=term{replacement.value,"true",root.typ}
+	return e.result(value.typ,value.value,safe),nil
 }
 
 // Merge only cells that existed before the body. New iteration locals are
@@ -87,6 +91,7 @@ func (e *encoder) whileLoop(n *ast.WhileStatement, env bindings) (term, error) {
 
 func (e *encoder) forLoop(n *ast.ForInStatement, env bindings) (term, error) {
 	if n.Label.Present() || n.Variable.Mutable { return term{}, unsupported(n, "labeled loops and mutable iteration variables") }
+	if e.nodeType(n.Iterable).Kind()==types.Array{return e.arrayForLoop(n,env)}
 	call, ok := n.Iterable.(*ast.CallExpression)
 	if !ok { return term{}, unsupported(n, "only builtin range iteration is supported") }
 	name, ok := call.Function.(*ast.Identifier)
