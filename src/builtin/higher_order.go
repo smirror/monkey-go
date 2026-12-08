@@ -34,8 +34,9 @@ func withArrayCallback(name string, resolve ResolveCallback, args []object.Objec
 }
 
 func collectElements(array *object.Array, call Callback, transform elementTransform) object.Object {
-	elements := make([]object.Object, 0, len(array.Elements))
-	for _, value := range array.Elements {
+	elements := make([]object.Object, 0, array.Len())
+	it := array.Iterator()
+	for value, ok := it.Next(); ok; value, ok = it.Next() {
 		result, keep, err := transform(value, call(value))
 		if err != nil {
 			return err

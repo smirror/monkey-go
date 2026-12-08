@@ -54,3 +54,15 @@ follow-up work.
 
 See [the measured baseline](BASELINE.md) for all 150 conditions, environment,
 raw measurements link and the integration decision.
+
+## Runtime access boundary
+
+The production boxed Array now exposes Len, At (signed indices), Push, With,
+Tail and CopyElements. The latter produces independent shallow boxed storage
+for host and bulk operations; explicit reference identity is retained. Core
+lookup, iteration, equality, append, nested updates and collection builtins
+use these boundaries. The public Elements field still works for existing
+Go hosts, and the runtime representation remains boxed. Do not switch it to
+packed or chunked storage until remaining direct accesses and external host
+compatibility are addressed and the #336 workloads are rerun. This refactor
+alone does not claim a speedup.

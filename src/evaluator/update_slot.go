@@ -4,7 +4,6 @@ import (
 	"maps"
 	"monkey-go/src/object"
 	"monkey-go/src/sequence"
-	"slices"
 )
 
 // The setter closes over the original container. Rebuilding the path only
@@ -30,18 +29,17 @@ func arrayUpdateSlot(array *object.Array,index object.Object)(updateSlot,object.
 	if !ok{
 		return updateSlot{},newError("array index must be INTEGER, got %s",index.Type())
 	}
-	position,ok:=sequence.Position(len(array.Elements),number.Value)
+	position,ok:=sequence.Position(array.Len(),number.Value)
 	if !ok{
 		return updateSlot{},newError("array update index out of range")
 	}
-	old:=array.Elements[position]
+	old,_:=array.At(int64(position))
 	if !validUpdateValue(old){
 		return updateSlot{},newError("invalid stored value in update path")
 	}
 	return updateSlot{old:old,replace:func(value object.Object)object.Object{
-		elements:=slices.Clone(array.Elements)
-		elements[position]=value
-		return &object.Array{Elements:elements}
+		updated,_:=array.With(int64(position),value)
+		return updated
 	}},nil
 }
 

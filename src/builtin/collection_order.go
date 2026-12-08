@@ -12,7 +12,7 @@ func Reverse(args ...object.Object) object.Object {
 }
 
 func reverseArray(array *object.Array) object.Object {
-	elements := slices.Clone(array.Elements)
+	elements := array.CopyElements()
 	slices.Reverse(elements)
 	return &object.Array{Elements: elements}
 }
