@@ -150,7 +150,7 @@ func (e *encoder) signature(fn function) error {
 			return fmt.Errorf("only immutable eager parameters are supported")
 		}
 		if param.Type.Kind()==types.Ref {
-			if !e.localRefEffects {return fmt.Errorf("Ref parameters require --local-ref-effects")}
+			if !e.localRefEffects {return fmt.Errorf("reference parameters require --local-ref-effects")}
 			// Only direct internal calls can bind a Ref identity. A payload
 			// cannot itself contain a Ref or any other unsupported value.
 			if err:=e.register(param.Type.Arguments()[0]);err!=nil{return err}
