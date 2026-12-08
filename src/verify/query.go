@@ -16,6 +16,7 @@ type Options struct {
 	Requires string // optional predicate with the same parameter types
 	Ensures  string // optional predicate with parameters followed by the result
 	Prove    bool   // require a Bool result to be true
+	MaxRecursionDepth int // zero rejects recursion; positive bounds active frames per function
 }
 
 type Input struct {
@@ -43,7 +44,8 @@ type function struct {
 type encoder struct {
 	analysis *semantic.Analysis
 	functions map[semantic.BindingID]function
-	active map[*ast.FunctionLiteral]bool
+	active map[*ast.FunctionLiteral]int
+	maxRecursionDepth int
 	out strings.Builder
 	next, budget int
 	usesFloat bool
@@ -60,9 +62,13 @@ func Build(checked *typecheck.Result, options Options) (Query, error) {
 	if options.Function == "" {
 		return Query{}, fmt.Errorf("a verification function is required")
 	}
+	if options.MaxRecursionDepth < 0 || options.MaxRecursionDepth > 32 {
+		return Query{}, fmt.Errorf("max recursion depth must be between 0 and 32")
+	}
 	e := encoder{
 		analysis: checked.Analysis, functions: make(map[semantic.BindingID]function),
-		active: make(map[*ast.FunctionLiteral]bool), budget: 4096,
+		active: make(map[*ast.FunctionLiteral]int), budget: 4096,
+		maxRecursionDepth: options.MaxRecursionDepth,
 	}
 	e.collectFunctions()
 	target, err := e.lookup(options.Function)
