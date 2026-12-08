@@ -25,6 +25,10 @@ func (s valueSlot) replace(e *encoder,v term)term {
 		for i:=range fields{fields[i]=l.field(0,i,p.value)}
 		fields[s.field]=v.value
 		return term{e.define(e.sort(p.typ),l.construct(0,fields)),"true",p.typ}
+	case types.HashMap:
+		opt:=e.mapOption(p.typ)
+		value:=app("store",p.value,s.position,opt.construct(1,[]string{v.value}))
+		return term{e.define(e.sort(p.typ),value),"true",p.typ}
 	case types.Array:
 		return term{e.define(e.sort(p.typ),sequenceReplace(p.value,s.position,v.value)),"true",p.typ}
 	case types.Matrix:
@@ -41,10 +45,10 @@ func sequenceReplace(s,i,v string)string{
 	return app("seq.++",app("seq.extract",s,"0",i),app("seq.unit",v),app("seq.extract",s,next,app("-",app("seq.len",s),next)))
 }
 
-func (e *encoder) captureValuePath(path ast.AssignmentPath,root term,env bindings)(term,[]valueSlot,error){
+func (e *encoder) captureValuePath(path ast.AssignmentPath,root term,env bindings,insert bool)(term,[]valueSlot,error){
 	current:=root
 	var slots []valueSlot
-	for _,step:=range path.Steps{
+	for stepIndex,step:=range path.Steps{
 		switch n:=step.(type){
 		case *ast.FieldExpression:
 			if current.typ.Kind()!=types.Struct || current.typ.IsModuleNamespace(){return term{},nil,unsupported(n,"assignment requires a record field")}
@@ -68,6 +72,18 @@ func (e *encoder) captureValuePath(path ast.AssignmentPath,root term,env binding
 					slots=append(slots,valueSlot{parent:current,position:p,rows:rows,cols:cols,data:data})
 					current=term{app("seq.nth",data,p),all(current.safe,a.safe,rowOK,b.safe,colOK),current.typ.Arguments()[0]}
 					break
+				}
+				if current.typ.Kind()==types.HashMap {
+					key,err:=e.expression(indices[i],env);if err!=nil{return term{},nil,err}
+					args:=current.typ.Arguments()
+					if !types.Equal(args[0],key.typ){return term{},nil,unsupported(n,"HashMap key type mismatch")}
+					opt:=e.mapOption(current.typ)
+					entry:=e.define(e.sort(e.mapOptionType(current.typ)),app("select",current.value,key.value))
+					present:=opt.test(1,entry)
+					if insert && stepIndex==len(path.Steps)-1 && i==len(indices)-1 {present="true"}
+					slots=append(slots,valueSlot{parent:current,position:key.value})
+					current=term{opt.field(1,0,entry),all(current.safe,key.safe,present),args[1]}
+					continue
 				}
 				if current.typ.Kind()!=types.Array{return term{},nil,unsupported(n,"unsupported indexed assignment container")}
 				index,err:=e.expression(indices[i],env);if err!=nil{return term{},nil,err}

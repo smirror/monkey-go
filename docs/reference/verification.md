@@ -199,7 +199,7 @@ matching, isSome and unwrapOr preserve present vs absent tags. For now,
 direct nullable unions are limited to two unambiguous alternatives (T
 cannot itself be None or Option). Arbitrary union widening, dynamic tuple
 indices, callbacks, nested optional reads,
-and shape conversions remain unsupported. HashMap assignments remain unsupported. Equality of floating payload
+and shape conversions remain unsupported. HashMap support is described below. Equality of floating payload
 sequences uses element-wise fp.eq (signed zero); other arrays use exact
 sequence equality.
 
@@ -253,3 +253,24 @@ This slice deliberately rejects propagation in a short-circuit/conditional/
 match/loop body, multi-coordinate read, assignment, mutable initializer,
 Ref allocation or write, and other unsupported contexts. Such contexts
 are rejected even when unreachable, rather than assumed safe.
+
+## HashMap values
+
+HashMap with a single fixed-width integer or Bool key type and supported
+payload type is modeled by an SMT array of explicit Option entries. An
+absent entry differs from a present None payload. All out-of-domain
+integer keys are constrained to absence, and every present payload obeys
+its recursively checked type constraints. The same-width keys follow
+interpreter hash identity, not a positional index. Symbolic maps use their
+whole finite key domain, not a fixed prefix; the representation may
+include maps larger than practical memory, a conservative overapproximation.
+
+Literals, equality, direct lookup and get, and mutable local value-path
+updates are supported. A final plain assignment can insert a missing key;
+compound and intermediate updates require existing keys. Old snapshots
+remain unchanged. Literal pair evaluation order is unspecified by the
+language; each query includes every possible last writer for duplicate
+keys, with no assumed source order. The supported literal expressions
+are pure. keys(), values(), iteration, string/union keys and the existing
+ambiguous direct nullable union cases remain unsupported. Queries using
+quantifiers can time out; unknown is never a successful proof.

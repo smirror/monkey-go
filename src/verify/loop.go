@@ -30,7 +30,7 @@ func (e *encoder) statementExpression(node ast.Expression, env bindings, allowSt
 	if !present || !binding.Mutable || (ref.Use!=semantic.Write && ref.Use!=semantic.ReadWrite) || root.typ.Kind()==types.Ref {
 		return term{},unsupported(n,"assignment requires a mutable local value")
 	}
-	old,slots,err:=e.captureValuePath(path,root,env)
+	old,slots,err:=e.captureValuePath(path,root,env,n.Operator=="=")
 	if err!=nil{return term{},err}
 	value,err:=e.expression(n.Right,env)
 	if err!=nil{return term{},err}

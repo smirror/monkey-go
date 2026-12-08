@@ -162,6 +162,7 @@ func (e *encoder) lookupValue(n ast.Node,t,element *types.Type,present,value,saf
 }
 
 func (e *encoder) collectionLookup(n ast.Node,receiver term,coords []term,t *types.Type,eager bool)(term,error){
+	if receiver.typ.Kind()==types.HashMap{return e.mapLookup(n,receiver,coords,t,eager)}
 	for _,coord:=range coords {if !types.Equal(coord.typ,types.I64){return term{},unsupported(n,"coordinates must be i64")}}
 	switch receiver.typ.Kind(){
 	case types.Array:
@@ -202,6 +203,8 @@ func (e *encoder) collectionMethod(n *ast.CallExpression,field *ast.FieldExpress
 	case types.Ref:
 		if field.Name.Literal=="read" && len(args)==0 {return e.readLocalRef(n,receiver,t)}
 		return term{},unsupported(n,"Ref writes must be standalone statements")
+	case types.HashMap:
+		if field.Name.Literal=="get" {return e.collectionLookup(n,receiver,args,t,true)}
 	case types.Array:
 		return e.arrayMethod(n,field.Name.Literal,receiver,args,t)
 	case types.Matrix:
