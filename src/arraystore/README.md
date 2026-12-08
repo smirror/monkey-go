@@ -123,3 +123,5 @@ GOMAXPROCS=1 GOGC=100 GOMEMLIMIT=off go test ./src/conformance \
 This is a candidate threshold policy. Select or refine it only after
 comparing same-job timings and allocations; do not treat all arrays
 as accelerated based on append-only measurements.
+
+See [adaptive runtime measurements](ADAPTIVE-2026-12-08.md) for the complete same-job results and decision.
