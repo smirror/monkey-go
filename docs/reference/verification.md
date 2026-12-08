@@ -66,20 +66,59 @@ exits nonzero. SAT results include input values when the solver can retrieve
 them. `--emit-smt` explicitly exports a query without solving; its exit
 status does not indicate a proof.
 
+## Floating-point verification
+
+Same-width `f32` and `f64` parameters/results and arithmetic use IEEE 754
+floating-point sorts, round-to-nearest ties-to-even, and exact encoded
+literal bits. The verifier restricts inputs to finite values and checks
+for non-finite intermediate results and division by either signed zero.
+Subnormal results and rounding are permitted, not modeled as exact real
+arithmetic. Numeric comparisons preserve represented values exactly across widths:
+binary32 widens losslessly to binary64, and mixed integer/float comparisons
+use exact reals under finite-value guards. Default-width i64/f64 arithmetic
+uses the existing rounded i64-to-f64 promotion. Other mixed-width arithmetic
+and explicit conversions remain unsupported.
+SMT queries involving floats can be more expensive; unknown and timeout
+remain non-proofs.
+
 ## Supported subset
 
 Verification performs static checking without executing source. Select a
 top-level immutable monomorphic function using `--function`. The selected
-function and its direct, nonrecursive calls must use immutable eager scalar
-parameters and integer/Bool results. Supported operations include integer
+function and its direct calls must use immutable eager scalar
+parameters and numeric/Bool results. Supported operations include integer
 arithmetic and comparisons, boolean logic, short-circuit operators, if/else
 expressions, immutable local bindings and final value returns. Integer
 widths and overflow checks match the typed interpreter; signed division
 truncates toward zero and remainder follows the dividend's sign.
 
-Recursion, loops, floats, collections, shared references, mutation, I/O,
+Unbounded recursion, loops, explicit numeric conversions, collections, shared references, mutation, I/O,
 dynamic calls, generic functions and other unsupported expressions are
 rejected, including in unreachable branches. Verification is for the selected
 function under its input assumptions, not for module initialization, arbitrary
 callers or the entire program. The current backend trusts the translation
 and Z3's result; it is not an independently checked proof certificate.
+
+## Bounded recursion
+
+Recursion is rejected by default. Opt in with `--max-recursion-depth N`
+(1–32 active frames per function, counting the initial invocation).
+
+```monkey
+fn allowed(n: u8) { n <= 3 }
+fn countdown(n: u8) -> u8 {
+    if n == 0 { 0 } else { countdown(n - 1) }
+}
+fn zero(n: u8, result: u8) { result == 0 }
+```
+
+```sh
+./monkey verify --function countdown --requires allowed --ensures zero --max-recursion-depth 4 program.mk
+```
+
+A reachable cutoff is a failed safety obligation. UNSAT therefore establishes
+both the property and absence of a cutoff for the selected inputs; SAT may
+indicate that more unfolding is needed, rather than a real runtime error.
+This is not induction or a general termination prover. The existing expression
+expansion budget still applies, and no unsupported operation is silently
+ignored. Contract calls are subject to the same bound.

@@ -19,6 +19,7 @@ func runVerify(args []string, streams Streams) int {
 	flags.StringVar(&options.Requires, "requires", "", "precondition predicate")
 	flags.StringVar(&options.Ensures, "ensures", "", "postcondition predicate")
 	flags.BoolVar(&options.Prove, "prove", false, "prove that the Bool result is true")
+	flags.IntVar(&options.MaxRecursionDepth, "max-recursion-depth", 0, "maximum active frames per function (0 rejects recursion; max 32)")
 	timeout := flags.Duration("timeout", 10*time.Second, "solver timeout")
 	backend := flags.String("backend", "smt", "verification backend")
 	emit := flags.Bool("emit-smt", false, "write SMT-LIB without solving")
@@ -47,6 +48,9 @@ func runVerify(args []string, streams Streams) int {
 		return ioFailure(streams.Err, err)
 	}
 	if result.Status == verify.Verified { return ExitOK }
+	if options.MaxRecursionDepth > 0 && result.Status == verify.Failed {
+		if _, err := fmt.Fprintln(streams.Out, "A counterexample may indicate a reachable recursion cutoff rather than a runtime error."); err != nil { return ioFailure(streams.Err, err) }
+	}
 	if result.Counterexample != "" {
 		for _, input := range query.Inputs {
 			if _, err := fmt.Fprintf(streams.Out, "%s = %s\n", input.Symbol, input.Name); err != nil {
