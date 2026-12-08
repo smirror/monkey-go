@@ -3,6 +3,7 @@ package object
 import (
 	"monkey-go/src/arraystore"
 	"monkey-go/src/types"
+	"slices"
 )
 
 // ArrayStorageMode is an experimental, session-local policy. The zero
@@ -13,11 +14,17 @@ const (
 	BoxedArrays ArrayStorageMode = iota
 	ChunkedArrays
 	PackedArrays
+	// AdaptiveArrays starts boxed and promotes a repeatedly updated
+	// sufficiently large snapshot. It remains an explicit experiment.
+	AdaptiveArrays
 )
 
 // NewArrayWithStorage copies element slots for a host-supplied array.
-// Experimental arrays require accessors; their Elements field is nil.
+// Experimental arrays require accessors; Elements may be nil.
 func NewArrayWithStorage(values []Object,mode ArrayStorageMode)*Array{
+	if mode==BoxedArrays || mode==AdaptiveArrays {
+		return newArrayWithStorage(slices.Clone(values),mode)
+	}
 	if mode!=ChunkedArrays && mode!=PackedArrays {
 		return &Array{Elements:append([]Object(nil),values...)}
 	}
@@ -25,6 +32,7 @@ func NewArrayWithStorage(values []Object,mode ArrayStorageMode)*Array{
 }
 
 func newArrayWithStorage(values []Object,mode ArrayStorageMode)*Array{
+	if mode==AdaptiveArrays {return &Array{Elements:values,mode:mode}}
 	if mode!=ChunkedArrays && mode!=PackedArrays {return &Array{Elements:values}}
 	if mode==PackedArrays {
 		if packed:=newPackedStorage(values);packed!=nil {return &Array{storage:packed,mode:mode}}
@@ -35,6 +43,27 @@ func newArrayWithStorage(values []Object,mode ArrayStorageMode)*Array{
 // Rebuild adopts an already independent slice in compatibility mode;
 // experimental transforms select storage according to the original policy.
 func (a *Array) Rebuild(values []Object)*Array {return newArrayWithStorage(values,a.mode)}
+
+// Candidate policy, not a language constraint: keep small and read-only
+// arrays in the original cheap boxed representation; delay promotion until
+// a lineage demonstrates repeated writes. Copies share no mutable counter.
+const adaptiveMinLength = 2*arraystore.BlockSize
+const adaptiveMinEdits uint8 = 3
+
+func (a *Array) updatedBoxed(values []Object)*Array {
+	if a.mode!=AdaptiveArrays {return &Array{Elements:values}}
+	edits:=a.edits
+	if edits<adaptiveMinEdits {edits++}
+	if len(values)<adaptiveMinLength || edits<adaptiveMinEdits {
+		return &Array{Elements:values,mode:a.mode,edits:edits}
+	}
+	// Promotion happens once per update lineage. Unsupported or mixed
+	// payloads retain boxed identity; packing never coerces numeric types.
+	if packed:=newPackedStorage(values);packed!=nil {
+		return &Array{storage:packed,mode:a.mode}
+	}
+	return &Array{storage:newBoxedStorage(values),mode:a.mode}
+}
 
 func (a *Array) experimentalPush(value Object)*Array{
 	if a.mode==PackedArrays && a.Len()==0 {

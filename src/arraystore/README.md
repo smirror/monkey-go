@@ -71,8 +71,8 @@ alone does not claim a speedup.
 
 The default boxed Array and its public Elements field remain unchanged.
 Go hosts may explicitly choose engine.Options.ExperimentalArrayStorage
-(object.ChunkedArrays or object.PackedArrays). Experimental arrays expose
-the logical contents through Len, At, Iterator and CopyElements; Elements is
+(object.ChunkedArrays, object.PackedArrays or object.AdaptiveArrays). Experimental arrays expose
+the logical contents through Len, At, Iterator and CopyElements; Elements may be
 nil and must not be read or written. This is an explicitly opt-in host
 contract, not a silent migration of existing callers. Scalar host object
 pointer identity is not preserved when packing; exact value/type/bits and
@@ -88,3 +88,38 @@ arrays. Compare complete checked interpreter workloads with the original
 boxed path in the same CI job (runtime-bench.txt). The cutoff is an
 experimental candidate, not a selected production threshold. Do not
 enable by default before reviewing allocation, read-boxing and host costs.
+
+## Adaptive promotion experiment
+
+The fourth opt-in mode, `object.AdaptiveArrays`, starts all literals
+and rebuilt arrays with their original boxed slots. Small arrays keep
+those slots even on repeated updates. Promote only when a resulting
+snapshot has at least 128 elements and its update lineage has at least
+three writes/appends; the counters are immutable per value. A large
+read-only literal or one-off update therefore does not incur packing.
+A promoted homogeneous numeric array uses the same primitive chunk
+storage as PackedArrays; mixed/nonpackable values use boxed chunks.
+A mixed write to a packed array falls back without narrowing values.
+Bulk transformations reset the lineage. No global or alias-shared
+mutable profile, unsafe pointers, source syntax, or default policy change.
+
+Experimental callers must use the accessors regardless of whether
+`Elements` is currently present: it can disappear after promotion.
+Use `CopyElements` at the host boundary. Promotion can change scalar
+box identity; explicit Ref identity is preserved. The default boxed
+host contract is unchanged.
+
+The Performance job now compares all four modes, retaining the #336
+fixtures unchanged and adding large append, literal scan, one-off
+update, repeated snapshot update, cross-function update and explicit
+host materialization workloads. Run locally with:
+
+```sh
+GOMAXPROCS=1 GOGC=100 GOMEMLIMIT=off go test ./src/conformance \
+  -run '^TestExperimentalArray' -bench '^BenchmarkRuntimeArrayStorage' \
+  -benchmem -count=3 -cpu=1 -benchtime=100ms
+```
+
+This is a candidate threshold policy. Select or refine it only after
+comparing same-job timings and allocations; do not treat all arrays
+as accelerated based on append-only measurements.
