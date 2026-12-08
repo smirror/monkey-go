@@ -139,9 +139,10 @@ Array, Matrix and Struct paths rebuild their containers inside-out, retaining
 copied values, with bounds and integer-overflow safety checks. Array iteration
 captures a snapshot of the iterable, with the same cutoff obligation as range.
 Only existing local value cells may be updated. Nested loops consume the
-same global expansion budget. Expression branches, conditions and arguments
-cannot mutate cells; break, continue, labels, early returns, other
-iterables, captured state and effects remain rejected.
+same global expansion budget. Statement-level if branches can update existing local cells and merge
+their state under the condition. Nested expression branches, conditions and
+arguments cannot mutate caller state; break, continue, labels, early returns,
+other iterables, captured state and external effects remain rejected.
 
 ```monkey
 fn allowed(n: i64) { n >= 0 && n <= 4 }
@@ -212,15 +213,23 @@ operations are admitted; dynamic dispatch and constrained method calls are
 still rejected. A proof covers the reachable specializations, not every
 possible instantiation of a generic function.
 
-## Isolated local reference effects
+## Nonescaping reference effects
 
 Opt in with `--local-ref-effects`. Immutable local bindings may allocate
-`ref(value)` in a straight-line function body, create aliases, read with
-`.read()`, compare identity, and update with standalone `.write(value)`
-statements. Each call has a separate nonescaping heap; scalar and supported
-closed aggregate payloads are allowed. Allocation produces fresh identities,
-copying a Ref retains its identity, and reading observes prior writes.
-Ref parameters, returns, nesting inside aggregates, mutable Ref bindings,
-allocation or writes in branches/loops, dynamic dispatch, and external I/O
-remain unsupported. Reads alone may be used in otherwise supported expressions.
-This models isolated heap effects, not an arbitrary externally shared heap.
+`ref(value)`, create aliases, read with `.read()`, compare identity, and
+update with standalone `.write(value)` statements. Direct internal calls
+with Ref parameters may borrow those cells at the root of a stateful
+statement, initializer or final return; aliases of one cell share one
+heap entry. Returned ordinary values may include snapshots of payloads.
+The callee cannot publish newly allocated cells to its caller.
+
+Statement-level if branches and bounded loop iterations use heap snapshots
+and merge existing cells only on their selected paths. Ref allocations
+inside branches or iterations have fresh identities and cannot escape.
+Local value updates still require the explicit loop/state option.
+Nested expression calls with Ref arguments (including short-circuit
+operands), arbitrary captured state, external Ref inputs, Ref returns,
+Ref values nested in aggregates or payloads, mutable Ref bindings,
+effectful match branches and external I/O remain unsupported.
+This proves effects within the selected invocation tree, not an arbitrary
+externally shared heap or postconditions on external reference arguments.
