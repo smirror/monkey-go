@@ -125,3 +125,19 @@ comparing same-job timings and allocations; do not treat all arrays
 as accelerated based on append-only measurements.
 
 See [adaptive runtime measurements](ADAPTIVE-2026-12-08.md) for the complete same-job results and decision.
+
+## Host materialization experiment
+
+Boxed chunks copy their existing slots in blocks. Packed i64/u8/f32/f64
+materialization now constructs batches of fresh scalar boxes (at most 64
+per slab) and one independent interface slice, rather than allocating a
+new box separately at every index. Slab elements have distinct addresses;
+packed values are still snapshots and host writes cannot change the source
+or another materialization. Boxed and explicit Ref payloads retain their
+original shallow identities. Retaining one scalar box can retain a slab,
+not the entire array; this is a deliberate allocation/retention tradeoff.
+Single-element At and the default boxed Elements contract are unchanged.
+The Performance job measures the previous per-index materialization
+against bulk copy in the same process across all four packed primitive
+widths and boxed chunks at 16, 256 and 4096 elements. The original
+end-to-end fixtures still run; no default policy is enabled.

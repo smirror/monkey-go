@@ -2,6 +2,7 @@ package object
 
 import (
 	"monkey-go/src/arraystore"
+	"monkey-go/src/fixedint"
 	"monkey-go/src/types"
 	"slices"
 )
@@ -107,6 +108,9 @@ func (a hybrid[T]) Copy()[]T{
 	if a.chunked{return a.chunks.Copy()}
 	return a.flat.Copy()
 }
+func (a hybrid[T]) visit(visit func(T)){
+	if a.chunked {a.chunks.Visit(visit)} else {a.flat.Visit(visit)}
+}
 func (a hybrid[T]) Push(value T)hybrid[T]{
 	if a.chunked{return hybrid[T]{chunks:a.chunks.Push(value),chunked:true}}
 	if a.Len()>=arraystore.BlockSize {
@@ -129,6 +133,7 @@ type typedStorage[T any] struct{
 	values hybrid[T]
 	unbox func(Object)(T,bool)
 	box func(T)Object
+	copyBox func(hybrid[T])[]Object
 }
 
 func (a *typedStorage[T]) Len()int{return a.values.Len()}
@@ -137,45 +142,66 @@ func (a *typedStorage[T]) At(index int64)(Object,bool){
 	if !ok{return nil,false}
 	return a.box(value),true
 }
-func (a *typedStorage[T]) Copy()[]Object{
-	values:=make([]Object,a.Len())
-	for i:=range values{values[i],_=a.At(int64(i))}
-	return values
-}
+func (a *typedStorage[T]) Copy()[]Object{return a.copyBox(a.values)}
 func (a *typedStorage[T]) Push(value Object)(arrayStorage,bool){
 	raw,ok:=a.unbox(value);if !ok{return nil,false}
-	return &typedStorage[T]{a.values.Push(raw),a.unbox,a.box},true
+	return &typedStorage[T]{a.values.Push(raw),a.unbox,a.box,a.copyBox},true
 }
 func (a *typedStorage[T]) With(index int64,value Object)(arrayStorage,bool){
 	raw,ok:=a.unbox(value);if !ok{return nil,false}
 	next,ok:=a.values.With(index,raw);if !ok{return nil,false}
-	return &typedStorage[T]{next,a.unbox,a.box},true
+	return &typedStorage[T]{next,a.unbox,a.box,a.copyBox},true
 }
 
 func newBoxedStorage(values []Object)arrayStorage{
-	return &typedStorage[Object]{newHybrid(values),func(v Object)(Object,bool){return v,true},func(v Object)Object{return v}}
+	return &typedStorage[Object]{newHybrid(values),func(v Object)(Object,bool){return v,true},func(v Object)Object{return v},
+		func(store hybrid[Object])[]Object{
+			// Boxed elements already have their final identities; copy
+			// the slots by block, not individual At calls.
+			if store.Len()==0{return []Object{}}
+			return store.Copy()
+		}}
 }
 
-func tryPacked[T any](values []Object,unbox func(Object)(T,bool),box func(T)Object)arrayStorage{
+func tryPacked[T,B any,P interface{*B;Object}](values []Object,unbox func(Object)(T,bool),makeBox func(T)B)arrayStorage{
 	raw:=make([]T,len(values))
 	for i,value:=range values {
 		converted,ok:=unbox(value);if !ok{return nil}
 		raw[i]=converted
 	}
-	return &typedStorage[T]{newHybrid(raw),unbox,box}
+	box:=func(value T)Object{out:=makeBox(value);return P(&out)}
+	copyBox:=func(store hybrid[T])[]Object{return bulkBox[T,B,P](store,makeBox)}
+	return &typedStorage[T]{newHybrid(raw),unbox,box,copyBox}
+}
+
+// Allocate at most one scalar slab per block. Each returned pointer names
+// a distinct fresh box; retaining a single element can pin only one block,
+// not an entire large host materialization. The interface slice is separate.
+func bulkBox[T,B any,P interface{*B;Object}](store hybrid[T],makeBox func(T)B)[]Object{
+	out:=make([]Object,store.Len())
+	var slab []B
+	index:=0
+	store.visit(func(value T){
+		slot:=index%arraystore.BlockSize
+		if slot==0{slab=make([]B,min(arraystore.BlockSize,len(out)-index))}
+		slab[slot]=makeBox(value)
+		out[index]=P(&slab[slot])
+		index++
+	})
+	return out
 }
 
 func newPackedStorage(values []Object)arrayStorage{
 	if len(values)==0{return nil}
 	switch first:=values[0].(type){
 	case *Integer:
-		return tryPacked(values,unboxI64,func(v int64)Object{return &Integer{Value:v}})
+		return tryPacked[int64,Integer,*Integer](values,unboxI64,func(v int64)Integer{return Integer{Value:v}})
 	case *Float:
-		return tryPacked(values,unboxF64,func(v float64)Object{return &Float{Value:v}})
+		return tryPacked[float64,Float,*Float](values,unboxF64,func(v float64)Float{return Float{Value:v}})
 	case *Float32:
-		return tryPacked(values,unboxF32,func(v float32)Object{return &Float32{Value:v}})
+		return tryPacked[float32,Float32,*Float32](values,unboxF32,func(v float32)Float32{return Float32{Value:v}})
 	case *FixedInteger:
-		if first!=nil && types.Equal(first.Descriptor(),types.U8){return tryPacked(values,unboxU8,boxU8)}
+		if first!=nil && types.Equal(first.Descriptor(),types.U8){return tryPacked[uint8,FixedInteger,*FixedInteger](values,unboxU8,boxU8Value)}
 	}
 	return nil
 }
@@ -192,4 +218,6 @@ func unboxU8(value Object)(uint8,bool){
 	v,ok:=value.(*FixedInteger);if !ok||v==nil||!types.Equal(v.Descriptor(),types.U8){return 0,false}
 	n,ok:=IntegerNumber(v);if !ok||n<0||n>255{return 0,false};return uint8(n),true
 }
-func boxU8(v uint8)Object{value,_:=NewFixedInteger(types.U8,int64(v));return value}
+// Every uint8 is already in the U8 domain. Preserve the exact descriptor
+// without a second conversion or per-element temporary allocation.
+func boxU8Value(v uint8)FixedInteger{return FixedInteger{value:fixedint.FromInt64(int64(v)),descriptor:types.U8}}
