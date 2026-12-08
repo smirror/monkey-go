@@ -1,0 +1,64 @@
+package cli
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"io"
+	"monkey-go/src/engine"
+	"monkey-go/src/verify"
+	"os"
+	"time"
+)
+
+func runVerify(args []string, streams Streams) int {
+	var options verify.Options
+	flags := flag.NewFlagSet("verify", flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	flags.StringVar(&options.Function, "function", "", "function to verify")
+	flags.StringVar(&options.Requires, "requires", "", "precondition predicate")
+	flags.StringVar(&options.Ensures, "ensures", "", "postcondition predicate")
+	flags.BoolVar(&options.Prove, "prove", false, "prove that the Bool result is true")
+	timeout := flags.Duration("timeout", 10*time.Second, "solver timeout")
+	backend := flags.String("backend", "smt", "verification backend")
+	emit := flags.Bool("emit-smt", false, "write SMT-LIB without solving")
+	if err := flags.Parse(args); err != nil {
+		return usageError(streams.Err, err.Error())
+	}
+	if flags.NArg() != 1 || options.Function == "" || *timeout <= 0 || *backend != "smt" {
+		return usageError(streams.Err, "verify requires --function NAME and one source file; use --backend smt and a positive --timeout")
+	}
+	filename := flags.Arg(0)
+	source, err := os.ReadFile(filename)
+	if err != nil { return ioFailure(streams.Err, err) }
+	checked := engine.AnalyzeTypes(filename, string(source))
+	if len(checked.Diagnostics) != 0 { return reportDiagnostics(streams.Err, checked.Diagnostics) }
+	query, err := verify.Build(checked, options)
+	if err != nil { return verificationError(streams.Err, err) }
+	if *emit {
+		if _, err := io.WriteString(streams.Out, query.Script()); err != nil { return ioFailure(streams.Err, err) }
+		return ExitOK // export only, not a verification result
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), *timeout)
+	defer cancel()
+	result, err := verify.Solve(ctx, query)
+	if err != nil { return verificationError(streams.Err, err) }
+	if _, err := fmt.Fprintf(streams.Out, "%s: %s\n", options.Function, result.Status); err != nil {
+		return ioFailure(streams.Err, err)
+	}
+	if result.Status == verify.Verified { return ExitOK }
+	if result.Counterexample != "" {
+		for _, input := range query.Inputs {
+			if _, err := fmt.Fprintf(streams.Out, "%s = %s\n", input.Symbol, input.Name); err != nil {
+				return ioFailure(streams.Err, err)
+			}
+		}
+		if _, err := fmt.Fprintln(streams.Out, result.Counterexample); err != nil { return ioFailure(streams.Err, err) }
+	}
+	return ExitFailure
+}
+
+func verificationError(out io.Writer, err error) int {
+	_, _ = fmt.Fprintf(out, "verification error: %v\n", err)
+	return ExitFailure
+}

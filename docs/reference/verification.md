@@ -1,0 +1,85 @@
+# SMT verification
+
+Install Z3 and make `z3` available on PATH. The optional verifier uses
+ordinary Monkey functions as specifications and sends SMT-LIB to Z3.
+Running, checking and building Monkey do not require Z3.
+
+## Verify arithmetic safety
+
+```monkey
+fn difference(a: u64, b: u64) {
+    a - b
+}
+```
+
+```sh
+./monkey verify --function difference program.mk
+```
+
+The verifier checks every valid input of the declared parameter types.
+This example fails because a smaller a can underflow when subtracting b.
+
+## Preconditions and postconditions
+
+```monkey
+fn allowed(balance: u64, amount: u64) {
+    amount <= balance
+}
+
+fn withdraw(balance: u64, amount: u64) {
+    balance - amount
+}
+
+fn conserved(balance: u64, amount: u64, result: u64) {
+    result + amount == balance
+}
+```
+
+```sh
+./monkey verify --function withdraw --requires allowed --ensures conserved program.mk
+```
+
+A precondition takes the same arguments as the selected function.
+A postcondition takes those arguments followed by its result. Both must
+return Bool. The precondition must itself be safe for all inputs. For
+every input satisfying it, the selected function and postcondition must
+finish without arithmetic errors, and the postcondition must be true.
+
+The guarantee is conditional on the supplied precondition. A precondition
+that is never true makes the implication vacuous; satisfiability of the
+precondition is not a separate check. Calling the function at runtime
+does not enforce or assume the contract: callers must establish the
+precondition independently.
+
+Use `--prove` to prove a Bool-returning function always returns true,
+optionally under a precondition.
+
+## CI
+
+```sh
+./monkey verify --function withdraw --requires allowed --ensures conserved --timeout 30s program.mk
+```
+
+Only a successful UNSAT solver response exits with status 0. A counterexample,
+unknown, timeout, missing solver, unsupported feature or solver error
+exits nonzero. SAT results include input values when the solver can retrieve
+them. `--emit-smt` explicitly exports a query without solving; its exit
+status does not indicate a proof.
+
+## Supported subset
+
+Verification performs static checking without executing source. Select a
+top-level immutable monomorphic function using `--function`. The selected
+function and its direct, nonrecursive calls must use immutable eager scalar
+parameters and integer/Bool results. Supported operations include integer
+arithmetic and comparisons, boolean logic, short-circuit operators, if/else
+expressions, immutable local bindings and final value returns. Integer
+widths and overflow checks match the typed interpreter; signed division
+truncates toward zero and remainder follows the dividend's sign.
+
+Recursion, loops, floats, collections, shared references, mutation, I/O,
+dynamic calls, generic functions and other unsupported expressions are
+rejected, including in unreachable branches. Verification is for the selected
+function under its input assumptions, not for module initialization, arbitrary
+callers or the entire program. The current backend trusts the translation
+and Z3's result; it is not an independently checked proof certificate.

@@ -14,6 +14,7 @@ This README covers getting started and working with the repository. **Language s
 
 - Go 1.27.4 or later (as specified in [go.mod](go.mod)).
 - Node.js 22.19 or later is optional, for the documentation site only.
+- Z3 is optional, for SMT verification only.
 
 ## Quick start
 
@@ -70,6 +71,14 @@ Arguments following the program path are available to the program through `args(
 ```
 
 Standard input is available to CLI programs. For syntax, module behavior, built-ins, and other language-level rules, consult the [language specification](docs/reference/language-spec.md).
+
+### Optional verification
+
+```sh
+./monkey verify --function name program.mk
+```
+
+Verify integer safety and optional function contracts using Z3. See [SMT verification](docs/reference/verification.md).
 
 ## Documentation
 
