@@ -50,7 +50,7 @@ func (e *encoder) mergeLoopState(env, next bindings, run string) {
 	for _, id := range slices.Sorted(maps.Keys(env)) {
 		old, updated := env[id], next[id]
 		if old.value != updated.value {
-			env[id] = term{e.define(sortOf(old.typ), app("ite", run, updated.value, old.value)), "true", old.typ}
+			env[id] = term{e.define(e.sort(old.typ), app("ite", run, updated.value, old.value)), "true", old.typ}
 		}
 	}
 }

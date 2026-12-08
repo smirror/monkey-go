@@ -29,6 +29,15 @@ func (e *encoder) binary(n *ast.InfixExpression, typ *types.Type, env bindings) 
 	if err != nil { return term{}, err }
 	b, err := e.expression(n.Right, env)
 	if err != nil { return term{}, err }
+	if !scalar(a.typ) || !scalar(b.typ) {
+		if (n.Operator!="==" && n.Operator!="!=") || !types.Equal(typ,types.Bool) || !types.Equal(a.typ,b.typ) {
+			return term{},unsupported(n,"aggregate equality requires matching supported types")
+		}
+		value, err := e.equalValue(a.typ,a.value,b.value)
+		if err != nil { return term{},err }
+		if n.Operator=="!=" { value=app("not",value) }
+		return e.result(typ,value,app("and",a.safe,b.safe)),nil
+	}
 	if a.typ.Kind()==types.Float || b.typ.Kind()==types.Float {
 		return e.floatBinary(n,typ,a,b)
 	}

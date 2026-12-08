@@ -85,14 +85,14 @@ remain non-proofs.
 
 Verification performs static checking without executing source. Select a
 top-level immutable monomorphic function using `--function`. The selected
-function and its direct calls must use immutable eager scalar
-parameters and numeric/Bool results. Supported operations include integer
+function and its direct calls must use immutable eager supported
+parameters and results. Supported operations include integer
 arithmetic and comparisons, boolean logic, short-circuit operators, if/else
 expressions, immutable local bindings and final value returns. Integer
 widths and overflow checks match the typed interpreter; signed division
 truncates toward zero and remainder follows the dividend's sign.
 
-Unbounded recursion and loops, explicit numeric conversions, collections, shared references, nonlocal mutation, I/O,
+Unbounded recursion and loops, explicit numeric conversions, arrays/matrices, shared references, nonlocal mutation, I/O,
 dynamic calls, generic functions and other unsupported expressions are
 rejected, including in unreachable branches. Verification is for the selected
 function under its input assumptions, not for module initialization, arbitrary
@@ -154,3 +154,21 @@ After unfolding, the encoder checks the next loop condition rather than
 assuming the loop has finished. A reachable cutoff fails the proof; SAT
 may mean insufficient unfolding. This is not an invariant-based proof of
 arbitrary loops. No source code is evaluated by the verifier.
+
+## Closed product and sum values
+
+Struct, Tuple and Enum values with supported fields/payloads are represented
+by query-local SMT algebraic datatypes. Layout names are generated from exact
+checked nominal identities, not source spelling. Inputs are constrained
+recursively to valid fixed-width and finite numeric payloads. Constructors
+evaluate initializers in source order; structural equality recursively uses
+Monkey numeric equality (including equality of signed floating zero).
+
+Supported operations include record construction and field access, tuple
+literals and in-range constant tuple indices, enum construction, and pure
+match arms over enum/tuple patterns (including bindings, wildcards and
+supported scalar literals). Branches, calls and contracts can pass or return
+these closed values. Open type parameters, arbitrary unions, Option/Result,
+dynamic tuple indices, aggregate path assignment, methods and references
+are not yet supported. Unsupported syntax fails rather than approximating a
+value. Aggregate queries use ALL; solver unknown/timeouts remain non-proofs.
