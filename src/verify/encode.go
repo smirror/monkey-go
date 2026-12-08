@@ -21,6 +21,10 @@ func unsupported(node ast.Node, message string) error {
 }
 
 func (e *encoder) apply(fn function, args []term) (term, error) {
+	// A callee owns its return boundary, even during a propagating argument expression.
+	previousFlow:=e.propagation
+	e.propagation=nil
+	defer func(){e.propagation=previousFlow}()
 	if err := e.signature(fn); err != nil { return term{}, unsupported(fn.node, err.Error()) }
 	depth := e.active[fn.node]
 	if depth > 0 && e.maxRecursionDepth == 0 {
@@ -59,7 +63,7 @@ func (e *encoder) apply(fn function, args []term) (term, error) {
 	// one entry; fresh allocations are private and cannot escape by result.
 	e.localHeap=maps.Clone(borrowed)
 	defer func(){e.localHeap=previousHeap}()
-	body, err := e.block(fn.node.Body, env, true, true)
+	body, err := e.functionBlock(fn.node.Body, fn.typ.Arguments()[0], env)
 	if err != nil { return term{}, err }
 	body,err=e.widen(fn.node,body,fn.typ.Arguments()[0]);if err!=nil {return term{},err}
 	for key:=range borrowed {previousHeap[key]=e.localHeap[key]}
@@ -119,6 +123,12 @@ func (e *encoder) block(block *ast.BlockStatement, env bindings, tailReturn, all
 }
 
 func (e *encoder) expression(node ast.Expression, env bindings) (term, error) {
+	value,err:=e.expressionValue(node,env)
+	if err==nil && e.propagation!=nil {e.propagation.require(e,value.safe)}
+	return value,err
+}
+
+func (e *encoder) expressionValue(node ast.Expression, env bindings) (term, error) {
 	e.budget--
 	if e.budget < 0 { return term{}, unsupported(node, "expression expansion limit exceeded") }
 	typ := e.nodeType(node)
@@ -133,6 +143,8 @@ func (e *encoder) expression(node ast.Expression, env bindings) (term, error) {
 		return term{numeral(value), "true", typ}, nil
 	}
 	switch n := node.(type) {
+	case *ast.PropagateExpression:
+		return e.propagate(n,typ,env)
 	case *ast.Boolean:
 		return term{strconv.FormatBool(n.Value), "true", typ}, nil
 	case *ast.UnitLiteral:
@@ -191,6 +203,7 @@ func (e *encoder) prefix(n *ast.PrefixExpression, typ *types.Type, env bindings)
 // through a direct call or merge stateful if branches. Arguments, conditions,
 // assignment coordinates/RHS and nested operators still use expression.
 func (e *encoder) statementValue(n ast.Expression,env bindings,allowState bool)(term,error){
+	if e.propagation!=nil {return e.expression(n,env)}
 	if allowState && (e.localRefEffects || e.maxLoopIterations>0) {
 		typ:=e.nodeType(n)
 		switch x:=n.(type){
