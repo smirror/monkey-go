@@ -52,6 +52,7 @@ type encoder struct {
 	next, budget int
 	usesFloat bool
 	layouts map[types.ID]layout
+	substitution map[types.ID]*types.Type
 }
 
 // Build checks only the named function and its supported callees, assuming

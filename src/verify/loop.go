@@ -32,7 +32,7 @@ func (e *encoder) statementExpression(node ast.Expression, env bindings, allowSt
 	}
 	value, err := e.expression(n.Right, env)
 	if err != nil { return term{}, err }
-	if !types.Equal(value.typ, old.typ) || !types.Equal(e.analysis.Types[n], old.typ) {
+	if !types.Equal(value.typ, old.typ) || !types.Equal(e.nodeType(n), old.typ) {
 		return term{}, unsupported(n, "assignment type mismatch")
 	}
 	if arithmetic != "" {
@@ -95,7 +95,7 @@ func (e *encoder) forLoop(n *ast.ForInStatement, env bindings) (term, error) {
 	}
 	if len(call.Arguments) < 1 || len(call.Arguments) > 3 { return term{}, unsupported(n, "range arity") }
 	id := e.analysis.Declarations[n.Variable]
-	if id == 0 || !types.Equal(e.analysis.BindingTypes[id], types.I64) {
+	if id == 0 || !types.Equal(e.bindingType(id), types.I64) {
 		return term{}, unsupported(n, "range iteration binding must be i64")
 	}
 	var args []term

@@ -172,7 +172,7 @@ func (e *encoder) collectionLookup(n ast.Node,receiver term,coords []term,t *typ
 
 func (e *encoder) index(n *ast.IndexExpression,t *types.Type,env bindings)(term,error){
 	if e.analysis.TypeApplications[n]{return term{},unsupported(n,"type application is not indexing")}
-	if e.analysis.Types[n.Left].Kind()==types.Tuple{return e.tupleIndex(n,t,env)}
+	if e.nodeType(n.Left).Kind()==types.Tuple{return e.tupleIndex(n,t,env)}
 	receiver,err:=e.expression(n.Left,env);if err!=nil {return term{},err}
 	var coords []term
 	for _,expr:=range n.Indices(){v,err:=e.expression(expr,env);if err!=nil {return term{},err};coords=append(coords,v)}
