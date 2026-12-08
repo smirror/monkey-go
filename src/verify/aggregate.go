@@ -59,6 +59,24 @@ func (e *encoder) register(t *types.Type) error {
 		variants=[][]*types.Type{t.Arguments()}
 	case types.Enum:
 		for _,variant:=range t.Variants() {variants=append(variants,variant.Payload)}
+	case types.None:
+		variants=[][]*types.Type{nil}
+	case types.Option:
+		payload:=t.Arguments()[0]
+		variants=[][]*types.Type{nil,{payload}}
+	case types.Union:
+		payload:=nullablePayload(t)
+		if payload==nil {return fmt.Errorf("only nonambiguous T | None unions are supported")}
+		variants=[][]*types.Type{nil,{payload}}
+	case types.Array:
+		if !types.Concrete(t) {return fmt.Errorf("open array type")}
+		if err:=e.register(t.Arguments()[0]);err!=nil {return err}
+		if e.layouts==nil {e.layouts=make(map[types.ID]layout)}
+		e.layouts[t.ID()]=layout{name:app("Seq",e.sort(t.Arguments()[0]))}
+		return nil
+	case types.Matrix:
+		array,err:=types.Apply(types.Array,t.Arguments()[0]);if err!=nil {return err}
+		variants=[][]*types.Type{{types.I64,types.I64,array}}
 	default:
 		return fmt.Errorf("unsupported verification type %s",t)
 	}
@@ -101,6 +119,8 @@ func (e *encoder) valid(t *types.Type,value string) (string,error) {
 	case types.Integer: return inRange(value,t),nil
 	case types.Float: return finiteFloat(value),nil
 	case types.Boolean: return "true",nil
+	case types.Array: return e.validSequence(t,value)
+	case types.Matrix: return e.validMatrix(t,value)
 	}
 	l:=e.layouts[t.ID()]
 	var cases []string
@@ -119,6 +139,7 @@ func (e *encoder) equalValue(t *types.Type,a,b string) (string,error) {
 	if err:=e.charge();err!=nil {return "",err}
 	if t.Kind()==types.Float {return app("fp.eq",a,b),nil}
 	if scalar(t) {return app("=",a,b),nil}
+	if t.Kind()==types.Array {return e.equalSequence(t,a,b)}
 	l:=e.layouts[t.ID()]
 	var cases []string
 	for v,fields:=range l.variants {
@@ -141,7 +162,7 @@ func (e *encoder) record(n *ast.RecordLiteral,t *types.Type,env bindings)(term,e
 		pos,expected,ok:=t.FieldIndex(field.Name.Literal)
 		if !ok || values[pos]!="" {return term{},unsupported(n,"unknown or duplicate record initializer")}
 		value,err:=e.expression(field.Value,env);if err!=nil {return term{},err}
-		if !types.Equal(expected,value.typ) {return term{},unsupported(field.Value,"record field type mismatch")}
+		value,err=e.widen(field.Value,value,expected);if err!=nil {return term{},err}
 		values[pos]=value.value
 		safe=append(safe,value.safe)
 	}
@@ -155,7 +176,7 @@ func (e *encoder) constructFields(n ast.Node,t *types.Type,variant int,expressio
 	var values,safe []string
 	for j,expr:=range expressions {
 		value,err:=e.expression(expr,env);if err!=nil {return term{},err}
-		if !types.Equal(value.typ,l.variants[variant][j]) {return term{},unsupported(expr,"aggregate payload type mismatch")}
+		value,err=e.widen(expr,value,l.variants[variant][j]);if err!=nil {return term{},err}
 		values=append(values,value.value)
 		safe=append(safe,value.safe)
 	}
@@ -175,6 +196,7 @@ func (e *encoder) enumValue(n *ast.FieldExpression,expressions []ast.Expression,
 
 func (e *encoder) field(n *ast.FieldExpression,t *types.Type,env bindings)(term,error){
 	if e.analysis.TypeMembers[n] {
+		if tag:=ast.TaggedConstructor(n);tag!="" {return e.tag(n,tag,nil,t,env)}
 		if t.Kind()==types.Enum {return e.enumValue(n,nil,t,env)}
 		return term{},unsupported(n,"unsupported type member")
 	}
@@ -203,7 +225,7 @@ func (e *encoder) match(n *ast.MatchExpression,t *types.Type,env bindings)(term,
 		local:=maps.Clone(env)
 		condition,err:=e.pattern(arm.Pattern,subject.typ,subject.value,local);if err!=nil {return term{},err}
 		value,err:=e.block(arm.Body,local,false,false);if err!=nil {return term{},err}
-		if !types.Equal(value.typ,t) {return term{},unsupported(n,"match arms require exactly matching types")}
+		value,err=e.widen(n,value,t);if err!=nil {return term{},err}
 		conditions=append(conditions,condition)
 		results=append(results,value)
 	}
@@ -221,10 +243,27 @@ func (e *encoder) pattern(p *ast.Pattern,t *types.Type,value string,env bindings
 	case ast.WildcardPattern: return "true",nil
 	case ast.BindingPattern:
 		id:=e.analysis.Declarations[p.Name]
-		if id==0 || !types.Equal(t,e.analysis.BindingTypes[id]) {return "",unsupported(p,"pattern binder type mismatch")}
-		env[id]=term{value,"true",t}
-		return "true",nil
+		if id==0 {return "",unsupported(p,"missing pattern binder")}
+		narrowed,err:=e.refine(p,term{value,"true",t},e.analysis.BindingTypes[id])
+		if err!=nil {return "",err}
+		env[id]=term{narrowed.value,"true",narrowed.typ}
+		return narrowed.safe,nil
+	case ast.NonePattern:
+		if t.Kind()==types.None {return "true",nil}
+		if t.Kind()==types.Option || nullablePayload(t)!=nil {return e.layouts[t.ID()].test(0,value),nil}
+		return "",unsupported(p,"None pattern layout")
+	case ast.SomePattern:
+		if t.Kind()!=types.Option {return "",unsupported(p,"Some pattern requires Option")}
+		l:=e.layouts[t.ID()]
+		part,err:=e.pattern(p.Payload,t.Arguments()[0],l.field(1,0,value),env)
+		if err!=nil {return "",err}
+		return all(l.test(1,value),part),nil
 	case ast.LiteralPattern:
+		if payload:=nullablePayload(t);payload!=nil {
+			l:=e.layouts[t.ID()]
+			part,err:=e.pattern(p,payload,l.field(1,0,value),env);if err!=nil {return "",err}
+			return all(l.test(1,value),part),nil
+		}
 		literal,err:=e.expression(p.Literal,env);if err!=nil {return "",err}
 		if !scalar(t) || !scalar(literal.typ) {return "",unsupported(p,"non-scalar pattern")}
 		if types.Equal(t,literal.typ) {
