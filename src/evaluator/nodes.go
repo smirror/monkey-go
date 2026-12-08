@@ -240,7 +240,7 @@ func evalSequence(nodes []ast.Expression, env *object.Environment, tuple bool) o
 	if tuple {
 		return &object.Tuple{Elements: elements}
 	}
-	return &object.Array{Elements: elements}
+	return env.NewArray(elements)
 }
 
 func evalIndexExpressionNode(node *ast.IndexExpression, env *object.Environment) object.Object {

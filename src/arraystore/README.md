@@ -66,3 +66,25 @@ Go hosts, and the runtime representation remains boxed. Do not switch it to
 packed or chunked storage until remaining direct accesses and external host
 compatibility are addressed and the #336 workloads are rerun. This refactor
 alone does not claim a speedup.
+
+## Opt-in interpreter integration
+
+The default boxed Array and its public Elements field remain unchanged.
+Go hosts may explicitly choose engine.Options.ExperimentalArrayStorage
+(object.ChunkedArrays or object.PackedArrays). Experimental arrays expose
+the logical contents through Len, At, Iterator and CopyElements; Elements is
+nil and must not be read or written. This is an explicitly opt-in host
+contract, not a silent migration of existing callers. Scalar host object
+pointer identity is not preserved when packing; exact value/type/bits and
+explicit Ref identity are preserved. No CLI or VM mode has been changed.
+
+Both experimental policies retain small flat stores and switch to
+64-element immutable chunks when length exceeds 64. Packed mode additionally
+stores homogeneous i64, u8, f32 and f64 as primitive values. Mismatched
+writes or appends fall back to boxed storage without numeric conversion.
+Array literals and their derived push/update/map/filter/sort/rest/reverse
+values carry the policy; other builtins may still create ordinary boxed
+arrays. Compare complete checked interpreter workloads with the original
+boxed path in the same CI job (runtime-bench.txt). The cutoff is an
+experimental candidate, not a selected production threshold. Do not
+enable by default before reviewing allocation, read-boxing and host costs.

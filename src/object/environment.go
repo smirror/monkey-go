@@ -11,6 +11,7 @@ type Environment struct {
 	builtins     map[string]*Builtin
 	outer        *Environment
 	macroContext *ast.SyntaxContext
+	arrayStorage ArrayStorageMode
 	methods *nominalMethodRegistry // shared session registry for checked nominal calls
 }
 
@@ -25,6 +26,7 @@ func NewEnclosedEnvironment(outer *Environment) *Environment {
 	env.outer = outer
 	env.builtins = outer.builtins
 	env.methods = outer.methods
+	env.arrayStorage = outer.arrayStorage
 	return env
 }
 
@@ -196,4 +198,14 @@ func (e *Environment) ExecutedRootBindings() map[ast.Symbol]uint64 {
 		result[symbol] = cell.resolvedID
 	}
 	return result
+}
+
+// SetExperimentalArrayStorage configures a root before executing code.
+// Existing child environments and array values retain their original policy.
+func (e *Environment) SetExperimentalArrayStorage(mode ArrayStorageMode) { e.arrayStorage=mode }
+
+// NewArray adopts freshly evaluated elements in compatibility mode. The
+// experimental modes snapshot primitive values or immutable element slots.
+func (e *Environment) NewArray(elements []Object) *Array {
+	return newArrayWithStorage(elements,e.arrayStorage)
 }

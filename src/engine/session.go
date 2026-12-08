@@ -30,6 +30,9 @@ type Options struct {
 	// Typed opts in to static checking before execution. Dynamic is the
 	// compatibility default during the migration.
 	Typed bool
+	// ExperimentalArrayStorage opts into accessor-only runtime arrays.
+	// Zero preserves the historical public Elements slice contract.
+	ExperimentalArrayStorage object.ArrayStorageMode
 }
 
 // Session owns persistent runtime and macro definitions. Separate sessions
@@ -56,6 +59,7 @@ func NewSession(options Options) *Session {
 	runtime := evaluator.RuntimeOptions{
 		Out: options.Stdout, Args: slices.Clone(options.Args),
 		Files: options.Files, Stdin: options.Stdin,
+		ExperimentalArrayStorage: options.ExperimentalArrayStorage,
 	}
 	loader := newModuleLoader(options.Modules, runtime)
 	if options.Typed {loader.checked=newModuleGraph(options.Modules)}

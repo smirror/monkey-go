@@ -24,7 +24,7 @@ func Sort(resolve ResolveCallback, args ...object.Object) object.Object {
 	if err := mergeSort(values, make([]object.Object, len(values)), less); err != nil {
 		return err
 	}
-	return &object.Array{Elements: values}
+	return array.Rebuild(values)
 }
 
 func sortComparator(resolve ResolveCallback, values *object.Array, args []object.Object) (lessFunc, *object.Error) {

@@ -30,10 +30,11 @@ type RuntimeOptions struct {
 	Files  fileio.Access
 	Stdin  *programio.Lines
 	Import func(string) object.Object
+	ExperimentalArrayStorage object.ArrayStorageMode
 }
 
 func NewRuntimeEnvironmentWithOptions(options RuntimeOptions) *object.Environment {
-	return object.NewEnvironmentWithBuiltins(map[string]*object.Builtin{
+	env:=object.NewEnvironmentWithBuiltins(map[string]*object.Builtin{
 		"print": {
 			Fn: func(values ...object.Object) object.Object {
 				return writePrint(options.Out, values)
@@ -45,6 +46,8 @@ func NewRuntimeEnvironmentWithOptions(options RuntimeOptions) *object.Environmen
 		"input":      {Fn: builtin.Input(options.Stdin, options.Out)},
 		"import":     {Fn: builtin.Import(options.Import), TraceCall: true},
 	})
+	env.SetExperimentalArrayStorage(options.ExperimentalArrayStorage)
+	return env
 }
 
 func writePrint(out io.Writer, values []object.Object) object.Object {

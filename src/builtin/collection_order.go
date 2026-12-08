@@ -14,7 +14,7 @@ func Reverse(args ...object.Object) object.Object {
 func reverseArray(array *object.Array) object.Object {
 	elements := array.CopyElements()
 	slices.Reverse(elements)
-	return &object.Array{Elements: elements}
+	return array.Rebuild(elements)
 }
 
 func Keys(args ...object.Object) object.Object {
