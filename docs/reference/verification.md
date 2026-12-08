@@ -176,7 +176,7 @@ Supported operations include record construction and field access, tuple
 literals and in-range constant tuple indices, enum construction, and pure
 match arms over enum/tuple patterns (including bindings, wildcards and
 supported scalar literals). Branches, calls and contracts can pass or return
-these closed values. Open type parameters, arbitrary unions,
+these closed values. Open type parameters,
 dynamic tuple indices, arbitrary methods and escaping references
 are not yet supported. Unsupported syntax fails rather than approximating a
 value. Aggregate queries use ALL; solver unknown/timeouts remain non-proofs.
@@ -195,10 +195,8 @@ single Array or two-coordinate Matrix reads are supported. Negative indices
 count from the end. Direct reads produce the checked T | None; get returns
 Option[T] and eagerly evaluates both Matrix coordinates, whereas a direct
 Matrix read skips the column on an absent row. Some/None construction,
-matching, isSome and unwrapOr preserve present vs absent tags. For now,
-direct nullable unions are limited to two unambiguous alternatives (T
-cannot itself be None or Option). Arbitrary union widening, dynamic tuple
-indices, callbacks, nested optional reads,
+matching, isSome and unwrapOr preserve present vs absent tags. Closed unions and stored Option values are supported by the tagged
+encoding below. Dynamic tuple indices, callbacks, nested optional reads,
 and shape conversions remain unsupported. HashMap support is described below. Equality of floating payload
 sequences uses element-wise fp.eq (signed zero); other arrays use exact
 sequence equality.
@@ -271,6 +269,26 @@ compound and intermediate updates require existing keys. Old snapshots
 remain unchanged. Literal pair evaluation order is unspecified by the
 language; each query includes every possible last writer for duplicate
 keys, with no assumed source order. The supported literal expressions
-are pure. keys(), values(), iteration, string/union keys and the existing
-ambiguous direct nullable union cases remain unsupported. Queries using
+are pure. keys(), values(), iteration, string/union keys remain unsupported. Queries using
 quantifiers can time out; unknown is never a successful proof.
+
+## Closed unions
+
+A union stores one of its checked closed alternatives. The representation
+is an SMT datatype; its internal constructor tag is not a new observable
+Monkey type. Widening re-encodes the actual member, including compatible
+Option/Result payload widening. Narrowed reads carry safety obligations
+instead of silently assuming membership. Pattern matching selects by
+runtime tag/literal/shape and source order, and joins the binders from
+matching alternatives. Raw Array/HashMap/Matrix lookup flattens its absent
+alternative into the checked result union, while get preserves the outer
+Option (including Some(None)).
+
+Equality compares actual values, including exact cross-width numeric
+comparison, signed zeros, None versus absent Option, and compatible
+collection shapes. It does not compare internal union constructor IDs.
+Array/Map comparisons recursively use semantic equality when payloads
+contain unions. Distinct nominal identities stay distinct. Generic calls
+can specialize to supported closed union descriptors. Union-receiver
+method dispatch, arbitrary open types, widening invariant collection
+representations, string values and unsupported effects remain rejected.
