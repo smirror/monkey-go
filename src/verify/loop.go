@@ -80,12 +80,12 @@ func (e *encoder) whileLoop(n *ast.WhileStatement, env bindings) (term, error) {
 			break
 		}
 		next := maps.Clone(env)
-		body,heap,err:=e.scopedBlock(n.Body,next,true)
+		body,heap,signal,err:=e.scopedLoopBody(n.Body,next)
 		if err != nil { return term{}, err }
 		safe = e.define("Bool", app("and", safe, app("=>", run, body.safe)))
 		e.mergeLoopState(env,next,run)
 		e.mergeHeap(heap,run)
-		active = run
+		active = e.define("Bool",all(run,app("distinct",signal,"1")))
 	}
 	return term{"true", safe, types.UnitType}, nil
 }
@@ -118,24 +118,26 @@ func (e *encoder) forLoop(n *ast.ForInStatement, env bindings) (term, error) {
 	if len(args) == 3 { step = args[2].value }
 	safe = e.define("Bool", app("and", safe, app("distinct", step, "0")))
 	positive := e.define("Bool", app(">", step, "0"))
+	active:="true"
 	// The interpreter stops on an overflowing range advance. Mathematical
 	// progression has the same emitted elements: the next number beyond
 	// i64 cannot satisfy the exclusive in-range stop comparison.
 	for i := 0; i <= e.maxLoopIterations; i++ {
 		if err := e.loopTick(n); err != nil { return term{}, err }
 		current := e.define("Int", app("+", start, app("*", strconv.Itoa(i), step)))
-		run := e.define("Bool", app("and", app("distinct", step, "0"), app("ite", positive, app("<", current, stop), app(">", current, stop))))
+		run := e.define("Bool", all(active, app("distinct", step, "0"), app("ite", positive, app("<", current, stop), app(">", current, stop))))
 		if i == e.maxLoopIterations {
 			safe = e.define("Bool", app("and", safe, app("not", run)))
 			break
 		}
 		next := maps.Clone(env)
 		next[id] = term{current, "true", types.I64}
-		body,heap,err:=e.scopedBlock(n.Body,next,true)
+		body,heap,signal,err:=e.scopedLoopBody(n.Body,next)
 		if err != nil { return term{}, err }
 		safe = e.define("Bool", app("and", safe, app("=>", run, app("and", inRange(current, types.I64), body.safe))))
 		e.mergeLoopState(env,next,run)
 		e.mergeHeap(heap,run)
+		active=e.define("Bool",all(run,app("distinct",signal,"1")))
 	}
 	return term{"true", safe, types.UnitType}, nil
 }
