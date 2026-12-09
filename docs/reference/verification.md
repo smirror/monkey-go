@@ -92,7 +92,7 @@ top-level immutable monomorphic function using `--function`. The selected
 function and its direct calls must use immutable eager supported
 parameters and results. Supported operations include integer
 arithmetic and comparisons, boolean logic, short-circuit operators, if/else
-expressions, immutable local bindings and final value returns. Integer
+expressions, immutable local bindings and statement-level returns. Integer
 widths and overflow checks match the typed interpreter; signed division
 truncates toward zero and remainder follows the dividend's sign.
 
@@ -143,7 +143,8 @@ same global expansion budget. Statement-level if branches can update existing lo
 their state under the condition. Nested expression branches, conditions and
 arguments cannot mutate caller state. Unlabeled break and continue are
 supported as statements, including inside statement-level if branches.
-Labels, early returns, other iterables, captured state and external effects
+Labeled break/continue and statement-level early return are supported as
+described below. Other iterables, captured state and external effects
 remain rejected.
 
 ```monkey
@@ -303,8 +304,10 @@ statement-level if; unsupported expression-level exits are rejected.
 The encoder guards each later statement's effects and safety by the normal
 continuation. The next-iteration cutoff is checked only on paths that
 have not broken out, including paths that continued. This is still bounded
-unfolding, not an invariant proof. Labeled and nonlocal exits remain
-unsupported.
+unfolding, not an invariant proof. Labels use resolved loop identity, not matching source spelling. A jump
+to an enclosing loop propagates through intervening loops, retaining prior
+writes, and is consumed only by its target. Return is consumed only at the
+function boundary.
 
 ## Tuple and nested positional reads
 
@@ -318,3 +321,19 @@ later coordinates, including their runtime error obligations. A statically
 absent tuple position skips coordinates the checker has not annotated.
 Stored Option payloads are not implicitly unwrapped. Unsupported receiver
 types and propagation in multi-coordinate expressions remain rejected.
+
+## Structured exits and early returns
+
+A function can return early from a statement or statement-level if, while,
+range or Array loop. An explicit return value (including a bare Unit
+return) is distinguished from normal fallthrough and recoverable failure.
+The function joins the returned value with the final normal value under
+its checked result descriptor. Each branch and iteration guards subsequent
+state, safety and cutoff obligations. Nested calls have independent return
+and loop targets. Ref mutations preceding an exit are preserved.
+
+This slice does not admit control transfer inside arbitrary nested
+expressions, effectful match arms or combinations of early return and
+postfix failure propagation. Existing strict-expression propagation and
+final value returns remain supported. No invariant or unbounded proof
+is implied.

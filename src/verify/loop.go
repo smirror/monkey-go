@@ -65,14 +65,19 @@ func (e *encoder) loopTick(node ast.Node) error {
 	return nil
 }
 
-func (e *encoder) whileLoop(n *ast.WhileStatement, env bindings) (term, error) {
-	if n.Label.Present() { return term{}, unsupported(n, "labeled loops") }
+func (e *encoder) whileLoop(n *ast.WhileStatement,env bindings)(term,error){
+	return e.plainLoop(e.whileControl(n,env))
+}
+func (e *encoder) whileControl(n *ast.WhileStatement, env bindings) (controlOutcome, error) {
+	target:=e.enterLoop(n.Label)
+	defer e.leaveLoop()
+	out:=normalControl(controlUnit("true"))
 	active, safe := "true", "true"
 	for i := 0; i <= e.maxLoopIterations; i++ {
-		if err := e.loopTick(n); err != nil { return term{}, err }
+		if err := e.loopTick(n); err != nil { return controlOutcome{}, err }
 		cond, err := e.expression(n.Condition, env)
-		if err != nil { return term{}, err }
-		if !types.Equal(cond.typ, types.Bool) { return term{}, unsupported(n, "while requires Bool") }
+		if err != nil { return controlOutcome{}, err }
+		if !types.Equal(cond.typ, types.Bool) { return controlOutcome{}, unsupported(n, "while requires Bool") }
 		safe = e.define("Bool", app("and", safe, app("=>", active, cond.safe)))
 		run := e.define("Bool", app("and", active, cond.value))
 		if i == e.maxLoopIterations {
@@ -80,36 +85,43 @@ func (e *encoder) whileLoop(n *ast.WhileStatement, env bindings) (term, error) {
 			break
 		}
 		next := maps.Clone(env)
-		body,heap,signal,err:=e.scopedLoopBody(n.Body,next)
-		if err != nil { return term{}, err }
-		safe = e.define("Bool", app("and", safe, app("=>", run, body.safe)))
+		body,heap,err:=e.scopedControlBlock(n.Body,next)
+		if err != nil { return controlOutcome{}, err }
+		safe = e.define("Bool", app("and", safe, app("=>", run, body.value.safe)))
 		e.mergeLoopState(env,next,run)
 		e.mergeHeap(heap,run)
-		active = e.define("Bool",all(run,app("distinct",signal,"1")))
+		active=e.loopTransition(target,run,body,&out)
 	}
-	return term{"true", safe, types.UnitType}, nil
+	out.value=controlUnit(safe)
+	return out,nil
 }
 
-func (e *encoder) forLoop(n *ast.ForInStatement, env bindings) (term, error) {
-	if n.Label.Present() || n.Variable.Mutable { return term{}, unsupported(n, "labeled loops and mutable iteration variables") }
-	if e.nodeType(n.Iterable).Kind()==types.Array{return e.arrayForLoop(n,env)}
+func (e *encoder) forLoop(n *ast.ForInStatement,env bindings)(term,error){
+	return e.plainLoop(e.forControl(n,env))
+}
+func (e *encoder) forControl(n *ast.ForInStatement, env bindings) (controlOutcome, error) {
+	if n.Variable.Mutable { return controlOutcome{}, unsupported(n, "mutable iteration variables") }
+	target:=e.enterLoop(n.Label)
+	defer e.leaveLoop()
+	if e.nodeType(n.Iterable).Kind()==types.Array{return e.arrayForControl(n,env,target)}
+	out:=normalControl(controlUnit("true"))
 	call, ok := n.Iterable.(*ast.CallExpression)
-	if !ok { return term{}, unsupported(n, "only builtin range iteration is supported") }
+	if !ok { return controlOutcome{}, unsupported(n, "only builtin range iteration is supported") }
 	name, ok := call.Function.(*ast.Identifier)
 	if !ok || name.Value != "range" || e.analysis.References[name].Access != semantic.BuiltinAccess {
-		return term{}, unsupported(n, "only resolved builtin range iteration is supported")
+		return controlOutcome{}, unsupported(n, "only resolved builtin range iteration is supported")
 	}
-	if len(call.Arguments) < 1 || len(call.Arguments) > 3 { return term{}, unsupported(n, "range arity") }
+	if len(call.Arguments) < 1 || len(call.Arguments) > 3 { return controlOutcome{}, unsupported(n, "range arity") }
 	id := e.analysis.Declarations[n.Variable]
 	if id == 0 || !types.Equal(e.bindingType(id), types.I64) {
-		return term{}, unsupported(n, "range iteration binding must be i64")
+		return controlOutcome{}, unsupported(n, "range iteration binding must be i64")
 	}
 	var args []term
 	safe := "true"
 	for _, arg := range call.Arguments {
 		t, err := e.expression(arg, env)
-		if err != nil { return term{}, err }
-		if !types.Equal(t.typ, types.I64) { return term{}, unsupported(arg, "range arguments must be i64") }
+		if err != nil { return controlOutcome{}, err }
+		if !types.Equal(t.typ, types.I64) { return controlOutcome{}, unsupported(arg, "range arguments must be i64") }
 		args = append(args, t)
 		safe = e.define("Bool", app("and", safe, t.safe))
 	}
@@ -123,7 +135,7 @@ func (e *encoder) forLoop(n *ast.ForInStatement, env bindings) (term, error) {
 	// progression has the same emitted elements: the next number beyond
 	// i64 cannot satisfy the exclusive in-range stop comparison.
 	for i := 0; i <= e.maxLoopIterations; i++ {
-		if err := e.loopTick(n); err != nil { return term{}, err }
+		if err := e.loopTick(n); err != nil { return controlOutcome{}, err }
 		current := e.define("Int", app("+", start, app("*", strconv.Itoa(i), step)))
 		run := e.define("Bool", all(active, app("distinct", step, "0"), app("ite", positive, app("<", current, stop), app(">", current, stop))))
 		if i == e.maxLoopIterations {
@@ -132,12 +144,13 @@ func (e *encoder) forLoop(n *ast.ForInStatement, env bindings) (term, error) {
 		}
 		next := maps.Clone(env)
 		next[id] = term{current, "true", types.I64}
-		body,heap,signal,err:=e.scopedLoopBody(n.Body,next)
-		if err != nil { return term{}, err }
-		safe = e.define("Bool", app("and", safe, app("=>", run, app("and", inRange(current, types.I64), body.safe))))
+		body,heap,err:=e.scopedControlBlock(n.Body,next)
+		if err != nil { return controlOutcome{}, err }
+		safe = e.define("Bool", app("and", safe, app("=>", run, app("and", inRange(current, types.I64), body.value.safe))))
 		e.mergeLoopState(env,next,run)
 		e.mergeHeap(heap,run)
-		active=e.define("Bool",all(run,app("distinct",signal,"1")))
+		active=e.loopTransition(target,run,body,&out)
 	}
-	return term{"true", safe, types.UnitType}, nil
+	out.value=controlUnit(safe)
+	return out,nil
 }

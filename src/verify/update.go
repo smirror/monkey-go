@@ -100,17 +100,18 @@ func (e *encoder) captureValuePath(path ast.AssignmentPath,root term,env binding
 	return current,slots,nil
 }
 
-func (e *encoder) arrayForLoop(n *ast.ForInStatement,env bindings)(term,error){
-	array,err:=e.expression(n.Iterable,env);if err!=nil{return term{},err}
+func (e *encoder) arrayForControl(n *ast.ForInStatement,env bindings,target loopTarget)(controlOutcome,error){
+	out:=normalControl(controlUnit("true"))
+	array,err:=e.expression(n.Iterable,env);if err!=nil{return controlOutcome{},err}
 	element:=array.typ.Arguments()[0]
 	id:=e.analysis.Declarations[n.Variable]
-	if id==0 || !types.Equal(e.bindingType(id),element){return term{},unsupported(n,"array iteration binding type")}
+	if id==0 || !types.Equal(e.bindingType(id),element){return controlOutcome{},unsupported(n,"array iteration binding type")}
 	// Capture the iterable once: rebinding the source local in the body
 	// must not change the array being traversed.
 	safe:=array.safe
 	active:="true"
 	for i:=0;i<=e.maxLoopIterations;i++{
-		if err:=e.loopTick(n);err!=nil{return term{},err}
+		if err:=e.loopTick(n);err!=nil{return controlOutcome{},err}
 		index:=strconv.Itoa(i)
 		run:=e.define("Bool",all(active,app("<",index,app("seq.len",array.value))))
 		if i==e.maxLoopIterations{
@@ -119,11 +120,12 @@ func (e *encoder) arrayForLoop(n *ast.ForInStatement,env bindings)(term,error){
 		}
 		next:=maps.Clone(env)
 		next[id]=term{app("seq.nth",array.value,index),"true",element}
-		body,heap,signal,err:=e.scopedLoopBody(n.Body,next);if err!=nil{return term{},err}
-		safe=e.define("Bool",all(safe,app("=>",run,body.safe)))
+		body,heap,err:=e.scopedControlBlock(n.Body,next);if err!=nil{return controlOutcome{},err}
+		safe=e.define("Bool",all(safe,app("=>",run,body.value.safe)))
 		e.mergeLoopState(env,next,run)
 		e.mergeHeap(heap,run)
-		active=e.define("Bool",all(run,app("distinct",signal,"1")))
+		active=e.loopTransition(target,run,body,&out)
 	}
-	return term{"true",safe,types.UnitType},nil
+	out.value=controlUnit(safe)
+	return out,nil
 }
