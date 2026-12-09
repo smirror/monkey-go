@@ -87,6 +87,10 @@ func (c *checker) callbackResult(call *builtinInvocation, input []*types.Type, w
 	var fn *types.Type
 	if literal, ok := expr.(*ast.FunctionLiteral); ok {
 		fn = c.contextualCallback(literal, input, wanted)
+	} else if conversionTarget(c.builtinName(expr))!=nil {
+		// Only the resolved prelude conversion uses contextual overload
+		// selection here. Preserve existing user and by-name callbacks.
+		fn = c.expression(expr,callbackContext(input,wanted),call.ret)
 	} else {
 		fn = c.expression(expr, nil, call.ret)
 	}

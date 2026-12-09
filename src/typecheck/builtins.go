@@ -108,8 +108,21 @@ func (c *checker) allArgs(call *builtinInvocation, expected *types.Type) {
 	}
 }
 
+func conversionTarget(name string) *types.Type {
+	switch name {
+	case "int":
+		return types.I64
+	case "float":
+		return types.F64
+	case "string":
+		return types.Text
+	default:
+		return nil
+	}
+}
+
 func (c *checker) conversionBuiltin(call *builtinInvocation) *types.Type {
-	target := map[string]*types.Type{"int": types.I64, "float": types.F64, "string": types.Text}[call.name]
+	target := conversionTarget(call.name)
 	arg := c.builtinArg(call, 0, wideLiteralHint(call.node.Arguments[0]))
 	if !types.ExplicitConversion(c.solver.Resolve(arg), target) {
 		c.errorAt(call.node.Span(), "cannot convert %s to %s", Display(arg), Display(target))

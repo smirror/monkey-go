@@ -84,6 +84,7 @@ multi-code-point case mappings. No normalization is performed.
 ```monkey
 let a = [3, 1, 2];
 a.map(fn(x) { x * 2 })          // [6, 2, 4]
+["10", "20"].map(int)            // [10, 20]
 a.filter(fn(x) { x > 1 })       // [3, 2]
 a.sort()                          // [1, 2, 3]
 a.sort(fn(x, y) { x > y })      // [3, 2, 1]
@@ -96,7 +97,12 @@ a                                // [3, 1, 2]
 
 These six methods return fresh arrays, including empty results. They do not
 mutate the input container or deep-copy its elements. Map and filter call
-their callback once per element, in input order. Callbacks receive evaluated
+their callback once per element, in input order. In typed execution the
+builtin conversion callbacks int, float and string use the known element
+type, provided that the direct conversion from that type is supported.
+An explicit eager function annotation can also choose a conversion signature:
+`let f: fn(String) -> i64 = int`. No uncontextualized overloaded value
+or new implicit numeric conversion is introduced. Callbacks receive evaluated
 element values, even if their parameters are by-name. A callback may be a
 user function or builtin. User-function arity is checked even for empty input;
 builtin arity is checked when called. Filter requires a Boolean predicate.
