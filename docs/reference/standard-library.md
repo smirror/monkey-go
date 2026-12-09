@@ -91,6 +91,7 @@ a.reverse()                       // [2, 1, 3]
 a                                // [3, 1, 2]
 {"b": 2, "a": 1}.keys()           // [a, b]
 {"b": 2, "a": 1}.values()         // [1, 2]
+{"b": 2, "a": 1}.len()            // 2
 ```
 
 These six methods return fresh arrays, including empty results. They do not
@@ -113,8 +114,11 @@ strict weak order; consistency is the caller's responsibility. Equal elements
 retain input order. Sorting takes O(n log n) comparisons and O(n) auxiliary
 storage and stops immediately on a callback diagnostic.
 
+HashMap.len() returns the number of distinct keys in constant time, without
+sorting or materializing a key array.
 Keys and values use the same deterministic order: Boolean (false then true),
-Integer (signed ascending), String (lexicographic). This is canonical order,
+Integer (exact mathematical ascending order across signed and unsigned widths,
+including 128-bit keys), String (lexicographic). This is canonical order,
 not insertion order; it does not change hash literal evaluation or the
 existing hash display. The same unmodified hash produces corresponding key
 and value arrays.

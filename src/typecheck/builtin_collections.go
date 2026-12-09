@@ -16,7 +16,7 @@ func (c *checker) collectionBuiltin(call *builtinInvocation) *types.Type {
 	case "len":
 		value := c.builtinArg(call, 0, nil)
 		if !supportsLength(value) {
-			c.errorAt(call.node.Span(), "len requires Array, String or Tuple")
+			c.errorAt(call.node.Span(), "len requires Array, String, Tuple or HashMap")
 		}
 		return types.I64
 	case "push":
@@ -79,7 +79,7 @@ func (c *checker) hashProjection(call *builtinInvocation) *types.Type {
 
 func supportsLength(value *types.Type) bool {
 	switch value.Kind() {
-	case types.Array, types.String, types.Tuple:
+	case types.Array, types.String, types.Tuple, types.HashMap:
 		return true
 	default:
 		return false
