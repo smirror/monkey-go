@@ -58,7 +58,9 @@ func compareHashKeys(hash *object.HashMap, left, right object.HashKey) int {
 	}
 	switch left.Type {
 	case object.INTEGER_OBJ:
-		return cmp.Compare(int64(left.Value), int64(right.Value))
+		// HashKey.Value is only the low word for a wide integer.
+		// Compare the original values to order all signed/unsigned widths.
+		return object.CompareNumbers(hash.Pairs[left].Key, hash.Pairs[right].Key)
 	case object.STRING_OBJ:
 		return cmp.Compare(hash.Pairs[left].Key.Inspect(), hash.Pairs[right].Key.Inspect())
 	default:

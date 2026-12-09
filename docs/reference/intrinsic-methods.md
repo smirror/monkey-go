@@ -9,7 +9,7 @@ use such a name. A free function with the same name does not intercept a method 
 | Array | get(i), len(), first(), last(), rest(), push(value), reverse(), map(fn), filter(fn), sort([less]), toMatrix() |
 | String | get(i), len(), split(sep), replace(old, new), trim(), upper(), lower() |
 | Tuple | get(i), len() |
-| HashMap | get(key), keys(), values() |
+| HashMap | get(key), len(), keys(), values() |
 | Matrix | get(row, column), shape(), toArray() |
 | Option / None | isSome(), unwrapOr(fallback) |
 | Result | isOk(), errorValue(), unwrapOr(fallback), andThen(fn), orElse(fn) |

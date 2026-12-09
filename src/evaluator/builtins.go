@@ -78,6 +78,8 @@ var builtins = map[string]*object.Builtin{
 				return &object.Integer{Value: int64(arg.Len())}
 			case *object.Tuple:
 				return &object.Integer{Value: int64(len(arg.Elements))}
+			case *object.HashMap:
+				return &object.Integer{Value: int64(len(arg.Pairs))}
 			case *object.String:
 				return &object.Integer{Value: int64(len([]rune(arg.Value)))}
 			default:
