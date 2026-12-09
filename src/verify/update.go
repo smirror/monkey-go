@@ -108,20 +108,22 @@ func (e *encoder) arrayForLoop(n *ast.ForInStatement,env bindings)(term,error){
 	// Capture the iterable once: rebinding the source local in the body
 	// must not change the array being traversed.
 	safe:=array.safe
+	active:="true"
 	for i:=0;i<=e.maxLoopIterations;i++{
 		if err:=e.loopTick(n);err!=nil{return term{},err}
 		index:=strconv.Itoa(i)
-		run:=e.define("Bool",app("<",index,app("seq.len",array.value)))
+		run:=e.define("Bool",all(active,app("<",index,app("seq.len",array.value))))
 		if i==e.maxLoopIterations{
 			safe=e.define("Bool",all(safe,app("not",run)))
 			break
 		}
 		next:=maps.Clone(env)
 		next[id]=term{app("seq.nth",array.value,index),"true",element}
-		body,heap,err:=e.scopedBlock(n.Body,next,true);if err!=nil{return term{},err}
+		body,heap,signal,err:=e.scopedLoopBody(n.Body,next);if err!=nil{return term{},err}
 		safe=e.define("Bool",all(safe,app("=>",run,body.safe)))
 		e.mergeLoopState(env,next,run)
 		e.mergeHeap(heap,run)
+		active=e.define("Bool",all(run,app("distinct",signal,"1")))
 	}
 	return term{"true",safe,types.UnitType},nil
 }

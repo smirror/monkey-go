@@ -141,8 +141,10 @@ captures a snapshot of the iterable, with the same cutoff obligation as range.
 Only existing local value cells may be updated. Nested loops consume the
 same global expansion budget. Statement-level if branches can update existing local cells and merge
 their state under the condition. Nested expression branches, conditions and
-arguments cannot mutate caller state; break, continue, labels, early returns,
-other iterables, captured state and external effects remain rejected.
+arguments cannot mutate caller state. Unlabeled break and continue are
+supported as statements, including inside statement-level if branches.
+Labels, early returns, other iterables, captured state and external effects
+remain rejected.
 
 ```monkey
 fn allowed(n: i64) { n >= 0 && n <= 4 }
@@ -292,3 +294,15 @@ contain unions. Distinct nominal identities stay distinct. Generic calls
 can specialize to supported closed union descriptors. Union-receiver
 method dispatch, arbitrary open types, widening invariant collection
 representations, string values and unsupported effects remain rejected.
+
+## Bounded loop control
+
+A break exits its nearest loop, and continue skips the remaining body
+while retaining earlier local value and Ref writes. Nested loops consume
+their own signals. Branches with a control signal are translated as
+statement-level if; unsupported expression-level exits are rejected.
+The encoder guards each later statement's effects and safety by the normal
+continuation. The next-iteration cutoff is checked only on paths that
+have not broken out, including paths that continued. This is still bounded
+unfolding, not an invariant proof. Labeled and nonlocal exits remain
+unsupported.
