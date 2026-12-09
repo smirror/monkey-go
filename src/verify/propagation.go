@@ -71,6 +71,10 @@ func (e *encoder) propagationStatement(stmt ast.Statement)error{
 }
 
 func (e *encoder) functionBlock(block *ast.BlockStatement,result *types.Type,env bindings)(term,error){
+	if needsReturnControl(block){
+		if hasPropagation(block){return term{},unsupported(block,"combining early return and failure propagation")}
+		return e.structuredFunction(block,result,env)
+	}
 	if !hasPropagation(block){return e.block(block,env,true,true)}
 	if result.Kind()!=types.Option && result.Kind()!=types.Result{return term{},unsupported(block,"propagation requires a tagged function result")}
 	flow:=&propagationFlow{result:result,active:"true",failure:e.placeholder(result),safe:"true"}

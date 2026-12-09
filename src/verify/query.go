@@ -57,6 +57,8 @@ type encoder struct {
 	localRefEffects bool
 	localHeap map[string]term
 	propagation *propagationFlow
+	controlResult *types.Type
+	loopTargets []loopTarget
 }
 
 // Build checks only the named function and its supported callees, assuming

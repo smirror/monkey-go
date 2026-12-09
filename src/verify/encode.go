@@ -25,6 +25,11 @@ func (e *encoder) apply(fn function, args []term) (term, error) {
 	previousFlow:=e.propagation
 	e.propagation=nil
 	defer func(){e.propagation=previousFlow}()
+	// Control targets and returned values cannot cross a call boundary.
+	previousResult,previousTargets:=e.controlResult,e.loopTargets
+	e.controlResult=nil
+	e.loopTargets=nil
+	defer func(){e.controlResult,e.loopTargets=previousResult,previousTargets}()
 	if err := e.signature(fn); err != nil { return term{}, unsupported(fn.node, err.Error()) }
 	depth := e.active[fn.node]
 	if depth > 0 && e.maxRecursionDepth == 0 {
@@ -58,6 +63,7 @@ func (e *encoder) apply(fn function, args []term) (term, error) {
 	defer func() {
 		if depth == 0 { delete(e.active, fn.node) } else { e.active[fn.node] = depth }
 	}()
+	e.controlResult=fn.typ.Arguments()[0]
 	previousHeap:=e.localHeap
 	// Copy only the explicitly borrowed identities. Aliased arguments share
 	// one entry; fresh allocations are private and cannot escape by result.
@@ -70,9 +76,9 @@ func (e *encoder) apply(fn function, args []term) (term, error) {
 	return e.result(body.typ, body.value, app("and", safe, body.safe)), nil
 }
 
-// Only final returns in a function body are supported. Statement-level
-// conditionals and bounded loops merge existing value and heap cells;
-// nested expression contexts remain read-only with respect to caller state.
+// Plain blocks carry ordinary values only. Structured statement-level
+// exits are encoded by controlBlock; nested expression contexts remain
+// conservative about control transfer and caller state.
 func (e *encoder) block(block *ast.BlockStatement, env bindings, tailReturn, allowState bool) (term, error) {
 	if block == nil { return term{}, fmt.Errorf("verification requires a value-producing block") }
 	if len(block.Statements) == 0 {
