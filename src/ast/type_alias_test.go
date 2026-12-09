@@ -6,12 +6,12 @@ import (
 )
 
 func TestTypeAliasRenderingAndCopy(t *testing.T) {
-	p := parseModifyProgram(t, "type Entry = Tuple[i64, String];")
+	p := parseModifyProgram(t, "alias Entry = Tuple[i64, String];")
 	decl := p.Statements[0].(*ast.TypeAliasStatement)
-	if decl.TokenLiteral() != "type" {
+	if decl.TokenLiteral() != "alias" {
 		t.Fatal("missing type token")
 	}
-	if decl.String() != "type Entry = Tuple[i64, String];" {
+	if decl.String() != "alias Entry = Tuple[i64, String];" {
 		t.Fatal(decl.String())
 	}
 	copied := ast.Modify(p, func(n ast.Node) ast.Node { return n }).(*ast.Program)

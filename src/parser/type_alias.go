@@ -5,10 +5,10 @@ import (
 	"monkey-go/src/token"
 )
 
-// type is contextual in declarations; the existing type(value) builtin
-// remains an ordinary identifier call.
+// alias is contextual in declarations. The legacy type spelling is
+// retained until defined types are implemented; type(value) is unchanged.
 func (p *Parser) typeAliasStart() bool {
-	return p.curTokenIs(token.IDENT) && p.curToken.Literal == "type" && p.peekTokenIs(token.IDENT)
+	return p.curTokenIs(token.IDENT) && (p.curToken.Literal == "alias" || p.curToken.Literal == "type") && p.peekTokenIs(token.IDENT)
 }
 
 func (p *Parser) parseTypeAlias() ast.Statement {

@@ -8,7 +8,7 @@ import (
 )
 
 func TestAliasLoweringProducesUnitWithoutChangingCheckedAST(t *testing.T) {
-	checked := engine.AnalyzeTypes("alias.mk", "type Id=i64; let x:Id=1")
+	checked := engine.AnalyzeTypes("alias.mk", "alias Id=i64; let x:Id=1")
 	if len(checked.Diagnostics) != 0 {
 		t.Fatal(checked.Diagnostics)
 	}

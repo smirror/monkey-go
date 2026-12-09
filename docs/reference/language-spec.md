@@ -530,7 +530,10 @@ portable program guarantees.
 
 ### Type alias declarations
 
-`type Name = Type` introduces a top-level type alias in checked source.
+`alias Name = Type` introduces a top-level transparent type alias in checked
+source. During the migration period, `type Name = Type` retains its old alias
+semantics; use `alias` for new code. Distinct defined types using `type` are
+an agreed target but not yet implemented.
 Nominal types and contracts use their own declaration keywords:
 `struct Name { ... }`, `enum Name { ... }` and `interface Name { ... }`.
 A type declaration is not a value binding; `type(value)` retains its builtin meaning.

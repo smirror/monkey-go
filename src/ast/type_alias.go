@@ -13,7 +13,7 @@ type TypeAliasStatement struct {
 func (t *TypeAliasStatement) statementNode() {}
 func (t *TypeAliasStatement) TokenLiteral() string { return t.Token.Literal }
 func (t *TypeAliasStatement) String() string {
-	return "type " + t.Name.Literal + " = " + t.Target.String() + ";"
+	return t.Token.Literal + " " + t.Name.Literal + " = " + t.Target.String() + ";"
 }
 
 func modifyTypeAlias(node *TypeAliasStatement, visit Modifier) *TypeAliasStatement {
