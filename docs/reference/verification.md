@@ -173,11 +173,11 @@ evaluate initializers in source order; structural equality recursively uses
 Monkey numeric equality (including equality of signed floating zero).
 
 Supported operations include record construction and field access, tuple
-literals and in-range constant tuple indices, enum construction, and pure
+literals, constant and dynamic tuple indices, enum construction, and pure
 match arms over enum/tuple patterns (including bindings, wildcards and
 supported scalar literals). Branches, calls and contracts can pass or return
 these closed values. Open type parameters,
-dynamic tuple indices, arbitrary methods and escaping references
+arbitrary methods and escaping references
 are not yet supported. Unsupported syntax fails rather than approximating a
 value. Aggregate queries use ALL; solver unknown/timeouts remain non-proofs.
 
@@ -196,8 +196,7 @@ count from the end. Direct reads produce the checked T | None; get returns
 Option[T] and eagerly evaluates both Matrix coordinates, whereas a direct
 Matrix read skips the column on an absent row. Some/None construction,
 matching, isSome and unwrapOr preserve present vs absent tags. Closed unions and stored Option values are supported by the tagged
-encoding below. Dynamic tuple indices, callbacks, nested optional reads,
-and shape conversions remain unsupported. HashMap support is described below. Equality of floating payload
+encoding below. Callbacks and shape conversions remain unsupported. HashMap support is described below. Equality of floating payload
 sequences uses element-wise fp.eq (signed zero); other arrays use exact
 sequence equality.
 
@@ -292,3 +291,16 @@ contain unions. Distinct nominal identities stay distinct. Generic calls
 can specialize to supported closed union descriptors. Union-receiver
 method dispatch, arbitrary open types, widening invariant collection
 representations, string values and unsupported effects remain rejected.
+
+## Tuple and nested positional reads
+
+Tuple literals retain their exact position types. Computed i64 indices
+select a runtime field and widen to the checked union, with negative
+positions and out-of-range None. Tuple get keeps an explicit outer Option.
+Multi-coordinate reads over supported Array, Tuple and HashMap values
+unwrap only the lookup's outer Option before proceeding; a nested Matrix
+consumes its final two coordinates. Absent intermediate slots skip all
+later coordinates, including their runtime error obligations. A statically
+absent tuple position skips coordinates the checker has not annotated.
+Stored Option payloads are not implicitly unwrapped. Unsupported receiver
+types and propagation in multi-coordinate expressions remain rejected.

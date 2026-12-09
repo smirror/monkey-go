@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"maps"
 	"monkey-go/src/ast"
-	"monkey-go/src/literalfit"
-	"monkey-go/src/sequence"
 	"monkey-go/src/types"
 	"strings"
 )
@@ -223,17 +221,6 @@ func (e *encoder) field(n *ast.FieldExpression,t *types.Type,env bindings)(term,
 	pos,expected,ok:=receiver.typ.FieldIndex(n.Name.Literal)
 	if !ok || !types.Equal(expected,t) {return term{},unsupported(n,"record field lookup")}
 	return e.result(t,e.layouts[receiver.typ.ID()].field(0,pos,receiver.value),receiver.safe),nil
-}
-
-func (e *encoder) tupleIndex(n *ast.IndexExpression,t *types.Type,env bindings)(term,error){
-	if len(n.Indices())!=1 || e.analysis.TypeApplications[n] {return term{},unsupported(n,"only single constant tuple positions are supported")}
-	receiver,err:=e.expression(n.Left,env);if err!=nil {return term{},err}
-	if receiver.typ.Kind()!=types.Tuple {return term{},unsupported(n,"only constant tuple indexing is supported")}
-	index,ok:=literalfit.IntegerValue(n.Index)
-	if !ok || !index.IsInt64() {return term{},unsupported(n,"tuple index must be an i64 literal")}
-	position,ok:=sequence.Position(len(receiver.typ.Arguments()),index.Int64())
-	if !ok || !types.Equal(receiver.typ.Arguments()[position],t) {return term{},unsupported(n,"out-of-range or nonexact tuple index")}
-	return e.result(t,e.layouts[receiver.typ.ID()].field(0,position,receiver.value),receiver.safe),nil
 }
 
 func (e *encoder) match(n *ast.MatchExpression,t *types.Type,env bindings)(term,error){
