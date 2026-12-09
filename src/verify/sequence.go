@@ -171,15 +171,6 @@ func (e *encoder) collectionLookup(n ast.Node,receiver term,coords []term,t *typ
 	}
 }
 
-func (e *encoder) index(n *ast.IndexExpression,t *types.Type,env bindings)(term,error){
-	if e.analysis.TypeApplications[n]{return term{},unsupported(n,"type application is not indexing")}
-	if e.nodeType(n.Left).Kind()==types.Tuple{return e.tupleIndex(n,t,env)}
-	receiver,err:=e.expression(n.Left,env);if err!=nil {return term{},err}
-	var coords []term
-	for _,expr:=range n.Indices(){v,err:=e.expression(expr,env);if err!=nil {return term{},err};coords=append(coords,v)}
-	return e.collectionLookup(n,receiver,coords,t,false)
-}
-
 func (e *encoder) collectionMethod(n *ast.CallExpression,field *ast.FieldExpression,t *types.Type,env bindings)(term,error){
 	if e.analysis.MethodCalls[n]!=0 || e.analysis.ConstraintCalls[n]!=nil || e.analysis.ImportedMethodCalls[n].Receiver!=nil {
 		return term{},unsupported(n,"user or constrained method call")
@@ -202,6 +193,9 @@ func (e *encoder) collectionMethod(n *ast.CallExpression,field *ast.FieldExpress
 			return e.result(t,e.layouts[t.ID()].construct(0,[]string{l.field(0,0,receiver.value),l.field(0,1,receiver.value)}),receiver.safe),nil
 		}
 	case types.Tuple:
+		if field.Name.Literal=="get" && len(args)==1 {
+			return e.tupleLookup(n,receiver,n.Arguments[0],args[0],t,true)
+		}
 		if field.Name.Literal=="len" && len(args)==0 && types.Equal(t,types.I64) {
 			return e.result(t,strconv.Itoa(len(receiver.typ.Arguments())),receiver.safe),nil
 		}
