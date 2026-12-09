@@ -9,9 +9,26 @@ func (c *checker) callbackBuiltin(call *builtinInvocation) *types.Type {
 	switch call.name {
 	case "and_then", "or_else":
 		return c.resultChain(call)
+	case "map":
+		return c.mapCollection(call)
 	default:
 		return c.arrayCallback(call)
 	}
+}
+
+// Map preserves the receiver's collection kind, unlike filter and sort.
+// Type-check the receiver once, then reuse the existing callback inference.
+func (c *checker) mapCollection(call *builtinInvocation) *types.Type {
+	value:=c.builtinArg(call,0,nil)
+	kind:=value.Kind()
+	if kind!=types.Array && kind!=types.Matrix{
+		c.errorAt(call.node.Arguments[0].Span(),"map requires Array or Matrix")
+		return nil
+	}
+	element:=value.Arguments()[0]
+	wanted:=typeArgument(call.expected,kind,0)
+	result:=c.callbackResult(call,[]*types.Type{element},wanted)
+	return construct(kind,result)
 }
 
 func (c *checker) arrayCallback(call *builtinInvocation) *types.Type {
@@ -30,17 +47,10 @@ func (c *checker) arrayCallback(call *builtinInvocation) *types.Type {
 
 func (c *checker) arrayWithCallback(call *builtinInvocation, element *types.Type) *types.Type {
 	params := []*types.Type{element}
-	wanted := types.Bool
-	if call.name == "map" {
-		wanted = typeArgument(call.expected, types.Array, 0)
-	}
 	if call.name == "sort" {
 		params = append(params, element)
 	}
-	result := c.callbackResult(call, params, wanted)
-	if call.name == "map" {
-		return construct(types.Array, result)
-	}
+	c.callbackResult(call, params, types.Bool)
 	return construct(types.Array, element)
 }
 

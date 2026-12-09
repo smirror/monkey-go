@@ -11,7 +11,34 @@ type ResolveCallback func(object.Object, int) (Callback, *object.Error)
 type elementTransform func(original, result object.Object) (object.Object, bool, *object.Error)
 
 func Map(resolve ResolveCallback, args ...object.Object) object.Object {
+	if len(args)==2 {
+		if matrix,ok:=args[0].(*object.Matrix);ok {
+			call,err:=resolve(args[1],1)
+			if err!=nil{return err}
+			return mapMatrix(matrix,call)
+		}
+	}
 	return withArrayCallback("map", resolve, args, mapResult)
+}
+
+// Preserve the existing Array map callback contract and row-major order
+// without constructing intermediate row arrays or rechecking rectangularity
+// from nested arrays. NewMatrix owns its input and retains element identity.
+func mapMatrix(matrix *object.Matrix,call Callback)object.Object{
+	rows,columns:=matrix.Shape()
+	elements:=make([]object.Object,0,rows*columns)
+	for r:=0;r<rows;r++{
+		for c:=0;c<columns;c++{
+			value,ok:=matrix.At(int64(r),int64(c))
+			if !ok{return runtimeError("invalid matrix shape")}
+			result:=call(value)
+			if err:=mappedValueError(result);err!=nil{return err}
+			elements=append(elements,result)
+		}
+	}
+	out,ok:=object.NewMatrix(rows,columns,elements)
+	if !ok{return runtimeError("invalid mapped matrix")}
+	return out
 }
 
 func Filter(resolve ResolveCallback, args ...object.Object) object.Object {

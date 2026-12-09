@@ -80,3 +80,30 @@ func TestHigherOrderMisuse(t *testing.T) {
 		assertError(t, tc.fn(resolveTestCallback, ints(), intIndex(1)), "invalid callback")
 	}
 }
+
+func TestMatrixMapCallbackContract(t *testing.T){
+	m,ok:=object.NewMatrix(2,2,[]object.Object{intIndex(1),intIndex(2),intIndex(3),intIndex(4)})
+	if !ok{t.Fatal("invalid fixture")}
+	order:=int64(0)
+	callback:=testCallback(func(args ...object.Object)object.Object{
+		v:=args[0].(*object.Integer).Value
+		order=order*10+v
+		return intIndex(v*2)
+	})
+	got:=Map(resolveTestCallback,m,callback)
+	assertValue(t,got,object.MATRIX_OBJ,"[2, 4; 6, 8]")
+	if order!=1234{t.Fatalf("callback order %d",order)}
+	assertValue(t,m,object.MATRIX_OBJ,"[1, 2; 3, 4]")
+	failure:=runtimeError("map failed")
+	calls:=0
+	fail:=testCallback(func(args ...object.Object)object.Object{
+		calls++
+		if calls==2{return failure}
+		return args[0]
+	})
+	if result:=Map(resolveTestCallback,m,fail);result!=failure||calls!=2{
+		t.Fatalf("failure=%v calls=%d",result,calls)
+	}
+	assertValue(t,Map(resolveTestCallback,m,testCallback(func(...object.Object)object.Object{return None()})),object.MATRIX_OBJ,"[None, None; None, None]")
+	assertError(t,Map(resolveTestCallback,m,testCallback(func(...object.Object)object.Object{return nil})),"map callback must return a non-null value")
+}
