@@ -126,7 +126,7 @@ func TestCollectionTypeErrors(t *testing.T) {
 		{"(1).get(2)", "cannot index"},
 		{"[1].keys()", "requires HashMap"},
 		{"(1).first()", "requires Array"},
-		{"(1).len()", "requires Array, String or Tuple"},
+		{"(1).len()", "requires Array, String, Tuple or HashMap"},
 		{"let mut xs = [1]; xs = xs.push(\"s\")", "cannot assign String to i64"},
 	} {
 		t.Run(tc.source, func(t *testing.T) { reject(t, tc.source, tc.message) })
