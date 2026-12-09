@@ -16,7 +16,7 @@ func TestStructuredExitsZ3(t *testing.T){
 		{"guarded return","fn f(x:i64){if x==0{return true}; x/x==1}","f(0)",0,verify.Verified,"true",false},
 		{"both arms return","fn f(c:Bool)->Bool{if c{return true}else{return true}}","f(false)",0,verify.Verified,"true",false},
 		{"normal value branch","fn g(c:Bool)->i64{if c{return 3}else{4}}; fn f(c:Bool){g(c)==(if c{3}else{4})}","f(false)",0,verify.Verified,"true",false},
-		{"unconditional return","fn f()->Bool{return true; 1/0}","f()",0,verify.Verified,"true",false},
+		{"unconditional return","fn f()->Bool{return true; (1/0)==0}","f()",0,verify.Verified,"true",false},
 		{"before return error","fn f()->Bool{let n=1/0; return true}","f()",0,verify.Failed,"",true},
 		{"while return avoids cutoff","fn g()->i64{while true{return 9}; 0}; fn f(){g()==9}","f()",1,verify.Verified,"true",false},
 		{"range return","fn g(c:Bool)->i64{for i in range(3){if c{return i}}; 7}; fn f(c:Bool){g(c)==(if c{0}else{7})}","f(false)",3,verify.Verified,"true",false},
