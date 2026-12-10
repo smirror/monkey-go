@@ -37,9 +37,25 @@ a write outside the shape is a diagnostic. Matrix equality compares shape
 and elements structurally. Explicit Ref elements retain their identity.
 
 - `m.shape()`: Tuple[i64,i64] (rows, columns).
+- `m.map(fn)`: Matrix[U], using a callback from T to U. Preserves shape,
+  runs the callback exactly once per element in row-major order, and
+  returns a new matrix without converting to nested arrays. Callback
+  errors stop immediately; completed effects and Ref identities remain.
+  Option/Result/Unit are ordinary mapped payloads, not implicit failure.
 - `m.toArray()`: Array[Array[T]], an explicit shape-erasing conversion.
 - `a.toMatrix()`: Result[Matrix[T],String]; ragged or empty rows give Err.
   The input must be Array[Array[T]]. No implicit conversion.
 
 Higher-rank tensors, zero-sized matrices, slicing, broadcasting, matrix
 arithmetic, and shape-dependent types are not supported.
+
+```monkey
+let m = [1, 2; 3, 4];
+m.map(fn(x) { x * 2 }); // [2, 4; 6, 8]
+m.map(fn(x) { string(x) }); // Matrix[String]
+m.shape(); // (2, 2)
+```
+
+Matrix.filter() is intentionally not supported because element removal
+does not preserve rectangularity. Zero-size shape and Tensor operations
+remain planned rather than implemented.

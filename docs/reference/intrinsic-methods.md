@@ -10,7 +10,7 @@ use such a name. A free function with the same name does not intercept a method 
 | String | get(i), len(), split(sep), replace(old, new), trim(), upper(), lower() |
 | Tuple | get(i), len() |
 | HashMap | get(key), len(), keys(), values() |
-| Matrix | get(row, column), shape(), toArray() |
+| Matrix | get(row, column), shape(), map(fn), toArray() |
 | Option / None | isSome(), unwrapOr(fallback) |
 | Result | isOk(), errorValue(), unwrapOr(fallback), andThen(fn), orElse(fn) |
 | Ref | read(), write(value) |
