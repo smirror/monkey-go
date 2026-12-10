@@ -9,7 +9,7 @@ func TestContextualConversionCallbacks(t *testing.T){
 			{`[1,2].map(float)`,"[1.0, 2.0]"},
 			{`[true,false].map(string)`,"[true, false]"},
 			{`"  3,1,2  ".trim().split(",").map(int).filter(fn(x){x>1}).sort()`,"[2, 3]"},
-			{`let int=fn(x:i64){x+1}; [1,2].map(int)`,"[2, 3]"},
+			{`let int=fn(x){false}; [1,2].map(int)`,"[false, false]"},
 		}{
 			t.Run(tc.source,func(t *testing.T){
 				executeTypedWant(t,NewSession(Options{Typed:typed}),tc.source,tc.want)

@@ -34,6 +34,7 @@ const (
 	Struct
 	Matrix
 	Enum
+	Defined
 )
 
 type ID string
@@ -62,6 +63,8 @@ type Type struct {
 	nominal *Nominal
 	fields []Field
 	variants []Variant
+	definedBase *Type
+	definedOrder uint64
 }
 
 func (t *Type) Kind() Kind {

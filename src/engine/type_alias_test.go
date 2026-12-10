@@ -22,7 +22,7 @@ func TestUncheckedTypeAliasIsRejected(t *testing.T) {
 
 func TestAliasMigrationKeepsNominalAndLegacyIdentity(t *testing.T) {
 	s:=NewSession(Options{Typed:true})
-	executeTypedWant(t,s,"type Legacy=i64; alias Id=Legacy; let n:Id=42; Legacy(n)","42")
+	executeTypedWant(t,s,"alias Legacy=i64; alias Id=Legacy; let n:Id=42; Legacy(n)","42")
 	executeTypedWant(t,s,"struct Point{x:i64}; alias Position=Point; let p=new Position{x:42}; p.x","42")
 	executeTypedWant(t,s,"enum E{A(i64)}; alias Tag=E; match Tag.A(42){E.A(n)=>n}","42")
 	executeTypedWant(t,s,"let alias=fn(x:i64){x+1}; alias(41)","42")

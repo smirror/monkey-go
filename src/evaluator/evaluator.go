@@ -135,6 +135,10 @@ func evalBlockStatement(block *ast.BlockStatement, env *object.Environment) obje
 }
 
 func evalPrefixExpression(operator string, right object.Object) object.Object {
+	if value,ok:=right.(object.DefinedValue);ok {
+		if operator!="-" {return newError("unknown operator: %s%s",operator,value.DefinedType().DefinedName())}
+		return wrapDefinedResult(value,evalPrefixExpression(operator,value.BaseValue()))
+	}
 	switch operator {
 	case "!":
 		return evalBangOperatorExpression(right)
@@ -162,6 +166,12 @@ func evalInfixExpression(operator string, left, right object.Object) object.Obje
 	if operator == "==" || operator == "!=" {
 		return evalEqualityExpression(operator, left, right)
 	}
+	if l,ok:=left.(object.DefinedValue);ok {
+		r,ok:=right.(object.DefinedValue)
+		if !ok || l.DefinedType().ID()!=r.DefinedType().ID(){return newError("defined numeric operands require the same type")}
+		return wrapDefinedResult(l,evalInfixExpression(operator,l.BaseValue(),r.BaseValue()))
+	}
+	if _,ok:=right.(object.DefinedValue);ok{return newError("defined numeric operands require the same type")}
 	if fixedOperand(left) || fixedOperand(right) {
 		return evalFixedBinary(operator,left,right)
 	}

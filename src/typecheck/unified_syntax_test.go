@@ -55,7 +55,7 @@ func TestUnifiedTagsAndConversions(t *testing.T) {
 		{"int(-3.9)","i64"},
 		{"float(true)","f64"},
 		{"string(42)","String"},
-		{"type Byte=u8; Byte(255)","u8"},
+		{"alias Byte=u8; Byte(255)","u8"},
 		{"let i64=fn(x:Bool){x}; i64(true)","Bool"},
 	}{
 		t.Run(tc.source,func(t *testing.T){checkType(t,tc.source,tc.want)})

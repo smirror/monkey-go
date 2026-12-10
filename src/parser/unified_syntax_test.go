@@ -63,7 +63,7 @@ func TestUnifiedSyntaxRejections(t *testing.T) {
 }
 
 func TestQualifiedTypeSyntax(t *testing.T) {
-	p:=parseLocatedProgram(t,"let p:lib.Box[i64]=new lib.Box[i64]{value:42}; type Alias=lib.Point; method Point.read(self){self.value}; match x{lib.Choice[i64].Value(v)=>v,lib.Choice[i64].Empty=>0}")
+	p:=parseLocatedProgram(t,"let p:lib.Box[i64]=new lib.Box[i64]{value:42}; alias Alias=lib.Point; method Point.read(self){self.value}; match x{lib.Choice[i64].Value(v)=>v,lib.Choice[i64].Empty=>0}")
 	binder:=p.Statements[0].(*ast.LetStatement)
 	if binder.Name.Annotation.String()!="lib.Box[i64]" || binder.Value.(*ast.RecordLiteral).Type.String()!="lib.Box[i64]" {
 		t.Fatal("qualified type or generic argument lost")

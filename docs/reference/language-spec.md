@@ -531,9 +531,10 @@ portable program guarantees.
 ### Type alias declarations
 
 `alias Name = Type` introduces a top-level transparent type alias in checked
-source. During the migration period, `type Name = Type` retains its old alias
-semantics; use `alias` for new code. Distinct defined types using `type` are
-an agreed target but not yet implemented.
+source. `type Name = Base` introduces a distinct numeric nominal type in the
+current implementation. Migrate old aliases from type to alias; see
+[type declarations](type-declarations.md) for the supported base types,
+operations and conversion rules.
 Nominal types and contracts use their own declaration keywords:
 `struct Name { ... }`, `enum Name { ... }` and `interface Name { ... }`.
 A type declaration is not a value binding; `type(value)` retains its builtin meaning.
@@ -618,7 +619,7 @@ rather than silently choosing one. See [member access](member-access.md).
 ### User-defined methods
 
 `method Point.distance(self, other: Point) -> f64 { ... }` declares a
-method on an existing nominal Struct or Enum, called exclusively with
+method on an existing nominal Struct, Enum or defined numeric type, called exclusively with
 `point.distance(other)`. The explicit receiver is a value parameter.
 `mut self` changes only the local value; callers replace their value
 explicitly if desired. See [user-defined methods](user-methods.md).
@@ -637,7 +638,7 @@ exact comparisons, and constant expressions.
 `interface Reader { read(self) -> i64; }` declares a method contract.
 `fn[T: Reader](x: T) -> i64 { x.read() }` checks the generic body against
 that contract, and each type argument must provide the required methods.
-A Struct or Enum satisfies the contract through an explicit
+A Struct, Enum or defined numeric type satisfies the contract through an explicit
 `impl Type: Interface { ... }` block. Within the contract and implementation
 block, the enclosing declaration supplies the method owner. Matching methods alone are not conformance. Interface names are bounds,
 not first-class runtime types. See [interface constraints](interface-constraints.md).

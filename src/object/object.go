@@ -32,6 +32,7 @@ const (
 	TUPLE_OBJ        = "TUPLE"
 	RECORD_OBJ       = "RECORD"
 	ENUM_OBJ         = "ENUM"
+	DEFINED_OBJ      = "DEFINED"
 	REF_OBJ          = "REF"
 	RANGE_OBJ        = "RANGE"
 	HASHMAP_OBJ      = "HASHMAP"
@@ -216,6 +217,7 @@ type HashKey struct {
 	Value uint64
 	WideHigh uint64 // high magnitude word outside the signed i64 range
 	WideTag uint8 // 0: legacy key, 1: positive wide integer, 2: negative wide integer
+	Nominal string // independent defined integer identity; empty for primitive keys
 }
 
 type Hashable interface {

@@ -11,7 +11,7 @@ func TestTypedEnumIdentityAndValueSemantics(t *testing.T) {
 	executeTypedWant(t,s,"let event=Event.Move(42,2); event","Event.Move(42, 2.0)")
 	executeTypedWant(t,s,"type(event)","ENUM")
 	executeTypedWant(t,s,"match event{Event.Idle=>0,Event.Move(x,y)=>x,Event.Text(s)=>s.len()}","42")
-	executeTypedWant(t,s,"type Alias=Event; Alias.Move(42,2)==event","true")
+	executeTypedWant(t,s,"alias Alias=Event; Alias.Move(42,2)==event","true")
 	executeTypedWant(t,s,"enum Other{Move(i64,f64)}; Other.Move(42,2)==event","false")
 	executeTypedWant(t,s,"Event.Idle==Event.Idle","true")
 	executeTypedWant(t,s,"Event.Idle!=Event.Text(\"hi\")","true")
@@ -53,6 +53,6 @@ func TestUnifiedDotAcrossSubmissions(t *testing.T) {
 	typedFailureWant(t,s,"E.len()","ambiguous member qualifier E")
 	executeTypedWant(t,s,"f()","E.Idle")
 	executeTypedWant(t,s,"match v{E.Idle=>0,E.Pair(a,b)=>a+b}","42")
-	executeTypedWant(t,s,"type Alias=E; Alias.Idle","E.Idle")
+	executeTypedWant(t,s,"alias Alias=E; Alias.Idle","E.Idle")
 	executeTypedWant(t,s,"let items=[1,2]; items.len()","2")
 }

@@ -25,7 +25,7 @@ String(1.0)      // "1.0"
 All four functions take exactly one argument. `type(value)` returns the
 stable uppercase runtime type name (for example, `INTEGER`, `FLOAT`,
 `BOOLEAN`, `STRING`, `ARRAY`, `HASHMAP`, `FUNCTION`, `BUILTIN`,
-`RANGE`, `OPTION`, `RESULT`, or `UNIT`). It does not create type objects or perform
+`RANGE`, `OPTION`, `RESULT`, `DEFINED`, or `UNIT`). It does not create type objects or perform
 static type checking.
 
 The standard conversion functions `int(value)`, `float(value)` and

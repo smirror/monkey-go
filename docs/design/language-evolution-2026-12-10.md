@@ -70,12 +70,12 @@ HashMap identity must distinguish distinct nominal keys even when base
 values are equal. Specify the operation table and conversion boundaries as
 part of #365, rather than inheriting every method mechanically.
 
-Migration: current releases used type for transparent aliases. First add
-alias and migrate old code. Until the distinct-type implementation lands,
-type still has the documented legacy behavior; it is not safe to use it
-for a new distinct type. The semantic cutover requires a migration notice
-and positive/negative conformance tests; never silently promise nominal
-safety on an alias-only implementation.
+Migration: earlier releases used type for transparent aliases. The alias
+spelling was added first (#377). The numeric defined-type implementation
+now changes type to create a distinct identity; old transparent aliases
+must use alias. Other defined bases and remaining integration work are
+explicitly tracked in #365. See the current reference for implemented
+operations and restrictions.
 
 ```monkey
 enum List { Nil, Cons(i64, List) }

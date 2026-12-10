@@ -68,7 +68,7 @@ is the public name, which may differ from the declaration name.
 struct Point { x: i64, y: i64 }
 struct Box[T] { value: T }
 enum Event { Idle, Move(Point) }
-type Count = i64
+alias Count = i64
 
 fn sum(p: Point) { p.x + p.y }
 {"Point": Point, "Box": Box, "Event": Event, "Count": Count, "sum": sum}
@@ -79,7 +79,7 @@ fn sum(p: Point) { p.x + p.y }
 let geo = import("geometry.mk")
 let p: geo.Point = new geo.Point { x: 20, y: 22 }
 let boxed: geo.Box[u8] = new geo.Box { value: 42 }
-type Position = geo.Point
+alias Position = geo.Point
 
 let event = geo.Event.Move(p)
 match event {

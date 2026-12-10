@@ -21,6 +21,15 @@ func (c *checker) expression(node ast.Expression, expected *types.Type, ret *ret
 }
 
 func (c *checker) infer(node ast.Expression, expected *types.Type, ret *returns) *types.Type {
+	if expected.Kind()==types.Defined && literalfit.NumericLiteral(node) {
+		base:=expected.DefinedBase()
+		actual:=c.infer(node,base,ret)
+		if !types.Equal(actual,base){
+			if actual!=nil {c.errorAt(node.Span(),"numeric literal cannot fit %s",Display(expected))}
+			return nil
+		}
+		return expected
+	}
 	switch n := node.(type) {
 	case *ast.IntegerLiteral:
 		return c.integerLiteral(n, expected)

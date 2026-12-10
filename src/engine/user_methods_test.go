@@ -9,7 +9,7 @@ func TestUserMethodValueSemantics(t *testing.T) {
 	executeTypedWant(t,s,"a.x","1")
 	executeTypedWant(t,s,"let mut b=a; b=b.shift(41); (a,b)","(P {x: 1}, P {x: 42})")
 	executeTypedWant(t,s,"struct Box{p:P,items:Array[P],cell:Ref[i64]}; method Box.change(mut self)->Box{self.p=self.p.shift(1);self.items[0].x=42;self.cell.write(7);self}; let box=new Box{p:a,items:[a],cell:ref(1)}; let next=box.change(); (box.p.x,next.p.x,box.items[0],next.items[0],box.cell.read())","(1, 2, P {x: 1}, P {x: 42}, 7)")
-	executeTypedWant(t,s,"type Alias=P; let p:Alias=a; p.value()","1")
+	executeTypedWant(t,s,"alias Alias=P; let p:Alias=a; p.value()","1")
 	executeTypedWant(t,s,"enum E{Idle,Value(i64)}; method E.value(self){match self{E.Idle=>0,E.Value(x)=>x}}; E.Value(42).value()","42")
 }
 

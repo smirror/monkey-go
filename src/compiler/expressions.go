@@ -8,6 +8,10 @@ import (
 )
 
 func (c *compiler) expression(node ast.Expression) {
+	if c.checked.Analysis.Types[node].Kind()==types.Defined {
+		c.fail(node,"defined numeric values require interpreter")
+		return
+	}
 	if _,fixed:=node.(*ast.FixedLiteral);fixed || types.FixedNumeric(c.checked.Analysis.Types[node]) {
 		c.fail(node,"fixed-width numeric values require interpreter")
 		return
