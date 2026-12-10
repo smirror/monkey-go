@@ -11,7 +11,7 @@ func TestGenericNominalExecutionAcrossSubmissions(t *testing.T) {
 	executeTypedWant(t,s,"(Choice[i64].Empty==Choice[i64].Empty, Choice[i64].Empty==Choice[String].Empty)","(true, false)")
 	executeTypedWant(t,s,"let c:Choice[i64]=Choice.Value(42); match c{Choice[i64].Empty=>0,Choice[i64].Value(v)=>v}","42")
 	executeTypedWant(t,s,"let flag=true; let c=if(flag){Choice[i64].Empty}else{Choice[String].Empty}; match c{Choice[String].Empty=>1,Choice[String].Value(_)=>2,Choice[i64].Empty=>42,Choice[i64].Value(_)=>3}","42")
-	typedFailureWant(t,s,"fn make[T](x:T)->Box[T]{new Box[T]{value:x}}","requires a concrete runtime type")
+	executeTypedWant(t,s,"fn make[T](x:T)->Box[T]{new Box[T]{value:x}}; make(42).value","42")
 	executeTypedWant(t,s,"get(new Box{value:42})","42")
 }
 

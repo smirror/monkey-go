@@ -4,6 +4,9 @@ import "testing"
 
 func TestGenericNominalTypes(t *testing.T) {
 	for _,tc:=range []struct{source,want string}{
+		{"struct Box[T]{value:T}; fn make[T](x:T)->Box[T]{new Box[T]{value:x}}; make(42)","Box[i64]"},
+		{"struct Box[T]{value:T}; fn make(x){new Box{value:x}}; make(true)","Box[Bool]"},
+		{"enum Choice[T]{Empty,Value(T)}; fn f[T](x:Choice[T]){match x{Choice[T].Empty=>true,Choice[T].Value(v)=>true}}; f(Choice.Value(42))","Bool"},
 		{"struct Box[T]{value:T}; new Box[i64]{value:42}","Box[i64]"},
 		{"struct Box[T]{value:T}; new Box{value:42}","Box[i64]"},
 		{"struct Box[T]{value:T}; let b:Box[u8]=new Box{value:255}; b.value","u8"},
@@ -39,12 +42,9 @@ func TestGenericNominalRejections(t *testing.T) {
 		{"struct Box[T]{value:HashMap[T,i64]}","HashMap key type must be hashable"},
 		{"interface Reader{read(self)->i64}; struct Box[T:Reader]{value:T}","cannot have interface bounds yet"},
 		{"struct Marker[T]{}; new Marker{}","requires a concrete runtime type"},
-		{"struct Box[T]{value:T}; fn make[T](x:T)->Box[T]{new Box[T]{value:x}}","requires a concrete runtime type"},
-		{"struct Box[T]{value:T}; fn make(x){new Box{value:x}}","requires a concrete runtime type"},
 		{"enum Choice[T]{Empty,Value(T)}; Choice.Empty","requires a concrete runtime type"},
 		{"enum Choice[T]{Empty,Value(T)}; match Choice.Value(42){Choice.Empty=>0,_=>1}","invalid type arguments for Choice"},
 		{"enum Choice[T]{Empty,Value(T)}; match Choice.Value(42){Choice[String].Empty=>0,_=>1}","unreachable or incompatible"},
-		{"enum Choice[T]{Empty,Value(T)}; fn f[T](x:Choice[T]){match x{Choice[T].Empty=>true,Choice[T].Value(v)=>true}}","requires a concrete runtime type"},
 		{"interface Reader{read(self)->i64}; struct Box[T]{value:T}; impl Box[i64]: Reader {read(self){self.value}}; fn read[T:Reader](x:T){x.read()}; read(new Box{value:true})","missing explicit impl"},
 	}{
 		t.Run(tc.source,func(t *testing.T){reject(t,tc.source,tc.want)})

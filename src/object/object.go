@@ -7,6 +7,7 @@ import (
 	"monkey-go/src/ast"
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/token"
+	"monkey-go/src/types"
 	"strconv"
 	"strings"
 )
@@ -128,6 +129,9 @@ type Function struct {
 	Parameters []*ast.Identifier
 	Body       *ast.BlockStatement
 	Env        *Environment
+	Signature *types.Type
+	Specializations map[types.ID]*Function // per closure, immutable specialized bodies
+	GenericOrigin *Function // identity of the originating closure
 }
 
 func (f *Function) Type() ObjectType { return FUNCTION_OBJ }

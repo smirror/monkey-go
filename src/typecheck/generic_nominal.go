@@ -92,10 +92,9 @@ func (c *checker) constructionLayout(node *ast.TypeExpression, expected *types.T
 	return c.note(node, c.applyNominal(node, decl, args))
 }
 
-// Erased generic functions may read already-constructed generic records,
-// but a runtime allocation or exact enum pattern must carry its concrete
-// nominal identity. Reject open layouts after inference, never emit a
-// layout containing a rigid or generalized variable into executable syntax.
+// Checked generic templates may carry open layouts. Every free variable
+// must be owned by the surrounding generic scope; concrete specialization
+// substitutes those identities before a value is constructed or matched.
 type runtimeLayout struct {
 	node ast.Node
 	typ *types.Type
@@ -109,9 +108,12 @@ func (c *checker) requireRuntimeLayout(node ast.Node, typ *types.Type) {
 
 func (c *checker) checkRuntimeLayouts() bool {
 	for _, layout := range c.runtimeLayouts {
-		if !types.Concrete(c.solver.Resolve(layout.typ)) {
-			c.errorAt(layout.node.Span(), "generic nominal construction or pattern requires a concrete runtime type; provide type arguments or a concrete context")
-			return false
+		typ:=c.solver.Resolve(layout.typ)
+		for id:=range types.FreeVariables(typ){
+			if !c.generalized[id] {
+				c.errorAt(layout.node.Span(),"generic nominal construction or pattern requires a concrete runtime type; provide type arguments or a concrete context")
+				return false
+			}
 		}
 	}
 	return true

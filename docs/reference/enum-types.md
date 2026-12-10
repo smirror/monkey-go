@@ -49,9 +49,10 @@ match a {
 
 Type arguments may be explicit or inferred from a payload or expected type.
 A payload-free variant without contextual or explicit type arguments is
-ambiguous. Generic enum patterns currently require a concrete application
-or a closed type alias; an open qualifier such as `Choice[T]` is rejected
-because the interpreter erases generic function type arguments.
+ambiguous. Generic enum patterns require an explicit application or closed
+alias. An open qualifier such as `Choice[T]` is supported inside a
+generic function: checked specialization resolves its concrete identity
+before pattern matching.
 
 The value owns an immutable payload and nominal layout; assignment of
 another variant to a mutable binding of the same enum type is allowed.

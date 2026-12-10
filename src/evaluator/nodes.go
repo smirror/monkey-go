@@ -55,6 +55,10 @@ func evalExpression(node ast.Expression, env *object.Environment) object.Object 
 		return evalIdentifier(node, env)
 	case *ast.CallExpression:
 		return evalCallExpression(node, env)
+	case *ast.SpecializedExpression:
+		value:=eval(node.Value,env)
+		if isEvaluationExit(value){return value}
+		return specializeCallable(value,node.Signature)
 	case *ast.MacroExpansion:
 		return evalMacroExpansion(node, env)
 	case *ast.IndexExpression:
@@ -95,7 +99,7 @@ func evalCompositeExpression(node ast.Expression, env *object.Environment) objec
 		if err := unsupportedFunctionAnnotation(node); err != nil {
 			return err
 		}
-		return &object.Function{Parameters: node.Parameters, Env: env.Capture(), Body: node.Body}
+		return &object.Function{Parameters: node.Parameters, Env: env.Capture(), Body: node.Body, Signature:node.CheckedSignature}
 	case *ast.MacroLiteral:
 		return newError("macro literals are only supported in top-level declarations")
 	default:
@@ -172,7 +176,7 @@ func declareFunction(node *ast.LetStatement, literal *ast.FunctionLiteral, env *
 	if err := unsupportedFunctionAnnotation(literal); err != nil {
 		return err
 	}
-	fn := &object.Function{Parameters: literal.Parameters, Body: literal.Body}
+	fn := &object.Function{Parameters: literal.Parameters, Body: literal.Body, Signature:literal.CheckedSignature}
 	env.DeclareResolvedSymbol(node.Name.Symbol(), fn, node.Mutable, node.ResolvedBinding)
 	fn.Env = env.Capture()
 	return fn
@@ -205,6 +209,8 @@ func evalResolvedCall(node *ast.CallExpression, function object.Object, env *obj
 	if isEvaluationExit(function) {
 		return function
 	}
+	function=specializeCallable(function,node.CheckedSignature)
+	if isEvaluationExit(function){return function}
 	fn, entered := function.(*object.Function)
 	var parameters []*ast.Identifier
 	if entered {

@@ -1,0 +1,43 @@
+package evaluator
+
+import (
+	"monkey-go/src/ast"
+	"monkey-go/src/object"
+	"monkey-go/src/types"
+)
+
+const maxSpecializationsPerClosure=1024
+
+// Generate a concrete executable body once for each checked signature and
+// originating closure. Captured cells, including the recursive self cell,
+// remain those of the original closure. A specialization is not a fresh
+// user-visible function identity.
+func specializeCallable(value object.Object,instance *types.Type)object.Object{
+	fn,ok:=value.(*object.Function)
+	if !ok||fn.Signature.Kind()!=types.Quantified{return value}
+	if instance.Kind()!=types.Function{
+		if instance==nil||instance.Kind()==types.Quantified{return value}
+		return newError("generic callable requires a checked concrete signature")
+	}
+	if ready:=fn.Specializations[instance.ID()];ready!=nil{return ready}
+	sub,err:=types.BindSpecialization(fn.Signature,instance)
+	if err!=nil{return newError("%s",err.Error())}
+	if len(fn.Specializations)>=maxSpecializationsPerClosure{return newError("generic specialization limit exceeded")}
+	body:=ast.Modify(fn.Body,func(n ast.Node)ast.Node{
+		switch v:=n.(type){
+		case *ast.FunctionLiteral:v.CheckedSignature=types.Substitute(v.CheckedSignature,sub)
+		case *ast.CallExpression:
+			v.CheckedSignature=types.Substitute(v.CheckedSignature,sub)
+			v.ConversionTarget=types.Substitute(v.ConversionTarget,sub)
+		case *ast.SpecializedExpression:v.Signature=types.Substitute(v.Signature,sub)
+		case *ast.RecordLiteral:v.Layout=types.Substitute(v.Layout,sub)
+		case *ast.EnumLiteral:v.Layout=types.Substitute(v.Layout,sub)
+		case *ast.Pattern:v.EnumLayout=types.Substitute(v.EnumLayout,sub)
+		}
+		return n
+	}).(*ast.BlockStatement)
+	ready:=&object.Function{Parameters:fn.Parameters,Body:body,Env:fn.Env,Signature:instance,GenericOrigin:fn}
+	if fn.Specializations==nil{fn.Specializations=make(map[types.ID]*object.Function)}
+	fn.Specializations[instance.ID()]=ready
+	return ready
+}

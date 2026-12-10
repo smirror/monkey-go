@@ -56,6 +56,8 @@ func nonfinite(value Object) bool {
 
 func (c *valueComparison) sameType(left, right Object) (bool, error) {
 	switch l := left.(type) {
+	case *Function:
+		return genericOrigin(l)==genericOrigin(right.(*Function)),nil
 	case *Boolean:
 		return l.Value == right.(*Boolean).Value, nil
 	case *String:
@@ -123,3 +125,5 @@ func (c *valueComparison) arrays(left, right *Array) (bool, error) {
 }
 
 func sameDefinedType(a,b DefinedValue)bool{return a.DefinedType().ID()==b.DefinedType().ID()}
+
+func genericOrigin(f *Function)*Function{if f.GenericOrigin!=nil{return f.GenericOrigin};return f}

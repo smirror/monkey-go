@@ -76,6 +76,7 @@ func (c *checker) namedFunction(node *ast.LetStatement, fn *ast.FunctionLiteral,
 		typ = c.generalize(fn, c.binding(node.Name), typ)
 	}
 	c.bind(node.Name, typ)
+	c.result.functionTemplates[fn]=typ
 	return c.note(fn, typ)
 }
 
@@ -83,7 +84,9 @@ func (c *checker) function(node *ast.FunctionLiteral, expected *types.Type) *typ
 	if len(node.TypeParameters) != 0 {
 		return c.checkExplicitGeneric(node, nil, false)
 	}
-	return c.functionBody(node, c.shape(node, expected))
+	typ:=c.functionBody(node,c.shape(node,expected))
+	c.result.functionTemplates[node]=typ
+	return typ
 }
 
 func (c *checker) functionBody(node *ast.FunctionLiteral, shape functionShape) *types.Type {
