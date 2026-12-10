@@ -51,7 +51,7 @@ let add = fn(a: i64, b: i64) -> i64 { a + b };
   Higher-order callbacks use input types as contextual parameter types.
   By-name arguments check their deferred result, including local returns.
 - Builtin signatures are checked without executing callbacks or I/O. Computed
-  import paths, general overloaded builtin values/aliases, broad overload solving
+  import paths, general overloaded builtin values/aliases (except contextual unary int/float/string conversions), broad overload solving
   and full definite-return analysis are not supported.
   Explicit named generic declarations and same-instantiation recursion are
   supported. Parameter and result annotations may be omitted when inference

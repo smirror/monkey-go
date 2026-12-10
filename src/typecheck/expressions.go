@@ -35,6 +35,7 @@ func (c *checker) infer(node ast.Expression, expected *types.Type, ret *returns)
 	case *ast.UnitLiteral:
 		return types.UnitType
 	case *ast.Identifier:
+		if fn,handled:=c.conversionValue(n,expected);handled{return fn}
 		return c.read(n)
 	case *ast.InfixExpression:
 		return c.infix(n, ret)
