@@ -24,7 +24,7 @@ func TestNominalRecordRejections(t *testing.T){
 		{"struct P{x:i64}; struct P{x:i64}","duplicate or reserved type name"},
 		{"struct P{x:i64,x:Bool}","duplicate or empty struct field"},
 		{"struct P{x:Missing}","unknown or unsupported type"},
-		{"struct P{x:P}","unknown or unsupported type"},
+		{"struct P{x:P}","cannot construct a finite value"},
 		{"struct P{x:i64}; new P{}","missing field x"},
 		{"struct P{x:i64}; new P{x:1,y:2}","unknown field y"},
 		{"struct P{x:i64}; new P{x:1,x:2}","duplicate initializer"},

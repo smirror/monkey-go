@@ -22,7 +22,7 @@ func TestEnumTypeRejections(t *testing.T) {
 		{"enum E{A,A}", "duplicate or empty enum variant"},
 		{"enum E{A}; struct E{x:i64}", "duplicate or reserved type name"},
 		{"enum E{A(Missing)}", "unknown or unsupported type"},
-		{"enum E{A(E)}", "unknown or unsupported type"},
+		{"enum E{A(E)}", "cannot construct a finite value"},
 		{"enum Array{A}", "duplicate or reserved type name"},
 		{"enum E{A}; E.B", "unknown variant B"},
 		{"enum E{A}; E.A(1)", "requires 0 payload values"},

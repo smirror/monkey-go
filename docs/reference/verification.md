@@ -337,3 +337,11 @@ expressions, effectful match arms or combinations of early return and
 postfix failure propagation. Existing strict-expression propagation and
 final value returns remain supported. No invariant or unbounded proof
 is implied.
+
+### Recursive nominal layout boundary
+
+The typed interpreter supports recursive non-generic nominal types. This
+verification backend still registers finite, acyclic SMT layouts only.
+A recursive layout is rejected explicitly when its registration revisits
+an active type identity, rather than unfolding it indefinitely or claiming
+a proof. Bounded recursion of functions over acyclic values is unchanged.

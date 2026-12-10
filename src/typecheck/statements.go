@@ -11,11 +11,16 @@ func (c *checker) statements(nodes []ast.Statement, ret *returns) *types.Type {
 
 func (c *checker) statementsExpected(nodes []ast.Statement, expected *types.Type, ret *returns) *types.Type {
 	result := types.UnitType
-	for i, stmt := range nodes {
-		current := c.statementExpected(stmt, lastExpected(i, len(nodes), expected), ret)
-		if result.Kind() != types.Never {
-			result = current
+	for i:=0;i<len(nodes);{
+		var current *types.Type
+		if end:=nominalGroupEnd(nodes,i);end>i{
+			current=c.nominalGroup(nodes[i:end])
+			i=end
+		}else{
+			current=c.statementExpected(nodes[i],lastExpected(i,len(nodes),expected),ret)
+			i++
 		}
+		if result.Kind()!=types.Never{result=current}
 	}
 	return result
 }

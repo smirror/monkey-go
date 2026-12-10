@@ -75,6 +75,7 @@ type checker struct {
 	declaredTypes map[string]*types.Type
 	genericTypes map[string]*types.Nominal
 	runtimeLayouts []runtimeLayout
+	definingGeneric string
 	activeRigids       map[types.ID]bool
 	activeGenericCalls map[semantic.BindingID]scheme
 	result             *Result

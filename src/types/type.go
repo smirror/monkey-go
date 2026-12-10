@@ -1,5 +1,6 @@
 // Package types describes static Monkey types independently of object.Object.
-// Types are immutable; IDs describe structural identity, not runtime tags.
+// Published types are immutable; IDs describe structural or nominal identity.
+// A NominalGroup builds private recursive layouts before publishing them.
 package types
 
 import (
