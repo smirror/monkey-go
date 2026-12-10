@@ -16,23 +16,29 @@ var nextEnum atomic.Uint64
 // NewEnum defines a closed nominal tagged sum. Declaration identity is
 // distinct even when two declarations have identical names and variants.
 func NewEnum(name string, variants []Variant) (*Type, error) {
-	if name == "" || len(variants) == 0 {
+	if name == "" {
 		return nil, fmt.Errorf("enum requires a name and at least one variant")
 	}
+	if err:=validateVariants(variants);err!=nil{return nil,err}
+	id := ID(fmt.Sprintf("enum#%d:%s", nextEnum.Add(1), name))
+	return &Type{kind: Enum, id: id, structName: name, variants: cloneVariants(variants)}, nil
+}
+
+func validateVariants(variants []Variant)error{
+	if len(variants)==0{return fmt.Errorf("enum requires a name and at least one variant")}
 	seen := make(map[string]bool)
 	for _, variant := range variants {
 		if variant.Name == "" || seen[variant.Name] {
-			return nil, fmt.Errorf("duplicate or empty enum variant %s", variant.Name)
+			return fmt.Errorf("duplicate or empty enum variant %s", variant.Name)
 		}
 		for _, payload := range variant.Payload {
 			if !Concrete(payload) || !availableDescriptor(payload) {
-				return nil, fmt.Errorf("variant %s must have closed supported payload types", variant.Name)
+				return fmt.Errorf("variant %s must have closed supported payload types", variant.Name)
 			}
 		}
 		seen[variant.Name] = true
 	}
-	id := ID(fmt.Sprintf("enum#%d:%s", nextEnum.Add(1), name))
-	return &Type{kind: Enum, id: id, structName: name, variants: cloneVariants(variants)}, nil
+	return nil
 }
 
 func cloneVariants(variants []Variant) []Variant {

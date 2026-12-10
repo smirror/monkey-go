@@ -17,12 +17,14 @@ let answer = match event {
 
 A declaration defines a nominal type or a generic nominal family, distinct
 from a Struct, integer, and every other enum declaration. Variants are named, and their
-payloads are ordered zero or more previously resolvable closed types.
+payloads are ordered zero or more closed types.
 Both zero-payload variants with or without empty parentheses are accepted;
 the canonical display omits empty parentheses. Declaration and pattern
 payload lists allow a trailing comma; construction follows ordinary call
-argument syntax. Recursive declarations, forward references and explicit integer discriminants
-are not supported currently.
+argument syntax. Non-generic recursive declarations and forward references
+within a consecutive declaration group are supported; see
+[recursive nominal types](type-declarations.md#recursive-nominal-types).
+Explicit integer discriminants and recursive generic declarations remain unsupported.
 
 Qualified construction uses `Type.Variant`, sharing ordinary member/call
 syntax rather than a separate Enum operator. No global constructor binding,

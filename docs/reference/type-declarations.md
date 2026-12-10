@@ -98,7 +98,8 @@ Two separately declared structs with identical field types are not assignable
 to each other and compare unequal. A type alias preserves the original
 identity. Fields may use previously declared types and declared generic parameters.
 Empty structs, nested fields and explicit callable field types are supported.
-Recursive and forward-referenced structs and structural record subtyping are not supported;
+Non-generic recursive and forward-referenced structs are supported within
+a consecutive declaration group (see below). Structural record subtyping is not supported;
 see [user-defined methods](user-methods.md) for methods. Direct top-level declarations only.
 
 The explicit new prefix avoids ambiguity with if/match/loop bodies; new and
@@ -113,6 +114,60 @@ RECORD.
 A callable-valued field can be called normally; when lexical resolution
 needs to know its evaluation mode or explicit type arguments, bind it with
 an explicit callable annotation.
+
+## Recursive nominal types
+
+Consecutive non-generic top-level struct and enum declarations form one
+declaration group. All group identities are reserved before field and variant
+types are resolved. A declaration may refer to itself or another type in
+the group, including one declared later. Earlier declarations, aliases and
+imports remain visible. A generic declaration, alias or ordinary statement
+ends the group; forward references across these boundaries and recursive
+generic declarations are not supported yet.
+
+```monkey
+enum List { Nil, Cons(i64, List) }
+
+fn sum(xs: List) -> i64 {
+    match xs {
+        List.Nil => 0,
+        List.Cons(x, tail) => x + sum(tail),
+    }
+}
+
+sum(List.Cons(20, List.Cons(22, List.Nil))) // 42
+```
+
+A recursive aggregate has value semantics, not an implicit shared Ref.
+The runtime already represents records and enum payloads as boxed values,
+so it need not expose a pointer or Box type. Constructors only store finite
+values. The checker computes a least fixed point of finite-value
+constructibility across the group: a struct needs every field, an enum
+needs at least one constructible variant, and a tuple needs every position.
+None, an empty Array/HashMap and a terminal variant can terminate recursion.
+A Ref requires an existing payload; a nonempty Matrix needs its element
+type to be constructible.
+
+```monkey
+struct Tree { value: i64, children: Array[Tree] }
+struct A { b: B }
+struct B { a: Option[A] }
+
+let leaf = new Tree { value: 42, children: [] }
+let x = new A { b: new B { a: none() } }
+```
+
+A mandatory recursive cycle without a finite construction is a static
+error, including `struct Bad { next: Bad }`, mutual mandatory products,
+and `enum Bad { Again(Bad) }`. Recursion through a Ref alone is not a
+base case. Shared cycles can be constructed through an initially finite
+value and an explicit Ref write. Rejected groups do not publish partial
+types into a typed REPL session.
+
+Pattern coverage expands recursive enum domains only when a finite nested
+pattern inspects them. Bindings and wildcards cover the entire remaining
+domain without infinite expansion. The existing VM and SMT backends do not
+yet translate recursive layouts; unsupported verification fails explicitly.
 
 ## Generic nominal types
 
@@ -145,7 +200,9 @@ updating their fields under the ordinary value rules. Constructing an open
 nominal application inside an erased generic function is not supported yet:
 the runtime needs concrete nominal identity. Concrete specializations may
 have methods and explicit interface implementations. Generic receiver
-declarations, bounded nominal parameters and recursive types are not supported.
+declarations, bounded nominal parameters and recursive generic declarations
+are not supported. A non-generic recursive type can refer through an already
+declared generic family.
 
 ## Field updates
 

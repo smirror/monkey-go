@@ -36,8 +36,8 @@ func (e *encoder) charge() error {
 	return nil
 }
 
-// Register children before parents; the source language does not support
-// recursive nominal layouts. Never encode an unresolved or unsupported type.
+// Register children before parents. Recursive datatype translation is
+// not implemented; detect a cycle before expanding or emitting a layout.
 func (e *encoder) register(t *types.Type) error {
 	if types.Equal(t,types.UnitType) {return nil}
 	if scalar(t) {
@@ -45,6 +45,10 @@ func (e *encoder) register(t *types.Type) error {
 		return nil
 	}
 	if _,ok:=e.layouts[t.ID()];ok {return nil}
+	if e.registering[t.ID()]{return fmt.Errorf("recursive nominal layouts are unsupported in verification: %s",t)}
+	if e.registering==nil{e.registering=make(map[types.ID]bool)}
+	e.registering[t.ID()]=true
+	defer delete(e.registering,t.ID())
 	if err:=e.charge();err!=nil {return err}
 	var variants [][]*types.Type
 	switch t.Kind() {

@@ -18,6 +18,9 @@ func (c *checker) nominalParameters(params []*ast.TypeExpression) []*types.Type 
 }
 
 func (c *checker) genericStructDeclaration(node *ast.StructStatement) *types.Type {
+	previous:=c.definingGeneric
+	c.definingGeneric=node.Name.Literal
+	defer func(){c.definingGeneric=previous}()
 	restore := c.enterTypeParameterScope()
 	defer restore()
 	params := c.nominalParameters(node.TypeParameters)
@@ -37,6 +40,9 @@ func (c *checker) genericStructDeclaration(node *ast.StructStatement) *types.Typ
 }
 
 func (c *checker) genericEnumDeclaration(node *ast.EnumStatement) *types.Type {
+	previous:=c.definingGeneric
+	c.definingGeneric=node.Name.Literal
+	defer func(){c.definingGeneric=previous}()
 	restore := c.enterTypeParameterScope()
 	defer restore()
 	params := c.nominalParameters(node.TypeParameters)

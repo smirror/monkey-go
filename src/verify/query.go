@@ -53,6 +53,7 @@ type encoder struct {
 	next, budget int
 	usesFloat bool
 	layouts map[types.ID]layout
+	registering map[types.ID]bool
 	substitution map[types.ID]*types.Type
 	localRefEffects bool
 	localHeap map[string]term

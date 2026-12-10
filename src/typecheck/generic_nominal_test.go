@@ -35,7 +35,7 @@ func TestGenericNominalRejections(t *testing.T) {
 		{"struct Box[T]{value:T}; alias Box=i64","duplicate or reserved type name"},
 		{"struct Box[T]{value:T}; fn f[Box](x:Box){x}","invalid or reserved type parameter"},
 		{"struct Box[T]{value:Missing}","unknown or unsupported type"},
-		{"struct Box[T]{value:Box[T]}","unknown or unsupported type"},
+		{"struct Box[T]{value:Box[T]}","recursive generic nominal types are not supported yet"},
 		{"struct Box[T]{value:HashMap[T,i64]}","HashMap key type must be hashable"},
 		{"interface Reader{read(self)->i64}; struct Box[T:Reader]{value:T}","cannot have interface bounds yet"},
 		{"struct Marker[T]{}; new Marker{}","requires a concrete runtime type"},

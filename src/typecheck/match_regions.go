@@ -16,6 +16,7 @@ type matchRegion struct {
 	fields [][]matchRegion // product of independent positional regions
 	exact string // a finite scalar value, empty for an open domain
 	excluded map[string]bool
+	deferred bool // a recursive domain, expanded only when a nested pattern inspects it
 }
 
 // Cache immutable type domains within one match analysis. A closed enum
@@ -31,6 +32,11 @@ func (b regionBuilder) regions(typ *types.Type) []matchRegion {
 	if cached, ok := b[typ.ID()]; ok {
 		return cached
 	}
+	// Insert an opaque recursive domain before following payload layouts.
+	// The type checker has already validated recursive inhabitance.
+	// A binder consumes this whole domain; a structured pattern expands
+	// it only as far as needed, so finite source patterns always terminate.
+	b[typ.ID()]=[]matchRegion{{tag:ast.WildcardPattern,typ:typ,deferred:true}}
 	regions := b.build(typ)
 	b[typ.ID()] = regions
 	return regions
@@ -104,6 +110,9 @@ func splitMatchRegions(regions []matchRegion, pattern *ast.Pattern) (matched, re
 
 func splitMatchRegion(region matchRegion, pattern *ast.Pattern) (matched, remaining []matchRegion) {
 	single := []matchRegion{region}
+	if region.deferred&&pattern.Kind!=ast.WildcardPattern&&pattern.Kind!=ast.BindingPattern{
+		return splitMatchRegions(matchRegions(region.typ),pattern)
+	}
 	switch pattern.Kind {
 	case ast.WildcardPattern, ast.BindingPattern:
 		return single, nil
