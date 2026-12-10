@@ -207,9 +207,10 @@ wrap(42).value; // 42
 wrap("text").value; // text
 ```
 
-Concrete specializations may have methods and explicit interface implementations. Generic receiver
-declarations, bounded nominal parameters and recursive generic declarations
-are not supported. A non-generic recursive type can refer through an already
+Concrete and family-wide receivers may have methods and explicit interface
+implementations. Generic receiver binders are separate from method binders;
+see [user-defined methods](user-methods.md). Bounded nominal parameters,
+conditional impls and recursive generic declarations are not supported. A non-generic recursive type can refer through an already
 declared generic family.
 
 ## Field updates

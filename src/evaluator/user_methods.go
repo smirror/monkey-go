@@ -40,6 +40,9 @@ func evalConstrainedMethod(node *ast.CallExpression,field *ast.FieldExpression,r
 }
 
 func applyUserMethod(node *ast.CallExpression,receiver object.Object,fn *object.Function,env *object.Environment) object.Object {
+	specialized:=specializeCallable(fn,node.CheckedSignature)
+	if isEvaluationExit(specialized){return specialized}
+	fn=specialized.(*object.Function)
 	if len(fn.Parameters)==0 {
 		return newError("invalid checked method binding")
 	}

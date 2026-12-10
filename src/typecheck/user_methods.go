@@ -19,6 +19,7 @@ func (c *checker) methodDeclaration(node *ast.MethodStatement) *types.Type {
 }
 
 func (c *checker) methodWithContract(node *ast.MethodStatement, contract *types.Type) *types.Type {
+	if len(node.ReceiverParameters)>0 || len(node.Function.TypeParameters)>0{return c.genericMethodDeclaration(node,contract)}
 	layout := c.annotation(node.Receiver)
 	if !c.validMethodOwner(layout,node.Receiver.Span(),"method") {return nil}
 	fn := node.Function
@@ -26,7 +27,7 @@ func (c *checker) methodWithContract(node *ast.MethodStatement, contract *types.
 		return nil
 	}
 	key := methodKey{layout.ID(),node.Name.Literal}
-	if _,imported:=findImportedMethod(c.moduleImports,key);c.methods[key]!=0 || imported {
+	if c.methodConflict(layout,key.name) {
 		c.errorAt(node.Name.Span,"duplicate method %s on %s",key.name,Display(layout))
 		return nil
 	}
@@ -66,10 +67,6 @@ func (c *checker) methodWithContract(node *ast.MethodStatement, contract *types.
 
 func (c *checker) validMethodHeader(node *ast.MethodStatement) bool {
 	fn := node.Function
-	if len(fn.TypeParameters) != 0 {
-		c.errorAt(node.Span(),"generic method declarations are not supported yet")
-		return false
-	}
 	if len(fn.Parameters)==0 || fn.Parameters[0].Value!="self" || fn.Parameters[0].Annotation!=nil {
 		c.errorAt(node.Span(),"method requires self or mut self as its first parameter")
 		return false
@@ -89,21 +86,29 @@ func (c *checker) validMethodHeader(node *ast.MethodStatement) bool {
 	return true
 }
 
-func (c *checker) userMethodCall(node *ast.CallExpression, field *ast.FieldExpression, id semantic.BindingID, ret *returns) *types.Type {
-	fn := c.solver.Resolve(c.bindings[id])
-	if fn.Kind()!=types.Function {
-		c.errorAt(field.Span(),"method has no checked callable signature")
+func (c *checker) userMethodCall(node *ast.CallExpression, field *ast.FieldExpression, receiver *types.Type,id semantic.BindingID, index *ast.IndexExpression,ret *returns) *types.Type {
+	fn:=c.solver.Resolve(c.bindings[id])
+	if fn.Kind()==types.Quantified{
+		fn=c.methodInstance(fn,receiver,index,id,node)
+	}else if index!=nil{
+		c.errorAt(index.Span(),"explicit type arguments require a generic method")
 		return nil
 	}
-	params := fn.Parameters()
-	if len(params)==0 {
-		c.errorAt(field.Span(),"method has no receiver")
+	if fn.Kind()!=types.Function || len(fn.Parameters())==0{
+		if fn!=nil{c.errorAt(field.Span(),"method has no checked callable signature")}
 		return nil
 	}
-	bound := functionType(params[1:],fn.Arguments()[0])
+	c.result.Analysis.MethodCalls[node]=id
+	return c.finishMethodCall(node,field,index,fn,ret)
+}
+
+func(c *checker) finishMethodCall(node *ast.CallExpression,field *ast.FieldExpression,index *ast.IndexExpression,full *types.Type,ret *returns)*types.Type{
+	bound:=boundMethodSignature(full)
 	c.note(field,bound)
-	c.result.Analysis.MethodCalls[node] = id
-	return c.callFunction(node,bound,ret)
+	if index!=nil{c.result.Analysis.TypeApplications[index]=true;c.note(index,bound)}
+	result:=c.callFunction(node,bound,ret)
+	c.result.callSignatures[node]=full
+	return result
 }
 
 // A declared method name may be known before the receiver type is known.

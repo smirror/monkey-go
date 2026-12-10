@@ -8,12 +8,18 @@ import (
 // Normalize named functions and methods to the same callable representation.
 func (p *Parser) parseNamedCallableDeclaration() ast.Statement {
 	open := p.curToken
+	var receiverParams []*ast.TypeExpression
+	if open.Literal=="method"&&p.peekTokenIs(token.LBRACKET){
+		var ok bool
+		receiverParams,ok=p.parseGenericParameterNames()
+		if !ok{return nil}
+	}
 	p.nextToken()
 	name := p.curToken
 	if open.Literal == "method" {
 		receiver := p.parseMemberTypeAtom()
 		if receiver == nil || !p.expectPeek(token.DOT) || !p.expectPeek(token.IDENT) { return nil }
-		if node := p.parseMethodBody(open, receiver, p.curToken); node != nil { return node }
+		if node := p.parseMethodBody(open, receiver, p.curToken); node != nil {node.ReceiverParameters=receiverParams;return node}
 		return nil
 	}
 	fn := p.parseDeclaredFunction(open)

@@ -96,7 +96,7 @@ retain lexical captures and value semantics. In a typed REPL, an
 implementation is registered only when execution reaches the entire block.
 
 Typed execution (`--types`) is required. Automatic constraint inference,
-generic implementations, multiple bounds, interface inheritance, generic
+conditional/bounded generic implementations, multiple bounds, interface inheritance, generic
 interface methods, associated types, default methods, intrinsic conformance
 and user-defined operators are not supported. The compiler/VM does not
 execute this subset.
@@ -109,3 +109,25 @@ Public interface contracts can be exported by a checked module and used as
 `impl Type: lib.Reader`, `fn f[T: lib.Reader](x: T)` or
 `fn f(x: impl lib.Reader)`. See [typed modules](typed-modules.md) for
 activation, ownership, and initialization rules.
+
+## Family-wide explicit implementations
+
+```monkey
+interface Reader { read(self) -> i64 }
+struct Box[T] { value: T }
+impl[T] Box[T]: Reader {
+    read(self) { 42 }
+}
+fn read[R: Reader](x: R) -> i64 { x.read() }
+read(new Box { value: "text" }) // 42
+```
+
+An unbounded family-wide implementation must satisfy every requirement
+for every receiver application. Its receiver parameters bind all nominal
+arguments in declaration order. It may reuse a previously declared
+family-wide method if its specialized bound signature exactly matches
+the closed interface requirement. Overlapping concrete/family-wide impls
+are rejected. Conditional implementations such as `impl[T:Reader]`
+and generic interface requirements are not yet supported. Exporting the
+family makes checked methods and explicit conformance available to
+direct typed imports; runtime calls use the original module closure.

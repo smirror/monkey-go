@@ -46,3 +46,11 @@ func TestQualifiedContractSyntax(t *testing.T) {
 		if fn.TypeParameters[0].Constraint.String()!="lib.Reader" {t.Fatal("qualified bound lost")}
 	}
 }
+
+func TestGenericImplSyntax(t *testing.T){
+	p:=parseLocatedProgram(t,"impl[T] Box[T]: Reader { read(self){42} }")
+	n:=p.Statements[0].(*ast.ImplStatement)
+	if len(n.ReceiverParameters)!=1||n.ReceiverParameters[0].String()!="T"||len(n.Methods[0].ReceiverParameters)!=1{t.Fatal("impl receiver binders lost")}
+	clone:=ast.Modify(n,func(n ast.Node)ast.Node{return n}).(*ast.ImplStatement)
+	if clone.ReceiverParameters[0]==n.ReceiverParameters[0]||clone.Methods[0].ReceiverParameters[0]==n.Methods[0].ReceiverParameters[0]{t.Fatal("impl binder copy lost")}
+}

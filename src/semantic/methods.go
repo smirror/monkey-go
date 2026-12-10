@@ -3,6 +3,7 @@ package semantic
 import "monkey-go/src/ast"
 
 func (r *resolver) methodDeclaration(node *ast.MethodStatement, ctx context) {
+	for _,param:=range node.ReceiverParameters{r.typeSyntax(param,ctx)}
 	r.typeSyntax(node.Receiver,ctx)
 	// The checker resolves nominal identity and rejects duplicate names.
 	// Capture a private closure before checking its body, just like let fn.

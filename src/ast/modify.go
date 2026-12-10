@@ -102,6 +102,7 @@ func modifyDeclarationChildren(node Statement, visit Modifier) Statement {
 		out := *n
 		out.Binding = copyIdentifier(n.Binding, visit)
 		out.Receiver = modifyType(n.Receiver, visit)
+		out.ReceiverParameters=modifyNodes(n.ReceiverParameters,visit)
 		out.Function = visit(n.Function).(*FunctionLiteral)
 		return &out
 	case *LetStatement:
