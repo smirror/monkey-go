@@ -1,22 +1,28 @@
 # Named types and aliases
 
 ```monkey
-type UserId = i64;
-type Entry = Tuple[UserId, String];
-type Identity = fn[T](T) -> T;
+alias UserId = i64;
+alias Entry = Tuple[UserId, String];
+alias Identity = fn[T](T) -> T;
 let id: UserId = 42;
 let entry: Entry = (id, "text");
 let f: Identity = fn[U](x: U) -> U { x };
 f[UserId](entry[0]);
 ```
 
-`type Name = Type` is reserved for aliases. A type alias is exactly its
+`alias Name = Type` declares a transparent type alias. The old spelling
+`type Name = Type` still means an alias in this transitional implementation;
+**migrate existing alias declarations to `alias` now.** The agreed target
+assigns `type Name = Base` a distinct nominal identity, but that semantic
+cutover is not implemented yet (issue #365). Do not use the legacy spelling
+to express a distinct type. A type alias is exactly its
 target type, not a new nominal type. `struct Name`, `enum Name` and
 `interface Name` define distinct nominal declarations or contracts. Aliases
 are non-generic declarations of closed types; a target may include
 existing quantified callable types and structural constructors. Earlier
 aliases are visible in later annotations and explicit type arguments.
 Names occupy a separate type namespace from runtime values. The
+contextual keyword alias does not reserve the value name alias; the legacy
 contextual keyword type does not replace the type(value) builtin.
 
 Only direct top-level declarations are supported, with no redefinition,
@@ -34,7 +40,7 @@ Unchecked execution rejects type declarations.
 struct Point { x: f64, y: f64 }
 let p = new Point { y: 2, x: 1 };
 p.x;
-type Position = Point;
+alias Position = Point;
 let q: Position = new Point { x: 1.0, y: 2.0 };
 p == q;
 ```
@@ -127,6 +133,6 @@ See [member access](member-access.md).
 
 A typed module may export a concrete type or generic nominal family. Use
 `lib.Point`, `lib.Box[i64]` in annotations, and `new lib.Point { ... }` in
-construction. A local alias `type Point = lib.Point` preserves nominal
+construction. A local alias `alias Point = lib.Point` preserves nominal
 identity. See [typed modules](typed-modules.md) for visibility and the
 static-only export contract.

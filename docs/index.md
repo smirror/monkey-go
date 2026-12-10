@@ -10,3 +10,5 @@ Monkey Go is an implementation of the Monkey programming language in Go.
 
 The reference describes the features available in the current interpreter,
 including features that require typed execution.
+
+- [Agreed language evolution (2026-12-10)](./design/language-evolution-2026-12-10.md) — accepted future design and implementation boundaries, not a list of currently available features.
