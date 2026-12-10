@@ -23,8 +23,18 @@ func (c *checker) chooseMemberBracket(index *ast.IndexExpression, typeArguments 
 func (c *checker) memberBracketCall(node *ast.CallExpression,index *ast.IndexExpression,ret *returns) *types.Type {
 	// A member's actual checked type determines whether brackets specialize
 	// a callable or index a collection. Evaluate/check that receiver once.
-	receiver:=c.expression(index.Left,nil,ret)
-	if receiver.Kind()==types.Never || receiver==nil {return receiver}
+	field,ok:=index.Left.(*ast.FieldExpression)
+	if !ok{return nil}
+	owner:=c.expression(field.Left,nil,ret)
+	if owner.Kind()==types.Never||owner==nil{return owner}
+	if id,method:=c.lookupMethod(owner,field.Name.Literal);id!=0||method.Signature!=nil{
+		if !c.chooseMemberBracket(index,true){return nil}
+		if id!=0{return c.userMethodCall(node,field,owner,id,index,ret)}
+		return c.importedMethodCall(node,field,owner,method,index,ret)
+	}
+	_,receiver,present:=owner.FieldIndex(field.Name.Literal)
+	if !present{c.errorAt(field.Name.Span,"unknown field %s on %s",field.Name.Literal,Display(owner));return nil}
+	c.note(field,receiver)
 	if receiver.Kind()==types.Function || receiver.Kind()==types.Quantified {
 		if !c.chooseMemberBracket(index,true) {return nil}
 		fn:=c.specializeScheme(index,schemeFromQuantified(receiver),false)

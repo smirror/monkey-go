@@ -12,7 +12,7 @@ import (
 func findImportedMethod(imports map[types.ID]*types.Type,key methodKey) (types.ModuleMethod,bool) {
 	for _,ns:=range imports {
 		for _,m:=range ns.PublicModuleMembers().Methods {
-			if m.Receiver.ID()==key.receiver && m.Name==key.name {return m,true}
+			if types.MethodReceiverKey(m.Receiver)==key.receiver && m.Name==key.name {return m,true}
 		}
 	}
 	return types.ModuleMethod{},false
@@ -21,7 +21,7 @@ func findImportedMethod(imports map[types.ID]*types.Type,key methodKey) (types.M
 func findImportedImpl(imports map[types.ID]*types.Type,key implKey) (types.ModuleImpl,bool) {
 	for _,ns:=range imports {
 		for _,impl:=range ns.PublicModuleMembers().Impls {
-			if impl.Receiver.ID()==key.receiver && impl.Contract.ID()==key.contract {return impl,true}
+			if types.MethodReceiverKey(impl.Receiver)==key.receiver && impl.Contract.ID()==key.contract {return impl,true}
 		}
 	}
 	return types.ModuleImpl{},false
@@ -38,20 +38,29 @@ func boundMethodSignature(fn *types.Type) *types.Type {
 func (c *checker) activateModule(ns *types.Type,site *ast.LetStatement) {
 	if c.moduleImports[ns.ID()]!=nil {return}
 	for _,m:=range ns.PublicModuleMembers().Methods {
-		key:=methodKey{m.Receiver.ID(),m.Name}
-		if c.methods[key]!=0 {
+		key:=methodKey{types.MethodReceiverKey(m.Receiver),m.Name}
+		localConflict:=false
+		for existing,id:=range c.methods{
+			if existing.name==m.Name&&types.ReceiverTemplatesOverlap(m.Receiver,types.MethodReceiver(c.solver.Resolve(c.bindings[id]))){localConflict=true;break}
+		}
+		if localConflict {
 			c.errorAt(site.Span(),"module import conflicts with local method %s on %s",m.Name,Display(m.Receiver))
 			return
 		}
-		if previous,ok:=findImportedMethod(c.moduleImports,key);ok && !types.Equal(previous.Signature,m.Signature) {
-			c.errorAt(site.Span(),"conflicting imported method %s",m.Name)
-			return
+		for _,old:=range c.moduleImports{
+			for _,previous:=range old.PublicModuleMembers().Methods{
+				if previous.Name==m.Name&&types.ReceiverTemplatesOverlap(previous.Receiver,m.Receiver)&&
+					(types.MethodReceiverKey(previous.Receiver)!=key.receiver||!types.Equal(previous.Signature,m.Signature)){
+					c.errorAt(site.Span(),"conflicting imported method %s",m.Name);return
+				}
+			}
 		}
 	}
 	for _,impl:=range ns.PublicModuleMembers().Impls {
-		if _,exists:=c.impls[implKey{impl.Receiver.ID(),impl.Contract.ID()}];exists {
-			c.errorAt(site.Span(),"module import conflicts with local impl of %s",impl.Contract.Name())
-			return
+		for _,local:=range c.impls{
+			if local.contract.ID()==impl.Contract.ID()&&types.ReceiverTemplatesOverlap(local.receiver,impl.Receiver){
+				c.errorAt(site.Span(),"module import conflicts with local impl of %s",impl.Contract.Name());return
+			}
 		}
 	}
 	c.moduleImports=maps.Clone(c.moduleImports)
@@ -85,18 +94,20 @@ func (s *State) PublicModuleMembers(exported map[string]types.ExportedType) type
 	for _,ns:=range s.moduleImports {
 		members:=ns.PublicModuleMembers()
 		for _,m:=range members.Methods {
-			if types.ExportsNominal(exported,m.Receiver) {methods[methodKey{m.Receiver.ID(),m.Name}]=m}
+			if types.ExportsNominal(exported,m.Receiver) {methods[methodKey{types.MethodReceiverKey(m.Receiver),m.Name}]=m}
 		}
 		for _,impl:=range members.Impls {
-			if types.ExportsNominal(exported,impl.Receiver) {impls[implKey{impl.Receiver.ID(),impl.Contract.ID()}]=impl}
+			if types.ExportsNominal(exported,impl.Receiver) {impls[implKey{types.MethodReceiverKey(impl.Receiver),impl.Contract.ID()}]=impl}
 		}
 	}
 	for key,id:=range s.methods {
 		fn:=s.bindings[id]
-		if fn.Kind()!=types.Function || len(fn.Parameters())==0 {continue}
-		receiver:=fn.Parameters()[0].Type
+		receiver:=types.MethodReceiver(fn)
+		if receiver==nil{continue}
 		if types.ExportsNominal(exported,receiver) {
-			methods[key]=types.ModuleMethod{Receiver:receiver,Name:key.name,Signature:boundMethodSignature(fn)}
+			sig:=fn
+			if fn.Kind()!=types.Quantified{sig=boundMethodSignature(fn)}
+			methods[key]=types.ModuleMethod{Receiver:receiver,Name:key.name,Signature:sig}
 		}
 	}
 	for key,impl:=range s.impls {

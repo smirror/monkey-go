@@ -32,16 +32,11 @@ func (c *checker) memberCall(node *ast.CallExpression, field *ast.FieldExpressio
 		return nil
 	}
 	if receiver.Constraint()!=nil && c.solver.IsRigid(receiver.ID()) {
-		return c.constrainedMethodCall(node,field,receiver.Constraint(),ret)
+		return c.constrainedMethodCall(node,field,receiver,receiver.Constraint(),ret)
 	}
-	key:=methodKey{receiver.ID(),field.Name.Literal}
-	if id := c.methods[key]; id != 0 {
-		return c.userMethodCall(node,field,id,ret)
-	}
-	if method,ok:=findImportedMethod(c.moduleImports,key);ok {
-		c.result.Analysis.ImportedMethodCalls[node]=method
-		c.note(field,method.Signature)
-		return c.callFunction(node,method.Signature,ret)
+	if id,method:=c.lookupMethod(receiver,field.Name.Literal);id!=0||method.Signature!=nil{
+		if id!=0{return c.userMethodCall(node,field,receiver,id,nil,ret)}
+		return c.importedMethodCall(node,field,receiver,method,nil,ret)
 	}
 	if receiver.Kind() == types.Struct {
 		return c.recordMemberCall(node, field, receiver, intrinsic || c.eagerMemberArguments(node), ret)

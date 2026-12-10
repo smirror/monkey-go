@@ -21,3 +21,13 @@ func TestQualifiedMethodDeclarationSyntax(t *testing.T) {
 		if len(p.Errors())==0 {t.Fatalf("accepted %q",source)}
 	}
 }
+
+func TestGenericReceiverAndMethodSyntax(t *testing.T){
+	p:=parseLocatedProgram(t,"method[T] Box[T].map[U](self,f:fn(T)->U)->Box[U]{new Box[U]{value:f(self.value)}}")
+	m:=p.Statements[0].(*ast.MethodStatement)
+	if len(m.ReceiverParameters)!=1||m.ReceiverParameters[0].String()!="T"||len(m.Function.TypeParameters)!=1||m.Function.TypeParameters[0].String()!="U"{t.Fatal("receiver/method binders lost")}
+	clone:=ast.Modify(m,func(n ast.Node)ast.Node{return n}).(*ast.MethodStatement)
+	if clone.ReceiverParameters[0]==m.ReceiverParameters[0]{t.Fatal("receiver binders were not copied")}
+	p=parseLocatedProgram(t,"let method=[1]; let impl=[2]; method[0]; impl[0]")
+	if len(p.Statements)!=4{t.Fatal("contextual names broke indexing")}
+}

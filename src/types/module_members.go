@@ -5,9 +5,10 @@ import (
 	"slices"
 )
 
-// ModuleMethod records a public nominal method's bound callable signature.
-// The receiver is an exact concrete nominal application, never a local
-// lexical BindingID belonging to some other source unit.
+// ModuleMethod records a closed receiver and bound callable signature, or
+// a quantified full callable template (including the receiver parameter).
+// Open receiver templates cover the entire nominal family. No lexical
+// BindingID crosses the module boundary.
 type ModuleMethod struct {
 	Receiver *Type
 	Name string
@@ -60,26 +61,47 @@ func ExportsNominal(exported map[string]ExportedType,receiver *Type) bool {
 	return false
 }
 
+// ModuleBoundMethod returns the receiver-specialized contract signature.
+// A method with additional method-local binders cannot satisfy a closed
+// interface requirement.
+func ModuleBoundMethod(m ModuleMethod,receiver *Type)*Type{
+	if m.Signature.Kind()==Function{
+		if Equal(m.Receiver,receiver){return m.Signature};return nil
+	}
+	full:=BindReceiverOnly(m.Signature,receiver)
+	if full.Kind()!=Function||len(full.params)==0{return nil}
+	bound,_:=Callable(full.params[1:],full.args[0])
+	return bound
+}
+
 func (t *Type) validateModuleMembers(members ModuleMembers) error {
 	type methodKey struct {receiver ID;name string}
-	methods:=make(map[methodKey]*Type)
+	methods:=make(map[methodKey]ModuleMethod)
 	for _,m:=range members.Methods {
-		key:=methodKey{m.Receiver.ID(),m.Name}
-		if !t.ExposesNominal(m.Receiver) || !Concrete(m.Receiver) || m.Name=="" ||
-			m.Signature.Kind()!=Function || !Concrete(m.Signature) || methods[key]!=nil {
+		key:=methodKey{MethodReceiverKey(m.Receiver),m.Name}
+		valid:=m.Signature.Kind()==Function&&Concrete(m.Receiver)
+		if m.Signature.Kind()==Quantified{
+			valid=Equal(MethodReceiver(m.Signature),m.Receiver)
+		}
+		if !t.ExposesNominal(m.Receiver)||!valid||m.Name==""||!Concrete(m.Signature)||methods[key].Signature!=nil{
 			return fmt.Errorf("invalid public method %s",m.Name)
 		}
-		methods[key]=m.Signature
+		for _,old:=range methods{
+			if old.Name==m.Name&&ReceiverTemplatesOverlap(old.Receiver,m.Receiver){return fmt.Errorf("overlapping public method %s",m.Name)}
+		}
+		methods[key]=m
 	}
 	type implKey struct {receiver,contract ID}
 	seen:=make(map[implKey]bool)
 	for _,impl:=range members.Impls {
-		if impl.Contract==nil || !t.ExposesNominal(impl.Receiver) {return fmt.Errorf("invalid public implementation")}
-		key:=implKey{impl.Receiver.ID(),impl.Contract.ID()}
-		if seen[key] {return fmt.Errorf("duplicate public implementation")}
+		if impl.Contract==nil||!t.ExposesNominal(impl.Receiver){return fmt.Errorf("invalid public implementation")}
+		key:=implKey{MethodReceiverKey(impl.Receiver),impl.Contract.ID()}
+		if seen[key]{return fmt.Errorf("duplicate public implementation")}
 		seen[key]=true
-		for _,required:=range impl.Contract.Methods() {
-			if !Equal(methods[methodKey{impl.Receiver.ID(),required.Name}],required.Signature) {
+		for _,required:=range impl.Contract.Methods(){
+			method:=methods[methodKey{impl.Receiver.ID(),required.Name}]
+			if method.Signature==nil{method=methods[methodKey{impl.Receiver.NominalIdentity(),required.Name}]}
+			if !Equal(ModuleBoundMethod(method,impl.Receiver),required.Signature){
 				return fmt.Errorf("invalid public implementation method %s",required.Name)
 			}
 		}

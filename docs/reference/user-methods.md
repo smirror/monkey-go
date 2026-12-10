@@ -71,4 +71,37 @@ call and value-receiver semantics apply.
 
 Concrete generic applications may be receivers, for example
 `method Box[i64].get(self) { self.value }`. Different applications have
-separate method sets; a generic receiver declaration is not yet supported.
+separate method sets when no overlapping family-wide method exists.
+
+## Generic methods and receivers
+
+```monkey
+struct Box[T] { value: T }
+
+method[T] Box[T].get(self) -> T { self.value }
+method[T] Box[T].map[U](self, f: fn(T) -> U) -> Box[U] {
+    new Box[U] { value: f(self.value) }
+}
+
+let b = new Box { value: 42 }
+b.get() // 42
+b.map(fn(x) { string(x) }).value // text value "42"
+b.map[String](fn(x) { string(x) }).value // "42"
+```
+
+The receiver binders precede the receiver; only the method-local binders
+appear in explicit call type arguments. Both sets are checked as rigid
+types, then specialized using the checked receiver and callable signature.
+Generic methods on a closed receiver use only the method-local list.
+For now a family-wide receiver binds every nominal argument, in order,
+without bounds, duplicate binders, or partial specialization. Reject
+overlap between a family-wide method and a concrete method of the same
+name. Method-local parameters may use the existing interface constraints.
+`mut self` still modifies only its local value. Recursive calls must
+preserve the current type arguments. Methods remain eager and are not
+first-class bound values.
+
+The same template can be exported by a typed module exporting the nominal
+family. Module imports retain the existing explicit activation and
+coherence rules. The interpreter caches concrete bodies on the original
+method closure. This is not generic VM or SMT method compilation.

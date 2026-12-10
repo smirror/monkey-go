@@ -11,6 +11,7 @@ type ImplStatement struct {
 	SourceLocation
 	Token token.Token
 	Receiver *TypeExpression
+	ReceiverParameters []*TypeExpression
 	Contract *TypeExpression
 	Binding *Identifier
 	Methods []*MethodStatement
@@ -23,12 +24,15 @@ func (n *ImplStatement) String() string {
 	for i, method := range n.Methods {
 		items[i] = method.Name.Literal + strings.TrimPrefix(method.Function.String(), "fn")
 	}
-	return "impl " + n.Receiver.String() + ": " + n.Contract.String() + " {" + strings.Join(items, "; ") + "}"
+	prefix:="impl"
+	if len(n.ReceiverParameters)>0{prefix+="["+typeStrings(n.ReceiverParameters,", ")+"]"}
+	return prefix+" " + n.Receiver.String() + ": " + n.Contract.String() + " {" + strings.Join(items, "; ") + "}"
 }
 
 func modifyImpl(n *ImplStatement, visit Modifier) *ImplStatement {
 	out := *n
 	out.Receiver = modifyType(n.Receiver, visit)
+	out.ReceiverParameters=modifyNodes(n.ReceiverParameters,visit)
 	out.Contract = modifyType(n.Contract, visit)
 	out.Binding = copyIdentifier(n.Binding, visit)
 	out.Methods = modifyNodes(n.Methods, visit)

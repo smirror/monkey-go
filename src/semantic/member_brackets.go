@@ -34,6 +34,7 @@ func (r *resolver) memberBracket(index *ast.IndexExpression,ctx context) bool {
 		return false
 	}
 	r.expression(index.Left,ctx)
+	r.captureMethodCandidates(index.Left.(*ast.FieldExpression).Name.Literal,ctx)
 	alternatives:=&BracketAlternatives{}
 	start:=len(r.result.Diagnostics)
 	for _,arg:=range index.TypeArguments {r.typeSyntax(arg,ctx)}

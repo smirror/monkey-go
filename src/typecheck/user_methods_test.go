@@ -24,7 +24,6 @@ func TestUserMethodTypeRejections(t *testing.T) {
 		{"struct P{x:i64}; method P.f(self:P){1}","requires self"},
 		{"struct P{x:i64}; method P.f(lazy self){1}","must be eager"},
 		{"struct P{x:i64}; method P.f(self,lazy x:i64){1}","must be eager"},
-		{"struct P{x:i64}; method P.f[T](self,x:T){x}","generic method declarations are not supported"},
 		{"struct P{x:i64}; method P.x(self){1}","conflicts with field"},
 		{"struct P{x:i64}; method P.f(self){1}; method P.f(self){2}","duplicate method"},
 		{"struct P{x:i64}; alias Q=P; method P.f(self){1}; method Q.f(self){2}","duplicate method"},

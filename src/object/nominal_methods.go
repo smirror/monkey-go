@@ -59,7 +59,7 @@ func (e *Environment) RegisterNominalMethod(layout *types.Type,name string,fn *F
 	if (layout.Kind()!=types.Struct && layout.Kind()!=types.Enum && layout.Kind()!=types.Defined) || layout.IsModuleNamespace() || name=="" || fn==nil || e.methods==nil {
 		return false
 	}
-	key:=methodIdentity{layout.ID(),name}
+	key:=methodIdentity{types.MethodReceiverKey(layout),name}
 	if _,exists:=e.methods.lookup(key);exists {return false}
 	target:=e.methods.ready
 	if n:=len(e.methods.pending);n!=0 {target=e.methods.pending[n-1]}
@@ -80,5 +80,6 @@ func (e *Environment) LookupNominalMethod(receiver Object,name string) (*Functio
 	default:
 		return nil,false
 	}
-	return e.methods.lookup(methodIdentity{layout.ID(),name})
+	if fn,ok:=e.methods.lookup(methodIdentity{layout.ID(),name});ok{return fn,true}
+	return e.methods.lookup(methodIdentity{layout.NominalIdentity(),name})
 }

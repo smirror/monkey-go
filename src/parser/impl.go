@@ -8,6 +8,11 @@ import (
 // impl Type: Interface { name(self, ...) { ... } }
 func (p *Parser) parseImplDeclaration() ast.Statement {
 	node := &ast.ImplStatement{Token: p.curToken}
+	if p.peekTokenIs(token.LBRACKET){
+		var ok bool
+		node.ReceiverParameters,ok=p.parseGenericParameterNames()
+		if !ok{return nil}
+	}
 	p.nextToken()
 	receiver := p.parseTypeAtom()
 	if receiver == nil { return nil }
@@ -25,6 +30,7 @@ func (p *Parser) parseImplDeclaration() ast.Statement {
 		copyReceiver := *receiver
 		method := p.parseMethodBody(open, &copyReceiver, p.curToken)
 		if method == nil { return nil }
+		method.ReceiverParameters=node.ReceiverParameters
 		node.Methods = append(node.Methods, method)
 	}
 	if !p.expectPeek(token.RBRACE) { return nil }

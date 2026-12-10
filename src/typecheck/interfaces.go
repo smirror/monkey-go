@@ -70,33 +70,36 @@ func (c *checker) satisfiesConstraint(actual *types.Type,o constraintObligation)
 		c.errorAt(o.span,"cannot infer a type satisfying interface %s; provide a concrete type or compatible constraint",o.contract.Name())
 		return false
 	}
-	if actual.Kind()!=types.Struct && actual.Kind()!=types.Enum {
+	if actual.Kind()!=types.Struct && actual.Kind()!=types.Enum && actual.Kind()!=types.Defined {
 		c.errorAt(o.span,"%s does not satisfy interface %s: requires nominal method implementations",Display(actual),o.contract.Name())
 		return false
 	}
-	key:=implKey{actual.ID(),o.contract.ID()}
-	if impl,ok:=o.impls[key];ok {
-		c.result.Analysis.ConstraintWitnesses=append(c.result.Analysis.ConstraintWitnesses,semantic.ConstraintWitness{Span:o.span,Argument:actual,Contract:o.contract,Methods:maps.Clone(impl.methods),ImportedMethods:maps.Clone(impl.importedMethods)})
-		return true
-	}
-	if _,ok:=findImportedImpl(o.moduleImports,key);ok {
-		foreign:=make(map[string]types.ModuleMethod)
-		for _,required:=range o.contract.Methods() {
-			method,found:=findImportedMethod(o.moduleImports,methodKey{actual.ID(),required.Name})
-			if !found || !types.Equal(method.Signature,required.Signature) {
-				c.errorAt(o.span,"invalid imported implementation of %s",o.contract.Name())
-				return false
-			}
-			foreign[required.Name]=method
+	for _,key:=range []implKey{{actual.ID(),o.contract.ID()},{actual.NominalIdentity(),o.contract.ID()}} {
+		if key.receiver==""{continue}
+		if impl,ok:=o.impls[key];ok{
+			c.result.Analysis.ConstraintWitnesses=append(c.result.Analysis.ConstraintWitnesses,semantic.ConstraintWitness{Span:o.span,Argument:actual,Contract:o.contract,Methods:maps.Clone(impl.methods),ImportedMethods:maps.Clone(impl.importedMethods)})
+			return true
 		}
-		c.result.Analysis.ConstraintWitnesses=append(c.result.Analysis.ConstraintWitnesses,semantic.ConstraintWitness{Span:o.span,Argument:actual,Contract:o.contract,ImportedMethods:foreign})
-		return true
+		if _,ok:=findImportedImpl(o.moduleImports,key);ok{
+			foreign:=make(map[string]types.ModuleMethod)
+			for _,required:=range o.contract.Methods(){
+				method,found:=findImportedMethod(o.moduleImports,methodKey{actual.ID(),required.Name})
+				if !found{method,found=findImportedMethod(o.moduleImports,methodKey{actual.NominalIdentity(),required.Name})}
+				if !found||!types.Equal(types.ModuleBoundMethod(method,actual),required.Signature){
+					c.errorAt(o.span,"invalid imported implementation of %s",o.contract.Name());return false
+				}
+				foreign[required.Name]=method
+			}
+			c.result.Analysis.ConstraintWitnesses=append(c.result.Analysis.ConstraintWitnesses,semantic.ConstraintWitness{Span:o.span,Argument:actual,Contract:o.contract,ImportedMethods:foreign})
+			return true
+		}
 	}
+
 	c.errorAt(o.span,"%s does not satisfy interface %s: missing explicit impl",Display(actual),o.contract.Name())
 	return false
 }
 
-func (c *checker) constrainedMethodCall(node *ast.CallExpression,field *ast.FieldExpression,contract *types.Interface,ret *returns) *types.Type {
+func (c *checker) constrainedMethodCall(node *ast.CallExpression,field *ast.FieldExpression,receiver *types.Type,contract *types.Interface,ret *returns) *types.Type {
 	fn,ok:=contract.Method(field.Name.Literal)
 	if !ok {
 		c.errorAt(field.Name.Span,"interface %s has no method %s",contract.Name(),field.Name.Literal)
@@ -104,5 +107,7 @@ func (c *checker) constrainedMethodCall(node *ast.CallExpression,field *ast.Fiel
 	}
 	c.note(field,fn)
 	c.result.Analysis.ConstraintCalls[node]=contract
-	return c.callFunction(node,fn,ret)
+	result:=c.callFunction(node,fn,ret)
+	c.result.callSignatures[node]=functionType(append([]types.Parameter{{Type:receiver}},fn.Parameters()...),fn.Arguments()[0])
+	return result
 }
