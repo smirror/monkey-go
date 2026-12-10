@@ -141,7 +141,7 @@ func (c *checker) binaryOperands(node *ast.InfixExpression,ret *returns) (*types
 	case "==","!=","<","<=",">",">=":
 		// Wide literal comparison uses the exact represented integer,
 		// never contextual narrowing or float rounding.
-		if literalfit.WideLiteral(node.Left) && !literalfit.WideLiteral(node.Right) {
+		if literalfit.NumericLiteral(node.Left) && !literalfit.NumericLiteral(node.Right) {
 			right:=c.expression(node.Right,nil,ret)
 			left:=c.expression(node.Left,comparisonLiteralHint(node.Left,right),ret)
 			return left,right
@@ -155,6 +155,7 @@ func (c *checker) binaryOperands(node *ast.InfixExpression,ret *returns) (*types
 }
 
 func comparisonLiteralHint(expr ast.Expression,other *types.Type) *types.Type {
+	if other.Kind()==types.Defined && literalfit.NumericLiteral(expr){return other}
 	if types.RuntimeNumeric(other) {return wideLiteralHint(expr)}
 	return nil
 }

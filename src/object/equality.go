@@ -24,6 +24,12 @@ func (c *valueComparison) equal(left, right Object) (bool, error) {
 	if left == nil || right == nil {
 		return false, errors.New("invalid host value in equality")
 	}
+	if l,ok:=left.(DefinedValue);ok {
+		r,ok:=right.(DefinedValue)
+		if !ok || !sameDefinedType(l,r){return false,nil}
+		return c.equal(l.BaseValue(),r.BaseValue())
+	}
+	if _,ok:=right.(DefinedValue);ok{return false,nil}
 	if numeric(left) && numeric(right) {
 		return numericEquality(left, right)
 	}
@@ -115,3 +121,5 @@ func (c *valueComparison) arrays(left, right *Array) (bool, error) {
 	}
 	return true, nil
 }
+
+func sameDefinedType(a,b DefinedValue)bool{return a.DefinedType().ID()==b.DefinedType().ID()}

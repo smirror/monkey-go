@@ -147,26 +147,26 @@ struct Box[T] { value:T }
 enum Event { Idle, Move(Point) }
 enum Choice[T] { Empty, Value(T) }
 struct Private { value:i64 }
-type Count=i64
-type Bytes=Array[u8]
+alias Count=i64
+alias Bytes=Array[u8]
 fn make(x:i64)->Point { new Point{x:x,y:2} }
 fn sum(p:Point)->i64 {p.x+p.y}
 {"Point":Point,"Box":Box,"Event":Event,"Choice":Choice,"Count":Count,"Bytes":Bytes,"make":make,"sum":sum}
 `,
-		"same.mk": `let geo=import("geometry.mk"); type Position=geo.Point; {"Position":Position}`,
+		"same.mk": `let geo=import("geometry.mk"); alias Position=geo.Point; {"Position":Position}`,
 		"other.mk": `struct Point{x:i64,y:i64}; {"Point":Point}`,
 	}
 	s:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:files}})
 	executeTypedWant(t,s,`let geo=import("geometry.mk"); let p:geo.Point=geo.make(40); geo.sum(p)`,"42")
 	executeTypedWant(t,s,`let p2=new geo.Point{x:20,y:22}; geo.sum(p2)`,"42")
-	executeTypedWant(t,s,`let box:geo.Box[u8]=new geo.Box{value:42}; type ByteBox=geo.Box[u8]; let b:ByteBox=box; type(b.value)`,"U8")
+	executeTypedWant(t,s,`let box:geo.Box[u8]=new geo.Box{value:42}; alias ByteBox=geo.Box[u8]; let b:ByteBox=box; type(b.value)`,"U8")
 	executeTypedWant(t,s,`fn readBox[T](x:geo.Box[T]){x.value}; readBox(new geo.Box{value:"hello"})`,"hello")
 	executeTypedWant(t,s,`fn identity[T](x:T){x}; identity[geo.Point](p).x`,"40")
 	executeTypedWant(t,s,`let count:geo.Count=42; let bytes:geo.Bytes=[42]; count`,"42")
-	executeTypedWant(t,s,`type Event=geo.Event; let event=Event.Move(p); match event{geo.Event.Idle=>0,geo.Event.Move(v)=>geo.sum(v)}`,"42")
+	executeTypedWant(t,s,`alias Event=geo.Event; let event=Event.Move(p); match event{geo.Event.Idle=>0,geo.Event.Move(v)=>geo.sum(v)}`,"42")
 	executeTypedWant(t,s,`let e=geo.Event.Move(p); match e{geo.Event.Idle=>0,geo.Event.Move(v)=>v.x+v.y}`,"42")
 	executeTypedWant(t,s,`let c:geo.Choice[u8]=geo.Choice.Value(42); match c{geo.Choice[u8].Empty=>0,geo.Choice[u8].Value(v)=>i64(v)}`,"42")
-	executeTypedWant(t,s,`type SmallChoice=geo.Choice[u8]; let c=SmallChoice.Value(42); match c{SmallChoice.Empty=>0,SmallChoice.Value(v)=>i64(v)}`,"42")
+	executeTypedWant(t,s,`alias SmallChoice=geo.Choice[u8]; let c=SmallChoice.Value(42); match c{SmallChoice.Empty=>0,SmallChoice.Value(v)=>i64(v)}`,"42")
 	executeTypedWant(t,s,`let same=import("same.mk"); let q:same.Position=p; geo.sum(q)`,"42")
 	executeTypedWant(t,s,`let again=import("./geometry.mk"); let q:again.Point=p; geo.sum(q)`,"42")
 	executeTypedWant(t,s,`let alias=geo; let q:alias.Point=p; geo.sum(q)`,"42")

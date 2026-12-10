@@ -70,7 +70,7 @@ func TestFixedConversions(t *testing.T) {
 		{"u8(true)","1"},{"f32(false)","0.0"},{"f32(\"1.5\")","1.5"},
 		{"let n:i32=42; int(n)","42"},{"float(n)","42.0"},{"string(n)","42"},
 		{"string(f32(0.1))","0.1"},{"type(f32(16777217))","F32"},
-		{"type Byte=u8; type(Byte(42))","U8"},
+		{"alias Byte=u8; type(Byte(42))","U8"},
 	} {executeTypedWant(t,s,tc.source,tc.want)}
 	for _,tc:=range []struct{source,want string}{
 		{"u8(256)","integer conversion overflow"},{"u8(-1)","integer conversion overflow"},

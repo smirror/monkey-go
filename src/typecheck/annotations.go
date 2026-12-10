@@ -26,6 +26,8 @@ func displayType(t *types.Type, names map[types.ID]string) string {
 		return displayNominal(t.StructName(), t.Arguments(), names)
 	case types.Enum:
 		return displayNominal(t.EnumName(), t.Arguments(), names)
+	case types.Defined:
+		return t.DefinedName()
 	case types.Function:
 		return displayFunction(t, names)
 	default:

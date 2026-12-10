@@ -23,6 +23,9 @@ func Binary(operator string, left, right *Type) (Operation, error) {
 	if !runtimeOperand(left) || !runtimeOperand(right) {
 		return Operation{}, fmt.Errorf("unresolved or unsupported operand type")
 	}
+	if left.Kind()==Defined || right.Kind()==Defined {
+		return definedBinary(operator,left,right)
+	}
 	switch operator {
 	case "==", "!=":
 		return equalityOperation(left, right), nil
@@ -114,6 +117,14 @@ func unsupportedOperator(operator string, left, right *Type) (Operation, error) 
 }
 
 func Unary(operator string, operand *Type) (Operation, error) {
+	if operand.Kind()==Defined {
+		if operator=="-" {
+			op,err:=Unary(operator,operand.DefinedBase())
+			if err==nil {op.Result=operand}
+			return op,err
+		}
+		return Operation{},fmt.Errorf("operator %s is not defined for %s",operator,operand)
+	}
 	if runtimeOperand(operand) {
 		switch operator {
 		case "!":
@@ -128,7 +139,7 @@ func Unary(operator string, operand *Type) (Operation, error) {
 }
 
 // ScalarConversionTarget recognizes the supported explicit conversion targets.
-func ScalarConversionTarget(t *Type) bool { return RuntimeNumeric(t) || Equal(t, Text) }
+func ScalarConversionTarget(t *Type) bool { return t.Kind()==Defined || RuntimeNumeric(t) || Equal(t, Text) }
 
 // ExplicitConversion describes the existing int/float/string conversions.
 // Parsing, checked range/finite validation and rounding remain runtime
@@ -136,6 +147,10 @@ func ScalarConversionTarget(t *Type) bool { return RuntimeNumeric(t) || Equal(t,
 func ExplicitConversion(from, to *Type) bool {
 	if !runtimeOperand(from) {
 		return false
+	}
+	if from.Kind()==Defined || to.Kind()==Defined {
+		return Equal(from,to) || (from.Kind()==Defined && Equal(from.DefinedBase(),to)) ||
+			(to.Kind()==Defined && Equal(from,to.DefinedBase()))
 	}
 	if !RuntimeNumeric(to) && !Equal(to, Text) {
 		return false

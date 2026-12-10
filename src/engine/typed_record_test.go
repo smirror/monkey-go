@@ -7,7 +7,7 @@ func TestTypedRecordExecutionAndIdentity(t *testing.T){
 	executeTypedWant(t,s,"struct P{x:f64,y:i64};","()")
 	executeTypedWant(t,s,"let p=new P{y:2,x:42}; p","P {x: 42.0, y: 2}")
 	executeTypedWant(t,s,"p.x","42.0")
-	executeTypedWant(t,s,"type Alias=P; p==new Alias{x:42,y:2}","true")
+	executeTypedWant(t,s,"alias Alias=P; p==new Alias{x:42,y:2}","true")
 	executeTypedWant(t,s,"struct Q{x:f64,y:i64}; p==new Q{x:42,y:2}","false")
 	executeTypedWant(t,s,"type(p)","RECORD")
 	typedFailureWant(t,s,"let q:Q=p;","cannot assign P to Q")

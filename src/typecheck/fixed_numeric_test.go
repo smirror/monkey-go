@@ -25,7 +25,7 @@ func TestFixedNumericInference(t *testing.T) {
 		{"let a:i32=1; int(a)","i64"},
 		{"let a:f32=0.1; float(a)","f64"},
 		{"u8(42)","u8"},
-		{"type Byte=u8; Byte(42)","u8"},
+		{"alias Byte=u8; Byte(42)","u8"},
 		{"i32(\"-42\")","i32"},
 		{"f32(16777217)","f32"},
 		{"let a: Array[u8]=[1,255]; a.sort()","Array[u8]"},

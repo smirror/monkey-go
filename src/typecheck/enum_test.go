@@ -9,7 +9,7 @@ func TestEnumTypesAndPatterns(t *testing.T) {
 		{"enum E{Idle, Value(f64)}; match E.Value(42){E.Idle=>0.0,E.Value(x)=>x}","f64"},
 		{"enum E{A,B(i64,String)}; match E.B(42,\"x\"){E.A=>0,E.B(x,y)=>x+y.len()}","i64"},
 		{"enum E{A,B(Bool,Bool)}; match E.B(true,false){E.A=>0,E.B(true,_)=>1,E.B(false,true)=>2,E.B(false,false)=>3}","i64"},
-		{"enum E{A,B(i64)}; type Alias=E; match Alias.B(42){Alias.A=>0,E.B(x)=>x}","i64"},
+		{"enum E{A,B(i64)}; alias Alias=E; match Alias.B(42){Alias.A=>0,E.B(x)=>x}","i64"},
 		{"enum E{A,B(i64)}; let f=fn[T](x:T)->T{x}; f[E](E.A)","E"},
 		{"enum E{A,B(i64)}; match some(E.B(42)){None=>0,Some(E.A)=>0,Some(E.B(x))=>x}","i64"},
 		{"enum E{A(Never),B}; match E.B{E.B=>42}","i64"},
@@ -56,7 +56,7 @@ func TestUnifiedMemberResolution(t *testing.T) {
 	for _, tc := range []struct{ source, want string }{
 		{"enum E{A}; let E=[1]; E.len()", "ambiguous member qualifier E"},
 		{"enum E{A}; let E=[1]; E.A", "ambiguous member qualifier E"},
-		{"enum E{A}; type Alias=E; let Alias=[1]; Alias.A", "ambiguous member qualifier Alias"},
+		{"enum E{A}; alias Alias=E; let Alias=[1]; Alias.A", "ambiguous member qualifier Alias"},
 		{"enum E{A}; let f=fn(E:Array[i64])->i64{E.len()};", "ambiguous member qualifier E"},
 		{"enum E{A}; let mut E=[1]; E.A=2", "ambiguous member qualifier E"},
 		{"enum E{A}; E.A=E.A", "cannot assign to type member E.A"},
@@ -64,7 +64,7 @@ func TestUnifiedMemberResolution(t *testing.T) {
 		{"enum E{A}; let f=E.A; f()", "cannot call E"},
 		{"enum E{A(i64)}; let f=E.A", "requires 1 payload values"},
 		{"let String=[1]; String.len()", "ambiguous member qualifier String"},
-		{"enum E{A}; type print=E; print.A", "ambiguous member qualifier print"},
+		{"enum E{A}; alias print=E; print.A", "ambiguous member qualifier print"},
 	} {
 		t.Run(tc.source,func(t *testing.T){reject(t,tc.source,tc.want)})
 	}

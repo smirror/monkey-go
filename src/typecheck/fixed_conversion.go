@@ -2,6 +2,7 @@ package typecheck
 
 import (
 	"monkey-go/src/ast"
+	"monkey-go/src/literalfit"
 	"monkey-go/src/types"
 )
 
@@ -18,7 +19,11 @@ func (c *checker) typeConversion(node *ast.CallExpression, ret *returns) *types.
 
 func (c *checker) convertScalar(node *ast.CallExpression, callee ast.Expression, target *types.Type, ret *returns) *types.Type {
 	if !c.arity(node,1,1) {return nil}
-	actual:=c.expression(node.Arguments[0],wideLiteralHint(node.Arguments[0]),ret)
+	hint:=wideLiteralHint(node.Arguments[0])
+	if target.Kind()==types.Defined && literalfit.NumericLiteral(node.Arguments[0]){
+		hint=target.DefinedBase()
+	}
+	actual:=c.expression(node.Arguments[0],hint,ret)
 	c.note(callee,target)
 	if actual.Kind()==types.Never {return actual}
 	if !types.ExplicitConversion(c.solver.Resolve(actual),target) {

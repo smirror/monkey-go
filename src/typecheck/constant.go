@@ -35,6 +35,12 @@ func (c *checker) constantDeclaration(node *ast.LetStatement, ret *returns) *typ
 		c.errorAt(node.Span(), "cannot infer const type; provide an annotation")
 		return nil
 	}
+	// The existing constant folder has no nominal value representation.
+	// Reject rather than folding a nominal literal as its primitive base.
+	if containsDefined(actual){
+		c.errorAt(node.Span(),"defined types in const values are not supported yet")
+		return nil
+	}
 	folded, failure := consteval.Fold(node.Value, lookup, func(expr ast.Expression) ast.Expression {
 		return literalfit.Materialize(expr,c.solver.Resolve(c.nodes[expr]))
 	})
@@ -73,4 +79,12 @@ func (l interpreterLowering) constantDeclaration(node *ast.LetStatement) *ast.Le
 		out.Value = value
 	}
 	return &out
+}
+
+func containsDefined(t *types.Type)bool{
+	if t.Kind()==types.Defined{return true}
+	if t==nil{return false}
+	for _,a:=range t.Arguments(){if containsDefined(a){return true}}
+	for _,p:=range t.Parameters(){if containsDefined(p.Type){return true}}
+	return false
 }

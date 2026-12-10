@@ -2,7 +2,8 @@ package ast
 
 import "monkey-go/src/token"
 
-// TypeAliasStatement introduces a type name, not a runtime binding.
+// TypeAliasStatement is the shared declaration syntax for transparent alias
+// and independent type. Token.Literal distinguishes the two declarations.
 type TypeAliasStatement struct {
 	SourceLocation
 	Token token.Token

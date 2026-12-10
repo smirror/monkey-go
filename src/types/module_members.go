@@ -37,7 +37,7 @@ func (t *Type) PublicModuleMembers() ModuleMembers {
 // ExposesNominal checks exact closed types or concrete applications of an
 // exported family. Interface exports are never nominal receiver types.
 func (t *Type) ExposesNominal(receiver *Type) bool {
-	if !t.IsModuleNamespace() || (receiver.Kind()!=Struct && receiver.Kind()!=Enum) || receiver.IsModuleNamespace() {return false}
+	if !t.IsModuleNamespace() || (receiver.Kind()!=Struct && receiver.Kind()!=Enum && receiver.Kind()!=Defined) || receiver.IsModuleNamespace() {return false}
 	return ExportsNominal(t.moduleTypes,receiver)
 }
 
@@ -53,7 +53,7 @@ func (t *Type) OwnsExportedNominal(receiver *Type) bool {
 }
 
 func ExportsNominal(exported map[string]ExportedType,receiver *Type) bool {
-	if (receiver.Kind()!=Struct && receiver.Kind()!=Enum) || receiver.IsModuleNamespace() {return false}
+	if (receiver.Kind()!=Struct && receiver.Kind()!=Enum && receiver.Kind()!=Defined) || receiver.IsModuleNamespace() {return false}
 	for _,entry:=range exported {
 		if Equal(entry.Closed,receiver) || entry.Generic!=nil && entry.Generic.Matches(receiver) {return true}
 	}

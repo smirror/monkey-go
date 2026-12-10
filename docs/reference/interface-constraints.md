@@ -40,7 +40,7 @@ result type without a body; for example `scale(self, n: i64) -> i64`. Requiremen
 signatures. Interfaces are nominal: two declarations with the same methods
 are distinct contracts.
 
-A Struct or Enum implements an interface only after a matching top-level
+A Struct, Enum or defined numeric type implements an interface only after a matching top-level
 `impl Type: Interface { ... }` declaration. The implementation block contains
 method definitions whose receiver is the declared type. Parameter and result
 annotations may be omitted when supplied by the interface signature.

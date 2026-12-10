@@ -58,9 +58,17 @@ func compareHashKeys(hash *object.HashMap, left, right object.HashKey) int {
 	}
 	switch left.Type {
 	case object.INTEGER_OBJ:
+		// Primitive keys sort before defined keys. Independent nominal
+		// identities are ordered by declaration serial, then exact value.
+		if order:=cmp.Compare(left.Nominal,right.Nominal);order!=0{return order}
+		l,r:=hash.Pairs[left].Key,hash.Pairs[right].Key
+		if left.Nominal!=""{
+			l=l.(object.DefinedValue).BaseValue()
+			r=r.(object.DefinedValue).BaseValue()
+		}
 		// HashKey.Value is only the low word for a wide integer.
 		// Compare the original values to order all signed/unsigned widths.
-		return object.CompareNumbers(hash.Pairs[left].Key, hash.Pairs[right].Key)
+		return object.CompareNumbers(l,r)
 	case object.STRING_OBJ:
 		return cmp.Compare(hash.Pairs[left].Key.Inspect(), hash.Pairs[right].Key.Inspect())
 	default:

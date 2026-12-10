@@ -59,8 +59,8 @@ func (c *checker) activateModule(ns *types.Type,site *ast.LetStatement) {
 }
 
 func (c *checker) validMethodOwner(layout *types.Type,span token.Span,kind string) bool {
-	if (layout.Kind()!=types.Struct && layout.Kind()!=types.Enum) || layout.IsModuleNamespace() {
-		c.errorAt(span,"%s receiver requires a declared struct or enum",kind)
+	if (layout.Kind()!=types.Struct && layout.Kind()!=types.Enum && layout.Kind()!=types.Defined) || layout.IsModuleNamespace() {
+		c.errorAt(span,"%s receiver requires a declared struct or enum or defined type",kind)
 		return false
 	}
 	if c.ownedNominals[layout.NominalIdentity()] {return true}

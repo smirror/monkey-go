@@ -33,6 +33,12 @@ func (c *checker) typeAlias(node *ast.TypeAliasStatement) *types.Type {
 		c.errorAt(node.Target.Span(), "type alias must name a closed type")
 		return nil
 	}
+	if node.Token.Literal=="type" {
+		defined,err:=types.NewDefined(node.Name.Literal,typ)
+		if err!=nil{c.errorAt(node.Target.Span(),"%s",err.Error());return nil}
+		typ=defined
+		c.ownedNominals[typ.NominalIdentity()]=true
+	}
 	c.declaredTypes[node.Name.Literal] = typ
 	return types.UnitType
 }

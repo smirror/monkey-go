@@ -7,7 +7,11 @@ func (r *resolver) rootStatements(nodes []ast.Statement, ctx context) {
 		switch decl := node.(type) {
 		case *ast.TypeAliasStatement:
 			r.typeSyntax(decl.Target,ctx)
-			r.state.typeShapes[decl.Name.Literal] = r.annotationShape(decl.Target)
+			if decl.Token.Literal=="type" {
+				r.state.typeShapes[decl.Name.Literal]=annotationShape{}
+			}else{
+				r.state.typeShapes[decl.Name.Literal] = r.annotationShape(decl.Target)
+			}
 		case *ast.StructStatement:
 			for _,param:=range decl.TypeParameters {r.typeSyntax(param,ctx)}
 			for _,field:=range decl.Fields {r.typeSyntax(field.Type,ctx)}

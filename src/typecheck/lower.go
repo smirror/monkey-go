@@ -126,7 +126,11 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 		}
 	}
 	if expr,ok:=node.(ast.Expression);ok {
-		if literal:=literalfit.Materialize(expr,l.result.Analysis.Types[node]);literal!=nil {
+		typ:=l.result.Analysis.Types[node]
+		if typ.Kind()==types.Defined && literalfit.NumericLiteral(expr){
+			return lowerDefinedLiteral(expr,typ),false
+		}
+		if literal:=literalfit.Materialize(expr,typ);literal!=nil {
 			return literal,false
 		}
 	}

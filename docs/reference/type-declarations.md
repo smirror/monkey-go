@@ -10,20 +10,16 @@ let f: Identity = fn[U](x: U) -> U { x };
 f[UserId](entry[0]);
 ```
 
-`alias Name = Type` declares a transparent type alias. The old spelling
-`type Name = Type` still means an alias in this transitional implementation;
-**migrate existing alias declarations to `alias` now.** The agreed target
-assigns `type Name = Base` a distinct nominal identity, but that semantic
-cutover is not implemented yet (issue #365). Do not use the legacy spelling
-to express a distinct type. A type alias is exactly its
-target type, not a new nominal type. `struct Name`, `enum Name` and
-`interface Name` define distinct nominal declarations or contracts. Aliases
-are non-generic declarations of closed types; a target may include
-existing quantified callable types and structural constructors. Earlier
-aliases are visible in later annotations and explicit type arguments.
-Names occupy a separate type namespace from runtime values. The
-contextual keyword alias does not reserve the value name alias; the legacy
-contextual keyword type does not replace the type(value) builtin.
+`alias Name = Type` declares a transparent type alias. It preserves the
+target's identity and accepts closed types, including callable and nominal
+types. `type Name = Base` instead declares an independent nominal type.
+Both keywords are contextual; ordinary value bindings and `type(value)`
+retain their existing meaning.
+
+**Migration:** older code used `type Name = Type` to declare an alias.
+Replace that spelling with `alias Name = Type` to preserve the original
+identity and behavior. Do not change a transparent alias into a nominal
+type by accident.
 
 Only direct top-level declarations are supported, with no redefinition,
 reserved-type collisions, or forward/recursive alias dependencies. A
@@ -33,6 +29,58 @@ executed after checked lowering. Like macros, type names commit with a
 successful whole submission before runtime evaluation, so a later
 runtime error does not roll them back; a failed check commits nothing.
 Unchecked execution rejects type declarations.
+
+
+## Independent numeric types
+
+```monkey
+type UserId = i64
+type OrderId = i64
+alias Id = UserId
+let a: UserId = 1
+let b = Id(2)
+a + b // UserId(3)
+a + 1 // UserId(2)
+a == 1 // true (the literal fits UserId)
+i64(a) // 1
+```
+
+Each `type` declaration creates a distinct closed identity. In the initial
+implementation its base must be an implemented primitive integer or float
+type, including an alias of such a type. Non-numeric bases and chains of
+independent types are rejected rather than treated as aliases. An alias of
+a defined type preserves the defined identity.
+
+The basic arithmetic and ordering operations follow the base's checked
+rules; results retain the defined type, and comparisons yield Bool.
+Numeric literals may fit the base in a contextual defined-type position.
+Nonliteral primitive values require explicit conversion to/from the
+exact base; other widths can be converted in a separate explicit step.
+Direct comparison/arithmetic of different defined types or defined and
+primitive operands is rejected. A contextually fitted literal is not a
+primitive operand. Ordinary aggregate equality still uses structural
+comparison and distinct identities compare unequal inside aggregates.
+
+```monkey
+method UserId.next(self) -> UserId { self + 1 }
+let h = {1: "integer", UserId(1): "user", OrderId(1): "order"}
+h.len() // 3
+h[UserId(1)] // user
+```
+
+User-defined methods belong to the declared nominal identity, not to the
+base. Integer-based defined keys preserve nominal identity; primitive
+integer keys precede defined integer keys, then declaration identity
+(in declaration order) and exact numeric value determine canonical
+ordering. Defined floating-point keys are not hashable. `type(value)`
+reports DEFINED; display includes the name and base value. This boxed
+representation is an implementation choice, not a public ABI.
+
+Typed execution is required. Defined values in const expressions,
+non-numeric bases, qualified module construction syntax, VM execution
+and SMT translation are not yet supported in this slice. A module may
+export the type and callers may use a local alias to name it; ordinary
+method export/activation rules apply. See #365 for remaining work.
 
 ## Nominal structs
 

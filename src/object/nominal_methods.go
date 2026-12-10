@@ -56,7 +56,7 @@ func (r *nominalMethodRegistry) lookup(key methodIdentity) (*Function,bool) {
 // receiver/name. Concrete local calls still use their lexical binding;
 // checked imported and constrained calls use this nominal registry.
 func (e *Environment) RegisterNominalMethod(layout *types.Type,name string,fn *Function) bool {
-	if (layout.Kind()!=types.Struct && layout.Kind()!=types.Enum) || layout.IsModuleNamespace() || name=="" || fn==nil || e.methods==nil {
+	if (layout.Kind()!=types.Struct && layout.Kind()!=types.Enum && layout.Kind()!=types.Defined) || layout.IsModuleNamespace() || name=="" || fn==nil || e.methods==nil {
 		return false
 	}
 	key:=methodIdentity{layout.ID(),name}
@@ -75,6 +75,8 @@ func (e *Environment) LookupNominalMethod(receiver Object,name string) (*Functio
 		layout=v.layout
 	case *Enum:
 		layout=v.layout
+	case DefinedValue:
+		layout=v.DefinedType()
 	default:
 		return nil,false
 	}
