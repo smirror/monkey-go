@@ -7,6 +7,7 @@ import (
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/methods"
 	"monkey-go/src/object"
+	"monkey-go/src/types"
 	"monkey-go/src/token"
 )
 
@@ -51,6 +52,7 @@ func applyFunction(fn object.Object, args []object.Object) object.Object {
 	switch fn := fn.(type) {
 
 	case *object.Function:
+		if fn.Signature.Kind()==types.Quantified {return newError("generic callable requires a checked concrete specialization")}
 		if len(args) != len(fn.Parameters) {
 			return newError("wrong number of arguments. got=%d, want=%d", len(args), len(fn.Parameters))
 		}

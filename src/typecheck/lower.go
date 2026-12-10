@@ -33,9 +33,20 @@ func canLower(result *Result) bool {
 
 type interpreterLowering struct {
 	result *Result
+	skipSpecialization ast.Node
 }
 
 func (l interpreterLowering) node(node ast.Node) (ast.Node, bool) {
+	if expr,ok:=node.(ast.Expression);ok && node!=l.skipSpecialization {
+		if sig:=l.result.specializedValues[expr];sig!=nil {
+			inner:=l
+			inner.skipSpecialization=node
+			value:=ast.Rewrite(node,inner.node).(ast.Expression)
+			out:=&ast.SpecializedExpression{Value:value,Signature:sig}
+			ast.SetSpan(out,node.Span())
+			return out,false
+		}
+	}
 	switch n := node.(type) {
 	case *ast.LetStatement:
 		if n.Constant {
@@ -72,7 +83,10 @@ func (l interpreterLowering) node(node ast.Node) (ast.Node, bool) {
 func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 	switch n := node.(type) {
 	case *ast.FunctionLiteral:
-		return eraseFunctionAnnotations(n), true
+		out:=eraseFunctionAnnotations(n)
+		out.CheckedSignature=l.result.functionTemplates[n]
+		if out.CheckedSignature==nil {out.CheckedSignature=l.result.Analysis.Types[n]}
+		return out, true
 	case *ast.RecordLiteral:
 		return l.recordLiteral(n), true
 	case *ast.TupleLiteral:
@@ -106,13 +120,18 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 		if l.result.Analysis.ConstraintCalls[n]!=nil || l.result.Analysis.ImportedMethodCalls[n].Receiver!=nil {
 			out:=*n
 			out.ConstrainedMethod=true
+			out.CheckedSignature=l.result.callSignatures[n]
 			return &out,true
 		}
 		if id := l.result.Analysis.MethodCalls[n]; id != 0 {
 			out := *n
 			out.ResolvedMethod = l.result.Analysis.Bindings[id].Symbol.Name
+			out.CheckedSignature=l.result.callSignatures[n]
 			return &out, true
 		}
+		out:=*n
+		out.CheckedSignature=l.result.callSignatures[n]
+		return &out,true
 	case *ast.Pattern:
 		if n.Kind == ast.EnumPattern {
 			out := *n

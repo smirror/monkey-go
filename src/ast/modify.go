@@ -115,6 +115,10 @@ func modifyDeclarationChildren(node Statement, visit Modifier) Statement {
 
 func modifyExpressionChildren(node Expression, visit Modifier) Expression {
 	switch n := node.(type) {
+	case *SpecializedExpression:
+		out:=*n
+		out.Value=modifyExpression(n.Value,visit)
+		return &out
 	case *PrefixExpression:
 		copyNode := *n
 		copyNode.Right = modifyExpression(n.Right, visit)

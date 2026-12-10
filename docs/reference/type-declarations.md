@@ -196,10 +196,18 @@ If inference cannot determine the concrete runtime layout, an annotation is
 required. A closed type alias preserves the application identity.
 
 Generic functions can consume values of `Box[T]`, including reading and
-updating their fields under the ordinary value rules. Constructing an open
-nominal application inside an erased generic function is not supported yet:
-the runtime needs concrete nominal identity. Concrete specializations may
-have methods and explicit interface implementations. Generic receiver
+updating their fields under the ordinary value rules. Generic functions can
+also construct nominal applications using their type parameters. Checked
+callable signatures instantiate concrete layouts before execution; no
+runtime inference from payload values is needed.
+
+```monkey
+fn wrap[T](x: T) -> Box[T] { new Box[T] { value: x } }
+wrap(42).value; // 42
+wrap("text").value; // text
+```
+
+Concrete specializations may have methods and explicit interface implementations. Generic receiver
 declarations, bounded nominal parameters and recursive generic declarations
 are not supported. A non-generic recursive type can refer through an already
 declared generic family.

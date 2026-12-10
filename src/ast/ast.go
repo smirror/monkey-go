@@ -353,6 +353,7 @@ type FunctionLiteral struct {
 	Parameters     []*Identifier
 	ReturnType     *TypeExpression
 	Body           *BlockStatement
+	CheckedSignature *types.Type // lowered callable template; nil in unchecked syntax
 }
 
 func (fl *FunctionLiteral) expressionNode()      {}
@@ -428,6 +429,7 @@ type CallExpression struct {
 	ConstrainedMethod bool // checked constrained/imported method, resolved by nominal receiver identity
 	ConversionTarget *types.Type // checked static scalar conversion, no runtime receiver
 	BuiltinTarget string // checked Option/Result tag, independent of lexical value bindings
+	CheckedSignature *types.Type // checked callable instance, including receiver for methods
 }
 
 func (ce *CallExpression) expressionNode()      {}

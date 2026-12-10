@@ -56,6 +56,7 @@ func (c *checker) checkExplicitGeneric(fn *ast.FunctionLiteral, binder *ast.Iden
 		return nil
 	}
 	c.installGeneric(binder, poly, remember)
+	c.result.functionTemplates[fn]=poly
 	return c.note(fn, poly)
 }
 

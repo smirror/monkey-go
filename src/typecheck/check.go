@@ -64,6 +64,9 @@ type Result struct {
 	Quantified  map[semantic.BindingID][]types.ID
 	Next        *State
 	constants map[semantic.BindingID]ast.Expression
+	functionTemplates map[*ast.FunctionLiteral]*types.Type
+	specializedValues map[ast.Expression]*types.Type
+	callSignatures map[*ast.CallExpression]*types.Type
 }
 
 type checker struct {
@@ -126,6 +129,9 @@ func checkWithImports(program *ast.Program, previous *State, imports ImportResol
 		Operations: make(map[*ast.InfixExpression]types.Operation),
 		CallModes:  make(map[*ast.CallExpression][]semantic.ArgumentMode),
 		Quantified: make(map[semantic.BindingID][]types.ID),
+		functionTemplates:make(map[*ast.FunctionLiteral]*types.Type),
+		specializedValues:make(map[ast.Expression]*types.Type),
+		callSignatures:make(map[*ast.CallExpression]*types.Type),
 	}
 	if len(result.Diagnostics) != 0 {
 		return result
@@ -218,6 +224,9 @@ func (c *checker) finish() {
 		scheme.typ = c.solver.Resolve(scheme.typ)
 		c.schemes[id] = scheme
 	}
+	for fn,typ:=range c.result.functionTemplates{c.result.functionTemplates[fn]=c.solver.Resolve(typ)}
+	for expr,typ:=range c.result.specializedValues{c.result.specializedValues[expr]=c.solver.Resolve(typ)}
+	for call,typ:=range c.result.callSignatures{c.result.callSignatures[call]=c.solver.Resolve(typ)}
 	c.result.Type = c.solver.Resolve(c.result.Type)
 }
 

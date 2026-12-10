@@ -63,6 +63,7 @@ func (c *checker) callFunction(node *ast.CallExpression, fn *types.Type, ret *re
 		c.argument(node.Arguments[i], param.Type, modes[i], ret)
 	}
 	c.result.CallModes[node] = modes
+	c.result.callSignatures[node]=fn
 	return c.solver.Resolve(fn.Arguments()[0])
 }
 

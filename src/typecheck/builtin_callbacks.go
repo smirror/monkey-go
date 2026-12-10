@@ -128,6 +128,7 @@ func (c *checker) checkCallback(call *builtinInvocation, fn *types.Type, input [
 		fn = c.instantiate(fn,span)
 		call.args[1] = fn
 		c.note(call.node.Arguments[1], fn)
+		c.result.specializedValues[call.node.Arguments[1]]=fn
 	}
 	if fn.Kind() != types.Function || len(fn.Parameters()) != len(input) {
 		c.errorAt(span, "callback must be a function of arity %d", len(input))

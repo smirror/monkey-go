@@ -88,3 +88,17 @@ can also be specialized with `lib.identity[i64](42)`. Member brackets keep
 the type and value-coordinate candidates separate until the receiver has
 been checked. The discarded candidate cannot add lexical captures or
 produce diagnostics. See [typed modules](typed-modules.md).
+
+## Checked specialization
+
+The typed interpreter generates and caches a specialized executable body
+from the checked callable signature, preserving the original closure's
+captured cells and identity. This covers explicit and inferred generic
+calls, higher-rank arguments, monomorphic callable annotations, callbacks,
+and concrete nominal allocation/pattern layouts. Type arguments are not
+inferred from runtime payload values. Specializations are session-local
+and per closure, with a limit of 1024 distinct signatures per closure.
+Same-instantiation recursive calls reuse the cached body; changing the
+current explicit type arguments in a recursive call remains a static error.
+This is the interpreter specialization foundation, not a claim that the
+VM compiles generic functions or that every operation has unboxed storage.
