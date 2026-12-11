@@ -11,12 +11,15 @@ import (
 // copy small ranges and flatten nested views so that bound stays meaningful.
 func (a *Array) Slice(start, stop int64) *Array {
 	lo, hi := sequence.SliceBounds(a.Len(), start, stop)
+	if lo == hi {
+		return a.Rebuild(nil)
+	}
 	if a.storage == nil {
 		return a.Rebuild(slices.Clone(a.Elements[lo:hi]))
 	}
 	base, offset := sliceBase(a.storage)
 	n := hi - lo
-	if n > 0 && n >= base.Len()-base.Len()/2 {
+	if n >= base.Len()-base.Len()/2 {
 		return &Array{storage: &arraySliceStorage{base: base, offset: offset + lo, length: n}, mode: a.mode}
 	}
 	return a.Rebuild(copyStorageRange(base, offset+lo, n))

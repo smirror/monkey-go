@@ -31,3 +31,13 @@ func TestTypedSliceDiagnosticsAndPropagation(t *testing.T) {
 	typedFailureWant(t, s, "[1;2][:]", "cannot slice")
 	typedFailureWant(t, s, "let mut a=[1,2]; a[:]=[3]", "left side of assignment")
 }
+
+func TestUncheckedSliceFailuresAndShortCircuit(t *testing.T) {
+	s := NewSession(Options{})
+	typedFailureWant(t, s, "[1,2][true:]", "slice endpoint must be i64")
+	typedFailureWant(t, s, "42[:]", "cannot slice")
+	executeTypedWant(t, s, "let mut n=0; n", "0")
+	typedFailureWant(t, s, "[1,2][1/0:n+=1]", "division by zero")
+	executeTypedWant(t, s, "n", "0")
+	executeTypedWant(t, s, "let f=fn(){[1,2][if(true){return 42}else{0}:];0}; f()", "42")
+}

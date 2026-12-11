@@ -24,21 +24,26 @@ func TestSliceSyntaxAndSpan(t *testing.T) {
 			if (node.Start != nil) != tc.start || (node.Stop != nil) != tc.stop {
 				t.Fatal("incorrect omitted endpoints")
 			}
-			copyNode := ast.Modify(node, func(n ast.Node) ast.Node { return n }).(*ast.SliceExpression)
-			if copyNode == node || copyNode.Left == node.Left || copyNode.String() != node.String() {
-				t.Fatal("slice AST was not copied")
-			}
+			checkSliceCopy(t, node)
 		})
 	}
 	parseLocatedProgram(t, "a[lo:hi].len()")
 	parseLocatedProgram(t, "a[1:][0]")
 }
 
+func checkSliceCopy(t *testing.T, node *ast.SliceExpression) {
+	t.Helper()
+	copyNode := ast.Modify(node, func(n ast.Node) ast.Node { return n }).(*ast.SliceExpression)
+	if copyNode == node || copyNode.Left == node.Left {
+		t.Fatal("slice AST was not copied")
+	}
+	if copyNode.String() != node.String() {
+		t.Fatal("copied slice AST changed")
+	}
+}
+
 func TestUnsupportedSliceGrammar(t *testing.T) {
-	for _, source := range []string{"a[::2]", "a[1:3:2]", "a[1:2,0]", "a[0,1:2]", "a[1:", "a[:]"} {
-		if source == "a[:]" {
-			continue
-		}
+	for _, source := range []string{"a[::2]", "a[1:3:2]", "a[1:2,0]", "a[0,1:2]", "a[1:"} {
 		p := New(lexer.New(source))
 		p.ParseProgram()
 		if len(p.Errors()) == 0 {

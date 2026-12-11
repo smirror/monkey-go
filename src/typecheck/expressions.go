@@ -63,6 +63,8 @@ func (c *checker) composite(node ast.Expression, expected *types.Type, ret *retu
 		return c.conditional(n, expected, ret)
 	case *ast.MatchExpression:
 		return c.matchExpression(n, expected, ret)
+	case *ast.SliceExpression:
+		return c.sliceExpression(n, expected, ret)
 	default:
 		return c.collectionExpression(node, expected, ret)
 	}
@@ -84,8 +86,6 @@ func (c *checker) collectionExpression(node ast.Expression, expected *types.Type
 		return c.recordField(n, expected, ret)
 	case *ast.IndexExpression:
 		return c.subscript(n, ret)
-	case *ast.SliceExpression:
-		return c.sliceExpression(n, expected, ret)
 	default:
 		return c.callableOrMacro(node, expected, ret)
 	}
