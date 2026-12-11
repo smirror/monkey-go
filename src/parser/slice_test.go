@@ -1,0 +1,48 @@
+package parser
+
+import (
+	"monkey-go/src/ast"
+	"monkey-go/src/lexer"
+	"testing"
+)
+
+func TestSliceSyntaxAndSpan(t *testing.T) {
+	for _, tc := range []struct {
+		source string
+		start, stop bool
+	}{
+		{"a[1:3]", true, true},
+		{"a[:3]", false, true},
+		{"a[-2:]", true, false},
+		{"a[:]", false, false},
+		{"a[lo:hi]", true, true},
+	} {
+		t.Run(tc.source, func(t *testing.T) {
+			program := parseLocatedProgram(t, tc.source)
+			node := program.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.SliceExpression)
+			checkSpanText(t, node.Span(), tc.source)
+			if (node.Start != nil) != tc.start || (node.Stop != nil) != tc.stop {
+				t.Fatal("incorrect omitted endpoints")
+			}
+			copyNode := ast.Modify(node, func(n ast.Node) ast.Node { return n }).(*ast.SliceExpression)
+			if copyNode == node || copyNode.Left == node.Left || copyNode.String() != node.String() {
+				t.Fatal("slice AST was not copied")
+			}
+		})
+	}
+	parseLocatedProgram(t, "a[lo:hi].len()")
+	parseLocatedProgram(t, "a[1:][0]")
+}
+
+func TestUnsupportedSliceGrammar(t *testing.T) {
+	for _, source := range []string{"a[::2]", "a[1:3:2]", "a[1:2,0]", "a[0,1:2]", "a[1:", "a[:]"} {
+		if source == "a[:]" {
+			continue
+		}
+		p := New(lexer.New(source))
+		p.ParseProgram()
+		if len(p.Errors()) == 0 {
+			t.Fatalf("accepted %q", source)
+		}
+	}
+}

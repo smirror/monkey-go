@@ -63,6 +63,8 @@ func evalExpression(node ast.Expression, env *object.Environment) object.Object 
 		return evalMacroExpansion(node, env)
 	case *ast.IndexExpression:
 		return evalIndexExpressionNode(node, env)
+	case *ast.SliceExpression:
+		return evalSliceExpression(node, env)
 	case *ast.PropagateExpression:
 		return evalPropagation(node, env)
 	default:

@@ -84,6 +84,8 @@ func (c *checker) collectionExpression(node ast.Expression, expected *types.Type
 		return c.recordField(n, expected, ret)
 	case *ast.IndexExpression:
 		return c.subscript(n, ret)
+	case *ast.SliceExpression:
+		return c.sliceExpression(n, expected, ret)
 	default:
 		return c.callableOrMacro(node, expected, ret)
 	}

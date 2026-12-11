@@ -56,6 +56,10 @@ func (r *resolver) collectionExpression(expr ast.Expression, ctx context) {
 		r.recordLiteral(node, ctx)
 	case *ast.FieldExpression:
 		r.member(node, ctx)
+	case *ast.SliceExpression:
+		r.expression(node.Left, ctx)
+		r.expression(node.Start, ctx)
+		r.expression(node.Stop, ctx)
 	case *ast.IndexExpression:
 		if r.memberBracket(node,ctx) {return}
 		if node.Index == nil {

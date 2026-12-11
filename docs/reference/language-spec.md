@@ -540,6 +540,39 @@ Nominal types and contracts use their own declaration keywords:
 A type declaration is not a value binding; `type(value)` retains its builtin meaning.
 See [type declarations](type-declarations.md).
 
+### Array and String value slices
+
+`a[start:stop]` selects a half-open interval of an Array or String.
+Both endpoints are optional: start defaults to zero, stop to the
+receiver's length. Explicit endpoints must be i64. A negative endpoint
+is relative to the end; endpoints are clipped to the inclusive range
+from zero to length. If stop precedes start, return an empty value of the
+same collection type, not None. Strings use Unicode code points, not
+UTF-8 bytes or grapheme clusters.
+
+```monkey
+let mut a = [1, 2, 3, 4]
+let b = a[1:3]
+a[1] = 99
+b // [2, 3]
+"日本語🙂"[-2:] // 語🙂
+a[:2] // [1, 99]
+a[8:2] // []
+```
+
+Evaluate the receiver, then each present endpoint once from left to right;
+runtime errors and control transfers stop evaluation. Slices are ordinary
+values, not mutable views; nested values keep value semantics and explicit
+Ref objects keep their shared identity. Boxed arrays preserve independent
+Go-host element slots. Experimental immutable array storage shares ranges
+covering at least half the original base, copies small ranges, and flattens
+nested views. Strings materialize their selected code points. Array storage
+policy defaults are unchanged.
+
+This slice covers only Array and String in the typed and compatibility
+interpreters. Step syntax, slice assignment, Matrix/Tensor axis slicing,
+constant folding, VM and SMT slicing are not yet supported.
+
 ### Subscripts and indexed value updates
 
 A single pair of brackets contains one or more comma-separated coordinates:

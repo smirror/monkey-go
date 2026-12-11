@@ -2309,5 +2309,50 @@
         }
       }
     ]
+  },
+  {
+    "name": "array-slice-independent-values",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let mut a=[1,2,3,4]; let mut b=a[1:3]; a[1]=99; b[1]=42; (a,b)",
+        "want": {
+          "value": {
+            "type": "TUPLE",
+            "inspect": "([1, 99, 3, 4], [2, 42])"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "array-slice-clipping",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "let a=[1,2,3,4]; (a[:2],a[-2:],a[9:1],a[-99:99],a[:])",
+        "want": {
+          "value": {
+            "type": "TUPLE",
+            "inspect": "([1, 2], [3, 4], [], [1, 2, 3, 4], [1, 2, 3, 4])"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "string-slice-codepoints",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "\"a日本🙂z\"[-4:-1]",
+        "want": {
+          "value": {
+            "type": "STRING",
+            "inspect": "日本🙂"
+          }
+        }
+      }
+    ]
   }
 ]
