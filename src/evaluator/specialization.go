@@ -29,6 +29,7 @@ func specializeCallable(value object.Object,instance *types.Type)object.Object{
 		case *ast.CallExpression:
 			v.CheckedSignature=types.Substitute(v.CheckedSignature,sub)
 			v.ConversionTarget=types.Substitute(v.ConversionTarget,sub)
+			v.NumericParseTarget=types.Substitute(v.NumericParseTarget,sub)
 		case *ast.SpecializedExpression:v.Signature=types.Substitute(v.Signature,sub)
 		case *ast.RecordLiteral:v.Layout=types.Substitute(v.Layout,sub)
 		case *ast.EnumLiteral:v.Layout=types.Substitute(v.Layout,sub)

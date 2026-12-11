@@ -76,3 +76,34 @@ name for other numeric runtime objects.
 Constant evaluation uses the same literal fitting and operators, preserving
 numeric width. Explicit conversion calls are not permitted in constant
 expressions. The available floating-point widths are f32 and f64.
+
+## Recoverable decimal parsing
+
+```monkey
+i64.parse("42") // Ok(42)
+i64.parse("bad") // Err(invalid_syntax)
+u8.parse("256") // Err(overflow)
+u128.parse("18446744073709551616") // Ok(18446744073709551616)
+f32.parse("1.25") // Ok(1.25)
+```
+
+Every implemented primitive integer width and f32/f64 has the associated
+operation `T.parse(text: String) -> Result[T, String]`. It uses the same
+decimal grammar, signedness, range checks, round-to-nearest-even floating
+conversion and signed-zero/underflow behavior as the strict conversions.
+The complete string must match the grammar; malformed text returns
+`Err("invalid_syntax")` even if a prefix could overflow. A syntactically
+valid but out-of-range value returns `Err("overflow")`. Nonfinite spellings,
+whitespace, underscores, hexadecimal and non-ASCII digits are not accepted.
+Underflow follows the existing floating conversion rule, including rounded
+signed zero. Integer overflow never wraps.
+
+A wrong argument type or count is a diagnostic, not a recoverable
+parsing failure. Existing `int`, `float`, and `T(value)` remain strict
+and retain their diagnostics. Primitive type names work in ordinary and
+typed execution; transparent aliases (including exported module aliases)
+require static checking. Independent defined numeric types do not yet
+provide this associated member. It is not a first-class bound value and
+does not add a free-function alias or String.parseInt/parseFloat.
+String parsing remains unsupported in SMT, and this does not add generic
+VM function-call support.

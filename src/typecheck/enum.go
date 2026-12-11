@@ -48,10 +48,6 @@ func (c *checker) checkedVariant(layout *types.Type, span token.Span, variant to
 
 // Source member syntax is resolved before typing. The field denotes a
 // nominal variant, not a first-class callable or a runtime receiver.
-func (c *checker) enumMember(field *ast.FieldExpression, elements []ast.Expression, expected *types.Type, ret *returns) *types.Type {
-	return c.enumMemberForType(field,ast.TypeQualifier(field),elements,expected,ret)
-}
-
 func (c *checker) enumMemberForType(field *ast.FieldExpression,qualifier *ast.TypeExpression,elements []ast.Expression,expected *types.Type,ret *returns) *types.Type {
 	layout, payload := c.checkedVariant(c.constructionLayout(qualifier, expected), qualifier.Span(), field.Name, len(elements))
 	if layout == nil {

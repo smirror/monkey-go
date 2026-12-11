@@ -67,6 +67,7 @@ type Result struct {
 	functionTemplates map[*ast.FunctionLiteral]*types.Type
 	specializedValues map[ast.Expression]*types.Type
 	callSignatures map[*ast.CallExpression]*types.Type
+	numericParseTargets map[*ast.CallExpression]*types.Type
 }
 
 type checker struct {
@@ -131,6 +132,7 @@ func checkWithImports(program *ast.Program, previous *State, imports ImportResol
 		functionTemplates:make(map[*ast.FunctionLiteral]*types.Type),
 		specializedValues:make(map[ast.Expression]*types.Type),
 		callSignatures:make(map[*ast.CallExpression]*types.Type),
+		numericParseTargets:make(map[*ast.CallExpression]*types.Type),
 	}
 	if len(result.Diagnostics) != 0 {
 		return result

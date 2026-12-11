@@ -228,3 +228,5 @@ The default short constructors `some(value)`, `none()`, `ok(value)` and
 `err(value)` are equivalent to the qualified Option/Result constructors.
 They are ordinary prelude functions; qualified construction does not
 resolve through a shadowing local binding of a short constructor name.
+
+For recoverable numeric text conversion use the destination type's `parse` operation, such as `i64.parse(text)` or `u128.parse(text)`. See [fixed-width numeric values](fixed-numeric.md#recoverable-decimal-parsing).

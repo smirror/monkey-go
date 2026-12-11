@@ -428,6 +428,7 @@ type CallExpression struct {
 	ResolvedMethod string // private closure symbol, set by checked lowering only
 	ConstrainedMethod bool // checked constrained/imported method, resolved by nominal receiver identity
 	ConversionTarget *types.Type // checked static scalar conversion, no runtime receiver
+	NumericParseTarget *types.Type // checked Type.parse call, no runtime receiver
 	BuiltinTarget string // checked Option/Result tag, independent of lexical value bindings
 	CheckedSignature *types.Type // checked callable instance, including receiver for methods
 }

@@ -1,0 +1,56 @@
+package typecheck
+
+import (
+	"monkey-go/src/ast"
+	"monkey-go/src/types"
+)
+
+// Resolve qualification once. Keep the existing type/value ambiguity rule
+// and exact module export identity; the selected member decides whether
+// this is a constructor, associated operation or (future) constant.
+func(c *checker) typeMemberQualifier(field *ast.FieldExpression)(*ast.TypeExpression,bool){
+	if qualifier,chosen:=c.moduleEnumQualifier(field);chosen{return qualifier,true}
+	if c.result.Analysis.TypeMembers[field]{return ast.TypeQualifier(field),true}
+	return nil,false
+}
+func(c *checker) typeMemberCall(node *ast.CallExpression,field *ast.FieldExpression,qualifier *ast.TypeExpression,expected *types.Type,ret *returns)*types.Type{
+	if target,chosen:=c.numericParseMember(field,qualifier);chosen{
+		if target==nil||!c.arity(node,1,1){return nil}
+		actual:=c.expression(node.Arguments[0],types.Text,ret)
+		result:=construct(types.Result,target,types.Text)
+		c.note(field,functionType([]types.Parameter{{Type:types.Text}},result))
+		c.result.numericParseTargets[node]=target
+		if actual.Kind()==types.Never{return actual}
+		return result
+	}
+	if c.scalarMemberError(field,true){return nil}
+	if ast.IsTaggedQualifier(field){return c.taggedMember(field,node.Arguments,expected,ret)}
+	return c.enumMemberForType(field,qualifier,node.Arguments,expected,ret)
+}
+func(c *checker) typeMemberValue(field *ast.FieldExpression,qualifier *ast.TypeExpression,expected *types.Type,ret *returns)*types.Type{
+	if _,chosen:=c.numericParseMember(field,qualifier);chosen{
+		c.errorAt(field.Span(),"numeric type member parse must be called")
+		return nil
+	}
+	if c.scalarMemberError(field,false){return nil}
+	if ast.IsTaggedQualifier(field){return c.taggedMember(field,nil,expected,ret)}
+	return c.enumMemberForType(field,qualifier,nil,expected,ret)
+}
+
+// Only primitive numeric identities (including transparent aliases) have
+// this member. Do not intercept a user enum variant also named parse, or
+// instantiate an unrelated generic nominal family merely to test a name.
+func(c *checker) numericParseMember(field *ast.FieldExpression,qualifier *ast.TypeExpression)(*types.Type,bool){
+	if field.Name.Literal!="parse"{return nil,false}
+	var target *types.Type
+	if qualifier.Qualifier.Literal!=""{
+		entry,ok:=c.moduleType(qualifier)
+		if !ok{return nil,true}
+		target=entry.Closed
+	}else{
+		target=c.declaredTypes[qualifier.Token.Literal]
+		if target==nil{target,_=types.SourcePrimitive(qualifier.Token.Literal)}
+	}
+	if !types.RuntimeNumeric(target){return nil,false}
+	return c.annotation(qualifier),true
+}

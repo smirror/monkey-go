@@ -101,6 +101,16 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 			return l.enumMember(n, nil, n.Span()), true
 		}
 	case *ast.CallExpression:
+		if target:=l.result.numericParseTargets[n];target!=nil{
+			out:=*n
+			out.NumericParseTarget=target
+			// A type qualifier is not a value expression. Only lower the
+			// arguments, just as for the existing tagged constructors.
+			out.Function=ast.Modify(n.Function,func(node ast.Node)ast.Node{return node}).(ast.Expression)
+			out.Arguments=make([]ast.Expression,len(n.Arguments))
+			for i,arg:=range n.Arguments{out.Arguments[i]=ast.Rewrite(arg,l.node).(ast.Expression)}
+			return &out,false
+		}
 		if l.result.Analysis.TypeCalls[n] {
 			out:=*n
 			out.ConversionTarget=l.result.Analysis.Types[n.Function]

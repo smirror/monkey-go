@@ -8,16 +8,10 @@ import (
 )
 
 func (c *checker) memberCall(node *ast.CallExpression, field *ast.FieldExpression, expected *types.Type, ret *returns) *types.Type {
-	if qualifier,chosen:=c.moduleEnumQualifier(field);chosen {
-		if qualifier==nil {return nil}
+	if qualifier,chosen:=c.typeMemberQualifier(field);chosen {
+		if qualifier==nil{return nil}
 		c.result.CallModes[node]=make([]semantic.ArgumentMode,len(node.Arguments))
-		return c.enumMemberForType(field,qualifier,node.Arguments,expected,ret)
-	}
-	if c.result.Analysis.TypeMembers[field] {
-		c.result.CallModes[node] = make([]semantic.ArgumentMode, len(node.Arguments))
-		if c.scalarMemberError(field,true) { return nil }
-		if ast.IsTaggedQualifier(field) { return c.taggedMember(field,node.Arguments,expected,ret) }
-		return c.enumMember(field, node.Arguments, expected, ret)
+		return c.typeMemberCall(node,field,qualifier,expected,ret)
 	}
 	op, intrinsic := methods.Operation(field.Name.Literal)
 	var hint *types.Type

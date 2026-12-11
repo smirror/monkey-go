@@ -74,14 +74,9 @@ func (c *checker) requireRecordFields(node *ast.RecordLiteral, fields recordFiel
 }
 
 func (c *checker) recordField(node *ast.FieldExpression, expected *types.Type, ret *returns) *types.Type {
-	if qualifier,chosen:=c.moduleEnumQualifier(node);chosen {
-		if qualifier==nil {return nil}
-		return c.enumMemberForType(node,qualifier,nil,expected,ret)
-	}
-	if c.result.Analysis.TypeMembers[node] {
-		if c.scalarMemberError(node,false) { return nil }
-		if ast.IsTaggedQualifier(node) { return c.taggedMember(node,nil,expected,ret) }
-		return c.enumMember(node, nil, expected, ret)
+	if qualifier,chosen:=c.typeMemberQualifier(node);chosen{
+		if qualifier==nil{return nil}
+		return c.typeMemberValue(node,qualifier,expected,ret)
 	}
 	receiver := c.expression(node.Left, nil, ret)
 	if receiver.Kind() == types.Never {

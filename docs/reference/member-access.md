@@ -75,3 +75,11 @@ Module-qualified type names such as `lib.Point` can appear in annotations,
 record construction and enum patterns. `lib.Event.Value(x)` uses a public
 exported enum, not a runtime record field; an exported type name alone is
 not a value. See [typed modules](typed-modules.md).
+
+Numeric types also expose the associated operation `i64.parse("42")` and
+the corresponding operation on all supported numeric widths. These return
+Result rather than raising input-conversion diagnostics; transparent scalar
+aliases preserve this type member. The same type qualifier resolution is
+used for exported module types, enum constructors and associated numeric
+operations. A user enum variant named parse is still its own constructor.
+See [recoverable decimal parsing](fixed-numeric.md#recoverable-decimal-parsing).
