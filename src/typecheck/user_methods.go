@@ -110,14 +110,3 @@ func(c *checker) finishMethodCall(node *ast.CallExpression,field *ast.FieldExpre
 	c.result.callSignatures[node]=full
 	return result
 }
-
-// A declared method name may be known before the receiver type is known.
-// Preserve the existing restriction for colliding lazy callable fields.
-func (c *checker) eagerMemberArguments(node *ast.CallExpression) bool {
-	for _, arg := range c.result.Analysis.Calls[node].Arguments {
-		if arg.Mode==semantic.Eager {
-			return true
-		}
-	}
-	return false
-}

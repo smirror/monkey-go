@@ -39,7 +39,7 @@ func (c *checker) memberCall(node *ast.CallExpression, field *ast.FieldExpressio
 		return c.importedMethodCall(node,field,receiver,method,nil,ret)
 	}
 	if receiver.Kind() == types.Struct {
-		return c.recordMemberCall(node, field, receiver, intrinsic || c.eagerMemberArguments(node), ret)
+		return c.recordMemberCall(node, field, receiver, ret)
 	}
 	if receiver.Kind() == types.Enum {
 		c.errorAt(field.Name.Span,"unknown method %s on %s",field.Name.Literal,Display(receiver))
@@ -64,27 +64,11 @@ func methodReceiverHint(op string, expected *types.Type) *types.Type {
 	return nil
 }
 
-func (c *checker) recordMemberCall(node *ast.CallExpression, field *ast.FieldExpression, receiver *types.Type, intrinsicName bool, ret *returns) *types.Type {
+func (c *checker) recordMemberCall(node *ast.CallExpression, field *ast.FieldExpression, receiver *types.Type, ret *returns) *types.Type {
 	_, fn, present := receiver.FieldIndex(field.Name.Literal)
 	if !present {
 		c.errorAt(field.Name.Span, "unknown field %s on %s", field.Name.Literal, Display(receiver))
 		return nil
-	}
-	if intrinsicName {
-		// Lexical resolution treats registered method names as eager. A
-		// same-named lazy callable field must be read into a binding first.
-		params := fn
-		if fn.Kind() == types.Quantified {
-			params = fn.Arguments()[0] // inspect modes without instantiating type arguments
-		}
-		if params.Kind() == types.Function {
-			for _, param := range params.Parameters() {
-				if param.ByName {
-					c.errorAt(field.Name.Span, "read lazy callable field into a binding before calling it")
-					return nil
-				}
-			}
-		}
 	}
 	c.note(field, fn)
 	return c.callFunction(node, fn, ret)

@@ -11,7 +11,11 @@ func (r *resolver) call(node *ast.CallExpression, ctx context) {
 	if r.typeCall(node, ctx) { sig=signature{known:true} } else { sig=r.resolveCallTarget(node.Function,ctx) }
 	call := Call{Arguments: make([]Argument, len(node.Arguments))}
 	for i, expr := range node.Arguments {
-		call.Arguments[i] = r.argument(expr, sig.mode(i), ctx)
+		mode := sig.mode(i)
+		if checked := r.callModes[node]; len(checked) == len(node.Arguments) {
+			mode = checked[i]
+		}
+		call.Arguments[i] = r.argument(expr, mode, ctx)
 	}
 	r.result.Calls[node] = call
 }
@@ -66,6 +70,8 @@ func (r *resolver) resolveCallTarget(expr ast.Expression, ctx context) signature
 		if r.member(field, ctx) {
 			return signature{known: true}
 		}
+			// A name-based eager mode is only a provisional lexical interpretation
+		// for checked member calls; it is not the receiver's calling convention.
 		declared := r.captureMethodCandidates(field.Name.Literal, ctx)
 		if _, intrinsic := methods.Operation(field.Name.Literal); intrinsic || declared || r.state.interfaceMethods[field.Name.Literal] {
 			return signature{known: true}

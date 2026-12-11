@@ -39,6 +39,5 @@ func TestUserMethodTypeRejections(t *testing.T) {
 		{"struct P{x:i64}; method P.f(self){self.g()}; method P.g(self){1}","unknown field g"},
 		{"struct P{x:i64}; method P.f(self,n){n}","cannot infer closed method type"},
 		{"struct P{x:i64}; method P.f(self,x:i64,x:i64){1}","duplicate method parameter"},
-		{"struct P{x:i64}; method P.f(self,x:i64){x}; struct Q{f:fn(lazy i64)->i64}; new Q{f:fn(lazy x:i64){x}}.f(1)","read lazy callable field into a binding"},
 	} {t.Run(tc.source,func(t *testing.T){reject(t,tc.source,tc.want)})}
 }

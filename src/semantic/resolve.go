@@ -12,6 +12,7 @@ import (
 type resolver struct {
 	result *Analysis
 	state  *State
+	callModes map[*ast.CallExpression][]ArgumentMode // checked member signatures from a prior analysis pass
 	bracketCaptures map[FrameID]map[BindingID]Capture // optional deferred value-coordinate captures
 }
 
@@ -29,12 +30,20 @@ type activeLoop struct {
 // analysis: no evaluator, module source, host builtin or IO is invoked.
 // The caller can retain previous on failure or use Next after acceptance.
 func Resolve(program *ast.Program, previous *State) *Analysis {
+	return ResolveWithCallModes(program, previous, nil)
+}
+
+// ResolveWithCallModes rebuilds lexical identities, scopes and captures using
+// the supplied source-call modes. The caller must verify these modes against
+// the checked callable signatures before publishing the resulting analysis.
+// No provisional analysis or its state is reused.
+func ResolveWithCallModes(program *ast.Program, previous *State, modes map[*ast.CallExpression][]ArgumentMode) *Analysis {
 	if previous == nil || previous.names == nil {
 		previous = NewState(Options{})
 	}
 	state := previous.copy()
 	result := newAnalysis(program, state)
-	r := resolver{result: result, state: state}
+	r := resolver{result: result, state: state, callModes: modes}
 	root := &scope{info: result.Scopes[rootScopeID], names: state.names}
 	if program == nil {
 		r.errorAt(token.Span{}, "missing program")

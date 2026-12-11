@@ -38,6 +38,9 @@ point.x;
   are not runtime values. A type-qualified construction does not evaluate
   a receiver; its payload arguments are evaluated exactly once, left to
   right. A value member call evaluates its receiver once before arguments.
+  The selected callable signature determines eager versus by-name arguments;
+  an unrelated method or intrinsic name does not change a record field's
+  evaluation convention.
 - In a pattern, a qualified variant always uses the type namespace:
   runtime value access is not pattern syntax. The qualifier and tag must
   resolve to the nominal declaration. Payload patterns are checked normally.
