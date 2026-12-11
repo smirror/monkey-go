@@ -19,7 +19,7 @@ func TestArraySliceValueAndRetention(t *testing.T) {
 	for _, mode := range []ArrayStorageMode{BoxedArrays, ChunkedArrays, PackedArrays, AdaptiveArrays} {
 		base := sliceTestBase(mode)
 		wide := base.Slice(32, 224)
-		assertSliceValue(t, wide, 192, 32, 223)
+		assertSliceValue(t, wide, sliceExpectation{192, 32, 223})
 		assertSmallSliceCopied(t, wide)
 		if base.storage != nil {
 			assertSharedSlice(t, base, wide)
@@ -31,7 +31,7 @@ func TestArraySliceValueAndRetention(t *testing.T) {
 func assertSmallSliceCopied(t *testing.T, wide *Array) {
 	t.Helper()
 	small := wide.Slice(1, 2)
-	assertSliceValue(t, small, 1, 33, 33)
+	assertSliceValue(t, small, sliceExpectation{1, 33, 33})
 	if _, shared := small.storage.(*arraySliceStorage); shared {
 		t.Fatal("small nested slice retained its large base")
 	}
@@ -66,24 +66,29 @@ func assertSliceUpdates(t *testing.T, base, wide *Array) {
 	if !ok {
 		t.Fatal("slice update failed")
 	}
-	assertSliceValue(t, updated, 192, 32, 42)
-	assertSliceValue(t, wide, 192, 32, 223)
-	assertSliceValue(t, base, 256, 0, 255)
-	assertSliceValue(t, wide.Push(&Integer{Value: 99}), 193, 32, 99)
-	assertSliceValue(t, base.Slice(128, 256).Push(&Integer{Value: 99}), 129, 128, 99)
+	assertSliceValue(t, updated, sliceExpectation{192, 32, 42})
+	assertSliceValue(t, wide, sliceExpectation{192, 32, 223})
+	assertSliceValue(t, base, sliceExpectation{256, 0, 255})
+	assertSliceValue(t, wide.Push(&Integer{Value: 99}), sliceExpectation{193, 32, 99})
+	assertSliceValue(t, base.Slice(128, 256).Push(&Integer{Value: 99}), sliceExpectation{129, 128, 99})
 	boxes := wide.CopyElements()
 	boxes[0] = &Integer{Value: -1}
-	assertSliceValue(t, wide, 192, 32, 223)
+	assertSliceValue(t, wide, sliceExpectation{192, 32, 223})
 }
 
-func assertSliceValue(t *testing.T, value *Array, length int, first, last int64) {
+type sliceExpectation struct {
+	length int
+	first, last int64
+}
+
+func assertSliceValue(t *testing.T, value *Array, want sliceExpectation) {
 	t.Helper()
-	if value.Len() != length {
+	if value.Len() != want.length {
 		t.Fatal("incorrect slice length")
 	}
-	assertSliceInteger(t, value, 0, first)
-	assertSliceInteger(t, value, -1, last)
-	if _, ok := value.At(int64(length)); ok {
+	assertSliceInteger(t, value, 0, want.first)
+	assertSliceInteger(t, value, -1, want.last)
+	if _, ok := value.At(int64(want.length)); ok {
 		t.Fatal("slice exposed a base element outside its range")
 	}
 }
@@ -100,7 +105,7 @@ func TestBoxedSliceHostSlotsIndependent(t *testing.T) {
 	base := &Array{Elements: []Object{&Integer{Value: 1}, &Integer{Value: 2}}}
 	view := base.Slice(0, 2)
 	view.Elements[0] = &Integer{Value: 3}
-	assertSliceValue(t, base, 2, 1, 2)
+	assertSliceValue(t, base, sliceExpectation{2, 1, 2})
 	empty := base.Slice(0, 0)
 	if empty.Elements != nil {
 		t.Fatal("empty boxed slice retains backing allocation")
@@ -118,8 +123,8 @@ func TestPackedSliceTypeChangingUpdates(t *testing.T) {
 	if first.Inspect() != "text" {
 		t.Fatal("packed slice fallback changed value")
 	}
-	assertSliceValue(t, view, 192, 0, 191)
-	assertSliceValue(t, base, 256, 0, 255)
+	assertSliceValue(t, view, sliceExpectation{192, 0, 191})
+	assertSliceValue(t, base, sliceExpectation{256, 0, 255})
 	grown := base.Slice(128, 256).Push(&String{Value: "tail"})
 	last, _ := grown.At(-1)
 	if last.Inspect() != "tail" || grown.Len() != 129 {
