@@ -60,11 +60,13 @@ func (t *Type) Variants() []Variant {
 	if t.Kind() != Enum {
 		return nil
 	}
+	t.materializeLayout()
 	return cloneVariants(t.variants)
 }
 
 func (t *Type) VariantIndex(name string) (int, []*Type, bool) {
 	if t.Kind() == Enum {
+		t.materializeLayout()
 		for i, variant := range t.variants {
 			if variant.Name == name {
 				return i, slices.Clone(variant.Payload), true

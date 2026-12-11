@@ -139,10 +139,6 @@ func (c *checker) namedType(node *ast.TypeExpression) *types.Type {
 	if kind, ok := types.SourceConstructor(name); ok {
 		return c.constructorAnnotation(node, kind)
 	}
-	if name==c.definingGeneric {
-		c.errorAt(node.Span(),"recursive generic nominal types are not supported yet: %s",name)
-		return nil
-	}
 	c.errorAt(node.Span(), "unknown or unsupported type: %s", name)
 	return nil
 }

@@ -53,11 +53,13 @@ func (t *Type) Fields() []Field {
 	if t.Kind() != Struct {
 		return nil
 	}
+	t.materializeLayout()
 	return slices.Clone(t.fields)
 }
 
 func (t *Type) FieldIndex(name string) (int, *Type, bool) {
 	if t.Kind() == Struct {
+		t.materializeLayout()
 		for i, field := range t.fields {
 			if field.Name == name {
 				return i, field.Type, true

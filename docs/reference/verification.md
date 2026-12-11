@@ -340,7 +340,8 @@ is implied.
 
 ### Recursive nominal layout boundary
 
-The typed interpreter supports recursive non-generic nominal types. This
+The typed interpreter supports recursive non-generic nominal types and
+regular recursive generic nominal types. This
 verification backend still registers finite, acyclic SMT layouts only.
 A recursive layout is rejected explicitly when its registration revisits
 an active type identity, rather than unfolding it indefinitely or claiming
