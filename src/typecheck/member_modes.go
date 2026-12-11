@@ -14,48 +14,14 @@ import (
 // move declarations and captures between already resolved frames. The
 // ordinary path remains one pass when all modes already agree.
 func checkWithImports(program *ast.Program, previous *State, imports ImportResolver, moduleDefinition bool) *Result {
-	hints := make(map[*ast.CallExpression][]semantic.ArgumentMode)
-	triedEager := false
+	reconcile := memberModeReconciliation{hints: make(map[*ast.CallExpression][]semantic.ArgumentMode)}
 	const maxPasses = 4
-	for pass := 0; ; pass++ {
-		result := checkMemberPass(program, previous, imports, moduleDefinition, hints)
-		changed := false
-		for call, modes := range result.CallModes {
-			if !memberModeTarget(call) || !differentModes(result.Analysis.Calls[call], modes) {
-				continue
-			}
-			hints[call] = slices.Clone(modes)
-			changed = true
-		}
-		// An unresolved member's candidate frame can reject a return,
-		// propagation or declaration before the checker sees its receiver.
-		// Try the eager lexical interpretation for such candidates once.
-		// It is never accepted unless the actual checked modes agree.
-		if !changed && !triedEager && candidateBoundaryError(result.Analysis.Diagnostics) {
-			for call, info := range result.Analysis.Calls {
-				if !memberModeTarget(call) || hints[call] != nil {
-					continue
-				}
-				modes := make([]semantic.ArgumentMode, len(info.Arguments))
-				unresolved := false
-				for i, arg := range info.Arguments {
-					modes[i] = arg.Mode
-					if arg.Mode == semantic.UnresolvedMode {
-						modes[i] = semantic.Eager
-						unresolved = true
-					}
-				}
-				if unresolved {
-					hints[call] = modes
-					changed = true
-				}
-			}
-			triedEager = true
-		}
-		if !changed {
+	for pass := 1; ; pass++ {
+		result := checkMemberPass(program, previous, imports, moduleDefinition, reconcile.hints)
+		if !reconcile.retry(result) {
 			return result
 		}
-		if pass+1 >= maxPasses {
+		if pass == maxPasses {
 			result.Next = nil
 			result.Diagnostics = append(result.Diagnostics, diagnostic.Diagnostic{
 				Kind: DiagnosticKind, Span: program.Span(),
@@ -64,6 +30,66 @@ func checkWithImports(program *ast.Program, previous *State, imports ImportResol
 			return result
 		}
 	}
+}
+
+type memberModeReconciliation struct {
+	hints      map[*ast.CallExpression][]semantic.ArgumentMode
+	triedEager bool
+}
+
+func (r *memberModeReconciliation) retry(result *Result) bool {
+	if r.learnCheckedModes(result) {
+		return true
+	}
+	if r.triedEager || !candidateBoundaryError(result.Analysis.Diagnostics) {
+		return false
+	}
+	r.triedEager = true
+	return r.tryEagerCandidates(result.Analysis)
+}
+
+func (r *memberModeReconciliation) learnCheckedModes(result *Result) bool {
+	changed := false
+	for call, modes := range result.CallModes {
+		if memberModeTarget(call) && differentModes(result.Analysis.Calls[call], modes) {
+			r.hints[call] = slices.Clone(modes)
+			changed = true
+		}
+	}
+	return changed
+}
+
+// An unresolved member's candidate frame can reject a return,
+// propagation or declaration before the checker sees its receiver.
+// Try the eager lexical interpretation for such candidates once.
+func (r *memberModeReconciliation) tryEagerCandidates(analysis *semantic.Analysis) bool {
+	changed := false
+	for call, info := range analysis.Calls {
+		if !memberModeTarget(call) || r.hints[call] != nil {
+			continue
+		}
+		if modes := provisionalEagerModes(info); modes != nil {
+			r.hints[call] = modes
+			changed = true
+		}
+	}
+	return changed
+}
+
+func provisionalEagerModes(info semantic.Call) []semantic.ArgumentMode {
+	modes := make([]semantic.ArgumentMode, len(info.Arguments))
+	unresolved := false
+	for i, arg := range info.Arguments {
+		modes[i] = arg.Mode
+		if arg.Mode == semantic.UnresolvedMode {
+			modes[i] = semantic.Eager
+			unresolved = true
+		}
+	}
+	if !unresolved {
+		return nil
+	}
+	return modes
 }
 
 func memberModeTarget(call *ast.CallExpression) bool {

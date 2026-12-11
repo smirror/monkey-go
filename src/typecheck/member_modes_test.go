@@ -19,28 +19,43 @@ func TestReceiverCheckedArgumentFrames(t *testing.T) {
 		{"unknown eager field", "struct Q{f:fn(i64)->i64}; let q=new Q{f:fn(x:i64){x}}; let mut n=0; q.f(n+=1)", semantic.Eager},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			result := engine.AnalyzeTypes("member.mk", tc.source)
-			if result.Next == nil || len(result.Diagnostics) != 0 {
-				t.Fatalf("diagnostics: %+v", result.Diagnostics)
-			}
-			a := result.Analysis
-			stmts := a.Program.Statements
-			call := stmts[len(stmts)-1].(*ast.ExpressionStatement).Expression.(*ast.CallExpression)
-			arg := a.Calls[call].Arguments[0]
-			if arg.Mode != tc.mode || result.CallModes[call][0] != tc.mode {
-				t.Fatalf("semantic and checked modes disagree: %v, %v", arg.Mode, result.CallModes[call])
-			}
-			name := call.Arguments[0].(*ast.InfixExpression).Left.(*ast.Identifier)
-			ref := a.References[name]
-			if tc.mode == semantic.ByName {
-				frame := a.Frames[arg.Frame]
-				if frame == nil || frame.Kind != semantic.DeferredFrame || !frame.Captures[ref.Binding].ByCell || ref.Access != semantic.CaptureAccess {
-					t.Fatal("lazy argument did not retain its actual thunk and captured cell")
-				}
-			} else if arg.Frame != 0 || ref.Access != semantic.GlobalAccess {
-				t.Fatal("eager argument retained a candidate frame or capture")
-			}
+			assertReceiverArgumentFrame(t, tc.source, tc.mode)
 		})
+	}
+}
+
+func assertReceiverArgumentFrame(t *testing.T, source string, mode semantic.ArgumentMode) {
+	t.Helper()
+	result := engine.AnalyzeTypes("member.mk", source)
+	if result.Next == nil || len(result.Diagnostics) != 0 {
+		t.Fatalf("diagnostics: %+v", result.Diagnostics)
+	}
+	a := result.Analysis
+	stmts := a.Program.Statements
+	call := stmts[len(stmts)-1].(*ast.ExpressionStatement).Expression.(*ast.CallExpression)
+	arg := a.Calls[call].Arguments[0]
+	if arg.Mode != mode || result.CallModes[call][0] != mode {
+		t.Fatalf("semantic and checked modes disagree: %v, %v", arg.Mode, result.CallModes[call])
+	}
+	name := call.Arguments[0].(*ast.InfixExpression).Left.(*ast.Identifier)
+	ref := a.References[name]
+	if mode == semantic.ByName {
+		assertDeferredMemberFrame(t, a, arg, ref)
+		return
+	}
+	if arg.Frame != 0 || ref.Access != semantic.GlobalAccess {
+		t.Fatal("eager argument retained a candidate frame or capture")
+	}
+}
+
+func assertDeferredMemberFrame(t *testing.T, a *semantic.Analysis, arg semantic.Argument, ref semantic.Reference) {
+	t.Helper()
+	frame := a.Frames[arg.Frame]
+	if frame == nil || frame.Kind != semantic.DeferredFrame {
+		t.Fatal("lazy argument did not retain its actual thunk")
+	}
+	if !frame.Captures[ref.Binding].ByCell || ref.Access != semantic.CaptureAccess {
+		t.Fatal("lazy argument did not capture the mutable cell")
 	}
 }
 
