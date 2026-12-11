@@ -24,7 +24,9 @@ payload lists allow a trailing comma; construction follows ordinary call
 argument syntax. Non-generic recursive declarations and forward references
 within a consecutive declaration group are supported; see
 [recursive nominal types](type-declarations.md#recursive-nominal-types).
-Explicit integer discriminants and recursive generic declarations remain unsupported.
+Explicit integer discriminants remain unsupported. Recursive generic
+enums with unchanged type arguments are supported within consecutive
+generic declaration groups.
 
 Qualified construction uses `Type.Variant`, sharing ordinary member/call
 syntax rather than a separate Enum operator. No global constructor binding,

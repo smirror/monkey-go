@@ -64,19 +64,26 @@ func(g *NominalGroup) Seal()error{
 	for _,t:=range g.order{
 		if !g.defined[t]{return fmt.Errorf("incomplete nominal definition %s",t.structName)}
 	}
+	return validateFiniteRecursive(g.order,false)
+}
+
+// Parameters are abstract inhabited types while checking a generic
+// declaration. Explicit Never applications retain the existing empty
+// type semantics; this check rejects structurally uninhabitable cycles.
+func validateFiniteRecursive(roots []*Type,abstract bool)error{
 	graph:=make(map[ID]*Type)
-	for _,t:=range g.order{collectLayout(t,graph)}
+	for _,t:=range roots{collectLayout(t,graph)}
 	finite:=make(map[ID]bool,len(graph))
 	for changed:=true;changed;{
 		changed=false
 		for id,t:=range graph{
-			if !finite[id]&&finiteStep(t,finite){
+			if !finite[id]&&finiteStep(t,finite,abstract){
 				finite[id]=true
 				changed=true
 			}
 		}
 	}
-	for _,t:=range g.order{
+	for _,t:=range roots{
 		if !finite[t.ID()]&&recursiveLayout(t){
 			return fmt.Errorf("recursive type %s cannot construct a finite value",t.structName)
 		}
@@ -87,6 +94,7 @@ func(g *NominalGroup) Seal()error{
 // Identity, solver and substitution walks intentionally do not follow
 // closed nominal fields. Layout-specific walks must handle cycles.
 func layoutChildren(t *Type)[]*Type{
+	t.materializeLayout()
 	children:=slices.Clone(t.args)
 	for _,p:=range t.params{children=append(children,p.Type)}
 	for _,f:=range t.fields{children=append(children,f.Type)}
@@ -110,9 +118,11 @@ func recursiveLayout(root *Type)bool{
 	}
 	return slices.ContainsFunc(layoutChildren(root),visit)
 }
-func finiteStep(t *Type,finite map[ID]bool)bool{
+func finiteStep(t *Type,finite map[ID]bool,abstract bool)bool{
+	t.materializeLayout()
 	switch t.Kind(){
-	case Invalid,Variable,Never:return false
+	case Invalid,Never:return false
+	case Variable:return abstract
 	case Struct:
 		for _,field:=range t.fields{if !finite[field.Type.ID()]{return false}}
 		return true

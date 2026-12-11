@@ -16,6 +16,9 @@ func (c *checker) statementsExpected(nodes []ast.Statement, expected *types.Type
 		if end:=nominalGroupEnd(nodes,i);end>i{
 			current=c.nominalGroup(nodes[i:end])
 			i=end
+		}else if end:=genericGroupEnd(nodes,i);end>i{
+			current=c.genericNominalGroup(nodes[i:end])
+			i=end
 		}else{
 			current=c.statementExpected(nodes[i],lastExpected(i,len(nodes),expected),ret)
 			i++

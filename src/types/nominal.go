@@ -5,7 +5,9 @@ import (
 	"slices"
 )
 
-// Nominal describes an immutable, nonrecursive generic declaration.
+// Nominal describes a generic declaration, immutable after publication.
+	// Recursive applications defer layout substitution until a field or
+	// variant is inspected, so type identity never unfolds a recursive graph.
 // An application is invariant in every argument, including unused (phantom)
 // arguments. Field and variant types are substituted simultaneously.
 type Nominal struct {
@@ -15,6 +17,7 @@ type Nominal struct {
 	parameters []*Type
 	fields []Field
 	variants []Variant
+	ready bool // true only after all private declaration layouts are defined
 }
 
 func NewGenericStruct(name string, params []*Type, fields []Field) (*Nominal, error) {
@@ -31,7 +34,7 @@ func NewGenericStruct(name string, params []*Type, fields []Field) (*Nominal, er
 		seen[field.Name] = true
 	}
 	return &Nominal{id: ID(fmt.Sprintf("struct#%d:%s", nextStruct.Add(1), name)),
-		kind: Struct, name: name, parameters: slices.Clone(params), fields: slices.Clone(fields)}, nil
+		kind: Struct, name: name, parameters: slices.Clone(params), fields: slices.Clone(fields),ready:true}, nil
 }
 
 func NewGenericEnum(name string, params []*Type, variants []Variant) (*Nominal, error) {
@@ -51,7 +54,7 @@ func NewGenericEnum(name string, params []*Type, variants []Variant) (*Nominal, 
 		seen[variant.Name] = true
 	}
 	return &Nominal{id: ID(fmt.Sprintf("enum#%d:%s", nextEnum.Add(1), name)),
-		kind: Enum, name: name, parameters: slices.Clone(params), variants: cloneVariants(variants)}, nil
+		kind: Enum, name: name, parameters: slices.Clone(params), variants: cloneVariants(variants),ready:true}, nil
 }
 
 func nominalParameters(name string, params []*Type) (map[ID]bool, error) {
@@ -94,26 +97,32 @@ func (t *Type) reapplyNominal(args []*Type) *Type {
 // Reconstruct only from already validated arity and arguments. Substitution
 // and solver resolution share this path so a family retains its identity.
 func (n *Nominal) instantiate(args []*Type) *Type {
-	replacements := make(map[ID]*Type, len(args))
-	for i, p := range n.parameters { replacements[p.ID()] = args[i] }
-	t := &Type{kind: n.kind, id: ID(string(n.id)+"<"+typeList(args)+">"),
-		nominal: n, structName: n.name, args: slices.Clone(args)}
-	if n.kind == Struct {
-		t.fields = make([]Field, len(n.fields))
-		for i, field := range n.fields {
-			t.fields[i] = Field{Name: field.Name, Type: Substitute(field.Type, replacements)}
-		}
-	} else {
-		t.variants = cloneVariants(n.variants)
-		for i := range t.variants {
-			for j, payload := range t.variants[i].Payload {
-				t.variants[i].Payload[j] = Substitute(payload, replacements)
-			}
-		}
-	}
-	return t
+	return &Type{kind:n.kind,id:ID(string(n.id)+"<"+typeList(args)+">"),
+		nominal:n,structName:n.name,args:slices.Clone(args)}
 }
 
+// A generic application is a finite identity plus a lazily substituted
+// layout. Each substitution constructs only descriptors, not their child
+// layouts. Recursive and mutually recursive applications therefore never
+// recurse merely to obtain a type ID, unify, or specialize a signature.
+// Once protects publication of the logically immutable cached layout.
+func(t *Type) materializeLayout(){
+	n:=t.nominal
+	if n==nil||!n.ready{return}
+	t.layoutOnce.Do(func(){
+		replacements:=make(map[ID]*Type,len(n.parameters))
+		for i,p:=range n.parameters{replacements[p.ID()]=t.args[i]}
+		if n.kind==Struct{
+			t.fields=make([]Field,len(n.fields))
+			for i,f:=range n.fields{t.fields[i]=Field{Name:f.Name,Type:Substitute(f.Type,replacements)}}
+		}else{
+			t.variants=cloneVariants(n.variants)
+			for i:=range t.variants{
+				for j,p:=range t.variants[i].Payload{t.variants[i].Payload[j]=Substitute(p,replacements)}
+			}
+		}
+	})
+}
 
 // NominalIdentity returns the declaration identity, not an application ID.
 func (t *Type) NominalIdentity() ID {

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync/atomic"
+	"sync"
 )
 
 type Kind uint8
@@ -62,6 +63,7 @@ type Type struct {
 	moduleMembers ModuleMembers // immutable checked public signatures and impls
 	moduleTypes map[string]ExportedType // static-only namespace exports; never runtime fields
 	nominal *Nominal
+	layoutOnce sync.Once // generic layout materialized one level at a time
 	fields []Field
 	variants []Variant
 	definedBase *Type

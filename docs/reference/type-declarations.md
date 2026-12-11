@@ -122,8 +122,9 @@ declaration group. All group identities are reserved before field and variant
 types are resolved. A declaration may refer to itself or another type in
 the group, including one declared later. Earlier declarations, aliases and
 imports remain visible. A generic declaration, alias or ordinary statement
-ends the group; forward references across these boundaries and recursive
-generic declarations are not supported yet.
+ends the non-generic group; forward references across these boundaries
+are not supported yet. Consecutive generic declarations form a separate
+recursive group (see below).
 
 ```monkey
 enum List { Nil, Cons(i64, List) }
@@ -210,7 +211,7 @@ wrap("text").value; // text
 Concrete and family-wide receivers may have methods and explicit interface
 implementations. Generic receiver binders are separate from method binders;
 see [user-defined methods](user-methods.md). Bounded nominal parameters,
-conditional impls and recursive generic declarations are not supported. A non-generic recursive type can refer through an already
+conditional impls and partial or growing recursive applications are not supported. A non-generic recursive type can refer through an already
 declared generic family.
 
 ## Field updates
@@ -250,3 +251,46 @@ A typed module may export a concrete type or generic nominal family. Use
 construction. A local alias `alias Point = lib.Point` preserves nominal
 identity. See [typed modules](typed-modules.md) for visibility and the
 static-only export contract.
+
+### Recursive generic declarations
+
+```monkey
+enum List[T] { Nil, Cons(T, List[T]) }
+
+fn length[T](xs: List[T]) -> i64 {
+    match xs {
+        List[T].Nil => 0,
+        List[T].Cons(_, tail) => 1 + length(tail),
+    }
+}
+
+length(List.Cons(20, List.Cons(22, List[i64].Nil))) // 2
+
+struct Node[T] { value: T, next: Option[Node[T]] }
+struct A[T] { b: B[T] }
+struct B[U] { a: Option[A[U]] }
+```
+
+Consecutive generic struct and enum declarations reserve their family
+identities together. They may refer forward within the group and may
+form mutually recursive families. Each recursive edge within a cycle
+must pass the current declaration's type parameters unchanged and in
+order (parameter names may differ between families). Acyclic generic
+applications keep the ordinary type argument rules. Non-generic
+declarations, aliases and ordinary statements delimit a generic group.
+
+The checker validates recursive family edges before expanding layouts.
+`Node[Array[T]]`, permutations and concrete substitutions on recursive
+edges are deliberately rejected in this initial implementation.
+The finite-value check treats generic parameters as inhabited abstract
+types. Mandatory cycles with no finite construction are rejected, even
+when hidden inside tuples, Ref, nonempty Matrix or another generic
+family. Explicit Never applications can still denote empty types.
+
+Type identity contains only the family and arguments, not an infinitely
+expanded structural layout. Layout substitution is lazy and cached for
+each descriptor; ordinary value semantics and explicit Ref identity
+remain unchanged. Recursive enum coverage expands only the portions
+inspected by a finite pattern. Generic functions and methods specialize
+these layouts through their checked callable signatures. Recursive
+VM and SMT datatype translation remain unsupported.

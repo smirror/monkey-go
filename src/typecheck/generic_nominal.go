@@ -18,47 +18,11 @@ func (c *checker) nominalParameters(params []*ast.TypeExpression) []*types.Type 
 }
 
 func (c *checker) genericStructDeclaration(node *ast.StructStatement) *types.Type {
-	previous:=c.definingGeneric
-	c.definingGeneric=node.Name.Literal
-	defer func(){c.definingGeneric=previous}()
-	restore := c.enterTypeParameterScope()
-	defer restore()
-	params := c.nominalParameters(node.TypeParameters)
-	if len(params) != len(node.TypeParameters) { return nil }
-	fields := make([]types.Field, len(node.Fields))
-	for i, field := range node.Fields {
-		fields[i] = types.Field{Name: field.Name.Literal, Type: c.annotation(field.Type)}
-	}
-	decl, err := types.NewGenericStruct(node.Name.Literal, params, fields)
-	if err != nil {
-		c.errorAt(node.Span(), "%s", err.Error())
-		return nil
-	}
-	c.genericTypes[node.Name.Literal] = decl
-	c.ownedNominals[decl.ID()]=true
-	return types.UnitType
+	return c.genericNominalGroup([]ast.Statement{node})
 }
 
 func (c *checker) genericEnumDeclaration(node *ast.EnumStatement) *types.Type {
-	previous:=c.definingGeneric
-	c.definingGeneric=node.Name.Literal
-	defer func(){c.definingGeneric=previous}()
-	restore := c.enterTypeParameterScope()
-	defer restore()
-	params := c.nominalParameters(node.TypeParameters)
-	if len(params) != len(node.TypeParameters) { return nil }
-	variants := make([]types.Variant, len(node.Variants))
-	for i, variant := range node.Variants {
-		variants[i] = types.Variant{Name: variant.Name.Literal, Payload: c.annotationArguments(variant.Payload)}
-	}
-	decl, err := types.NewGenericEnum(node.Name.Literal, params, variants)
-	if err != nil {
-		c.errorAt(node.Span(), "%s", err.Error())
-		return nil
-	}
-	c.genericTypes[node.Name.Literal] = decl
-	c.ownedNominals[decl.ID()]=true
-	return types.UnitType
+	return c.genericNominalGroup([]ast.Statement{node})
 }
 
 func (c *checker) applyNominal(node *ast.TypeExpression, decl *types.Nominal, args []*types.Type) *types.Type {
