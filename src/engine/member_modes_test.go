@@ -17,6 +17,6 @@ func TestReceiverCheckedMemberModesWithModuleAndConstraint(t *testing.T) {
 	s := NewSession(Options{Typed: true, Modules: ModuleOptions{Source: memoryModules{"lib.mk": "struct P{x:i64}; method P.f(self,x:i64){self.x+x}; fn keep(lazy x:i64)->i64{42}; {\"P\":P,\"keep\":keep}"}}})
 	executeTypedWant(t, s, "let lib=import(\"lib.mk\"); lib.keep(1/0)", "42")
 	executeTypedWant(t, s, "struct Q{f:fn(lazy i64)->i64}; let q=new Q{f:fn(lazy x:i64){42}}; q.f(1/0)", "42")
-	executeTypedWant(t, s, "interface Reader{f(x:i64)->i64}; struct R{x:i64}; impl R:Reader{f(self,x:i64){self.x+x}}; fn read[T:Reader](r:T)->i64{r.f(22)}; read(new R{x:20})", "42")
+	executeTypedWant(t, s, "interface Reader{f(self,x:i64)->i64}; struct R{x:i64}; impl R:Reader{f(self,x:i64){self.x+x}}; let read=fn[T:Reader](r:T)->i64{r.f(22)}; read(new R{x:20})", "42")
 	executeTypedWant(t, s, "q.f(1/0)", "42")
 }
