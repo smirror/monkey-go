@@ -2,7 +2,6 @@ package typecheck
 
 import (
 	"slices"
-	"strings"
 
 	"monkey-go/src/ast"
 	"monkey-go/src/diagnostic"
@@ -19,7 +18,7 @@ func checkWithImports(program *ast.Program, previous *State, imports ImportResol
 	for pass := 1; ; pass++ {
 		result := checkMemberPass(program, previous, imports, moduleDefinition, reconcile.hints)
 		if !reconcile.retry(result) {
-			return result
+			return reconcile.verify(result)
 		}
 		if pass == maxPasses {
 			result.Next = nil
@@ -33,18 +32,13 @@ func checkWithImports(program *ast.Program, previous *State, imports ImportResol
 }
 
 type memberModeReconciliation struct {
-	hints      map[*ast.CallExpression][]semantic.ArgumentMode
-	triedEager bool
+	hints map[*ast.CallExpression][]semantic.ArgumentMode
 }
 
 func (r *memberModeReconciliation) retry(result *Result) bool {
 	if r.learnCheckedModes(result) {
 		return true
 	}
-	if r.triedEager || !candidateBoundaryError(result.Analysis.Diagnostics) {
-		return false
-	}
-	r.triedEager = true
 	return r.tryEagerCandidates(result.Analysis)
 }
 
@@ -61,14 +55,17 @@ func (r *memberModeReconciliation) learnCheckedModes(result *Result) bool {
 
 // An unresolved member's candidate frame can reject a return,
 // propagation or declaration before the checker sees its receiver.
-// Try the eager lexical interpretation for such candidates once.
+// Try the eager lexical interpretation only for those failed frames.
 func (r *memberModeReconciliation) tryEagerCandidates(analysis *semantic.Analysis) bool {
+	if len(analysis.CandidateBoundaryErrors) == 0 {
+		return false
+	}
 	changed := false
 	for call, info := range analysis.Calls {
-		if !memberModeTarget(call) || r.hints[call] != nil {
+		if !memberModeTarget(call) {
 			continue
 		}
-		if modes := provisionalEagerModes(info); modes != nil {
+		if modes := provisionalEagerModes(info, analysis.CandidateBoundaryErrors); modes != nil {
 			r.hints[call] = modes
 			changed = true
 		}
@@ -76,12 +73,12 @@ func (r *memberModeReconciliation) tryEagerCandidates(analysis *semantic.Analysi
 	return changed
 }
 
-func provisionalEagerModes(info semantic.Call) []semantic.ArgumentMode {
+func provisionalEagerModes(info semantic.Call, failed map[semantic.FrameID]bool) []semantic.ArgumentMode {
 	modes := make([]semantic.ArgumentMode, len(info.Arguments))
 	unresolved := false
 	for i, arg := range info.Arguments {
 		modes[i] = arg.Mode
-		if arg.Mode == semantic.UnresolvedMode {
+		if failed[arg.Frame] {
 			modes[i] = semantic.Eager
 			unresolved = true
 		}
@@ -116,13 +113,21 @@ func differentModes(info semantic.Call, modes []semantic.ArgumentMode) bool {
 	return false
 }
 
-func candidateBoundaryError(reports []diagnostic.Diagnostic) bool {
-	for _, report := range reports {
-		if strings.Contains(report.Message, "requires a resolved evaluation mode") ||
-			strings.Contains(report.Message, "deferred or unresolved arguments") ||
-			strings.Contains(report.Message, "loop control target is outside") {
-			return true
+// A speculative lexical pass must not become an accepted analysis for a
+// call whose signature was never checked (for example, a Never receiver).
+func (r *memberModeReconciliation) verify(result *Result) *Result {
+	if result.Next == nil {
+		return result
+	}
+	for call, modes := range r.hints {
+		if len(result.CallModes[call]) != len(modes) {
+			result.Next = nil
+			result.Diagnostics = append(result.Diagnostics, diagnostic.Diagnostic{
+				Kind: DiagnosticKind, Span: call.Span(),
+				Message: "member argument evaluation mode could not be verified",
+			})
+			break
 		}
 	}
-	return false
+	return result
 }

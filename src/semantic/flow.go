@@ -119,5 +119,6 @@ func (r *resolver) control(node ast.Statement, label ast.LoopLabel, ctx context)
 			return
 		}
 	}
+	r.markCandidateBoundary(ctx.scope.info.Frame)
 	r.errorAt(node.Span(), "loop control target is outside the current execution boundary")
 }

@@ -20,3 +20,11 @@ func TestReceiverCheckedMemberModesWithModuleAndConstraint(t *testing.T) {
 	executeTypedWant(t, s, "interface Reader{f(self,x:i64)->i64}; struct R{x:i64}; impl R:Reader{f(self,x:i64){self.x+x}}; let read=fn[T:Reader](r:T)->i64{r.f(22)}; read(new R{x:20})", "42")
 	executeTypedWant(t, s, "q.f(1/0)", "42")
 }
+
+func TestReceiverCheckedArgumentLexicalScope(t *testing.T) {
+	s := NewSession(Options{Typed: true})
+	executeTypedWant(t, s, "struct Strict{f:fn(i64)->i64}; let strict=new Strict{f:fn(x:i64){x}}; strict.f(if(true){let visible=42;visible}else{0}); visible", "42")
+	executeTypedWant(t, s, "struct Lazy{get:fn(lazy i64)->i64}; let lazyHolder=new Lazy{get:fn(lazy x:i64){x}}; let x=10; lazyHolder.get(if(true){let x=5;x}else{0}); x", "10")
+	typedFailureWant(t, s, "lazyHolder.get(if(true){let hidden=5;hidden}else{0}); hidden", "identifier not found: hidden")
+	executeTypedWant(t, s, "x", "10")
+}

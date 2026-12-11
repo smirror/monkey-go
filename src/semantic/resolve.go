@@ -65,6 +65,7 @@ func newAnalysis(program *ast.Program, state *State) *Analysis {
 		Functions: make(map[*ast.FunctionLiteral]FrameID),
 		Loops:     make(map[ast.Statement]Loop), Controls: make(map[ast.Statement]LoopID),
 		Calls: make(map[*ast.CallExpression]Call), TypeApplications: make(map[*ast.IndexExpression]bool),
+		CandidateBoundaryErrors: make(map[FrameID]bool),
 		MemberBrackets: make(map[*ast.IndexExpression]*BracketAlternatives),
 		TypeCalls: make(map[*ast.CallExpression]bool),
 		RootModuleImports: make(map[*ast.LetStatement]bool),
@@ -171,8 +172,18 @@ func (r *resolver) controlStatement(node ast.Statement, ctx context) {
 }
 
 func (r *resolver) returnStatement(node *ast.ReturnStatement, ctx context) {
-	if r.result.Frames[ctx.scope.info.Frame].Kind == CandidateFrame {
+	if r.markCandidateBoundary(ctx.scope.info.Frame) {
 		r.errorAt(node.Span(), "return in argument requires a resolved evaluation mode")
 	}
 	r.expression(node.ReturnValue, ctx)
+}
+
+// Keep mode-sensitive lexical failures separate from ordinary diagnostics.
+// Only a caller whose candidate frame actually failed can be retried.
+func (r *resolver) markCandidateBoundary(id FrameID) bool {
+	if r.result.Frames[id].Kind != CandidateFrame {
+		return false
+	}
+	r.result.CandidateBoundaryErrors[id] = true
+	return true
 }
