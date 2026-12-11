@@ -22,8 +22,8 @@ func(c *checker) validateGenericReceiver(layout *types.Type,vars []*types.Type,s
 		return false
 	}
 	for i,v:=range vars{
-		if v.Constraint()!=nil||!types.Equal(args[i],v){
-			c.errorAt(span,"generic receiver requires unbounded parameters in nominal argument order")
+		if !types.Equal(args[i],v){
+			c.errorAt(span,"generic receiver requires distinct parameters in nominal argument order")
 			return false
 		}
 	}

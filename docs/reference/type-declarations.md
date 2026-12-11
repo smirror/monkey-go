@@ -211,7 +211,7 @@ wrap("text").value; // text
 Concrete and family-wide receivers may have methods and explicit interface
 implementations. Generic receiver binders are separate from method binders;
 see [user-defined methods](user-methods.md). Bounded nominal parameters,
-conditional impls and partial or growing recursive applications are not supported. A non-generic recursive type can refer through an already
+partial receiver specialization and growing recursive applications are not supported. A non-generic recursive type can refer through an already
 declared generic family.
 
 ## Field updates

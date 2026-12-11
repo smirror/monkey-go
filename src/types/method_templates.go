@@ -47,3 +47,39 @@ func BindReceiverOnly(fn,receiver *Type)*Type{
 	for _,v:=range fn.bound{if sub[v.ID()]==nil{return nil}}
 	return Substitute(body,sub)
 }
+
+// ReceiverCondition is a substituted premise of a receiver template.
+type ReceiverCondition struct{
+	Argument *Type
+	Contract *Interface
+}
+
+// ReceiverConditions does not prove a bound; it instantiates the declared
+// premises. The checker proves them against its visible explicit impls.
+// Closed receiver declarations have no receiver variables.
+func ReceiverConditions(template,actual *Type)([]ReceiverCondition,bool){
+	if template==nil||actual==nil{return nil,false}
+	sub,ok:=ReceiverArguments(template,actual)
+	if !ok{return nil,false}
+	if Concrete(template){return nil,true}
+	var out []ReceiverCondition
+	for _,v:=range template.args{
+		if bound:=v.Constraint();bound!=nil{
+			out=append(out,ReceiverCondition{Argument:sub[v.ID()],Contract:bound})
+		}
+	}
+	return out,true
+}
+
+// ReceiverConditionsCompatible checks the declared bounds of an open
+// exported impl witness. Concrete premises have already been checked by
+// its defining module; a rigid variable cannot promise a stronger bound
+// than the exported impl's own condition.
+func ReceiverConditionsCompatible(template,actual *Type)bool{
+	conditions,ok:=ReceiverConditions(template,actual)
+	if !ok{return false}
+	for _,condition:=range conditions{
+		if condition.Argument.Kind()==Variable&&!condition.Argument.Constraint().Includes(condition.Contract){return false}
+	}
+	return true
+}

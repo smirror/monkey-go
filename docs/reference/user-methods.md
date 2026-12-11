@@ -94,9 +94,12 @@ appear in explicit call type arguments. Both sets are checked as rigid
 types, then specialized using the checked receiver and callable signature.
 Generic methods on a closed receiver use only the method-local list.
 For now a family-wide receiver binds every nominal argument, in order,
-without bounds, duplicate binders, or partial specialization. Reject
+with optional single interface bounds, but without duplicate binders or
+partial specialization. Reject
 overlap between a family-wide method and a concrete method of the same
-name. Method-local parameters may use the existing interface constraints.
+name. Receiver and method-local parameters may use the existing interface
+constraints. A receiver-bound method is callable only when its premises
+are proven by the visible explicit impls.
 `mut self` still modifies only its local value. Recursive calls must
 preserve the current type arguments. Methods remain eager and are not
 first-class bound values.

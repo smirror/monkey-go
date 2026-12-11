@@ -7,7 +7,7 @@ import (
 
 // ModuleMethod records a closed receiver and bound callable signature, or
 // a quantified full callable template (including the receiver parameter).
-// Open receiver templates cover the entire nominal family. No lexical
+// Open receiver templates cover a nominal family subject to their bounds. No lexical
 // BindingID crosses the module boundary.
 type ModuleMethod struct {
 	Receiver *Type
@@ -101,7 +101,7 @@ func (t *Type) validateModuleMembers(members ModuleMembers) error {
 		for _,required:=range impl.Contract.Methods(){
 			method:=methods[methodKey{impl.Receiver.ID(),required.Name}]
 			if method.Signature==nil{method=methods[methodKey{impl.Receiver.NominalIdentity(),required.Name}]}
-			if !Equal(ModuleBoundMethod(method,impl.Receiver),required.Signature){
+			if !ReceiverConditionsCompatible(method.Receiver,impl.Receiver)||!Equal(ModuleBoundMethod(method,impl.Receiver),required.Signature){
 				return fmt.Errorf("invalid public implementation method %s",required.Name)
 			}
 		}

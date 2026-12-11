@@ -77,10 +77,12 @@ func (c *checker) satisfiesConstraint(actual *types.Type,o constraintObligation)
 	for _,key:=range []implKey{{actual.ID(),o.contract.ID()},{actual.NominalIdentity(),o.contract.ID()}} {
 		if key.receiver==""{continue}
 		if impl,ok:=o.impls[key];ok{
+			if !c.checkReceiverConditions(impl.receiver,actual,o){return false}
 			c.result.Analysis.ConstraintWitnesses=append(c.result.Analysis.ConstraintWitnesses,semantic.ConstraintWitness{Span:o.span,Argument:actual,Contract:o.contract,Methods:maps.Clone(impl.methods),ImportedMethods:maps.Clone(impl.importedMethods)})
 			return true
 		}
-		if _,ok:=findImportedImpl(o.moduleImports,key);ok{
+		if impl,ok:=findImportedImpl(o.moduleImports,key);ok{
+			if !c.checkReceiverConditions(impl.Receiver,actual,o){return false}
 			foreign:=make(map[string]types.ModuleMethod)
 			for _,required:=range o.contract.Methods(){
 				method,found:=findImportedMethod(o.moduleImports,methodKey{actual.ID(),required.Name})
