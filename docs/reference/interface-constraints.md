@@ -96,7 +96,7 @@ retain lexical captures and value semantics. In a typed REPL, an
 implementation is registered only when execution reaches the entire block.
 
 Typed execution (`--types`) is required. Automatic constraint inference,
-conditional/bounded generic implementations, multiple bounds, interface inheritance, generic
+multiple bounds, partial receiver implementations, interface inheritance, generic
 interface methods, associated types, default methods, intrinsic conformance
 and user-defined operators are not supported. The compiler/VM does not
 execute this subset.
@@ -122,12 +122,46 @@ fn read[R: Reader](x: R) -> i64 { x.read() }
 read(new Box { value: "text" }) // 42
 ```
 
-An unbounded family-wide implementation must satisfy every requirement
-for every receiver application. Its receiver parameters bind all nominal
+A family-wide implementation must satisfy every requirement
+for every receiver application satisfying its declared receiver bounds. Its receiver parameters bind all nominal
 arguments in declaration order. It may reuse a previously declared
 family-wide method if its specialized bound signature exactly matches
 the closed interface requirement. Overlapping concrete/family-wide impls
-are rejected. Conditional implementations such as `impl[T:Reader]`
-and generic interface requirements are not yet supported. Exporting the
+are rejected. Conditional implementations such as `impl[T:Reader]` are supported.
+Generic interface requirements and overlapping/partial implementations
+remain unsupported. Exporting the
 family makes checked methods and explicit conformance available to
 direct typed imports; runtime calls use the original module closure.
+
+### Conditional implementations
+
+```monkey
+interface Reader { read(self) -> i64 }
+struct Number { value: i64 }
+impl Number: Reader { read(self) { self.value } }
+
+struct Box[T] { value: T }
+impl[T: Reader] Box[T]: Reader {
+    read(self) { self.value.read() }
+}
+
+fn read[R: Reader](x: R) -> i64 { x.read() }
+read(new Box { value: new Number { value: 42 } }) // 42
+// read(new Box { value: true }) is a type error.
+```
+
+A conditional receiver conformance is not evidence that every
+application implements the interface. The checker substitutes the actual
+type arguments into the receiver bounds and proves each premise using
+the explicit impls visible at the call site, recursively for nested
+applications. A rigid parameter needs its declared interface bound.
+Methods with receiver bounds use the same checks. An impl that reuses a
+method must prove the method's receiver premises from its own bounds or
+earlier concrete conformance. A later declaration cannot retroactively
+justify an earlier call. Module metadata preserves the receiver bounds.
+No runtime fallback or structural interface matching is introduced.
+
+Only a single named bound per parameter is supported. Overlapping
+templates of the same method or contract are rejected conservatively
+even when their conditions might be disjoint. Conditional or unbounded
+family-wide templates still bind all receiver arguments in order.

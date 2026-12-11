@@ -23,7 +23,6 @@ func TestGenericMethodRejections(t *testing.T){
 		{`struct Box[T]{value:T}; method Box[T].f[T](self,x:T)->T{x}`,"receiver type parameters"},
 		{`struct Box[T]{value:T}; method[T] Box[T].get(self)->T{self.value}; new Box{value:1}.get[i64]()`,"wrong number of method type arguments"},
 		{`struct Box[T]{value:T}; method[T] Box[T].f[U](self,x:U)->U{self.f[i64](1)}`,"recursive method calls must preserve"},
-		{`interface Reader{read(self)->i64}; struct Box[T]{value:T}; impl[T:Reader] Box[T]:Reader{read(self){self.value.read()}}`,"generic receiver requires unbounded"},
 		{`interface Reader{read(self)->i64}; struct Box[T]{value:T}; impl[T] Box[T]:Reader{read(self){self.value}}`,"cannot assign"},
 		{`interface Reader{read(self)->i64}; struct Box[T]{value:T}; impl[T] Box[T]:Reader{read(self){42}}; impl Box[i64]:Reader{}`,"duplicate impl"},
 	}{

@@ -51,10 +51,13 @@ func (c *checker) implDeclaration(node *ast.ImplStatement) *types.Type {
 		id,method:=c.lookupMethod(layout,requirement.Name)
 		var bound *types.Type
 		if id!=0 {
-			bound=boundMethodSignature(types.BindReceiverOnly(c.solver.Resolve(c.bindings[id]),layout))
+			fn:=c.solver.Resolve(c.bindings[id])
+			bound=boundMethodSignature(types.BindReceiverOnly(fn,layout))
+			if !c.addReceiverObligations(types.MethodReceiver(fn),layout,node.Span()){return nil}
 			witness[requirement.Name]=id
 		} else if method.Signature!=nil {
 			bound=types.ModuleBoundMethod(method,layout)
+			if !c.addReceiverObligations(method.Receiver,layout,node.Span()){return nil}
 			foreign[requirement.Name]=method
 		}
 		if bound==nil {
