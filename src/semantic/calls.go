@@ -70,7 +70,7 @@ func (r *resolver) resolveCallTarget(expr ast.Expression, ctx context) signature
 		if r.member(field, ctx) {
 			return signature{known: true}
 		}
-			// A name-based eager mode is only a provisional lexical interpretation
+		// A name-based eager mode is only a provisional lexical interpretation
 		// for checked member calls; it is not the receiver's calling convention.
 		declared := r.captureMethodCandidates(field.Name.Literal, ctx)
 		if _, intrinsic := methods.Operation(field.Name.Literal); intrinsic || declared || r.state.interfaceMethods[field.Name.Literal] {
