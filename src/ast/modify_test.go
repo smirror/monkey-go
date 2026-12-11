@@ -31,6 +31,10 @@ func TestModifyTraversesChildrenWithoutChangingOriginal(t *testing.T) {
 		{"[1, 1; 1, 1]", "[2, 2; 2, 2]"},
 		{"E.Pair(1, 1)", "(E.Pair)(2, 2)"},
 		{"[1][1]", "[2][2]"},
+		{"[1,1][1:1]", "[2,2][2:2]"},
+		{"[1][:1]", "[2][:2]"},
+		{"[1][1:]", "[2][2:]"},
+		{"[1][:]", "[2][:]"},
 		{"{1: 1}", "{2: 2}"},
 		{"for item in [1] { item + 1; }", "for item in [2] { item + 2; }"},
 		{"while 1 < 1 { 1; }", "while 2 < 2 { 2; }"},
@@ -217,5 +221,13 @@ func assertNodeString(t *testing.T, node ast.Node, want string) {
 	t.Helper()
 	if got := node.String(); got != want {
 		t.Fatalf("node = %q, want %q", got, want)
+	}
+}
+
+func TestSliceExpressionTokenAndOmittedBounds(t *testing.T) {
+	p := parseModifyProgram(t, "a[:]")
+	node := p.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.SliceExpression)
+	if node.TokenLiteral() != "[" || node.String() != "(a[:])" {
+		t.Fatal("slice token or representation changed")
 	}
 }

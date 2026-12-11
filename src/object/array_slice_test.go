@@ -126,3 +126,11 @@ func TestPackedSliceTypeChangingUpdates(t *testing.T) {
 		t.Fatal("packed suffix fallback lost appended value")
 	}
 }
+
+func TestSliceStorageRejectsDirectOutOfRangeAccess(t *testing.T) {
+	base := sliceTestBase(PackedArrays)
+	view := base.Slice(0, 192)
+	if _, ok := view.storage.With(192, &Integer{Value: 1}); ok {
+		t.Fatal("slice storage accepted an out-of-range update")
+	}
+}
