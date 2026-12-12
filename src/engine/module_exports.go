@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"cmp"
 	"monkey-go/src/ast"
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/token"
@@ -43,17 +42,14 @@ type moduleExportEntry struct {
 
 func moduleExportEntries(exports *ast.HashMapLiteral) ([]string,[]ast.Expression,[]diagnostic.Diagnostic) {
 	var entries []moduleExportEntry
-	for expr,value:=range exports.Pairs {
+	for _,pair:=range exports.Pairs {
+		expr,value:=pair.Key,pair.Value
 		key,ok:=expr.(*ast.StringLiteral)
 		if !ok || !validExportName(key.Value) {
 			return nil,nil,moduleReports(expr.Span(),"typed export names must be string literals containing identifiers")
 		}
 		entries=append(entries,moduleExportEntry{name:key.Value,key:key,value:value})
 	}
-	slices.SortFunc(entries,func(a,b moduleExportEntry)int {
-		if n:=cmp.Compare(a.key.Span().Start.Offset,b.key.Span().Start.Offset);n!=0 {return n}
-		return cmp.Compare(a.name,b.name)
-	})
 	seen:=make(map[string]bool,len(entries))
 	var names []string
 	var values []ast.Expression

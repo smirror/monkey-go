@@ -131,9 +131,9 @@ In dynamic execution a mutable binding may change its value's type.
 In typed execution it retains its declared or inferred type.
 Expressions normally evaluate once, left to right; logical short circuit,
 lazy parameters, and macro expansion are explicit exceptions. Array elements
-and ordinary call arguments are evaluated in source order. Hash literal pairs
-have unspecified evaluation order; programs
-MUST NOT rely on pair evaluation order or duplicate-key resolution.
+and ordinary call arguments are evaluated in source order. Hash literal pairs evaluate key then value in source order.
+Repeated equal keys retain the last value; keys(), values() and entries()
+enumerate canonical key order.
 
 Precedence, highest first:
 

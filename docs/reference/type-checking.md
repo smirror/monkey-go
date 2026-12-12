@@ -67,7 +67,7 @@ resolved intrinsic method identities. Negation, short-circuit and/or, both if br
 early exits, and the true path of while conditions propagate those facts.
 At a normal control-flow join only facts supported by all remaining paths
 survive. These facts do not alter a binding's declared type or persist
-across submissions. Unordered hash pairs, function and thunk bodies,
+across submissions. Function and thunk bodies,
 and loop bodies do not leak their path assumptions into their enclosing flow.
 
 A direct lookup of type `T | None` can be used as T after a successful
@@ -79,8 +79,7 @@ unwrapOr() also accept unions of their supported tagged alternatives.
 Non-global mutable local, parameter and iteration bindings may narrow if
 they are not captured by closures or deferred arguments. Assignment
 checks against the declared type and invalidates the read refinement.
-A condition cannot reintroduce a fact for a cell it writes. Loop backedges
-and unordered hash pairs conservatively discard mutable facts. Captured,
+A condition cannot reintroduce a fact for a cell it writes. Loop backedges conservatively discard mutable facts. Captured,
 global mutable, recursive and by-name bindings, repeated index/call
 expressions and unresolved generic types remain excluded. Tagged patterns safely extract Option and Result payloads with exhaustiveness
 checks. See [pattern matching](pattern-matching.md). User-defined predicates do not introduce narrowing facts. Scalar literals

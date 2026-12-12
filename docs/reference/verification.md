@@ -268,10 +268,10 @@ include maps larger than practical memory, a conservative overapproximation.
 Literals, equality, direct lookup and get, and mutable local value-path
 updates are supported. A final plain assignment can insert a missing key;
 compound and intermediate updates require existing keys. Old snapshots
-remain unchanged. Literal pair evaluation order is unspecified by the
-language; each query includes every possible last writer for duplicate
-keys, with no assumed source order. The supported literal expressions
-are pure. keys(), values(), iteration, string/union keys remain unsupported. Queries using
+remain unchanged. Literal key/value pairs use sequential stores in source order, including
+last-writer-wins on duplicate (possibly symbolic) keys. The supported
+literal expressions are pure. keys(), values(), entries(), iteration and
+string/union keys remain unsupported. Queries using
 quantifiers can time out; unknown is never a successful proof.
 
 ## Closed unions

@@ -1,10 +1,8 @@
 package semantic
 
 import (
-	"cmp"
 	"monkey-go/src/ast"
 	"monkey-go/src/token"
-	"slices"
 )
 
 func (r *resolver) conditional(node *ast.IfExpression, ctx context) {
@@ -38,49 +36,12 @@ func (r *resolver) shortCircuit(node *ast.InfixExpression, ctx context) {
 	mergeScopes(ctx.scope, ctx.scope.fork(), right.scope)
 }
 
-// HashMap pairs have unspecified evaluation order. Reject declarations that
-// leak outside a pair rather than resolving another pair to an arbitrary cell.
+// Each key and value is evaluated exactly once in source order.
 func (r *resolver) hashMap(node *ast.HashMapLiteral, ctx context) {
-	for _, key := range sortedKeys(node) {
-		pair := ctx
-		pair.scope = ctx.scope.fork()
-		r.expression(key, pair)
-		r.expression(node.Pairs[key], pair)
-		if !sameNames(ctx.scope, pair.scope) {
-			r.errorAt(key.Span(), "declaration escapes an unordered HashMap pair")
-		}
+	for _, pair := range node.Pairs {
+		r.expression(pair.Key, ctx)
+		r.expression(pair.Value, ctx)
 	}
-}
-
-func sortedKeys(node *ast.HashMapLiteral) []ast.Expression {
-	keys := make([]ast.Expression, 0, len(node.Pairs))
-	for key := range node.Pairs {
-		keys = append(keys, key)
-	}
-	slices.SortFunc(keys, func(left, right ast.Expression) int {
-		if order := compareSpans(left.Span(), right.Span()); order != 0 {
-			return order
-		}
-		return compareSpans(node.Pairs[left].Span(), node.Pairs[right].Span())
-	})
-	return keys
-}
-
-func compareSpans(left, right token.Span) int {
-	if order := cmp.Compare(sourceName(left), sourceName(right)); order != 0 {
-		return order
-	}
-	if order := cmp.Compare(left.Start.Offset, right.Start.Offset); order != 0 {
-		return order
-	}
-	return cmp.Compare(left.End.Offset, right.End.Offset)
-}
-
-func sourceName(span token.Span) string {
-	if span.Source == nil {
-		return ""
-	}
-	return span.Source.Name
 }
 
 func (r *resolver) forLoop(node *ast.ForInStatement, ctx context) {

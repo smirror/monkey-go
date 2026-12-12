@@ -422,7 +422,8 @@ func evalHashMapLiteral(
 ) object.Object {
 	pairs := make(map[object.HashKey]object.HashPair)
 
-	for keyNode, valueNode := range node.Pairs {
+	for _, pair := range node.Pairs {
+		keyNode, valueNode := pair.Key, pair.Value
 		key := eval(keyNode, env)
 		if isEvaluationExit(key) {
 			return key

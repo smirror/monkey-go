@@ -176,7 +176,7 @@ func (s *String) HashKey() HashKey {
 	h := fnv.New64a()
 	h.Write([]byte(s.Value))
 
-	return HashKey{Type: s.Type(), Value: h.Sum64()}
+	return HashKey{Type: s.Type(), Value: h.Sum64(), Text: s.Value}
 }
 
 type Builtin struct {
@@ -222,6 +222,7 @@ type HashKey struct {
 	WideHigh uint64 // high magnitude word outside the signed i64 range
 	WideTag uint8 // 0: legacy key, 1: positive wide integer, 2: negative wide integer
 	Nominal string // independent defined integer identity; empty for primitive keys
+	Text string // exact string identity, not just its FNV digest
 }
 
 type Hashable interface {

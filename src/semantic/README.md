@@ -50,11 +50,10 @@ For nonliteral conditions, differing or absent branch bindings are marked
 path-dependent; subsequent use requires a definite declaration. Logical short circuit has the
 same join rule. This deliberately rejects some dynamically valid code.
 No arbitrary choice of a branch, implicit Any, or runtime name search
-stands in for a unique lexical binding. Repeated while-condition and
-unordered HashMap-pair declarations that escape the expression are
+stands in for a unique lexical binding. Repeated while-condition declarations that escape the expression are
 diagnosed; per-iteration/local declarations are supported. HashMap pairs
-are analyzed in source-span order (synthetic equal spans are not a
-portable ordering). This does not change their runtime evaluation order.
+are analyzed key then value in their ordered AST sequence, including
+macro-generated pairs with identical source spans.
 
 Direct functions, known immutable aliases and builtins have known
 argument modes. For mutable or higher-order callable values, modes are
