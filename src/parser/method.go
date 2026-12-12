@@ -22,11 +22,21 @@ func (p *Parser) parseNamedCallableDeclaration() ast.Statement {
 		if node := p.parseMethodBody(open, receiver, p.curToken); node != nil {node.ReceiverParameters=receiverParams;return node}
 		return nil
 	}
+	var owner,member token.Token
+	if p.peekTokenIs(token.DOT){
+		owner=name
+		p.nextToken()
+		if !p.expectPeek(token.IDENT){return nil}
+		member=p.curToken
+		name=member
+	}
 	fn := p.parseDeclaredFunction(open)
 	if fn == nil { return nil }
 	binding := open
 	binding.Type, binding.Literal = token.LET, "let"
-	return &ast.LetStatement{Token: binding, Name: identifier(name), Value: fn}
+	node:=&ast.LetStatement{Token: binding, Name: identifier(name), Value: fn}
+	if owner.Literal!=""{p.associateDeclaration(node,owner,member)}
+	return node
 }
 
 func (p *Parser) parseDeclaredFunction(open token.Token) *ast.FunctionLiteral {

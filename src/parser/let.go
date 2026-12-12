@@ -40,7 +40,26 @@ func (p *Parser) parseConstStatement() ast.Statement {
 	if !p.expectPeek(token.IDENT) {
 		return nil
 	}
+	if p.peekTokenIs(token.DOT){
+		owner:=p.curToken
+		p.nextToken()
+		if !p.expectPeek(token.IDENT){return nil}
+		member:=p.curToken
+		node,ok:=p.parseNamedLet(opening,false).(*ast.LetStatement)
+		if !ok{return nil}
+		p.associateDeclaration(node,owner,member)
+		return node
+	}
 	return p.parseNamedLet(opening, false)
+}
+
+func(p *Parser) associateDeclaration(node *ast.LetStatement,owner,member token.Token){
+	node.AssociatedType=&ast.TypeExpression{Token:owner,Form:ast.NamedType}
+	ast.SetSpan(node.AssociatedType,owner.Span)
+	node.AssociatedName=member
+	hidden:="$associated$"+owner.Literal+"."+member.Literal
+	node.Name.Value=hidden
+	node.Name.Token.Literal=hidden
 }
 
 func (p *Parser) parseNamedLet(opening token.Token, mutable bool) ast.Statement {

@@ -157,6 +157,7 @@ func evalPrefixExpressionNode(node *ast.PrefixExpression, env *object.Environmen
 }
 
 func evalLetStatement(node *ast.LetStatement, env *object.Environment) object.Object {
+	if node.AssociatedType!=nil&&node.ResolvedBinding==0{return newError("associated declarations require static checking")}
 	if node.Constant {
 		return newError("const declarations require static checking")
 	}

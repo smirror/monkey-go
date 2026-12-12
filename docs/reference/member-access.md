@@ -86,3 +86,30 @@ aliases preserve this type member. The same type qualifier resolution is
 used for exported module types, enum constructors and associated numeric
 operations. A user enum variant named parse is still its own constructor.
 See [recoverable decimal parsing](fixed-numeric.md#recoverable-decimal-parsing).
+
+## User-defined associated functions and constants
+
+In checked code, a locally declared closed nominal type may own an eager,
+monomorphic associated function or a folded constant. Declarations are
+at the top level and become available in declaration order.
+
+```monkey
+struct Point { x: i64, y: i64 }
+fn Point.origin() -> Point { new Point { x: 0, y: 0 } }
+const Point.DEFAULT_X: i64 = 6 * 7;
+let make = Point.origin;
+make();
+Point.DEFAULT_X;
+```
+
+The qualifier is statically resolved; no value receiver is evaluated or
+passed. Functions may be used as callable values. Transparent aliases
+share the same nominal member table. Instance methods are independent.
+A duplicate associated name, an enum variant collision, or a collision
+with the numeric parse operation is rejected. Constants are immutable
+and folded using the ordinary constant declaration rules.
+
+This initial implementation does not export associated declarations from
+modules, support open generic owners or generic/lazy associated functions,
+or permit a qualified associated constant inside another constant initializer.
+The interpreter is supported; compiler and SMT coverage remain separate.

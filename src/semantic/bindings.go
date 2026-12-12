@@ -34,6 +34,12 @@ func (r *resolver) declare(d declaration, ctx context) BindingID {
 }
 
 func (r *resolver) let(node *ast.LetStatement, ctx context) {
+	if node.AssociatedType!=nil {
+		root:=false
+		for _,stmt:=range r.result.Program.Statements{if stmt==node{root=true;break}}
+		if !root{r.errorAt(node.Span(),"associated declaration must be at the top level");return}
+		r.typeSyntax(node.AssociatedType,ctx)
+	}
 	r.typeSyntax(node.Name.Annotation,ctx)
 	d := declaration{name: node.Name, kind: LocalBinding, mutable: node.Mutable && !node.Constant}
 	if node.Constant {
