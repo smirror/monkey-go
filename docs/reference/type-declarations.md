@@ -340,17 +340,20 @@ struct B[U] { a: Option[A[U]] }
 
 Generic struct and enum declarations reserve their family identities
 together with closed declarations in the same group. They may refer
-forward within the group and form mutually recursive families. Each generic-to-generic recursive edge within a cycle must pass the
-current declaration's type parameters unchanged and in order (parameter
-names may differ between families). Acyclic generic
-applications keep the ordinary type argument rules. Aliases and ordinary statements delimit a nominal declaration group.
+forward within the group and form mutually recursive families. Each
+generic-to-generic recursive edge within a cycle must pass the current
+declaration's type parameters unchanged and in order (parameter names
+may differ between families). Acyclic generic applications keep the
+ordinary type argument rules. Aliases and ordinary statements delimit a
+nominal declaration group.
 
 The checker validates recursive family edges before expanding layouts.
 `Node[Array[T]]`, permutations and concrete substitutions on recursive
 edges are deliberately rejected in this initial implementation.
 The finite-value check treats generic parameters as inhabited abstract
 types. Mandatory cycles with no finite construction are rejected, even
-when hidden inside tuples, Ref, another generic family. Explicit Never applications can still denote empty types.
+when hidden inside tuples, Ref, or another generic family. Explicit
+Never applications can still denote empty types.
 
 Type identity contains only the family and arguments, not an infinitely
 expanded structural layout. Layout substitution is lazy and cached for
