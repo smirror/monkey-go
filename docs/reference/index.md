@@ -21,6 +21,9 @@ Use the following topic references for more detailed examples and rules.
 
 - [Tuples](./tuple-types.md)
 - [Matrices](./matrix-types.md)
+- [Dense Matrix and Tensor](./dense-tensor.md)
+- [HashMap ordering](./hashmap-order.md)
+- [Lazy Iterator](./iterator.md)
 - [Type aliases and structs](./type-declarations.md)
 - [Enums](./enum-types.md)
 - [Value updates](./value-updates.md)
@@ -31,6 +34,7 @@ Use the following topic references for more detailed examples and rules.
 - [Functions](./language-spec.md#functions)
 - [Explicit generics](./explicit-generics.md)
 - [Explicit interface constraints](./interface-constraints.md)
+- [Dynamic interface values](./dynamic-interface.md)
 - [Higher-rank callable types](./higher-rank-types.md)
 - [Member access](./member-access.md)
 - [User-defined methods](./user-methods.md)
@@ -39,5 +43,6 @@ Use the following topic references for more detailed examples and rules.
 ## Error handling and library
 
 - [Pattern matching](./pattern-matching.md)
+- [Named Struct patterns](./struct-patterns.md)
 - [Option and Result propagation](./failure-propagation.md)
 - [Standard library](./standard-library.md)
