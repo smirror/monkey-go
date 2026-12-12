@@ -19,6 +19,11 @@ and materializing noncontiguous views. Negative dimensions and overflow
 are rejected. Rank zero has one element, accessed with get([]).
 Wrong-rank and out-of-range lookups return None; negative coordinates
 count from the end. No implicit broadcasting or coercion is introduced.
-Tensor literals, zeros, direct multidimensional subscript/write syntax,
-axis slicing, arithmetic, broadcasting, and Tensor SMT/VM support are
-outside this first slice. Array still uses its separate optimized storage.
+`Tensor.zeros[T](shape)` constructs a zero-filled Tensor for an explicit
+concrete primitive numeric type. Invalid dimensions or size overflow are
+diagnostics; this constructor currently limits allocation to 1,048,576
+logical elements. Direct coordinate reads return the value or None;
+rank mismatch and missing coordinates stop evaluation. Mutable bindings
+support indexed updates with snapshot semantics. Rank zero uses get([]).
+Tensor literals, axis slicing, arithmetic, broadcasting, and Tensor
+SMT/VM support remain outside this slice. Array still uses its separate optimized storage.

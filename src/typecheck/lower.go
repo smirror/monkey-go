@@ -112,6 +112,7 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 			return l.enumMember(n, nil, n.Span()), true
 		}
 	case *ast.CallExpression:
+		if target:=l.result.tensorZerosTargets[n];target!=nil{return l.lowerTensorZeros(n,target),false}
 		if target:=l.result.numericParseTargets[n];target!=nil{
 			out:=*n
 			out.NumericParseTarget=target

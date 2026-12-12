@@ -70,6 +70,12 @@ func (t *pathTarget) captureStep(step ast.Expression, insert bool, env *object.E
 
 func (t *pathTarget) captureSubscript(indices []ast.Expression, insert bool, env *object.Environment) object.Object {
 	for i, step := range indices {
+		if tensor,ok:=t.old.(*object.Tensor);ok{
+			slot,failure:=captureTensorSlot(tensor,indices[i:],env)
+			if failure!=nil{return failure}
+			t.appendSlot(slot)
+			return nil
+		}
 		if matrix, ok := t.old.(*object.Matrix); ok {
 			slot, failure := captureMatrixSlot(matrix, indices[i:], env)
 			if failure != nil {

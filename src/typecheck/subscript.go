@@ -18,6 +18,7 @@ func (c *checker) subscriptCollection(node *ast.IndexExpression,collection *type
 	if collection.Kind() == types.Matrix {
 		return c.matrixRead(collection, node.Indices(), false, node, ret)
 	}
+	if collection.Kind()==types.Tensor{return c.tensorRead(collection,node.Indices(),ret)}
 	if len(node.AdditionalIndices) == 0 {
 		index := c.expression(node.Index, c.hashKeyHint(collection,node.Index), ret)
 		return c.positionalIndexType(collection, index, indexSite{syntax: node.Index, span: node.Span()})
@@ -30,6 +31,7 @@ func (c *checker) subscriptCollection(node *ast.IndexExpression,collection *type
 		if collection.Kind() == types.Matrix {
 			return c.matrixRead(collection, indices[i:], i != 0, node, ret)
 		}
+		if collection.Kind()==types.Tensor{return c.tensorRead(collection,indices[i:],ret)}
 		index := c.subscriptCoordinateExpected(coordinate, i != 0, c.hashKeyHint(collection,coordinate), ret)
 		if index.Kind() == types.Never {
 			if i == 0 {

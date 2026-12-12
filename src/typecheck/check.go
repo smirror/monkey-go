@@ -68,6 +68,7 @@ type Result struct {
 	specializedValues map[ast.Expression]*types.Type
 	callSignatures map[*ast.CallExpression]*types.Type
 	numericParseTargets map[*ast.CallExpression]*types.Type
+	tensorZerosTargets map[*ast.CallExpression]*types.Type
 	dynamicCoercions map[ast.Expression]dynamicCoercion
 }
 
@@ -134,6 +135,7 @@ func checkMemberPass(program *ast.Program, previous *State, imports ImportResolv
 		specializedValues:make(map[ast.Expression]*types.Type),
 		callSignatures:make(map[*ast.CallExpression]*types.Type),
 		numericParseTargets:make(map[*ast.CallExpression]*types.Type),
+		tensorZerosTargets:make(map[*ast.CallExpression]*types.Type),
 		dynamicCoercions:make(map[ast.Expression]dynamicCoercion),
 	}
 	if len(result.Diagnostics) != 0 {
