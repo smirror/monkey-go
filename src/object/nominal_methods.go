@@ -81,5 +81,8 @@ func (e *Environment) LookupNominalMethod(receiver Object,name string) (*Functio
 		return nil,false
 	}
 	if fn,ok:=e.methods.lookup(methodIdentity{layout.ID(),name});ok{return fn,true}
-	return e.methods.lookup(methodIdentity{layout.NominalIdentity(),name})
+	fn,ok:=e.methods.lookup(methodIdentity{layout.NominalIdentity(),name})
+	if !ok{return nil,false}
+	if _,matches:=types.ReceiverArguments(types.MethodReceiver(fn.Signature),layout);!matches{return nil,false}
+	return fn,true
 }
