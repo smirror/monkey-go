@@ -68,6 +68,7 @@ type Result struct {
 	specializedValues map[ast.Expression]*types.Type
 	callSignatures map[*ast.CallExpression]*types.Type
 	numericParseTargets map[*ast.CallExpression]*types.Type
+	dynamicCoercions map[ast.Expression]dynamicCoercion
 }
 
 type checker struct {
@@ -133,6 +134,7 @@ func checkMemberPass(program *ast.Program, previous *State, imports ImportResolv
 		specializedValues:make(map[ast.Expression]*types.Type),
 		callSignatures:make(map[*ast.CallExpression]*types.Type),
 		numericParseTargets:make(map[*ast.CallExpression]*types.Type),
+		dynamicCoercions:make(map[ast.Expression]dynamicCoercion),
 	}
 	if len(result.Diagnostics) != 0 {
 		return result
@@ -228,6 +230,10 @@ func (c *checker) finish() {
 	for fn,typ:=range c.result.functionTemplates{c.result.functionTemplates[fn]=c.solver.Resolve(typ)}
 	for expr,typ:=range c.result.specializedValues{c.result.specializedValues[expr]=c.solver.Resolve(typ)}
 	for call,typ:=range c.result.callSignatures{c.result.callSignatures[call]=c.solver.Resolve(typ)}
+	for expr,coercion:=range c.result.dynamicCoercions {
+		coercion.source=c.solver.Resolve(coercion.source)
+		c.result.dynamicCoercions[expr]=coercion
+	}
 	c.result.Type = c.solver.Resolve(c.result.Type)
 }
 

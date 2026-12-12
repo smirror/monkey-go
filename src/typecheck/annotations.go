@@ -28,6 +28,8 @@ func displayType(t *types.Type, names map[types.ID]string) string {
 		return displayNominal(t.EnumName(), t.Arguments(), names)
 	case types.Defined:
 		return t.DefinedName()
+	case types.Dynamic:
+		return "dyn "+t.DynamicContract().Name()
 	case types.Function:
 		return displayFunction(t, names)
 	default:
@@ -82,6 +84,8 @@ func (c *checker) annotation(node *ast.TypeExpression) *types.Type {
 	switch node.Form {
 	case ast.NamedType:
 		typ = c.namedType(node)
+	case ast.DynamicType:
+		typ = types.DynamicInterface(c.interfaceNamed(node.Constraint))
 	case ast.GroupedType:
 		typ = types.UnitType
 		if len(node.Arguments) == 1 {

@@ -37,6 +37,7 @@ const (
 	Matrix
 	Enum
 	Defined
+	Dynamic
 )
 
 type ID string
