@@ -7,6 +7,7 @@ import (
 
 const MaxSlots = 4096
 const MaxStack = 4096
+const MaxCallDepth = 256
 
 type Program struct {
 	Version uint16
@@ -14,6 +15,7 @@ type Program struct {
 	Constants []Literal
 	Spans []token.Span
 	Slots uint32
+	Functions []Function
 }
 
 func (p *Program) Validate() error {
@@ -21,6 +23,7 @@ func (p *Program) Validate() error {
 		return err
 	}
 	count := len(p.Code)/InstructionWidth
+	if err:=p.validateFunctions(count);err!=nil{return err}
 	for pc := 0; pc < count; pc++ {
 		inst, err := Decode(p.Code, pc)
 		if err != nil {

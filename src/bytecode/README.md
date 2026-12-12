@@ -20,7 +20,7 @@ uint32 operand. Jump targets are absolute instruction indices. Ordinary
 branches are forward; `JumpBack` is strictly backward. The source map has one span per instruction. The constant pool
 stores scalar literals; root bindings use independent slots selected
 from resolved binding IDs. Loop-local and iteration bindings use distinct
-slots in this root-frame subset. A declaration or assignment leaves its value
+slots within the root or a function frame. A declaration or assignment leaves its value
 on the stack, and earlier statement values are popped. Halt returns the
 last value (or no value for empty input). Return exits with the top value,
 abandoning pending expression operands. Pools, source maps and version
@@ -42,14 +42,23 @@ pending operands and nested loops for break/continue, and `LoopLeave`
 releases the target marker. `ForNext` writes the next iteration binding and
 pushes a Bool. `range` uses the same value-level constructor as the
 interpreter. Direct identifier compound assignment reads the old slot
-before evaluating the RHS. Functions/closures still require later work.
+before evaluating the RHS.
+Immutable top-level monomorphic functions support direct calls, including
+recursion, eager parameters, local bindings, explicit/implicit returns and
+loops. Code regions are skipped by root execution and addressed through a
+validated function table. Each invocation has independent slots, operand
+stack and loop markers; recursion is bounded at 256 active calls. Calls
+are resolved by checked binding identity, not source spelling. A function
+declaration must have a following top-level statement; function values,
+closures capturing data, lazy/generic calls and full call traces are not
+yet supported.
 Tests compare results and runtime diagnostics with typed interpreter
 execution. Bytecode validation checks version, instruction boundaries,
 operands, jump targets, slots and constants; execution checks stack limits,
 uninitialized slots and Boolean control operands.
 
 Unsupported syntax produces a source-located compile diagnostic:
-functions/closures, lazy calls, most builtin calls, hash map methods/updates, match,
+escaping function values/capturing closures, lazy/generic calls, most builtin calls, hash map methods/updates, match,
 macro-expansion frames, indexed compound assignment, imports and persistent VM
 sessions. Unsupported code is rejected instead of being executed by a fallback. The CLI uses the interpreter.
 

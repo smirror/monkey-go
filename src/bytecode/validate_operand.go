@@ -9,17 +9,23 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 			return fmt.Errorf("constant index out of bounds")
 		}
 	case Load, Store:
-		if inst.Arg >= p.Slots {
+		if inst.Arg >= p.slotLimit(pc) {
 			return fmt.Errorf("global slot out of bounds")
 		}
 	case Jump, JumpFalse, JumpTrue:
-		return validateForwardJump(inst.Arg, pc, count)
+		if err:=validateForwardJump(inst.Arg,pc,count);err!=nil{return err}
+		return p.validateJumpRegion(pc,int(inst.Arg))
 	case JumpBack:
 		if uint64(inst.Arg)>=uint64(pc){return fmt.Errorf("invalid backward jump target")}
+		return p.validateJumpRegion(pc,int(inst.Arg))
 	case LoopEnter,LoopReset,LoopLeave,ForEnter:
 		if inst.Arg>=MaxSlots{return fmt.Errorf("loop marker out of bounds")}
 	case ForNext:
-		if inst.Arg>=p.Slots{return fmt.Errorf("iteration slot out of bounds")}
+		if inst.Arg>=p.slotLimit(pc){return fmt.Errorf("iteration slot out of bounds")}
+	case Call:
+		if uint64(inst.Arg)>=uint64(len(p.Functions)){return fmt.Errorf("function index out of bounds")}
+	case Halt:
+		if p.functionAt(pc)>=0{return fmt.Errorf("Halt inside function")}
 	case Range:
 		if inst.Arg<1||inst.Arg>3{return fmt.Errorf("invalid range argument count")}
 	case HashMap:

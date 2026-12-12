@@ -14,6 +14,13 @@ func (c *compiler) statements(nodes []ast.Statement) {
 		if i != 0 {
 			c.emit(bytecode.Pop, 0, node.Span())
 		}
+		if d,ok:=node.(*ast.LetStatement);ok {
+			if fn,ok:=d.Value.(*ast.FunctionLiteral);ok {
+				if c.frame!=0||i==len(nodes)-1{c.fail(d,"compiled function declaration requires a following statement in root scope");return}
+				c.functionDeclaration(d,fn)
+				continue
+			}
+		}
 		c.statement(node)
 	}
 }
