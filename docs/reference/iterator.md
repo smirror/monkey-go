@@ -1,10 +1,29 @@
 # Reusable lazy Iterator
 
+A pipeline describes work without running its callbacks. Each traversal starts
+from the beginning and evaluates those callbacks again.
+
 ```monkey
-let it = [1,2,3].iter().map(fn(x){x*2})
-it.collect() // [2,4,6]
-it.collect() // [2,4,6]
-range(1000000).iter().filter(fn(x){x>10}).take(3).collect()
+let mut calls = 0
+let it = [1, 2, 3].iter().map(fn(x) {
+    calls += 1
+    x * 2
+})
+calls // 0
+
+let first = it.collect()
+(first, calls) // ([2, 4, 6], 3)
+
+let second = it.collect()
+(first == second, calls) // (true, 6)
+```
+
+A separate example demonstrates short-circuiting: only three matching values
+are requested from the lazy range.
+
+```monkey
+range(1000000).iter().filter(fn(x) { x > 10 }).take(3).collect()
+// [11, 12, 13]
 ```
 
 Array.map/filter remain eager. Explicit iter() on an Array or Range creates
