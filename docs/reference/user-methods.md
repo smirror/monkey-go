@@ -39,9 +39,9 @@ forward references and mutual recursion across declarations are not supported.
 Only instance calls expose methods: `p.sum()`, not `sum(p)` or
 `Point.sum(p)`. A method is not a first-class bound function. The receiver is evaluated once before the eager arguments. A method captures
 ordinary lexical bindings at declaration time, including shared mutable
-cells. Callable record fields retain their existing semantics; if a
-field has lazy parameters and shares a visible eager method name, read
-it into a binding before calling it, as for intrinsic method names.
+cells. Callable record fields use their own checked signature, including lazy
+parameters, even when another receiver type has an eager method of the
+same name or the field is named like an intrinsic.
 
 `self` is an immutable value binding by default. `mut self` permits
 the existing non-destructive field/subscript assignments on its local

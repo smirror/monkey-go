@@ -12,7 +12,7 @@ type declaration struct {
 func (r *resolver) declare(d declaration, ctx context) BindingID {
 	owner := ctx.scope.owner(d.name.Symbol())
 	frame := r.result.Frames[owner.info.Frame]
-	if frame.Kind == CandidateFrame && owner.info.Kind == ArgumentScope {
+	if owner.info.Kind == ArgumentScope && r.markCandidateBoundary(frame.ID) {
 		r.errorAt(d.name.Span(), "argument declaration requires a resolved evaluation mode")
 	}
 	kind := d.kind

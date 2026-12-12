@@ -119,11 +119,11 @@ func CheckModule(program *ast.Program, previous *State, imports ImportResolver) 
 	return checkWithImports(program,previous,imports,true)
 }
 
-func checkWithImports(program *ast.Program, previous *State, imports ImportResolver,moduleDefinition bool) *Result {
+func checkMemberPass(program *ast.Program, previous *State, imports ImportResolver,moduleDefinition bool,modes map[*ast.CallExpression][]semantic.ArgumentMode) *Result {
 	if previous == nil || previous.names == nil {
 		previous = NewState(semantic.Options{})
 	}
-	analysis := semantic.Resolve(program, previous.names)
+	analysis := semantic.ResolveWithCallModes(program, previous.names, modes)
 	result := &Result{
 		Analysis: analysis, Diagnostics: slices.Clone(analysis.Diagnostics),
 		Operations: make(map[*ast.InfixExpression]types.Operation),

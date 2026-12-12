@@ -12,6 +12,7 @@ import (
 type resolver struct {
 	result *Analysis
 	state  *State
+	callModes map[*ast.CallExpression][]ArgumentMode // checked member signatures from a prior analysis pass
 	bracketCaptures map[FrameID]map[BindingID]Capture // optional deferred value-coordinate captures
 }
 
@@ -29,12 +30,20 @@ type activeLoop struct {
 // analysis: no evaluator, module source, host builtin or IO is invoked.
 // The caller can retain previous on failure or use Next after acceptance.
 func Resolve(program *ast.Program, previous *State) *Analysis {
+	return ResolveWithCallModes(program, previous, nil)
+}
+
+// ResolveWithCallModes rebuilds lexical identities, scopes and captures using
+// the supplied source-call modes. The caller must verify these modes against
+// the checked callable signatures before publishing the resulting analysis.
+// No provisional analysis or its state is reused.
+func ResolveWithCallModes(program *ast.Program, previous *State, modes map[*ast.CallExpression][]ArgumentMode) *Analysis {
 	if previous == nil || previous.names == nil {
 		previous = NewState(Options{})
 	}
 	state := previous.copy()
 	result := newAnalysis(program, state)
-	r := resolver{result: result, state: state}
+	r := resolver{result: result, state: state, callModes: modes}
 	root := &scope{info: result.Scopes[rootScopeID], names: state.names}
 	if program == nil {
 		r.errorAt(token.Span{}, "missing program")
@@ -56,6 +65,7 @@ func newAnalysis(program *ast.Program, state *State) *Analysis {
 		Functions: make(map[*ast.FunctionLiteral]FrameID),
 		Loops:     make(map[ast.Statement]Loop), Controls: make(map[ast.Statement]LoopID),
 		Calls: make(map[*ast.CallExpression]Call), TypeApplications: make(map[*ast.IndexExpression]bool),
+		CandidateBoundaryErrors: make(map[FrameID]bool),
 		MemberBrackets: make(map[*ast.IndexExpression]*BracketAlternatives),
 		TypeCalls: make(map[*ast.CallExpression]bool),
 		RootModuleImports: make(map[*ast.LetStatement]bool),
@@ -162,8 +172,18 @@ func (r *resolver) controlStatement(node ast.Statement, ctx context) {
 }
 
 func (r *resolver) returnStatement(node *ast.ReturnStatement, ctx context) {
-	if r.result.Frames[ctx.scope.info.Frame].Kind == CandidateFrame {
+	if r.markCandidateBoundary(ctx.scope.info.Frame) {
 		r.errorAt(node.Span(), "return in argument requires a resolved evaluation mode")
 	}
 	r.expression(node.ReturnValue, ctx)
+}
+
+// Keep mode-sensitive lexical failures separate from ordinary diagnostics.
+// Only a caller whose candidate frame actually failed can be retried.
+func (r *resolver) markCandidateBoundary(id FrameID) bool {
+	if r.result.Frames[id].Kind != CandidateFrame {
+		return false
+	}
+	r.result.CandidateBoundaryErrors[id] = true
+	return true
 }

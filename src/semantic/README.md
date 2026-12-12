@@ -59,8 +59,15 @@ portable ordering). This does not change their runtime evaluation order.
 Direct functions, known immutable aliases and builtins have known
 argument modes. For mutable or higher-order callable values, modes are
 explicitly unresolved; the resolver produces candidate thunk frames.
-A later type checker must finalize modes and eager lowering before VM
-compilation. Declarations escaping a candidate argument, return and
+For checked member calls, the checker compares the selected callable's
+modes with the provisional lexical resolution, then rebuilds the analysis
+from the original session state when they differ. This restores exact
+eager/deferred frames, bindings and captures without executing source.
+A provisional eager interpretation is also tried for candidate boundary
+errors, and accepted only after checking the actual modes. The retry is
+bounded; a mode-dependent lexical error that prevents discovery of the
+callable can still require an explicit callable binding. General unresolved
+non-member calls and VM lowering retain their existing restrictions. Declarations escaping a candidate argument, return and
 cross-boundary loop control require a definite mode; resolution rejects these ambiguous cases. By-name arguments are analyzed even if
 not forced, so an unused missing identifier is not statically accepted.
 These are conservative checker boundaries, not changes to dynamic execution.
