@@ -9,25 +9,22 @@ import (
 // Scalar type calls share the existing checked conversion semantics.
 func (c *checker) typeConversion(node *ast.CallExpression, ret *returns) *types.Type {
 	name:=node.Function.(*ast.Identifier)
-	target:=c.scalarTypeNamed(name.Value)
-	if !types.ScalarConversionTarget(target) {
+	target:=c.conversionTypeNamed(name.Value)
+	if !types.ConversionTarget(target) {
 		c.errorAt(name.Span(),"type %s is not a scalar conversion target",name.Value)
 		return nil
 	}
-	return c.convertScalar(node,name,target,ret)
+	return c.convertType(node,name,target,ret)
 }
 
-func (c *checker) convertScalar(node *ast.CallExpression, callee ast.Expression, target *types.Type, ret *returns) *types.Type {
+func (c *checker) convertType(node *ast.CallExpression, callee ast.Expression, target *types.Type, ret *returns) *types.Type {
 	if !c.arity(node,1,1) {return nil}
-	hint:=wideLiteralHint(node.Arguments[0])
-	if fitsDefinedLiteral(node.Arguments[0],target){
-		hint=target.DefinedBase()
-	}
+	hint:=definedConversionHint(node.Arguments[0],target)
 	actual:=c.expression(node.Arguments[0],hint,ret)
 	c.note(callee,target)
 	if actual.Kind()==types.Never {return actual}
 	if !types.ExplicitConversion(c.solver.Resolve(actual),target) {
-		c.errorAt(node.Span(),"cannot convert %s to %s",Display(actual),Display(target))
+		c.conversionError(node,actual,target)
 		return nil
 	}
 	return target
@@ -37,9 +34,14 @@ func (c *checker) convertScalar(node *ast.CallExpression, callee ast.Expression,
 // diagnostics separate from enum variant resolution, without a second
 // conversion grammar.
 func (c *checker) scalarTypeNamed(name string) *types.Type {
+	typ:=c.conversionTypeNamed(name)
+	if !types.ScalarConversionTarget(typ){return nil}
+	return typ
+}
+func(c *checker)conversionTypeNamed(name string)*types.Type{
 	typ:=c.declaredTypes[name]
-	if typ==nil {typ,_=types.SourcePrimitive(name)}
-	if !types.ScalarConversionTarget(typ) {return nil}
+	if typ==nil{typ,_=types.SourcePrimitive(name)}
+	if !types.ConversionTarget(typ){return nil}
 	return typ
 }
 
@@ -62,15 +64,15 @@ func (c *checker) scalarMemberError(field *ast.FieldExpression, call bool) bool 
 // eager lexical namespace can qualify the conversion, just as annotations
 // and qualified enum constructors do. Ordinary exported values retain
 // their existing callable path.
-func(c *checker)moduleScalarConversion(node *ast.CallExpression,field *ast.FieldExpression,entry types.ExportedType,ret *returns)*types.Type{
+func(c *checker)moduleTypeConversion(node *ast.CallExpression,field *ast.FieldExpression,entry types.ExportedType,ret *returns)*types.Type{
 	if !c.immutableConversionQualifier(field){return nil}
-	if !types.ScalarConversionTarget(entry.Closed){
+	if !types.ConversionTarget(entry.Closed){
 		c.errorAt(field.Span(),"type %s is not a scalar conversion target",field.Name.Literal)
 		return nil
 	}
 	c.result.Analysis.TypeCalls[node]=true
 	c.result.CallModes[node]=make([]semantic.ArgumentMode,len(node.Arguments))
-	return c.convertScalar(node,field,entry.Closed,ret)
+	return c.convertType(node,field,entry.Closed,ret)
 }
 
 func(c *checker)immutableConversionQualifier(field *ast.FieldExpression)bool{

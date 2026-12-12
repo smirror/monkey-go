@@ -27,7 +27,7 @@ func TestDefinedNumericExecution(t *testing.T){
 		{`a+OrderId(1)`,"operator"},
 		{`OrderId(a)`,"cannot convert"},
 		{`let bad:Byte=256`,"out of range"},
-		{`type Bad=Array[i64]`,"require a scalar base"},
+		{`type Bad=Never`,"supported closed value type"},
 		{`let bad={money:1}`,"hashable"},
 		{`const bad:UserId=1;bad=2`,"immutable binding"},
 		{`OrderId(1).next()`,"unknown method"},

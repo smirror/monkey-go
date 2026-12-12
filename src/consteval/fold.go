@@ -201,7 +201,7 @@ func checkedValue(node ast.Node, value object.Object) (object.Object, *Failure) 
 
 func(f *folder)scalarConversion(n *ast.CallExpression,depth int)(object.Object,*Failure){
 	target:=conversionTarget(n,f.conversion)
-	if !types.ScalarConversionTarget(target)||len(n.Arguments)!=1{
+	if !types.ConversionTarget(target)||len(n.Arguments)!=1{
 		return nil,fail(n,"unsupported constant scalar conversion")
 	}
 	value,failure:=f.expression(n.Arguments[0],depth+1)
