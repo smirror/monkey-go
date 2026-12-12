@@ -29,6 +29,12 @@ func Values(args ...object.Object) object.Object {
 	})
 }
 
+func Entries(args ...object.Object)object.Object{
+	return hashProjection("entries",args,func(pair object.HashPair)object.Object{
+		return &object.Tuple{Elements:[]object.Object{pair.Key,pair.Value}}
+	})
+}
+
 func hashProjection(name string, args []object.Object, project func(object.HashPair) object.Object) object.Object {
 	return unary(name, args, func(value object.Object) object.Object {
 		hash, ok := value.(*object.HashMap)

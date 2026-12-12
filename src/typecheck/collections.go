@@ -31,7 +31,7 @@ func (c *checker) hashMap(node *ast.HashMapLiteral, expected *types.Type, ret *r
 	var keys, values []*types.Type
 	for _, pair := range node.Pairs {
 		typ := c.expression(pair.Key, keyType, ret)
-		if typ != nil && typ.Kind() != types.Never && !hashable(typ) {
+		if invalidHashLiteralKey(typ) {
 			c.errorAt(pair.Key.Span(), "HashMap key type must be hashable, got %s", Display(typ))
 		}
 		keys = append(keys, typ)
@@ -70,4 +70,8 @@ func (c *checker) indexType(collection, index *types.Type, span token.Span, opti
 		return construct(types.Option, value)
 	}
 	return c.join(value, types.NoneType)
+}
+
+func invalidHashLiteralKey(t *types.Type)bool{
+	return t.Kind()!=types.Invalid && t.Kind()!=types.Never && !hashable(t)
 }

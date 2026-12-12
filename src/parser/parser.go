@@ -689,7 +689,8 @@ func (p *Parser) parseHashMapLiteral() ast.Expression {
 		p.nextToken()
 		value := p.parseExpression(LOWEST)
 
-		if key == nil || value == nil { return nil }
+		if key == nil { return nil }
+		if value == nil { return nil }
 		hashMap.Pairs = append(hashMap.Pairs, ast.HashLiteralPair{Key:key, Value:value})
 
 		if !p.peekTokenIs(token.RBRACE) && !p.expectPeek(token.COMMA) {

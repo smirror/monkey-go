@@ -11,7 +11,7 @@ func (c *checker) collectionBuiltin(call *builtinInvocation) *types.Type {
 		}
 		index := c.builtinArg(call, 1, c.hashKeyHint(collection,call.node.Arguments[1]))
 		return c.positionalIndexType(collection, index, indexSite{syntax: call.node.Arguments[1], span: call.node.Span(), optional: true})
-	case "keys", "values":
+	case "keys", "values", "entries":
 		return c.hashProjection(call)
 	case "len":
 		value := c.builtinArg(call, 0, nil)
@@ -69,6 +69,7 @@ func (c *checker) hashProjection(call *builtinInvocation) *types.Type {
 		c.errorAt(call.node.Span(), "%s requires HashMap", call.name)
 		return nil
 	}
+if call.name=="entries"{return construct(types.Array,construct(types.Tuple,hash.Arguments()...))}
 	index := 0
 	if call.name == "values" {
 		index = 1

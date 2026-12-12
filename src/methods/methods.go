@@ -13,6 +13,7 @@ var operations = map[string]string{
 	"push": "push",
 	"reverse": "reverse",
 	"keys": "keys",
+	"entries": "entries",
 	"values": "values",
 	"map": "map",
 	"filter": "filter",
