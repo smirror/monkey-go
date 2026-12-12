@@ -69,7 +69,7 @@ func TestMixedGroupIncompleteReservations(t *testing.T){
 	if err:=f.closed.DefineStruct(f.root,nil);err!=nil{t.Fatal(err)}
 	if err:=f.seal();err==nil{t.Fatal("incomplete generic group accepted")}
 }
-func TestMixedGroupRejectsGrowthAcrossClosedCycle(t *testing.T){
+func TestMixedGroupAllowsResetAcrossClosedCycle(t *testing.T){
 	f:=newMixedGroupFixture(t)
 	u:=FreshVariable()
 	other,_:=f.generic.Reserve("Other",Struct,[]*Type{u})
@@ -79,6 +79,6 @@ func TestMixedGroupRejectsGrowthAcrossClosedCycle(t *testing.T){
 	parent,_:=Apply(Option,f.root)
 	f.define(t,[]Field{{"child",rootChild}},[]Field{{"next",next}})
 	if err:=f.generic.DefineStruct(other,[]Field{{"parent",parent}});err!=nil{t.Fatal(err)}
-	if err:=f.seal();err==nil{t.Fatal("changing generic edge through closed cycle accepted")}
-	if f.branch.ready||other.ready{t.Fatal("layout expansion was not prevented")}
+	if err:=f.seal();err!=nil{t.Fatal("closed cycle resets arguments",err)}
+	if !f.branch.ready||!other.ready{t.Fatal("finite families not published")}
 }

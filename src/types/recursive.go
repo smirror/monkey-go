@@ -76,8 +76,8 @@ func(g *NominalGroup) sealReservations()error{
 // declaration. Explicit Never applications retain the existing empty
 // type semantics; this check rejects structurally uninhabitable cycles.
 func validateFiniteRecursive(roots []*Type,abstract bool)error{
-	graph:=make(map[ID]*Type)
-	for _,t:=range roots{collectLayout(t,graph)}
+	graph,err:=collectLayouts(roots,maxRecursiveLayoutNodes)
+	if err!=nil{return err}
 	finite:=make(map[ID]bool,len(graph))
 	for changed:=true;changed;{
 		changed=false
@@ -89,7 +89,7 @@ func validateFiniteRecursive(roots []*Type,abstract bool)error{
 		}
 	}
 	for _,t:=range roots{
-		if !finite[t.ID()]&&recursiveLayout(t){
+		if !finite[t.ID()]&&requiresFiniteRoot(t){
 			return fmt.Errorf("recursive type %s cannot construct a finite value",t.structName)
 		}
 	}
@@ -105,11 +105,6 @@ func layoutChildren(t *Type)[]*Type{
 	for _,f:=range t.fields{children=append(children,f.Type)}
 	for _,v:=range t.variants{children=append(children,v.Payload...)}
 	return children
-}
-func collectLayout(t *Type,graph map[ID]*Type){
-	if t==nil||graph[t.ID()]!=nil{return}
-	graph[t.ID()]=t
-	for _,child:=range layoutChildren(t){collectLayout(child,graph)}
 }
 func recursiveLayout(root *Type)bool{
 	seen:=make(map[ID]bool)

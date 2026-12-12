@@ -8,7 +8,7 @@ type nominalEdges map[ID][]nominalEdge
 
 // Include all written type arguments even when a previous generic
 // declaration might not use them. This conservative dependency graph
-// preserves the existing regular-recursion restriction.
+// also includes dependencies through nested applications and function types.
 func buildNominalEdges(closed *NominalGroup,generic *GenericNominalGroup)nominalEdges{
 	edges:=make(nominalEdges)
 	for _,t:=range closed.order{edges[t.ID()]=nil}
