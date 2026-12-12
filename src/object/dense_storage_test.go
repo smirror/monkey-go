@@ -22,13 +22,19 @@ func TestDenseEmptyScalarAndOverflow(t *testing.T){
 	if a==nil||b==nil{t.Fatal("empty matrix rejected")}
 	if equal,err:=EqualValues(a,b);equal||err!=nil{t.Fatal("distinct empty shapes")}
 	if equal,err:=EqualValues(a.Transpose(),b);!equal||err!=nil{t.Fatal("empty transpose")}
+}
+
+func TestDenseRankZero(t *testing.T){
 	scalar,ok:=NewTensor(nil,[]Object{&Integer{42}})
 	if !ok{t.Fatal("rank-zero")}
 	v,ok:=scalar.At()
 	if !ok||v.Inspect()!="42"{t.Fatal("scalar lookup")}
 	if _,ok=scalar.At(0);ok{t.Fatal("rank mismatch")}
-	if _,ok=NewTensor([]int{math.MaxInt,2},nil);ok{t.Fatal("overflow")}
-	if _,ok=NewTensor([]int{0,-1},nil);ok{t.Fatal("negative dimension")}
+}
+
+func TestDenseShapeOverflow(t *testing.T){
+	if _,ok:=NewTensor([]int{math.MaxInt,2},nil);ok{t.Fatal("overflow")}
+	if _,ok:=NewTensor([]int{0,-1},nil);ok{t.Fatal("negative dimension")}
 	empty,ok:=NewTensor([]int{math.MaxInt,0,math.MaxInt},nil)
 	if !ok{t.Fatal("empty product overflow")}
 	view,ok:=empty.Reshape([]int{0,3})

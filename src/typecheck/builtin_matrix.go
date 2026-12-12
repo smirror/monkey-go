@@ -70,7 +70,7 @@ func(c *checker) tensorBuiltin(call *builtinInvocation,t *types.Type)*types.Type
 	case "shape":return construct(types.Array,types.I64)
 	case "transpose":
 		if !c.arity(call.node,2,2){return nil}
-		c.builtinArg(call,1,construct(types.Array,types.I64))
+		if c.builtinArg(call,1,construct(types.Array,types.I64)).Kind()==types.Never{return types.NeverType}
 		return t
 	case "reshape":
 		arg:=c.builtinArg(call,1,construct(types.Array,types.I64))
