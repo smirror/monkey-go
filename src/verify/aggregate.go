@@ -130,6 +130,9 @@ func (e *encoder) placeholder(t *types.Type) string {
 func (e *encoder) valid(t *types.Type,value string) (string,error) {
 	if err:=e.charge();err!=nil {return "",err}
 	switch t.Kind() {
+	case types.Defined:
+		if !definedScalar(t){return "",fmt.Errorf("unsupported defined verification type %s",t)}
+		return e.valid(types.ScalarBase(t),value)
 	case types.Integer: return inRange(value,t),nil
 	case types.Float: return finiteFloat(value),nil
 	case types.Boolean: return "true",nil
