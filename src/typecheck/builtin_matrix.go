@@ -31,6 +31,10 @@ func (c *checker) matrixBuiltin(call *builtinInvocation) *types.Type {
 		return matrix
 	}
 	if matrix.Kind()==types.Tensor {return c.tensorBuiltin(call,matrix)}
+	return c.matrixOperation(call,matrix)
+}
+
+func(c *checker)matrixOperation(call *builtinInvocation,matrix *types.Type)*types.Type{
 	element := typeArgument(matrix, types.Matrix, 0)
 	if element == nil {
 		c.errorAt(call.node.Span(), "%s requires Matrix", call.name)

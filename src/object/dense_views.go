@@ -61,8 +61,11 @@ func (s denseStorage) compactSelection() denseStorage {
 // changing a singleton dimension to any nonnegative size (including 0).
 // Zero strides repeat values without repeating the backing slots.
 func (s denseStorage) broadcastTo(shape []int, limit int) (denseStorage, bool) {
+	if len(shape) < len(s.shape) {
+		return denseStorage{}, false
+	}
 	size, ok := shapeSize(shape)
-	if !ok || size > limit || len(shape) < len(s.shape) {
+	if !ok || size > limit {
 		return denseStorage{}, false
 	}
 	strides, ok := s.broadcastStrides(shape)
@@ -80,10 +83,10 @@ func (s denseStorage) broadcastStrides(shape []int) ([]int, bool) {
 	strides := make([]int,len(shape))
 	shift := len(shape)-len(s.shape)
 	for i,n := range s.shape {
-		switch {
-		case n == shape[i+shift]:
+		switch n {
+		case shape[i+shift]:
 			strides[i+shift]=s.strides[i]
-		case n == 1:
+		case 1:
 			// Singleton axis expands with stride zero.
 		default:
 			return nil,false
