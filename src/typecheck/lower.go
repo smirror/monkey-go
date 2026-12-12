@@ -34,9 +34,20 @@ func canLower(result *Result) bool {
 type interpreterLowering struct {
 	result *Result
 	skipSpecialization ast.Node
+	skipDynamic ast.Node
 }
 
 func (l interpreterLowering) node(node ast.Node) (ast.Node, bool) {
+	if expr,ok:=node.(ast.Expression);ok && node!=l.skipDynamic {
+		if packed,exists:=l.result.dynamicCoercions[expr];exists {
+			inner:=l
+			inner.skipDynamic=node
+			value:=ast.Rewrite(node,inner.node).(ast.Expression)
+			out:=&ast.DynamicExpression{Value:value,Target:packed.target}
+			ast.SetSpan(out,node.Span())
+			return out,false
+		}
+	}
 	if expr,ok:=node.(ast.Expression);ok && node!=l.skipSpecialization {
 		if sig:=l.result.specializedValues[expr];sig!=nil {
 			inner:=l
@@ -157,6 +168,7 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 	}
 	if expr,ok:=node.(ast.Expression);ok {
 		typ:=l.result.Analysis.Types[node]
+		if packed,ok:=l.result.dynamicCoercions[expr];ok {typ=packed.source}
 		if typ.Kind()==types.Defined && literalfit.NumericLiteral(expr){
 			return lowerDefinedLiteral(expr,typ),false
 		}

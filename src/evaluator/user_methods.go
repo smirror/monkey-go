@@ -34,6 +34,7 @@ func evalUserMethod(node *ast.CallExpression, receiver object.Object, env *objec
 // Only lowered, checked constraint calls may use this registry. No
 // ordinary receiver lookup or global free-function fallback is introduced.
 func evalConstrainedMethod(node *ast.CallExpression,field *ast.FieldExpression,receiver object.Object,env *object.Environment) object.Object {
+	if packed,ok:=receiver.(*object.DynamicValue);ok {return evalDynamicMethod(node,field,packed,env)}
 	fn,ok:=env.LookupNominalMethod(receiver,field.Name.Literal)
 	if !ok {return newError("checked interface method %s is not available",field.Name.Literal)}
 	return applyUserMethod(node,receiver,fn,env)
