@@ -58,6 +58,10 @@ func (c *valueComparison) sameType(left, right Object) (bool, error) {
 	switch l := left.(type) {
 	case *Function:
 		return genericOrigin(l)==genericOrigin(right.(*Function)),nil
+	case *DynamicValue:
+		r:=right.(*DynamicValue)
+		if !l.contract.Includes(r.contract){return false,nil}
+		return c.equal(l.value,r.value)
 	case *Boolean:
 		return l.Value == right.(*Boolean).Value, nil
 	case *String:
@@ -94,7 +98,7 @@ func (c *valueComparison) composite(left, right Object) (bool, error) {
 	case *Matrix:
 		return c.matrices(l, right.(*Matrix))
 	case *Tensor:
-		return c.dense(l.storage, right.(*Tensor).storage)
+		return c.dense(l.storage,right.(*Tensor).storage)
 	case *HashMap:
 		return c.hashes(l, right.(*HashMap))
 	case *Option:

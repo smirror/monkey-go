@@ -62,6 +62,14 @@ func (c *checker) checkObligations() bool {
 }
 
 func (c *checker) satisfiesConstraint(actual *types.Type,o constraintObligation) bool {
+	if actual.Kind()==types.Dynamic {
+		if actual.DynamicContract().Includes(o.contract) {
+			c.result.Analysis.ConstraintWitnesses=append(c.result.Analysis.ConstraintWitnesses,semantic.ConstraintWitness{Span:o.span,Argument:actual,Contract:o.contract})
+			return true
+		}
+		c.errorAt(o.span,"%s does not satisfy interface %s",Display(actual),o.contract.Name())
+		return false
+	}
 	if actual.Kind()==types.Variable {
 		if c.solver.IsRigid(actual.ID()) && actual.Constraint().Includes(o.contract) {
 			c.result.Analysis.ConstraintWitnesses=append(c.result.Analysis.ConstraintWitnesses,semantic.ConstraintWitness{Span:o.span,Argument:actual,Contract:o.contract})

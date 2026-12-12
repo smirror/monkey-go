@@ -6,6 +6,7 @@ import (
 	"monkey-go/src/verify"
 	"os"
 	"os/exec"
+	"strings"
 	"testing"
 	"time"
 )
@@ -29,7 +30,8 @@ func TestHashMapVerification(t *testing.T){
 		{"stored none","fn f(){let m:HashMap[i64,Option[i64]]={1:none()}; m.get(1).isSome() && !m.get(2).isSome()}",verify.Verified,true},
 		{"signed zero","fn f(){let a:HashMap[i64,f32]={1:0.0}; let b:HashMap[i64,f32]={1:-0.0}; a==b}",verify.Verified,true},
 		{"duplicate winner","fn f(){let m={1:2,1:3}; let n=m.get(1).unwrapOr(0); n==2 || n==3}",verify.Verified,true},
-		{"duplicate not fixed order","fn f(){let m={1:2,1:3}; m.get(1).unwrapOr(0)==3}",verify.Failed,false},
+		{"symbolic last wins","fn f(k:i64,j:i64){let m={k:2,j:3}; k!=j || m.get(k).unwrapOr(0)==3}",verify.Verified,false},
+		{"duplicate last wins","fn f(){let m={1:2,1:3}; m.get(1).unwrapOr(0)==3}",verify.Verified,true},
 		{"duplicate unsafe pair","fn f(){let m={1:2,1:1/0}; m.get(1).isSome()}",verify.Failed,true},
 	}{
 		t.Run(tc.name,func(t *testing.T){
@@ -41,5 +43,13 @@ func TestHashMapVerification(t *testing.T){
 			ctx,cancel:=context.WithTimeout(context.Background(),10*time.Second);defer cancel()
 			got,err:=verify.Solve(ctx,q);if err!=nil||got.Status!=tc.want{t.Fatalf("got %+v %v; want %s\n%s",got,err,tc.want,q.Script())}
 		})
+	}
+}
+
+func TestOrderedHashQueryWithoutSolver(t *testing.T) {
+	q:=build(t,"fn f(k:i64){let h={k:1,k:42};h.get(k).unwrapOr(0)==42}",verify.Options{Function:"f",Prove:true})
+	script:=q.Script()
+	if strings.Count(script,"(store ")!=2 || strings.Contains(script,"(declare-const mr") {
+		t.Fatalf("literal did not use sequential stores: %s",script)
 	}
 }

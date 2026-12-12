@@ -33,7 +33,9 @@ func specializeCallable(value object.Object,instance *types.Type)object.Object{
 		case *ast.SpecializedExpression:v.Signature=types.Substitute(v.Signature,sub)
 		case *ast.RecordLiteral:v.Layout=types.Substitute(v.Layout,sub)
 		case *ast.EnumLiteral:v.Layout=types.Substitute(v.Layout,sub)
-		case *ast.Pattern:v.EnumLayout=types.Substitute(v.EnumLayout,sub)
+		case *ast.Pattern:
+			v.EnumLayout=types.Substitute(v.EnumLayout,sub)
+			v.StructLayout=types.Substitute(v.StructLayout,sub)
 		}
 		return n
 	}).(*ast.BlockStatement)

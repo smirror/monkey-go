@@ -51,11 +51,13 @@ func (p *Parser) parseMatchArm() (ast.MatchArm, bool) {
 	if pattern == nil || !p.uniquePatternBinders(pattern) {
 		return ast.MatchArm{}, false
 	}
+	guard, ok := p.parseMatchGuard()
+	if !ok { return ast.MatchArm{}, false }
 	if !p.expectPeek(token.FAT_ARROW) {
 		return ast.MatchArm{}, false
 	}
 	body := p.parseMatchArmBody()
-	return ast.MatchArm{Pattern: pattern, Body: body}, body != nil
+	return ast.MatchArm{Pattern: pattern, Guard: guard, Body: body}, body != nil
 }
 
 func (p *Parser) parseMatchArmBody() *ast.BlockStatement {
@@ -98,6 +100,7 @@ func (p *Parser) parsePatternAtom(pattern *ast.Pattern) bool {
 }
 
 func (p *Parser) parseNamedPattern(pattern *ast.Pattern) bool {
+	if p.structPatternStart(){return p.parseStructPattern(pattern)}
 	if p.peekTokenIs(token.DOT) || p.peekTokenIs(token.LBRACKET) {
 		return p.parseEnumPattern(pattern)
 	}

@@ -1,11 +1,9 @@
 package typecheck
 
 import (
-	"cmp"
 	"monkey-go/src/ast"
 	"monkey-go/src/token"
 	"monkey-go/src/types"
-	"slices"
 )
 
 func (c *checker) array(node *ast.ArrayLiteral, expected *types.Type, ret *returns) *types.Type {
@@ -31,20 +29,13 @@ func (c *checker) hashMap(node *ast.HashMapLiteral, expected *types.Type, ret *r
 	keyType := typeArgument(expected, types.HashMap, 0)
 	valueType := typeArgument(expected, types.HashMap, 1)
 	var keys, values []*types.Type
-	c.flow = c.withoutMutableFacts(c.flow)
-	for _, key := range orderedKeys(node) {
-		// Hash literal pair order is unspecified. Facts established by one
-		// pair must not justify operations in another pair.
-		_, _ = c.inFlow(c.flow, func() *types.Type {
-			typ := c.expression(key, keyType, ret)
-			if typ != nil && !hashable(typ) {
-				c.errorAt(key.Span(), "HashMap key type must be hashable, got %s", Display(typ))
-			}
-			keys = append(keys, typ)
-			value := c.expression(node.Pairs[key], valueType, ret)
-			values = append(values, value)
-			return value
-		})
+	for _, pair := range node.Pairs {
+		typ := c.expression(pair.Key, keyType, ret)
+		if invalidHashLiteralKey(typ) {
+			c.errorAt(pair.Key.Span(), "HashMap key type must be hashable, got %s", Display(typ))
+		}
+		keys = append(keys, typ)
+		values = append(values, c.expression(pair.Value, valueType, ret))
 	}
 	if keyType == nil {
 		keyType = c.collectionElement(keys)
@@ -53,17 +44,6 @@ func (c *checker) hashMap(node *ast.HashMapLiteral, expected *types.Type, ret *r
 		valueType = c.collectionElement(values)
 	}
 	return construct(types.HashMap, keyType, valueType)
-}
-
-func orderedKeys(node *ast.HashMapLiteral) []ast.Expression {
-	keys := make([]ast.Expression, 0, len(node.Pairs))
-	for key := range node.Pairs {
-		keys = append(keys, key)
-	}
-	slices.SortFunc(keys, func(a, b ast.Expression) int {
-		return cmp.Compare(a.Span().Start.Offset, b.Span().Start.Offset)
-	})
-	return keys
 }
 
 func (c *checker) indexType(collection, index *types.Type, span token.Span, optional bool) *types.Type {
@@ -90,4 +70,8 @@ func (c *checker) indexType(collection, index *types.Type, span token.Span, opti
 		return construct(types.Option, value)
 	}
 	return c.join(value, types.NoneType)
+}
+
+func invalidHashLiteralKey(t *types.Type)bool{
+	return t.Kind()!=types.Invalid && t.Kind()!=types.Never && !hashable(t)
 }

@@ -1,6 +1,9 @@
 package evaluator
 
-import "monkey-go/src/ast"
+import (
+"monkey-go/src/ast"
+"slices"
+)
 
 type macroScope map[ast.Symbol]bool
 type scopedMacroRewrite func(ast.Node, macroScope) (ast.Node, bool)
@@ -160,9 +163,11 @@ func (w macroSyntaxWalker) matchExpression(node *ast.MatchExpression) *ast.Match
 	copyNode.Subject = w.expression(node.Subject)
 	copyNode.Arms = make([]ast.MatchArm, len(node.Arms))
 	for i, arm := range node.Arms {
+		local := w.child(arm.Pattern.Binders()...)
 		copyNode.Arms[i] = ast.MatchArm{
 			Pattern: w.matchPattern(arm.Pattern),
-			Body:    w.child(arm.Pattern.Binders()...).block(arm.Body),
+			Guard: local.expression(arm.Guard),
+			Body: local.block(arm.Body),
 		}
 	}
 	return &copyNode
@@ -181,6 +186,8 @@ func (w macroSyntaxWalker) matchPattern(pattern *ast.Pattern) *ast.Pattern {
 	}
 	copyNode.Elements = w.tuplePatterns(pattern.Elements)
 	copyNode.EnumType = cloneTypeSyntax(pattern.EnumType)
+	copyNode.StructType=cloneTypeSyntax(pattern.StructType)
+	copyNode.FieldNames=slices.Clone(pattern.FieldNames)
 	return &copyNode
 }
 

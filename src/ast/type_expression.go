@@ -15,6 +15,7 @@ const (
 	FunctionType
 	GroupedType
 	ImplType // parser-only anonymous bound before normalization
+	DynamicType
 )
 
 type TypeParameter struct {
@@ -50,6 +51,8 @@ func (t *TypeExpression) String() string {
 		return "(" + typeStrings(t.Arguments, ", ") + ")"
 	case ImplType:
 		return "impl " + t.Constraint.String()
+	case DynamicType:
+		return "dyn " + t.Constraint.String()
 	default:
 		return t.namedString()
 	}

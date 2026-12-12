@@ -45,7 +45,6 @@ func TestPathDependentAndRepeatedDeclarations(t *testing.T) {
 		{"let flag = false; let x = 1; if (flag) { let x = 2; } x", "path-dependent binding: x"},
 		{"let flag = true; flag && if (true) { let x = 1; }; x", "path-dependent binding: x"},
 		{"while if (true) { let x = 1; } else { false } {}", "declaration escapes a repeated while condition"},
-		{"{1: if (true) { let x = 1; }}", "declaration escapes an unordered HashMap pair"},
 		{"let f = fn(lazy x) { x }; outer: while true { f(if (true) { break outer; }); }", "loop control target is outside"},
 		{"let relay = macro(body) { fn() { body; }(); }; outer: while true { relay(if (true) { break outer; }); }", "loop control target is outside"},
 	} {

@@ -28,6 +28,11 @@ func splitEnumRegion(region matchRegion, pattern *ast.Pattern) (matched, remaini
 // obtains nominal layouts from the type notes on the original qualifiers.
 func (c *checker) resolveMatchPattern(pattern *ast.Pattern) (*ast.Pattern, bool) {
 	out := *pattern
+	if pattern.Kind==ast.StructPattern {
+		layout:=c.structPatternLayout(pattern)
+		if layout==nil{return nil,false}
+		out.StructLayout=layout
+	}
 	if pattern.Kind == ast.EnumPattern {
 		layout, _ := c.enumVariant(pattern.EnumType, pattern.Variant, len(pattern.Elements))
 		if layout == nil {

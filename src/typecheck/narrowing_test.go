@@ -14,6 +14,7 @@ func TestStableBindingNarrowing(t *testing.T) {
 		{"let x = [1][0]; if (x == none()) { return 0; }; x + 2", "i64"},
 		{"let x = [1][0]; if (!(x != none())) { return 0; }; x + 2", "i64"},
 		{"let x = [1][0]; x != none() && x > 0", "Bool"},
+		{"let f=fn(x:i64 | None)->i64 { let h={if(x==none()){return 0;}else{1}:1,2:x+1};h.len() }; f(1)", "i64"},
 		{"let x = [1][0]; x == none() || x > 0", "Bool"},
 		{"let x = [1][0]; let y = [2][0]; if (x != none() && y != none()) { x + y } else { 0 }", "i64"},
 		{"let x = [1][0]; let y = [2][0]; if (x == none() || y == none()) { return 0; }; x + y", "i64"},
@@ -53,7 +54,6 @@ func TestNarrowingRejectsUnstableOrUnguardedReads(t *testing.T) {
 		"let x = [1][0]; let f = fn() { if (x == none()) { return 0; }; x + 1 }; x + 1",
 		"let x = [1][0]; let f = fn(lazy y: i64) { 0 }; f(if (x == none()) { return 0; } else { 1 }); x + 1",
 		"let x = [1][0]; let y = [2][0]; if (x != none() || y != none()) { x + y } else { 0 }",
-		"let x = [1][0]; {if (x == none()) { return 0; } else { 1 }: 1, 2: x + 1}",
 	} {
 		t.Run(source, func(t *testing.T) { reject(t, source, "operator + is not defined") })
 	}

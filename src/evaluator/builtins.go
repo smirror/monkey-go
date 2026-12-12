@@ -41,6 +41,7 @@ var builtins = map[string]*object.Builtin{
 	"reshape": {Fn: builtin.TensorReshape},
 	"reverse":     {Fn: builtin.Reverse},
 	"keys":        {Fn: builtin.Keys},
+	"entries": {Fn: builtin.Entries},
 	"values":      {Fn: builtin.Values},
 	"range": {
 		Fn: func(args ...object.Object) object.Object {

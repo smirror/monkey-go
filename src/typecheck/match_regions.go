@@ -58,6 +58,8 @@ func (b regionBuilder) build(typ *types.Type) []matchRegion {
 		return b.tupleRegions(typ)
 	case types.Enum:
 		return b.enumRegions(typ)
+	case types.Struct:
+		return b.structRegions(typ)
 	default:
 		return []matchRegion{{tag: ast.WildcardPattern, typ: typ}}
 	}
@@ -122,6 +124,8 @@ func splitMatchRegion(region matchRegion, pattern *ast.Pattern) (matched, remain
 		return splitTupleRegion(region, pattern)
 	case ast.EnumPattern:
 		return splitEnumRegion(region, pattern)
+	case ast.StructPattern:
+		return splitStructRegion(region,pattern)
 	}
 	if region.tag != pattern.Kind {
 		return nil, single
