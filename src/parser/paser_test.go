@@ -848,7 +848,8 @@ func TestParsingHashMapLiteralsStringKeys(t *testing.T) {
 		t.Errorf("hashMap.Pairs has wrong length. got=%d", len(hashMap.Pairs))
 	}
 
-	for key, value := range hashMap.Pairs {
+	for _, pair := range hashMap.Pairs {
+		key, value := pair.Key, pair.Value
 		literal, ok := key.(*ast.StringLiteral)
 		if !ok {
 			t.Errorf("key is not ast.StringLiteral. got=%T", key)
@@ -883,7 +884,8 @@ func TestParsingHashMapLiteralsBooleanKeys(t *testing.T) {
 		t.Errorf("hashMap.Pairs has wrong length. got=%d", len(hashMap.Pairs))
 	}
 
-	for key, value := range hashMap.Pairs {
+	for _, pair := range hashMap.Pairs {
+		key, value := pair.Key, pair.Value
 		boolean, ok := key.(*ast.Boolean)
 		if !ok {
 			t.Errorf("key is not ast.BooleanLiteral. got=%T", key)
@@ -919,7 +921,8 @@ func TestParsingHashMapLiteralsIntegerKeys(t *testing.T) {
 		t.Errorf("hashMap.Pairs has wrong length. got=%d", len(hashMap.Pairs))
 	}
 
-	for key, value := range hashMap.Pairs {
+	for _, pair := range hashMap.Pairs {
+		key, value := pair.Key, pair.Value
 		integer, ok := key.(*ast.IntegerLiteral)
 		if !ok {
 			t.Errorf("key is not ast.IntegerLiteral. got=%T", key)
@@ -962,7 +965,8 @@ func TestParsingHashMapLiteralsWithExpressions(t *testing.T) {
 		},
 	}
 
-	for key, value := range hashMap.Pairs {
+	for _, pair := range hashMap.Pairs {
+		key, value := pair.Key, pair.Value
 		literal, ok := key.(*ast.StringLiteral)
 		if !ok {
 			t.Errorf("key is not ast.StringLiteral. got=%T", key)

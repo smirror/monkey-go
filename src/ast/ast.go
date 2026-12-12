@@ -525,10 +525,13 @@ func (ie *IndexExpression) Indices() []Expression {
 	return append(indices, ie.AdditionalIndices...)
 }
 
+type HashLiteralPair struct { Key, Value Expression }
+
+// Pairs preserves source order, including repeated key expressions.
 type HashMapLiteral struct {
 	SourceLocation
 	Token token.Token // the '{' token
-	Pairs map[Expression]Expression
+	Pairs []HashLiteralPair
 }
 
 func (hl *HashMapLiteral) expressionNode()      {}
@@ -537,8 +540,8 @@ func (hl *HashMapLiteral) String() string {
 	var out bytes.Buffer
 
 	var pairs []string
-	for key, value := range hl.Pairs {
-		pairs = append(pairs, key.String()+":"+value.String())
+	for _, pair := range hl.Pairs {
+		pairs = append(pairs, pair.Key.String()+":"+pair.Value.String())
 	}
 
 	out.WriteString("{")

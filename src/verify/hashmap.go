@@ -1,13 +1,10 @@
 package verify
 
 import (
-	"cmp"
 	"fmt"
 	"monkey-go/src/ast"
 	"monkey-go/src/types"
-	"slices"
 	"strconv"
-	"strings"
 )
 
 func (e *encoder) mapOptionType(t *types.Type)*types.Type{
@@ -60,54 +57,20 @@ func (e *encoder) equalMap(t *types.Type,a,b string)(string,error){
 	})
 }
 
-type mapPair struct{key,value term;rank string}
-
+// Each store overwrites the previous entry for an equal key.
 func (e *encoder) mapLiteral(n *ast.HashMapLiteral,t *types.Type,env bindings)(term,error){
 	if t.Kind()!=types.HashMap{return term{},unsupported(n,"HashMap literal type")}
 	args:=t.Arguments()
-	keys:=make([]ast.Expression,0,len(n.Pairs))
-	for key:=range n.Pairs{keys=append(keys,key)}
-	// This order is for reproducible SMT output only. It is NOT runtime
-	// evaluation order; duplicate winners are chosen symbolically below.
-	slices.SortFunc(keys,func(a,b ast.Expression)int{
-		if c:=cmp.Compare(a.Span().Start.Offset,b.Span().Start.Offset);c!=0{return c}
-		return strings.Compare(a.String(),b.String())
-	})
-	var pairs []mapPair
-	var safety []string
-	for _,keyExpr:=range keys{
-		key,err:=e.expression(keyExpr,env);if err!=nil{return term{},err}
-		if !types.Equal(key.typ,args[0]){return term{},unsupported(keyExpr,"HashMap key type mismatch")}
-		value,err:=e.expression(n.Pairs[keyExpr],env);if err!=nil{return term{},err}
-		value,err=e.widen(n,value,args[1]);if err!=nil{return term{},err}
-		safety=append(safety,key.safe,value.safe)
-		pairs=append(pairs,mapPair{key:key,value:value})
-	}
 	l:=e.mapOption(t)
 	out:=app("(as const "+e.sort(t)+")",l.ctor(0))
-	if len(pairs)>1{
-		// All orders are admitted. The ranks only describe an execution's
-		// order, not a hidden assumption on the source inputs.
-		var ranks []string
-		for i:=range pairs{
-			e.next++
-			rank:="mr"+strconv.Itoa(e.next)
-			pairs[i].rank=rank
-			ranks=append(ranks,rank)
-			fmt.Fprintf(&e.out,"(declare-const %s Int)\n(assert %s)\n",rank,all(app("<=","0",rank),app("<",rank,strconv.Itoa(len(pairs)))))
-		}
-		fmt.Fprintf(&e.out,"(assert %s)\n",app("distinct",ranks...))
-	}
-	for i,p:=range pairs{
-		var winners []string
-		for j,q:=range pairs{
-			if i==j{continue}
-			if err:=e.charge();err!=nil{return term{},err}
-			winners=append(winners,app("or",app("distinct",p.key.value,q.key.value),app(">",p.rank,q.rank)))
-		}
-		stored:=app("store",out,p.key.value,l.construct(1,[]string{p.value.value}))
-		if len(winners)>0{stored=app("ite",all(winners...),stored,out)}
-		out=e.define(e.sort(t),stored)
+	var safety []string
+	for _,pair:=range n.Pairs{
+		key,err:=e.expression(pair.Key,env);if err!=nil{return term{},err}
+		if !types.Equal(key.typ,args[0]){return term{},unsupported(pair.Key,"HashMap key type mismatch")}
+		value,err:=e.expression(pair.Value,env);if err!=nil{return term{},err}
+		value,err=e.widen(n,value,args[1]);if err!=nil{return term{},err}
+		safety=append(safety,key.safe,value.safe)
+		out=e.define(e.sort(t),app("store",out,key.value,l.construct(1,[]string{value.value})))
 	}
 	return e.result(t,out,all(safety...)),nil
 }

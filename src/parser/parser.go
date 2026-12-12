@@ -677,7 +677,6 @@ func (p *Parser) parseIndexCoordinates(left ast.Expression, bracket token.Token,
 
 func (p *Parser) parseHashMapLiteral() ast.Expression {
 	hashMap := &ast.HashMapLiteral{Token: p.curToken}
-	hashMap.Pairs = make(map[ast.Expression]ast.Expression)
 
 	for !p.peekTokenIs(token.RBRACE) {
 		p.nextToken()
@@ -690,7 +689,8 @@ func (p *Parser) parseHashMapLiteral() ast.Expression {
 		p.nextToken()
 		value := p.parseExpression(LOWEST)
 
-		hashMap.Pairs[key] = value
+		if key == nil || value == nil { return nil }
+		hashMap.Pairs = append(hashMap.Pairs, ast.HashLiteralPair{Key:key, Value:value})
 
 		if !p.peekTokenIs(token.RBRACE) && !p.expectPeek(token.COMMA) {
 			return nil

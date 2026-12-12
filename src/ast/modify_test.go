@@ -104,8 +104,8 @@ func TestModifyCopiesCollectionStorage(t *testing.T) {
 	assertNodeString(t, original, before)
 
 	hash := call.Arguments[1].(*ast.HashMapLiteral)
-	for key := range hash.Pairs {
-		hash.Pairs[key] = integerNode(2)
+	for i := range hash.Pairs {
+		hash.Pairs[i].Value = integerNode(2)
 	}
 	assertNodeString(t, original, before)
 	call.Arguments[0] = integerNode(3)
@@ -143,7 +143,7 @@ func TestModifyPreservesMissingChildren(t *testing.T) {
 		&ast.ArrayLiteral{Elements: []ast.Expression{nil}},
 		&ast.IndexExpression{},
 		&ast.MacroExpansion{},
-		&ast.HashMapLiteral{Pairs: map[ast.Expression]ast.Expression{}},
+		&ast.HashMapLiteral{Pairs: []ast.HashLiteralPair{}},
 	}
 	for _, node := range nodes {
 		t.Run(fmt.Sprintf("%T", node), func(t *testing.T) {

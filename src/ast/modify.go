@@ -207,10 +207,11 @@ func modifyLiteralChildren(node Expression, visit Modifier) Expression {
 		return modifyTuple(n, visit)
 	case *HashMapLiteral:
 		copyNode := *n
-		copyNode.Pairs = make(map[Expression]Expression, len(n.Pairs))
-		for key, value := range n.Pairs {
-			newKey := visit(key).(Expression)
-			copyNode.Pairs[newKey] = visit(value).(Expression)
+		if n.Pairs != nil {
+			copyNode.Pairs = make([]HashLiteralPair, len(n.Pairs))
+			for i, pair := range n.Pairs {
+				copyNode.Pairs[i] = HashLiteralPair{Key: modifyExpression(pair.Key, visit), Value: modifyExpression(pair.Value, visit)}
+			}
 		}
 		return &copyNode
 	}
