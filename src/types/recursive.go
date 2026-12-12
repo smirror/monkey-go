@@ -59,12 +59,17 @@ func(g *NominalGroup) DefineEnum(t *Type,variants []Variant)error{
 // existing nonrecursive Never-bearing layouts, but reject uninhabited
 // recursive declarations.
 func(g *NominalGroup) Seal()error{
+	if err:=g.sealReservations();err!=nil{return err}
+	return validateFiniteRecursive(g.order,false)
+}
+
+func(g *NominalGroup) sealReservations()error{
 	if g.sealed{return fmt.Errorf("nominal group already sealed")}
 	g.sealed=true
 	for _,t:=range g.order{
 		if !g.defined[t]{return fmt.Errorf("incomplete nominal definition %s",t.structName)}
 	}
-	return validateFiniteRecursive(g.order,false)
+	return nil
 }
 
 // Parameters are abstract inhabited types while checking a generic
