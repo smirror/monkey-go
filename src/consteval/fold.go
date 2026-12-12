@@ -3,6 +3,8 @@ package consteval
 import (
 	"math"
 	"monkey-go/src/ast"
+	"monkey-go/src/builtin"
+	"monkey-go/src/types"
 	"monkey-go/src/evaluator"
 	"monkey-go/src/object"
 )
@@ -10,10 +12,12 @@ import (
 // Fold returns a fresh literal tree, independent of runtime objects. Integer
 // literal fitting uses the checked type of each original source literal.
 func Fold(expr ast.Expression, lookup Lookup, materialize func(ast.Expression) ast.Expression) (ast.Expression, *Failure) {
-	if f := Validate(expr, lookup); f != nil {
-		return nil, f
-	}
-	folder := folder{lookup: lookup, materialize: materialize}
+	return FoldConversions(expr,lookup,materialize,nil)
+}
+
+func FoldConversions(expr ast.Expression,lookup Lookup,materialize func(ast.Expression)ast.Expression,conversion ConversionLookup)(ast.Expression,*Failure){
+	if f:=ValidateConversions(expr,lookup,conversion);f!=nil{return nil,f}
+	folder := folder{lookup: lookup, materialize: materialize, conversion:conversion}
 	value, failure := folder.expression(expr, 0)
 	if failure != nil {
 		return nil, failure
@@ -23,6 +27,7 @@ func Fold(expr ast.Expression, lookup Lookup, materialize func(ast.Expression) a
 
 type folder struct {
 	lookup Lookup
+	conversion ConversionLookup
 	materialize func(ast.Expression) ast.Expression
 	nodes, bytes int
 }
@@ -86,6 +91,8 @@ func (f *folder) expression(expr ast.Expression, depth int) (object.Object, *Fai
 
 func (f *folder) composite(expr ast.Expression, depth int) (object.Object, *Failure) {
 	switch n := expr.(type) {
+	case *ast.CallExpression:
+		return f.scalarConversion(n,depth)
 	case *ast.ArrayLiteral:
 		values, failure := f.sequence(n, n.Elements, depth)
 		if failure != nil {
@@ -157,8 +164,8 @@ func (f *folder) infix(n *ast.InfixExpression, depth int) (object.Object, *Failu
 		return nil, failure
 	}
 	if n.Operator == "+" {
-		a, aok := left.(*object.String)
-		b, bok := right.(*object.String)
+		a, aok := object.PrimitiveScalarValue(left).(*object.String)
+		b, bok := object.PrimitiveScalarValue(right).(*object.String)
 		if aok && bok {
 			if failure := f.chargeString(n, len(a.Value)+len(b.Value)); failure != nil {
 				return nil, failure
@@ -202,4 +209,20 @@ func checkedValue(node ast.Node, value object.Object) (object.Object, *Failure) 
 		return nil, fail(node, "invalid constant value")
 	}
 	return value, nil
+}
+
+func(f *folder)scalarConversion(n *ast.CallExpression,depth int)(object.Object,*Failure){
+	target:=conversionTarget(n,f.conversion)
+	if !types.ScalarConversionTarget(target)||len(n.Arguments)!=1{
+		return nil,fail(n,"unsupported constant scalar conversion")
+	}
+	value,failure:=f.expression(n.Arguments[0],depth+1)
+	if failure!=nil{return nil,failure}
+	// Limit source conversions to the nominal boundary. Do not add a
+	// general compile-time parsing/formatting API or execute any callable.
+	if !nominalConversion(value,target){return nil,fail(n,"only defined scalar conversions are allowed in a constant expression")}
+	return checkedValue(n,builtin.ConvertScalar(target,value))
+}
+func nominalConversion(value object.Object,target *types.Type)bool{
+	return target.Kind()==types.Defined||object.ScalarDescriptor(value).Kind()==types.Defined
 }

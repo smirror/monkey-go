@@ -22,12 +22,15 @@ No const mut or const destructuring. A declaration yields its value, as
 with let. A type annotation is optional but the type must be closed when
 the initializer is checked.
 
-The allowed subset is scalar (i64, f64, Bool, String, Unit) literals,
+The allowed subset is scalar literals (including fixed-width numeric and
+contextually fitted independent scalar types),
 earlier constants, checked unary and binary arithmetic/comparison,
 short-circuit logical operators, single-expression if/else branches,
 and Array, Tuple and Matrix literals of constant values. Pure macro
-expansions with one expression are accepted after expansion. Calls
-(including methods, conversions and tagged constructors), assignments,
+expansions with one expression are accepted after expansion. Statically
+resolved type-name conversions to/from independent scalars are accepted.
+Other calls (including methods, primitive-only conversions and tagged
+constructors), assignments,
 loops, general blocks, function/Ref/record/hash construction, indexing
 and other expressions are not supported in constant expressions. Both
 selected and skipped branches are validated for purity; only the selected
@@ -52,4 +55,19 @@ Constant expressions do not support general compile-time function calls.
 
 Narrow numeric constants preserve their checked width, including
 binary32 rounding at each operation and narrow integer overflow checks.
-Explicit conversion calls remain outside the constant expression subset.
+Primitive-only conversion calls remain outside the constant expression
+subset. Defined scalar construction and immediate-base unwrapping preserve
+nominal identity and checked width. No user function or method executes
+at compile time. For example:
+
+```monkey
+type Count = u8;
+const A: Count = 20;
+const B = Count(22);
+const Total = A + B;
+const Raw = u8(Total); // 42
+```
+
+Constants may contain defined scalar elements in the existing Array,
+Tuple and Matrix subset. String limits also apply to concatenation of
+String-based defined constants.

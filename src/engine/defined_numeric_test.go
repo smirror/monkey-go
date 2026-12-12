@@ -29,7 +29,7 @@ func TestDefinedNumericExecution(t *testing.T){
 		{`let bad:Byte=256`,"out of range"},
 		{`type Bad=Array[i64]`,"require a scalar base"},
 		{`let bad={money:1}`,"hashable"},
-		{`const bad:UserId=1`,"defined types in const"},
+		{`const bad:UserId=1;bad=2`,"immutable binding"},
 		{`OrderId(1).next()`,"unknown method"},
 	}{
 		typedFailureWant(t,s,tc.source,tc.want)

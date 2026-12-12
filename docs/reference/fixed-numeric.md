@@ -74,8 +74,9 @@ type() retains INTEGER/FLOAT for i64/f64 and reports the uppercase width
 name for other numeric runtime objects.
 
 Constant evaluation uses the same literal fitting and operators, preserving
-numeric width. Explicit conversion calls are not permitted in constant
-expressions. The available floating-point widths are f32 and f64.
+numeric width. Primitive-only conversion calls are not permitted in constant
+expressions; checked defined-type construction and immediate-base unwrapping
+are supported. The available floating-point widths are f32 and f64.
 
 ## Recoverable decimal parsing
 
