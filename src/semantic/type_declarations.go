@@ -3,7 +3,16 @@ package semantic
 import "monkey-go/src/ast"
 
 func (r *resolver) rootStatements(nodes []ast.Statement, ctx context) {
-	for _, node := range nodes {
+	for i, node := range nodes {
+		if _,decls:=ast.NominalForwardGroup(nodes,i);len(decls)!=0{
+			for _,decl:=range decls{
+				switch n:=decl.(type){
+				case *ast.StructStatement:r.state.typeShapes[n.Name.Literal]=annotationShape{}
+				case *ast.EnumStatement:r.state.typeShapes[n.Name.Literal]=annotationShape{}
+				}
+			}
+			for _,decl:=range decls{if n,ok:=decl.(*ast.TypeAliasStatement);ok{r.state.typeShapes[n.Name.Literal]=r.annotationShape(n.Target)}}
+		}
 		switch decl := node.(type) {
 		case *ast.TypeAliasStatement:
 			r.typeSyntax(decl.Target,ctx)

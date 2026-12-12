@@ -13,9 +13,14 @@ func (c *checker) statementsExpected(nodes []ast.Statement, expected *types.Type
 	result := types.UnitType
 	for i:=0;i<len(nodes);{
 		var current *types.Type
-		if end:=nominalGroupEnd(nodes,i);end>i{
-			current=c.nominalGroup(nodes[i:end])
+		if end,decls:=ast.NominalForwardGroup(nodes,i);end>i{
+			if c.nominalGroup(decls)==nil{return nil}
+			for j:=i;j<end;j++{
+				if ast.NominalGroupDeclaration(nodes[j]){current=types.UnitType}else{current=c.statementExpected(nodes[j],lastExpected(j,len(nodes),expected),ret)}
+				if result.Kind()!=types.Never{result=current}
+			}
 			i=end
+			continue
 		}else{
 			current=c.statementExpected(nodes[i],lastExpected(i,len(nodes),expected),ret)
 			i++

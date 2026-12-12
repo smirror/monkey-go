@@ -13,13 +13,6 @@ func nominalHeader(stmt ast.Statement)(token.Token,types.Kind,[]*ast.TypeExpress
 	default:return token.Token{},types.Invalid,nil
 	}
 }
-func nominalGroupEnd(nodes []ast.Statement,start int)int{
-	i:=start
-	for ;i<len(nodes);i++{
-		if _,kind,_:=nominalHeader(nodes[i]);kind==types.Invalid{break}
-	}
-	return i
-}
 
 type nominalReservations struct{
 	closed types.NominalGroup
@@ -31,14 +24,19 @@ type nominalReservation struct{
 	generic genericReservation
 }
 
-// All names in one consecutive declaration group are reserved before
+// All nominal names in one declaration group are reserved before
 // checking any field. Closed and generic reservations are private until
 // joint sealing proves termination and finite inhabitance.
 func(c *checker)nominalGroup(nodes []ast.Statement)*types.Type{
 	before:=len(c.result.Diagnostics)
 	reserved:=c.reserveNominalGroup(nodes)
 	if len(c.result.Diagnostics)!=before{return nil}
+	for _,stmt:=range nodes{
+		if alias,ok:=stmt.(*ast.TypeAliasStatement);ok{c.note(alias,c.typeAlias(alias))}
+	}
+	if len(c.result.Diagnostics)!=before{return nil}
 	for i,stmt:=range nodes{
+		if _,ok:=stmt.(*ast.TypeAliasStatement);ok{continue}
 		c.defineNominalReservation(reserved,stmt,reserved.layouts[i])
 		c.note(stmt,types.UnitType)
 	}
@@ -57,6 +55,7 @@ func(c *checker)reserveNominalGroup(nodes []ast.Statement)*nominalReservations{
 	names:=make(map[string]bool)
 	for _,stmt:=range nodes{
 		name,_,_:=nominalHeader(stmt)
+		if alias,ok:=stmt.(*ast.TypeAliasStatement);ok{name=alias.Name}
 		if !c.typeNameAvailable(name){continue}
 		if names[name.Literal]{
 			c.errorAt(name.Span,"duplicate or reserved type name %s",name.Literal)
@@ -66,6 +65,7 @@ func(c *checker)reserveNominalGroup(nodes []ast.Statement)*nominalReservations{
 	}
 	if len(names)!=len(nodes){return r}
 	for i,stmt:=range nodes{
+		if _,ok:=stmt.(*ast.TypeAliasStatement);ok{continue}
 		r.layouts[i]=c.reserveNominal(r,stmt,names)
 	}
 	return r

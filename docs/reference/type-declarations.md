@@ -152,7 +152,7 @@ to each other and compare unequal. A type alias preserves the original
 identity. Fields may use previously declared types and declared generic parameters.
 Empty structs, nested fields and explicit callable field types are supported.
 Non-generic recursive and forward-referenced structs are supported within
-a consecutive declaration group (see below). Structural record subtyping is not supported;
+a nominal declaration group (see below). Structural record subtyping is not supported;
 see [user-defined methods](user-methods.md) for methods. Direct top-level declarations only.
 
 The explicit new prefix avoids ambiguity with if/match/loop bodies; new and
@@ -170,13 +170,18 @@ an explicit callable annotation.
 
 ## Recursive nominal types
 
-Consecutive top-level struct and enum declarations form one declaration
-group, including mixed generic and non-generic declarations. All group
+Top-level struct and enum declarations form one forward declaration group,
+including mixed generic and non-generic declarations. The group starts at
+its first nominal declaration and extends across ordinary value statements
+and simple transparent aliases up to its last nominal declaration. All group
 identities are reserved before field and variant types are resolved. A
 declaration may refer to itself or another type in the group, including
 one declared later. Earlier declarations, aliases and imports remain
-visible. Aliases and ordinary statements still delimit groups; forward
-references across those boundaries are not supported.
+visible. Simple unqualified name aliases between nominal declarations are resolved
+in source order after nominal identities are reserved. Other aliases,
+independent type declarations, interfaces, methods, impls and direct imports
+still delimit groups. Value statements are checked and executed in written
+order; only type identities/layouts are available forward.
 
 ```monkey
 struct Root { child: Option[Branch[i64]] }
@@ -341,8 +346,8 @@ struct B[U] { a: Option[A[U]] }
 Generic struct and enum declarations reserve their family identities
 together with closed declarations in the same group. They may refer
 forward within the group and form mutually recursive families. Acyclic
-generic applications keep the ordinary type argument rules. Aliases and
-ordinary statements delimit a nominal declaration group.
+generic applications keep the ordinary type argument rules. The same
+forward declaration group boundaries described above apply.
 
 ```monkey
 enum Alternating[A, B] {
