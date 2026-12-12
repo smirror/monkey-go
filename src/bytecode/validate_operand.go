@@ -22,6 +22,8 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 		if inst.Arg>=MaxSlots{return fmt.Errorf("loop marker out of bounds")}
 	case ForNext:
 		if inst.Arg>=p.slotLimit(pc){return fmt.Errorf("iteration slot out of bounds")}
+	case Convert:
+		if uint64(inst.Arg)>=uint64(len(p.TypeTargets)){return fmt.Errorf("conversion target index out of bounds")}
 	case Call:
 		if uint64(inst.Arg)>=uint64(len(p.Functions)){return fmt.Errorf("function index out of bounds")}
 	case Halt:

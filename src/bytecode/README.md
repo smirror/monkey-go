@@ -67,6 +67,9 @@ literal pool/array lowering. No constant evaluator runs in the VM; tuple
 and Matrix constants still require an interpreter because those runtime
 types are outside bytecode version 1.
 
-Non-default-width integer and f32 interpreter types are not
-supported in bytecode version 1. Compilation rejects those values, including folded
-narrow constants, rather than silently widening them.
+Non-default integer widths, f32 and closed defined scalar types use exact
+checked literal descriptors. Convert references a validated in-memory
+scalar type-target table and reuses the checked conversion implementation.
+Defined chains retain every immediate nominal wrapper, including nominal
+hash key identity. Type declarations produce Unit at runtime. Composite
+defined types and module execution remain unsupported.

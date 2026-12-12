@@ -8,13 +8,15 @@ import (
 )
 
 func (c *compiler) expression(node ast.Expression) {
-	if c.checked.Analysis.Types[node].Kind()==types.Defined {
-		c.fail(node,"defined numeric values require interpreter")
-		return
+	typ:=c.checked.Analysis.Types[node]
+	if typ.Kind()==types.Defined {
+		if !types.ScalarConversionTarget(types.ScalarBase(typ)){c.fail(node,"defined composite values require interpreter");return}
+		if c.definedLiteral(node,typ){return}
 	}
-	if _,fixed:=node.(*ast.FixedLiteral);fixed || types.FixedNumeric(c.checked.Analysis.Types[node]) {
-		c.fail(node,"fixed-width numeric values require interpreter")
-		return
+	if fixed,ok:=node.(*ast.FixedLiteral);ok{c.fixedLiteral(fixed);return}
+	if types.FixedNumeric(typ)&&literalfit.NumericLiteral(node){
+		if fixed,ok:=literalfit.Materialize(node,typ).(*ast.FixedLiteral);ok{c.fixedLiteral(fixed);return}
+		c.fail(node,"could not materialize checked fixed numeric literal");return
 	}
 	if literalfit.WideLiteral(node) {
 		if lowered:=literalfit.Materialize(node,c.checked.Analysis.Types[node]);lowered!=nil {
@@ -38,7 +40,7 @@ func (c *compiler) expression(node ast.Expression) {
 	case *ast.IfExpression:
 		c.conditional(n)
 	case *ast.CallExpression:
-		c.rangeCall(n)
+		if !c.conversionCall(n){c.rangeCall(n)}
 	default:
 		c.collection(node)
 	}
