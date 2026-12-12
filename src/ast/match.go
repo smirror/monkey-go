@@ -75,6 +75,7 @@ func (p *Pattern) Binders() []*Identifier {
 
 type MatchArm struct {
 	Pattern *Pattern
+	Guard Expression // optional Bool after a successful pattern
 	Body    *BlockStatement
 }
 
@@ -90,7 +91,9 @@ func (m *MatchExpression) TokenLiteral() string { return m.Token.Literal }
 func (m *MatchExpression) String() string {
 	arms := make([]string, len(m.Arms))
 	for i, arm := range m.Arms {
-		arms[i] = arm.Pattern.String() + " => {" + arm.Body.String() + "}"
+		prefix := arm.Pattern.String()
+		if arm.Guard != nil { prefix += " if " + arm.Guard.String() }
+		arms[i] = prefix + " => {" + arm.Body.String() + "}"
 	}
 	return "match " + m.Subject.String() + " {" + strings.Join(arms, ", ") + "}"
 }

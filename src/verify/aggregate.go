@@ -232,6 +232,7 @@ func (e *encoder) match(n *ast.MatchExpression,t *types.Type,env bindings)(term,
 	var conditions []string
 	var results []term
 	for _,arm:=range n.Arms {
+		if arm.Guard!=nil {return term{},unsupported(arm.Guard,"match guards")}
 		local:=maps.Clone(env)
 		condition,err:=e.pattern(arm.Pattern,subject.typ,subject.value,local);if err!=nil {return term{},err}
 		value,err:=e.block(arm.Body,local,false,false);if err!=nil {return term{},err}

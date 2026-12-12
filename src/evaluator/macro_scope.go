@@ -160,9 +160,11 @@ func (w macroSyntaxWalker) matchExpression(node *ast.MatchExpression) *ast.Match
 	copyNode.Subject = w.expression(node.Subject)
 	copyNode.Arms = make([]ast.MatchArm, len(node.Arms))
 	for i, arm := range node.Arms {
+		local := w.child(arm.Pattern.Binders()...)
 		copyNode.Arms[i] = ast.MatchArm{
 			Pattern: w.matchPattern(arm.Pattern),
-			Body:    w.child(arm.Pattern.Binders()...).block(arm.Body),
+			Guard: local.expression(arm.Guard),
+			Body: local.block(arm.Body),
 		}
 	}
 	return &copyNode
