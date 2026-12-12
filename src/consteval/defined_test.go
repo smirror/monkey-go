@@ -3,7 +3,8 @@ package consteval
 import (
 	"monkey-go/src/ast"
 	"monkey-go/src/object"
-	"monkey-go/src/types"\n\t"monkey-go/src/token"
+	"monkey-go/src/types"
+	"monkey-go/src/token"
 	"strings"
 	"testing"
 )
