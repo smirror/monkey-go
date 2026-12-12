@@ -11,10 +11,10 @@ let it = [1, 2, 3].iter().map(fn(x) {
 })
 calls // 0
 
-let first = it.collect()
-(first, calls) // ([2, 4, 6], 3)
+let first = it.collect();
+(first, calls); // ([2, 4, 6], 3)
 
-let second = it.collect()
+let second = it.collect();
 (first == second, calls) // (true, 6)
 ```
 
