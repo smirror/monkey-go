@@ -19,6 +19,9 @@ func matrixGet(matrix *object.Matrix, coords []object.Object) object.Object {
 }
 
 func MatrixShape(args ...object.Object) object.Object {
+	if len(args)==1 {
+		if tensor,ok:=args[0].(*object.Tensor);ok{return shapeArray(tensor.Shape())}
+	}
 	return matrixUnary("shape", args, func(matrix *object.Matrix) object.Object {
 		rows, columns := matrix.Shape()
 		return &object.Tuple{Elements: []object.Object{
@@ -43,14 +46,14 @@ func matrixUnary(name string, args []object.Object, apply func(*object.Matrix) o
 	})
 }
 
-// Explicit conversion is fallible: a ragged or empty array is still a
+// Explicit conversion is fallible: a ragged array is still a
 // valid Array, so shape mismatch is a recoverable error, not a diagnostic.
 func ArrayToMatrix(args ...object.Object) object.Object {
 	return arrayUnary("to_matrix", args, arrayToMatrix)
 }
 
 func arrayToMatrix(array *object.Array) object.Object {
-	columns := 0
+	columns := -1
 	var elements []object.Object
 	it := array.Iterator()
 	for value, present := it.Next(); present; value, present = it.Next() {
@@ -58,20 +61,18 @@ func arrayToMatrix(array *object.Array) object.Object {
 		if !ok {
 			return runtimeError("to_matrix requires an array of arrays")
 		}
-		if columns == 0 {
+		if columns < 0 {
 			columns = row.Len()
 		}
-		if columns == 0 || row.Len() != columns {
-			return Err(&object.String{Value: "matrix requires nonempty rectangular rows"})
+		if row.Len() != columns {
+			return Err(&object.String{Value: "matrix requires rectangular rows"})
 		}
 		for i := 0; i < row.Len(); i++ {
 			item, _ := row.At(int64(i))
 			elements = append(elements, item)
 		}
 	}
-	if array.Len() == 0 {
-		return Err(&object.String{Value: "matrix requires nonempty rectangular rows"})
-	}
+	if columns < 0 {columns=0}
 	matrix, ok := object.NewMatrix(array.Len(), columns, elements)
 	if !ok {
 		return runtimeError("matrix requires ordinary non-null elements")

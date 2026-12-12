@@ -16,7 +16,7 @@ var builtinArities = map[string]builtinRule{
 	"some": {1, 1}, "none": {0, 0}, "is_some": {1, 1}, "unwrap_or": {2, 2},
 	"ok": {1, 1}, "err": {1, 1}, "is_ok": {1, 1}, "error_value": {1, 1},
 	"read_file": {1, 1}, "write_file": {2, 2}, "input": {0, 1},
-	"get": {2, 3}, "shape": {1, 1}, "to_array": {1, 1}, "to_matrix": {1, 1}, "reverse": {1, 1}, "keys": {1, 1}, "entries": {1,1}, "values": {1, 1},
+	"get": {2, 3}, "shape": {1, 1}, "to_array": {1, 1}, "to_matrix": {1, 1}, "to_tensor": {1, 1}, "transpose": {1, 1}, "reshape": {2, 2}, "reverse": {1, 1}, "keys": {1, 1}, "entries": {1,1}, "values": {1, 1},
 	"ref": {1,1}, "read_ref": {1,1}, "write_ref": {2,2},
 	"range": {1, 3}, "len": {1, 1}, "first": {1, 1}, "last": {1, 1},
 	"rest": {1, 1}, "push": {2, 2}, "args": {0, 0}, "print": {0, -1},
@@ -76,7 +76,7 @@ func (c *checker) checkBuiltin(call *builtinInvocation) *types.Type {
 		return c.iteratorBuiltin(call)
 	case "map", "filter", "sort", "and_then", "or_else":
 		return c.callbackBuiltin(call)
-	case "shape", "to_array", "to_matrix":
+	case "shape", "to_array", "to_matrix", "to_tensor", "transpose", "reshape":
 		return c.matrixBuiltin(call)
 	case "ref", "read_ref", "write_ref":
 		return c.refBuiltin(call)

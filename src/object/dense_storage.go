@@ -1,0 +1,111 @@
+package object
+
+import (
+	"math"
+	"slices"
+	"monkey-go/src/sequence"
+)
+
+// denseStorage is immutable after construction. Views share the buffer;
+// updates materialize logical order and copy before writing.
+type denseStorage struct {
+	shape, strides []int
+	offset, size int
+	data []Object
+}
+
+func shapeSize(shape []int) (int, bool) {
+	empty := false
+	for _, n := range shape {
+		if n < 0 { return 0, false }
+		empty = empty || n == 0
+	}
+	if empty { return 0, true }
+	size := 1
+	for _, n := range shape {
+		if size > math.MaxInt/n { return 0, false }
+		size *= n
+	}
+	return size, true
+}
+
+func rowMajorStrides(shape []int, size int) []int {
+	strides := make([]int, len(shape))
+	if size == 0 { return strides }
+	step := 1
+	for i := len(shape)-1; i >= 0; i-- {
+		strides[i] = step
+		step *= shape[i]
+	}
+	return strides
+}
+
+func newDense(shape []int, values []Object) (denseStorage, bool) {
+	size, ok := shapeSize(shape)
+	if !ok || len(values) != size { return denseStorage{}, false }
+	for _, v := range values {
+		if !validMatrixValue(v) { return denseStorage{}, false }
+	}
+	return denseStorage{shape:slices.Clone(shape), strides:rowMajorStrides(shape,size), size:size, data:slices.Clone(values)}, true
+}
+
+func (s denseStorage) position(coords []int64) (int, bool) {
+	if len(coords) != len(s.shape) || s.size == 0 { return 0, false }
+	p := s.offset
+	for i, n := range coords {
+		j, ok := sequence.Position(s.shape[i], n)
+		if !ok { return 0, false }
+		p += j*s.strides[i]
+	}
+	return p, true
+}
+
+func (s denseStorage) at(coords ...int64) (Object, bool) {
+	p, ok := s.position(coords)
+	if !ok { return nil, false }
+	return s.data[p], true
+}
+
+func (s denseStorage) flat(i int) Object {
+	p := s.offset
+	for axis:=len(s.shape)-1; axis>=0; axis-- {
+		n:=s.shape[axis]
+		p += (i%n)*s.strides[axis]
+		i /= n
+	}
+	return s.data[p]
+}
+
+func (s denseStorage) materialize() []Object {
+	out:=make([]Object,s.size)
+	for i:=range out { out[i]=s.flat(i) }
+	return out
+}
+
+func (s denseStorage) reshape(shape []int) (denseStorage, bool) {
+	size,ok:=shapeSize(shape)
+	if !ok || size!=s.size {return denseStorage{},false}
+	out:=denseStorage{shape:slices.Clone(shape),strides:rowMajorStrides(shape,size),size:size}
+	if slices.Equal(s.strides,rowMajorStrides(s.shape,s.size)) {
+		out.data=s.data
+		out.offset=s.offset
+	} else { out.data=s.materialize() }
+	return out,true
+}
+
+func (s denseStorage) with(value Object, coords ...int64) (denseStorage,bool) {
+	if _,ok:=s.position(coords);!ok || !validMatrixValue(value){return denseStorage{},false}
+	out:=denseStorage{shape:s.shape,strides:rowMajorStrides(s.shape,s.size),size:s.size,data:s.materialize()}
+	p,_:=out.position(coords)
+	out.data[p]=value
+	return out,true
+}
+
+func (c *valueComparison) dense(a,b denseStorage)(bool,error){
+	if !slices.Equal(a.shape,b.shape) || a.size!=b.size{return false,nil}
+	for i:=0;i<a.size;i++{
+		same,err:=c.equal(a.flat(i),b.flat(i))
+		if !same||err!=nil{return same,err}
+	}
+	return true,nil
+}

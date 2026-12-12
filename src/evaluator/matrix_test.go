@@ -14,8 +14,8 @@ func TestMatrixUncheckedEvaluation(t *testing.T) {
 		{"[1,2;].shape()", "(1, 2)"},
 		{"[1;2].toArray()", "[[1], [2]]"},
 		{"[[1],[2]].toMatrix()", "Ok([1; 2])"},
-		{"[[1,2],[3]].toMatrix()", "Err(matrix requires nonempty rectangular rows)"},
-		{"[].toMatrix()", "Err(matrix requires nonempty rectangular rows)"},
+		{"[[1,2],[3]].toMatrix()", "Err(matrix requires rectangular rows)"},
+		{"[].toMatrix()", "Ok(Matrix(0, 0))"},
 		{"[none();].get(0,0)", "Some(None)"},
 	} {
 		t.Run(tc.source, func(t *testing.T) {

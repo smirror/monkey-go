@@ -25,6 +25,7 @@ func (c *checker) memberBracketCall(node *ast.CallExpression,index *ast.IndexExp
 	// a callable or index a collection. Evaluate/check that receiver once.
 	field,ok:=index.Left.(*ast.FieldExpression)
 	if !ok{return nil}
+	if c.tensorZerosMember(field){return c.tensorZerosCall(node,index,ret)}
 	owner:=c.expression(field.Left,nil,ret)
 	if owner.Kind()==types.Never||owner==nil{return owner}
 	if id,method:=c.lookupMethod(owner,field.Name.Literal);id!=0||method.Signature!=nil{

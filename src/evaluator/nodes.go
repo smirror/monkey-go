@@ -187,6 +187,7 @@ func declareFunction(node *ast.LetStatement, literal *ast.FunctionLiteral, env *
 }
 
 func evalCallExpression(node *ast.CallExpression, env *object.Environment) object.Object {
+	if node.TensorZerosTarget!=nil{return evalTensorZeros(node,env)}
 	if node.NumericParseTarget!=nil{return evalNumericParse(node.NumericParseTarget,node.Arguments,env)}
 	if node.ConversionTarget!=nil {
 		return evalFixedConversion(node,env)
@@ -265,6 +266,7 @@ func evalIndexExpressionNode(node *ast.IndexExpression, env *object.Environment)
 	if matrix, ok := left.(*object.Matrix); ok {
 		return evalMatrixSubscript(matrix, node.Indices(), env)
 	}
+	if tensor,ok:=left.(*object.Tensor);ok{return evalTensorSubscript(tensor,node.Indices(),env)}
 	if len(node.AdditionalIndices) == 0 {
 		index := eval(node.Index, env)
 		if isEvaluationExit(index) {
@@ -285,6 +287,7 @@ func evalSubscriptCoordinates(value object.Object, coordinates []ast.Expression,
 		if matrix, ok := value.(*object.Matrix); ok {
 			return evalMatrixSubscript(matrix, coordinates[i:], env)
 		}
+		if tensor,ok:=value.(*object.Tensor);ok{return evalTensorSubscript(tensor,coordinates[i:],env)}
 		index := eval(coordinate, env)
 		if isEvaluationExit(index) {
 			return index
