@@ -58,6 +58,10 @@ func (c *valueComparison) sameType(left, right Object) (bool, error) {
 	switch l := left.(type) {
 	case *Function:
 		return genericOrigin(l)==genericOrigin(right.(*Function)),nil
+	case *DynamicValue:
+		r:=right.(*DynamicValue)
+		if !l.contract.Includes(r.contract){return false,nil}
+		return c.equal(l.value,r.value)
 	case *Boolean:
 		return l.Value == right.(*Boolean).Value, nil
 	case *String:

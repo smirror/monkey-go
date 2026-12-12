@@ -9,6 +9,7 @@ func (r *resolver) matchExpression(node *ast.MatchExpression, ctx context) {
 		local.scope = r.child(ctx.scope, MatchScope, ctx.scope.info.Frame)
 		r.patternTypeSyntax(arm.Pattern,ctx)
 		r.declarePattern(arm.Pattern, declaration{kind: PatternBinding}, local)
+		r.expression(arm.Guard, local)
 		r.block(arm.Body, local)
 	}
 }

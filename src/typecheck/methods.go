@@ -25,6 +25,9 @@ func (c *checker) memberCall(node *ast.CallExpression, field *ast.FieldExpressio
 	if receiver == nil {
 		return nil
 	}
+	if receiver.Kind()==types.Dynamic {
+		return c.constrainedMethodCall(node,field,receiver,receiver.DynamicContract(),ret)
+	}
 	if receiver.Constraint()!=nil && c.solver.IsRigid(receiver.ID()) {
 		return c.constrainedMethodCall(node,field,receiver,receiver.Constraint(),ret)
 	}

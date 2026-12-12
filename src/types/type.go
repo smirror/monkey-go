@@ -38,6 +38,7 @@ const (
 	Enum
 	Defined
 	Iterator
+	Dynamic
 )
 
 type ID string

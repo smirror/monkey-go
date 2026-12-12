@@ -16,9 +16,10 @@ func evalMatchExpression(node *ast.MatchExpression, env *object.Environment) obj
 		if failure != nil {
 			return failure
 		}
-		if matched {
-			return eval(arm.Body, local)
-		}
+		if !matched { continue }
+		matched, failure = evalMatchGuard(arm.Guard, local)
+		if failure != nil { return failure }
+		if matched { return eval(arm.Body, local) }
 	}
 	return newError("non-exhaustive match")
 }
