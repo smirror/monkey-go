@@ -17,6 +17,14 @@ func uncheckedNumericParse(field *ast.FieldExpression,env *object.Environment)*t
 	if !types.RuntimeNumeric(target){return nil}
 	return target
 }
+// Capture the exact destination descriptor, not a lexical receiver or name.
+func numericParseCallable(target *types.Type) *object.Builtin {
+	return &object.Builtin{Fn: func(args ...object.Object) object.Object {
+		if len(args) != 1 { return newError("numeric parse requires exactly one argument") }
+		return builtin.ParseNumeric(target,args[0])
+	}}
+}
+
 func evalNumericParse(target *types.Type,args []ast.Expression,env *object.Environment)object.Object{
 	if len(args)!=1{return newError("numeric parse requires exactly one argument")}
 	value:=eval(args[0],env)

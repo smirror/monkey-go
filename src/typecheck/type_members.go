@@ -28,9 +28,10 @@ func(c *checker) typeMemberCall(node *ast.CallExpression,field *ast.FieldExpress
 	return c.enumMemberForType(field,qualifier,node.Arguments,expected,ret)
 }
 func(c *checker) typeMemberValue(field *ast.FieldExpression,qualifier *ast.TypeExpression,expected *types.Type,ret *returns)*types.Type{
-	if _,chosen:=c.numericParseMember(field,qualifier);chosen{
-		c.errorAt(field.Span(),"numeric type member parse must be called")
-		return nil
+	if target,chosen:=c.numericParseMember(field,qualifier);chosen{
+		if target==nil{return nil}
+		c.result.numericParseValues[field]=target
+		return functionType([]types.Parameter{{Type:types.Text}},construct(types.Result,target,types.Text))
 	}
 	if c.scalarMemberError(field,false){return nil}
 	if ast.IsTaggedQualifier(field){return c.taggedMember(field,nil,expected,ret)}

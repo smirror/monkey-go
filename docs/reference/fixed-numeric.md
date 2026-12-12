@@ -106,7 +106,9 @@ typed execution; transparent aliases (including exported module aliases)
 require static checking. Independent numeric types, including chains of independent numeric types,
 provide the same member in typed execution. Parsing first validates and
 converts to the primitive numeric base, then wraps all nominal layers.
-For example, `type Score = u8; Score.parse("42")` returns `Ok(Score(42))`. It is not a first-class bound value and
-does not add a free-function alias or String.parseInt/parseFloat.
+For example, `type Score = u8; Score.parse("42")` returns `Ok(Score(42))`. The associated member is also a first-class eager callable with type
+`fn(String)->Result[T,String]`: `let parse=i64.parse; parse("42")` or
+`["1","bad"].map(i64.parse)`. It does not add a free-function alias or
+String.parseInt/parseFloat.
 String parsing remains unsupported in SMT, and this does not add generic
 VM function-call support.

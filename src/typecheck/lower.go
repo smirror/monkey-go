@@ -102,6 +102,11 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 	case *ast.TupleLiteral:
 		if n.ModuleExports {return l.moduleExportTuple(n),true}
 	case *ast.FieldExpression:
+		if target:=l.result.numericParseValues[n];target!=nil{
+			out:=*n
+			out.NumericParseTarget=target
+			return &out,false
+		}
 		if l.result.Analysis.TypeMembers[n] {
 			if tag:=ast.TaggedConstructor(n); tag!="" {
 				out:=&ast.CallExpression{Token:n.Token,Function:ast.Modify(n,func(node ast.Node) ast.Node{return node}).(ast.Expression),BuiltinTarget:tag}
