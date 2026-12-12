@@ -64,3 +64,12 @@ func(t *Tensor)BroadcastTo(shape []int,limit int)(*Tensor,bool){
 	if !ok{return nil,false}
 	return &Tensor{s},true
 }
+
+// AsMatrix is an explicit rank check; the two value types remain distinct.
+func(t *Tensor)AsMatrix()(*Matrix,bool){
+	if len(t.storage.shape)!=2{return nil,false}
+	return &Matrix{t.storage},true
+}
+
+// DenseElementCount checks the shape product without allocating storage.
+func DenseElementCount(shape []int)(int,bool){return shapeSize(shape)}

@@ -25,8 +25,7 @@ diagnostics; this constructor currently limits allocation to 1,048,576
 logical elements. Direct coordinate reads return the value or None;
 rank mismatch and missing coordinates stop evaluation. Mutable bindings
 support indexed updates with snapshot semantics. Rank zero uses get([]).
-Tensor literals, arithmetic, axis reductions, matrix multiplication and Tensor
-SMT/VM support remain outside this slice. Array still uses its separate optimized storage.
+Tensor literals and Tensor SMT/VM support remain outside this slice. Array still uses its separate optimized storage.
 
 ## Axis operations and explicit broadcasting
 
@@ -62,3 +61,37 @@ coordinate does not change another coordinate or the original value.
 Tensor.map evaluates every logical element in row-major order (including
 broadcast repetitions) and preserves shape; callbacks are not fused or
 silently evaluated once per backing slot.
+
+## Numeric operations
+
+```monkey
+let t = [1, 2, 3; 4, 5, 6].toTensor();
+t.sum(0) // Tensor(shape=[3], values=[5, 7, 9])
+t.min(-1) // Ok(Tensor(shape=[2], values=[1, 4]))
+t.max(1) // Ok(Tensor(shape=[2], values=[3, 6]))
+[1, 2; 3, 4].matmul([5, 6; 7, 8]) // Ok([19, 22; 43, 50])
+t.add([10, 20, 30;].toTensor()) // Ok(Tensor(shape=[2 3], values=[11, 22, 33, 14, 25, 36]))
+```
+
+Matrix and Tensor reductions remove one axis and return a Tensor.
+Sum uses a zero of the concrete element type, including empty lanes.
+Min/max return Result: Err when an empty lane would need an extremum;
+if there are no output lanes, the result is an empty Tensor. Invalid
+axes or oversized reduction outputs are diagnostics. Accumulate in
+increasing logical axis order; no reassociation or implicit widening.
+
+Matrix.matmul(Matrix) and Tensor.matmul(Tensor) require two compatible
+rank-two shapes, return Result of the same collection type, and compute
+each dot product in increasing inner-axis order. A zero inner dimension
+produces typed zero. Batch/vector matmul is not yet supported.
+
+Tensor.add/sub/mul/div explicitly request elementwise arithmetic with
+trailing-axis broadcasting. They return Result for incompatible shapes,
+size overflow or the existing logical allocation limit. Matrix must be
+explicitly converted to Tensor for these methods. No implicit scalar or
+collection conversion and no overloaded arithmetic operators are added.
+All operations require the same concrete primitive numeric type;
+scalar arithmetic failures (including overflow/division by zero) remain
+diagnostics rather than Err. Compatibility mode infers numeric type from
+the first available element (i64 if all operands are empty). The typed
+interpreter carries the checked descriptor for empty numeric inputs.

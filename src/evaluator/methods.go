@@ -32,9 +32,14 @@ func evalMemberCall(node *ast.CallExpression, field *ast.FieldExpression, env *o
 	if !ok {
 		return withErrorSpan(newError("unknown method %s on %s", field.Name.Literal, receiver.Type()), field.Span())
 	}
+	return evalIntrinsicMember(node,op,receiver,env)
+}
+
+func evalIntrinsicMember(node *ast.CallExpression,op string,receiver object.Object,env *object.Environment)object.Object{
+	if methods.DenseNumeric(op){return evalDenseNumericMember(node,op,receiver,env)}
 	function, ok := builtins[op]
 	if !ok {
-		return newError("unimplemented method %s", field.Name.Literal)
+		return newError("unimplemented method %s", op)
 	}
 	args := evalArguments(node.Arguments, nil, env)
 	if len(args) == 1 && isEvaluationExit(args[0]) {

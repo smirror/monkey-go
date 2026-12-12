@@ -569,8 +569,8 @@ covering at least half the original base, copies small ranges, and flattens
 nested views. Strings materialize their selected code points. Array storage
 policy defaults are unchanged.
 
-This slice covers only Array and String in the typed and compatibility
-interpreters. Step syntax, slice assignment, Matrix/Tensor axis slicing,
+Bracket slice syntax covers Array and String in the typed and compatibility
+interpreters. Matrix/Tensor expose sliceAxis(axis,start,stop). Step syntax, slice assignment, multi-axis bracket slicing,
 constant folding, VM and SMT slicing are not yet supported.
 
 ### Subscripts and indexed value updates
