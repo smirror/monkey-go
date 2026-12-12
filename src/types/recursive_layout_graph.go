@@ -18,8 +18,9 @@ func collectLayouts(roots []*Type,limit int)(map[ID]*Type,error){
 		last:=len(pending)-1
 		t:=pending[last]
 		pending=pending[:last]
-		if t==nil||graph[t.ID()]!=nil{continue}
-		if len(graph)>=limit||len(t.ID())>maxRecursiveLayoutIDBytes{
+		if t==nil{continue}
+		if graph[t.ID()]!=nil{continue}
+		if exceedsLayoutBudget(t,len(graph),limit){
 			return nil,fmt.Errorf("recursive nominal layout exceeds validation limit")
 		}
 		graph[t.ID()]=t
@@ -35,4 +36,8 @@ func collectLayouts(roots []*Type,limit int)(map[ID]*Type,error){
 func requiresFiniteRoot(t *Type)bool{
 	if t.nominal!=nil{return true}
 	return recursiveLayout(t)
+}
+
+func exceedsLayoutBudget(t *Type,count,limit int)bool{
+	return count>=limit||len(t.ID())>maxRecursiveLayoutIDBytes
 }
