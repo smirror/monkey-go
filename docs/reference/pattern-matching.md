@@ -49,8 +49,8 @@ by literals alone; open numeric/string domains require a remaining binder
 or wildcard. Duplicate or impossible literal arms are diagnosed. Arbitrary
 expressions in patterns are not allowed.
 
-The keyword match is reserved. Guards, record patterns and if-let
-shorthand are not supported.
+The keyword match is reserved. Guards and [named Struct patterns](struct-patterns.md)
+are supported; if-let shorthand is not supported.
 
 ## Tuple patterns
 
@@ -97,4 +97,4 @@ let v: Option[i64] = some(42)
 match v { Option.Some(n) if n > 0 => n, Option.Some(_) => 0, Option.None => -1 }
 ```
 
-Evaluate the optional Bool guard exactly once, only after the pattern has matched and bound its names. False continues to the following arm without rolling back effects. Guarded arms do not contribute to exhaustive coverage. Return, propagation and loop control keep their enclosing execution boundary. SMT rejects guards until their effect and control semantics are encoded.
+Evaluate the optional Bool guard exactly once, only after the pattern has matched and bound its names. False continues to the following arm without rolling back effects. Guarded arms do not contribute to exhaustive coverage. Return, propagation and loop control keep their enclosing execution boundary. SMT supports guards in its pure expression subset, preserving conditional safety and fallthrough. Shared-state effects and unsupported control transfers in guards remain explicit verification boundaries.
