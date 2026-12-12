@@ -41,7 +41,7 @@ func (p *Pattern) IsDestructure() bool {
 	switch p.Kind {
 	case BindingPattern, WildcardPattern:
 		return true
-	case TuplePattern:
+	case TuplePattern, StructPattern:
 		return allDestructureElements(p.Elements)
 	case LiteralPattern:
 		_, unit := p.Literal.(*UnitLiteral)

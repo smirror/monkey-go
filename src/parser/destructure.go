@@ -35,8 +35,8 @@ func (p *Parser) parseDestructurePattern() *ast.Pattern {
 	if pattern == nil {
 		return nil
 	}
-	if pattern.Kind != ast.TuplePattern || !pattern.IsDestructure() {
-		p.addError("let destructuring requires a tuple of bindings, wildcards, tuples or Unit; use match for refutable patterns", pattern.Token)
+	if !destructureRoot(pattern) || !pattern.IsDestructure() {
+		p.addError("let destructuring requires a tuple or struct of irrefutable patterns; use match for refutable patterns", pattern.Token)
 		return nil
 	}
 	if !p.uniquePatternBinders(pattern) {
@@ -44,3 +44,5 @@ func (p *Parser) parseDestructurePattern() *ast.Pattern {
 	}
 	return pattern
 }
+
+func destructureRoot(p *ast.Pattern)bool{return p.Kind==ast.TuplePattern||p.Kind==ast.StructPattern}

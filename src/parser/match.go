@@ -100,6 +100,7 @@ func (p *Parser) parsePatternAtom(pattern *ast.Pattern) bool {
 }
 
 func (p *Parser) parseNamedPattern(pattern *ast.Pattern) bool {
+	if p.structPatternStart(){return p.parseStructPattern(pattern)}
 	if p.peekTokenIs(token.DOT) || p.peekTokenIs(token.LBRACKET) {
 		return p.parseEnumPattern(pattern)
 	}
