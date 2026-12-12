@@ -2,6 +2,7 @@ package typecheck
 
 import (
 	"monkey-go/src/ast"
+	"monkey-go/src/semantic"
 	"monkey-go/src/types"
 )
 
@@ -53,6 +54,36 @@ func (c *checker) scalarMemberError(field *ast.FieldExpression, call bool) bool 
 		c.errorAt(field.Name.Span,"unknown type member %s on %s; use %s(value) for conversion",field.Name.Literal,Display(target),name.Value)
 	} else {
 		c.errorAt(field.Span(),"numeric type %s has no value member %s; use %s(value)",Display(target),field.Name.Literal,name.Value)
+	}
+	return true
+}
+
+// Module type exports have no runtime field. Only a checked immutable,
+// eager lexical namespace can qualify the conversion, just as annotations
+// and qualified enum constructors do. Ordinary exported values retain
+// their existing callable path.
+func(c *checker)moduleScalarConversion(node *ast.CallExpression,field *ast.FieldExpression,entry types.ExportedType,ret *returns)*types.Type{
+	if !c.immutableConversionQualifier(field){return nil}
+	if !types.ScalarConversionTarget(entry.Closed){
+		c.errorAt(field.Span(),"type %s is not a scalar conversion target",field.Name.Literal)
+		return nil
+	}
+	c.result.Analysis.TypeCalls[node]=true
+	c.result.CallModes[node]=make([]semantic.ArgumentMode,len(node.Arguments))
+	return c.convertScalar(node,field,entry.Closed,ret)
+}
+
+func(c *checker)immutableConversionQualifier(field *ast.FieldExpression)bool{
+	name,ok:=field.Left.(*ast.Identifier)
+	if !ok{
+		c.errorAt(field.Left.Span(),"type qualifier must be an immutable eager module binding")
+		return false
+	}
+	id:=c.result.Analysis.References[name].Binding
+	binding:=c.result.Analysis.Bindings[id]
+	if binding.Mutable||binding.ByName{
+		c.errorAt(name.Span(),"type qualifier must be an immutable eager module binding")
+		return false
 	}
 	return true
 }

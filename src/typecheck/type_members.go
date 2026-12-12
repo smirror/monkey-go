@@ -37,8 +37,8 @@ func(c *checker) typeMemberValue(field *ast.FieldExpression,qualifier *ast.TypeE
 	return c.enumMemberForType(field,qualifier,nil,expected,ret)
 }
 
-// Only primitive numeric identities (including transparent aliases) have
-// this member. Do not intercept a user enum variant also named parse, or
+// Primitive and defined numeric identities (including transparent aliases)
+// have this member. Do not intercept a user enum variant also named parse, or
 // instantiate an unrelated generic nominal family merely to test a name.
 func(c *checker) numericParseMember(field *ast.FieldExpression,qualifier *ast.TypeExpression)(*types.Type,bool){
 	if field.Name.Literal!="parse"{return nil,false}
@@ -51,6 +51,6 @@ func(c *checker) numericParseMember(field *ast.FieldExpression,qualifier *ast.Ty
 		target=c.declaredTypes[qualifier.Token.Literal]
 		if target==nil{target,_=types.SourcePrimitive(qualifier.Token.Literal)}
 	}
-	if !types.RuntimeNumeric(target){return nil,false}
+	if !types.RuntimeNumeric(types.ScalarBase(target)){return nil,false}
 	return c.annotation(qualifier),true
 }

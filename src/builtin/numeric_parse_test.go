@@ -51,5 +51,17 @@ func TestNumericParseFloatMatchesStrictConversion(t *testing.T){
 		if got:=parsedNumericValue(t,target,"1e999",false).Inspect();got!="overflow"{t.Fatal(got)}
 	}
 	assertError(t,ParseNumeric(types.I64,&object.Integer{Value:1}),"numeric parse requires STRING")
-	assertError(t,ParseNumeric(types.Text,&object.String{Value:"1"}),"parse requires a primitive numeric target")
+	assertError(t,ParseNumeric(types.Text,&object.String{Value:"1"}),"parse requires a numeric target")
+}
+
+func TestDefinedNumericParseChain(t *testing.T){
+	score,_:=types.NewDefined("Score",types.U8)
+	verified,_:=types.NewDefined("Verified",score)
+	assertValue(t,ParseNumeric(score,stringValue("255")),object.RESULT_OBJ,"Ok(Score(255))")
+	assertValue(t,ParseNumeric(verified,stringValue("42")),object.RESULT_OBJ,"Ok(Verified(Score(42)))")
+	assertValue(t,ParseNumeric(verified,stringValue("256")),object.RESULT_OBJ,"Err(overflow)")
+	assertValue(t,ParseNumeric(verified,stringValue("1.2")),object.RESULT_OBJ,"Err(invalid_syntax)")
+	amount,_:=types.NewDefined("Amount",types.F32)
+	assertValue(t,ParseNumeric(amount,stringValue("1.25")),object.RESULT_OBJ,"Ok(Amount(1.25))")
+	assertValue(t,ParseNumeric(amount,stringValue("1e999")),object.RESULT_OBJ,"Err(overflow)")
 }
