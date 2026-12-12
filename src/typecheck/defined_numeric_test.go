@@ -12,5 +12,5 @@ func TestDefinedNumericStaticTypes(t *testing.T){
 	reject(t,`type Id=i64; let a:Id=i64(1)`,"cannot assign")
 	reject(t,`type A=i64; type B=i64; A(1)==B(1)`,"operator")
 	reject(t,`type Id=u8; Id(256)`,"out of range")
-	reject(t,`type Id=Array[i64]`,"primitive numeric base")
+	reject(t,`type Id=Array[i64]`,"require a scalar base")
 }

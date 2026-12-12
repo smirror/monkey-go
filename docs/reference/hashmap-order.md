@@ -13,3 +13,5 @@ so distinct strings cannot be collapsed by a digest collision.
 
 This deliberately changes previous unordered-literal behavior; any
 observable dependence on Go map iteration is no longer supported.
+
+Defined scalar keys based on integers, Bool or String are grouped by primitive kind and then by outer nominal identity (primitive first, then declaration identity), before comparing their underlying value. A chain retains its outer identity; no implicit unwrapping is used for lookup.
