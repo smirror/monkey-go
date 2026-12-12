@@ -89,3 +89,12 @@ Option and Result use the same qualified tag spelling for construction and
 patterns. In patterns the qualifier is the unparameterized `Option` or
 `Result`: it denotes the tag, not an exact nominal runtime type argument.
 Their dedicated runtime representations and absence semantics are unchanged.
+
+## Match guards
+
+```monkey
+let v: Option[i64] = some(42)
+match v { Option.Some(n) if n > 0 => n, Option.Some(_) => 0, Option.None => -1 }
+```
+
+Evaluate the optional Bool guard exactly once, only after the pattern has matched and bound its names. False continues to the following arm without rolling back effects. Guarded arms do not contribute to exhaustive coverage. Return, propagation and loop control keep their enclosing execution boundary. SMT rejects guards until their effect and control semantics are encoded.

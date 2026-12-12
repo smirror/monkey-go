@@ -10,6 +10,7 @@ type matchContext struct {
 	expected *types.Type
 	ret      *returns
 	base     flowFacts
+	guarded bool
 }
 
 type matchCheck struct {
@@ -29,6 +30,8 @@ func (c *checker) matchExpression(node *ast.MatchExpression, expected *types.Typ
 		return types.NeverType
 	}
 	ctx := matchContext{subject: node.Subject, expected: expected, ret: ret, base: c.flow}
+	ctx.guarded = hasMatchGuard(node.Arms)
+	if ctx.guarded { ctx.base = c.withoutMutableFacts(ctx.base) }
 	result := c.checkMatchArms(node.Arms, regions, ctx)
 	if len(result.remaining) != 0 {
 		c.errorAt(node.Span(), "non-exhaustive match; add a missing pattern or wildcard")
@@ -51,8 +54,9 @@ func (c *checker) checkMatchArms(arms []ast.MatchArm, regions []matchRegion, ctx
 			c.errorAt(arm.Pattern.Span(), "unreachable or incompatible match pattern: %s", arm.Pattern.String())
 			continue
 		}
-		result.remaining = rest
+		if arm.Guard == nil { result.remaining = rest }
 		branch := c.checkMatchArm(arm, matched, ctx)
+		if arm.Guard != nil { ctx.base = c.withoutMutableFacts(ctx.base) }
 		result.addBranch(branch)
 	}
 	return result
@@ -73,11 +77,11 @@ func (m *matchCheck) addBranch(branch flowBranch) {
 func (c *checker) checkMatchArm(arm ast.MatchArm, matched []matchRegion, ctx matchContext) flowBranch {
 	c.bindPattern(arm.Pattern, matched)
 	facts := ctx.base
-	if name, ok := ctx.subject.(*ast.Identifier); ok {
+	if name, ok := ctx.subject.(*ast.Identifier); ok && !c.mutableGuardSubject(ctx, name) {
 		facts = c.refineBinding(name, facts, func(*types.Type) *types.Type { return regionsType(matched) })
 	}
 	value, flow := c.inFlow(facts, func() *types.Type {
-		return c.blockExpected(arm.Body, ctx.expected, ctx.ret)
+		return c.checkGuardedBody(arm, ctx)
 	})
 	if ctx.expected != nil {
 		c.require(value, ctx.expected, arm.Body.Span())
