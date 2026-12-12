@@ -35,7 +35,15 @@ func (p *Parser) parseNamedCallableDeclaration() ast.Statement {
 	binding := open
 	binding.Type, binding.Literal = token.LET, "let"
 	node:=&ast.LetStatement{Token: binding, Name: identifier(name), Value: fn}
-	if owner.Literal!=""{p.associateDeclaration(node,owner,member)}
+	if owner.Literal!=""{
+		for _,param:=range fn.Parameters{
+			if param.Value=="self"&&param.Annotation==nil{
+				p.addError("associated functions do not have an implicit self parameter; use method",param.Token)
+				return nil
+			}
+		}
+		p.associateDeclaration(node,owner,member)
+	}
 	return node
 }
 
