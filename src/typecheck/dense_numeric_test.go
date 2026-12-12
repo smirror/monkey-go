@@ -1,0 +1,30 @@
+package typecheck_test
+
+import "testing"
+
+func TestDenseNumericTypes(t *testing.T){
+	for _,tc:=range []struct{source,want string}{
+		{"[1,2;3,4].sum(0)","Tensor[i64]"},
+		{"[1,2;3,4].min(1)","Result[Tensor[i64],String]"},
+		{"[1,2;3,4].toTensor().max(-1)","Result[Tensor[i64],String]"},
+		{"[1,2;3,4].matmul([5,6;7,8])","Result[Matrix[i64],String]"},
+		{"[1,2;].toTensor().matmul([1;2].toTensor())","Result[Tensor[i64],String]"},
+		{"Tensor.zeros[f32]([0,2]).sum(0)","Tensor[f32]"},
+		{"Tensor.zeros[u8]([2]).add(Tensor.zeros[u8]([1]))","Result[Tensor[u8],String]"},
+	}{
+		t.Run(tc.source,func(t *testing.T){checkType(t,tc.source,tc.want)})
+	}
+}
+func TestDenseNumericTypeErrors(t *testing.T){
+	for _,tc:=range []struct{source,want string}{
+		{"[true;].sum(0)","concrete primitive numeric"},
+		{"[1,2;].sum(true)","cannot assign"},
+		{"[1,2;].matmul([1.0;2.0])","cannot assign"},
+		{"[1,2;].add([3,4;])","requires Tensor"},
+		{"[1,2;].toTensor().add([3,4;])","cannot assign"},
+		{"[1,2].sum(0)","requires Matrix or Tensor"},
+		{"fn f[T](x:Tensor[T]){x.sum(0)}","concrete primitive numeric"},
+	}{
+		t.Run(tc.source,func(t *testing.T){reject(t,tc.source,tc.want)})
+	}
+}

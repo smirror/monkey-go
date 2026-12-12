@@ -43,11 +43,12 @@ and elements structurally. Explicit Ref elements retain their identity.
   errors stop immediately; completed effects and Ref identities remain.
   Option/Result/Unit are ordinary mapped payloads, not implicit failure.
 - `m.toArray()`: Array[Array[T]], an explicit shape-erasing conversion.
-- `a.toMatrix()`: Result[Matrix[T],String]; ragged or empty rows give Err.
-  The input must be Array[Array[T]]. No implicit conversion.
+- `a.toMatrix()`: Result[Matrix[T],String]; ragged rows give Err. Empty rectangular rows give a zero-width Matrix;
+  an empty outer array gives shape (0, 0). The input must be Array[Array[T]]. No implicit conversion.
 
-Higher-rank tensors, zero-sized matrices, slicing, broadcasting, matrix
-arithmetic, and shape-dependent types are not supported.
+Zero-sized shapes, axis slicing, transpose, Tensor conversion, reductions
+and matmul are described in [Dense Matrix and Tensor](dense-tensor.md).
+Matrix literals remain nonempty; dimensions are runtime metadata.
 
 ```monkey
 let m = [1, 2; 3, 4];
@@ -57,5 +58,4 @@ m.shape(); // (2, 2)
 ```
 
 Matrix.filter() is intentionally not supported because element removal
-does not preserve rectangularity. Zero-size shape and Tensor operations
-remain planned rather than implemented.
+does not preserve rectangularity. Use Tensor for arbitrary rank and explicit broadcasting.

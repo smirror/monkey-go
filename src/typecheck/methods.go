@@ -94,6 +94,7 @@ func (c *checker) intrinsicMethodCall(node *ast.CallExpression, field *ast.Field
 		params[i].Type = c.solver.Resolve(call.args[i+1])
 	}
 	c.note(field, functionType(params, result))
+	if methods.DenseNumeric(op){c.result.callSignatures[node]=functionType(append([]types.Parameter{{Type:receiver}},params...),result)}
 	c.result.CallModes[node] = make([]semantic.ArgumentMode, len(params))
 	return result
 }
