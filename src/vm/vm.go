@@ -21,6 +21,7 @@ type machine struct {
 	globals []object.Object
 	stack []object.Object
 	pc int
+	loops []loopFrame
 }
 
 func Run(program *bytecode.Program) Result {
@@ -53,6 +54,7 @@ func (m *machine) run() Result {
 }
 
 func (m *machine) halt() Result {
+	if len(m.loops)!=0{return failureResult(invalid("active loop at Halt"))}
 	switch len(m.stack) {
 	case 0:
 		return Result{}

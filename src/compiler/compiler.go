@@ -19,6 +19,8 @@ type compiler struct {
 	instructions []bytecode.Instruction
 	program bytecode.Program
 	slots map[semantic.BindingID]uint32
+	loops map[semantic.LoopID]*compiledLoop
+	nextLoop uint32
 	failure *diagnostic.Diagnostic
 }
 
