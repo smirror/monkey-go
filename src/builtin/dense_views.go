@@ -1,0 +1,66 @@
+package builtin
+
+import (
+	"math"
+	"monkey-go/src/object"
+)
+
+const denseLogicalLimit = 1<<20
+
+func DenseRank(args ...object.Object)object.Object{
+	return unary("rank",args,func(value object.Object)object.Object{
+		switch v:=value.(type){
+		case *object.Matrix:return &object.Integer{Value:2}
+		case *object.Tensor:return &object.Integer{Value:int64(len(v.Shape()))}
+		default:return runtimeError("rank requires Matrix or Tensor")
+		}
+	})
+}
+
+func DenseSliceAxis(args ...object.Object)object.Object{
+	if len(args)!=4{return runtimeError("sliceAxis requires axis, start and stop")}
+	axis,start,stop,ok:=sliceAxisArguments(args[1:])
+	if !ok{return runtimeError("sliceAxis requires integer axis and bounds")}
+	switch v:=args[0].(type){
+	case *object.Matrix:
+		out,ok:=v.SliceAxis(axis,start,stop)
+		if ok{return out}
+	case *object.Tensor:
+		out,ok:=v.SliceAxis(axis,start,stop)
+		if ok{return out}
+	default:return runtimeError("sliceAxis requires Matrix or Tensor")
+	}
+	return runtimeError("sliceAxis axis out of range")
+}
+
+func sliceAxisArguments(args []object.Object)(int64,int64,int64,bool){
+	values:=[3]int64{}
+	for i,v:=range args{
+		n,ok:=v.(*object.Integer)
+		if !ok{return 0,0,0,false}
+		values[i]=n.Value
+	}
+	return values[0],values[1],values[2],true
+}
+
+func TensorBroadcastTo(args ...object.Object)object.Object{
+	if len(args)!=2{return runtimeError("broadcastTo requires Tensor and shape")}
+	t,ok:=args[0].(*object.Tensor)
+	if !ok{return runtimeError("broadcastTo requires Tensor")}
+	coords,ok:=integerCoordinates(args[1])
+	if !ok{return runtimeError("shape must be an array of integers")}
+	shape,ok:=validDenseShape(coords)
+	if !ok{return Err(&object.String{Value:"invalid tensor dimension"})}
+	out,ok:=t.BroadcastTo(shape,denseLogicalLimit)
+	if !ok{return Err(&object.String{Value:"tensor broadcast shape mismatch, overflow or allocation limit"})}
+	return Ok(out)
+}
+
+func validDenseShape(coords []int64)([]int,bool){
+	shape:=make([]int,len(coords))
+	for i,n:=range coords{
+		if n<0||n>int64(math.MaxInt){return nil,false}
+		shape[i]=int(n)
+	}
+	return shape,true
+}

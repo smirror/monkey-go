@@ -12,6 +12,11 @@ type elementTransform func(original, result object.Object) (object.Object, bool,
 
 func Map(resolve ResolveCallback, args ...object.Object) object.Object {
 	if len(args)==2 {
+		if tensor,ok:=args[0].(*object.Tensor);ok {
+			call,err:=resolve(args[1],1)
+			if err!=nil{return err}
+			return mapTensor(tensor,call)
+		}
 		if matrix,ok:=args[0].(*object.Matrix);ok {
 			call,err:=resolve(args[1],1)
 			if err!=nil{return err}
