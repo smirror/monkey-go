@@ -30,6 +30,14 @@ var operations = map[string]string{
 	"rank": "dense_rank",
 	"sliceAxis": "slice_axis",
 	"broadcastTo": "broadcast_to",
+	"sum": "dense_sum",
+	"min": "dense_min",
+	"max": "dense_max",
+	"matmul": "dense_matmul",
+	"add": "dense_add",
+	"sub": "dense_sub",
+	"mul": "dense_mul",
+	"div": "dense_div",
 	"split": "split",
 	"replace": "replace",
 	"trim": "trim",
@@ -57,4 +65,13 @@ func IsIntrinsicOperation(name string) bool {
 		}
 	}
 	return false
+}
+
+// DenseNumeric identifies arithmetic operations that require the checked
+// receiver element descriptor, including when an operand is empty.
+func DenseNumeric(op string)bool{
+	switch op {
+	case "dense_sum","dense_min","dense_max","dense_matmul","dense_add","dense_sub","dense_mul","dense_div":return true
+	default:return false
+	}
 }

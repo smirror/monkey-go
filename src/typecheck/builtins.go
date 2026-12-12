@@ -20,6 +20,8 @@ var builtinArities = map[string]builtinRule{
 	"ref": {1,1}, "read_ref": {1,1}, "write_ref": {2,2},
 	"range": {1, 3}, "len": {1, 1}, "first": {1, 1}, "last": {1, 1},
 	"rest": {1, 1}, "push": {2, 2}, "args": {0, 0}, "print": {0, -1},
+	"dense_sum": {2,2}, "dense_min": {2,2}, "dense_max": {2,2},
+	"dense_matmul": {2,2}, "dense_add": {2,2}, "dense_sub": {2,2}, "dense_mul": {2,2}, "dense_div": {2,2},
 	"iter": {1,1}, "collect": {1,1}, "take": {2,2},
 	"map": {2, 2}, "filter": {2, 2}, "sort": {1, 2}, "and_then": {2, 2}, "or_else": {2, 2},
 }
@@ -76,6 +78,8 @@ func (c *checker) checkBuiltin(call *builtinInvocation) *types.Type {
 		return c.iteratorBuiltin(call)
 	case "map", "filter", "sort", "and_then", "or_else":
 		return c.callbackBuiltin(call)
+	case "dense_sum","dense_min","dense_max","dense_matmul","dense_add","dense_sub","dense_mul","dense_div":
+		return c.denseNumericBuiltin(call)
 	case "dense_rank", "slice_axis", "broadcast_to":
 		return c.denseViewBuiltin(call)
 	case "shape", "to_array", "to_matrix", "to_tensor", "transpose", "reshape":
