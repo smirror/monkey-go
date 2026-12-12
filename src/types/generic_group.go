@@ -53,60 +53,15 @@ func(g *GenericNominalGroup) DefineEnum(n *Nominal,variants []Variant)error{
 	return nil
 }
 
-type genericEdge struct{target *Nominal;args []*Type}
-type genericEdges map[*Nominal][]genericEdge
-
 func(g *GenericNominalGroup) Seal()error{
+	return SealNominalGroups(&NominalGroup{},g)
+}
+
+func(g *GenericNominalGroup) sealReservations()error{
 	if g.sealed{return fmt.Errorf("generic nominal group already sealed")}
 	g.sealed=true
 	for _,n:=range g.order{
 		if !g.defined[n]{return fmt.Errorf("incomplete generic definition %s",n.name)}
 	}
-	edges:=make(genericEdges)
-	for _,n:=range g.order{
-		seen:=make(map[ID]bool)
-		for _,field:=range n.fields{g.collectEdges(n,field.Type,seen,edges)}
-		for _,variant:=range n.variants{
-			for _,payload:=range variant.Payload{g.collectEdges(n,payload,seen,edges)}
-		}
-	}
-	var recursive []*Nominal
-	for _,n:=range g.order{
-		isRecursive:=false
-		for _,edge:=range edges[n]{
-			if !reachableFamily(edge.target,n,edges,make(map[*Nominal]bool)){continue}
-			isRecursive=true
-			// For this slice permit regular cycles only. Intra-cycle
-			// arguments must be the current declaration's binders, in
-			// order. No concrete/partial/permuted recursive specialization
-			// is silently unfolded. Acyclic applications remain unrestricted.
-			if !slices.EqualFunc(edge.args,n.parameters,Equal){
-				return fmt.Errorf("recursive generic nominal types must preserve the current type arguments: %s -> %s",n.name,edge.target.name)
-			}
-		}
-		if isRecursive{recursive=append(recursive,n)}
-	}
-	for _,n:=range g.order{n.ready=true}
-	roots:=make([]*Type,len(recursive))
-	for i,n:=range recursive{roots[i]=n.instantiate(n.parameters)}
-	return validateFiniteRecursive(roots,true)
-}
-
-// Walk only written type expressions and their arguments, not layouts.
-// The family dependency graph is finite even for Node[Array[T]].
-func(g *GenericNominalGroup) collectEdges(source *Nominal,t *Type,seen map[ID]bool,edges genericEdges){
-	if t==nil||seen[t.ID()]{return}
-	seen[t.ID()]=true
-	if _,local:=g.defined[t.nominal];local{
-		edges[source]=append(edges[source],genericEdge{t.nominal,t.args})
-	}
-	for _,a:=range t.args{g.collectEdges(source,a,seen,edges)}
-	for _,p:=range t.params{g.collectEdges(source,p.Type,seen,edges)}
-}
-func reachableFamily(from,to *Nominal,edges genericEdges,seen map[*Nominal]bool)bool{
-	if from==to{return true}
-	if seen[from]{return false}
-	seen[from]=true
-	for _,e:=range edges[from]{if reachableFamily(e.target,to,edges,seen){return true}}
-	return false
+	return nil
 }

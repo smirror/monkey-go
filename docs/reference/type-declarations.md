@@ -170,14 +170,28 @@ an explicit callable annotation.
 
 ## Recursive nominal types
 
-Consecutive non-generic top-level struct and enum declarations form one
-declaration group. All group identities are reserved before field and variant
-types are resolved. A declaration may refer to itself or another type in
-the group, including one declared later. Earlier declarations, aliases and
-imports remain visible. A generic declaration, alias or ordinary statement
-ends the non-generic group; forward references across these boundaries
-are not supported yet. Consecutive generic declarations form a separate
-recursive group (see below).
+Consecutive top-level struct and enum declarations form one declaration
+group, including mixed generic and non-generic declarations. All group
+identities are reserved before field and variant types are resolved. A
+declaration may refer to itself or another type in the group, including
+one declared later. Earlier declarations, aliases and imports remain
+visible. Aliases and ordinary statements still delimit groups; forward
+references across those boundaries are not supported.
+
+```monkey
+struct Root { child: Option[Branch[i64]] }
+struct Branch[T] { value: T, parent: Option[Root] }
+let root = new Root {
+    child: some(new Branch { value: 42, parent: none() })
+}
+```
+
+A closed declaration can refer to a fixed generic instantiation. A
+generic declaration may refer back to a closed declaration without
+carrying its binders along that edge. Generic-to-generic edges on any
+recursive cycle must still preserve the current binders in order, even
+when the cycle passes through a closed declaration. Growing recursive
+applications remain rejected before layout expansion.
 
 ```monkey
 enum List { Nil, Cons(i64, List) }
@@ -199,8 +213,8 @@ values. The checker computes a least fixed point of finite-value
 constructibility across the group: a struct needs every field, an enum
 needs at least one constructible variant, and a tuple needs every position.
 None, an empty Array/HashMap and a terminal variant can terminate recursion.
-A Ref requires an existing payload; a nonempty Matrix needs its element
-type to be constructible.
+A Ref requires an existing payload; empty Matrix and Tensor shapes can
+terminate recursion.
 
 ```monkey
 struct Tree { value: i64, children: Array[Tree] }
@@ -324,21 +338,22 @@ struct A[T] { b: B[T] }
 struct B[U] { a: Option[A[U]] }
 ```
 
-Consecutive generic struct and enum declarations reserve their family
-identities together. They may refer forward within the group and may
-form mutually recursive families. Each recursive edge within a cycle
-must pass the current declaration's type parameters unchanged and in
-order (parameter names may differ between families). Acyclic generic
-applications keep the ordinary type argument rules. Non-generic
-declarations, aliases and ordinary statements delimit a generic group.
+Generic struct and enum declarations reserve their family identities
+together with closed declarations in the same group. They may refer
+forward within the group and form mutually recursive families. Each
+generic-to-generic recursive edge within a cycle must pass the current
+declaration's type parameters unchanged and in order (parameter names
+may differ between families). Acyclic generic applications keep the
+ordinary type argument rules. Aliases and ordinary statements delimit a
+nominal declaration group.
 
 The checker validates recursive family edges before expanding layouts.
 `Node[Array[T]]`, permutations and concrete substitutions on recursive
 edges are deliberately rejected in this initial implementation.
 The finite-value check treats generic parameters as inhabited abstract
 types. Mandatory cycles with no finite construction are rejected, even
-when hidden inside tuples, Ref, nonempty Matrix or another generic
-family. Explicit Never applications can still denote empty types.
+when hidden inside tuples, Ref, or another generic family. Explicit
+Never applications can still denote empty types.
 
 Type identity contains only the family and arguments, not an infinitely
 expanded structural layout. Layout substitution is lazy and cached for

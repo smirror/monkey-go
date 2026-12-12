@@ -18,11 +18,11 @@ func (c *checker) nominalParameters(params []*ast.TypeExpression) []*types.Type 
 }
 
 func (c *checker) genericStructDeclaration(node *ast.StructStatement) *types.Type {
-	return c.genericNominalGroup([]ast.Statement{node})
+	return c.nominalGroup([]ast.Statement{node})
 }
 
 func (c *checker) genericEnumDeclaration(node *ast.EnumStatement) *types.Type {
-	return c.genericNominalGroup([]ast.Statement{node})
+	return c.nominalGroup([]ast.Statement{node})
 }
 
 func (c *checker) applyNominal(node *ast.TypeExpression, decl *types.Nominal, args []*types.Type) *types.Type {
