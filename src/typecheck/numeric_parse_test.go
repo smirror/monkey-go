@@ -13,3 +13,11 @@ func TestNumericTypeParseSignatures(t *testing.T){
 	reject(t,`let i64=[1]; i64.parse("1")`,"ambiguous member qualifier")
 	reject(t,`i64[Bool].parse("1")`,"takes no type arguments")
 }
+
+func TestDefinedNumericParseSignatures(t *testing.T){
+	checkType(t,`type Score=u8; Score.parse("1")`,"Result[Score,String]")
+	checkType(t,`type Score=u8;type Verified=Score;Verified.parse("1")`,"Result[Verified,String]")
+	reject(t,`type Score=u8;Score.parse(1)`,"cannot assign")
+	reject(t,`type Score=u8;Score.parse`,"must be called")
+	reject(t,`type Label=String;Label.parse("x")`,"qualified variant requires a declared enum")
+}

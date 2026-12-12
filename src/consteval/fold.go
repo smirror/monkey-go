@@ -116,19 +116,7 @@ func (f *folder) composite(expr ast.Expression, depth int) (object.Object, *Fail
 		}
 		return matrix, nil
 	case *ast.IfExpression:
-		condition, failure := f.expression(n.Condition, depth+1)
-		if failure != nil {
-			return nil, failure
-		}
-		b, ok := condition.(*object.Boolean)
-		if !ok {
-			return nil, fail(n.Condition, "constant condition requires Bool")
-		}
-		block := n.Alternative
-		if b.Value {
-			block = n.Consequence
-		}
-		return f.expression(singleExpression(block), depth+1)
+		return f.conditional(n,depth)
 	case *ast.MacroExpansion:
 		return f.expression(singleExpression(n.Body), depth+1)
 	default:
@@ -225,4 +213,20 @@ func(f *folder)scalarConversion(n *ast.CallExpression,depth int)(object.Object,*
 }
 func nominalConversion(value object.Object,target *types.Type)bool{
 	return target.Kind()==types.Defined||object.ScalarDescriptor(value).Kind()==types.Defined
+}
+
+func(f *folder)conditional(n *ast.IfExpression,depth int)(object.Object,*Failure){
+	condition, failure := f.expression(n.Condition, depth+1)
+	if failure != nil {
+		return nil, failure
+	}
+	b, ok := condition.(*object.Boolean)
+	if !ok {
+		return nil, fail(n.Condition, "constant condition requires Bool")
+	}
+	block := n.Alternative
+	if b.Value {
+		block = n.Consequence
+	}
+	return f.expression(singleExpression(block), depth+1)
 }

@@ -100,7 +100,6 @@ func (v *validator) expression(expr ast.Expression, depth int) *Failure {
 	default:
 		return fail(expr, "expression %T is not allowed in a constant expression", expr)
 	}
-	return nil
 }
 
 func (v *validator) sequence(elements []ast.Expression, depth int) *Failure {

@@ -16,5 +16,5 @@ func TestDefinedConstantModuleExport(t *testing.T){
 	s:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:memoryModules{
 		"lib.mk":`type Id=u8;const X:Id=42;{"Id":Id,"x":X}`,
 	}}})
-	executeTypedWant(t,s,`let lib=import("lib.mk");alias Id=lib.Id;const n:Id=21;(lib.x,n)`,"(Id(42), Id(21))")
+	executeTypedWant(t,s,`let lib=import("lib.mk");const n=lib.Id(21);(lib.x,n)`,"(Id(42), Id(21))")
 }

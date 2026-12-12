@@ -146,7 +146,7 @@ type Analysis struct {
 	CandidateBoundaryErrors map[FrameID]bool // argument frames that need a definite evaluation mode
 	MemberBrackets map[*ast.IndexExpression]*BracketAlternatives // deferred member bracket choice
 	TypeApplications map[*ast.IndexExpression]bool // chosen type application, not value index
-	TypeCalls map[*ast.CallExpression]bool // bare type-name conversion, not a value call
+	TypeCalls map[*ast.CallExpression]bool // checked type-name conversion, not a value call
 	RootModuleImports map[*ast.LetStatement]bool // direct immutable top-level imports activate public method signatures
 	ImportedMethodCalls map[*ast.CallExpression]types.ModuleMethod // exact external checked signature
 	TypeExports map[*ast.Identifier]bool // type-only entries in a synthetic module export tuple
