@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"monkey-go/src/ast"
 	"monkey-go/src/token"
+	"monkey-go/src/types"
 )
 
 const (
@@ -16,6 +17,10 @@ const (
 )
 
 type Lookup func(*ast.Identifier) ast.Expression
+
+// ConversionLookup authorizes only source calls resolved as scalar type
+// conversions. Frozen constants may carry their own checked target.
+type ConversionLookup func(*ast.CallExpression) *types.Type
 
 type Failure struct {
 	Span token.Span
@@ -34,12 +39,17 @@ func fail(node ast.Node, format string, args ...any) *Failure {
 // conceal a runtime dependency or an effectful expression. Fold separately
 // applies the ordinary lazy evaluation of logical and conditional operators.
 func Validate(expr ast.Expression, lookup Lookup) *Failure {
-	v := validator{lookup: lookup}
-	return v.expression(expr, 0)
+	return ValidateConversions(expr,lookup,nil)
+}
+
+func ValidateConversions(expr ast.Expression,lookup Lookup,conversion ConversionLookup)*Failure{
+	v:=validator{lookup:lookup,conversion:conversion}
+	return v.expression(expr,0)
 }
 
 type validator struct {
 	lookup Lookup
+	conversion ConversionLookup
 	nodes int
 }
 
@@ -52,18 +62,9 @@ func (v *validator) expression(expr ast.Expression, depth int) *Failure {
 	case *ast.IntegerLiteral, *ast.WideIntegerLiteral, *ast.FloatLiteral, *ast.FixedLiteral, *ast.Boolean, *ast.StringLiteral, *ast.UnitLiteral:
 		return nil
 	case *ast.Identifier:
-		var value ast.Expression
-		if v.lookup != nil {
-			value = v.lookup(n)
-		}
-		if value == nil {
-			return fail(n, "constant expression may reference only previously declared constants: %s", n.Value)
-		}
-		// Count expanded references before type inference, including those
-		// in skipped branches. Earlier snapshots contain only literal trees.
-		if failure := v.expression(value, depth+1); failure != nil {
-			return fail(n, "%s", failure.Message)
-		}
+		return v.reference(n,depth)
+	case *ast.CallExpression:
+		return v.conversionExpression(n,depth)
 	case *ast.PrefixExpression:
 		if n.Operator != "-" && n.Operator != "!" {
 			return fail(n, "operator %s is not allowed in a constant expression", n.Operator)
@@ -99,7 +100,6 @@ func (v *validator) expression(expr ast.Expression, depth int) *Failure {
 	default:
 		return fail(expr, "expression %T is not allowed in a constant expression", expr)
 	}
-	return nil
 }
 
 func (v *validator) sequence(elements []ast.Expression, depth int) *Failure {
@@ -136,4 +136,35 @@ func allowedInfix(operator string) bool {
 	default:
 		return false
 	}
+}
+
+func(v *validator)reference(n *ast.Identifier,depth int)*Failure{
+	var value ast.Expression
+	if v.lookup != nil {
+		value = v.lookup(n)
+	}
+	if value == nil {
+		return fail(n, "constant expression may reference only previously declared constants: %s", n.Value)
+	}
+	// Count expanded references before type inference, including those
+	// in skipped branches. Earlier snapshots contain only literal trees.
+	if failure := v.expression(value, depth+1); failure != nil {
+		return fail(n, "%s", failure.Message)
+	}
+	return nil
+}
+
+// Source calls must be authorized by the checker. A target stored on
+// a synthetic folded AST is never populated by the source parser.
+func conversionTarget(node *ast.CallExpression,lookup ConversionLookup)*types.Type{
+	if node.ConversionTarget!=nil{return node.ConversionTarget}
+	if lookup!=nil{return lookup(node)}
+	return nil
+}
+
+func(v *validator)conversionExpression(n *ast.CallExpression,depth int)*Failure{
+	if !types.ScalarConversionTarget(conversionTarget(n,v.conversion))||len(n.Arguments)!=1{
+		return fail(n,"expression %T is not allowed in a constant expression",n)
+	}
+	return v.expression(n.Arguments[0],depth+1)
 }

@@ -26,7 +26,7 @@ func TestDefinedScalarRejections(t *testing.T){
 		{`type Flag=Bool;let f:Flag=true;!f`,"cannot assign"},
 		{`Bool(1)`,"cannot convert"},
 		{`type Flag=Bool;let f=Flag(1)`,"cannot convert"},
-		{`type Name=String;const x:Name="a"`,"defined types in const"},
+		{`type Name=String;const x:Name="a";x=Name("b")`,"immutable binding"},
 		{`type Name=String;let n=Name("a");n-Name("b")`,"operator"},
 	}{
 		t.Run(tc.source,func(t *testing.T){reject(t,tc.source,tc.want)})

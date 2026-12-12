@@ -51,3 +51,30 @@ func TestQualifiedScalarTypeBoundaries(t *testing.T){
 		})
 	}
 }
+
+func TestQualifiedDefinedConstantTypes(t *testing.T){
+	for _,tc:=range []struct{source,want string}{
+		{`const a=lib.Id(42);const b=u8(a);b`,"u8"},
+		{`const a:lib.Id=20;const b=lib.Id(22);const c=a+b;c`,"Id"},
+	}{
+		t.Run(tc.source,func(t *testing.T){
+			r:=newScalarTypeSession().Analyze("main.mk",`let lib=import("lib.mk");`+tc.source)
+			if r.Next==nil||typecheck.Display(r.Type)!=tc.want{t.Fatalf("type=%s diagnostics=%+v",typecheck.Display(r.Type),r.Diagnostics)}
+		})
+	}
+}
+func TestQualifiedConstantRejectsNonTypeCalls(t *testing.T){
+	for _,source:=range []string{
+		`const a=lib.f(1)`,
+		`let mut m=lib;const a=m.Id(42)`,
+		`const a=import("lib.mk").Id(42)`,
+		`const a=lib.Byte(42)`,
+	}{
+		t.Run(source,func(t *testing.T){
+			r:=newScalarTypeSession().Analyze("main.mk",`let lib=import("lib.mk");`+source)
+			if r.Next!=nil{t.Fatal("nonconstant call accepted")}
+			for _,d:=range r.Diagnostics{if strings.Contains(d.Message,"not allowed in a constant expression"){return}}
+			t.Fatal(r.Diagnostics)
+		})
+	}
+}

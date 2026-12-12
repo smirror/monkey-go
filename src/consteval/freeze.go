@@ -13,6 +13,8 @@ import (
 func freeze(value object.Object, span token.Span) ast.Expression {
 	var expr ast.Expression
 	switch v := value.(type) {
+	case object.DefinedValue:
+		expr=freezeDefined(v,span)
 	case *object.Integer:
 		expr = &ast.IntegerLiteral{Token: constantToken(token.INT, v.Inspect(), span), Value: v.Value}
 	case *object.Float:
@@ -63,4 +65,12 @@ func freezeSequence(values []object.Object, span token.Span) []ast.Expression {
 
 func constantToken(kind token.TokenType, literal string, span token.Span) token.Token {
 	return token.Token{Type: kind, Literal: literal, Span: span}
+}
+
+func freezeDefined(v object.DefinedValue,span token.Span)ast.Expression{
+	typ:=v.DefinedType()
+	tok:=constantToken(token.IDENT,typ.DefinedName(),span)
+	name:=&ast.Identifier{Token:tok,Value:tok.Literal}
+	ast.SetSpan(name,span)
+	return &ast.CallExpression{Token:tok,Function:name,ConversionTarget:typ,Arguments:[]ast.Expression{freeze(v.BaseValue(),span)}}
 }

@@ -17,7 +17,7 @@ func (c *checker) constantDeclaration(node *ast.LetStatement, ret *returns) *typ
 		id := c.result.Analysis.References[name].Binding
 		return c.constants[id]
 	}
-	if failure := consteval.Validate(node.Value, lookup); failure != nil {
+	if failure := consteval.ValidateConversions(node.Value, lookup,c.constantConversionCandidate); failure != nil {
 		c.errorAt(failure.Span, "%s", failure.Message)
 		return nil
 	}
@@ -35,15 +35,7 @@ func (c *checker) constantDeclaration(node *ast.LetStatement, ret *returns) *typ
 		c.errorAt(node.Span(), "cannot infer const type; provide an annotation")
 		return nil
 	}
-	// The existing constant folder has no nominal value representation.
-	// Reject rather than folding a nominal literal as its primitive base.
-	if containsDefined(actual){
-		c.errorAt(node.Span(),"defined types in const values are not supported yet")
-		return nil
-	}
-	folded, failure := consteval.Fold(node.Value, lookup, func(expr ast.Expression) ast.Expression {
-		return literalfit.Materialize(expr,c.solver.Resolve(c.nodes[expr]))
-	})
+	folded,failure:=consteval.FoldConversions(node.Value,lookup,c.materializeConstant,c.checkedConstantConversion)
 	if failure != nil {
 		c.errorAt(failure.Span, "constant evaluation: %s", failure.Message)
 		return nil
@@ -81,10 +73,41 @@ func (l interpreterLowering) constantDeclaration(node *ast.LetStatement) *ast.Le
 	return &out
 }
 
-func containsDefined(t *types.Type)bool{
-	if t.Kind()==types.Defined{return true}
-	if t==nil{return false}
-	for _,a:=range t.Arguments(){if containsDefined(a){return true}}
-	for _,p:=range t.Parameters(){if containsDefined(p.Type){return true}}
-	return false
+
+func(c *checker)materializeConstant(expr ast.Expression)ast.Expression{
+	t:=c.solver.Resolve(c.nodes[expr])
+	if fitsDefinedLiteral(expr,t){return lowerDefinedLiteral(expr,t)}
+	return literalfit.Materialize(expr,t)
+}
+
+// Before type checking, permit only lexically resolved scalar type calls
+// as candidates, never builtin or ordinary callable invocations. After
+// checking, require that the exact call crosses a defined-type boundary.
+func(c *checker)constantConversionCandidate(n *ast.CallExpression)*types.Type{
+	if name,ok:=n.Function.(*ast.Identifier);ok&&c.result.Analysis.TypeCalls[n]{
+		return c.scalarTypeNamed(name.Value)
+	}
+	return c.moduleConstantConversionCandidate(n)
+}
+
+func(c *checker)moduleConstantConversionCandidate(n *ast.CallExpression)*types.Type{
+	field,ok:=n.Function.(*ast.FieldExpression)
+	if !ok{return nil}
+	name,ok:=field.Left.(*ast.Identifier)
+	if !ok{return nil}
+	id:=c.result.Analysis.References[name].Binding
+	binding:=c.result.Analysis.Bindings[id]
+	if binding.Mutable||binding.ByName{return nil}
+	namespace:=c.solver.Resolve(c.bindings[id])
+	entry,ok:=namespace.ExportedType(field.Name.Literal)
+	if !ok{return nil}
+	return entry.Closed
+}
+
+func(c *checker)checkedConstantConversion(n *ast.CallExpression)*types.Type{
+	if !c.result.Analysis.TypeCalls[n]||len(n.Arguments)!=1{return nil}
+	target:=c.solver.Resolve(c.nodes[n.Function])
+	input:=c.solver.Resolve(c.nodes[n.Arguments[0]])
+	if target.Kind()!=types.Defined&&input.Kind()!=types.Defined{return nil}
+	return target
 }
