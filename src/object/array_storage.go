@@ -173,7 +173,10 @@ func tryPacked[T,B any,P interface{*B;Object}](values []Object,unbox func(Object
 		raw[i]=converted
 	}
 	box:=func(value T)Object{out:=makeBox(value);return P(&out)}
-	copyBox:=func(store hybrid[T],offset,length int)[]Object{return bulkBoxRange[T,B,P](store,offset,length,makeBox)}
+	copyBox:=func(store hybrid[T],offset,length int)[]Object{
+		if offset==0&&length==store.Len(){return bulkBox[T,B,P](store,makeBox)}
+		return bulkBoxRange[T,B,P](store,offset,length,makeBox)
+	}
 	return &typedStorage[T]{newHybrid(raw),unbox,box,copyBox}
 }
 
