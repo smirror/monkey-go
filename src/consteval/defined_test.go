@@ -89,3 +89,14 @@ func TestFoldFrozenNominalUnwrap(t *testing.T){
 	if err!=nil{t.Fatal(err)}
 	if !frozen.(*ast.Boolean).Value{t.Fatal("wrong Bool")}
 }
+
+func TestFoldCompositeDefinedConstant(t *testing.T){
+	base,_:=types.Apply(types.Array,types.I64)
+	typ:=definedFixture(t,base)
+	array:=&ast.ArrayLiteral{Elements:[]ast.Expression{&ast.IntegerLiteral{Value:42}}}
+	frozen,err:=Fold(conversion(typ,array),nil,nil)
+	if err!=nil{t.Fatal(err)}
+	out,err:=Fold(conversion(base,frozen),nil,nil)
+	if err!=nil{t.Fatal(err)}
+	if got:=out.(*ast.ArrayLiteral).Elements[0].(*ast.IntegerLiteral).Value;got!=42{t.Fatal(got)}
+}

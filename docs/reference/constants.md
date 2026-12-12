@@ -28,7 +28,8 @@ earlier constants, checked unary and binary arithmetic/comparison,
 short-circuit logical operators, single-expression if/else branches,
 and Array, Tuple and Matrix literals of constant values. Pure macro
 expansions with one expression are accepted after expansion. Statically
-resolved type-name conversions to/from independent scalars are accepted.
+resolved type-name conversions to/from independent values are accepted
+when the payload belongs to the constant subset.
 Other calls (including methods, primitive-only conversions and tagged
 constructors), assignments,
 loops, general blocks, function/Ref/record/hash construction, indexing
@@ -56,7 +57,7 @@ Constant expressions do not support general compile-time function calls.
 Narrow numeric constants preserve their checked width, including
 binary32 rounding at each operation and narrow integer overflow checks.
 Primitive-only conversion calls remain outside the constant expression
-subset. Defined scalar construction and immediate-base unwrapping preserve
+subset. Defined construction and immediate-base unwrapping preserve
 nominal identity and checked width. No user function or method executes
 at compile time. For example:
 
@@ -68,6 +69,6 @@ const Total = A + B;
 const Raw = u8(Total); // 42
 ```
 
-Constants may contain defined scalar elements in the existing Array,
-Tuple and Matrix subset. String limits also apply to concatenation of
+Constants may contain defined values in the existing Array,
+Tuple and Matrix subset, including wrappers over those constant aggregates. String limits also apply to concatenation of
 String-based defined constants.

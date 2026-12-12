@@ -34,3 +34,11 @@ func TestDefinedNumericParseModules(t *testing.T){
 	executeTypedWant(t,s,`let lib=import("lib.mk");(lib.Id.parse("255"),lib.Verified.parse("42"),lib.Id.parse("256"),lib.Id.parse("bad"))`,"(Ok(Id(255)), Ok(Verified(Id(42))), Err(overflow), Err(invalid_syntax))")
 	executeTypedWant(t,s,`fn parse(s:String)->Result[lib.Verified,String]{let n=lib.Verified.parse(s)?;ok(n+1)};(parse("41"),parse("bad"))`,"(Ok(Verified(Id(42))), Err(invalid_syntax))")
 }
+
+func TestQualifiedCompositeConversions(t *testing.T){
+	s:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:memoryModules{
+		"base.mk":`alias Raw=Array[i64];type Scores=Raw;{"Raw":Raw,"Scores":Scores}`,
+	}}})
+	executeTypedWant(t,s,`let lib=import("base.mk");let a=lib.Scores([1,2]);lib.Raw(a)`,"[1, 2]")
+	executeTypedWant(t,s,`const x=lib.Scores([42]);lib.Raw(x)`,"[42]")
+}

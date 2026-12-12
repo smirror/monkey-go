@@ -31,7 +31,7 @@ runtime error does not roll them back; a failed check commits nothing.
 Unchecked execution rejects type declarations.
 
 
-## Independent scalar types
+## Independent types
 
 ```monkey
 type UserId = i64
@@ -47,8 +47,10 @@ i64(a) // 1
 
 Each `type` declaration creates a distinct closed identity. Supported bases
 are implemented primitive integer and float types, String, Bool, aliases of
-these, and previously declared independent scalar types. Aggregate and
-callable bases are not yet supported. An alias preserves the target identity.
+these, and previously declared independent types. Closed aggregate, tagged,
+union, nominal, callable, Ref, Range, Iterator and dynamic interface bases
+are also supported. Unit, None, Never, open types and module namespace
+values cannot be direct bases. An alias preserves the target identity.
 
 The basic arithmetic and ordering operations follow the base's checked
 rules; results retain the defined type, and comparisons yield Bool.
@@ -90,12 +92,48 @@ value determine canonical ordering. Defined floating-point keys are not hashable
 reports DEFINED; display includes the name and base value. This boxed
 representation is an implementation choice, not a public ABI.
 
-Typed execution is required. Defined scalar values are supported in the
-[constant expression subset](constants.md). Aggregate/callable bases,
-VM execution and SMT translation are not yet supported in this slice. A module may export the type and callers may use
+Typed execution is required. Defined values are supported in the
+[constant expression subset](constants.md) when their payload belongs to
+that subset. VM execution and SMT translation are not yet supported. A module may export the type and callers may use
 `lib.UserId(42)` or a local alias to name it; ordinary method
 export/activation rules apply. Numeric defined types also support the
 recoverable `T.parse(text)` member, including chained numeric bases. See #365 for remaining work.
+
+### Composite and callable bases
+
+```monkey
+alias Raw = Array[i64];
+type Scores = Raw;
+let scores = Scores([10, 20]);
+let mut copy = Raw(scores);
+copy[0] = 99;
+Raw(scores); // [10, 20]
+
+alias Handler = fn(i64) -> i64;
+type Job = Handler;
+let job = Job(fn(x) { x + 1 });
+Handler(job)(41); // 42
+```
+
+A named composite or callable is an opaque nominal wrapper, not a
+subtype of its base. Use an explicit type-name conversion to construct
+or unwrap it. Name structural bases with a transparent alias when a
+conversion target is needed. Wrap values assignable to the immediate
+base (including ordinary Option/Result and union widening); unwrapping
+returns exactly the immediate base. Array, HashMap and Ref remain invariant.
+No base-to-base aggregate cast, implicit unwrap, automatic inheritance of
+base methods, or direct field/index/call syntax on a wrapped base is
+introduced. An independent type may declare its own methods and impls.
+
+Matching Array, Matrix, Tuple, HashMap, record and function literal syntax
+inside the explicit constructor receives the immediate base as context.
+An aggregate or function value outside that constructor is not implicitly
+wrapped. Structural equality of two values of the same defined type
+compares their payloads under existing equality rules. Ref and closure
+identity are preserved. Aggregate and union wrappers are not hashable,
+even if a particular union payload is hashable. Conversion does not copy
+the base buffer or closure; all ordinary update and explicit reference
+semantics remain in effect.
 
 ## Nominal structs
 
