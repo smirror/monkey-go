@@ -15,5 +15,5 @@ Duplicate field names and binders are errors. Let destructuring accepts
 only irrefutable patterns; runtime installation is atomic. Match guards
 do not cover unmatched regions. The SMT subset supports named fields of closed supported nominal layouts,
 including nested patterns, union alternatives and immutable destructuring.
-Mutable destructuring, effectful guards, recursive layouts and unsupported
+Mutable destructuring, shared-state effects/control transfers in guards, recursive layouts and unsupported
 field types remain explicit verification boundaries.

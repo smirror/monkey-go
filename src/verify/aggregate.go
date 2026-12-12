@@ -2,7 +2,6 @@ package verify
 
 import (
 	"fmt"
-	"maps"
 	"monkey-go/src/ast"
 	"monkey-go/src/types"
 	"strings"
@@ -227,27 +226,6 @@ func (e *encoder) field(n *ast.FieldExpression,t *types.Type,env bindings)(term,
 	return e.result(t,e.layouts[receiver.typ.ID()].field(0,pos,receiver.value),receiver.safe),nil
 }
 
-func (e *encoder) match(n *ast.MatchExpression,t *types.Type,env bindings)(term,error){
-	subject,err:=e.expression(n.Subject,env);if err!=nil {return term{},err}
-	var conditions []string
-	var results []term
-	for _,arm:=range n.Arms {
-		if arm.Guard!=nil {return term{},unsupported(arm.Guard,"match guards")}
-		local:=maps.Clone(env)
-		condition,err:=e.pattern(arm.Pattern,subject.typ,subject.value,local);if err!=nil {return term{},err}
-		value,err:=e.block(arm.Body,local,false,false);if err!=nil {return term{},err}
-		value,err=e.widen(n,value,t);if err!=nil {return term{},err}
-		conditions=append(conditions,condition)
-		results=append(results,value)
-	}
-	value,safe:=e.placeholder(t),"false"
-	for j:=len(results)-1;j>=0;j-- {
-		value=e.define(e.sort(t),app("ite",conditions[j],results[j].value,value))
-		safe=e.define("Bool",app("ite",conditions[j],results[j].safe,safe))
-	}
-	return e.result(t,value,app("and",subject.safe,safe)),nil
-}
-
 func (e *encoder) pattern(p *ast.Pattern,t *types.Type,value string,env bindings)(string,error){
 	if err:=e.charge();err!=nil {return "",err}
 	// A binding matches every value; its statically narrowed descriptor
@@ -264,24 +242,8 @@ func (e *encoder) pattern(p *ast.Pattern,t *types.Type,value string,env bindings
 	}
 	if t.Kind()==types.Union{return e.unionPattern(p,t,value,env)}
 	switch p.Kind {
-	case ast.NonePattern:
-		if t.Kind()==types.None {return "true",nil}
-		if t.Kind()==types.Option {return e.layouts[t.ID()].test(0,value),nil}
-		return "false",nil
-	case ast.OkPattern,ast.ErrPattern:
-		if t.Kind()!=types.Result {return "false",nil}
-		v:=0;if p.Kind==ast.ErrPattern {v=1}
-		payload:=t.Arguments()[v]
-		if payload.Kind()==types.Never {return "false",nil}
-		l:=e.layouts[t.ID()]
-		part,err:=e.pattern(p.Payload,payload,l.field(v,0,value),env);if err!=nil{return "",err}
-		return all(l.test(v,value),part),nil
-	case ast.SomePattern:
-		if t.Kind()!=types.Option || t.Arguments()[0].Kind()==types.Never {return "false",nil}
-		l:=e.layouts[t.ID()]
-		part,err:=e.pattern(p.Payload,t.Arguments()[0],l.field(1,0,value),env)
-		if err!=nil {return "",err}
-		return all(l.test(1,value),part),nil
+	case ast.NonePattern,ast.SomePattern,ast.OkPattern,ast.ErrPattern:
+		return e.tagPattern(p,t,value,env)
 	case ast.LiteralPattern:
 		literal,err:=e.expression(p.Literal,env);if err!=nil{return "",err}
 		equal,err:=e.equalAcross(t,value,literal.typ,literal.value)
