@@ -13,7 +13,11 @@ func evalDenseReduction(op string,t *object.Tensor,axisValue object.Object,check
 	if !ok{return newError("invalid reduction axis or output size")}
 	element:=denseNumericElement(checked,t)
 	if !types.RuntimeNumeric(element){return newError("reduction requires primitive numeric elements")}
-	if op!="dense_sum"&&lanes.Width()==0&&lanes.Len()!=0{return denseFailure("empty reduction axis")}
+	return finishDenseReduction(op,lanes,element)
+}
+
+func finishDenseReduction(op string,lanes *object.AxisReduction,element *types.Type)object.Object{
+	if op!="dense_sum"&&hasEmptyLane(lanes){return denseFailure("empty reduction axis")}
 	values:=make([]object.Object,lanes.Len())
 	for i:=range values{
 		value:=reduceLane(op,lanes,i,element)
@@ -47,3 +51,5 @@ func reduceValue(op string,acc,value object.Object)object.Object{
 	}
 	return acc
 }
+
+func hasEmptyLane(lanes *object.AxisReduction)bool{return lanes.Width()==0&&lanes.Len()!=0}

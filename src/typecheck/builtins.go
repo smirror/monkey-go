@@ -2,6 +2,7 @@ package typecheck
 
 import (
 	"monkey-go/src/ast"
+	"monkey-go/src/methods"
 	"monkey-go/src/semantic"
 	"monkey-go/src/types"
 )
@@ -69,6 +70,11 @@ func (c *checker) builtinArg(call *builtinInvocation, index int, expected *types
 }
 
 func (c *checker) checkBuiltin(call *builtinInvocation) *types.Type {
+	if methods.DenseNumeric(call.name){return c.denseNumericBuiltin(call)}
+	return c.checkNonNumericBuiltin(call)
+}
+
+func(c *checker)checkNonNumericBuiltin(call *builtinInvocation)*types.Type{
 	switch call.name {
 	case "some", "none", "ok", "err", "is_some", "is_ok", "error_value", "unwrap_or":
 		return c.taggedBuiltin(call)
@@ -78,8 +84,6 @@ func (c *checker) checkBuiltin(call *builtinInvocation) *types.Type {
 		return c.iteratorBuiltin(call)
 	case "map", "filter", "sort", "and_then", "or_else":
 		return c.callbackBuiltin(call)
-	case "dense_sum","dense_min","dense_max","dense_matmul","dense_add","dense_sub","dense_mul","dense_div":
-		return c.denseNumericBuiltin(call)
 	case "dense_rank", "slice_axis", "broadcast_to":
 		return c.denseViewBuiltin(call)
 	case "shape", "to_array", "to_matrix", "to_tensor", "transpose", "reshape":

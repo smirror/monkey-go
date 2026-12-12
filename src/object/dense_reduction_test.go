@@ -26,12 +26,16 @@ func TestAxisReductionLogicalLaneOrder(t *testing.T){
 func TestAxisReductionEmptyAndBounds(t *testing.T){
 	base:=denseTestTensor(t,[]int{2,0,3})
 	r,ok:=base.Reduction(1,6)
-	if !ok||r.Len()!=6||r.Width()!=0{t.Fatal("empty axis shape")}
+	if !ok{t.Fatal("empty axis rejected")}
+	if r.Len()!=6||r.Width()!=0{t.Fatal("empty axis shape")}
 	if _,ok:=r.At(0,0);ok{t.Fatal("empty axis returned element")}
 	if _,ok:=base.Reduction(1,5);ok{t.Fatal("output cap ignored")}
 	if _,ok:=base.Reduction(3,6);ok{t.Fatal("invalid axis")}
+}
+
+func TestAxisReductionScalarAndIndices(t *testing.T){
 	one:=denseTestTensor(t,[]int{1},42)
-	r,ok=one.Reduction(0,1)
+	r,ok:=one.Reduction(0,1)
 	if !ok||len(r.Shape())!=0{t.Fatal("rank zero result")}
 	for _,p:=range [][2]int{{-1,0},{1,0},{0,-1},{0,1}}{
 		if _,ok:=r.At(p[0],p[1]);ok{t.Fatal("invalid lane position")}
