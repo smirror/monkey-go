@@ -200,3 +200,9 @@ The default ungranted analysis API still rejects typed imports.
 Unchecked modules continue to return ordinary HashMaps and use
 `lib["member"]` access, preserving the existing dynamic-mode behavior.
 Compiler/VM support for modules is a later backend task.
+
+An exported scalar type (including a defined scalar or transparent alias)
+can be used directly as a conversion target, for example `lib.UserId(42)`.
+It must be qualified by an immutable eager module binding. A type-only
+export is still not a value or a first-class function. An ordinary exported
+function retains its normal call signature and argument evaluation mode.

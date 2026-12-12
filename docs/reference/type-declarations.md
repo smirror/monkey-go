@@ -91,10 +91,11 @@ reports DEFINED; display includes the name and base value. This boxed
 representation is an implementation choice, not a public ABI.
 
 Typed execution is required. Defined values in const expressions,
-aggregate/callable bases, qualified module construction syntax, VM execution
-and SMT translation are not yet supported in this slice. A module may
-export the type and callers may use a local alias to name it; ordinary
-method export/activation rules apply. See #365 for remaining work.
+aggregate/callable bases, VM execution and SMT translation are not yet
+supported in this slice. A module may export the type and callers may use
+`lib.UserId(42)` or a local alias to name it; ordinary method
+export/activation rules apply. Numeric defined types also support the
+recoverable `T.parse(text)` member, including chained numeric bases. See #365 for remaining work.
 
 ## Nominal structs
 
