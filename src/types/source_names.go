@@ -12,7 +12,7 @@ var sourcePrimitives = map[string]*Type{
 
 var sourceConstructors = map[string]Kind{
 	"Array": Array, "HashMap": HashMap,
-	"Option": Option, "Result": Result, "Tuple": Tuple, "Ref": Ref, "Matrix": Matrix,
+	"Option": Option, "Result": Result, "Tuple": Tuple, "Ref": Ref, "Matrix": Matrix, "Tensor": Tensor,
 }
 
 func SourcePrimitive(name string) (*Type, bool) {

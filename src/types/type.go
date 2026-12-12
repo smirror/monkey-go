@@ -37,6 +37,7 @@ const (
 	Matrix
 	Enum
 	Defined
+	Tensor
 )
 
 type ID string
@@ -205,6 +206,8 @@ func constructor(kind Kind) (string, int) {
 		return "Array", 1
 	case Matrix:
 		return "Matrix", 1
+	case Tensor:
+		return "Tensor", 1
 	case HashMap:
 		return "HashMap", 2
 	case Option:

@@ -20,7 +20,7 @@ func TestRecursiveGroupFiniteValues(t *testing.T){
 		{"option",Struct,func(a,b *Type)([]Field,[]Variant){opt,_:=Apply(Option,a);return []Field{{"next",opt}},nil},false},
 		{"array",Struct,func(a,b *Type)([]Field,[]Variant){xs,_:=Apply(Array,a);return []Field{{"children",xs}},nil},false},
 		{"ref",Struct,func(a,b *Type)([]Field,[]Variant){ref,_:=Apply(Ref,a);return []Field{{"next",ref}},nil},true},
-		{"nonempty matrix",Struct,func(a,b *Type)([]Field,[]Variant){m,_:=Apply(Matrix,a);return []Field{{"matrix",m}},nil},true},
+		{"empty matrix",Struct,func(a,b *Type)([]Field,[]Variant){m,_:=Apply(Matrix,a);return []Field{{"matrix",m}},nil},false},
 		{"mutual mandatory",Struct,func(a,b *Type)([]Field,[]Variant){return []Field{{"next",b}},nil},true},
 		{"mutual option",Struct,func(a,b *Type)([]Field,[]Variant){opt,_:=Apply(Option,b);return []Field{{"next",opt}},nil},false},
 		{"enum base",Enum,func(a,b *Type)([]Field,[]Variant){return nil,[]Variant{{Name:"End"},{Name:"Again",Payload:[]*Type{a}}}},false},

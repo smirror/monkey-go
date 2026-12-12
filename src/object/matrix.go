@@ -1,100 +1,63 @@
 package object
 
 import (
-	"monkey-go/src/sequence"
-	"slices"
+	"fmt"
 	"strings"
 )
 
-// Matrix owns a rectangular, nonempty row-major slice of ordinary values.
-// Shape cannot be changed by an element update. The slice is never exposed.
-type Matrix struct {
-	rows, columns int
-	elements []Object
+// Matrix is a distinct rank-two value over the shared dense layout.
+type Matrix struct { storage denseStorage }
+
+func NewMatrix(rows,columns int,elements []Object)(*Matrix,bool){
+	storage,ok:=newDense([]int{rows,columns},elements)
+	if !ok{return nil,false}
+	return &Matrix{storage},true
 }
 
-func NewMatrix(rows, columns int, elements []Object) (*Matrix, bool) {
-	if rows <= 0 || columns <= 0 || len(elements)%columns != 0 || len(elements)/columns != rows {
-		return nil, false
-	}
-	for _, value := range elements {
-		if !validMatrixValue(value) {
-			return nil, false
-		}
-	}
-	return &Matrix{rows: rows, columns: columns, elements: slices.Clone(elements)}, true
+func validMatrixValue(value Object)bool{
+	return value!=nil && value.Type()!=NULL_OBJ && value.Type()!=ERROR_OBJ
 }
-
-func validMatrixValue(value Object) bool {
-	return value != nil && value.Type() != NULL_OBJ && value.Type() != ERROR_OBJ
+func(m *Matrix) Type()ObjectType{return MATRIX_OBJ}
+func(m *Matrix) Shape()(int,int){
+	if len(m.storage.shape)!=2{return 0,0}
+	return m.storage.shape[0],m.storage.shape[1]
 }
-
-func (m *Matrix) Type() ObjectType { return MATRIX_OBJ }
-
-func (m *Matrix) Shape() (int, int) { return m.rows, m.columns }
-
-func (m *Matrix) offset(row, column int64) (int, bool) {
-	r, present := sequence.Position(m.rows, row)
-	if !present {
-		return 0, false
-	}
-	c, present := sequence.Position(m.columns, column)
-	if !present {
-		return 0, false
-	}
-	return r*m.columns + c, true
+func(m *Matrix) At(row,column int64)(Object,bool){return m.storage.at(row,column)}
+func(m *Matrix) With(row,column int64,value Object)(*Matrix,bool){
+	s,ok:=m.storage.with(value,row,column)
+	if !ok{return nil,false}
+	return &Matrix{s},true
 }
-
-func (m *Matrix) At(row, column int64) (Object, bool) {
-	offset, present := m.offset(row, column)
-	if !present {
-		return nil, false
-	}
-	return m.elements[offset], true
+func(m *Matrix) Transpose()*Matrix{
+	rows,cols:=m.Shape()
+	s:=m.storage
+	s.shape=[]int{cols,rows}
+	if len(s.strides)==2{s.strides=[]int{s.strides[1],s.strides[0]}}
+	return &Matrix{s}
 }
-
-// With returns a new matrix, sharing only the unchanged element values.
-func (m *Matrix) With(row, column int64, value Object) (*Matrix, bool) {
-	offset, present := m.offset(row, column)
-	if !present || !validMatrixValue(value) {
-		return nil, false
+func(m *Matrix) ToTensor()*Tensor{return &Tensor{m.storage}}
+func(m *Matrix) ToArray()*Array{
+	r,c:=m.Shape()
+	rows:=make([]Object,r)
+	for i:=range rows{
+		items:=make([]Object,c)
+		for j:=range items{items[j],_=m.At(int64(i),int64(j))}
+		rows[i]=&Array{Elements:items}
 	}
-	elements := slices.Clone(m.elements)
-	elements[offset] = value
-	return &Matrix{rows: m.rows, columns: m.columns, elements: elements}, true
+	return &Array{Elements:rows}
 }
-
-func (m *Matrix) ToArray() *Array {
-	rows := make([]Object, m.rows)
-	for r := range rows {
-		start := r * m.columns
-		rows[r] = &Array{Elements: slices.Clone(m.elements[start:start+m.columns])}
+func(m *Matrix) Inspect()string{
+	if len(m.storage.shape)!=2{return "[invalid matrix]"}
+	r,c:=m.Shape()
+	if r==0||c==0{return fmt.Sprintf("Matrix(%d, %d)",r,c)}
+	rows:=make([]string,r)
+	for i:=range rows{
+		items:=make([]string,c)
+		for j:=range items{v,_:=m.At(int64(i),int64(j));items[j]=v.Inspect()}
+		rows[i]=strings.Join(items,", ")
 	}
-	return &Array{Elements: rows}
+	text:=strings.Join(rows,"; ")
+	if r==1{text+=";"}
+	return "["+text+"]"
 }
-
-func (m *Matrix) Inspect() string {
-	if m.rows == 0 || m.columns == 0 {
-		return "[invalid matrix]"
-	}
-	rows := make([]string, m.rows)
-	for r := range rows {
-		items := make([]string, m.columns)
-		for c := range items {
-			items[c] = m.elements[r*m.columns+c].Inspect()
-		}
-		rows[r] = strings.Join(items, ", ")
-	}
-	text := strings.Join(rows, "; ")
-	if m.rows == 1 {
-		text += ";"
-	}
-	return "[" + text + "]"
-}
-
-func (c *valueComparison) matrices(left, right *Matrix) (bool, error) {
-	if left.rows != right.rows || left.columns != right.columns {
-		return false, nil
-	}
-	return c.sequences(left.elements, right.elements)
-}
+func(c *valueComparison)matrices(a,b *Matrix)(bool,error){return c.dense(a.storage,b.storage)}

@@ -49,7 +49,7 @@ func TestMatrixStorageShapeAndCopy(t *testing.T) {
 
 func TestMatrixValidationAndEquality(t *testing.T) {
 	for _, tc := range []struct{ rows, columns int; values []Object }{
-		{0, 0, nil}, {1, 0, nil}, {2, 2, []Object{&Integer{}}},
+		{-1, 0, nil}, {1, -1, nil}, {2, 2, []Object{&Integer{}}},
 		{1, 1, []Object{nil}}, {1, 1, []Object{&Null{}}},
 		{math.MaxInt, math.MaxInt, []Object{&Integer{}}},
 	} {
