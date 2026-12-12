@@ -78,19 +78,30 @@ func formatFloat(value *object.Float) object.Object {
 
 // ConvertScalar is shared by type-name calls and standard conversion functions.
 func ConvertScalar(target *types.Type,value object.Object) object.Object {
+	if target.Kind()==types.Defined{return convertDefined(target,value)}
 	if defined,ok:=value.(object.DefinedValue);ok {
-		if types.Equal(target,defined.DefinedType()){return value}
 		if types.Equal(target,defined.DefinedType().DefinedBase()){return defined.BaseValue()}
 		return runtimeError("cannot convert %s to %s",defined.DefinedType().DefinedName(),target)
-	}
-	if target.Kind()==types.Defined{
-		if out,ok:=object.NewDefinedValue(target,value);ok{return out}
-		return runtimeError("cannot convert %s to %s",value.Type(),target.DefinedName())
 	}
 	switch {
 	case types.Equal(target,types.I64): return integerConversion.convert(value)
 	case types.Equal(target,types.F64): return floatConversion.convert(value)
 	case types.Equal(target,types.Text): return toString(value)
+	case types.Equal(target,types.Bool): return toBoolIdentity(value)
 	default: return ConvertFixed(target,value)
 	}
+}
+
+func convertDefined(target *types.Type,value object.Object)object.Object{
+	if types.Equal(target,object.ScalarDescriptor(value)){return value}
+	if defined,ok:=value.(object.DefinedValue);ok{
+		if types.Equal(target,defined.DefinedType().DefinedBase()){return defined.BaseValue()}
+	}
+	if out,ok:=object.NewDefinedValue(target,value);ok{return out}
+	return runtimeError("cannot convert %s to %s",value.Type(),target.DefinedName())
+}
+
+func toBoolIdentity(value object.Object)object.Object{
+	if b,ok:=value.(*object.Boolean);ok{return b}
+	return unsupportedConversion(object.BOOLEAN_OBJ,value)
 }

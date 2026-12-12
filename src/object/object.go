@@ -221,7 +221,7 @@ type HashKey struct {
 	Value uint64
 	WideHigh uint64 // high magnitude word outside the signed i64 range
 	WideTag uint8 // 0: legacy key, 1: positive wide integer, 2: negative wide integer
-	Nominal string // independent defined integer identity; empty for primitive keys
+	Nominal string // independent defined scalar identity; empty for primitive keys
 	Text string // exact string identity, not just its FNV digest
 }
 

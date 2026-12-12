@@ -31,7 +31,7 @@ runtime error does not roll them back; a failed check commits nothing.
 Unchecked execution rejects type declarations.
 
 
-## Independent numeric types
+## Independent scalar types
 
 ```monkey
 type UserId = i64
@@ -45,17 +45,31 @@ a == 1 // true (the literal fits UserId)
 i64(a) // 1
 ```
 
-Each `type` declaration creates a distinct closed identity. In the initial
-implementation its base must be an implemented primitive integer or float
-type, including an alias of such a type. Non-numeric bases and chains of
-independent types are rejected rather than treated as aliases. An alias of
-a defined type preserves the defined identity.
+Each `type` declaration creates a distinct closed identity. Supported bases
+are implemented primitive integer and float types, String, Bool, aliases of
+these, and previously declared independent scalar types. Aggregate and
+callable bases are not yet supported. An alias preserves the target identity.
 
 The basic arithmetic and ordering operations follow the base's checked
 rules; results retain the defined type, and comparisons yield Bool.
-Numeric literals may fit the base in a contextual defined-type position.
-Nonliteral primitive values require explicit conversion to/from the
-exact base; other widths can be converted in a separate explicit step.
+Numeric, String and Bool literals may fit the appropriate scalar base in a
+contextual defined-type position. String-based types support concatenation
+and equality. Bool-based types support equality; explicitly unwrap to Bool
+for conditions, logical operators and negation. No truthiness conversion
+from arbitrary values to Bool is introduced.
+Nonliteral values require explicit conversion to/from the immediate base;
+other widths and multiple nominal layers require separate explicit steps.
+For example:
+
+```monkey
+type Email = String;
+type VerifiedEmail = Email;
+let e: VerifiedEmail = "user@example.org";
+String(Email(e)); // user@example.org
+```
+
+A computed String cannot be passed directly to VerifiedEmail without first
+constructing Email. A contextual literal can fit every scalar layer.
 Direct comparison/arithmetic of different defined types or defined and
 primitive operands is rejected. A contextually fitted literal is not a
 primitive operand. Ordinary aggregate equality still uses structural
@@ -69,15 +83,15 @@ h[UserId(1)] // user
 ```
 
 User-defined methods belong to the declared nominal identity, not to the
-base. Integer-based defined keys preserve nominal identity; primitive
-integer keys precede defined integer keys, then declaration identity
-(in declaration order) and exact numeric value determine canonical
-ordering. Defined floating-point keys are not hashable. `type(value)`
+base. Integer-, String- and Bool-based defined keys preserve nominal
+identity, including chained types. Within each primitive kind, primitive
+keys precede defined keys, then declaration identity and exact underlying
+value determine canonical ordering. Defined floating-point keys are not hashable. `type(value)`
 reports DEFINED; display includes the name and base value. This boxed
 representation is an implementation choice, not a public ABI.
 
 Typed execution is required. Defined values in const expressions,
-non-numeric bases, qualified module construction syntax, VM execution
+aggregate/callable bases, qualified module construction syntax, VM execution
 and SMT translation are not yet supported in this slice. A module may
 export the type and callers may use a local alias to name it; ordinary
 method export/activation rules apply. See #365 for remaining work.

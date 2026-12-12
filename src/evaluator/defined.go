@@ -6,6 +6,6 @@ func wrapDefinedResult(value object.DefinedValue,result object.Object)object.Obj
 	if isEvaluationExit(result){return result}
 	if _,ok:=result.(*object.Boolean);ok{return result}
 	out,ok:=object.NewDefinedValue(value.DefinedType(),result)
-	if !ok{return newError("invalid defined numeric result")}
+	if !ok{return newError("invalid defined scalar result")}
 	return out
 }

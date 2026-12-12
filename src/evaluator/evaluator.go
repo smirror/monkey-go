@@ -170,10 +170,10 @@ func evalInfixExpression(operator string, left, right object.Object) object.Obje
 	}
 	if l,ok:=left.(object.DefinedValue);ok {
 		r,ok:=right.(object.DefinedValue)
-		if !ok || l.DefinedType().ID()!=r.DefinedType().ID(){return newError("defined numeric operands require the same type")}
+		if !ok || l.DefinedType().ID()!=r.DefinedType().ID(){return newError("defined scalar operands require the same type")}
 		return wrapDefinedResult(l,evalInfixExpression(operator,l.BaseValue(),r.BaseValue()))
 	}
-	if _,ok:=right.(object.DefinedValue);ok{return newError("defined numeric operands require the same type")}
+	if _,ok:=right.(object.DefinedValue);ok{return newError("defined scalar operands require the same type")}
 	if fixedOperand(left) || fixedOperand(right) {
 		return evalFixedBinary(operator,left,right)
 	}

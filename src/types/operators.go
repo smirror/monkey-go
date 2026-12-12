@@ -139,7 +139,12 @@ func Unary(operator string, operand *Type) (Operation, error) {
 }
 
 // ScalarConversionTarget recognizes the supported explicit conversion targets.
-func ScalarConversionTarget(t *Type) bool { return t.Kind()==Defined || RuntimeNumeric(t) || Equal(t, Text) }
+func ScalarConversionTarget(t *Type) bool { return t.Kind()==Defined || primitiveScalarTarget(t) }
+
+func primitiveScalarTarget(t *Type)bool{
+	if RuntimeNumeric(t){return true}
+	return Equal(t,Text)||Equal(t,Bool)
+}
 
 // ExplicitConversion describes the existing int/float/string conversions.
 // Parsing, checked range/finite validation and rounding remain runtime
@@ -149,11 +154,17 @@ func ExplicitConversion(from, to *Type) bool {
 		return false
 	}
 	if from.Kind()==Defined || to.Kind()==Defined {
-		return Equal(from,to) || (from.Kind()==Defined && Equal(from.DefinedBase(),to)) ||
-			(to.Kind()==Defined && Equal(from,to.DefinedBase()))
+		return definedConversion(from,to)
 	}
+	// Bool is an explicit identity/unwrapping target, not a truthiness conversion.
+	if Equal(to,Bool){return Equal(from,Bool)}
 	if !RuntimeNumeric(to) && !Equal(to, Text) {
 		return false
 	}
 	return RuntimeNumeric(from) || Equal(from, Text) || Equal(from, Bool)
+}
+
+func definedConversion(from,to *Type)bool{
+	if Equal(from,to){return true}
+	return Equal(from.DefinedBase(),to)||Equal(from,to.DefinedBase())
 }

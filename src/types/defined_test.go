@@ -20,5 +20,5 @@ func TestDefinedNumericIdentity(t *testing.T){
 	if !ExplicitConversion(I64,a)||!ExplicitConversion(a,I64)||ExplicitConversion(a,b)||ExplicitConversion(a,U64){t.Fatal("wrong conversion rule")}
 	var solver Solver
 	if err:=solver.Unify(a,b);err==nil{t.Fatal("unified independent types")}
-	if _,err:=NewDefined("Unsupported",Text);err==nil{t.Fatal("admitted unsupported base")}
+	if _,err:=NewDefined("Unsupported",UnitType);err==nil{t.Fatal("admitted unsupported base")}
 }

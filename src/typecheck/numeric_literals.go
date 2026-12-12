@@ -63,7 +63,8 @@ func (c *checker) floatLiteral(node *ast.FloatLiteral, expected *types.Type) *ty
 }
 
 func numericOperandHint(expr ast.Expression, other *types.Type) *types.Type {
-	if (types.FixedNumeric(other) || other.Kind()==types.Defined) && literalfit.NumericLiteral(expr) {
+	if fitsDefinedLiteral(expr,other){return other}
+	if types.FixedNumeric(other) && literalfit.NumericLiteral(expr) {
 		return other
 	}
 	return nil

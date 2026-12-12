@@ -8,11 +8,11 @@ import (
 var nextDefined atomic.Uint64
 
 // NewDefined creates a closed nominal descriptor independent of its base.
-// This first implementation supports primitive numeric bases only. The base
-// is metadata, not a structural type argument that a solver may substitute.
+// Bases are closed primitive scalars or previously declared independent
+// scalar types. The immediate base is metadata, not a solver argument.
 func NewDefined(name string, base *Type) (*Type,error) {
-	if name=="" || !RuntimeNumeric(base) {
-		return nil,fmt.Errorf("defined types currently require a primitive numeric base")
+	if name=="" || !supportedDefinedBase(base) {
+		return nil,fmt.Errorf("defined types currently require a scalar base (numeric, String, Bool, or an existing defined scalar)")
 	}
 	order:=nextDefined.Add(1)
 	return &Type{kind:Defined,id:ID(fmt.Sprintf("defined#%020d:%s",order,name)),structName:name,definedBase:base,definedOrder:order},nil
@@ -31,7 +31,7 @@ func (t *Type) DefinedOrder() uint64 {
 	return t.definedOrder
 }
 
-// Defined types inherit numeric operations, not implicit conversions.
+// Defined scalars inherit applicable value operators, not implicit conversions.
 // The same nominal type is required for both operands. Predicates have
 // Bool results; value-producing arithmetic preserves the nominal identity.
 func definedBinary(operator string,left,right *Type)(Operation,error){
@@ -46,5 +46,21 @@ func definedBinary(operator string,left,right *Type)(Operation,error){
 		return op,nil
 	default:
 		return unsupportedOperator(operator,left,right)
+	}
+}
+
+// ScalarBase follows the closed declaration chain without erasing the
+// identity of the original descriptor. Conversions use DefinedBase
+// instead, so crossing multiple independent types is never implicit.
+func ScalarBase(t *Type) *Type {
+	for t.Kind()==Defined {t=t.DefinedBase()}
+	return t
+}
+
+func supportedDefinedBase(t *Type)bool{
+	base:=ScalarBase(t)
+	switch base.Kind(){
+	case String,Boolean:return true
+	default:return RuntimeNumeric(base)
 	}
 }

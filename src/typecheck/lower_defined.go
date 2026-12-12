@@ -7,12 +7,12 @@ import (
 	"monkey-go/src/types"
 )
 
-// Materialize a checked contextual literal in its primitive representation,
-// then construct the nominal runtime value. Do not lower the source node
+// Materialize a checked contextual scalar literal and construct each
+// immediate nominal layer, from the primitive outward. Do not lower the source node
 // again: its checked type is the defined type, not the underlying number.
 func lowerDefinedLiteral(expr ast.Expression,typ *types.Type)ast.Expression{
 	base:=typ.DefinedBase()
-	value:=literalfit.Materialize(expr,base)
+	value:=definedBaseLiteral(expr,base)
 	if value==nil {
 		value=ast.Modify(expr,func(n ast.Node)ast.Node{return n}).(ast.Expression)
 		if prefix,ok:=value.(*ast.PrefixExpression);ok{
@@ -25,4 +25,9 @@ func lowerDefinedLiteral(expr ast.Expression,typ *types.Type)ast.Expression{
 	out:=&ast.CallExpression{Token:tok,Function:name,Arguments:[]ast.Expression{value},ConversionTarget:typ}
 	ast.SetSpan(out,expr.Span())
 	return out
+}
+
+func definedBaseLiteral(expr ast.Expression,base *types.Type)ast.Expression{
+	if base.Kind()==types.Defined{return lowerDefinedLiteral(expr,base)}
+	return literalfit.Materialize(expr,base)
 }

@@ -56,27 +56,22 @@ func projectHash(hash *object.HashMap, project func(object.HashPair) object.Obje
 	return &object.Array{Elements: elements}
 }
 
-// Canonical key order is BOOLEAN, INTEGER, STRING; compare actual signed
-// integers and actual string contents rather than string hash codes.
+// Canonical key order is BOOLEAN, INTEGER, STRING; within each kind,
+// primitives precede defined identities, then compare the primitive value.
 func compareHashKeys(hash *object.HashMap, left, right object.HashKey) int {
 	if order := cmp.Compare(left.Type, right.Type); order != 0 {
 		return order
 	}
+	if order:=cmp.Compare(left.Nominal,right.Nominal);order!=0{return order}
 	switch left.Type {
 	case object.INTEGER_OBJ:
-		// Primitive keys sort before defined keys. Independent nominal
-		// identities are ordered by declaration serial, then exact value.
-		if order:=cmp.Compare(left.Nominal,right.Nominal);order!=0{return order}
-		l,r:=hash.Pairs[left].Key,hash.Pairs[right].Key
-		if left.Nominal!=""{
-			l=l.(object.DefinedValue).BaseValue()
-			r=r.(object.DefinedValue).BaseValue()
-		}
+		l:=object.PrimitiveScalarValue(hash.Pairs[left].Key)
+		r:=object.PrimitiveScalarValue(hash.Pairs[right].Key)
 		// HashKey.Value is only the low word for a wide integer.
 		// Compare the original values to order all signed/unsigned widths.
 		return object.CompareNumbers(l,r)
 	case object.STRING_OBJ:
-		return cmp.Compare(hash.Pairs[left].Key.Inspect(), hash.Pairs[right].Key.Inspect())
+		return cmp.Compare(left.Text, right.Text)
 	default:
 		return cmp.Compare(left.Value, right.Value)
 	}
