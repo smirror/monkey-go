@@ -639,19 +639,27 @@ func (p *Parser) parseIndexExpression(left ast.Expression) ast.Expression {
 			return candidate
 		}
 	}
-	if value := p.parseValueIndex(left); value != nil {
-		return value
-	}
-	return nil
+	return p.parseValueIndex(left)
 }
 
-func (p *Parser) parseValueIndex(left ast.Expression) *ast.IndexExpression {
-	exp := &ast.IndexExpression{Token: p.curToken, Left: left}
+func (p *Parser) parseValueIndex(left ast.Expression) ast.Expression {
+	bracket := p.curToken
+	if p.peekTokenIs(token.COLON) {
+		return p.parseSlice(left, bracket, nil)
+	}
 	p.nextToken()
-	exp.Index = p.parseExpression(LOWEST)
-	if exp.Index == nil {
+	first := p.parseExpression(LOWEST)
+	if first == nil {
 		return nil
 	}
+	if p.peekTokenIs(token.COLON) {
+		return p.parseSlice(left, bracket, first)
+	}
+	return p.parseIndexCoordinates(left, bracket, first)
+}
+
+func (p *Parser) parseIndexCoordinates(left ast.Expression, bracket token.Token, first ast.Expression) ast.Expression {
+	exp := &ast.IndexExpression{Token: bracket, Left: left, Index: first}
 	for p.peekTokenIs(token.COMMA) {
 		p.nextToken()
 		p.nextToken()

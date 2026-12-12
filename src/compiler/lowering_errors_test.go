@@ -114,3 +114,9 @@ func TestFieldAssignmentRequiresInterpreter(t *testing.T) {
 	c.assignment(stmt.Expression.(*ast.InfixExpression))
 	assertLoweringFailure(t, c, "assignment target")
 }
+
+func TestValueSliceRequiresInterpreter(t *testing.T) {
+	c := testCompiler(t, "[1,2][:1]")
+	c.statements(c.checked.Analysis.Program.Statements)
+	assertLoweringFailure(t, c, "unsupported compiled expression: value slice")
+}

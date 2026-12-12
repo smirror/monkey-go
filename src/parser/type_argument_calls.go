@@ -71,8 +71,8 @@ func (p *Parser) valueIndexAlternative(left ast.Expression, args []*ast.TypeExpr
 		}
 	}
 	p.restore(before)
-	value := p.parseValueIndex(left)
-	if !p.validBracketCall(before) {
+	value, ok := p.parseValueIndex(left).(*ast.IndexExpression)
+	if !ok || !p.validBracketCall(before) {
 		return nil
 	}
 	return value
