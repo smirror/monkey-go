@@ -199,9 +199,11 @@ Do not admit a new key kind until its total ordering is specified.
 ## Iteration and multidimensional values
 
 ```monkey
-let it = [1, 2, 3].iter().map(fn(x) { x * 2 })
-it.collect() // [2, 4, 6]
-it.collect() // [2, 4, 6]
+let mut calls = 0;
+let it = [1, 2, 3].iter().map(fn(x) { calls += 1; x * 2 });
+let first = it.collect();
+let second = it.collect();
+(first == second, calls) // (true, 6)
 ```
 
 Existing map/filter remain eager. An Iterator is a reusable lazy
