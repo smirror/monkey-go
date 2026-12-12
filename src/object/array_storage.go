@@ -133,7 +133,7 @@ type typedStorage[T any] struct{
 	values hybrid[T]
 	unbox func(Object)(T,bool)
 	box func(T)Object
-	copyBox func(hybrid[T])[]Object
+	copyBox func(hybrid[T],int,int)[]Object
 }
 
 func (a *typedStorage[T]) Len()int{return a.values.Len()}
@@ -142,7 +142,8 @@ func (a *typedStorage[T]) At(index int64)(Object,bool){
 	if !ok{return nil,false}
 	return a.box(value),true
 }
-func (a *typedStorage[T]) Copy()[]Object{return a.copyBox(a.values)}
+func (a *typedStorage[T]) Copy()[]Object{return a.copyBox(a.values,0,a.Len())}
+func (a *typedStorage[T]) copyRange(offset,length int)[]Object{return a.copyBox(a.values,offset,length)}
 func (a *typedStorage[T]) Push(value Object)(arrayStorage,bool){
 	raw,ok:=a.unbox(value);if !ok{return nil,false}
 	return &typedStorage[T]{a.values.Push(raw),a.unbox,a.box,a.copyBox},true
@@ -155,11 +156,13 @@ func (a *typedStorage[T]) With(index int64,value Object)(arrayStorage,bool){
 
 func newBoxedStorage(values []Object)arrayStorage{
 	return &typedStorage[Object]{newHybrid(values),func(v Object)(Object,bool){return v,true},func(v Object)Object{return v},
-		func(store hybrid[Object])[]Object{
-			// Boxed elements already have their final identities; copy
-			// the slots by block, not individual At calls.
-			if store.Len()==0{return []Object{}}
-			return store.Copy()
+		func(store hybrid[Object],offset,length int)[]Object{
+			// Boxed elements already have their final identities.
+			if length==0{return []Object{}}
+			if offset==0&&length==store.Len(){return store.Copy()}
+			out:=make([]Object,length)
+			for i:=range out {out[i],_=store.At(int64(offset+i))}
+			return out
 		}}
 }
 
@@ -170,7 +173,7 @@ func tryPacked[T,B any,P interface{*B;Object}](values []Object,unbox func(Object
 		raw[i]=converted
 	}
 	box:=func(value T)Object{out:=makeBox(value);return P(&out)}
-	copyBox:=func(store hybrid[T])[]Object{return bulkBox[T,B,P](store,makeBox)}
+	copyBox:=func(store hybrid[T],offset,length int)[]Object{return bulkBoxRange[T,B,P](store,offset,length,makeBox)}
 	return &typedStorage[T]{newHybrid(raw),unbox,box,copyBox}
 }
 
@@ -178,16 +181,25 @@ func tryPacked[T,B any,P interface{*B;Object}](values []Object,unbox func(Object
 // a distinct fresh box; retaining a single element can pin only one block,
 // not an entire large host materialization. The interface slice is separate.
 func bulkBox[T,B any,P interface{*B;Object}](store hybrid[T],makeBox func(T)B)[]Object{
-	out:=make([]Object,store.Len())
+	return bulkBoxRange[T,B,P](store,0,store.Len(),makeBox)
+}
+
+func bulkBoxRange[T,B any,P interface{*B;Object}](store hybrid[T],offset,length int,makeBox func(T)B)[]Object{
+	out:=make([]Object,length)
 	var slab []B
 	index:=0
-	store.visit(func(value T){
+	visit:=func(value T){
 		slot:=index%arraystore.BlockSize
 		if slot==0{slab=make([]B,min(arraystore.BlockSize,len(out)-index))}
 		slab[slot]=makeBox(value)
 		out[index]=P(&slab[slot])
 		index++
-	})
+	}
+	if offset==0&&length==store.Len(){
+		store.visit(visit)
+	}else{
+		for i:=0;i<length;i++{value,_:=store.At(int64(offset+i));visit(value)}
+	}
 	return out
 }
 
