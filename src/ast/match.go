@@ -18,6 +18,7 @@ const (
 	LiteralPattern
 	TuplePattern
 	EnumPattern
+	StructPattern
 )
 
 // Pattern is a distinct syntax tree, never an evaluated expression.
@@ -32,6 +33,9 @@ type Pattern struct {
 	EnumType *TypeExpression
 	Variant token.Token
 	EnumLayout *types.Type // resolved on checked executable copy only
+	StructType *TypeExpression
+	FieldNames []token.Token // parallel to Elements
+	StructLayout *types.Type
 }
 
 func (p *Pattern) TokenLiteral() string { return p.Token.Literal }
@@ -44,6 +48,8 @@ func (p *Pattern) String() string {
 		return patternLiteralString(p.Literal)
 	case TuplePattern:
 		return tuplePatternString(p.Elements)
+	case StructPattern:
+		return structPatternString(p)
 	case EnumPattern:
 		items := make([]string, len(p.Elements))
 		for i, element := range p.Elements {
@@ -96,4 +102,10 @@ func (m *MatchExpression) String() string {
 		arms[i] = prefix + " => {" + arm.Body.String() + "}"
 	}
 	return "match " + m.Subject.String() + " {" + strings.Join(arms, ", ") + "}"
+}
+
+func structPatternString(p *Pattern)string{
+	items:=make([]string,len(p.Elements))
+	for i,element:=range p.Elements{items[i]=p.FieldNames[i].Literal+": "+element.String()}
+	return p.StructType.String()+" {"+strings.Join(items,", ")+"}"
 }

@@ -1,10 +1,14 @@
 package ast
 
+import "slices"
+
 func modifyPattern(node *Pattern, visit Modifier) *Pattern {
 	out := *node
 	out.Name = copyIdentifier(node.Name, visit)
 	out.Literal = modifyExpression(node.Literal, visit)
 	out.EnumType = modifyType(node.EnumType, visit)
+	out.StructType = modifyType(node.StructType,visit)
+	out.FieldNames = slices.Clone(node.FieldNames)
 	if node.Elements != nil {
 		out.Elements = modifyNodes(node.Elements, visit)
 	}

@@ -27,6 +27,8 @@ func (c *checker) bindDestructure(pattern *ast.Pattern, typ *types.Type, special
 		c.bind(pattern.Name, typ)
 	case ast.TuplePattern:
 		c.bindTupleFields(pattern, typ, specialize)
+	case ast.StructPattern:
+		c.bindStructFields(pattern,typ,specialize)
 	case ast.LiteralPattern:
 		c.require(typ, types.UnitType, pattern.Span())
 		c.note(pattern.Literal, types.UnitType)

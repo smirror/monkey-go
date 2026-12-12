@@ -21,6 +21,7 @@ func evalDestructure(node *ast.DestructureStatement, env *object.Environment) ob
 		return failure
 	}
 	if !matched {
+		if node.Pattern.Kind==ast.StructPattern{return newError("struct destructuring pattern does not match value")}
 		return newError("tuple destructuring pattern does not match value")
 	}
 	installDestructuredBindings(node, local, env)

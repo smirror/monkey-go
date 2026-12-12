@@ -154,6 +154,11 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 		out.CheckedSignature=l.result.callSignatures[n]
 		return &out,true
 	case *ast.Pattern:
+		if n.Kind==ast.StructPattern {
+			out:=*n
+			out.StructLayout=l.result.Analysis.Types[n.StructType]
+			return &out,true
+		}
 		if n.Kind == ast.EnumPattern {
 			out := *n
 			out.EnumLayout = l.result.Analysis.Types[n.EnumType]

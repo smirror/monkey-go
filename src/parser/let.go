@@ -15,7 +15,7 @@ func (p *Parser) parseLetStatement() ast.Statement {
 		return nil
 	}
 	mutable := p.consumeLetMut()
-	if p.curTokenIs(token.LPAREN) {
+	if p.curTokenIs(token.LPAREN) || p.structPatternStart() {
 		return p.parseDestructure(opening, mutable)
 	}
 	return p.parseNamedLet(opening, mutable)

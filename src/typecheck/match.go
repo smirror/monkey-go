@@ -102,6 +102,6 @@ func (c *checker) bindPattern(pattern *ast.Pattern, matched []matchRegion) {
 		c.bindPattern(pattern.Payload, regionPayloads(matched))
 	}
 	for i, element := range pattern.Elements {
-		c.bindPattern(element, tupleFieldRegions(matched, i))
+		c.bindPattern(element, tupleFieldRegions(matched, patternFieldIndex(pattern,typ,i)))
 	}
 }

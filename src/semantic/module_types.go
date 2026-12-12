@@ -29,6 +29,7 @@ func (r *resolver) typeSyntax(typ *ast.TypeExpression, ctx context) {
 func (r *resolver) patternTypeSyntax(pattern *ast.Pattern,ctx context) {
 	if pattern==nil {return}
 	r.typeSyntax(pattern.EnumType,ctx)
+	r.typeSyntax(pattern.StructType,ctx)
 	r.patternTypeSyntax(pattern.Payload,ctx)
 	for _,element:=range pattern.Elements {r.patternTypeSyntax(element,ctx)}
 }
