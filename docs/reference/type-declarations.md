@@ -188,10 +188,10 @@ let root = new Root {
 
 A closed declaration can refer to a fixed generic instantiation. A
 generic declaration may refer back to a closed declaration without
-carrying its binders along that edge. Generic-to-generic edges on any
-recursive cycle must still preserve the current binders in order, even
-when the cycle passes through a closed declaration. Growing recursive
-applications remain rejected before layout expansion.
+carrying its binders along that edge. Type arguments can be rearranged,
+duplicated, replaced with fixed types, or transformed along a path that
+does not feed the transformed argument back into itself. The checker
+rejects growing parameter cycles before layout expansion.
 
 ```monkey
 enum List { Nil, Cons(i64, List) }
@@ -340,16 +340,33 @@ struct B[U] { a: Option[A[U]] }
 
 Generic struct and enum declarations reserve their family identities
 together with closed declarations in the same group. They may refer
-forward within the group and form mutually recursive families. Each
-generic-to-generic recursive edge within a cycle must pass the current
-declaration's type parameters unchanged and in order (parameter names
-may differ between families). Acyclic generic applications keep the
-ordinary type argument rules. Aliases and ordinary statements delimit a
-nominal declaration group.
+forward within the group and form mutually recursive families. Acyclic
+generic applications keep the ordinary type argument rules. Aliases and
+ordinary statements delimit a nominal declaration group.
 
-The checker validates recursive family edges before expanding layouts.
-`Node[Array[T]]`, permutations and concrete substitutions on recursive
-edges are deliberately rejected in this initial implementation.
+```monkey
+enum Alternating[A, B] {
+    End(A),
+    Next(A, Alternating[B, A])
+}
+struct Fixed[T] { value: T, next: Option[Fixed[i64]] }
+struct A[T] { next: Option[B[Array[T]]] }
+struct B[U] { next: Option[A[i64]] }
+```
+
+The checker builds a dependency graph between type parameters. A direct
+parameter use does not grow the type; a use inside another type
+constructor is conservatively treated as growth. A closed argument
+resets the dependency. A cycle containing a growing edge is rejected
+before expanding layouts (for example, `Node[Array[T]]` on a recursive
+path back to Node[T]). Permutations, projections, duplication and fixed
+arguments do not inherently cause growth. The check is conservative:
+some normalizing constructions that would reach a fixed point are still
+rejected. Finite recursive validation also has an explicit limit of
+8192 distinct reachable type descriptors and 65536 bytes per type
+identity to bound pathological but finite application graphs.
+This changes nominal layouts, not the separate same-instantiation
+restriction for recursive function and method calls.
 The finite-value check treats generic parameters as inhabited abstract
 types. Mandatory cycles with no finite construction are rejected, even
 when hidden inside tuples, Ref, or another generic family. Explicit

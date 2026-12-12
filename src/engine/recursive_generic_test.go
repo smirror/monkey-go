@@ -10,7 +10,7 @@ func TestRecursiveGenericValues(t *testing.T){
 	executeTypedWant(t,s,`match a{List[i64].Nil=>0,List[i64].Cons(_,List[i64].Nil)=>1,List[i64].Cons(x,List[i64].Cons(y,_))=>x+y}`,"42")
 	executeTypedWant(t,s,`struct Tree[T]{value:T,children:Array[Tree[T]]}; let mut root=new Tree{value:1,children:[new Tree{value:2,children:[]}]}; let snapshot=root; root.children[0].value=42; (root.children.get(0).unwrapOr(root).value,snapshot.children.get(0).unwrapOr(snapshot).value)`,"(42, 2)")
 	executeTypedWant(t,s,`struct A[T]{b:B[T]}; struct B[U]{a:Option[A[U]]}; let a=new A[i64]{b:new B{a:none()}}; a.b.a.isSome()`,"false")
-	typedFailureWant(t,s,`struct Bad[T]{next:Option[Bad[Array[T]]]}`,"must preserve the current type arguments")
+	typedFailureWant(t,s,`struct Bad[T]{next:Option[Bad[Array[T]]]}`,"growing type argument cycle")
 	executeTypedWant(t,s,`struct Bad[T]{value:T}; new Bad{value:42}.value`,"42")
 }
 func TestRecursiveGenericModule(t *testing.T){
