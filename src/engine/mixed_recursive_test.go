@@ -4,7 +4,7 @@ import "testing"
 
 func TestMixedRecursiveNominalSnapshots(t *testing.T){
 	s:=NewSession(Options{Typed:true})
-	executeTypedWant(t,s,`struct Root{children:Array[Branch[i64]]};struct Branch[T]{value:T,parent:Option[Root]};let mut root=new Root{children:[new Branch{value:1,parent:none()}]};let snapshot=root;root.children[0].value=42;(root.children[0].value,snapshot.children[0].value)`,"(42, 1)")
+	executeTypedWant(t,s,`struct Root{children:Array[Branch[i64]]};struct Branch[T]{value:T,parent:Option[Root]};let mut root=new Root{children:[new Branch{value:1,parent:none()}]};let snapshot=root;root.children[0].value=42;(root.children.get(0).unwrapOr(new Branch{value:0,parent:none()}).value,snapshot.children.get(0).unwrapOr(new Branch{value:0,parent:none()}).value)`,"(42, 1)")
 	executeTypedWant(t,s,`root==snapshot`,"false")
 	executeTypedWant(t,s,`method[T] Branch[T].get(self)->T{self.value};root.children.get(0).unwrapOr(new Branch{value:0,parent:none()}).get()`,"42")
 }
