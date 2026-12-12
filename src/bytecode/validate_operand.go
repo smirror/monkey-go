@@ -25,7 +25,7 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 	case Call:
 		if uint64(inst.Arg)>=uint64(len(p.Functions)){return fmt.Errorf("function index out of bounds")}
 	case Halt:
-		if p.functionAt(pc)>=0{return fmt.Errorf("Halt inside function")}
+		if p.functionAt(pc)>=0{return fmt.Errorf("halt inside function")}
 	case Range:
 		if inst.Arg<1||inst.Arg>3{return fmt.Errorf("invalid range argument count")}
 	case HashMap:
