@@ -63,3 +63,5 @@ func (c *valueComparison) records(left, right *Record) (bool, error) {
 	}
 	return c.sequences(left.values, right.values)
 }
+
+func(r *Record)HasLayout(layout *types.Type)bool{return types.Equal(r.layout,layout)}

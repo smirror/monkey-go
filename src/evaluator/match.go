@@ -41,6 +41,8 @@ func matchValue(pattern *ast.Pattern, value object.Object, env *object.Environme
 		return matchTuple(pattern, value, env)
 	case ast.EnumPattern:
 		return matchEnum(pattern, value, env)
+	case ast.StructPattern:
+		return matchStruct(pattern,value,env)
 	default:
 		return false, nil
 	}
