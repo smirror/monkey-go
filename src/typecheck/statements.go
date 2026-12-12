@@ -121,7 +121,7 @@ func (c *checker) forLoop(node *ast.ForInStatement, ret *returns) *types.Type {
 	iterable := c.expression(node.Iterable, nil, ret)
 	var element *types.Type
 	switch iterable.Kind() {
-	case types.Array:
+	case types.Array,types.Iterator:
 		element = iterable.Arguments()[0]
 	case types.Range:
 		element = types.I64

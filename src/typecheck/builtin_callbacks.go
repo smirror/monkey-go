@@ -11,6 +11,8 @@ func (c *checker) callbackBuiltin(call *builtinInvocation) *types.Type {
 		return c.resultChain(call)
 	case "map":
 		return c.mapCollection(call)
+	case "filter":
+		return c.filterCollection(call)
 	default:
 		return c.arrayCallback(call)
 	}
@@ -21,8 +23,8 @@ func (c *checker) callbackBuiltin(call *builtinInvocation) *types.Type {
 func (c *checker) mapCollection(call *builtinInvocation) *types.Type {
 	value:=c.builtinArg(call,0,nil)
 	kind:=value.Kind()
-	if kind!=types.Array && kind!=types.Matrix{
-		c.errorAt(call.node.Arguments[0].Span(),"map requires Array or Matrix")
+	if kind!=types.Array && kind!=types.Matrix && kind!=types.Iterator{
+		c.errorAt(call.node.Arguments[0].Span(),"map requires Array, Matrix or Iterator")
 		return nil
 	}
 	element:=value.Arguments()[0]
