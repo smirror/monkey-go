@@ -95,3 +95,18 @@ func TestHashProjectionsWideIntegerOrder(t *testing.T) {
 		assertValue(t, Values(hash), object.ARRAY_OBJ, (&object.Array{Elements:wantValues}).Inspect())
 	}
 }
+
+func TestEntriesMixedAndNominalKeys(t *testing.T) {
+	first,_:=types.NewDefined("Id",types.I64)
+	second,_:=types.NewDefined("Id",types.I64)
+	a,_:=object.NewDefinedValue(first,intIndex(1))
+	b,_:=object.NewDefinedValue(second,intIndex(1))
+	wide,_:=object.NewFixedIntegerBig(types.U128,big.NewInt(1))
+	h:=&object.HashMap{Pairs:make(map[object.HashKey]object.HashPair)}
+	for i,k:=range []object.Object{b,stringValue("a"),a,intIndex(1),wide,&object.Boolean{Value:true}} {
+		h.Pairs[k.(object.Hashable).HashKey()]=object.HashPair{Key:k,Value:intIndex(int64(i))}
+	}
+	assertValue(t,Entries(h),object.ARRAY_OBJ,"[(true, 5), (1, 4), (Id(1), 2), (Id(1), 0), (a, 1)]")
+	assertValue(t,Entries(&object.HashMap{}),object.ARRAY_OBJ,"[]")
+	assertError(t,Entries(ints()),"argument to `entries` must be HASHMAP, got ARRAY")
+}
