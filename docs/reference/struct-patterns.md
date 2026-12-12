@@ -13,5 +13,7 @@ can rename bindings, match literals, or nest tuple, tag and struct patterns.
 The exact nominal type is required, including generic type arguments.
 Duplicate field names and binders are errors. Let destructuring accepts
 only irrefutable patterns; runtime installation is atomic. Match guards
-do not cover unmatched regions. Struct match verification remains an
-explicit unsupported-pattern diagnostic in the SMT subset.
+do not cover unmatched regions. The SMT subset supports named fields of closed supported nominal layouts,
+including nested patterns, union alternatives and immutable destructuring.
+Mutable destructuring, effectful guards, recursive layouts and unsupported
+field types remain explicit verification boundaries.

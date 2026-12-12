@@ -290,6 +290,8 @@ func (e *encoder) pattern(p *ast.Pattern,t *types.Type,value string,env bindings
 	case ast.TuplePattern:
 		if t.Kind()!=types.Tuple || len(t.Arguments())!=len(p.Elements){return "false",nil}
 		return e.productPattern(p,t,0,value,env)
+	case ast.StructPattern:
+		return e.structPattern(p,t,value,env)
 	case ast.EnumPattern:
 		if t.Kind()!=types.Enum || !types.Equal(t,e.nodeType(p)) {return "false",nil}
 		v,_,ok:=t.VariantIndex(p.Variant.Literal)
