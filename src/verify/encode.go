@@ -108,6 +108,8 @@ func (e *encoder) block(block *ast.BlockStatement, env bindings, tailReturn, all
 				result,err=e.widen(n,result,target);if err!=nil{return term{},err}
 				env[id]=term{result.value,"true",result.typ}
 			}
+		case *ast.DestructureStatement:
+			result,err=e.immutableDestructure(n,env)
 		case *ast.WhileStatement:
 			if !allowState || e.maxLoopIterations == 0 { return term{}, unsupported(n, "while requires explicit loop verification in a stateful block") }
 			result, err = e.whileLoop(n, env)
