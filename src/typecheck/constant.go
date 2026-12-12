@@ -85,7 +85,7 @@ func(c *checker)materializeConstant(expr ast.Expression)ast.Expression{
 // checking, require that the exact call crosses a defined-type boundary.
 func(c *checker)constantConversionCandidate(n *ast.CallExpression)*types.Type{
 	if name,ok:=n.Function.(*ast.Identifier);ok&&c.result.Analysis.TypeCalls[n]{
-		return c.scalarTypeNamed(name.Value)
+		return c.conversionTypeNamed(name.Value)
 	}
 	return c.moduleConstantConversionCandidate(n)
 }

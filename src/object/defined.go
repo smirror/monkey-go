@@ -2,25 +2,25 @@ package object
 
 import "monkey-go/src/types"
 
-// DefinedValue retains the immediate base and nominal identity. A chained
-// scalar is not implicitly converted to its final primitive.
+// DefinedValue retains the immediate base and nominal identity. Wrapping
+// does not copy a base value or implicitly dereference a Ref.
 type DefinedValue interface{
 	Object
 	DefinedType() *types.Type
 	BaseValue() Object
 }
 
-type definedScalar struct{
+type definedValue struct{
 	layout *types.Type
 	base Object
 }
 
-func(v *definedScalar)Type()ObjectType{return DEFINED_OBJ}
-func(v *definedScalar)Inspect()string{return v.layout.DefinedName()+"("+v.base.Inspect()+")"}
-func(v *definedScalar)DefinedType()*types.Type{return v.layout}
-func(v *definedScalar)BaseValue()Object{return v.base}
+func(v *definedValue)Type()ObjectType{return DEFINED_OBJ}
+func(v *definedValue)Inspect()string{return v.layout.DefinedName()+"("+v.base.Inspect()+")"}
+func(v *definedValue)DefinedType()*types.Type{return v.layout}
+func(v *definedValue)BaseValue()Object{return v.base}
 
-type definedHashable struct{*definedScalar}
+type definedHashable struct{*definedValue}
 
 func(v *definedHashable)HashKey()HashKey{
 	key:=v.base.(Hashable).HashKey()
@@ -52,9 +52,12 @@ func PrimitiveScalarValue(value Object)Object{
 
 func NewDefinedValue(layout *types.Type,base Object)(DefinedValue,bool){
 	if layout.Kind()!=types.Defined{return nil,false}
-	if !types.Equal(layout.DefinedBase(),ScalarDescriptor(base)){return nil,false}
+	if !definedPayloadMatches(layout.DefinedBase(),base){return nil,false}
 	if !FiniteNumber(PrimitiveScalarValue(base)){return nil,false}
-	v:=&definedScalar{layout:layout,base:base}
-	if _,ok:=base.(Hashable);ok{return &definedHashable{v},true}
+	v:=&definedValue{layout:layout,base:base}
+	if types.DefinedHashable(layout){
+		if _,ok:=base.(Hashable);!ok{return nil,false}
+		return &definedHashable{v},true
+	}
 	return v,true
 }

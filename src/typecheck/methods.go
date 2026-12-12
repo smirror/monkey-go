@@ -64,7 +64,7 @@ func methodReceiverHint(op string, expected *types.Type) *types.Type {
 func (c *checker) recordMemberCall(node *ast.CallExpression, field *ast.FieldExpression, receiver *types.Type, ret *returns) *types.Type {
 	if receiver.IsModuleNamespace(){
 		if entry,ok:=receiver.ExportedType(field.Name.Literal);ok{
-			return c.moduleScalarConversion(node,field,entry,ret)
+			return c.moduleTypeConversion(node,field,entry,ret)
 		}
 	}
 	_, fn, present := receiver.FieldIndex(field.Name.Literal)

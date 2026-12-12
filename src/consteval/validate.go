@@ -163,7 +163,7 @@ func conversionTarget(node *ast.CallExpression,lookup ConversionLookup)*types.Ty
 }
 
 func(v *validator)conversionExpression(n *ast.CallExpression,depth int)*Failure{
-	if !types.ScalarConversionTarget(conversionTarget(n,v.conversion))||len(n.Arguments)!=1{
+	if !types.ConversionTarget(conversionTarget(n,v.conversion))||len(n.Arguments)!=1{
 		return fail(n,"expression %T is not allowed in a constant expression",n)
 	}
 	return v.expression(n.Arguments[0],depth+1)

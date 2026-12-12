@@ -61,7 +61,7 @@ func hashable(typ *types.Type) bool {
 	case types.Integer, types.Boolean, types.String, types.Never:
 		return true
 	case types.Defined:
-		return hashable(types.ScalarBase(typ))
+		return types.DefinedHashable(typ)
 	case types.Union:
 		for _, member := range typ.Arguments() {
 			if !hashable(member) {

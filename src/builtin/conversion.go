@@ -76,7 +76,8 @@ func formatFloat(value *object.Float) object.Object {
 	return &object.String{Value: value.Inspect()}
 }
 
-// ConvertScalar is shared by type-name calls and standard conversion functions.
+// ConvertScalar is shared by checked type-name calls and primitive conversion
+// functions. Defined-type wrapping also supports checked aggregate bases.
 func ConvertScalar(target *types.Type,value object.Object) object.Object {
 	if target.Kind()==types.Defined{return convertDefined(target,value)}
 	if defined,ok:=value.(object.DefinedValue);ok {

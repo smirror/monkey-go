@@ -8,11 +8,11 @@ import (
 var nextDefined atomic.Uint64
 
 // NewDefined creates a closed nominal descriptor independent of its base.
-// Bases are closed primitive scalars or previously declared independent
-// scalar types. The immediate base is metadata, not a solver argument.
+// The immediate base is a closed supported runtime descriptor, not a
+// structural type argument. A declaration never changes base identity.
 func NewDefined(name string, base *Type) (*Type,error) {
 	if name=="" || !supportedDefinedBase(base) {
-		return nil,fmt.Errorf("defined types currently require a scalar base (numeric, String, Bool, or an existing defined scalar)")
+		return nil,fmt.Errorf("defined types require a supported closed value type (not Unit, None, Never or a module namespace)")
 	}
 	order:=nextDefined.Add(1)
 	return &Type{kind:Defined,id:ID(fmt.Sprintf("defined#%020d:%s",order,name)),structName:name,definedBase:base,definedOrder:order},nil
@@ -31,7 +31,7 @@ func (t *Type) DefinedOrder() uint64 {
 	return t.definedOrder
 }
 
-// Defined scalars inherit applicable value operators, not implicit conversions.
+// Defined values inherit applicable value operators, not implicit conversions.
 // The same nominal type is required for both operands. Predicates have
 // Bool results; value-producing arithmetic preserves the nominal identity.
 func definedBinary(operator string,left,right *Type)(Operation,error){
@@ -58,9 +58,21 @@ func ScalarBase(t *Type) *Type {
 }
 
 func supportedDefinedBase(t *Type)bool{
+	if !Concrete(t)||!availableDescriptor(t){return false}
 	base:=ScalarBase(t)
 	switch base.Kind(){
-	case String,Boolean:return true
-	default:return RuntimeNumeric(base)
+	case Invalid,Variable,Unit,None,Never:return false
+	case Struct:return !base.IsModuleNamespace()
+	default:return true
+	}
+}
+
+// DefinedHashable deliberately admits only scalar chains. A wrapped union
+// does not become hashable according to its current payload's runtime kind.
+func DefinedHashable(t *Type)bool{
+	if t.Kind()!=Defined{return false}
+	switch ScalarBase(t).Kind(){
+	case Integer,Boolean,String:return true
+	default:return false
 	}
 }

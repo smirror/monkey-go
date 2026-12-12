@@ -139,7 +139,16 @@ func Unary(operator string, operand *Type) (Operation, error) {
 }
 
 // ScalarConversionTarget recognizes the supported explicit conversion targets.
-func ScalarConversionTarget(t *Type) bool { return t.Kind()==Defined || primitiveScalarTarget(t) }
+func ScalarConversionTarget(t *Type) bool {
+	return primitiveScalarTarget(ScalarBase(t))
+}
+
+// ConversionTarget also admits a closed base as the destination of an
+// explicit unwrapping. ExplicitConversion still rejects base-to-base
+// aggregate casts, even when the descriptors are equal.
+func ConversionTarget(t *Type)bool{
+	return ScalarConversionTarget(t)||supportedDefinedBase(t)
+}
 
 func primitiveScalarTarget(t *Type)bool{
 	if RuntimeNumeric(t){return true}
@@ -166,5 +175,6 @@ func ExplicitConversion(from, to *Type) bool {
 
 func definedConversion(from,to *Type)bool{
 	if Equal(from,to){return true}
-	return Equal(from.DefinedBase(),to)||Equal(from,to.DefinedBase())
+	if Equal(from.DefinedBase(),to){return true}
+	return to.Kind()==Defined && Assignable(from,to.DefinedBase())
 }

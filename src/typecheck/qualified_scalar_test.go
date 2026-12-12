@@ -78,3 +78,11 @@ func TestQualifiedConstantRejectsNonTypeCalls(t *testing.T){
 		})
 	}
 }
+
+func TestQualifiedCompositeConversionTypes(t *testing.T){
+	s:=engine.NewTypeSessionWithModules(engine.ModuleOptions{Source:scalarModuleSource{
+		"base.mk":`alias Raw=Array[i64];type List=Raw;{"Raw":Raw,"List":List}`,
+	}})
+	r:=s.Analyze("main.mk",`let lib=import("base.mk");let a=lib.List([1,2]);lib.Raw(a)`)
+	if r.Next==nil||typecheck.Display(r.Type)!="Array[i64]"{t.Fatal(r.Diagnostics,typecheck.Display(r.Type))}
+}
