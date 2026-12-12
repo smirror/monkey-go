@@ -68,7 +68,7 @@ func TestExperimentalTailSharesBoundedRange(t *testing.T) {
 	}
 }
 
-func BenchmarkArraySliceHostCopy(b *testing.B) {
+func BenchmarkArrayHostCopyComparisonSlice(b *testing.B) {
 	base := sliceTestBase(PackedArrays)
 	view := base.Slice(3, 195)
 	b.Run("per_index", func(b *testing.B) {
