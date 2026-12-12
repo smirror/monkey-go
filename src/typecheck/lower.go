@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"monkey-go/src/ast"
 	"monkey-go/src/literalfit"
-	"monkey-go/src/types"
 )
 
 // LowerInterpreter creates an executable copy only from a successful

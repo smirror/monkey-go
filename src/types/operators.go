@@ -154,8 +154,7 @@ func ExplicitConversion(from, to *Type) bool {
 		return false
 	}
 	if from.Kind()==Defined || to.Kind()==Defined {
-		return Equal(from,to) || (from.Kind()==Defined && Equal(from.DefinedBase(),to)) ||
-			(to.Kind()==Defined && Equal(from,to.DefinedBase()))
+		return definedConversion(from,to)
 	}
 	// Bool is an explicit identity/unwrapping target, not a truthiness conversion.
 	if Equal(to,Bool){return Equal(from,Bool)}
@@ -163,4 +162,9 @@ func ExplicitConversion(from, to *Type) bool {
 		return false
 	}
 	return RuntimeNumeric(from) || Equal(from, Text) || Equal(from, Bool)
+}
+
+func definedConversion(from,to *Type)bool{
+	if Equal(from,to){return true}
+	return Equal(from.DefinedBase(),to)||Equal(from,to.DefinedBase())
 }
