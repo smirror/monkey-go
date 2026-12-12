@@ -1,7 +1,6 @@
 package builtin
 
 import (
-	"math"
 	"monkey-go/src/object"
 )
 
@@ -14,7 +13,18 @@ func ToTensor(args ...object.Object)object.Object{
 	return matrixUnary("to_tensor",args,func(m *object.Matrix)object.Object{return m.ToTensor()})
 }
 func MatrixTranspose(args ...object.Object)object.Object{
+	if len(args)>0{
+		if t,ok:=args[0].(*object.Tensor);ok{return tensorTranspose(t,args[1:])}
+	}
 	return matrixUnary("transpose",args,func(m *object.Matrix)object.Object{return m.Transpose()})
+}
+func tensorTranspose(t *object.Tensor,args []object.Object)object.Object{
+	if len(args)!=1{return runtimeError("Tensor.transpose requires one axis permutation")}
+	axes,ok:=integerCoordinates(args[0])
+	if !ok{return runtimeError("axis permutation must be an array of integers")}
+	out,ok:=t.Transpose(axes)
+	if !ok{return runtimeError("invalid tensor axis permutation")}
+	return out
 }
 func integerCoordinates(value object.Object)([]int64,bool){
 	array,ok:=value.(*object.Array)
@@ -42,11 +52,8 @@ func TensorReshape(args ...object.Object)object.Object{
 	if !ok{return runtimeError("reshape requires TENSOR")}
 	dimensions,ok:=integerCoordinates(args[1])
 	if !ok{return runtimeError("shape must be an array of integers")}
-	shape:=make([]int,len(dimensions))
-	for i,n:=range dimensions{
-		if n<0||n>int64(math.MaxInt){return Err(&object.String{Value:"invalid tensor dimension"})}
-		shape[i]=int(n)
-	}
+	shape,ok:=validDenseShape(dimensions)
+	if !ok{return Err(&object.String{Value:"invalid tensor dimension"})}
 	view,ok:=t.Reshape(shape)
 	if !ok{return Err(&object.String{Value:"tensor shape mismatch or overflow"})}
 	return Ok(view)

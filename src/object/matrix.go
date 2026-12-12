@@ -61,3 +61,9 @@ func(m *Matrix) Inspect()string{
 	return "["+text+"]"
 }
 func(c *valueComparison)matrices(a,b *Matrix)(bool,error){return c.dense(a.storage,b.storage)}
+
+func(m *Matrix)SliceAxis(axis,start,stop int64)(*Matrix,bool){
+	s,ok:=m.storage.sliceAxis(axis,start,stop)
+	if !ok{return nil,false}
+	return &Matrix{s},true
+}

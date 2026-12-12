@@ -5,13 +5,7 @@ import "monkey-go/src/types"
 func (c *checker) collectionBuiltin(call *builtinInvocation) *types.Type {
 	switch call.name {
 	case "get":
-		collection := c.builtinArg(call, 0, nil)
-		if collection.Kind()==types.Tensor{return c.tensorGet(call,collection)}
-		if collection.Kind() == types.Matrix || len(call.args) == 3 {
-			return c.matrixGet(call, collection)
-		}
-		index := c.builtinArg(call, 1, c.hashKeyHint(collection,call.node.Arguments[1]))
-		return c.positionalIndexType(collection, index, indexSite{syntax: call.node.Arguments[1], span: call.node.Span(), optional: true})
+		return c.collectionGet(call)
 	case "keys", "values", "entries":
 		return c.hashProjection(call)
 	case "len":
@@ -86,4 +80,15 @@ func supportsLength(value *types.Type) bool {
 	default:
 		return false
 	}
+}
+
+func(c *checker)collectionGet(call *builtinInvocation)*types.Type{
+	collection:=c.builtinArg(call,0,nil)
+	switch collection.Kind(){
+	case types.Tensor:return c.tensorGet(call,collection)
+	case types.Matrix:return c.matrixGet(call,collection)
+	}
+	if len(call.args)==3{return c.matrixGet(call,collection)}
+	index:=c.builtinArg(call,1,c.hashKeyHint(collection,call.node.Arguments[1]))
+	return c.positionalIndexType(collection,index,indexSite{syntax:call.node.Arguments[1],span:call.node.Span(),optional:true})
 }

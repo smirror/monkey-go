@@ -31,6 +31,10 @@ func (c *checker) matrixBuiltin(call *builtinInvocation) *types.Type {
 		return matrix
 	}
 	if matrix.Kind()==types.Tensor {return c.tensorBuiltin(call,matrix)}
+	return c.matrixOperation(call,matrix)
+}
+
+func(c *checker)matrixOperation(call *builtinInvocation,matrix *types.Type)*types.Type{
 	element := typeArgument(matrix, types.Matrix, 0)
 	if element == nil {
 		c.errorAt(call.node.Span(), "%s requires Matrix", call.name)
@@ -39,7 +43,9 @@ func (c *checker) matrixBuiltin(call *builtinInvocation) *types.Type {
 	switch call.name {
 	case "shape":return construct(types.Tuple,types.I64,types.I64)
 	case "to_tensor":return construct(types.Tensor,element)
-	case "transpose":return matrix
+	case "transpose":
+		if !c.arity(call.node,1,1){return nil}
+		return matrix
 	case "to_array":return construct(types.Array,construct(types.Array,element))
 	default:c.errorAt(call.node.Span(),"%s requires Tensor",call.name);return nil
 	}
@@ -66,6 +72,10 @@ func (c *checker) toMatrix(call *builtinInvocation) *types.Type {
 func(c *checker) tensorBuiltin(call *builtinInvocation,t *types.Type)*types.Type{
 	switch call.name{
 	case "shape":return construct(types.Array,types.I64)
+	case "transpose":
+		if !c.arity(call.node,2,2){return nil}
+		if c.builtinArg(call,1,construct(types.Array,types.I64)).Kind()==types.Never{return types.NeverType}
+		return t
 	case "reshape":
 		arg:=c.builtinArg(call,1,construct(types.Array,types.I64))
 		if arg.Kind()==types.Never{return arg}

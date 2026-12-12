@@ -12,10 +12,11 @@ type elementTransform func(original, result object.Object) (object.Object, bool,
 
 func Map(resolve ResolveCallback, args ...object.Object) object.Object {
 	if len(args)==2 {
-		if matrix,ok:=args[0].(*object.Matrix);ok {
-			call,err:=resolve(args[1],1)
-			if err!=nil{return err}
-			return mapMatrix(matrix,call)
+		switch receiver:=args[0].(type){
+		case *object.Tensor:
+			return mapTensorCallback(resolve,receiver,args[1])
+		case *object.Matrix:
+			return mapMatrixCallback(resolve,receiver,args[1])
 		}
 	}
 	return withArrayCallback("map", resolve, args, mapResult)
@@ -103,4 +104,15 @@ func predicateResult(name string, result object.Object) (bool, *object.Error) {
 	default:
 		return false, runtimeError("%s callback must return BOOLEAN", name)
 	}
+}
+
+func mapMatrixCallback(resolve ResolveCallback,m *object.Matrix,callback object.Object)object.Object{
+	call,err:=resolve(callback,1)
+	if err!=nil{return err}
+	return mapMatrix(m,call)
+}
+func mapTensorCallback(resolve ResolveCallback,t *object.Tensor,callback object.Object)object.Object{
+	call,err:=resolve(callback,1)
+	if err!=nil{return err}
+	return mapTensor(t,call)
 }

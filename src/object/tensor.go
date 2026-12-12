@@ -41,3 +41,26 @@ func NewFilledTensor(shape []int,value Object,limit int)(*Tensor,bool){
 	for i:=range data{data[i]=value}
 	return &Tensor{denseStorage{shape:slices.Clone(shape),strides:rowMajorStrides(shape,size),size:size,data:data}},true
 }
+
+// Len and FlatAt expose logical row-major traversal, never backing slots.
+func(t *Tensor)Len()int{return t.storage.size}
+func(t *Tensor)FlatAt(index int) (Object,bool){
+	if index<0||index>=t.storage.size{return nil,false}
+	return t.storage.flat(index),true
+}
+
+func(t *Tensor)Transpose(axes []int64)(*Tensor,bool){
+	s,ok:=t.storage.permute(axes)
+	if !ok{return nil,false}
+	return &Tensor{s},true
+}
+func(t *Tensor)SliceAxis(axis,start,stop int64)(*Tensor,bool){
+	s,ok:=t.storage.sliceAxis(axis,start,stop)
+	if !ok{return nil,false}
+	return &Tensor{s},true
+}
+func(t *Tensor)BroadcastTo(shape []int,limit int)(*Tensor,bool){
+	s,ok:=t.storage.broadcastTo(shape,limit)
+	if !ok{return nil,false}
+	return &Tensor{s},true
+}
