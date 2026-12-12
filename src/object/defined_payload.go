@@ -18,6 +18,10 @@ func definedPayloadMatches(base *types.Type,value Object)bool{
 		})
 	}
 	if typ:=ScalarDescriptor(value);typ!=nil{return types.Equal(base,typ)}
+	return nonScalarPayloadMatches(base,value)
+}
+
+func nonScalarPayloadMatches(base *types.Type,value Object)bool{
 	switch v:=value.(type){
 	case *Record:return !v.layout.IsModuleNamespace()&&types.Equal(base,v.layout)
 	case *Enum:return types.Equal(base,v.layout)

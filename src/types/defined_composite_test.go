@@ -10,7 +10,14 @@ func TestDefinedCompositeConversions(t *testing.T){
 		if !ExplicitConversion(pair[0],pair[1]){t.Fatal("rejected valid conversion")}
 	}
 	if ExplicitConversion(array,array)||Assignable(array,defined)||Assignable(defined,array){t.Fatal("implicit aggregate conversion")}
-	if DefinedHashable(defined)||!ConversionTarget(array)||ScalarConversionTarget(defined){t.Fatal("invalid composite capability")}
+}
+
+func TestDefinedCompositeCapabilities(t *testing.T){
+	array,_:=Apply(Array,I64)
+	defined,err:=NewDefined("Scores",array)
+	if err!=nil{t.Fatal(err)}
+	if DefinedHashable(defined){t.Fatal("aggregate became hashable")}
+	if !ConversionTarget(array)||ScalarConversionTarget(defined){t.Fatal("invalid composite capability")}
 	op,err:=Binary("==",defined,defined)
 	if err!=nil||!Equal(op.Result,Bool){t.Fatal("equality",err)}
 }

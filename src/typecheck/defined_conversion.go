@@ -28,9 +28,14 @@ func contextualBaseLiteral(expr ast.Expression,base *types.Type)bool{
 }
 
 func(c *checker)conversionError(node *ast.CallExpression,actual,target *types.Type){
-	if !types.ScalarConversionTarget(target)&&actual.Kind()!=types.Defined&&target.Kind()!=types.Defined{
+	if aggregateConversionRequiresWrapper(actual,target){
 		c.errorAt(node.Span(),"type %s is not a scalar conversion target; unwrapping requires its defined type",Display(target))
 		return
 	}
 	c.errorAt(node.Span(),"cannot convert %s to %s",Display(actual),Display(target))
+}
+
+func aggregateConversionRequiresWrapper(actual,target *types.Type)bool{
+	if types.ScalarConversionTarget(target){return false}
+	return actual.Kind()!=types.Defined&&target.Kind()!=types.Defined
 }
