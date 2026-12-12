@@ -9,9 +9,11 @@ import (
 // itself resolves builtins. The runtime registry retains stable identities.
 func init() {
 	builtins["map"] = &object.Builtin{Fn: func(args ...object.Object) object.Object {
+		if isLazyIteratorReceiver(args){return lazyIteratorCallback(false,args)}
 		return builtin.Map(resolveCallback, args...)
 	}}
 	builtins["filter"] = &object.Builtin{Fn: func(args ...object.Object) object.Object {
+		if isLazyIteratorReceiver(args){return lazyIteratorCallback(true,args)}
 		return builtin.Filter(resolveCallback, args...)
 	}}
 	builtins["sort"] = &object.Builtin{Fn: func(args ...object.Object) object.Object {

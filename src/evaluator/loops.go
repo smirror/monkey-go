@@ -49,6 +49,7 @@ func evalForInStatement(stmt *ast.ForInStatement, outer *object.Environment) obj
 		if !more {
 			return UNIT
 		}
+		if isEvaluationExit(element){return element}
 		env := object.NewEnclosedEnvironment(outer)
 		env.DeclareSymbol(stmt.Variable.Symbol(), element, stmt.Variable.Mutable)
 		result, exit := evalLoopBody(stmt.Body, env, stmt.Label)

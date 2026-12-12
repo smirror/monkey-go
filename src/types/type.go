@@ -37,6 +37,7 @@ const (
 	Matrix
 	Enum
 	Defined
+	Iterator
 )
 
 type ID string
@@ -203,6 +204,8 @@ func constructor(kind Kind) (string, int) {
 	switch kind {
 	case Array:
 		return "Array", 1
+	case Iterator:
+		return "Iterator", 1
 	case Matrix:
 		return "Matrix", 1
 	case HashMap:
