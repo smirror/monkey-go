@@ -6,6 +6,7 @@ func (c *checker) collectionBuiltin(call *builtinInvocation) *types.Type {
 	switch call.name {
 	case "get":
 		collection := c.builtinArg(call, 0, nil)
+		if collection.Kind()==types.Tensor{return c.tensorGet(call,collection)}
 		if collection.Kind() == types.Matrix || len(call.args) == 3 {
 			return c.matrixGet(call, collection)
 		}

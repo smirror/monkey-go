@@ -17,7 +17,7 @@ func TestTypedRectangularMatrix(t *testing.T) {
 	executeTypedWant(t, s, "m", "[1.0, 42.0; 3.0, 4.0]")
 	executeTypedWant(t, s, "copy.toArray()", "[[1.0, 2.0], [3.0, 4.0]]")
 	executeTypedWant(t, s, "[[1,2],[3,4]].toMatrix()", "Ok([1, 2; 3, 4])")
-	executeTypedWant(t, s, "a.toMatrix()", "Err(matrix requires nonempty rectangular rows)")
+	executeTypedWant(t, s, "a.toMatrix()", "Err(matrix requires rectangular rows)")
 	executeTypedWant(t, s, "[none();].get(0,0)", "Some(None)")
 	executeTypedWant(t, s, "[none();].get(0,1)", "None")
 }
