@@ -24,11 +24,11 @@ func (c *checker) expression(node ast.Expression, expected *types.Type, ret *ret
 }
 
 func (c *checker) infer(node ast.Expression, expected *types.Type, ret *returns) *types.Type {
-	if expected.Kind()==types.Defined && literalfit.NumericLiteral(node) {
+	if fitsDefinedLiteral(node,expected) {
 		base:=expected.DefinedBase()
 		actual:=c.infer(node,base,ret)
 		if !types.Equal(actual,base){
-			if actual!=nil {c.errorAt(node.Span(),"numeric literal cannot fit %s",Display(expected))}
+			if actual!=nil {c.errorAt(node.Span(),"scalar literal cannot fit %s",Display(expected))}
 			return nil
 		}
 		return expected
@@ -119,7 +119,7 @@ func (c *checker) prefix(node *ast.PrefixExpression, expected *types.Type, ret *
 	if right.Kind() == types.Never || right == nil {
 		return right
 	}
-	if node.Operator == "!" {
+	if node.Operator == "!" && right.Kind()!=types.Defined {
 		return types.Bool
 	}
 	operation, err := types.Unary(node.Operator, right)

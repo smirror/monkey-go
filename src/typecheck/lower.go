@@ -175,7 +175,7 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 	if expr,ok:=node.(ast.Expression);ok {
 		typ:=l.result.Analysis.Types[node]
 		if packed,ok:=l.result.dynamicCoercions[expr];ok {typ=packed.source}
-		if typ.Kind()==types.Defined && literalfit.NumericLiteral(expr){
+		if fitsDefinedLiteral(expr,typ){
 			return lowerDefinedLiteral(expr,typ),false
 		}
 		if literal:=literalfit.Materialize(expr,typ);literal!=nil {

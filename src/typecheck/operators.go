@@ -2,7 +2,6 @@ package typecheck
 
 import (
 	"monkey-go/src/ast"
-	"monkey-go/src/literalfit"
 	"monkey-go/src/token"
 	"monkey-go/src/types"
 )
@@ -128,7 +127,7 @@ func flowAfterLogical(node *ast.InfixExpression, evaluated flowBranch, skipped f
 func (c *checker) binaryOperands(node *ast.InfixExpression,ret *returns) (*types.Type,*types.Type) {
 	switch node.Operator {
 	case "+","-","*","/","%":
-		if literalfit.NumericLiteral(node.Left) && !literalfit.NumericLiteral(node.Right) {
+		if scalarLiteral(node.Left) && !scalarLiteral(node.Right) {
 			// Only a pure literal is checked second. Runtime evaluation
 			// order is unchanged; the right operand is never checked twice.
 			right:=c.expression(node.Right,nil,ret)
@@ -141,7 +140,7 @@ func (c *checker) binaryOperands(node *ast.InfixExpression,ret *returns) (*types
 	case "==","!=","<","<=",">",">=":
 		// Wide literal comparison uses the exact represented integer,
 		// never contextual narrowing or float rounding.
-		if literalfit.NumericLiteral(node.Left) && !literalfit.NumericLiteral(node.Right) {
+		if scalarLiteral(node.Left) && !scalarLiteral(node.Right) {
 			right:=c.expression(node.Right,nil,ret)
 			left:=c.expression(node.Left,comparisonLiteralHint(node.Left,right),ret)
 			return left,right
@@ -155,7 +154,7 @@ func (c *checker) binaryOperands(node *ast.InfixExpression,ret *returns) (*types
 }
 
 func comparisonLiteralHint(expr ast.Expression,other *types.Type) *types.Type {
-	if other.Kind()==types.Defined && literalfit.NumericLiteral(expr){return other}
+	if fitsDefinedLiteral(expr,other){return other}
 	if types.RuntimeNumeric(other) {return wideLiteralHint(expr)}
 	return nil
 }
