@@ -28,6 +28,24 @@ and literal patterns can select an exact wider representation for a
 large integer literal. A literal beyond 128 bits is a syntax error;
 there is no implicit arbitrary-precision fallback.
 
+Integer literals additionally accept `0x`/`0X` (hexadecimal), `0b`/`0B`
+(binary), `0o`/`0O` (octal), and retain the existing leading-zero octal
+spelling. Digits may be separated with `_`; the Go-style single underscore
+immediately after an explicit radix prefix or leading zero is also accepted.
+Decimal floating literals accept separators between digits, including in
+exponents. Invalid digits, missing digits, repeated or trailing underscores
+are rejected. These spellings select the same numeric value and checked
+width as decimal literals, not a new type. String conversions and `.parse()`
+remain decimal-only; hexadecimal floating-point literals are not supported.
+
+```monkey
+let mask: u32 = 0xFF00;
+let flags: u8 = 0b1010_0101;
+let count = 1_000_000;
+let max: u128 = 0xffff_ffff_ffff_ffff_ffff_ffff_ffff_ffff;
+let ratio: f32 = 1_2.5e-1;
+```
+
 An expected integer width accepts an integer literal only within range.
 An integer literal fits a float width only if exactly representable.
 A decimal literal in an f32 context is parsed directly to binary32,

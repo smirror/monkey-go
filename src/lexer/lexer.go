@@ -177,6 +177,20 @@ func isLetter(r rune) bool {
 func (l *Lexer) readNumber() token.Token {
 	position := l.position
 	kind := token.TokenType(token.INT)
+	// Prefixed integers are one token, even if a digit is invalid for
+	// the radix. The parser validates the complete spelling; do not
+	// accidentally accept an invalid suffix as another expression.
+	if l.r == '0' {
+		switch l.peekRune() {
+		case 'x', 'X', 'b', 'B', 'o', 'O':
+			l.readRune()
+			l.readRune()
+			for isDigit(l.r) || isLetter(l.r) {
+				l.readRune()
+			}
+			return token.Token{Type: kind, Literal: l.input[position:l.position]}
+		}
+	}
 	l.readDigits()
 	if l.r == '.' && isDigit(l.peekRune()) {
 		kind = token.FLOAT
@@ -198,7 +212,9 @@ func (l *Lexer) readNumber() token.Token {
 }
 
 func (l *Lexer) readDigits() {
-	for isDigit(l.r) {
+	// Preserve separators in the original token and source span.
+	// strconv validates placement (including in floating exponents).
+	for isDigit(l.r) || l.r == '_' {
 		l.readRune()
 	}
 }
