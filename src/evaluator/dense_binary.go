@@ -3,6 +3,7 @@ package evaluator
 import(
 	"monkey-go/src/object"
 	"monkey-go/src/types"
+	"slices"
 )
 
 func evalDenseBinary(op string,left denseOperand,rightValue object.Object,checked *types.Type)object.Object{
@@ -14,16 +15,13 @@ func evalDenseBinary(op string,left denseOperand,rightValue object.Object,checke
 	return denseZip(op,left.tensor,right.tensor,element)
 }
 func denseZip(op string,left,right *object.Tensor,element *types.Type)object.Object{
-	shape,ok:=object.CommonBroadcastShape(left.Shape(),right.Shape())
-	if !ok{return denseFailure("incompatible broadcast shapes")}
-	a,ok:=left.BroadcastTo(shape,maxTensorZeroElements)
-	if !ok{return denseFailure("broadcast output size or overflow")}
-	b,ok:=right.BroadcastTo(shape,maxTensorZeroElements)
-	if !ok{return denseFailure("broadcast output size or overflow")}
-	values:=make([]object.Object,a.Len())
+	shape:=left.Shape()
+	if !slices.Equal(shape,right.Shape()){return denseFailure("elementwise arithmetic requires equal shapes; use broadcastTo explicitly")}
+	if left.Len()>maxTensorZeroElements{return denseFailure("elementwise output size limit")}
+	values:=make([]object.Object,left.Len())
 	operator:=denseOperator(op)
 	for i:=range values{
-		x,_:=a.FlatAt(i);y,_:=b.FlatAt(i)
+		x,_:=left.FlatAt(i);y,_:=right.FlatAt(i)
 		out:=checkedDenseScalar(operator,x,y,element)
 		if isEvaluationExit(out){return out}
 		values[i]=out
