@@ -11,11 +11,11 @@
 The following decisions (Q1–Q13) are accepted for the migration in #465.
 They specify the target language, not features already implemented.
 
-### Types and rank (Q1 A, Q2 A, Q3 A, Q4 A)
+### Types and rank (Q1 A, Q2 A, Q3 B, Q4 A)
 
 ```text
 Tensor[T, 1] == Array[T] == [T]
-Tensor[T, 2] == Matrix[T]
+Tensor[T, 2] == Matrix[T] == [T;]
 Tensor[T, 3]             // fixed rank three
 Tensor[T, 0]             // rank zero, one scalar element
 Tensor[T]                // runtime rank
@@ -32,15 +32,19 @@ Keep the existing array and semicolon matrix value literals:
 
 ```text
 let a: [i64] = [1, 2, 3]
-let m: Matrix[i64] = [1, 2; 3, 4]
+let m: [i64;] = [1, 2; 3, 4]
 let jagged: [[i64]] = [[1, 2], [3]]
 let t: Tensor[i64, 3] = Tensor.zeros[i64]([2, 3, 4])
 let dynamic: Tensor[i64] = m
 ```
 
-Only rank-one Array has the collection shorthand `[T]`. No `[T;]`
-or `[T; N]` type annotation is introduced. The semicolon remains
-part of the **value literal**, not the type annotation. A rank-one
+Rank-one Array uses `[T]`; rank-two Matrix uses `[T;]` as collection
+shorthand. The semicolon in the type annotation marks rank two, not a
+fixed axis length, and corresponds to the existing matrix value literal.
+Both forms normalize to their canonical fixed-rank Tensor types.
+`Matrix[T]` and `Tensor[T, 2]` remain valid equivalent spellings.
+No `[T; N]` type annotation or higher-rank shorthand is introduced;
+use `Tensor[T, N]` for other fixed ranks. A rank-one
 tensor of rank-one values can be ragged; it is not a rectangular rank-two
 tensor. No implicit flattening or rectangularization.
 
@@ -148,7 +152,8 @@ offset semantics does not require identical physical layout for every rank.
 Preserve rank-one Array operations and the existing Matrix/Tensor numerical
 operations. Preserve supported VM/SMT subsets, and diagnose unsupported
 ranks rather than silently changing semantics. Add tests for equivalent
-type spellings, static and dynamic rank boundaries, literal-shape rank
+type spellings (including `[T;]` and nested shorthand), rejected
+`[T; N]` annotations, static and dynamic rank boundaries, literal-shape rank
 inference, coordinate arities, empty shapes, rank-zero, alias-independent
 methods, value updates and conversions. Compare existing array/storage
 and dense workloads for allocations, retained memory and runtime.
