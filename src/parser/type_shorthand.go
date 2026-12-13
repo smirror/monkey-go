@@ -13,12 +13,22 @@ func shorthandType(open token.Token, name string, args ...*ast.TypeExpression) *
 	return &ast.TypeExpression{Token:open, Form:ast.NamedType, Arguments:args, Shorthand:true}
 }
 
-func (p *Parser) parseArrayType() *ast.TypeExpression {
+func (p *Parser) parseSequenceType() *ast.TypeExpression {
 	open := p.curToken
 	p.nextToken()
 	element := p.parseType()
-	if element == nil || !p.expectPeek(token.RBRACKET) { return nil }
-	return shorthandType(open, "Array", element)
+	if element == nil {
+		return nil
+	}
+	name := "Array"
+	if p.peekTokenIs(token.SEMICOLON) {
+		p.nextToken()
+		name = "Matrix"
+	}
+	if !p.expectPeek(token.RBRACKET) {
+		return nil
+	}
+	return shorthandType(open, name, element)
 }
 
 func (p *Parser) parseHashMapType() *ast.TypeExpression {

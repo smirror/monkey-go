@@ -75,7 +75,7 @@ a function may specify its result after ->. The separate type grammar is:
 type       = atom { "|" atom }
 atom       = primary { "?" }
 primary    = [ module "." ] name [ "[" type { "," type } "]" ]
-           | "[" type "]"
+           | "[" type [ ";" ] "]"
            | "{" type ":" type "}"
            | "(" [ type [ "," [ type { "," type } [ "," ] ] ] ] ")"
            | "fn" [ "[" typeParameter { "," typeParameter } "]" ] "(" [ parameter { "," parameter } ] ")" "->" type
@@ -86,9 +86,11 @@ typeParameter = name [ ":" name ]
 Examples: i64, [i64?], {String: [i64?]}, (i64, Bool), i64 | None,
 fn(lazy i64) -> String, (fn(i64) -> i64) | None.
 The collection and Option shorthand is normalized to the existing named type
-constructors: `[T]` = `Array[T]`, `{K: V}` = `HashMap[K,V]`,
+constructors: `[T]` = `Array[T]`, `[T;]` = `Matrix[T]`, `{K: V}` = `HashMap[K,V]`,
 `(A, B)` = `Tuple[A,B]`, `T?` = `Option[T]`.
 Both spellings are valid; there is no new runtime type or nullable reference.
+`[T;]` denotes a rectangular rank-two Matrix, not a fixed-length Array.
+`[[T]]` remains an Array of Arrays. `[T; N]` is not a type annotation.
 `()` denotes Unit, `(T)` groups, and `(T,)` denotes a singleton tuple.
 Postfix `?` binds more tightly than union: `T? | U` differs from `(T | U)?`.
 Repeated suffixes nest Option rather than flattening it. A function result
