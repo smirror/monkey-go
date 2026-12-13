@@ -34,11 +34,9 @@ type interpreterLowering struct {
 	result *Result
 	skipSpecialization ast.Node
 	skipDynamic ast.Node
-	skipSequenceWiden ast.Node
 }
 
 func (l interpreterLowering) node(node ast.Node) (ast.Node, bool) {
-	if out:=l.lowerSequenceWiden(node);out!=nil{return out,false}
 	if expr,ok:=node.(ast.Expression);ok && node!=l.skipDynamic {
 		if packed,exists:=l.result.dynamicCoercions[expr];exists {
 			inner:=l

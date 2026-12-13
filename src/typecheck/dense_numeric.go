@@ -74,7 +74,7 @@ func(c *checker)denseBinaryResult(call *builtinInvocation,left,right,element *ty
 	return result
 }
 
-func invalidMatmulRank(t *types.Type)bool {
+func invalidMatmulRank(t *types.Type)bool{
 	rank,known:=t.SequenceRank()
 	return known && rank!=2
 }

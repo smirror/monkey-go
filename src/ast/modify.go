@@ -125,10 +125,6 @@ func modifyDeclarationChildren(node Statement, visit Modifier) Statement {
 
 func modifyExpressionChildren(node Expression, visit Modifier) Expression {
 	switch n := node.(type) {
-	case *SequenceWidenExpression:
-		out:=*n
-		out.Value=modifyExpression(n.Value,visit)
-		return &out
 	case *DynamicExpression:
 		out:=*n
 		out.Value=modifyExpression(n.Value,visit)

@@ -13,7 +13,7 @@ func BenchmarkRuntimeArrayStorageDenseNumeric(b *testing.B){
 	for _,tc:=range []struct{name,source,want string}{
 		{"sum_64x64", "Tensor.zeros[i64]([64,64]).sum(0).shape()", "[64]"},
 		{"matmul_16x16","Tensor.zeros[i64]([16,16]).matmul(Tensor.zeros[i64]([16,16])).isOk()","true"},
-		{"broadcast_add_64x64","Tensor.zeros[i64]([64,1]).add(Tensor.zeros[i64]([1,64])).isOk()","true"},
+		{"explicit_broadcast_add_64x64","let z=Tensor.zeros[i64]([64,64]); let a=Tensor.zeros[i64]([64,1]).broadcastTo([64,64]).unwrapOr(z); let b=Tensor.zeros[i64]([1,64]).broadcastTo([64,64]).unwrapOr(z); a.add(b).isOk()","true"},
 	}{
 		b.Run(tc.name,func(b *testing.B){
 			program:=lowerPerformance(b,checkPerformance(b,expandPerformance(b,parsePerformance(b,tc.source))))

@@ -16,23 +16,53 @@ func sequenceLiteralElement(expected *types.Type,kind types.Kind)*types.Type {
 	return typeArgument(expected,kind,0)
 }
 
-// Widen only at an expression boundary where the interpreter can convert
-// the physical representation. Element type remains invariant.
+// Widen at an expression boundary where lowering can convert the physical
+// representation. Do not make mutable containers covariant.
 func(c *checker)coerceSequence(node ast.Expression,actual,expected *types.Type)*types.Type {
-	if !dynamicTensor(expected){return actual}
 	actual=c.solver.Resolve(actual)
-	if _,known:=actual.SequenceRank();!known{return actual}
-	if err:=c.solver.Unify(actual.Arguments()[0],expected.Arguments()[0]);err!=nil{return actual}
-	if actual.Kind()!=types.Tensor{c.result.sequenceWidens[node]=true}
-	return c.solver.Resolve(expected)
+	expected=c.solver.Resolve(expected)
+	if types.Equal(actual,expected){return actual}
+	// Unify is transactional; use an independent solver value so a failed
+	// alternative cannot leak partial element constraints.
+	trial:=c.solver
+	if !sequenceWidenCompatible(&trial,actual,expected){return actual}
+	c.solver=trial
+	target:=c.solver.Resolve(expected)
+	c.result.dynamicCoercions[node]=dynamicCoercion{source:c.solver.Resolve(actual),target:target}
+	return target
 }
 
-func(l interpreterLowering)lowerSequenceWiden(node ast.Node)*ast.SequenceWidenExpression {
-	expr,ok:=node.(ast.Expression)
-	if !ok||node==l.skipSequenceWiden||!l.result.sequenceWidens[expr]{return nil}
-	inner:=l
-	inner.skipSequenceWiden=node
-	out:=&ast.SequenceWidenExpression{Value:ast.Rewrite(node,inner.node).(ast.Expression)}
-	ast.SetSpan(out,node.Span())
-	return out
+func sequenceWidenCompatible(solver *types.Solver,actual,expected *types.Type)bool {
+	if dynamicTensor(expected){return sequenceElementsMatch(solver,actual,expected)}
+	if actual.Kind()!=expected.Kind(){return false}
+	switch expected.Kind(){
+	case types.Option,types.Result:
+		return taggedSequenceWidenCompatible(solver,actual,expected)
+	default:return false
+	}
+}
+
+func sequenceElementsMatch(solver *types.Solver,actual,expected *types.Type)bool {
+	if actual.Kind()==types.Union{
+		for _,member:=range actual.Arguments(){
+			if !sequenceElementsMatch(solver,member,expected){return false}
+		}
+		return true
+	}
+	if _,known:=actual.SequenceRank();!known && !dynamicTensor(actual){return false}
+	return solver.Unify(actual.Arguments()[0],expected.Arguments()[0])==nil
+}
+
+// All unchanged payloads must already be assignable, and at least one
+// payload must require rank widening. This avoids intercepting unrelated
+// existing Option/Result conversions.
+func taggedSequenceWidenCompatible(solver *types.Solver,actual,expected *types.Type)bool {
+	changed:=false
+	for i,source:=range actual.Arguments(){
+		target:=expected.Arguments()[i]
+		if types.AssignableAbstract(source,target){continue}
+		if !sequenceWidenCompatible(solver,source,target){return false}
+		changed=true
+	}
+	return changed
 }
