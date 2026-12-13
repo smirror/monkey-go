@@ -31,6 +31,27 @@ runtime error does not roll them back; a failed check commits nothing.
 Unchecked execution rejects type declarations.
 
 
+## Collection and Option type shorthand
+
+```monkey
+let numbers: [i64] = [1, 2, 3]
+let users: {String: i64} = {"alice": 42}
+let point: (i64, i64) = (10, 20)
+let name: String? = none()
+alias Groups = {String: [i64?]}
+fn lookup[T](value: T?) -> T? { value }
+```
+
+The short forms are exactly the existing Array, HashMap, Tuple and Option
+types. Long spellings remain accepted and are used in canonical diagnostics
+and AST rendering. In type positions, `(T)` is grouping, `(T,)` is a
+one-element tuple, `()` is Unit, and `T??` is `Option[Option[T]]`.
+`(A | B)?` applies Option to the union; `A? | B` is a union of Option[A]
+and B. `fn()->T?` returns Option[T], whereas `(fn()->T)?` is an Option
+of a function. The postfix question mark in an executable expression still
+propagates Option/Result failure. Array indexing and HashMap semantics,
+generic binders, and all type checking rules are unchanged.
+
 ## Independent types
 
 ```monkey

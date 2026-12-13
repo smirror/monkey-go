@@ -48,7 +48,7 @@ func (p *Parser) tryTypeArgumentCall(left ast.Expression) *ast.IndexExpression {
 
 func (p *Parser) canStartTypeArgument() bool {
 	switch p.peekToken.Type {
-	case token.IDENT, token.FUNCTION, token.LPAREN:
+	case token.IDENT, token.FUNCTION, token.LPAREN, token.LBRACKET, token.LBRACE:
 		return true
 	default:
 		return false
@@ -81,6 +81,10 @@ func (p *Parser) valueIndexAlternative(left ast.Expression, args []*ast.TypeExpr
 func canBeValueIndex(node *ast.TypeExpression) bool {
 	switch node.Form {
 	case ast.NamedType, ast.GroupedType:
+		// New shorthand can also spell an array, hash, tuple or
+		// propagation expression. Never discard a previously valid
+		// value parse just because the type grammar grew.
+		if containsTypeShorthand(node) { return true }
 		return len(node.Arguments) == 0 || (len(node.Arguments) == 1 && canBeValueIndex(node.Arguments[0]))
 	default:
 		return false
@@ -105,4 +109,8 @@ func (p *Parser) parseTypeArgumentList() []*ast.TypeExpression {
 		return nil
 	}
 	return args
+}
+
+func containsTypeShorthand(node *ast.TypeExpression) bool {
+	return node.Shorthand || slices.ContainsFunc(node.Arguments, containsTypeShorthand)
 }
