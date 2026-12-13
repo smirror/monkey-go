@@ -54,8 +54,14 @@ thunks, capturing the caller's binding cells without evaluating the
 expression. Loading a deferred parameter evaluates its thunk afresh.
 Call-value dispatch validates arity and parameter modes. The existing
 static Call opcode is restricted to eager capture-free functions.
-Quantified functions, builtin function values and full call traces remain
-outside this subset. The VM exposes a compiled-function display marker
+Immutable explicitly generic top-level declarations retain their original
+captured cells. The compiler queues each concrete checked signature once,
+including recursively reached instances. MakeTemplate captures lexical state;
+Specialize selects a precompiled region with that template identity. Direct
+calls (inferred or explicit) and concrete function-value coercions are
+supported. Arbitrary polymorphic aliases, higher-rank callable dispatch,
+nested generic declarations, builtin function values and full call traces
+remain outside this subset. The VM exposes a compiled-function display marker
 rather than reconstructing interpreter AST text.
 Tests compare results and runtime diagnostics with typed interpreter
 execution. Bytecode validation checks version, instruction boundaries,
@@ -63,7 +69,7 @@ operands, jump targets, slots and constants; execution checks stack limits,
 uninitialized slots and Boolean control operands.
 
 Unsupported syntax produces a source-located compile diagnostic:
-generic calls, builtin function values, most builtin calls, hash map methods/updates, match,
+dynamic quantified calls, builtin function values, most builtin calls, hash map methods/updates, match,
 macro-expansion frames, indexed compound assignment, imports and persistent VM
 sessions. Unsupported code is rejected instead of being executed by a fallback. The CLI uses the interpreter.
 

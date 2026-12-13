@@ -8,7 +8,7 @@ import (
 )
 
 func (c *compiler) expression(node ast.Expression) {
-	typ:=c.checked.Analysis.Types[node]
+	typ:=c.nodeType(node)
 	if typ.Kind()==types.Defined {
 		if !types.ScalarConversionTarget(types.ScalarBase(typ)){c.fail(node,"defined composite values require interpreter");return}
 		if c.definedLiteral(node,typ){return}
@@ -19,7 +19,7 @@ func (c *compiler) expression(node ast.Expression) {
 		c.fail(node,"could not materialize checked fixed numeric literal");return
 	}
 	if literalfit.WideLiteral(node) {
-		if lowered:=literalfit.Materialize(node,c.checked.Analysis.Types[node]);lowered!=nil {
+		if lowered:=literalfit.Materialize(node,c.nodeType(node));lowered!=nil {
 			c.expression(lowered)
 			return
 		}
@@ -30,9 +30,7 @@ func (c *compiler) expression(node ast.Expression) {
 	}
 	switch n := node.(type) {
 	case *ast.Identifier:
-		if slot, ok := c.slot(n); ok {
-			c.emit(bytecode.Load, slot, n.Span())
-		}
+		c.loadIdentifier(n,typ)
 	case *ast.InfixExpression:
 		c.infix(n)
 	case *ast.PrefixExpression:
@@ -51,7 +49,7 @@ func (c *compiler) expression(node ast.Expression) {
 func (c *compiler) literal(node ast.Expression) (bytecode.Literal, bool) {
 	switch n := node.(type) {
 	case *ast.IntegerLiteral:
-		if types.Equal(c.checked.Analysis.Types[n], types.F64) {
+		if types.Equal(c.nodeType(n), types.F64) {
 			return bytecode.Literal{Kind: types.Float, Float: float64(n.Value)}, true
 		}
 		return bytecode.Literal{Kind: types.Integer, Integer: n.Value}, true
@@ -85,6 +83,11 @@ func (c *compiler) collection(node ast.Expression) {
 	case *ast.SliceExpression:
 		c.fail(n, "unsupported compiled expression: value slice")
 	case *ast.IndexExpression:
+		if c.checked.Analysis.TypeApplications[n]{
+			name,ok:=n.Left.(*ast.Identifier)
+			if !ok{c.fail(n,"compiled explicit specialization requires a named function");return}
+			c.loadIdentifier(name,c.nodeType(n));return
+		}
 		if len(n.AdditionalIndices) != 0 {
 			c.fail(n, "unsupported compiled expression: multidimensional subscript")
 			return

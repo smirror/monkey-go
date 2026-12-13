@@ -70,7 +70,7 @@ func (c *compiler) declaration(node *ast.LetStatement) {
 	}
 	if fn,ok:=value.(*ast.FunctionLiteral);ok{
 		c.emit(bytecode.Reserve,slot,node.Span())
-		c.functionValue(fn)
+		if c.nodeType(fn).Kind()==types.Quantified{c.declareTemplate(node,fn)}else{c.functionValue(fn)}
 		c.emit(bytecode.Store,slot,node.Span())
 		return
 	}

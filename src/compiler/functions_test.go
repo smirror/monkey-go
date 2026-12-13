@@ -31,7 +31,8 @@ func TestDirectFunctionsMatchInterpreter(t *testing.T){
 
 func TestDirectFunctionBoundaries(t *testing.T){
 	for _,source:=range []string{
-		"fn f[T](x:T)->T{x}; f(42)",
+		"fn[T](x:T)->T{x}",
+		"fn f[T](x:T)->T{x}; let alias=f;alias(42)",
 	}{
 		if p,reports:=compiler.Compile(engine.AnalyzeTypes("fn.mk",source));p!=nil||len(reports)==0{t.Fatalf("accepted %s",source)}
 	}

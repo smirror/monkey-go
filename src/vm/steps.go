@@ -24,6 +24,10 @@ func (m *machine) step(inst bytecode.Instruction, span token.Span) *object.Error
 		return m.call(inst.Arg)
 	case bytecode.MakeClosure:
 		return m.makeClosure(inst.Arg)
+	case bytecode.MakeTemplate:
+		return m.makeTemplate(inst.Arg)
+	case bytecode.Specialize:
+		return m.specialize(inst.Arg)
 	case bytecode.CallValue:
 		return m.callValue(inst.Arg)
 	case bytecode.Reserve:

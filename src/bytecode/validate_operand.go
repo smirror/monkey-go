@@ -24,9 +24,14 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 		if inst.Arg>=p.slotLimit(pc){return fmt.Errorf("iteration slot out of bounds")}
 	case Convert:
 		if uint64(inst.Arg)>=uint64(len(p.TypeTargets)){return fmt.Errorf("conversion target index out of bounds")}
-	case Call, MakeClosure:
+	case MakeTemplate:
+		if uint64(inst.Arg)>=uint64(len(p.Templates)){return fmt.Errorf("template index out of bounds")}
+		for _,slot:=range p.Templates[inst.Arg].Captures{if slot>=p.slotLimit(pc){return fmt.Errorf("template capture slot out of bounds")}}
+	case Call, MakeClosure, Specialize:
 		if uint64(inst.Arg)>=uint64(len(p.Functions)){return fmt.Errorf("function index out of bounds")}
 		fn:=p.Functions[inst.Arg]
+		if inst.Op==Specialize&&fn.Template==0{return fmt.Errorf("specialization requires a generic template")}
+		if inst.Op!=Specialize&&fn.Template!=0{return fmt.Errorf("specialized function requires template closure")}
 		if inst.Op==Call&&(len(fn.Captures)!=0||len(fn.ByName)!=0||fn.Thunk){return fmt.Errorf("direct call requires an eager capture-free function")}
 		if inst.Op==MakeClosure{
 			for _,slot:=range fn.Captures{if slot>=p.slotLimit(pc){return fmt.Errorf("capture slot out of bounds")}}

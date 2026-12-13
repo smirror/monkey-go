@@ -16,10 +16,11 @@ type queuedFunction struct{
 	captures []semantic.BindingID
 	body *ast.BlockStatement
 	expr ast.Expression
+	substitution map[types.ID]*types.Type
 }
 
 func(c *compiler) functionValue(fn *ast.FunctionLiteral){
-	typ:=c.checked.Analysis.Types[fn]
+	typ:=c.nodeType(fn)
 	if typ.Kind()!=types.Function||!types.Concrete(typ)||len(fn.TypeParameters)!=0{
 		c.fail(fn,"unsupported compiled expression: function requires a monomorphic signature");return
 	}
@@ -30,6 +31,7 @@ func(c *compiler) queueFunction(q queuedFunction){
 	frame:=c.checked.Analysis.Frames[q.frame]
 	if frame==nil||len(c.queued)>=bytecode.MaxSlots{c.fail(q.node,"invalid or excessive function frames");return}
 	q.captures=slices.Sorted(maps.Keys(frame.Captures))
+	q.substitution=c.substitution
 	sources:=make([]uint32,0,len(q.captures))
 	for _,id:=range q.captures{
 		slot,ok:=c.slots[id]
@@ -52,7 +54,8 @@ func(c *compiler) queueFunction(q queuedFunction){
 func(c *compiler) compileQueued(){
 	rootSlots,rootCount,rootLoops,rootNext:=c.slots,c.program.Slots,c.loops,c.nextLoop
 	for i:=0;i<len(c.queued)&&c.failure==nil;i++{
-		q:=c.queued[i]
+ 		q:=c.queued[i]
+		c.substitution=q.substitution
 		skip:=c.emit(bytecode.Jump,0,q.node.Span())
 		c.program.Functions[i].Entry=uint32(len(c.instructions))
 		c.frame=q.frame;c.slots=make(map[semantic.BindingID]uint32)
@@ -70,6 +73,7 @@ func(c *compiler) compileQueued(){
 		c.program.Functions[i].Slots=c.program.Slots
 		c.patch(skip)
 	}
+ 	c.substitution=nil
 	c.frame=0;c.slots,c.program.Slots,c.loops,c.nextLoop=rootSlots,rootCount,rootLoops,rootNext
 }
 
@@ -78,7 +82,7 @@ func(c *compiler) callValue(n *ast.CallExpression){
 		b:=c.checked.Analysis.Bindings[c.checked.Analysis.References[name].Binding]
 		if b.Kind==semantic.BuiltinBinding{c.rangeCall(n);return}
 	}
-	typ:=c.checked.Analysis.Types[n.Function]
+	typ:=c.nodeType(n.Function)
 	if typ.Kind()!=types.Function||!types.Concrete(typ){c.fail(n,"compiled call requires a checked monomorphic callable");return}
 	params:=typ.Parameters()
 	if len(params)!=len(n.Arguments){c.fail(n,"invalid compiled call arity");return}

@@ -65,7 +65,7 @@ func(c *compiler) whileLoop(node *ast.WhileStatement){
 }
 
 func(c *compiler) forLoop(node *ast.ForInStatement){
-	kind:=c.checked.Analysis.Types[node.Iterable].Kind()
+	kind:=c.nodeType(node.Iterable).Kind()
 	if kind!=types.Array&&kind!=types.Range{c.fail(node,"compiled for-in requires Array or Range");return}
 	loop:=c.beginLoop(node,node.Iterable);if loop==nil{return}
 	slot,ok:=c.allocateSlot(node.Variable);if !ok{return}

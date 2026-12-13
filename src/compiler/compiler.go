@@ -10,6 +10,7 @@ import (
 	"monkey-go/src/semantic"
 	"monkey-go/src/token"
 	"monkey-go/src/typecheck"
+	"monkey-go/src/types"
 )
 
 const DiagnosticKind diagnostic.Kind = "compile"
@@ -23,6 +24,9 @@ type compiler struct {
 	nextLoop uint32
 	frame semantic.FrameID
 	queued []queuedFunction
+	substitution map[types.ID]*types.Type
+	genericTemplates map[semantic.BindingID]genericTemplate
+	instances map[genericInstance]uint32
 	failure *diagnostic.Diagnostic
 }
 

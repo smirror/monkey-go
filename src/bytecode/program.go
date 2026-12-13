@@ -17,6 +17,7 @@ type Program struct {
 	Spans []token.Span
 	Slots uint32
 	Functions []Function
+	Templates []Template
 	TypeTargets []*types.Type
 }
 

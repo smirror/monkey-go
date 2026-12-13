@@ -1,0 +1,96 @@
+package compiler
+
+import (
+	"maps"
+	"monkey-go/src/ast"
+	"monkey-go/src/bytecode"
+	"monkey-go/src/semantic"
+	"monkey-go/src/types"
+	"slices"
+)
+
+type genericTemplate struct{
+	index uint32
+	fn *ast.FunctionLiteral
+	typ *types.Type
+	frame semantic.FrameID
+	captures []semantic.BindingID
+}
+type genericInstance struct{
+	template uint32
+	signature types.ID
+}
+
+func(c *compiler) nodeType(n ast.Node)*types.Type{
+	t:=c.checked.Analysis.Types[n]
+	if len(c.substitution)==0{return t}
+	return types.Substitute(t,c.substitution)
+}
+
+// Keep the template's closure at its declaration site. The concrete
+// bytecode regions are created on demand from checked signatures, not
+// runtime arguments. The original lexical cells are shared by instances.
+func(c *compiler) declareTemplate(node *ast.LetStatement,fn *ast.FunctionLiteral){
+	root:=false
+	for _,stmt:=range c.checked.Analysis.Program.Statements{if stmt==node{root=true;break}}
+	typ:=c.nodeType(fn)
+	id:=c.checked.Analysis.Declarations[node.Name]
+	frameID:=c.checked.Analysis.Functions[fn]
+	frame:=c.checked.Analysis.Frames[frameID]
+	if !root||c.frame!=0||node.Mutable||node.Constant||len(fn.TypeParameters)==0||typ.Kind()!=types.Quantified||!types.Concrete(typ)||frame==nil{
+		c.fail(node,"compiled generic template requires an immutable explicit top-level function");return
+	}
+	if len(c.program.Templates)>=bytecode.MaxSlots{c.fail(node,"generic template limit exceeded");return}
+	captures:=slices.Sorted(maps.Keys(frame.Captures))
+	sources:=make([]uint32,0,len(captures))
+	for _,binding:=range captures{
+		slot,ok:=c.slots[binding]
+		if !ok{c.fail(node,"captured generic binding is not available");return}
+		sources=append(sources,slot)
+	}
+	index:=uint32(len(c.program.Templates))
+	c.program.Templates=append(c.program.Templates,bytecode.Template{Captures:sources})
+	if c.genericTemplates==nil{c.genericTemplates=make(map[semantic.BindingID]genericTemplate)}
+	c.genericTemplates[id]=genericTemplate{index:index,fn:fn,typ:typ,frame:frameID,captures:captures}
+	c.emit(bytecode.MakeTemplate,index,node.Span())
+}
+
+func(c *compiler) loadIdentifier(name *ast.Identifier,typ *types.Type){
+	slot,ok:=c.slot(name)
+	if !ok{return}
+	id:=c.checked.Analysis.References[name].Binding
+	if template,exists:=c.genericTemplates[id];exists{
+		if typ.Kind()!=types.Function||!types.Concrete(typ){c.fail(name,"generic value requires a concrete checked signature");return}
+		index,ok:=c.specialization(template,typ,name)
+		if !ok{return}
+		c.emit(bytecode.Load,slot,name.Span())
+		c.emit(bytecode.Specialize,index,name.Span())
+		return
+	}
+	if typ.Kind()==types.Quantified{c.fail(name,"dynamic quantified callable values require interpreter");return}
+	c.emit(bytecode.Load,slot,name.Span())
+}
+
+func(c *compiler) specialization(template genericTemplate,instance *types.Type,site ast.Node)(uint32,bool){
+	key:=genericInstance{template.index,instance.ID()}
+	if index,ok:=c.instances[key];ok{return index,true}
+	sub,err:=types.BindSpecialization(template.typ,instance)
+	if err!=nil{c.fail(site,"%s",err);return 0,false}
+	if len(c.queued)>=bytecode.MaxSlots{c.fail(site,"generic specialization limit exceeded");return 0,false}
+	index:=uint32(len(c.queued))
+	if c.instances==nil{c.instances=make(map[genericInstance]uint32)}
+	// Reserve the instance before its body is lowered, so same-instance
+	// recursion reuses this region instead of expanding indefinitely.
+	c.instances[key]=index
+	fn:=template.fn
+	q:=queuedFunction{node:fn,frame:template.frame,params:fn.Parameters,captures:template.captures,body:fn.Body,substitution:sub}
+	c.queued=append(c.queued,q)
+	var modes []bool
+	for _,p:=range fn.Parameters{if p.ByName{modes=make([]bool,len(fn.Parameters));break}}
+	for i:=range modes{modes[i]=fn.Parameters[i].ByName}
+	c.program.Functions=append(c.program.Functions,bytecode.Function{
+		Arity:uint32(len(fn.Parameters)),Captures:c.program.Templates[template.index].Captures,
+		ByName:modes,Template:template.index+1,
+	})
+	return index,true
+}

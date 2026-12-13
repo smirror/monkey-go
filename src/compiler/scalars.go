@@ -78,7 +78,7 @@ func(c *compiler) primitiveLiteral(node ast.Expression,t *types.Type)bool{
 
 func(c *compiler) conversionCall(n *ast.CallExpression)bool{
 	target:=n.ConversionTarget
-	if target==nil&&c.checked.Analysis.TypeCalls[n]{target=c.checked.Analysis.Types[n.Function]}
+	if target==nil&&c.checked.Analysis.TypeCalls[n]{target=c.nodeType(n.Function)}
 	if target==nil{
 		if name,ok:=n.Function.(*ast.Identifier);ok{
 			binding:=c.checked.Analysis.Bindings[c.checked.Analysis.References[name].Binding]
