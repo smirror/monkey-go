@@ -64,7 +64,7 @@ func(c *checker)denseBinaryResult(call *builtinInvocation,left,right,element *ty
 	a,ak:=left.SequenceRank()
 	b,bk:=right.SequenceRank()
 	if call.name=="dense_matmul"{
-		if (ak&&a!=2)||(bk&&b!=2){
+		if invalidMatmulRank(left)||invalidMatmulRank(right){
 			c.errorAt(call.node.Span(),"matmul requires compatible rank-two shapes")
 			return nil
 		}
@@ -72,4 +72,9 @@ func(c *checker)denseBinaryResult(call *builtinInvocation,left,right,element *ty
 	if !ak||!bk{return construct(types.Tensor,element)}
 	result,_:=types.FixedTensor(element,max(a,b))
 	return result
+}
+
+func invalidMatmulRank(t *types.Type)bool{
+	rank,known:=t.SequenceRank()
+	return known && rank!=2
 }
