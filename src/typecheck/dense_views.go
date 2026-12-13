@@ -51,5 +51,5 @@ func(c *checker)broadcastResult(call *builtinInvocation,receiver *types.Type)*ty
 		return nil
 	}
 	if c.builtinArg(call,1,construct(types.Array,types.I64)).Kind()==types.Never{return types.NeverType}
-	return construct(types.Result,receiver,types.Text)
+	return construct(types.Result,construct(types.Tensor,receiver.Arguments()[0]),types.Text)
 }

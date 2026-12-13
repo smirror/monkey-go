@@ -5,6 +5,10 @@ import (
 	"strconv"
 )
 
+// MaxSourceTensorRank bounds source rank metadata independently of element count.
+// Dynamic-rank values retain the existing runtime shape limits.
+const MaxSourceTensorRank = 64
+
 // FixedTensor builds an internal static rank descriptor. Rank is a value
 // parameter of Tensor, not a general type argument or a type variable.
 // Rank 1 and 2 retain the existing canonical Array and Matrix kinds.

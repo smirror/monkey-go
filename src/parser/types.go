@@ -3,6 +3,7 @@ package parser
 import (
 	"monkey-go/src/ast"
 	"monkey-go/src/token"
+	"monkey-go/src/types"
 	"strconv"
 )
 
@@ -257,28 +258,23 @@ func (p *Parser) hasFixedSequenceRank(named *ast.TypeExpression) bool {
 	return len(named.Arguments) == 1 && p.peekTokenIs(token.INT)
 }
 
-// During the staged Tensor migration, ranks one and two normalize to the
-// existing checked representations. Retain the ordinary value-index probe.
-// Other ranks must not be silently erased to the dynamic Tensor type.
+// Ranks one and two normalize to the existing canonical sequence names.
+// Other fixed ranks retain a value parameter on the named type syntax.
 func (p *Parser) parseFixedSequenceRank(named *ast.TypeExpression) *ast.TypeExpression {
 	p.nextToken()
 	rank, err := strconv.ParseUint(p.curToken.Literal, 0, 64)
-	if err != nil {
-		p.addError("invalid Tensor rank literal", p.curToken)
+	if err != nil || rank > types.MaxSourceTensorRank {
+		p.addError("invalid Tensor rank literal: expected rank 0..64", p.curToken)
 		return nil
 	}
-	var name string
+	if !p.expectPeek(token.RBRACKET) { return nil }
 	switch rank {
 	case 1:
-		name = "Array"
+		return shorthandType(named.Token, "Array", named.Arguments[0])
 	case 2:
-		name = "Matrix"
+		return shorthandType(named.Token, "Matrix", named.Arguments[0])
 	default:
-		p.addError("fixed Tensor ranks other than 1 and 2 are not supported yet", p.curToken)
-		return nil
+		named.TensorRank = strconv.FormatUint(rank,10)
+		return named
 	}
-	if !p.expectPeek(token.RBRACKET) {
-		return nil
-	}
-	return shorthandType(named.Token, name, named.Arguments[0])
 }

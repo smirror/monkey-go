@@ -189,6 +189,7 @@ func declareFunction(node *ast.LetStatement, literal *ast.FunctionLiteral, env *
 
 func evalCallExpression(node *ast.CallExpression, env *object.Environment) object.Object {
 	if node.TensorZerosTarget!=nil{return evalTensorZeros(node,env)}
+	if node.TensorNarrowTarget!=nil{return evalTensorNarrow(node,env)}
 	if node.NumericParseTarget!=nil{return evalNumericParse(node.NumericParseTarget,node.Arguments,env)}
 	if node.ConversionTarget!=nil {
 		return evalFixedConversion(node,env)

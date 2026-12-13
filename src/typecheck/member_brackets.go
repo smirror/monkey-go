@@ -26,6 +26,7 @@ func (c *checker) memberBracketCall(node *ast.CallExpression,index *ast.IndexExp
 	field,ok:=index.Left.(*ast.FieldExpression)
 	if !ok{return nil}
 	if c.tensorZerosMember(field){return c.tensorZerosCall(node,index,ret)}
+	if c.tensorNarrowMember(field){return c.tensorNarrowCall(node,index,ret)}
 	if qualifier, chosen := c.typeMemberQualifier(field); chosen {
 		if typ, ok := c.associatedMember(field, qualifier); ok {
 			if typ == nil || !c.chooseMemberBracket(index, true) { return nil }

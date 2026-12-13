@@ -1,0 +1,18 @@
+package engine
+
+import "testing"
+
+func TestCheckedTensorNarrowing(t *testing.T) {
+	s:=NewSession(Options{Typed:true})
+	executeTypedWant(t,s,`let t=Tensor.zeros[i64]([1,2,3]); Tensor.narrow[Tensor[i64,2]](t)`,"None")
+	executeTypedWant(t,s,`let v=Tensor.narrow[Tensor[i64,3]](t); match v{Some(x)=>x.shape(),None=>[-1]}`,"[1, 2, 3]")
+	executeTypedWant(t,s,`let m=[1,2;3,4].toTensor(); Tensor.narrow[Tensor[i64,2]](m)`,"Some([1, 2; 3, 4])")
+	executeTypedWant(t,s,`Tensor.narrow[Tensor[i64,1]](m.reshape([4]).unwrapOr(m))`,"Some([1, 2, 3, 4])")
+	executeTypedWant(t,s,`Tensor.narrow[Tensor[i64,0]](Tensor.zeros[i64]([]))`,"Some(Tensor(shape=[], values=[0]))")
+}
+
+func TestGenericFixedTensorRank(t *testing.T) {
+	s:=NewSession(Options{Typed:true})
+	executeTypedWant(t,s,`alias Volume[T]=Tensor[T,3]; fn shape[T](v:Volume[T]){v.shape()}; let v=Tensor.narrow[Volume[i64]](Tensor.zeros[i64]([1,2,3])); match v{Some(x)=>shape(x),None=>[-1]}`,"[1, 2, 3]")
+	executeTypedWant(t,s,`fn narrow[T](x:Tensor[T])->Option[Volume[T]]{Tensor.narrow[Volume[T]](x)}; narrow(Tensor.zeros[i64]([0,2,3]))`,"Some(Tensor(shape=[0 2 3], values=[]))")
+}

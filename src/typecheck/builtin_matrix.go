@@ -66,7 +66,7 @@ func(c *checker) tensorBuiltin(call *builtinInvocation,t *types.Type)*types.Type
 	case "reshape":
 		arg:=c.builtinArg(call,1,construct(types.Array,types.I64))
 		if arg.Kind()==types.Never{return arg}
-		return construct(types.Result,t,types.Text)
+		return construct(types.Result,construct(types.Tensor,t.Arguments()[0]),types.Text)
 	default:c.errorAt(call.node.Span(),"%s is not a Tensor method",call.name);return nil
 	}
 }

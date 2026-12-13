@@ -148,6 +148,7 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 			return &out,false
 		}
 		if target:=l.result.tensorZerosTargets[n];target!=nil{return l.lowerTensorZeros(n,target),false}
+		if target:=l.result.tensorNarrowTargets[n];target!=nil{return l.lowerTensorNarrow(n,target),false}
 		if target:=l.result.numericParseTargets[n];target!=nil{
 			out:=*n
 			out.NumericParseTarget=target

@@ -1,6 +1,7 @@
 package typecheck
 
 import (
+	"fmt"
 	"monkey-go/src/ast"
 	"monkey-go/src/types"
 	"strings"
@@ -169,7 +170,7 @@ func (c *checker) primitiveAnnotation(node *ast.TypeExpression, typ *types.Type)
 
 func (c *checker) constructorAnnotation(node *ast.TypeExpression, kind types.Kind) *types.Type {
 	args := c.annotationArguments(node.Arguments)
-	typ, err := types.Apply(kind, args...)
+	typ, err := checkedConstructor(node, kind, args)
 	if err != nil {
 		c.errorAt(node.Span(), "invalid type arguments for %s", node.Token.Literal)
 		return nil
@@ -178,6 +179,15 @@ func (c *checker) constructorAnnotation(node *ast.TypeExpression, kind types.Kin
 		c.errorAt(node.Span(), "HashMap key type must be hashable")
 	}
 	return typ
+}
+
+func checkedConstructor(node *ast.TypeExpression, kind types.Kind, args []*types.Type) (*types.Type,error) {
+	if node.TensorRank == "" { return types.Apply(kind,args...) }
+	rank, err := strconv.Atoi(node.TensorRank)
+	if err != nil || kind != types.Tensor || len(args)!=1 || rank<0 || rank>types.MaxSourceTensorRank {
+		return nil, fmt.Errorf("invalid fixed Tensor descriptor")
+	}
+	return types.FixedTensor(args[0],rank)
 }
 
 func (c *checker) functionAnnotation(node *ast.TypeExpression) *types.Type {
