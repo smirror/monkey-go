@@ -51,7 +51,14 @@ func evalForInStatement(stmt *ast.ForInStatement, outer *object.Environment) obj
 		}
 		if isEvaluationExit(element){return element}
 		env := object.NewEnclosedEnvironment(outer)
-		env.DeclareSymbol(stmt.Variable.Symbol(), element, stmt.Variable.Mutable)
+		if stmt.Pattern != nil {
+			bound := bindDestructuredValue(stmt.Pattern, element, env, stmt.PatternMutable, stmt.ResolvedBindings)
+			if isEvaluationExit(bound) {
+				return withErrorSpan(bound, stmt.Pattern.Span())
+			}
+		} else {
+			env.DeclareSymbol(stmt.Variable.Symbol(), element, stmt.Variable.Mutable)
+		}
 		result, exit := evalLoopBody(stmt.Body, env, stmt.Label)
 		if exit {
 			return result

@@ -127,9 +127,14 @@ func (w macroSyntaxWalker) functionBody(parameters []*ast.Identifier, body *ast.
 
 func (w macroSyntaxWalker) forStatement(node *ast.ForInStatement) *ast.ForInStatement {
 	copyNode := *node
-	copyNode.Variable = w.binding(node.Variable)
 	copyNode.Iterable = w.expression(node.Iterable)
-	copyNode.Body = w.child(node.Variable).block(node.Body)
+	if node.Pattern != nil {
+		copyNode.Pattern = w.matchPattern(node.Pattern)
+		copyNode.Body = w.child(node.Pattern.Binders()...).block(node.Body)
+	} else {
+		copyNode.Variable = w.binding(node.Variable)
+		copyNode.Body = w.child(node.Variable).block(node.Body)
+	}
 	return &copyNode
 }
 

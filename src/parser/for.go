@@ -6,22 +6,34 @@ import (
 	"monkey-go/src/token"
 )
 
-// The only for syntax is: [label:] for [mut] identifier in iterable { ... }.
+// [label:] for [mut] binder-or-product-pattern in iterable { ... }.
 func (p *Parser) parseForStatement(label ast.LoopLabel) ast.Statement {
 	forToken := p.curToken
-	if !p.expectPeek(token.IDENT) {
+	if p.peekTokenIs(token.LPAREN) {
+		p.nextToken()
+	} else if !p.expectPeek(token.IDENT) {
 		return nil
 	}
 	return p.parseForInStatement(forToken, label)
 }
 
 func (p *Parser) parseForInStatement(forToken token.Token, label ast.LoopLabel) ast.Statement {
-	mutable := p.curToken.Literal == "mut" && p.peekTokenIs(token.IDENT)
-	if mutable {
-		p.nextToken()
+	mutable := p.consumeLetMut()
+	var variable *ast.Identifier
+	var pattern *ast.Pattern
+	if p.curTokenIs(token.LPAREN) || p.structPatternStart() {
+		pattern = p.parseProductBindingPattern("for-in")
+		if pattern == nil {
+			return nil
+		}
+	} else {
+		if !p.curTokenIs(token.IDENT) {
+			p.addError("for-in requires a binding or an irrefutable product pattern", p.curToken)
+			return nil
+		}
+		variable = identifier(p.curToken)
+		variable.Mutable = mutable
 	}
-	variable := identifier(p.curToken)
-	variable.Mutable = mutable
 	if !p.expectPeek(token.IN) {
 		return nil
 	}
@@ -39,6 +51,8 @@ func (p *Parser) parseForInStatement(forToken token.Token, label ast.LoopLabel) 
 		Token:    forToken,
 		Label:    label,
 		Variable: variable,
+		Pattern: pattern,
+		PatternMutable: pattern != nil && mutable,
 		Iterable: iterable,
 		Body:     p.parseLoopBody(label),
 	}

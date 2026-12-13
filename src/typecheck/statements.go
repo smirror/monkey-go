@@ -133,7 +133,11 @@ func (c *checker) forLoop(node *ast.ForInStatement, ret *returns) *types.Type {
 	default:
 		c.errorAt(node.Iterable.Span(), "cannot iterate %s", Display(iterable))
 	}
-	c.bind(node.Variable, element)
+	if node.Pattern != nil {
+		c.bindDestructure(node.Pattern, element, node.PatternMutable)
+	} else {
+		c.bind(node.Variable, element)
+	}
 	c.flow = c.withoutMutableFacts(c.flow)
 	_, _ = c.inFlow(c.flow, func() *types.Type {
 		return c.block(node.Body, ret)

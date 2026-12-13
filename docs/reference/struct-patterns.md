@@ -17,3 +17,19 @@ do not cover unmatched regions. The SMT subset supports named fields of closed s
 including nested patterns, union alternatives and immutable destructuring.
 Mutable destructuring, shared-state effects/control transfers in guards, recursive layouts and unsupported
 field types remain explicit verification boundaries.
+
+An irrefutable struct binding may also be used in for-in:
+
+```monkey
+struct Point { x: i64, y: i64 }
+let mut total = 0
+for Point { x, y } in [Point { x: 20, y: 22 }] {
+    total += x + y
+}
+total // 42
+```
+
+The pattern's nominal type and fields are checked against the element type.
+Each iteration binds fresh leaves; `for mut Point { x, y }` permits local
+updates without modifying the original record. The same nested and wildcard
+patterns as let are supported. Refutable patterns are rejected.

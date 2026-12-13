@@ -120,3 +120,9 @@ func TestValueSliceRequiresInterpreter(t *testing.T) {
 	c.statements(c.checked.Analysis.Program.Statements)
 	assertLoweringFailure(t, c, "unsupported compiled expression: value slice")
 }
+
+func TestForInDestructuringRequiresInterpreter(t *testing.T) {
+	c := testCompiler(t, "for (a,b) in [(1,2)] { a+b }")
+	c.statements(c.checked.Analysis.Program.Statements)
+	assertLoweringFailure(t, c, "compiled for-in destructuring is not supported")
+}

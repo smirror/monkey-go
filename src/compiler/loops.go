@@ -65,6 +65,10 @@ func(c *compiler) whileLoop(node *ast.WhileStatement){
 }
 
 func(c *compiler) forLoop(node *ast.ForInStatement){
+	if node.Pattern != nil {
+		c.fail(node, "compiled for-in destructuring is not supported")
+		return
+	}
 	kind:=c.nodeType(node.Iterable).Kind()
 	if kind!=types.Array&&kind!=types.Range{c.fail(node,"compiled for-in requires Array or Range");return}
 	loop:=c.beginLoop(node,node.Iterable);if loop==nil{return}

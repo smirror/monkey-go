@@ -16,6 +16,8 @@ func TestBoundedLoopControlZ3(t *testing.T){
 		{"while break","fn f(){let mut n=0; while true{n+=1; if n==2{break}; n+=0}; n==2}","f()",2,verify.Verified,"true"},
 		{"range break avoids cutoff","fn f(){let mut n=0; for i in range(100){n+=1; break}; n==1}","f()",1,verify.Verified,"true"},
 		{"array break avoids cutoff","fn f(){let mut n=0; for x in [1,2,3,4]{n+=x; break}; n==1}","f()",1,verify.Verified,"true"},
+		{"tuple iteration","fn f(){let mut n=0; for (a,b) in [(1,2),(3,4)] {n+=a+b}; n==10}","f()",2,verify.Verified,"true"},
+		{"record iteration","struct P{x:i64,y:i64}; fn f(){let mut n=0; for P{x,y} in [P{x:2,y:3},P{x:4,y:5}] {if x==2{continue}; n+=x+y}; n==9}","f()",2,verify.Verified,"true"},
 		{"continue does not terminate","fn f(){let mut n=0; for i in range(4){if i==1{continue}; n+=i}; n==5}","f()",4,verify.Verified,"true"},
 		{"while continue","fn f(){let mut n=0; let mut s=0; while n<3{n+=1; if n==2{continue}; s+=n}; s==4}","f()",3,verify.Verified,"true"},
 		{"guarded error after continue","fn f(){let mut n=0; for i in range(3){if i==0{continue}; n+=6/i}; n==9}","f()",3,verify.Verified,"true"},

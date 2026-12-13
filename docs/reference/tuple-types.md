@@ -60,3 +60,20 @@ installed on mismatch. Existing closure captures are unaffected by shadowing.
 Inferred mutable callable leaves do not implicitly generalize. Explicit
 callable annotations or direct tuple literal functions retain known modes
 as applicable; unknown callable shapes remain conservative.
+
+## Iteration
+
+The same irrefutable tuple pattern may appear as the binding in a for-in loop:
+
+```monkey
+let mut total = 0
+for (key, value) in {1: 20, 2: 22}.entries() {
+    total += value
+}
+total // 42
+```
+
+Use `for mut (x, y)` to create mutable leaves, and nested tuples or `_`
+within the pattern as in let. Every iteration creates fresh bindings, and
+the original iterable is evaluated once. A mismatched shape is a type error
+in checked code, not an implicitly skipped element.

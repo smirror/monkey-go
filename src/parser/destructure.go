@@ -31,12 +31,17 @@ func (p *Parser) parseDestructure(opening token.Token, mutable bool) ast.Stateme
 }
 
 func (p *Parser) parseDestructurePattern() *ast.Pattern {
+	return p.parseProductBindingPattern("let")
+}
+
+// Share the exact irrefutability and binder uniqueness rules between let and for.
+func (p *Parser) parseProductBindingPattern(context string) *ast.Pattern {
 	pattern := p.parsePattern()
 	if pattern == nil {
 		return nil
 	}
 	if !destructureRoot(pattern) || !pattern.IsDestructure() {
-		p.addError("let destructuring requires a tuple or struct of irrefutable patterns; use match for refutable patterns", pattern.Token)
+		p.addError(context+" destructuring requires a tuple or struct of irrefutable patterns; use match for refutable patterns", pattern.Token)
 		return nil
 	}
 	if !p.uniquePatternBinders(pattern) {

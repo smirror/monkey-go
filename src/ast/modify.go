@@ -1,5 +1,7 @@
 package ast
 
+import "maps"
+
 // Modifier transforms AST nodes. Modify traverses children before their parents
 // and copies nodes so reusable macro definitions are not mutated.
 type Modifier func(Node) Node
@@ -67,7 +69,13 @@ func modifyStatementChildren(node Statement, visit Modifier) Statement {
 		return copyValue(n)
 	case *ForInStatement:
 		copyNode := *n
-		copyNode.Variable = copyIdentifier(n.Variable, visit)
+		if n.Variable != nil {
+			copyNode.Variable = copyIdentifier(n.Variable, visit)
+		}
+		if n.Pattern != nil {
+			copyNode.Pattern = visit(n.Pattern).(*Pattern)
+		}
+		copyNode.ResolvedBindings = maps.Clone(n.ResolvedBindings)
 		copyNode.Iterable = modifyExpression(n.Iterable, visit)
 		copyNode.Body = modifyBlock(n.Body, visit)
 		return &copyNode

@@ -100,7 +100,12 @@ func (e *encoder) forLoop(n *ast.ForInStatement,env bindings)(term,error){
 	return e.plainLoop(e.forControl(n,env))
 }
 func (e *encoder) forControl(n *ast.ForInStatement, env bindings) (controlOutcome, error) {
-	if n.Variable.Mutable { return controlOutcome{}, unsupported(n, "mutable iteration variables") }
+	if n.PatternMutable || (n.Variable != nil && n.Variable.Mutable) {
+		return controlOutcome{}, unsupported(n, "mutable iteration variables")
+	}
+	if n.Pattern != nil && e.nodeType(n.Iterable).Kind() != types.Array {
+		return controlOutcome{}, unsupported(n, "destructuring verification requires Array iteration")
+	}
 	target:=e.enterLoop(n.Label)
 	defer e.leaveLoop()
 	if e.nodeType(n.Iterable).Kind()==types.Array{return e.arrayForControl(n,env,target)}
