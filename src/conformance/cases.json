@@ -2303,8 +2303,8 @@
         "source": "[1,2;].shape()",
         "want": {
           "value": {
-            "type": "TUPLE",
-            "inspect": "(1, 2)"
+            "type": "ARRAY",
+            "inspect": "[1, 2]"
           }
         }
       }

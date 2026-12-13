@@ -18,15 +18,20 @@ func matrixGet(matrix *object.Matrix, coords []object.Object) object.Object {
 	return presentElement(value)
 }
 
+// MatrixShape returns the logical axis lengths of any sequence as a fresh Array.
 func MatrixShape(args ...object.Object) object.Object {
-	if len(args)==1 {
-		if tensor,ok:=args[0].(*object.Tensor);ok{return shapeArray(tensor.Shape())}
-	}
-	return matrixUnary("shape", args, func(matrix *object.Matrix) object.Object {
-		rows, columns := matrix.Shape()
-		return &object.Tuple{Elements: []object.Object{
-			&object.Integer{Value: int64(rows)}, &object.Integer{Value: int64(columns)},
-		}}
+	return unary("shape", args, func(value object.Object) object.Object {
+		switch v := value.(type) {
+		case *object.Array:
+			return shapeArray([]int{v.Len()})
+		case *object.Matrix:
+			rows, columns := v.Shape()
+			return shapeArray([]int{rows, columns})
+		case *object.Tensor:
+			return shapeArray(v.Shape())
+		default:
+			return runtimeError("shape requires Array, Matrix or Tensor")
+		}
 	})
 }
 

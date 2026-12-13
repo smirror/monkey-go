@@ -22,6 +22,19 @@ func (c *checker) matrixGet(call *builtinInvocation, collection *types.Type) *ty
 	return construct(types.Option, collection.Arguments()[0])
 }
 
+func (c *checker) sequenceShapeBuiltin(call *builtinInvocation) *types.Type {
+	receiver := c.builtinArg(call, 0, nil)
+	switch receiver.Kind() {
+	case types.Array, types.Matrix, types.Tensor:
+		return construct(types.Array, types.I64)
+	case types.Never:
+		return receiver
+	default:
+		c.errorAt(call.node.Span(), "unknown method shape on %s: requires Array, Matrix or Tensor", Display(receiver))
+		return nil
+	}
+}
+
 func (c *checker) matrixBuiltin(call *builtinInvocation) *types.Type {
 	if call.name == "to_matrix" {
 		return c.toMatrix(call)
@@ -41,7 +54,6 @@ func(c *checker)matrixOperation(call *builtinInvocation,matrix *types.Type)*type
 		return nil
 	}
 	switch call.name {
-	case "shape":return construct(types.Tuple,types.I64,types.I64)
 	case "to_tensor":return construct(types.Tensor,element)
 	case "transpose":
 		if !c.arity(call.node,1,1){return nil}
@@ -71,7 +83,6 @@ func (c *checker) toMatrix(call *builtinInvocation) *types.Type {
 
 func(c *checker) tensorBuiltin(call *builtinInvocation,t *types.Type)*types.Type{
 	switch call.name{
-	case "shape":return construct(types.Array,types.I64)
 	case "transpose":
 		if !c.arity(call.node,2,2){return nil}
 		if c.builtinArg(call,1,construct(types.Array,types.I64)).Kind()==types.Never{return types.NeverType}

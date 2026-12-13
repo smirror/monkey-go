@@ -6,11 +6,11 @@ use such a name. A free function with the same name does not intercept a method 
 
 | Receiver | Methods |
 | --- | --- |
-| Array | get(i), len(), first(), last(), rest(), push(value), reverse(), map(fn), filter(fn), sort([less]), toMatrix() |
+| Array | get(i), len(), shape(), rank(), size(), first(), last(), rest(), push(value), reverse(), map(fn), filter(fn), sort([less]), toMatrix() |
 | String | get(i), len(), split(sep), replace(old, new), trim(), upper(), lower() |
 | Tuple | get(i), len() |
 | HashMap | get(key), len(), keys(), values() |
-| Matrix | get(row, column), shape(), map(fn), toArray() |
+| Matrix | get(row, column), shape(), rank(), size(), map(fn), toArray() |
 | Option / None | isSome(), unwrapOr(fallback) |
 | Result | isOk(), errorValue(), unwrapOr(fallback), andThen(fn), orElse(fn) |
 | Ref | read(), write(value) |
@@ -33,6 +33,8 @@ read_file, write_file and import. User functions and macros are unchanged.
 A call evaluates the receiver once before its eager arguments. Intrinsic
 typing uses the existing operation rules, including contextual callbacks,
 Option/Result narrowing, invariant Ref payloads, and Matrix shape checks.
+`shape()` returns `Array[i64]` for Array, Matrix and Tensor. Array shape contains
+one length, including `[0]` for an empty array; nested arrays are not flattened.
 Value-returning operations do not mutate the receiver (e.g. push returns a
 new Array). Ref.write is the explicit shared-mutation boundary.
 
