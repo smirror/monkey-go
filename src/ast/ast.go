@@ -58,6 +58,7 @@ type LetStatement struct {
 	ResolvedBinding uint64
 	AssociatedType *TypeExpression
 	AssociatedName token.Token
+	AssociatedLayout *types.Type // checked declaration owner
 }
 
 func (ls *LetStatement) statementNode()       {}

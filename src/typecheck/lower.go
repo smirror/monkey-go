@@ -67,6 +67,7 @@ func (l interpreterLowering) node(node ast.Node) (ast.Node, bool) {
 		name.Annotation = nil
 		out.Name = &name
 		out.ResolvedBinding = uint64(l.result.Analysis.Declarations[n.Name])
+		out.AssociatedLayout=l.result.Analysis.Types[n.AssociatedType]
 		return &out, true
 	case *ast.DestructureStatement:
 		return l.destructure(n), true
@@ -103,6 +104,7 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 		if n.ModuleExports {return l.moduleExportTuple(n),true}
 	case *ast.FieldExpression:
 		if id:=l.result.associatedValues[n];id!=0{return l.associatedIdentifier(n,id),false}
+		if owner:=l.result.importedAssociated[n];owner!=nil{out:=*n;out.AssociatedLayout=owner;return &out,false}
 		if target:=l.result.numericParseValues[n];target!=nil{
 			out:=*n
 			out.NumericParseTarget=target
@@ -124,6 +126,22 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 			out.Arguments=make([]ast.Expression,len(n.Arguments))
 			for i,arg:=range n.Arguments{out.Arguments[i]=ast.Rewrite(arg,l.node).(ast.Expression)}
 			return &out,false
+		}
+		if field,ok:=n.Function.(*ast.FieldExpression);ok&&l.result.importedAssociated[field]!=nil{
+			out:=*n
+			out.Function=ast.Rewrite(field,l.node).(ast.Expression)
+			out.CheckedSignature=l.result.callSignatures[n]
+			out.Arguments=make([]ast.Expression,len(n.Arguments))
+			for i,arg:=range n.Arguments{out.Arguments[i]=ast.Rewrite(arg,l.node).(ast.Expression)}
+			return &out,false
+		}
+		if index,ok:=n.Function.(*ast.IndexExpression);ok&&l.result.Analysis.TypeApplications[index]{
+			if field,ok:=index.Left.(*ast.FieldExpression);ok&&(l.result.associatedValues[field]!=0||l.result.importedAssociated[field]!=nil){
+				out:=*n;out.Function=ast.Rewrite(field,l.node).(ast.Expression);out.CheckedSignature=l.result.callSignatures[n]
+				out.Arguments=make([]ast.Expression,len(n.Arguments))
+				for i,arg:=range n.Arguments{out.Arguments[i]=ast.Rewrite(arg,l.node).(ast.Expression)}
+				return &out,false
+			}
 		}
 		if target:=l.result.tensorZerosTargets[n];target!=nil{return l.lowerTensorZeros(n,target),false}
 		if target:=l.result.numericParseTargets[n];target!=nil{

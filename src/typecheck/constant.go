@@ -64,6 +64,7 @@ func (l interpreterLowering) constantDeclaration(node *ast.LetStatement) *ast.Le
 	name.Annotation = nil
 	out.Name = &name
 	out.ResolvedBinding = uint64(l.result.Analysis.Declarations[node.Name])
+	out.AssociatedLayout=l.result.Analysis.Types[node.AssociatedType]
 	if value, ok := l.result.ConstantInitializer(node); ok {
 		out.Constant = false
 		out.Token.Type = token.LET

@@ -90,9 +90,13 @@ func (c *checker) validMethodOwner(layout *types.Type,span token.Span,kind strin
 // generic family and re-exported closed aliases. No lexical IDs cross units.
 func (s *State) PublicModuleMembers(exported map[string]types.ExportedType) types.ModuleMembers {
 	methods:=make(map[methodKey]types.ModuleMethod)
+	associated:=make(map[methodKey]types.ModuleAssociated)
 	impls:=make(map[implKey]types.ModuleImpl)
 	for _,ns:=range s.moduleImports {
 		members:=ns.PublicModuleMembers()
+		for _,m:=range members.Associated{
+			if types.ExportsNominal(exported,m.Owner){associated[methodKey{m.Owner.ID(),m.Name}]=m}
+		}
 		for _,m:=range members.Methods {
 			if types.ExportsNominal(exported,m.Receiver) {methods[methodKey{types.MethodReceiverKey(m.Receiver),m.Name}]=m}
 		}
@@ -115,7 +119,18 @@ func (s *State) PublicModuleMembers(exported map[string]types.ExportedType) type
 			impls[key]=types.ModuleImpl{Receiver:impl.receiver,Contract:impl.contract}
 		}
 	}
-	out:=types.ModuleMembers{Methods:slices.Collect(maps.Values(methods)),Impls:slices.Collect(maps.Values(impls))}
+	for key,id:=range s.associated{
+		for _,entry:=range exported{
+			if entry.Closed!=nil&&entry.Closed.ID()==key.receiver{
+				associated[key]=types.ModuleAssociated{Owner:entry.Closed,Name:key.name,Type:s.bindings[id]}
+			}
+		}
+	}
+	out:=types.ModuleMembers{Methods:slices.Collect(maps.Values(methods)),Impls:slices.Collect(maps.Values(impls)),Associated:slices.Collect(maps.Values(associated))}
+	slices.SortFunc(out.Associated,func(a,b types.ModuleAssociated)int{
+		if order:=cmp.Compare(a.Owner.ID(),b.Owner.ID());order!=0{return order}
+		return cmp.Compare(a.Name,b.Name)
+	})
 	slices.SortFunc(out.Methods,func(a,b types.ModuleMethod)int {
 		if order:=cmp.Compare(a.Receiver.ID(),b.Receiver.ID());order!=0 {return order}
 		return cmp.Compare(a.Name,b.Name)

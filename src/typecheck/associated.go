@@ -33,8 +33,8 @@ func(c *checker) associatedDeclaration(node *ast.LetStatement,ret *returns)*type
 	}
 	if !node.Constant{
 		fn,ok:=node.Value.(*ast.FunctionLiteral)
-		if !ok||len(fn.TypeParameters)!=0{
-			c.errorAt(node.Span(),"generic associated functions are not supported")
+		if !ok{
+			c.errorAt(node.Span(),"associated member requires a function")
 			return nil
 		}
 		for _,p:=range fn.Parameters{
@@ -45,22 +45,36 @@ func(c *checker) associatedDeclaration(node *ast.LetStatement,ret *returns)*type
 		}
 	}
 	c.associated[key]=c.binding(node.Name)
-	typ:=c.let(node,ret)
-	if !node.Constant&&typ.Kind()==types.Quantified{
-		c.errorAt(node.Span(),"associated functions require a concrete signature")
-		return nil
-	}
-	return typ
+	return c.let(node,ret)
 }
 
 func(c *checker) associatedMember(field *ast.FieldExpression,qualifier *ast.TypeExpression)(*types.Type,bool){
-	if qualifier==nil||qualifier.Qualifier.Literal!=""||len(qualifier.Arguments)!=0{return nil,false}
-	layout:=c.declaredTypes[qualifier.Token.Literal]
+	if qualifier==nil||len(qualifier.Arguments)!=0{return nil,false}
+	var layout *types.Type
+	var namespaces []*types.Type
+	if qualifier.Qualifier.Literal!=""{
+		entry,ok:=c.moduleType(qualifier);if !ok{return nil,true}
+		layout=entry.Closed
+		namespaces=[]*types.Type{c.solver.Resolve(c.bindings[c.result.Analysis.TypeQualifiers[qualifier]])}
+	}else{
+		layout=c.declaredTypes[qualifier.Token.Literal]
+		for _,ns:=range c.moduleImports{namespaces=append(namespaces,ns)}
+	}
 	if layout==nil{return nil,false}
 	id:=c.associated[methodKey{layout.ID(),field.Name.Literal}]
-	if id==0{return nil,false}
-	c.result.associatedValues[field]=id
-	return c.solver.Resolve(c.bindings[id]),true
+	if id!=0{
+		c.result.associatedValues[field]=id
+		return c.solver.Resolve(c.bindings[id]),true
+	}
+	for _,ns:=range namespaces{
+		for _,member:=range ns.PublicModuleMembers().Associated{
+			if types.Equal(member.Owner,layout)&&member.Name==field.Name.Literal{
+				c.result.importedAssociated[field]=layout
+				return member.Type,true
+			}
+		}
+	}
+	return nil,false
 }
 
 func(l interpreterLowering) associatedIdentifier(field *ast.FieldExpression,id semantic.BindingID)*ast.Identifier{

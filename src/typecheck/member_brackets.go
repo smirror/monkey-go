@@ -26,6 +26,20 @@ func (c *checker) memberBracketCall(node *ast.CallExpression,index *ast.IndexExp
 	field,ok:=index.Left.(*ast.FieldExpression)
 	if !ok{return nil}
 	if c.tensorZerosMember(field){return c.tensorZerosCall(node,index,ret)}
+	if qualifier,chosen:=c.typeMemberQualifier(field);chosen{
+		if qualifier==nil{return nil}
+		if typ,ok:=c.associatedMember(field,qualifier);ok{
+			if !c.chooseMemberBracket(index,true){return nil}
+			s,recursive:=schemeFromQuantified(typ),false
+			if id:=c.result.associatedValues[field];id!=0{s,recursive=c.explicitScheme(id)}
+			fn:=c.specializeScheme(index,s,recursive);if fn==nil{return nil}
+			c.result.Analysis.TypeApplications[index]=true
+			c.note(index,fn)
+			return c.callFunction(node,fn,ret)
+		}
+		c.errorAt(field.Span(),"explicit type arguments require a generic associated function")
+		return nil
+	}
 	owner:=c.expression(field.Left,nil,ret)
 	if owner.Kind()==types.Never||owner==nil{return owner}
 	if id,method:=c.lookupMethod(owner,field.Name.Literal);id!=0||method.Signature!=nil{

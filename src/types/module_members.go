@@ -21,13 +21,21 @@ type ModuleImpl struct {
 	Contract *Interface
 }
 
+// ModuleAssociated is an immutable value owned by an exported closed nominal type.
+type ModuleAssociated struct {
+	Owner *Type
+	Name string
+	Type *Type
+}
+
 type ModuleMembers struct {
 	Methods []ModuleMethod
 	Impls []ModuleImpl
+	Associated []ModuleAssociated
 }
 
 func (m ModuleMembers) clone() ModuleMembers {
-	return ModuleMembers{Methods:slices.Clone(m.Methods),Impls:slices.Clone(m.Impls)}
+	return ModuleMembers{Methods:slices.Clone(m.Methods),Impls:slices.Clone(m.Impls),Associated:slices.Clone(m.Associated)}
 }
 
 func (t *Type) PublicModuleMembers() ModuleMembers {
@@ -76,6 +84,12 @@ func ModuleBoundMethod(m ModuleMethod,receiver *Type)*Type{
 
 func (t *Type) validateModuleMembers(members ModuleMembers) error {
 	type methodKey struct {receiver ID;name string}
+	associated:=make(map[methodKey]bool)
+	for _,m:=range members.Associated{
+		key:=methodKey{m.Owner.ID(),m.Name}
+		if !t.ExposesNominal(m.Owner)||!Concrete(m.Owner)||!Concrete(m.Type)||m.Name==""||associated[key]{return fmt.Errorf("invalid public associated member %s",m.Name)}
+		associated[key]=true
+	}
 	methods:=make(map[methodKey]ModuleMethod)
 	for _,m:=range members.Methods {
 		key:=methodKey{MethodReceiverKey(m.Receiver),m.Name}

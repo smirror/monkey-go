@@ -60,6 +60,7 @@ type FieldExpression struct {
 	Left Expression
 	Name token.Token
 	NumericParseTarget *types.Type // checked associated callable, no runtime receiver
+	AssociatedLayout *types.Type // checked imported associated value
 }
 
 func (f *FieldExpression) expressionNode() {}

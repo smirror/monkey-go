@@ -90,7 +90,7 @@ See [recoverable decimal parsing](fixed-numeric.md#recoverable-decimal-parsing).
 ## User-defined associated functions and constants
 
 In checked code, a locally declared closed nominal type may own an eager,
-monomorphic associated function or a folded constant. Declarations are
+monomorphic or generic associated function or a folded constant. Declarations are
 at the top level and become available in declaration order.
 
 ```monkey
