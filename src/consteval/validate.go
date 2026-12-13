@@ -18,6 +18,10 @@ const (
 
 type Lookup func(*ast.Identifier) ast.Expression
 
+// MemberLookup authorizes only previously folded, statically resolved
+// type-associated constants. It never evaluates the receiver of a field.
+type MemberLookup func(*ast.FieldExpression) ast.Expression
+
 // ConversionLookup authorizes only source calls resolved as scalar type
 // conversions. Frozen constants may carry their own checked target.
 type ConversionLookup func(*ast.CallExpression) *types.Type
@@ -43,13 +47,18 @@ func Validate(expr ast.Expression, lookup Lookup) *Failure {
 }
 
 func ValidateConversions(expr ast.Expression,lookup Lookup,conversion ConversionLookup)*Failure{
-	v:=validator{lookup:lookup,conversion:conversion}
-	return v.expression(expr,0)
+	return ValidateReferences(expr, lookup, conversion, nil)
+}
+
+func ValidateReferences(expr ast.Expression, lookup Lookup, conversion ConversionLookup, member MemberLookup) *Failure {
+	v := validator{lookup: lookup, conversion: conversion, member: member}
+	return v.expression(expr, 0)
 }
 
 type validator struct {
 	lookup Lookup
 	conversion ConversionLookup
+	member MemberLookup
 	nodes int
 }
 
@@ -63,6 +72,16 @@ func (v *validator) expression(expr ast.Expression, depth int) *Failure {
 		return nil
 	case *ast.Identifier:
 		return v.reference(n,depth)
+	case *ast.FieldExpression:
+		var value ast.Expression
+		if v.member != nil { value = v.member(n) }
+		if value == nil {
+			return fail(n, "constant expression may reference only previously declared associated constants")
+		}
+		if failure := v.expression(value, depth+1); failure != nil {
+			return fail(n, "%s", failure.Message)
+		}
+		return nil
 	case *ast.CallExpression:
 		return v.conversionExpression(n,depth)
 	case *ast.PrefixExpression:

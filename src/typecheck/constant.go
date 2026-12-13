@@ -17,7 +17,7 @@ func (c *checker) constantDeclaration(node *ast.LetStatement, ret *returns) *typ
 		id := c.result.Analysis.References[name].Binding
 		return c.constants[id]
 	}
-	if failure := consteval.ValidateConversions(node.Value, lookup,c.constantConversionCandidate); failure != nil {
+	if failure := consteval.ValidateReferences(node.Value, lookup, c.constantConversionCandidate, c.constantMemberCandidate); failure != nil {
 		c.errorAt(failure.Span, "%s", failure.Message)
 		return nil
 	}
@@ -35,7 +35,7 @@ func (c *checker) constantDeclaration(node *ast.LetStatement, ret *returns) *typ
 		c.errorAt(node.Span(), "cannot infer const type; provide an annotation")
 		return nil
 	}
-	folded,failure:=consteval.FoldConversions(node.Value,lookup,c.materializeConstant,c.checkedConstantConversion)
+	folded,failure:=consteval.FoldReferences(node.Value, lookup, c.materializeConstant, c.checkedConstantConversion, c.checkedConstantMember)
 	if failure != nil {
 		c.errorAt(failure.Span, "constant evaluation: %s", failure.Message)
 		return nil
@@ -111,4 +111,27 @@ func(c *checker)checkedConstantConversion(n *ast.CallExpression)*types.Type{
 	input:=c.solver.Resolve(c.nodes[n.Arguments[0]])
 	if target.Kind()!=types.Defined&&input.Kind()!=types.Defined{return nil}
 	return target
+}
+
+
+// Authorize local type members before checking expressions, just as scalar
+// conversions are first screened and then authorized using checked metadata.
+// The exact qualifier arguments and ambiguity are checked by the ordinary
+// expression checker. Only the already-folded local binding may be read.
+func (c *checker) constantMemberCandidate(field *ast.FieldExpression) ast.Expression {
+	if !c.result.Analysis.TypeMembers[field] { return nil }
+	qualifier := ast.TypeQualifier(field)
+	if qualifier == nil || qualifier.Qualifier.Literal != "" { return nil }
+	var owner types.ID
+	if family := c.genericTypes[qualifier.Token.Literal]; family != nil {
+		owner = family.ID()
+	} else if layout := c.declaredTypes[qualifier.Token.Literal]; layout != nil {
+		owner = layout.NominalIdentity()
+	}
+	if owner == "" { return nil }
+	return c.constants[c.associated[methodKey{owner, field.Name.Literal}]]
+}
+
+func (c *checker) checkedConstantMember(field *ast.FieldExpression) ast.Expression {
+	return c.constants[c.result.associatedValues[field]]
 }
