@@ -56,6 +56,8 @@ type Type struct {
 	id           ID
 	bits         int
 	signed       bool
+	fixedTensorRank bool // zero-value is the dynamic Tensor descriptor
+	tensorRank int
 	args         []*Type
 	params       []Parameter
 	variableName string // source label for an explicitly declared type variable

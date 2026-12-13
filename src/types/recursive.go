@@ -55,7 +55,8 @@ func(g *NominalGroup) DefineEnum(t *Type,variants []Variant)error{
 // memory-layout size, a recursive nominal can be inhabited even without an
 // explicit pointer: the runtime already boxes aggregates. Empty Array/Map,
 // None, or an enum base case terminate the construction. Ref requires an
-// already existing payload; Matrix and Tensor admit empty dimensions. Preserve
+// already existing payload; Matrix and positive-rank Tensor admit empty dimensions.
+// A fixed rank-zero Tensor requires one element. Preserve
 // existing nonrecursive Never-bearing layouts, but reject uninhabited
 // recursive declarations.
 func(g *NominalGroup) Seal()error{
@@ -129,6 +130,8 @@ func finiteStep(t *Type,finite map[ID]bool,abstract bool)bool{
 	case Enum:
 		for _,variant:=range t.variants{if finiteProduct(variant.Payload,finite){return true}}
 		return false
+	case Tensor:
+		return !t.fixedTensorRank || t.tensorRank != 0 || finiteProduct(t.args, finite)
 	case Tuple,Ref:
 		return finiteProduct(t.args,finite)
 	case Result,Union:

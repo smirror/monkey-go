@@ -55,7 +55,9 @@ func sameShape(left, right *Type) bool {
 	switch left.Kind() {
 	case Struct, Enum:
 		return left.nominal != nil && right.nominal != nil && left.nominal.id == right.nominal.id && len(left.args) == len(right.args)
-	case Array, HashMap, Option, Result, Tuple, Ref, Matrix, Tensor, Iterator, Function:
+	case Tensor:
+		return right.Kind() == Tensor && sameTensorRank(left, right)
+	case Array, HashMap, Option, Result, Tuple, Ref, Matrix, Iterator, Function:
 		return left.Kind() == right.Kind() && len(left.args) == len(right.args) &&
 			len(left.params) == len(right.params)
 	default:
@@ -135,8 +137,7 @@ func (s *Solver) Resolve(t *Type) *Type {
 		result, _ := Callable(s.resolveParameters(t.params), args[0])
 		return result
 	default:
-		result, _ := Apply(t.Kind(), args...)
-		return result
+		return t.reapplyStructural(args)
 	}
 }
 

@@ -56,8 +56,7 @@ func substituteStructure(t *Type, replacements map[ID]*Type) *Type {
 	case Function:
 		return substituteCallable(t, args[0], replacements)
 	default:
-		applied, _ := Apply(t.Kind(), args...)
-		return applied
+		return t.reapplyStructural(args)
 	}
 }
 
