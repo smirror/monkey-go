@@ -55,7 +55,6 @@ and elements structurally. Explicit Ref elements retain their identity.
   errors stop immediately; completed effects and Ref identities remain.
   Option/Result/Unit are ordinary mapped payloads, not implicit failure.
 - `m.toNestedArray()`: Array[Array[T]], an explicit shape-erasing conversion.
-  `m.toArray()` remains its compatibility spelling.
 - `m.flatten()`: Array[T] in logical row-major order; transpose changes that order.
 - `a.toMatrix()`: Result[Matrix[T],String]; ragged rows give Err. Empty rectangular rows give a zero-width Matrix;
   an empty outer array gives shape (0, 0). The input must be Array[Array[T]]. No implicit conversion.

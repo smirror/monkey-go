@@ -36,7 +36,6 @@ Option/Result narrowing, invariant Ref payloads, and Matrix shape checks.
 `shape()` returns `Array[i64]` for Array, Matrix and Tensor. Array shape contains
 one length, including `[0]` for an empty array; nested arrays are not flattened.
 `flatten()` produces rank one without recursively flattening nested elements.
-Matrix `toArray()` remains a compatibility spelling of `toNestedArray()`.
 Value-returning operations do not mutate the receiver (e.g. push returns a
 new Array). Ref.write is the explicit shared-mutation boundary.
 
