@@ -31,7 +31,7 @@ func TestDenseNumericRuntimeErrors(t *testing.T){
 		{"[1,2.0;].sum(1)","dense operands require the same primitive numeric type"},
 		{"[1;].matmul(1)","dense operands require matching collection kinds"},
 		{"[1;].toTensor().div([0;].toTensor())","division by zero"},
-		{"[1;].add([2;])","elementwise arithmetic requires Tensor"},
+		{"[1;].add([true;])","dense operands require the same primitive numeric type"},
 	}{
 		t.Run(tc.source,func(t *testing.T){checkOperatorError(t,tc.source,tc.want)})
 	}

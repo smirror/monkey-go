@@ -17,6 +17,9 @@ type denseOperand struct{
 
 func denseValue(v object.Object)(denseOperand,bool){
 	switch x:=v.(type){
+	case *object.Array:
+		t,ok:=x.ToTensor()
+		return denseOperand{tensor:t},ok
 	case *object.Tensor:return denseOperand{tensor:x},true
 	case *object.Matrix:return denseOperand{tensor:x.ToTensor(),matrix:true},true
 	default:return denseOperand{},false
@@ -29,12 +32,14 @@ func evalDenseNumericMember(node *ast.CallExpression,op string,receiver object.O
 	left,ok:=denseValue(receiver)
 	if !ok{return newError("%s requires Matrix or Tensor",op)}
 	element:=denseCheckedElement(node)
+	var result object.Object
 	switch op{
 	case "dense_sum","dense_min","dense_max":
-		return evalDenseReduction(op,left.tensor,args[0],element)
+		result=evalDenseReduction(op,left.tensor,args[0],element)
 	default:
-		return evalDenseBinary(op,left,args[0],element)
+		result=evalDenseBinary(op,left,args[0],element)
 	}
+	return normalizeSequenceCallResult(node,result)
 }
 func denseCheckedElement(node *ast.CallExpression)*types.Type{
 	if node.CheckedSignature.Kind()!=types.Function{return nil}
@@ -44,7 +49,7 @@ func denseCheckedElement(node *ast.CallExpression)*types.Type{
 }
 func denseDescriptor(t *types.Type)*types.Type{
 	switch t.Kind(){
-	case types.Tensor,types.Matrix:return t.Arguments()[0]
+	case types.Array,types.Tensor,types.Matrix:return t.Arguments()[0]
 	default:return nil
 	}
 }

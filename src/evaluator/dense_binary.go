@@ -7,11 +7,10 @@ import(
 
 func evalDenseBinary(op string,left denseOperand,rightValue object.Object,checked *types.Type)object.Object{
 	right,ok:=denseValue(rightValue)
-	if !ok||left.matrix!=right.matrix{return newError("dense operands require matching collection kinds")}
+	if !ok{return newError("dense operands require matching collection kinds")}
 	element:=denseNumericElement(checked,left.tensor,right.tensor)
 	if !types.RuntimeNumeric(element){return newError("dense arithmetic requires primitive numeric elements")}
 	if op=="dense_matmul"{return denseMatmul(left,right,element)}
-	if left.matrix{return newError("elementwise arithmetic requires Tensor")}
 	return denseZip(op,left.tensor,right.tensor,element)
 }
 func denseZip(op string,left,right *object.Tensor,element *types.Type)object.Object{

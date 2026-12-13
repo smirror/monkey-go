@@ -4,7 +4,7 @@ import "testing"
 
 func TestTypedDenseNumericOperations(t *testing.T){
 	s:=NewSession(Options{Typed:true})
-	executeTypedWant(t,s,"let m=[1,2,3;4,5,6];m.sum(0)","Tensor(shape=[3], values=[5, 7, 9])")
+	executeTypedWant(t,s,"let m=[1,2,3;4,5,6];m.sum(0)","[5, 7, 9]")
 	executeTypedWant(t,s,"m.toTensor().min(1)","Ok(Tensor(shape=[2], values=[1, 4]))")
 	executeTypedWant(t,s,"m.matmul([1;2;3])","Ok([14; 32])")
 	executeTypedWant(t,s,"m.toTensor().add([10,20,30;].toTensor())","Ok(Tensor(shape=[2 3], values=[11, 22, 33, 14, 25, 36]))")
