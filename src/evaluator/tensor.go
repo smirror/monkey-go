@@ -22,7 +22,7 @@ func evalTensorZeros(node *ast.CallExpression,env *object.Environment)object.Obj
 	if zero==nil{return newError("Tensor.zeros requires a concrete primitive numeric type")}
 	t,ok:=object.NewFilledTensor(shape,zero,maxTensorZeroElements)
 	if !ok{return newError("tensor shape product overflow or allocation limit exceeded")}
-	return t
+	return normalizeSequenceValue(t,node.TensorRankResult)
 }
 func tensorDimensions(value object.Object)([]int,bool){
 	a,ok:=value.(*object.Array)

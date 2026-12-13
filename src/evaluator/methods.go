@@ -46,5 +46,7 @@ func evalIntrinsicMember(node *ast.CallExpression,op string,receiver object.Obje
 	if len(args) == 1 && isEvaluationExit(args[0]) {
 		return args[0]
 	}
-	return function.Fn(append([]object.Object{receiver}, args...)...)
+	value:=function.Fn(append([]object.Object{receiver}, args...)...)
+	if op=="reshape"||op=="broadcast_to"{return normalizeSequenceCallResult(node,value)}
+	return value
 }

@@ -11,7 +11,7 @@ func TestDenseViewTypes(t *testing.T){
 		{"[1;].toTensor().size()","i64"},
 		{"[1,2;3,4].sliceAxis(1,0,1)","Matrix[i64]"},
 		{"[1,2;3,4].toTensor().transpose([1,0])","Tensor[i64]"},
-		{"[1,2;].toTensor().broadcastTo([3,2])","Result[Tensor[i64],String]"},
+		{"[1,2;].toTensor().broadcastTo([3,2])","Result[Matrix[i64],String]"},
 		{"[1,2;].toTensor().map(fn(x){string(x)})","Tensor[String]"},
 		{"fn f[T](x:Tensor[T])->Tensor[T]{x.sliceAxis(0,0,1)};f([1;].toTensor())","Tensor[i64]"},
 	}{
@@ -24,7 +24,7 @@ func TestDenseViewTypeRejections(t *testing.T){
 		{"[1,2;].toTensor().transpose()","wrong number of arguments"},
 		{"[1,2;].toTensor().transpose([true])","cannot assign"},
 		{"[1,2;].sliceAxis(true,0,1)","cannot assign"},
-		{"[1,2;].broadcastTo([2,2])","requires Tensor"},
+		{"[1,2;].broadcastTo([true])","cannot assign"},
 		{`"hello".rank()`,"requires Array, Matrix or Tensor"},
 		{`"hello".size()`,"requires Array, Matrix or Tensor"},
 		{"[1,2;].toTensor().broadcastTo([true])","cannot assign"},

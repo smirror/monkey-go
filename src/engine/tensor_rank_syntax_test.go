@@ -7,7 +7,7 @@ func TestCheckedTensorNarrowing(t *testing.T) {
 	executeTypedWant(t,s,`let t=Tensor.zeros[i64]([1,2,3]); Tensor.narrow[Tensor[i64,2]](t)`,"None")
 	executeTypedWant(t,s,`let v=Tensor.narrow[Tensor[i64,3]](t); match v{Some(x)=>x.shape(),None=>[-1]}`,"[1, 2, 3]")
 	executeTypedWant(t,s,`let m=[1,2;3,4].toTensor(); Tensor.narrow[Tensor[i64,2]](m)`,"Some([1, 2; 3, 4])")
-	executeTypedWant(t,s,`Tensor.narrow[Tensor[i64,1]](m.reshape([4]).unwrapOr(m))`,"Some([1, 2, 3, 4])")
+	executeTypedWant(t,s,`let dims=[4]; Tensor.narrow[Tensor[i64,1]](m.reshape(dims).unwrapOr(m))`,"Some([1, 2, 3, 4])")
 	executeTypedWant(t,s,`Tensor.narrow[Tensor[i64,0]](Tensor.zeros[i64]([]))`,"Some(Tensor(shape=[], values=[0]))")
 }
 

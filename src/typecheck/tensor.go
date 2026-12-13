@@ -22,18 +22,20 @@ func(c *checker)tensorZerosCall(node *ast.CallExpression,index *ast.IndexExpress
 	if !c.arity(node,1,1){return nil}
 	shape:=construct(types.Array,types.I64)
 	actual:=c.expression(node.Arguments[0],shape,ret)
-	result:=construct(types.Tensor,element)
+	result:=c.shapeResultType(element,node.Arguments[0])
+	if result==nil{return nil}
 	signature:=functionType([]types.Parameter{{Type:shape}},result)
 	c.note(index,signature)
 	c.note(index.Left,signature)
 	c.result.CallModes[node]=make([]semantic.ArgumentMode,1)
-	c.result.tensorZerosTargets[node]=element
+	c.result.tensorZerosTargets[node]=result
 	if actual.Kind()==types.Never{return actual}
 	return result
 }
 func(l interpreterLowering)lowerTensorZeros(n *ast.CallExpression,target *types.Type)*ast.CallExpression{
 	out:=*n
-	out.TensorZerosTarget=target
+	out.TensorZerosTarget=target.Arguments()[0]
+	out.TensorRankResult=target
 	out.Arguments=make([]ast.Expression,len(n.Arguments))
 	for i,arg:=range n.Arguments{out.Arguments[i]=ast.Rewrite(arg,l.node).(ast.Expression)}
 	return &out

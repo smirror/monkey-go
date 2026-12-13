@@ -22,16 +22,25 @@ func DenseSliceAxis(args ...object.Object)object.Object{
 	if len(args)!=4{return runtimeError("sliceAxis requires axis, start and stop")}
 	axis,start,stop,ok:=sliceAxisArguments(args[1:])
 	if !ok{return runtimeError("sliceAxis requires integer axis and bounds")}
-	switch v:=args[0].(type){
+	return sliceSequenceAxis(args[0],axis,start,stop)
+}
+
+func sliceSequenceAxis(value object.Object,axis,start,stop int64)object.Object{
+	switch v:=value.(type){
+	case *object.Array:
+		if axis==0||axis==-1{return v.Slice(start,stop)}
 	case *object.Matrix:
-		out,ok:=v.SliceAxis(axis,start,stop)
-		if ok{return out}
+		return sliceAxisResult(v.SliceAxis(axis,start,stop))
 	case *object.Tensor:
-		out,ok:=v.SliceAxis(axis,start,stop)
-		if ok{return out}
+		return sliceAxisResult(v.SliceAxis(axis,start,stop))
 	default:return runtimeError("sliceAxis requires Matrix or Tensor")
 	}
 	return runtimeError("sliceAxis axis out of range")
+}
+
+func sliceAxisResult[T object.Object](value T,ok bool)object.Object {
+	if !ok{return runtimeError("sliceAxis axis out of range")}
+	return value
 }
 
 func sliceAxisArguments(args []object.Object)(int64,int64,int64,bool){
@@ -46,7 +55,7 @@ func sliceAxisArguments(args []object.Object)(int64,int64,int64,bool){
 
 func TensorBroadcastTo(args ...object.Object)object.Object{
 	if len(args)!=2{return runtimeError("broadcastTo requires Tensor and shape")}
-	t,ok:=args[0].(*object.Tensor)
+	t,ok:=sequenceTensor(args[0])
 	if !ok{return runtimeError("broadcastTo requires Tensor")}
 	coords,ok:=integerCoordinates(args[1])
 	if !ok{return runtimeError("shape must be an array of integers")}
