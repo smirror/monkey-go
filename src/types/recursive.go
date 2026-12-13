@@ -125,13 +125,11 @@ func finiteStep(t *Type,finite map[ID]bool,abstract bool)bool{
 	case Invalid,Never:return false
 	case Variable:return abstract
 	case Struct:
-		for _,field:=range t.fields{if !finite[field.Type.ID()]{return false}}
-		return true
+		return finiteFields(t.fields, finite)
 	case Enum:
-		for _,variant:=range t.variants{if finiteProduct(variant.Payload,finite){return true}}
-		return false
+		return finiteVariants(t.variants, finite)
 	case Tensor:
-		return !t.fixedTensorRank || t.tensorRank != 0 || finiteProduct(t.args, finite)
+		return finiteTensor(t, finite)
 	case Tuple,Ref:
 		return finiteProduct(t.args,finite)
 	case Result,Union:
@@ -142,6 +140,28 @@ func finiteStep(t *Type,finite map[ID]bool,abstract bool)bool{
 		return true
 	}
 }
+func finiteFields(fields []Field, finite map[ID]bool) bool {
+	for _, field := range fields {
+		if !finite[field.Type.ID()] {
+			return false
+		}
+	}
+	return true
+}
+
+func finiteVariants(variants []Variant, finite map[ID]bool) bool {
+	return slices.ContainsFunc(variants, func(v Variant) bool {
+		return finiteProduct(v.Payload, finite)
+	})
+}
+
+func finiteTensor(t *Type, finite map[ID]bool) bool {
+	if rank, known := t.SequenceRank(); known && rank == 0 {
+		return finiteProduct(t.args, finite)
+	}
+	return true
+}
+
 func finiteProduct(args []*Type,finite map[ID]bool)bool{
 	for _,a:=range args{if !finite[a.ID()]{return false}}
 	return true

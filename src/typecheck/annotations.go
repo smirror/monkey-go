@@ -31,8 +31,6 @@ func displayType(t *types.Type, names map[types.ID]string) string {
 		return t.DefinedName()
 	case types.Dynamic:
 		return "dyn "+t.DynamicContract().Name()
-	case types.Tensor:
-		return displayTensor(t, names)
 	case types.Function:
 		return displayFunction(t, names)
 	default:
@@ -66,13 +64,6 @@ func displayFunction(t *types.Type, names map[types.ID]string) string {
 	return "fn(" + strings.Join(rendered, ",") + ")->" + displayType(t.Arguments()[0], names)
 }
 
-func displayTensor(t *types.Type, names map[types.ID]string) string {
-	if rank, ok := t.SequenceRank(); ok {
-		return "Tensor[" + displayType(t.Arguments()[0], names) + "," + strconv.Itoa(rank) + "]"
-	}
-	return displayComposite(t, names)
-}
-
 func displayComposite(t *types.Type, names map[types.ID]string) string {
 	args := t.Arguments()
 	if len(args) == 0 {
@@ -83,7 +74,16 @@ func displayComposite(t *types.Type, names map[types.ID]string) string {
 	for i, arg := range args {
 		rendered[i] = displayType(arg, names)
 	}
-	return name + "[" + strings.Join(rendered, ",") + "]"
+	return name + "[" + compositeArguments(t, rendered) + "]"
+}
+
+func compositeArguments(t *types.Type, rendered []string) string {
+	if t.Kind() == types.Tensor {
+		if rank, known := t.SequenceRank(); known {
+			rendered = append(rendered, strconv.Itoa(rank))
+		}
+	}
+	return strings.Join(rendered, ",")
 }
 
 func (c *checker) annotation(node *ast.TypeExpression) *types.Type {
