@@ -190,11 +190,7 @@ func (e *encoder) collectionMethod(n *ast.CallExpression,field *ast.FieldExpress
 		return e.arrayMethod(n,field.Name.Literal,receiver,args,t)
 	case types.Matrix:
 		if field.Name.Literal=="get" {return e.sequenceGetMethod(n,receiver,args,t)}
-		if field.Name.Literal=="shape" && len(args)==0 && isShapeType(t) {
-			l:=e.layouts[receiver.typ.ID()]
-			rows,cols:=l.field(0,0,receiver.value),l.field(0,1,receiver.value)
-			return e.result(t,app("seq.++",app("seq.unit",rows),app("seq.unit",cols)),receiver.safe),nil
-		}
+		return e.matrixSequenceMethod(n,field.Name.Literal,receiver,args,t)
 	case types.Tuple:
 		if field.Name.Literal=="get" && len(args)==1 {
 			return e.tupleLookup(n,receiver,n.Arguments[0],args[0],t,true)
@@ -219,8 +215,12 @@ func (e *encoder) arrayMethod(n ast.Node,name string,receiver term,args []term,t
 	switch name {
 	case "shape":
 		if len(args)==0 && isShapeType(t){return e.result(t,app("seq.unit",length),receiver.safe),nil}
-	case "len":
+	case "len","size":
 		if len(args)==0 && types.Equal(t,types.I64){return e.result(t,length,receiver.safe),nil}
+	case "rank":
+		if len(args)==0 && types.Equal(t,types.I64){return e.result(t,"1",receiver.safe),nil}
+	case "flatten":
+		if len(args)==0 && types.Equal(t,receiver.typ){return e.result(t,receiver.value,receiver.safe),nil}
 	case "first","last":
 		if len(args)==0 {
 			p:="0";if name=="last"{p="(- 1)"}
