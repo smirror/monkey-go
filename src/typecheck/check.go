@@ -72,6 +72,7 @@ type Result struct {
 	numericParseTargets map[*ast.CallExpression]*types.Type
 	numericParseValues map[*ast.FieldExpression]*types.Type
 	associatedValues map[*ast.FieldExpression]semantic.BindingID
+	contextualMatrices map[*ast.ArrayLiteral]*ast.MatrixLiteral
 	tensorZerosTargets map[*ast.CallExpression]*types.Type
 	dynamicCoercions map[ast.Expression]dynamicCoercion
 }
@@ -142,6 +143,7 @@ func checkMemberPass(program *ast.Program, previous *State, imports ImportResolv
 		numericParseTargets:make(map[*ast.CallExpression]*types.Type),
 		numericParseValues:make(map[*ast.FieldExpression]*types.Type),
 		associatedValues:make(map[*ast.FieldExpression]semantic.BindingID),
+		contextualMatrices:make(map[*ast.ArrayLiteral]*ast.MatrixLiteral),
 		tensorZerosTargets:make(map[*ast.CallExpression]*types.Type),
 		dynamicCoercions:make(map[ast.Expression]dynamicCoercion),
 	}
@@ -302,4 +304,10 @@ func construct(kind types.Kind, args ...*types.Type) *types.Type {
 func functionType(params []types.Parameter, result *types.Type) *types.Type {
 	fn, _ := types.Callable(params, result)
 	return fn
+}
+
+// IsContextualMatrix distinguishes an expected-type matrix literal from
+// a nested Array. Backends must never compile the former as an Array.
+func (r *Result) IsContextualMatrix(n *ast.ArrayLiteral) bool {
+	return r != nil && r.contextualMatrices[n] != nil
 }

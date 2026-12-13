@@ -75,6 +75,11 @@ func (l interpreterLowering) constantDeclaration(node *ast.LetStatement) *ast.Le
 
 
 func(c *checker)materializeConstant(expr ast.Expression)ast.Expression{
+	if array, ok := expr.(*ast.ArrayLiteral); ok {
+		if matrix := c.result.contextualMatrices[array]; matrix != nil {
+			return matrix
+		}
+	}
 	t:=c.solver.Resolve(c.nodes[expr])
 	if fitsDefinedLiteral(expr,t){return lowerDefinedLiteral(expr,t)}
 	return literalfit.Materialize(expr,t)

@@ -92,6 +92,10 @@ func (l interpreterLowering) node(node ast.Node) (ast.Node, bool) {
 
 func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 	switch n := node.(type) {
+	case *ast.ArrayLiteral:
+		if matrix := l.result.contextualMatrices[n]; matrix != nil {
+			return matrix, true
+		}
 	case *ast.FunctionLiteral:
 		out:=eraseFunctionAnnotations(n)
 		out.CheckedSignature=l.result.functionTemplates[n]

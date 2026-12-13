@@ -65,6 +65,10 @@ func (c *compiler) literal(node ast.Expression) (bytecode.Literal, bool) {
 func (c *compiler) collection(node ast.Expression) {
 	switch n := node.(type) {
 	case *ast.ArrayLiteral:
+		if c.checked.IsContextualMatrix(n) {
+			c.fail(n, "unsupported compiled expression: Matrix literal")
+			return
+		}
 		for _, item := range n.Elements {
 			c.expression(item)
 		}

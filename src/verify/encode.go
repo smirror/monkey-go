@@ -184,6 +184,11 @@ func (e *encoder) expressionValue(node ast.Expression, env bindings) (term, erro
 	case *ast.IndexExpression:
 		return e.index(n, typ, env)
 	case *ast.ArrayLiteral:
+		if typ.Kind() == types.Matrix {
+			matrix, ok := ast.RectangularArrayLiteral(n)
+			if !ok { return term{}, unsupported(n, "matrix literal shape") }
+			return e.matrixLiteral(matrix, typ, env)
+		}
 		return e.arrayLiteral(n,typ,env)
 	case *ast.HashMapLiteral:
 		return e.mapLiteral(n,typ,env)

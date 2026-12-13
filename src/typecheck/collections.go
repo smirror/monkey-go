@@ -7,6 +7,15 @@ import (
 )
 
 func (c *checker) array(node *ast.ArrayLiteral, expected *types.Type, ret *returns) *types.Type {
+	if expected.Kind() == types.Matrix {
+		matrix, ok := ast.RectangularArrayLiteral(node)
+		if !ok {
+			c.errorAt(node.Span(), "Matrix literal requires nonempty rectangular literal rows")
+			return nil
+		}
+		c.result.contextualMatrices[node] = matrix
+		return c.matrix(matrix, expected, ret)
+	}
 	element := typeArgument(expected, types.Array, 0)
 	values := make([]*types.Type, len(node.Elements))
 	for i, expr := range node.Elements {

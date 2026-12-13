@@ -4,7 +4,7 @@ Ordinary arrays and rectangular matrices are separate types.
 
 ```monkey
 let a = [[1, 2], [3]]; // Array[Array[i64]], ragged rows allowed
-let mut b = [1, 2; 3, 4]; // Matrix[i64], shape (2, 2)
+let mut b: Matrix[i64] = [[1, 2], [3, 4]]; // shape (2, 2)
 b[0, 1] = 99;
 b.shape(); // (2, 2)
 ```
@@ -59,3 +59,17 @@ m.shape(); // (2, 2)
 
 Matrix.filter() is intentionally not supported because element removal
 does not preserve rectangularity. Use Tensor for arbitrary rank and explicit broadcasting.
+
+## Contextual literal syntax
+
+Prefer ordinary nested array literal syntax with an expected `Matrix[T]`
+type, such as `let m: Matrix[i64] = [[1, 2], [3, 4]]`. The expected type
+may also come from a parameter, return annotation, field or assignment.
+The checker requires nonempty equally sized literal rows, fits each cell
+using T and lowers to the existing rectangular Matrix representation.
+Unannotated nested arrays still infer Array[Array[T]], including ragged
+rows. Nonliteral rows and previously constructed arrays are not implicitly
+converted; use `toMatrix()` for runtime shape checking. Existing nonempty
+literal restrictions apply (use the existing APIs for empty shapes).
+The old semicolon spelling remains temporarily accepted for migration of
+fixtures and pending backend changes. Runtime inspection is unchanged.

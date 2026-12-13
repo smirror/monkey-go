@@ -4,7 +4,7 @@
 const LIMIT = 6 * 7;
 const SCALE: f64 = 2;
 const TABLE: Array[f64] = [SCALE, 3];
-const GRID = [1, 2; 3, 4];
+const GRID: Matrix[i64] = [[1, 2], [3, 4]];
 
 let mut copy = TABLE;
 copy[0] = 42; // TABLE remains [2.0, 3.0]

@@ -24,6 +24,7 @@ func TestSequenceVerificationZ3(t *testing.T){
 		{"absence not error","fn f(i:i64){[1].get(i).unwrapOr(0)>=0}",verify.Options{Function:"f",Prove:true},verify.Verified},
 		{"false property","fn f(i:i64){[1].get(i).isSome()}",verify.Options{Function:"f",Prove:true},verify.Failed},
 		{"matrix read","fn f(){let m=[1,2;3,4]; m.shape()==(2,2) && m.get(-1,-1).unwrapOr(0)==4 && m[2,0]==none()}",verify.Options{Function:"f",Prove:true},verify.Verified},
+		{"contextual matrix literal","fn f(){let m:Matrix[i64]=[[1,2],[3,4]]; m.shape()==(2,2) && m.get(-1,-1).unwrapOr(0)==4}",verify.Options{Function:"f",Prove:true},verify.Verified},
 		{"matrix missing row skips col","fn f(){[1,2;][1,1/0]==none()}",verify.Options{Function:"f",Prove:true},verify.Verified},
 		{"get eager col","fn f(){[1,2;].get(1,1/0).isSome()}",verify.Options{Function:"f"},verify.Failed},
 		{"option eager fallback","fn f(){some(1).unwrapOr(1/0)}",verify.Options{Function:"f"},verify.Failed},

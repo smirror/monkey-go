@@ -40,3 +40,27 @@ func (m *MatrixLiteral) String() string {
 	}
 	return "[" + text + "]"
 }
+
+// RectangularArrayLiteral converts only literal rows, preserving the
+// original cell AST identities and row-major order. Callers must have
+// selected Matrix in an explicit expected-type context.
+func RectangularArrayLiteral(n *ArrayLiteral) (*MatrixLiteral, bool) {
+	if n == nil || len(n.Elements) == 0 {
+		return nil, false
+	}
+	m := &MatrixLiteral{Token: n.Token, Rows: len(n.Elements)}
+	for i, element := range n.Elements {
+		row, ok := element.(*ArrayLiteral)
+		if !ok || len(row.Elements) == 0 {
+			return nil, false
+		}
+		if i == 0 {
+			m.Columns = len(row.Elements)
+		} else if len(row.Elements) != m.Columns {
+			return nil, false
+		}
+		m.Elements = append(m.Elements, row.Elements...)
+	}
+	SetSpan(m, n.Span())
+	return m, m.ValidShape()
+}
