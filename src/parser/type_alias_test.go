@@ -22,7 +22,7 @@ func TestContextualTypeAliasGrammar(t *testing.T) {
 }
 
 func TestTypeAliasSyntaxErrors(t *testing.T) {
-	for _, source := range []string{"alias Name", "type Name", "alias Name = ", "alias Name[T] = T"} {
+	for _, source := range []string{"alias Name", "type Name", "alias Name = ", "alias Name[] = T", "alias Name[T,T] = T", "type Name[T] = T"} {
 		t.Run(source, func(t *testing.T) {
 			p := New(lexer.New(source))
 			p.ParseProgram()

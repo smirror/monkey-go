@@ -14,7 +14,7 @@ func (c *checker) declaredAnnotation(node *ast.TypeExpression, typ *types.Type) 
 }
 
 func (c *checker) typeNameAvailable(name token.Token) bool {
-	if reservedTypeName(name.Literal) || c.declaredTypes[name.Literal] != nil || c.genericTypes[name.Literal] != nil || c.interfaces[name.Literal]!=nil {
+	if reservedTypeName(name.Literal) || c.declaredTypes[name.Literal] != nil || c.genericTypes[name.Literal] != nil || c.genericAliases[name.Literal].target != nil || c.interfaces[name.Literal]!=nil {
 		c.errorAt(name.Span, "duplicate or reserved type name %s", name.Literal)
 		return false
 	}
@@ -25,6 +25,7 @@ func (c *checker) typeAlias(node *ast.TypeAliasStatement) *types.Type {
 	if !c.typeNameAvailable(node.Name) {
 		return nil
 	}
+	if len(node.TypeParameters) != 0 { return c.genericAliasDeclaration(node) }
 	typ := c.annotation(node.Target)
 	if typ == nil {
 		return nil

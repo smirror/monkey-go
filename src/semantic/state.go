@@ -43,6 +43,7 @@ type State struct {
 	bindings   map[BindingID]Binding
 	signatures map[BindingID]signature
 	typeShapes map[string]annotationShape
+	genericAliasShapes map[string]*ast.TypeAliasStatement
 	interfaceMethods map[string]bool
 	ids        counters
 	rootSlots  int
@@ -55,6 +56,7 @@ func NewState(options Options) *State {
 		bindings:   make(map[BindingID]Binding),
 		signatures: make(map[BindingID]signature),
 		typeShapes: make(map[string]annotationShape),
+		genericAliasShapes: make(map[string]*ast.TypeAliasStatement),
 		interfaceMethods:make(map[string]bool),
 		ids:        counters{frame: rootFrameID, scope: rootScopeID},
 	}
@@ -100,6 +102,7 @@ func (s *State) copy() *State {
 	out.builtins = maps.Clone(s.builtins)
 	out.signatures = maps.Clone(s.signatures)
 	out.typeShapes = maps.Clone(s.typeShapes)
+	out.genericAliasShapes = maps.Clone(s.genericAliasShapes)
 	out.interfaceMethods=maps.Clone(s.interfaceMethods)
 	return &out
 }
