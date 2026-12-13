@@ -56,11 +56,16 @@ type LetStatement struct {
 	Mutable         bool
 	Constant        bool // const requires a folded initializer before execution
 	ResolvedBinding uint64
+	AssociatedType *TypeExpression
+	AssociatedName token.Token
 }
 
 func (ls *LetStatement) statementNode()       {}
 func (ls *LetStatement) TokenLiteral() string { return ls.Token.Literal }
 func (ls *LetStatement) String() string {
+	if ls.AssociatedType != nil {
+		return "impl " + ls.AssociatedType.String() + " {" + associatedMemberString(ls) + "}"
+	}
 	var out bytes.Buffer
 
 	out.WriteString(ls.TokenLiteral() + " ")

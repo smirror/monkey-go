@@ -5,7 +5,7 @@ import (
 	"monkey-go/src/token"
 )
 
-// impl Type: Interface { name(self, ...) { ... } }
+// impl Type { ... } or impl Type: Interface { ... }.
 func (p *Parser) parseImplDeclaration() ast.Statement {
 	node := &ast.ImplStatement{Token: p.curToken}
 	if p.peekTokenIs(token.LBRACKET){
@@ -17,6 +17,14 @@ func (p *Parser) parseImplDeclaration() ast.Statement {
 	receiver := p.parseTypeAtom()
 	if receiver == nil { return nil }
 	node.Receiver = receiver
+	if p.peekTokenIs(token.LBRACE) {
+		if len(node.ReceiverParameters) != 0 || receiver.Form != ast.NamedType ||
+			receiver.Qualifier.Literal != "" || len(receiver.Arguments) != 0 {
+			p.addError("inherent impl requires the declared type name without type arguments or parameters", receiver.Token)
+			return nil
+		}
+		return p.parseInherentImpl(node)
+	}
 	if !p.expectPeek(token.COLON) || !p.expectPeek(token.IDENT) { return nil }
 	node.Contract=p.parseConstraintName()
 	if node.Contract==nil {return nil}
@@ -35,5 +43,56 @@ func (p *Parser) parseImplDeclaration() ast.Statement {
 	}
 	if !p.expectPeek(token.RBRACE) { return nil }
 	if p.peekTokenIs(token.SEMICOLON) { p.nextToken() }
+	return node
+}
+
+func (p *Parser) parseInherentImpl(node *ast.ImplStatement) ast.Statement {
+	if !p.expectPeek(token.LBRACE) {
+		return nil
+	}
+	for !p.peekTokenIs(token.RBRACE) {
+		if p.peekTokenIs(token.CONST) {
+			p.nextToken()
+			decl, ok := p.parseConstStatement().(*ast.LetStatement)
+			if !ok || decl == nil {
+				return nil
+			}
+			p.associateDeclaration(decl, node.Receiver.Token, decl.Name.Token)
+			node.Members = append(node.Members, decl)
+			continue
+		}
+		if !p.expectPeek(token.IDENT) {
+			return nil
+		}
+		name := p.curToken
+		fn := p.parseDeclaredFunction(name)
+		if fn == nil {
+			return nil
+		}
+		if len(fn.Parameters) != 0 && fn.Parameters[0].Value == "self" && fn.Parameters[0].Annotation == nil {
+			receiver := *node.Receiver
+			method := p.methodFromFunction(name, &receiver, name, fn)
+			node.Members = append(node.Members, method)
+			continue
+		}
+		for _, param := range fn.Parameters {
+			if param.Value == "self" && param.Annotation == nil {
+				p.addError("self must be the first parameter of an instance method", param.Token)
+				return nil
+			}
+		}
+		binding := name
+		binding.Type, binding.Literal = token.LET, "let"
+		decl := &ast.LetStatement{Token: binding, Name: identifier(name), Value: fn}
+		p.associateDeclaration(decl, node.Receiver.Token, name)
+		p.locate(decl, name.Span)
+		node.Members = append(node.Members, decl)
+	}
+	if !p.expectPeek(token.RBRACE) {
+		return nil
+	}
+	if p.peekTokenIs(token.SEMICOLON) {
+		p.nextToken()
+	}
 	return node
 }

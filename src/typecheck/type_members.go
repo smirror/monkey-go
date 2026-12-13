@@ -14,6 +14,7 @@ func(c *checker) typeMemberQualifier(field *ast.FieldExpression)(*ast.TypeExpres
 	return nil,false
 }
 func(c *checker) typeMemberCall(node *ast.CallExpression,field *ast.FieldExpression,qualifier *ast.TypeExpression,expected *types.Type,ret *returns)*types.Type{
+	if fn,ok:=c.associatedMember(field,qualifier);ok{c.note(field,fn);return c.callFunction(node,fn,ret)}
 	if target,chosen:=c.numericParseMember(field,qualifier);chosen{
 		if target==nil||!c.arity(node,1,1){return nil}
 		actual:=c.expression(node.Arguments[0],types.Text,ret)
@@ -28,6 +29,7 @@ func(c *checker) typeMemberCall(node *ast.CallExpression,field *ast.FieldExpress
 	return c.enumMemberForType(field,qualifier,node.Arguments,expected,ret)
 }
 func(c *checker) typeMemberValue(field *ast.FieldExpression,qualifier *ast.TypeExpression,expected *types.Type,ret *returns)*types.Type{
+	if typ,ok:=c.associatedMember(field,qualifier);ok{return typ}
 	if target,chosen:=c.numericParseMember(field,qualifier);chosen{
 		if target==nil{return nil}
 		c.result.numericParseValues[field]=target

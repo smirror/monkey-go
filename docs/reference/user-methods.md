@@ -25,8 +25,9 @@ the callable header and body.
 The first parameter must be `self` or `mut self`, with its type
 inferred from the qualifier. Other parameters and the return value use
 ordinary annotation/inference rules; the resulting signature must be
-closed at declaration time. Method arguments are eager. Generic methods and associated functions
-are not supported.
+closed at declaration time for non-generic methods. Method arguments are eager.
+The inherent `impl Type { ... }` block also permits instance methods and
+associated functions; see [member access](member-access.md#inherent-implementations).
 
 The method belongs to the nominal declaration, not its spelling:
 type aliases share the method set. Duplicate declarations and a method

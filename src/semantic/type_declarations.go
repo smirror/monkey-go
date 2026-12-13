@@ -32,6 +32,10 @@ func (r *resolver) rootStatements(nodes []ast.Statement, ctx context) {
 		case *ast.MethodStatement:
 			r.methodDeclaration(decl, ctx)
 		case *ast.ImplStatement:
+			if decl.Contract == nil {
+				r.errorAt(decl.Span(), "inherent impl requires checked normalization")
+				continue
+			}
 			for _,param:=range decl.ReceiverParameters{r.typeSyntax(param,ctx)}
 			r.typeSyntax(decl.Receiver,ctx)
 			r.typeSyntax(decl.Contract,ctx)

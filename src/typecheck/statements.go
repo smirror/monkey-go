@@ -54,7 +54,7 @@ func (c *checker) statementExpected(node ast.Statement, expected *types.Type, re
 	case *ast.ExpressionStatement:
 		typ = c.expression(n.Expression, expected, ret)
 	case *ast.LetStatement:
-		typ = c.let(n, ret)
+		if n.AssociatedType!=nil{typ=c.associatedDeclaration(n,ret)}else{typ=c.let(n,ret)}
 	case *ast.DestructureStatement:
 		typ = c.destructure(n, ret)
 	case *ast.ReturnStatement:
