@@ -1,17 +1,39 @@
 package types
 
-// MethodReceiverKey uses the nominal family for a fully generic receiver
-// template and the exact application for a closed receiver.
+import (
+	"strconv"
+	"strings"
+)
+
+// MethodReceiverKey canonicalizes direct binders as wildcards. Bounds do
+// not distinguish patterns: potentially overlapping patterns are rejected.
 func MethodReceiverKey(receiver *Type)ID{
-	if !Concrete(receiver)&&receiver.NominalIdentity()!=""{return receiver.NominalIdentity()}
-	return receiver.ID()
+	if Concrete(receiver)||receiver.NominalIdentity()==""{return receiver.ID()}
+	var key strings.Builder
+	key.WriteString(string(receiver.NominalIdentity()))
+	key.WriteString("<pattern:")
+	for _,arg:=range receiver.Arguments(){
+		if arg.Kind()==Variable{key.WriteString("*;");continue}
+		id:=string(arg.ID())
+		key.WriteString(strconv.Itoa(len(id)));key.WriteByte(':');key.WriteString(id);key.WriteByte(';')
+	}
+	key.WriteByte('>')
+	return ID(key.String())
 }
 
-// ReceiverTemplatesOverlap deliberately reserves one open template per
-// nominal family/name (or contract), even for partial templates. This
-// conservative rule avoids unordered competing candidates in the registry.
+// Two patterns are disjoint only when a position fixes different closed
+// arguments. Bounds alone never prove disjointness; no ordering or
+// most-specific fallback is introduced.
 func ReceiverTemplatesOverlap(a,b *Type)bool{
-	return Equal(a,b)||a.NominalIdentity()!=""&&a.NominalIdentity()==b.NominalIdentity()&&(!Concrete(a)||!Concrete(b))
+	if Equal(a,b){return true}
+	if a.NominalIdentity()==""||a.NominalIdentity()!=b.NominalIdentity(){return false}
+	if Concrete(a)&&Concrete(b){return false}
+	aa,bb:=a.Arguments(),b.Arguments()
+	if len(aa)!=len(bb){return false}
+	for i,x:=range aa{
+		if Concrete(x)&&Concrete(bb[i])&&!Equal(x,bb[i]){return false}
+	}
+	return true
 }
 
 // ReceiverArguments maps the direct receiver binders to the concrete or

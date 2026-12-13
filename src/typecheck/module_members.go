@@ -9,19 +9,21 @@ import (
 	"slices"
 )
 
-func findImportedMethod(imports map[types.ID]*types.Type,key methodKey) (types.ModuleMethod,bool) {
+func findImportedMethod(imports map[types.ID]*types.Type,receiver *types.Type,name string) (types.ModuleMethod,bool) {
 	for _,ns:=range imports {
 		for _,m:=range ns.PublicModuleMembers().Methods {
-			if types.MethodReceiverKey(m.Receiver)==key.receiver && m.Name==key.name {return m,true}
+			if m.Name!=name{continue}
+			if _,ok:=types.ReceiverArguments(m.Receiver,receiver);ok{return m,true}
 		}
 	}
 	return types.ModuleMethod{},false
 }
 
-func findImportedImpl(imports map[types.ID]*types.Type,key implKey) (types.ModuleImpl,bool) {
+func findImportedImpl(imports map[types.ID]*types.Type,receiver *types.Type,contract types.ID) (types.ModuleImpl,bool) {
 	for _,ns:=range imports {
 		for _,impl:=range ns.PublicModuleMembers().Impls {
-			if types.MethodReceiverKey(impl.Receiver)==key.receiver && impl.Contract.ID()==key.contract {return impl,true}
+			if impl.Contract.ID()!=contract{continue}
+			if _,ok:=types.ReceiverArguments(impl.Receiver,receiver);ok{return impl,true}
 		}
 	}
 	return types.ModuleImpl{},false
@@ -60,6 +62,13 @@ func (c *checker) activateModule(ns *types.Type,site *ast.LetStatement) {
 		for _,local:=range c.impls{
 			if local.contract.ID()==impl.Contract.ID()&&types.ReceiverTemplatesOverlap(local.receiver,impl.Receiver){
 				c.errorAt(site.Span(),"module import conflicts with local impl of %s",impl.Contract.Name());return
+			}
+		}
+		for _,old:=range c.moduleImports{
+			for _,previous:=range old.PublicModuleMembers().Impls{
+				if previous.Contract.ID()==impl.Contract.ID()&&types.ReceiverTemplatesOverlap(previous.Receiver,impl.Receiver)&&!types.Equal(previous.Receiver,impl.Receiver){
+					c.errorAt(site.Span(),"conflicting imported impl of %s",impl.Contract.Name());return
+				}
 			}
 		}
 	}
