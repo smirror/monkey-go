@@ -3,6 +3,8 @@ package vm
 
 import (
 	"fmt"
+	"io"
+	"monkey-go/src/evaluator"
 	"monkey-go/src/bytecode"
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/object"
@@ -16,7 +18,16 @@ type Result struct {
 	Diagnostics []diagnostic.Diagnostic
 }
 
+// Options grants only explicit session output and program arguments.
+// A nil Stdout does not grant output. Run retains the no-output default.
+type Options struct {
+	Stdout io.Writer
+	Args []string
+}
+
 type machine struct {
+	stdout io.Writer
+	arguments *object.Builtin
 	program *bytecode.Program
 	globals []object.Object
 	stack []object.Object
@@ -26,10 +37,14 @@ type machine struct {
 }
 
 func Run(program *bytecode.Program) Result {
+	return RunWithOptions(program, Options{})
+}
+
+func RunWithOptions(program *bytecode.Program, options Options) Result {
 	if err := program.Validate(); err != nil {
 		return failureResult(invalid(err.Error()))
 	}
-	m := machine{program: program, globals: make([]object.Object, program.Slots)}
+	m := machine{program: program, globals: make([]object.Object, program.Slots), stdout: options.Stdout, arguments: evaluator.ProgramArgsBuiltin(options.Args)}
 	return m.run()
 }
 

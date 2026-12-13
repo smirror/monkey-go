@@ -1,6 +1,6 @@
 # Checked bytecode version 1
 
-The Compiler/VM is a Go API, separate from the interpreter.
+The Compiler/VM is available through a Go API and the opt-in file CLI, separate from the interpreter.
 It compiles a successful result from `engine.AnalyzeTypes` and never
 falls back to interpreter execution. The compiler consumes the expanded
 AST, resolved binding IDs, checked literal types and operator table; it
@@ -66,8 +66,9 @@ constructors) reuse the same runtime builtin objects as the interpreter.
 Where static checking accepts a concrete callable value, the VM can load
 and invoke it. Entered user calls retain source call-site names and spans;
 errors append frames innermost first, without synthetic thunk frames.
-Host-capability builtins and higher-order collection builtins remain
-unsupported. The VM exposes a compiled-function display marker
+Direct print and args calls use the explicit VM session options, not the
+capability-free builtin table. Other host-capability builtins and higher-order
+collection builtins remain unsupported. The VM exposes a compiled-function display marker
 rather than reconstructing interpreter AST text.
 Tests compare results and runtime diagnostics with typed interpreter
 execution. Bytecode validation checks version, instruction boundaries,
@@ -77,7 +78,7 @@ uninitialized slots and Boolean control operands.
 Unsupported syntax produces a source-located compile diagnostic:
 dynamic quantified calls, capability-dependent and unsupported builtin calls, hash map methods/updates, match,
 macro-expansion frames, indexed compound assignment, imports and persistent VM
-sessions. Unsupported code is rejected instead of being executed by a fallback. The CLI uses the interpreter.
+sessions. Unsupported code is rejected instead of being executed by a fallback. The CLI defaults to the interpreter; `run --engine=vm` selects checked VM execution.
 
 Checked const declarations use their folded initializers in the existing
 literal pool/array lowering. No constant evaluator runs in the VM; tuple
@@ -90,3 +91,10 @@ scalar type-target table and reuses the checked conversion implementation.
 Defined chains retain every immediate nominal wrapper, including nominal
 hash key identity. Type declarations produce Unit at runtime. Composite
 defined types and module execution remain unsupported.
+
+The file CLI supplies its output stream and program arguments through
+`vm.RunWithOptions`. The plain Go API `vm.Run` grants no output and supplies
+an empty argument list. Print consumes its eager operands in source order,
+produces Unit, and reports writer failures. Arguments returns a fresh Array.
+The original BuiltinValue allowlist is unchanged. File/module grants, input,
+and persistent VM REPL sessions are not supported by this slice.

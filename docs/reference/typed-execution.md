@@ -35,3 +35,18 @@ Typed imports require an explicit module-source grant; see
 [typed modules](typed-modules.md). Static checking does not prevent all
 runtime errors. For rules on annotations, inference, assignability and
 narrowing, see [static type checking](type-checking.md).
+
+## Experimental VM file execution
+
+```sh
+./monkey run --engine=vm program.mk hello
+./monkey run --engine=interp --types program.mk hello
+```
+
+The VM always performs static checking, even without `--types`. Both file
+engines leave the final expression value unprinted. Direct `print(...)`
+and `args()` calls share the CLI output and arguments contract. Unsupported
+operations return a compile diagnostic without falling back to the interpreter.
+File/module grants, input and a persistent VM REPL are not supported yet;
+use the interpreter when those features are needed. The default engine is
+unchanged.

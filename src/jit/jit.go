@@ -51,7 +51,7 @@ func Run(ctx context.Context, lli string, checked *typecheck.Result) (object.Obj
 	if err != nil {
 		return nil, err
 	}
-	defer os.RemoveAll(dir)
+	defer func() { _ = os.RemoveAll(dir) }()
 	path := filepath.Join(dir, "program.ll")
 	if err := os.WriteFile(path, []byte(ir), 0600); err != nil {
 		return nil, err

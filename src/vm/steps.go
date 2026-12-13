@@ -4,6 +4,7 @@ import (
 	"monkey-go/src/builtin"
 	"monkey-go/src/bytecode"
 	"monkey-go/src/evaluator"
+	"monkey-go/src/diagnostic"
 	"monkey-go/src/object"
 	"monkey-go/src/token"
 	"slices"
@@ -30,6 +31,17 @@ func (m *machine) step(inst bytecode.Instruction, span token.Span) *object.Error
 		fn,ok:=evaluator.LookupValueBuiltin(name)
 		if !ok{return invalid("compiled builtin unavailable")}
 		return m.push(fn)
+	case bytecode.Print:
+		values, failure := m.take(inst.Arg)
+		if failure != nil {
+			return failure
+		}
+		if m.stdout == nil && len(values) != 0 {
+			return &object.Error{Kind: diagnostic.IO, Message: "VM output is not granted"}
+		}
+		return m.push(evaluator.PrintValues(m.stdout, values))
+	case bytecode.Arguments:
+		return m.push(m.arguments.Fn())
 	case bytecode.MakeTemplate:
 		return m.makeTemplate(inst.Arg)
 	case bytecode.Specialize:
