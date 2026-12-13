@@ -25,7 +25,7 @@ func TestInherentImplInheritsOwnerParameters(t *testing.T) {
 	executeTypedWant(t, s, "Box.of(true).get()", "true")
 	executeTypedWant(t, s, "Box[i64].of(23).get()", "23")
 	executeTypedWant(t, s, "let factory=Box[i64].of; factory(7).get()", "7")
-	executeTypedWant(t, s, "impl Box { convert[U](x:T, f:fn(T)->U)->Box[U]{new Box[U]{value:f(x)}} }; Box[i64].convert[bool](1,fn(x){x==1}).get()", "true")
+	executeTypedWant(t, s, "impl Box { convert[U](x:T, f:fn(T)->U)->Box[U]{new Box[U]{value:f(x)}} }; Box[i64].convert[Bool](1,fn(x){x==1}).get()", "true")
 	typedFailureWant(t, s, "impl Box[i64] { zero()->i64{0} }", "without type arguments")
 	typedFailureWant(t, s, "impl Box { bad[T](x:T)->T{x} }", "invalid or reserved type parameter")
 }
