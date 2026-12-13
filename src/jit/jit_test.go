@@ -1,0 +1,72 @@
+package jit
+
+import (
+	"context"
+	"errors"
+	"monkey-go/src/compiler"
+	"monkey-go/src/engine"
+	"monkey-go/src/vm"
+	"os"
+	"os/exec"
+	"strings"
+	"testing"
+	"time"
+)
+
+func lliForTest(t *testing.T)string{
+	t.Helper()
+	path,err:=exec.LookPath("lli")
+	if err==nil{return path}
+	if os.Getenv("MONKEY_REQUIRE_LLI")=="1"{t.Fatal(err)}
+	t.Skip("optional LLVM lli not installed")
+	return ""
+}
+
+func TestLowerScalarSubset(t *testing.T){
+	for _,source:=range []string{"40+2","if true {42}else{1/0}","true || false","42%5","-42"}{
+		ir,err:=Lower(engine.AnalyzeTypes("jit.mk",source))
+		if err!=nil||!strings.Contains(ir,"define i32 @main()"){t.Fatalf("%s: %v %s",source,err,ir)}
+	}
+	for _,source:=range []string{"let x=42;x","[42]","1.5+2.0","fn f(x:i64)->i64{x};f(42)","1+true"}{
+		if _,err:=Lower(engine.AnalyzeTypes("jit.mk",source));err==nil{t.Fatalf("accepted unsupported %s",source)}
+	}
+}
+
+func TestORCInterpreterVMParity(t *testing.T){
+	lli:=lliForTest(t)
+	for _,source:=range []string{"40+2","(10-3)*6","-42","-7/3","-7%3","42>=41","true!=false","!false","if false {1/0}else{42}","false && (1/0==0)","true || (1/0==0)","if true {if false {0}else{42}}else{0}","9223372036854775807","(-9223372036854775807-1) % -1","()"}{
+		t.Run(source,func(t *testing.T){
+			ctx,cancel:=context.WithTimeout(context.Background(),10*time.Second);defer cancel()
+			checked:=engine.AnalyzeTypes("jit.mk",source)
+			program,reports:=compiler.Compile(checked)
+			if len(reports)!=0{t.Fatal(reports)}
+			native,err:=Run(ctx,lli,checked)
+			stack:=vm.Run(program)
+			interpreted:=engine.NewSession(engine.Options{Typed:true}).Execute("jit.mk",source)
+			if err!=nil||len(stack.Diagnostics)!=0||len(interpreted.Diagnostics)!=0{t.Fatal(err,stack.Diagnostics,interpreted.Diagnostics)}
+			if native==nil||stack.Value==nil||interpreted.Value==nil||native.Type()!=stack.Value.Type()||native.Type()!=interpreted.Value.Type()||native.Inspect()!=stack.Value.Inspect()||native.Inspect()!=interpreted.Value.Inspect(){t.Fatalf("JIT %v VM %v interpreter %v",native,stack.Value,interpreted.Value)}
+		})
+	}
+}
+
+func TestORCArithmeticFaults(t *testing.T){
+	lli:=lliForTest(t)
+	for _,tc:=range []struct{source string;want error;message string}{
+		{"9223372036854775807+1",ErrOverflow,"overflow"},
+		{"(-9223372036854775807-1)-1",ErrOverflow,"overflow"},
+		{"9223372036854775807*2",ErrOverflow,"overflow"},
+		{"-(-9223372036854775807-1)",ErrOverflow,"overflow"},
+		{"1/0",ErrDivisionByZero,"division by zero"},
+		{"1%0",ErrModuloByZero,"modulo by zero"},
+		{"(-9223372036854775807-1)/-1",ErrOverflow,"overflow"},
+	}{
+		ctx,cancel:=context.WithTimeout(context.Background(),10*time.Second)
+		checked:=engine.AnalyzeTypes("jit.mk",tc.source)
+		_,err:=Run(ctx,lli,checked);cancel()
+		if !errors.Is(err,tc.want){t.Fatalf("%s: %v",tc.source,err)}
+		p,reports:=compiler.Compile(checked)
+		if len(reports)!=0{t.Fatal(reports)}
+		stack:=vm.Run(p);interp:=engine.NewSession(engine.Options{Typed:true}).Execute("jit.mk",tc.source)
+		if len(stack.Diagnostics)!=1||len(interp.Diagnostics)!=1||!strings.Contains(stack.Diagnostics[0].Message,tc.message)||!strings.Contains(interp.Diagnostics[0].Message,tc.message){t.Fatalf("%s: %v %v",tc.source,stack.Diagnostics,interp.Diagnostics)}
+	}
+}
