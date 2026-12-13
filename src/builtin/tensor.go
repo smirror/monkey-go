@@ -31,10 +31,13 @@ func MatrixTranspose(args ...object.Object) object.Object {
 func arrayTranspose(a *object.Array, args []object.Object) object.Object {
 	axes, failure := transposeAxes(args)
 	if failure != nil { return failure }
-	if len(axes) != 1 || (axes[0] != 0 && axes[0] != -1) {
+	if len(axes) != 1 {
 		return runtimeError("invalid tensor axis permutation")
 	}
-	return a
+	switch axes[0] {
+	case 0,-1: return a
+	default: return runtimeError("invalid tensor axis permutation")
+	}
 }
 
 func matrixTranspose(m *object.Matrix, args []object.Object) object.Object {

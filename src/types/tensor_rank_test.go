@@ -28,8 +28,11 @@ func TestFixedTensorIdentity(t *testing.T) {
 func assertStaticRank(t *testing.T, descriptor *Type, rank int) {
 	t.Helper()
 	got, known := descriptor.SequenceRank()
-	if !known || got != rank || len(descriptor.Arguments()) != 1 {
+	if !known || got != rank {
 		t.Fatalf("rank %d lost: %v", rank, descriptor)
+	}
+	if len(descriptor.Arguments()) != 1 {
+		t.Fatal("rank became a type argument")
 	}
 }
 

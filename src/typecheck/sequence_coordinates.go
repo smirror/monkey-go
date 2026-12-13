@@ -23,23 +23,30 @@ func (c *checker) sequenceGetType(call *builtinInvocation, receiver *types.Type)
 
 func (c *checker) singleCoordinateType(call *builtinInvocation, receiver *types.Type, rank int, known bool) *types.Type {
 	syntax := call.node.Arguments[1]
-	var hint *types.Type
-	if _, scalar := syntax.(*ast.IntegerLiteral); scalar { hint = types.I64 }
-	if literal, ok := syntax.(*ast.ArrayLiteral); ok {
-		hint = construct(types.Array, types.I64)
-		if known && len(literal.Elements) != rank {
-			c.coordinateArityError(call, rank, len(literal.Elements))
-		}
-	}
-	arg := c.builtinArg(call,1,hint)
+	arg := c.builtinArg(call,1,c.coordinateHint(call,syntax,rank,known))
 	if arg.Kind()==types.Never { return arg }
-	if arg.Kind()==types.Array {
-		c.require(arg,construct(types.Array,types.I64),syntax.Span())
-	} else {
-		if known && rank != 1 { c.coordinateArityError(call, rank, 1) }
-		c.require(arg,types.I64,syntax.Span())
-	}
+	c.checkCoordinateType(call,arg,rank,known)
 	return construct(types.Option, receiver.Arguments()[0])
+}
+
+func (c *checker) coordinateHint(call *builtinInvocation, syntax ast.Expression, rank int, known bool) *types.Type {
+	switch literal:=syntax.(type) {
+	case *ast.IntegerLiteral: return types.I64
+	case *ast.ArrayLiteral:
+		if known && len(literal.Elements)!=rank { c.coordinateArityError(call,rank,len(literal.Elements)) }
+		return construct(types.Array,types.I64)
+	default: return nil
+	}
+}
+
+func (c *checker) checkCoordinateType(call *builtinInvocation,arg *types.Type,rank int,known bool) {
+	span:=call.node.Arguments[1].Span()
+	if arg.Kind()==types.Array {
+		c.require(arg,construct(types.Array,types.I64),span)
+		return
+	}
+	if known && rank!=1 { c.coordinateArityError(call,rank,1) }
+	c.require(arg,types.I64,span)
 }
 
 func (c *checker) coordinateArityError(call *builtinInvocation, rank, count int) {
