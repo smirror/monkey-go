@@ -49,7 +49,10 @@ tensor. No implicit flattening or rectangularization.
 Fixed rank widens implicitly to runtime rank with the same element type,
 without changing the value, shape or storage semantics. Runtime rank
 narrows only through an explicit checked conversion (Option, None on failure).
-Distinct fixed ranks cannot be assigned to each other. Preserve the
+A union context may widen to one uniquely matching alternative; an already
+assignable alternative takes precedence. Mixed unions requiring per-member
+representation changes are not implicitly converted. Distinct fixed ranks
+cannot be assigned to each other. Preserve the
 existing element-type invariance and numeric conversion rules. The
 checked conversion spelling is an implementation detail to settle before
 publishing the API.
