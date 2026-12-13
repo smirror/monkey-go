@@ -206,10 +206,6 @@ func (e *encoder) collectionMethod(n *ast.CallExpression,field *ast.FieldExpress
 	return term{},unsupported(n,"unsupported collection method "+field.Name.Literal)
 }
 
-func isShapeType(t *types.Type) bool {
-	return t.Kind() == types.Array && types.Equal(t.Arguments()[0], types.I64)
-}
-
 func (e *encoder) arrayMethod(n *ast.CallExpression,name string,receiver term,args []term,t *types.Type)(term,error){
 	length:=app("seq.len",receiver.value)
 	switch name {
