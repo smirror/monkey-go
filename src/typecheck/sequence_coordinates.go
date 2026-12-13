@@ -24,6 +24,7 @@ func (c *checker) sequenceGetType(call *builtinInvocation, receiver *types.Type)
 func (c *checker) singleCoordinateType(call *builtinInvocation, receiver *types.Type, rank int, known bool) *types.Type {
 	syntax := call.node.Arguments[1]
 	var hint *types.Type
+	if _, scalar := syntax.(*ast.IntegerLiteral); scalar { hint = types.I64 }
 	if literal, ok := syntax.(*ast.ArrayLiteral); ok {
 		hint = construct(types.Array, types.I64)
 		if known && len(literal.Elements) != rank {
