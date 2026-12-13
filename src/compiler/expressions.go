@@ -9,6 +9,10 @@ import (
 
 func (c *compiler) expression(node ast.Expression) {
 	typ:=c.nodeType(node)
+	if containsUnsupportedTensor(typ){
+		c.fail(node,"unsupported compiled expression: Tensor requires interpreter")
+		return
+	}
 	if typ.Kind()==types.Defined {
 		if !types.ScalarConversionTarget(types.ScalarBase(typ)){c.fail(node,"defined composite values require interpreter");return}
 		if c.definedLiteral(node,typ){return}
