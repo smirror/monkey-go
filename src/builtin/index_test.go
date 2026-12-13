@@ -61,5 +61,5 @@ func TestIndexAndGetErrors(t *testing.T) {
 	}
 	assertError(t, Get(), "wrong number of arguments to `get`. got=0, want=2")
 	assertError(t, Get(ints(1)), "wrong number of arguments to `get`. got=1, want=2")
-	assertError(t, Get(ints(1), intIndex(0), intIndex(1)), "wrong number of arguments to `get`. got=3, want=2")
+	assertNone(t, Get(ints(1), intIndex(0), intIndex(1)))
 }

@@ -37,7 +37,7 @@ a Matrix can itself be stored in an Array, HashMap, tuple, record or Ref.
 
 A Matrix requires two integer coordinates. Negative indices count from
 the end of their axis. A read returns T | None; a missing row skips column
-evaluation. Use `m.get(i, j)` for explicit Option[T], including Some(None)
+evaluation. Use `m.get(i, j)` or `m.get([i, j])` for explicit Option[T], including Some(None)
 for a present None. Its arguments are eager, as for other builtins.
 No implicit unwrapping or row selection via `m[i]`. A Matrix may be the
 final two coordinates within a subscript group. For an update, a named

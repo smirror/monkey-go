@@ -31,6 +31,6 @@ substitution, unification, generic receiver matching and finite recursive
 layout validation preserve the distinction. A rank-zero Tensor must contain
 one element, whereas positive-rank Tensor can have an empty axis.
 
-This internal foundation does not yet expose other fixed ranks in source
-syntax, change assignability, infer constructor ranks or alter runtime
-layout. Source limits and checked widening/narrowing are separate steps.
+Source fixed-rank annotations support 0..64. `Tensor.narrow[Tensor[T,N]]`
+checks a dynamic Tensor rank and returns Option of the fixed type. Constructor
+rank inference and implicit fixed-to-dynamic widening are separate steps.

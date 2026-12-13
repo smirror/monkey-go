@@ -30,7 +30,15 @@ func (c *checker) mapCollection(call *builtinInvocation) *types.Type {
 	element:=value.Arguments()[0]
 	wanted:=typeArgument(call.expected,kind,0)
 	result:=c.callbackResult(call,[]*types.Type{element},wanted)
-	return construct(kind,result)
+	return mapCollectionResult(value,result)
+}
+
+func mapCollectionResult(receiver, element *types.Type) *types.Type {
+	if rank,known:=receiver.SequenceRank(); known {
+		result,_:=types.FixedTensor(element,rank)
+		return result
+	}
+	return construct(receiver.Kind(),element)
 }
 
 func (c *checker) arrayCallback(call *builtinInvocation) *types.Type {

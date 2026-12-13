@@ -12,18 +12,56 @@ func shapeArray(shape []int)*object.Array{
 func ToTensor(args ...object.Object)object.Object{
 	return matrixUnary("to_tensor",args,func(m *object.Matrix)object.Object{return m.ToTensor()})
 }
-func MatrixTranspose(args ...object.Object)object.Object{
-	if len(args)>0{
-		if t,ok:=args[0].(*object.Tensor);ok{return tensorTranspose(t,args[1:])}
+func MatrixTranspose(args ...object.Object) object.Object {
+	if len(args) == 0 {
+		return runtimeError("transpose requires a receiver")
 	}
-	return matrixUnary("transpose",args,func(m *object.Matrix)object.Object{return m.Transpose()})
+	switch v := args[0].(type) {
+	case *object.Array:
+		return arrayTranspose(v, args[1:])
+	case *object.Matrix:
+		return matrixTranspose(v, args[1:])
+	case *object.Tensor:
+		return tensorTranspose(v, args[1:])
+	default:
+		return runtimeError("transpose requires Array, Matrix or Tensor")
+	}
 }
-func tensorTranspose(t *object.Tensor,args []object.Object)object.Object{
-	if len(args)!=1{return runtimeError("Tensor.transpose requires one axis permutation")}
-	axes,ok:=integerCoordinates(args[0])
-	if !ok{return runtimeError("axis permutation must be an array of integers")}
-	out,ok:=t.Transpose(axes)
-	if !ok{return runtimeError("invalid tensor axis permutation")}
+
+func arrayTranspose(a *object.Array, args []object.Object) object.Object {
+	axes, failure := transposeAxes(args)
+	if failure != nil { return failure }
+	if len(axes) != 1 {
+		return runtimeError("invalid tensor axis permutation")
+	}
+	switch axes[0] {
+	case 0,-1: return a
+	default: return runtimeError("invalid tensor axis permutation")
+	}
+}
+
+func matrixTranspose(m *object.Matrix, args []object.Object) object.Object {
+	if len(args) == 0 { return m.Transpose() }
+	out := tensorTranspose(m.ToTensor(), args)
+	if t, ok := out.(*object.Tensor); ok {
+		matrix, _ := t.AsMatrix()
+		return matrix
+	}
+	return out
+}
+
+func transposeAxes(args []object.Object) ([]int64, object.Object) {
+	if len(args) != 1 { return nil, runtimeError("Tensor.transpose requires one axis permutation") }
+	axes, ok := integerCoordinates(args[0])
+	if !ok { return nil, runtimeError("axis permutation must be an array of integers") }
+	return axes, nil
+}
+
+func tensorTranspose(t *object.Tensor, args []object.Object) object.Object {
+	axes, failure := transposeAxes(args)
+	if failure != nil { return failure }
+	out, ok := t.Transpose(axes)
+	if !ok { return runtimeError("invalid tensor axis permutation") }
 	return out
 }
 func integerCoordinates(value object.Object)([]int64,bool){
@@ -38,13 +76,8 @@ func integerCoordinates(value object.Object)([]int64,bool){
 	}
 	return out,true
 }
-func tensorGet(t *object.Tensor,args []object.Object)object.Object{
-	if len(args)!=1{return runtimeError("get(Tensor, indices) requires an array of coordinates")}
-	coords,ok:=integerCoordinates(args[0])
-	if !ok{return runtimeError("tensor coordinates must be an array of integers")}
-	v,present:=t.At(coords...)
-	if !present{return &object.Option{}}
-	return presentElement(v)
+func tensorGet(t *object.Tensor, args []object.Object) object.Object {
+	return sequenceGet(args, len(t.Shape()), func(coords []int64) (object.Object, bool) { return t.At(coords...) })
 }
 func TensorReshape(args ...object.Object)object.Object{
 	if len(args)!=2{return runtimeError("reshape requires a Tensor and a shape")}

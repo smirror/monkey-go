@@ -64,10 +64,14 @@ func Index(collection, index object.Object) object.Object {
 // Get provides an explicitly optional lookup, distinguishing a stored None
 // from an absent position or key.
 func Get(args ...object.Object) object.Object {
-	if len(args) > 0 {
-		if tensor,ok:=args[0].(*object.Tensor);ok{return tensorGet(tensor,args[1:])}
-		if matrix, ok := args[0].(*object.Matrix); ok {
-			return matrixGet(matrix, args[1:])
+	if len(args) >= 2 {
+		switch v := args[0].(type) {
+		case *object.Array:
+			return arrayGet(v, args[1:])
+		case *object.Matrix:
+			return matrixGet(v, args[1:])
+		case *object.Tensor:
+			return tensorGet(v, args[1:])
 		}
 	}
 	if len(args) != 2 {
@@ -91,4 +95,15 @@ func lookup(collection, index object.Object) object.Object {
 	default:
 		return runtimeError("index operator not supported: %s", collection.Type())
 	}
+}
+
+func arrayGet(array *object.Array, args []object.Object) object.Object {
+	if len(args) == 1 {
+		if _, vector := args[0].(*object.Array); !vector {
+			return ArrayIndex(array,args[0])
+		}
+	}
+	return sequenceGet(args, 1, func(coords []int64) (object.Object, bool) {
+		return array.At(coords[0])
+	})
 }

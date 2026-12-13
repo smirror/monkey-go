@@ -186,9 +186,10 @@ func (e *encoder) collectionMethod(n *ast.CallExpression,field *ast.FieldExpress
 	case types.HashMap:
 		if field.Name.Literal=="get" {return e.collectionLookup(n,receiver,args,t,true)}
 	case types.Array:
+		if field.Name.Literal=="get" {return e.sequenceGetMethod(n,receiver,args,t)}
 		return e.arrayMethod(n,field.Name.Literal,receiver,args,t)
 	case types.Matrix:
-		if field.Name.Literal=="get" {return e.collectionLookup(n,receiver,args,t,true)}
+		if field.Name.Literal=="get" {return e.sequenceGetMethod(n,receiver,args,t)}
 		if field.Name.Literal=="shape" && len(args)==0 && isShapeType(t) {
 			l:=e.layouts[receiver.typ.ID()]
 			rows,cols:=l.field(0,0,receiver.value),l.field(0,1,receiver.value)
@@ -220,8 +221,6 @@ func (e *encoder) arrayMethod(n ast.Node,name string,receiver term,args []term,t
 		if len(args)==0 && isShapeType(t){return e.result(t,app("seq.unit",length),receiver.safe),nil}
 	case "len":
 		if len(args)==0 && types.Equal(t,types.I64){return e.result(t,length,receiver.safe),nil}
-	case "get":
-		return e.collectionLookup(n,receiver,args,t,true)
 	case "first","last":
 		if len(args)==0 {
 			p:="0";if name=="last"{p="(- 1)"}

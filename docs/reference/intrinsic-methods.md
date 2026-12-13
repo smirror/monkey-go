@@ -6,11 +6,11 @@ use such a name. A free function with the same name does not intercept a method 
 
 | Receiver | Methods |
 | --- | --- |
-| Array | get(i), len(), shape(), rank(), size(), first(), last(), rest(), push(value), reverse(), map(fn), filter(fn), sort([less]), toMatrix() |
+| Array | get(i), get([i]), len(), shape(), rank(), size(), first(), last(), rest(), push(value), reverse(), map(fn), filter(fn), sort([less]), toMatrix() |
 | String | get(i), len(), split(sep), replace(old, new), trim(), upper(), lower() |
 | Tuple | get(i), len() |
 | HashMap | get(key), len(), keys(), values() |
-| Matrix | get(row, column), shape(), rank(), size(), map(fn), toArray() |
+| Matrix | get(row, column), get([row, column]), shape(), rank(), size(), map(fn), toArray() |
 | Option / None | isSome(), unwrapOr(fallback) |
 | Result | isOk(), errorValue(), unwrapOr(fallback), andThen(fn), orElse(fn) |
 | Ref | read(), write(value) |

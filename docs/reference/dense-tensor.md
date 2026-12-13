@@ -5,7 +5,9 @@
 > direction is to make Tensor the underlying family, with Array as its
 > rank-one specialization and Matrix as its rank-two specialization.
 > The following target contract is only partially implemented. Fixed-rank
-> spellings for rank 1 and 2, plus common rank(), size() and shape(), are available.
+> spellings (rank 0..64), explicit narrowing, and common rank(), size() and
+> shape() are available. Constructor rank inference and implicit widening
+> remain staged.
 
 ## Tensor-first type family (design target)
 
@@ -164,6 +166,14 @@ The design choices are settled; the implementation and acceptance tests
 are staged. The current APIs are documented below.
 
 Matrix remains rank two. Tensor[T] has runtime rank and shape.
+Fixed-rank annotations `Tensor[T,N]` support ranks 0 through 64; the rank
+is an integer literal, not a generic parameter. Rank 1 and 2 still denote
+Array and Matrix. The explicit checked conversion
+`Tensor.narrow[Tensor[i64,3]](t)` returns `Option[Tensor[i64,3]]` for a
+runtime-rank `Tensor[i64]`, with None on rank mismatch. Rank 1 and 2
+narrowing produces the existing Array/Matrix runtime representation.
+`map`, `transpose` and `sliceAxis` preserve fixed rank. Until shape-result
+inference is migrated, `reshape` and `broadcastTo` return runtime-rank Tensor.
 `shape()` returns `Array[i64]` for Array, Matrix and Tensor. For example,
 `[1, 2].shape()` is `[2]`, `[1, 2;].shape()` is `[1, 2]`, and a rank-zero
 Tensor has shape `[]`. Matrix no longer returns a tuple. Axis lengths are
@@ -207,7 +217,9 @@ let row = [1, 2, 3;].toTensor();
 row.broadcastTo([2, 3]) // Ok(Tensor(shape=[2 3], values=[1, 2, 3, 1, 2, 3]))
 ```
 
-Matrix.transpose() retains its no-argument rank-two contract.
+Matrix.transpose() retains its no-argument rank-two contract. All three
+sequence kinds also accept an explicit full axis permutation; Array accepts
+[0] or [-1] and preserves its value. Dynamic Tensor requires explicit axes.
 Tensor.transpose(axes) requires a complete permutation, including negative
 axes counted from the end. A duplicate or out-of-range axis is a diagnostic.
 Matrix and Tensor both support sliceAxis(axis,start,stop), a value operation
