@@ -1,5 +1,14 @@
 # Rectangular matrix values
 
+> **Planned migration ([#465](https://github.com/smirror/monkey-go/issues/465)).**
+> Matrix remains a distinct rank-two type in the current implementation.
+> The target is a rank-two specialization of Tensor, with Array as rank one.
+> Preserve the semicolon-delimited matrix literal and the distinction from
+> ragged nested arrays. See [Tensor-first type family](dense-tensor.md#tensor-first-type-family-design-target).
+> The current Matrix API below is unchanged until implementation. The target
+> annotation is [T;], Matrix[T] or Tensor[T, 2] (equivalent types). The target shape()
+> result is Array[i64]; transpose() remains available for rank two.
+
 Ordinary arrays and rectangular matrices are separate types. The type
 annotation `[T;]` is shorthand for `Matrix[T]`; `[[T]]` is still a nested
 Array. The semicolon marks rank two, not a fixed axis length. `[T; N]` is
