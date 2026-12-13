@@ -2,19 +2,22 @@ package typecheck
 
 import "monkey-go/src/types"
 
+// Rank and size are defined for every sequence rank, unlike dense views.
+func (c *checker) sequenceMeasureBuiltin(call *builtinInvocation) *types.Type {
+	receiver := c.builtinArg(call, 0, nil)
+	switch receiver.Kind() {
+	case types.Array, types.Matrix, types.Tensor:
+		return types.I64
+	case types.Never:
+		return receiver
+	default:
+		c.errorAt(call.node.Span(), "unknown method %s on %s: requires Array, Matrix or Tensor", call.name[6:], Display(receiver))
+		return nil
+	}
+}
+
 func (c *checker) denseViewBuiltin(call *builtinInvocation) *types.Type {
 	receiver:=c.builtinArg(call,0,nil)
-	if call.name == "dense_rank" || call.name == "dense_size" {
-		switch receiver.Kind() {
-		case types.Array, types.Matrix, types.Tensor:
-			return types.I64
-		case types.Never:
-			return receiver
-		default:
-			c.errorAt(call.node.Span(), "unknown method %s on %s: requires Array, Matrix or Tensor", call.name[6:], Display(receiver))
-			return nil
-		}
-	}
 	switch receiver.Kind(){
 	case types.Matrix,types.Tensor:
 	case types.Never:return receiver

@@ -138,8 +138,7 @@ func (p *Parser) parseNamedType(qualified bool) *ast.TypeExpression {
 			break
 		}
 		p.nextToken()
-		if named.Qualifier.Literal == "" && named.Token.Literal == "Tensor" &&
-			len(named.Arguments) == 1 && p.peekTokenIs(token.INT) {
+		if p.hasFixedSequenceRank(named) {
 			return p.parseFixedSequenceRank(named)
 		}
 	}
@@ -243,6 +242,15 @@ func (p *Parser) parseConstraintName() *ast.TypeExpression {
 	}
 	p.locate(typ,start)
 	return typ
+}
+
+// A rank literal is special only in the second argument of the
+// unqualified built-in Tensor spelling.
+func (p *Parser) hasFixedSequenceRank(named *ast.TypeExpression) bool {
+	if named.Qualifier.Literal != "" || named.Token.Literal != "Tensor" {
+		return false
+	}
+	return len(named.Arguments) == 1 && p.peekTokenIs(token.INT)
 }
 
 // During the staged Tensor migration, ranks one and two normalize to the
