@@ -12,14 +12,14 @@ func (p *Parser) structPatternStart()bool{
 	if p.peekTokenIs(token.LBRACE){return true}
 	if !p.peekTokenIs(token.LBRACKET)&&!p.peekTokenIs(token.DOT){return false}
 	checkpoint:=p.checkpoint()
-	typ:=p.parseTypeAtomQualified(true)
+	typ:=p.parseTypePrimaryQualified(true)
 	ok:=typ!=nil&&p.peekTokenIs(token.LBRACE)
 	p.restore(checkpoint)
 	return ok
 }
 
 func(p *Parser) parseStructPattern(pattern *ast.Pattern)bool{
-	typ:=p.parseTypeAtomQualified(true)
+	typ:=p.parseTypePrimaryQualified(true)
 	if typ==nil||!p.expectPeek(token.LBRACE){return false}
 	pattern.Kind=ast.StructPattern
 	pattern.StructType=typ

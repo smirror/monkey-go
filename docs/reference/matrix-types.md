@@ -5,7 +5,9 @@
 > The target is a rank-two specialization of Tensor, with Array as rank one.
 > Preserve the semicolon-delimited matrix literal and the distinction from
 > ragged nested arrays. See [Tensor-first type family](dense-tensor.md#tensor-first-type-family-design-target).
-> The current Matrix API below is unchanged by this design decision.
+> The current Matrix API below is unchanged until implementation. The target
+> annotation is Matrix[T] or Tensor[T, 2], not [T;]. The target shape()
+> result is Array[i64]; transpose() remains available for rank two.
 
 Ordinary arrays and rectangular matrices are separate types.
 

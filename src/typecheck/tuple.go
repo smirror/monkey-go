@@ -14,7 +14,9 @@ func (c *checker) tuple(node *ast.TupleLiteral, expected *types.Type, ret *retur
 	for i, element := range node.Elements {
 		if name,ok:=element.(*ast.Identifier);node.ModuleExports && ok && c.result.Analysis.TypeExports[name] {
 			if _,ok:=c.exportedType(name.Value);!ok {
-				c.errorAt(name.Span(),"only declared types and interface contracts can be exported as types")
+				if _, generic := c.genericAliases[name.Value]; generic {
+					c.errorAt(name.Span(),"exporting a generic alias is not supported yet; export a concrete application")
+				} else { c.errorAt(name.Span(),"only declared types and interface contracts can be exported as types") }
 			}
 			values[i]=c.note(name,types.UnitType) // analysis-only placeholder; erased before execution
 			continue

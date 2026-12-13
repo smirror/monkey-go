@@ -73,7 +73,7 @@ func (p *Parser) tryRecordLiteral() (ast.Expression, bool) {
 	}
 	before := p.checkpoint()
 	start := p.curToken
-	typ := p.parseTypeAtom()
+	typ := p.parseTypePrimaryQualified(true)
 	if typ == nil || typ.Form != ast.NamedType || !p.peekTokenIs(token.LBRACE) ||
 		p.peekToken.Span.Start.Line != p.curToken.Span.End.Line ||
 		len(p.errors) != len(before.parser.errors) {

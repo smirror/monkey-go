@@ -32,6 +32,7 @@ type TypeExpression struct {
 	Token      token.Token
 	Qualifier token.Token // optional module namespace in a named type
 	Form       TypeForm
+	Shorthand  bool // normalized constructor syntax; parser ambiguity metadata only
 	Arguments  []*TypeExpression
 	Parameters []TypeParameter
 	TypeParameters []*TypeExpression // quantified callable binders
