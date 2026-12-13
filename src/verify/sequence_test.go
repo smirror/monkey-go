@@ -16,6 +16,8 @@ func TestSequenceVerificationZ3(t *testing.T){
 	}
 	for _,tc:=range []struct{name,source string; options verify.Options;want verify.Status}{
 		{"array input length","fn f(a:Array[i64]){a.len()>=0}",verify.Options{Function:"f",Prove:true},verify.Verified},
+		{"array shape","fn f(a:Array[i64]){a.shape()==[a.len()]}",verify.Options{Function:"f",Prove:true},verify.Verified},
+		{"matrix shape is not transposed","fn f(){[1,2;].shape()==[2,1]}",verify.Options{Function:"f",Prove:true},verify.Failed},
 		{"array input domain","fn f(a:Array[u8]){match a.get(0){Option.None=>true,Option.Some(x)=>x<=255}}",verify.Options{Function:"f",Prove:true},verify.Verified},
 		{"push nonmutation","fn f(x:i64){let a=[x]; let b=a.push(2); a.len()==1 && b.len()==2 && b.get(-1).unwrapOr(0)==2}",verify.Options{Function:"f",Prove:true},verify.Verified},
 		{"negative raw index","fn f(){let a=[1,2]; a[-1]==2 && a[-3]==none()}",verify.Options{Function:"f",Prove:true},verify.Verified},
@@ -23,7 +25,7 @@ func TestSequenceVerificationZ3(t *testing.T){
 		{"refinement","fn f(i:i64){let v=[1,2][i]; if v!=none(){v>0}else{true}}",verify.Options{Function:"f",Prove:true},verify.Verified},
 		{"absence not error","fn f(i:i64){[1].get(i).unwrapOr(0)>=0}",verify.Options{Function:"f",Prove:true},verify.Verified},
 		{"false property","fn f(i:i64){[1].get(i).isSome()}",verify.Options{Function:"f",Prove:true},verify.Failed},
-		{"matrix read","fn f(){let m=[1,2;3,4]; m.shape()==(2,2) && m.get(-1,-1).unwrapOr(0)==4 && m[2,0]==none()}",verify.Options{Function:"f",Prove:true},verify.Verified},
+		{"matrix read","fn f(){let m=[1,2;3,4]; m.shape()==[2,2] && m.get(-1,-1).unwrapOr(0)==4 && m[2,0]==none()}",verify.Options{Function:"f",Prove:true},verify.Verified},
 		{"matrix missing row skips col","fn f(){[1,2;][1,1/0]==none()}",verify.Options{Function:"f",Prove:true},verify.Verified},
 		{"get eager col","fn f(){[1,2;].get(1,1/0).isSome()}",verify.Options{Function:"f"},verify.Failed},
 		{"option eager fallback","fn f(){some(1).unwrapOr(1/0)}",verify.Options{Function:"f"},verify.Failed},

@@ -12,7 +12,10 @@ func TestMatrixTypes(t *testing.T) {
 		{"let m=[1,2;3,4]; m[0,1]", "Union[None,i64]"},
 		{"let m=[[1;2]]; m[0,1,0]", "Union[None,i64]"},
 		{"let mut m=[1,2;3,4]; m[0,1]+=3; m", "Matrix[i64]"},
-		{"[1;2].shape()", "Tuple[i64,i64]"},
+		{"[1;2].shape()", "Array[i64]"},
+		{"[1,2].shape()", "Array[i64]"},
+		{"[[1],[2,3]].shape()", "Array[i64]"},
+		{"[1;2].toTensor().shape()", "Array[i64]"},
 		{"[1;2].toArray()", "Array[Array[i64]]"},
 		{"[[1,2],[3]].toMatrix()", "Result[Matrix[i64],String]"},
 		{"[none();].get(0,0)", "Option[None]"},
@@ -37,7 +40,8 @@ func TestMatrixTypeRejections(t *testing.T) {
 		{"[1].get(0,0)", "three-argument get requires Matrix"},
 		{"[1,2].toArray()", "requires Matrix"},
 		{"[1,2].toMatrix()", "requires Array[Array[T]]"},
-		{"[1,2].shape()", "requires Matrix"},
+		{`"abc".shape()`, "requires Array, Matrix or Tensor"},
+		{`[1].shape(0)`, "argument"},
 	} {
 		t.Run(tc.source, func(t *testing.T) { reject(t, tc.source, tc.want) })
 	}

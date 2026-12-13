@@ -11,7 +11,10 @@ func TestMatrixUncheckedEvaluation(t *testing.T) {
 		{"[1,2;]!=[[1,2]]", "true"},
 		{"let a=[1;2]; a[8,0]", "None"},
 		{"let a=[1;2]; a[0,8]", "None"},
-		{"[1,2;].shape()", "(1, 2)"},
+		{"[1,2;].shape()", "[1, 2]"},
+		{"[1,2].shape()", "[2]"},
+		{"[].shape()", "[0]"},
+		{"[[1],[2,3]].shape()", "[2]"},
 		{"[1;2].toArray()", "[[1], [2]]"},
 		{"[[1],[2]].toMatrix()", "Ok([1; 2])"},
 		{"[[1,2],[3]].toMatrix()", "Err(matrix requires rectangular rows)"},
@@ -33,7 +36,7 @@ func TestMatrixUncheckedEvaluation(t *testing.T) {
 		{"let a=[1;2]; a[0,0]=42", "cannot assign to immutable binding: a"},
 		{"[1;2].get(0)", "get(Matrix, row, column) requires exactly two coordinates"},
 		{"[1;2].get(0,true)", "matrix indices must be INTEGER"},
-		{"[1,2].shape()", "shape requires MATRIX"},
+		{`"abc".shape()`, "shape requires Array, Matrix or Tensor"},
 		{"[1,2].toMatrix()", "to_matrix requires an array of arrays"},
 	} {
 		t.Run(tc.source,func(t *testing.T){checkOperatorError(t,tc.source,tc.want)})

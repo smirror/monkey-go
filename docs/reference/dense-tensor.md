@@ -4,12 +4,13 @@
 > The current implementation still exposes three distinct types. The agreed
 > direction is to make Tensor the underlying family, with Array as its
 > rank-one specialization and Matrix as its rank-two specialization.
-> The following target contract is not yet implemented.
+> The following target contract is only partially implemented. Fixed-rank
+> spellings for rank 1 and 2, plus common rank(), size() and shape(), are available.
 
 ## Tensor-first type family (design target)
 
 The following decisions (Q1–Q13) are accepted for the migration in #465.
-They specify the target language, not features already implemented.
+They specify the target language; the current implementation is described below.
 
 ### Types and rank (Q1 A, Q2 A, Q3 B, Q4 A)
 
@@ -160,9 +161,13 @@ and dense workloads for allocations, retained memory and runtime.
 No performance improvement is assumed before measurement.
 
 The design choices are settled; the implementation and acceptance tests
-are still pending. The current APIs are documented below.
+are staged. The current APIs are documented below.
 
 Matrix remains rank two. Tensor[T] has runtime rank and shape.
+`shape()` returns `Array[i64]` for Array, Matrix and Tensor. For example,
+`[1, 2].shape()` is `[2]`, `[1, 2;].shape()` is `[1, 2]`, and a rank-zero
+Tensor has shape `[]`. Matrix no longer returns a tuple. Axis lengths are
+fresh values; updating the returned shape does not change the receiver.
 Both use an immutable buffer with shape, stride and offset metadata.
 Matrix transpose shares storage; updates copy logical order. Empty Matrix
 dimensions are valid (0,3 and 3,0 are distinct). Nested empty arrays

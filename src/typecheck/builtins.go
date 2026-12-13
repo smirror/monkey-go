@@ -88,7 +88,9 @@ func(c *checker)checkNonNumericBuiltin(call *builtinInvocation)*types.Type{
 		return c.sequenceMeasureBuiltin(call)
 	case "slice_axis", "broadcast_to":
 		return c.denseViewBuiltin(call)
-	case "shape", "to_array", "to_matrix", "to_tensor", "transpose", "reshape":
+	case "shape":
+		return c.sequenceShapeBuiltin(call)
+	case "to_array", "to_matrix", "to_tensor", "transpose", "reshape":
 		return c.matrixBuiltin(call)
 	case "ref", "read_ref", "write_ref":
 		return c.refBuiltin(call)

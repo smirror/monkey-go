@@ -8,7 +8,7 @@ func TestTypedRectangularMatrix(t *testing.T) {
 	executeTypedWant(t, s, "let mut m:Matrix[f64]=[1,2;3,4]; type(m)", "MATRIX")
 	executeTypedWant(t, s, "let copy=m; m[0,-1]=42; m", "[1.0, 42.0; 3.0, 4.0]")
 	executeTypedWant(t, s, "copy", "[1.0, 2.0; 3.0, 4.0]")
-	executeTypedWant(t, s, "m.shape()", "(2, 2)")
+	executeTypedWant(t, s, "m.shape()", "[2, 2]")
 	executeTypedWant(t, s, "m[-1,-1]", "4.0")
 	executeTypedWant(t, s, "m[3,0]", "None")
 	executeTypedWant(t, s, "m[0,3]", "None")

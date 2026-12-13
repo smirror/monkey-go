@@ -6,7 +6,7 @@ func TestMatrixMapPreservesShapeAndValues(t *testing.T){
 	for _,typed:=range []bool{false,true}{
 		s:=NewSession(Options{Typed:typed})
 		executeTypedWant(t,s,`let mut m=[1,2;3,4]; let mapped=m.map(fn(x){x*2}); mapped`,"[2, 4; 6, 8]")
-		executeTypedWant(t,s,`m[0,0]=9; (mapped.shape(),mapped[-1,-1])`,"((2, 2), 8)")
+		executeTypedWant(t,s,`m[0,0]=9; (mapped.shape(),mapped[-1,-1])`,"([2, 2], 8)")
 		executeTypedWant(t,s,`let mut n=0; [1,2;3,4].map(fn(x){n=n*10+x;x}); n`,"1234")
 		executeTypedWant(t,s,`let words=[1,2;].map(fn(x){string(x)}); words.get(0,1)`,"Some(2)")
 		executeTypedWant(t,s,`[1;].map(fn(x){none()}).get(0,0)`,"Some(None)")

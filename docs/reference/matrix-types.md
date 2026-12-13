@@ -5,9 +5,9 @@
 > The target is a rank-two specialization of Tensor, with Array as rank one.
 > Preserve the semicolon-delimited matrix literal and the distinction from
 > ragged nested arrays. See [Tensor-first type family](dense-tensor.md#tensor-first-type-family-design-target).
-> The current Matrix API below is unchanged until implementation. The target
-> annotation is [T;], Matrix[T] or Tensor[T, 2] (equivalent types). The target shape()
-> result is Array[i64]; transpose() remains available for rank two.
+> The annotation is `[T;]`, `Matrix[T]` or `Tensor[T, 2]` (equivalent spellings).
+> `shape()` now returns `Array[i64]` for all three sequence types;
+> `transpose()` remains available for rank two.
 
 Ordinary arrays and rectangular matrices are separate types. The type
 annotation `[T;]` is shorthand for `Matrix[T]`; `[[T]]` is still a nested
@@ -18,7 +18,7 @@ not supported.
 let a = [[1, 2], [3]]; // Array[Array[i64]], ragged rows allowed
 let mut b = [1, 2; 3, 4]; // Matrix[i64], shape (2, 2)
 b[0, 1] = 99;
-b.shape(); // (2, 2)
+b.shape(); // [2, 2]
 ```
 
 Commas separate elements; semicolons separate rows. A trailing semicolon
@@ -48,7 +48,7 @@ the updated Matrix and outer value containers without mutating aliases;
 a write outside the shape is a diagnostic. Matrix equality compares shape
 and elements structurally. Explicit Ref elements retain their identity.
 
-- `m.shape()`: Tuple[i64,i64] (rows, columns).
+- `m.shape()`: Array[i64] containing `[rows, columns]`. This replaces the former tuple result; use `get(0)` and `get(1)` for optional axis lookup.
 - `m.map(fn)`: Matrix[U], using a callback from T to U. Preserves shape,
   runs the callback exactly once per element in row-major order, and
   returns a new matrix without converting to nested arrays. Callback
@@ -66,7 +66,7 @@ Matrix literals remain nonempty; dimensions are runtime metadata.
 let m = [1, 2; 3, 4];
 m.map(fn(x) { x * 2 }); // [2, 4; 6, 8]
 m.map(fn(x) { string(x) }); // Matrix[String]
-m.shape(); // (2, 2)
+m.shape(); // [2, 2]
 ```
 
 Matrix.filter() is intentionally not supported because element removal
