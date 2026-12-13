@@ -22,29 +22,11 @@ func (p *Parser) parseNamedCallableDeclaration() ast.Statement {
 		if node := p.parseMethodBody(open, receiver, p.curToken); node != nil {node.ReceiverParameters=receiverParams;return node}
 		return nil
 	}
-	var owner,member token.Token
-	if p.peekTokenIs(token.DOT){
-		owner=name
-		p.nextToken()
-		if !p.expectPeek(token.IDENT){return nil}
-		member=p.curToken
-		name=member
-	}
 	fn := p.parseDeclaredFunction(open)
 	if fn == nil { return nil }
 	binding := open
 	binding.Type, binding.Literal = token.LET, "let"
-	node:=&ast.LetStatement{Token: binding, Name: identifier(name), Value: fn}
-	if owner.Literal!=""{
-		for _,param:=range fn.Parameters{
-			if param.Value=="self"&&param.Annotation==nil{
-				p.addError("associated functions do not have an implicit self parameter; use method",param.Token)
-				return nil
-			}
-		}
-		p.associateDeclaration(node,owner,member)
-	}
-	return node
+	return &ast.LetStatement{Token: binding, Name: identifier(name), Value: fn}
 }
 
 func (p *Parser) parseDeclaredFunction(open token.Token) *ast.FunctionLiteral {
@@ -64,6 +46,10 @@ func (p *Parser) parseDeclaredFunction(open token.Token) *ast.FunctionLiteral {
 func (p *Parser) parseMethodBody(open token.Token, receiver *ast.TypeExpression, name token.Token) *ast.MethodStatement {
 	fn := p.parseDeclaredFunction(open)
 	if fn == nil { return nil }
+	return p.methodFromFunction(open, receiver, name, fn)
+}
+
+func (p *Parser) methodFromFunction(open token.Token, receiver *ast.TypeExpression, name token.Token, fn *ast.FunctionLiteral) *ast.MethodStatement {
 	hidden := name
 	hidden.Literal = "$method$" + receiver.String() + "." + name.Literal
 	node := &ast.MethodStatement{Token: open, Receiver: receiver, Name: name, Binding: identifier(hidden), Function: fn}

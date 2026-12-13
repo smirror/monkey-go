@@ -63,13 +63,8 @@ type LetStatement struct {
 func (ls *LetStatement) statementNode()       {}
 func (ls *LetStatement) TokenLiteral() string { return ls.Token.Literal }
 func (ls *LetStatement) String() string {
-	if ls.AssociatedType!=nil {
-		name:=ls.AssociatedType.String()+"."+ls.AssociatedName.Literal
-		if ls.Constant {
-			if ls.Name.Annotation!=nil{name+=": "+ls.Name.Annotation.String()}
-			return "const "+name+" = "+ls.Value.String()+";"
-		}
-		return "fn "+name+strings.TrimPrefix(ls.Value.String(),"fn")
+	if ls.AssociatedType != nil {
+		return "impl " + ls.AssociatedType.String() + " {" + associatedMemberString(ls) + "}"
 	}
 	var out bytes.Buffer
 

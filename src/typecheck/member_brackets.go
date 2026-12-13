@@ -26,6 +26,16 @@ func (c *checker) memberBracketCall(node *ast.CallExpression,index *ast.IndexExp
 	field,ok:=index.Left.(*ast.FieldExpression)
 	if !ok{return nil}
 	if c.tensorZerosMember(field){return c.tensorZerosCall(node,index,ret)}
+	if qualifier, chosen := c.typeMemberQualifier(field); chosen {
+		if typ, ok := c.associatedMember(field, qualifier); ok {
+			if typ == nil || !c.chooseMemberBracket(index, true) { return nil }
+			fn := c.specializeScheme(index, schemeFromQuantified(typ), false)
+			if fn == nil { return nil }
+			c.result.Analysis.TypeApplications[index] = true
+			c.note(index, fn)
+			return c.callFunction(node, fn, ret)
+		}
+	}
 	owner:=c.expression(field.Left,nil,ret)
 	if owner.Kind()==types.Never||owner==nil{return owner}
 	if id,method:=c.lookupMethod(owner,field.Name.Literal);id!=0||method.Signature!=nil{

@@ -72,6 +72,9 @@ func nominalParameters(name string, params []*Type) (map[ID]bool, error) {
 }
 
 func (n *Nominal) Arity() int { return len(n.parameters) }
+
+// Parameters returns the immutable declaration binders in source order.
+func (n *Nominal) Parameters() []*Type { return slices.Clone(n.parameters) }
 func (n *Nominal) Kind() Kind { return n.kind }
 
 // Matches compares declaration identity, not names or instantiated fields.

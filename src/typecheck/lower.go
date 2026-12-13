@@ -117,7 +117,11 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 			return l.enumMember(n, nil, n.Span()), true
 		}
 	case *ast.CallExpression:
-		if field,ok:=n.Function.(*ast.FieldExpression);ok && l.result.associatedValues[field]!=0{
+		field, _ := n.Function.(*ast.FieldExpression)
+		if index, ok := n.Function.(*ast.IndexExpression); ok && l.result.Analysis.TypeApplications[index] {
+			field, _ = index.Left.(*ast.FieldExpression)
+		}
+		if field != nil && l.result.associatedValues[field] != 0 {
 			out:=*n
 			out.Function=l.associatedIdentifier(field,l.result.associatedValues[field])
 			out.CheckedSignature=l.result.callSignatures[n]

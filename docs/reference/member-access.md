@@ -87,29 +87,62 @@ used for exported module types, enum constructors and associated numeric
 operations. A user enum variant named parse is still its own constructor.
 See [recoverable decimal parsing](fixed-numeric.md#recoverable-decimal-parsing).
 
-## User-defined associated functions and constants
+## Inherent implementations
 
-In checked code, a locally declared closed nominal type may own an eager,
-monomorphic associated function or a folded constant. Declarations are
-at the top level and become available in declaration order.
+A top-level `impl Type { ... }` declares operations belonging to a previously
+declared local nominal type. It does not register an interface conformance.
+Like interface implementations, function definitions omit a redundant
+`fn` or `method` keyword. A first parameter of `self` or `mut self` defines
+an instance method; otherwise it defines an associated function.
+A `const` declaration defines a folded associated constant.
 
 ```monkey
 struct Point { x: i64, y: i64 }
-fn Point.origin() -> Point { new Point { x: 0, y: 0 } }
-const Point.DEFAULT_X: i64 = 6 * 7;
+impl Point {
+    origin() -> Point { new Point { x: 0, y: 0 } }
+    const DEFAULT_X: i64 = 6 * 7;
+    sum(self) -> i64 { self.x + self.y }
+}
 let make = Point.origin;
-make();
+make().sum();
 Point.DEFAULT_X;
 ```
 
-The qualifier is statically resolved; no value receiver is evaluated or
-passed. Functions may be used as callable values. Transparent aliases
-share the same nominal member table. Instance methods are independent.
-A duplicate associated name, an enum variant collision, or a collision
-with the numeric parse operation is rejected. Constants are immutable
-and folded using the ordinary constant declaration rules.
+The block is declaration-ordered and evaluates to Unit. Its members belong
+to the nominal declaration, not a separate runtime scope. Associated calls
+do not evaluate or pass a receiver. Functions can be used as callable
+values. Transparent aliases can qualify members of the same type, but
+cannot own an inherent impl. Duplicate associated names, enum variant
+collisions and collisions with the numeric parse operation are rejected.
+Instance methods remain a separate member category.
 
-This initial implementation does not export associated declarations from
-modules, support open generic owners or generic/lazy associated functions,
-or permit a qualified associated constant inside another constant initializer.
-The interpreter is supported; compiler and SMT coverage remain separate.
+The owner must be its bare declared name; all nominal type parameters
+are inherited automatically, in their declaration order.
+
+```monkey
+struct Box[T] { value: T }
+impl Box {
+    of(value: T) -> Box[T] { new Box[T] { value: value } }
+    get(self) -> T { self.value }
+}
+Box.of(42).get();
+Box[i64].of(42).get();
+```
+
+The checker normalizes inherited parameters using the accepted nominal
+descriptor or a preceding source declaration. Member-local generic
+parameters are allowed and cannot shadow inherited ones. The existing
+quantified callable rules still require each inherited parameter of an
+associated function to occur in its signature. Use explicit owner type
+arguments or inference at calls. Inherent implementations do not introduce
+conditional or specialized owner syntax: `impl[T] Box[T] { ... }` and
+`impl Box[i64] { ... }` are not accepted. Existing explicit interface
+implementations and standalone instance methods retain their syntax.
+
+The interpreter implementation does not yet export associated declarations
+from modules, support associated constants on generic owners or lazy
+associated functions, or permit a qualified associated constant inside
+another constant initializer. Generic owner parameters not mentioned in
+the callable signature require further design. Compiler and SMT coverage
+remain separate. The examples and regression tests in this change require CI
+verification.
