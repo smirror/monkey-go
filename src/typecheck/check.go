@@ -254,6 +254,7 @@ func (c *checker) finish() {
 	for call,typ:=range c.result.tensorNarrowTargets{c.result.tensorNarrowTargets[call]=c.solver.Resolve(typ)}
 	for expr,coercion:=range c.result.dynamicCoercions {
 		coercion.source=c.solver.Resolve(coercion.source)
+		coercion.target=c.solver.Resolve(coercion.target)
 		c.result.dynamicCoercions[expr]=coercion
 	}
 	c.result.Type = c.solver.Resolve(c.result.Type)

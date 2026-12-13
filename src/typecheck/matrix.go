@@ -10,7 +10,7 @@ func (c *checker) matrix(node *ast.MatrixLiteral, expected *types.Type, ret *ret
 		c.errorAt(node.Span(), "invalid rectangular matrix shape")
 		return nil
 	}
-	element := typeArgument(expected, types.Matrix, 0)
+	element := sequenceLiteralElement(expected, types.Matrix)
 	values := make([]*types.Type, len(node.Elements))
 	exits := false
 	for i, expr := range node.Elements {

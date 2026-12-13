@@ -11,7 +11,9 @@ import (
 type denseStorage struct {
 	shape, strides []int
 	offset, size int
-	data []Object
+	data []Object // compatibility boxed backing
+	backing arrayStorage // immutable chunked/packed Array backing, mutually exclusive with data
+	mode ArrayStorageMode
 }
 
 func shapeSize(shape []int) (int, bool) {
@@ -63,7 +65,7 @@ func (s denseStorage) position(coords []int64) (int, bool) {
 func (s denseStorage) at(coords ...int64) (Object, bool) {
 	p, ok := s.position(coords)
 	if !ok { return nil, false }
-	return s.data[p], true
+	return s.backingAt(p), true
 }
 
 func (s denseStorage) flat(i int) Object {
@@ -73,7 +75,7 @@ func (s denseStorage) flat(i int) Object {
 		p += (i%n)*s.strides[axis]
 		i /= n
 	}
-	return s.data[p]
+	return s.backingAt(p)
 }
 
 func (s denseStorage) materialize() []Object {
@@ -86,15 +88,19 @@ func (s denseStorage) reshape(shape []int) (denseStorage, bool) {
 	size,ok:=shapeSize(shape)
 	if !ok || size!=s.size {return denseStorage{},false}
 	out:=denseStorage{shape:slices.Clone(shape),strides:rowMajorStrides(shape,size),size:size}
-	if slices.Equal(s.strides,rowMajorStrides(s.shape,s.size)) {
+	if s.contiguous() {
 		out.data=s.data
+		out.backing=s.backing
+		out.mode=s.mode
 		out.offset=s.offset
 	} else { out.data=s.materialize() }
 	return out,true
 }
 
 func (s denseStorage) with(value Object, coords ...int64) (denseStorage,bool) {
-	if _,ok:=s.position(coords);!ok || !validMatrixValue(value){return denseStorage{},false}
+	position,ok:=s.position(coords)
+	if !ok || !validMatrixValue(value){return denseStorage{},false}
+	if updated,ok:=s.updateBacking(position,value);ok {return updated,true}
 	out:=denseStorage{shape:s.shape,strides:rowMajorStrides(s.shape,s.size),size:s.size,data:s.materialize()}
 	p,_:=out.position(coords)
 	out.data[p]=value

@@ -50,7 +50,8 @@ func emptyDense(shape []int) denseStorage {
 }
 
 func (s denseStorage) compactSelection() denseStorage {
-	if s.size >= len(s.data)-len(s.data)/2 {
+	length:=s.backingLen()
+	if s.size >= length-length/2 {
 		return s
 	}
 	return denseStorage{shape: s.shape, strides: rowMajorStrides(s.shape,s.size),
@@ -76,7 +77,7 @@ func (s denseStorage) broadcastTo(shape []int, limit int) (denseStorage, bool) {
 		return emptyDense(slices.Clone(shape)), true
 	}
 	return denseStorage{shape:slices.Clone(shape),strides:strides,
-		offset:s.offset,size:size,data:s.data}, true
+		offset:s.offset,size:size,data:s.data,backing:s.backing,mode:s.mode}, true
 }
 
 func (s denseStorage) broadcastStrides(shape []int) ([]int, bool) {
