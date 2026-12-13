@@ -20,7 +20,7 @@ const (
 	ExitUsage   = 2
 )
 
-const usage = "Usage: monkey [repl [--types] [--module-root DIR] | run [--types] [--module-root DIR] [--fs-root DIR] [--fs-write] <file> [args...] | check [--types] [--module-root DIR] <file> | verify --function NAME [options] <file> | help]\n"
+const usage = "Usage: monkey [repl [--types] [--module-root DIR] | run [--engine=interp|vm] [--types] [--module-root DIR] [--fs-root DIR] [--fs-write] <file> [args...] | check [--types] [--module-root DIR] <file> | verify --function NAME [options] <file> | help]\n"
 
 // Streams separates the process boundary from the command implementation.
 // Callers supply non-nil readers and writers.
@@ -87,6 +87,7 @@ func finishREPL(streams Streams, name string, modules engine.ModuleOptions, type
 }
 
 type fileExecution struct {
+	vm         bool
 	checkOnly  bool
 	checkTypes bool
 	typed      bool
@@ -132,6 +133,9 @@ func processSource(args []string, source string, streams Streams, mode fileExecu
 			return reportDiagnostics(streams.Err, result.Diagnostics)
 		}
 		return reportDiagnostics(streams.Err, engine.Check(args[0], source))
+	}
+	if mode.vm {
+		return executeVM(args, source, streams)
 	}
 	session := engine.NewSession(engine.Options{
 		Stdout: streams.Out, Args: args[1:], Files: mode.files,

@@ -71,6 +71,7 @@ func (e *encoder) validMatrix(t *types.Type,value string)(string,error){
 }
 
 func semanticEqualityRequired(t *types.Type)bool {
+	if t.Kind()==types.Defined{return semanticEqualityRequired(t.DefinedBase())}
 	if t.Kind()==types.Float || t.Kind()==types.Union {return true}
 	for _,child:=range t.Arguments(){if semanticEqualityRequired(child){return true}}
 	for _,field:=range t.Fields(){if semanticEqualityRequired(field.Type){return true}}

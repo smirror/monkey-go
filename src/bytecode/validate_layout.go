@@ -1,6 +1,9 @@
 package bytecode
 
-import "fmt"
+import (
+	"fmt"
+	"monkey-go/src/types"
+)
 
 func (p *Program) validateHeader() error {
 	if p == nil || p.Version != Version {
@@ -19,6 +22,8 @@ func (p *Program) validateLayout() error {
 	if p.Slots > MaxSlots {
 		return fmt.Errorf("global slot limit exceeded")
 	}
+	if len(p.TypeTargets)>MaxSlots{return fmt.Errorf("conversion target limit exceeded")}
+	for _,target:=range p.TypeTargets{if target==nil||!types.Concrete(target)||!types.ScalarConversionTarget(types.ScalarBase(target)){return fmt.Errorf("invalid scalar conversion target")}}
 	return p.validateConstants()
 }
 

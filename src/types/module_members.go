@@ -21,13 +21,22 @@ type ModuleImpl struct {
 	Contract *Interface
 }
 
+// ModuleAssociated uses the defining family identity; the callable's
+// leading quantified parameters are the inherited owner parameters.
+type ModuleAssociated struct {
+	Owner ID
+	Name string
+	Type *Type
+}
+
 type ModuleMembers struct {
 	Methods []ModuleMethod
 	Impls []ModuleImpl
+	Associated []ModuleAssociated
 }
 
 func (m ModuleMembers) clone() ModuleMembers {
-	return ModuleMembers{Methods:slices.Clone(m.Methods),Impls:slices.Clone(m.Impls)}
+	return ModuleMembers{Methods:slices.Clone(m.Methods),Impls:slices.Clone(m.Impls),Associated:slices.Clone(m.Associated)}
 }
 
 func (t *Type) PublicModuleMembers() ModuleMembers {
@@ -74,8 +83,24 @@ func ModuleBoundMethod(m ModuleMethod,receiver *Type)*Type{
 	return bound
 }
 
+// ExportsAssociatedOwner includes concrete aliases of a generic family.
+// Access through such an alias still fixes its owner type arguments.
+func ExportsAssociatedOwner(exported map[string]ExportedType,id ID)bool{
+	if id==""{return false}
+	for _,entry:=range exported{
+		if entry.Generic!=nil&&entry.Generic.ID()==id||entry.Closed!=nil&&entry.Closed.NominalIdentity()==id{return true}
+	}
+	return false
+}
+
 func (t *Type) validateModuleMembers(members ModuleMembers) error {
 	type methodKey struct {receiver ID;name string}
+	associated:=make(map[methodKey]bool)
+	for _,member:=range members.Associated{
+		key:=methodKey{member.Owner,member.Name}
+		if !ExportsAssociatedOwner(t.moduleTypes,member.Owner)||member.Name==""||!Concrete(member.Type)||associated[key]{return fmt.Errorf("invalid public associated member %s",member.Name)}
+		associated[key]=true
+	}
 	methods:=make(map[methodKey]ModuleMethod)
 	for _,m:=range members.Methods {
 		key:=methodKey{MethodReceiverKey(m.Receiver),m.Name}
@@ -92,15 +117,21 @@ func (t *Type) validateModuleMembers(members ModuleMembers) error {
 		methods[key]=m
 	}
 	type implKey struct {receiver,contract ID}
-	seen:=make(map[implKey]bool)
+	seen:=make(map[implKey]ModuleImpl)
 	for _,impl:=range members.Impls {
 		if impl.Contract==nil||!t.ExposesNominal(impl.Receiver){return fmt.Errorf("invalid public implementation")}
 		key:=implKey{MethodReceiverKey(impl.Receiver),impl.Contract.ID()}
-		if seen[key]{return fmt.Errorf("duplicate public implementation")}
-		seen[key]=true
+		if seen[key].Contract!=nil{return fmt.Errorf("duplicate public implementation")}
+		for _,old:=range seen{
+			if old.Contract.ID()==impl.Contract.ID()&&ReceiverTemplatesOverlap(old.Receiver,impl.Receiver){return fmt.Errorf("overlapping public implementation")}
+		}
+		seen[key]=impl
 		for _,required:=range impl.Contract.Methods(){
-			method:=methods[methodKey{impl.Receiver.ID(),required.Name}]
-			if method.Signature==nil{method=methods[methodKey{impl.Receiver.NominalIdentity(),required.Name}]}
+			var method ModuleMethod
+			for _,candidate:=range methods{
+				if candidate.Name!=required.Name{continue}
+				if _,matches:=ReceiverArguments(candidate.Receiver,impl.Receiver);matches{method=candidate;break}
+			}
 			if !ReceiverConditionsCompatible(method.Receiver,impl.Receiver)||!Equal(ModuleBoundMethod(method,impl.Receiver),required.Signature){
 				return fmt.Errorf("invalid public implementation method %s",required.Name)
 			}

@@ -85,12 +85,9 @@ func normalizeInherentImpls(program *ast.Program, previous *State) (*ast.Program
 					out.Statements = append(out.Statements, &method)
 				case *ast.LetStatement:
 					decl := *m
-					if m.Constant {
-						if len(names) != 0 {
-							report(m, "associated constants on generic owners are not supported yet")
-							continue
-						}
-					} else {
+					// Constants must be independent of inherited type parameters.
+					// Ordinary constant checking rejects unresolved owner names.
+					if !m.Constant {
 						fn := *m.Value.(*ast.FunctionLiteral)
 						fn.TypeParameters = append(implicitOwnerParameters(n.Receiver.Token, names), fn.TypeParameters...)
 						decl.Value = &fn

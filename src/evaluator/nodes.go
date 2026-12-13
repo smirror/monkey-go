@@ -165,14 +165,14 @@ func evalLetStatement(node *ast.LetStatement, env *object.Environment) object.Ob
 		return unsupportedAnnotation(node.Name.Annotation)
 	}
 	if literal, ok := node.Value.(*ast.FunctionLiteral); ok {
-		return declareFunction(node, literal, env)
+		return registerAssociated(node,declareFunction(node,literal,env),env)
 	}
 	value := eval(node.Value, env)
 	if isEvaluationExit(value) {
 		return value
 	}
 	env.DeclareResolvedSymbol(node.Name.Symbol(), value, node.Mutable, node.ResolvedBinding)
-	return value
+	return registerAssociated(node,value,env)
 }
 
 // Direct named function declarations bind themselves before capturing the

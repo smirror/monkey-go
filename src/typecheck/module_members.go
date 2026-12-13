@@ -9,19 +9,21 @@ import (
 	"slices"
 )
 
-func findImportedMethod(imports map[types.ID]*types.Type,key methodKey) (types.ModuleMethod,bool) {
+func findImportedMethod(imports map[types.ID]*types.Type,receiver *types.Type,name string) (types.ModuleMethod,bool) {
 	for _,ns:=range imports {
 		for _,m:=range ns.PublicModuleMembers().Methods {
-			if types.MethodReceiverKey(m.Receiver)==key.receiver && m.Name==key.name {return m,true}
+			if m.Name!=name{continue}
+			if _,ok:=types.ReceiverArguments(m.Receiver,receiver);ok{return m,true}
 		}
 	}
 	return types.ModuleMethod{},false
 }
 
-func findImportedImpl(imports map[types.ID]*types.Type,key implKey) (types.ModuleImpl,bool) {
+func findImportedImpl(imports map[types.ID]*types.Type,receiver *types.Type,contract types.ID) (types.ModuleImpl,bool) {
 	for _,ns:=range imports {
 		for _,impl:=range ns.PublicModuleMembers().Impls {
-			if types.MethodReceiverKey(impl.Receiver)==key.receiver && impl.Contract.ID()==key.contract {return impl,true}
+			if impl.Contract.ID()!=contract{continue}
+			if _,ok:=types.ReceiverArguments(impl.Receiver,receiver);ok{return impl,true}
 		}
 	}
 	return types.ModuleImpl{},false
@@ -62,6 +64,13 @@ func (c *checker) activateModule(ns *types.Type,site *ast.LetStatement) {
 				c.errorAt(site.Span(),"module import conflicts with local impl of %s",impl.Contract.Name());return
 			}
 		}
+		for _,old:=range c.moduleImports{
+			for _,previous:=range old.PublicModuleMembers().Impls{
+				if previous.Contract.ID()==impl.Contract.ID()&&types.ReceiverTemplatesOverlap(previous.Receiver,impl.Receiver)&&!types.Equal(previous.Receiver,impl.Receiver){
+					c.errorAt(site.Span(),"conflicting imported impl of %s",impl.Contract.Name());return
+				}
+			}
+		}
 	}
 	c.moduleImports=maps.Clone(c.moduleImports)
 	c.moduleImports[ns.ID()]=ns
@@ -90,9 +99,13 @@ func (c *checker) validMethodOwner(layout *types.Type,span token.Span,kind strin
 // generic family and re-exported closed aliases. No lexical IDs cross units.
 func (s *State) PublicModuleMembers(exported map[string]types.ExportedType) types.ModuleMembers {
 	methods:=make(map[methodKey]types.ModuleMethod)
+	associated:=make(map[methodKey]types.ModuleAssociated)
 	impls:=make(map[implKey]types.ModuleImpl)
 	for _,ns:=range s.moduleImports {
 		members:=ns.PublicModuleMembers()
+		for _,member:=range members.Associated{
+			if types.ExportsAssociatedOwner(exported,member.Owner){associated[methodKey{member.Owner,member.Name}]=member}
+		}
 		for _,m:=range members.Methods {
 			if types.ExportsNominal(exported,m.Receiver) {methods[methodKey{types.MethodReceiverKey(m.Receiver),m.Name}]=m}
 		}
@@ -115,7 +128,14 @@ func (s *State) PublicModuleMembers(exported map[string]types.ExportedType) type
 			impls[key]=types.ModuleImpl{Receiver:impl.receiver,Contract:impl.contract}
 		}
 	}
-	out:=types.ModuleMembers{Methods:slices.Collect(maps.Values(methods)),Impls:slices.Collect(maps.Values(impls))}
+	for key,id:=range s.associated{
+		if types.ExportsAssociatedOwner(exported,key.receiver){associated[key]=types.ModuleAssociated{Owner:key.receiver,Name:key.name,Type:s.bindings[id]}}
+	}
+	out:=types.ModuleMembers{Methods:slices.Collect(maps.Values(methods)),Impls:slices.Collect(maps.Values(impls)),Associated:slices.Collect(maps.Values(associated))}
+	slices.SortFunc(out.Associated,func(a,b types.ModuleAssociated)int{
+		if order:=cmp.Compare(a.Owner,b.Owner);order!=0{return order}
+		return cmp.Compare(a.Name,b.Name)
+	})
 	slices.SortFunc(out.Methods,func(a,b types.ModuleMethod)int {
 		if order:=cmp.Compare(a.Receiver.ID(),b.Receiver.ID());order!=0 {return order}
 		return cmp.Compare(a.Name,b.Name)

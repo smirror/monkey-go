@@ -8,7 +8,7 @@ import (
 )
 
 func TestInstructionRoundTrip(t *testing.T) {
-	instructions := []Instruction{{Constant, 0}, {Store, 1}, {Load, 1}, {Binary, 0}, {Negate, 0}, {Not, 0}, {Pop, 0}, {Jump, 12}, {JumpFalse, 12}, {JumpTrue, 12}, {Array, 2}, {Index, 0}, {Halt, 0}, {Return, 0}}
+	instructions := []Instruction{{Constant, 0}, {Store, 1}, {Load, 1}, {Binary, 0}, {Negate, 0}, {Not, 0}, {Pop, 0}, {Jump, 12}, {JumpFalse, 12}, {JumpTrue, 12}, {Array, 2}, {Index, 0}, {Halt, 0}, {Return, 0}, {CheckHashKey, 0}, {HashMap, 2}}
 	encoded, err := Encode(instructions)
 	if err != nil {
 		t.Fatal(err)
@@ -22,7 +22,7 @@ func TestInstructionRoundTrip(t *testing.T) {
 }
 
 func TestInvalidInstructions(t *testing.T) {
-	for _, inst := range []Instruction{{0, 0}, {Binary, 999}, {Halt, 1}} {
+	for _, inst := range []Instruction{{0, 0}, {Binary, 999}, {Halt, 1}, {CheckHashKey, 1}} {
 		if _, err := Encode([]Instruction{inst}); err == nil {
 			t.Fatal("accepted invalid instruction")
 		}
@@ -103,7 +103,7 @@ func TestProgramValidation(t *testing.T) {
 }
 
 func TestOperandValidation(t *testing.T) {
-	for _, inst := range []Instruction{{Load, 1}, {Store, 1}, {Jump, 0}, {JumpFalse, 2}, {Array, MaxStack+1}} {
+	for _, inst := range []Instruction{{Load, 1}, {Store, 1}, {Jump, 0}, {JumpFalse, 2}, {Array, MaxStack+1}, {HashMap, MaxStack/2+1}, {HashMap, ^uint32(0)}} {
 		data, _ := Encode([]Instruction{inst, {Halt, 0}})
 		p := &Program{Version: Version, Code: data, Spans: make([]token.Span, 2), Slots: 1}
 		if err := p.Validate(); err == nil {

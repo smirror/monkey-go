@@ -52,6 +52,9 @@ func (s *arraySliceStorage) Copy() []Object {
 }
 
 func copyStorageRange(storage arrayStorage, offset, length int) []Object {
+	if bulk,ok:=storage.(interface{copyRange(int,int)[]Object});ok{
+		return bulk.copyRange(offset,length)
+	}
 	values := make([]Object, length)
 	for i := range values {
 		values[i], _ = storage.At(int64(offset+i))

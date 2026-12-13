@@ -139,10 +139,17 @@ conditional or specialized owner syntax: `impl[T] Box[T] { ... }` and
 `impl Box[i64] { ... }` are not accepted. Existing explicit interface
 implementations and standalone instance methods retain their syntax.
 
-The interpreter implementation does not yet export associated declarations
-from modules, support associated constants on generic owners or lazy
-associated functions, or permit a qualified associated constant inside
-another constant initializer. Generic owner parameters not mentioned in
-the callable signature require further design. Compiler and SMT coverage
-remain separate. The examples and regression tests in this change require CI
-verification.
+Exporting a nominal type or a generic family from a checked module also
+exports its associated members. The defining closure and the original
+nominal identity are preserved on re-export. Runtime registration shares
+the module initialization transaction. Constants on generic owners are
+supported when their declared type and initializer are closed and independent
+of the inherited parameters; all applications share that immutable value.
+Associated functions accept ordinary by-name parameters, for example
+`choose(lazy value:i64)->i64 { value }`. Their checked callable modes
+apply equally to direct, generic, imported and first-class calls. Each
+use evaluates the argument afresh in its captured caller environment;
+unused arguments are not evaluated. Instance methods remain eager.
+Owner-dependent constants, qualified constant reads in constant
+initializers and owner parameters absent from callable signatures remain
+separate work. Compiler and SMT coverage remain separate.

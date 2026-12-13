@@ -209,7 +209,7 @@ The selected verification function remains monomorphic. Its checked direct calls
 to top-level generic functions may use inferred or explicit type arguments.
 The encoder specializes the checked body using the call's concrete signature,
 with separate substitutions at each call. Only supported concrete types and
-operations are admitted; dynamic dispatch and constrained method calls are
+operations are admitted; dynamic dispatch and constrained method calls without a concrete local witness are
 still rejected. A proof covers the reachable specializations, not every
 possible instantiation of a generic function.
 
@@ -338,16 +338,20 @@ postfix failure propagation. Existing strict-expression propagation and
 final value returns remain supported. No invariant or unbounded proof
 is implied.
 
-### Defined scalar types
+### Defined values
 
-Closed independent types whose ultimate base is an integer or Bool are
-supported in checked verification. SMT uses the base sort and range but
-keeps the declared type identity in each term. Only explicit immediate-base
-wrapping/unwrapping changes that identity; different nominal values remain
-unequal even when their payloads match. Integer arithmetic preserves the
-nominal result and checks overflow/division exactly as for the base.
-Defined float/string/composite payloads and defined HashMap keys remain
-unsupported by this initial extension.
+Closed independent types whose base has a supported SMT representation
+(including integer, Bool, f32/f64 and acyclic composite values) retain
+their nominal source identity while reusing the base's SMT sort. Explicit
+immediate-base wrapping and unwrapping preserve the checked value; tagged
+and union widening uses the ordinary checked encoding. Defined integer
+and float arithmetic retains nominal results, checked overflow and IEEE
+rounding. Equality requires the same nominal identity and uses the
+payload's semantic equality, including floating signed zeros in arrays.
+Closed integer/Bool-based defined HashMap keys are supported; different
+nominal key types occupy disjoint key domains even when their SMT sorts
+coincide. String, Ref/callable wrappers, unsupported composite bases and
+recursive layouts still fail closed.
 
 ### Recursive nominal layout boundary
 
@@ -359,3 +363,15 @@ an active type identity, rather than unfolding it indefinitely or claiming
 a proof. Bounded recursion of functions over acyclic values is unchanged.
 
 Pure Bool match guards use ordered conditional selection: an unsuccessful pattern skips its guard; a false guard continues; a failing guard on a matched pattern fails safety rather than falling through. Named Struct selectors and immutable destructuring are supported for supported nonrecursive layouts. Effectful guard state changes and control transfers outside the supported expression subset remain diagnostics.
+
+### Checked local methods
+
+A direct call to a local nominal method (including a method defined in an
+explicit impl) may be verified using its exact checked binding. Generic
+receiver and method-local binders must specialize to concrete types. The
+receiver is evaluated once before eager arguments; the same safety and
+recursion checks used for direct functions apply. Concrete constrained calls can additionally expand the exact local method
+identified by a checked conformance witness. The verifier does not infer
+implementations from method names. Missing, ambiguous, or imported
+witnesses are rejected. Dynamic dispatch, mutable parameters, unsupported
+captures and unsupported layouts still fail closed.

@@ -3,17 +3,23 @@ package bytecode
 import (
 	"fmt"
 	"monkey-go/src/token"
+	"monkey-go/src/types"
 )
 
 const MaxSlots = 4096
 const MaxStack = 4096
+const MaxCallDepth = 256
 
 type Program struct {
 	Version uint16
 	Code []byte
 	Constants []Literal
 	Spans []token.Span
+	CallNames map[int]string // optional source spelling for entered call frames
 	Slots uint32
+	Functions []Function
+	Templates []Template
+	TypeTargets []*types.Type
 }
 
 func (p *Program) Validate() error {
@@ -21,6 +27,12 @@ func (p *Program) Validate() error {
 		return err
 	}
 	count := len(p.Code)/InstructionWidth
+	if err:=p.validateFunctions(count);err!=nil{return err}
+	for pc,name:=range p.CallNames{
+		if pc<0||pc>=count||name==""{return fmt.Errorf("invalid call site metadata")}
+		inst,err:=Decode(p.Code,pc)
+		if err!=nil||(inst.Op!=Call&&inst.Op!=CallValue){return fmt.Errorf("invalid call site instruction")}
+	}
 	for pc := 0; pc < count; pc++ {
 		inst, err := Decode(p.Code, pc)
 		if err != nil {
