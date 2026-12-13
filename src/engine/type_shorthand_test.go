@@ -28,3 +28,18 @@ func TestMatrixTypeShorthandExecution(t *testing.T) {
 	executeTypedWant(t, s, `alias Grid[T]=[T;]; let g:Grid[i64]=[42;]; g.get(0,0)`, "Some(42)")
 	executeTypedWant(t, s, `let a:[i64;]?=some([1;2]); a`, "Some([1; 2])")
 }
+
+func TestFixedSequenceRankAliases(t *testing.T) {
+	s := NewSession(Options{Typed: true})
+	executeTypedWant(t, s, `let mut a:Tensor[i64,1]=[1,2]; let before:[i64]=a; a[0]=42; (before,a)`, "([1, 2], [42, 2])")
+	executeTypedWant(t, s, `alias Grid[T]=Tensor[T,2]; let m:Grid[i64]=[1,2;3,4]; let b:[i64;]=m; b.get(1,1)`, "Some(4)")
+	executeTypedWant(t, s, `fn id[T](x:T)->T{x}; id[Tensor[i64,2]]([1;2])`, "[1; 2]")
+}
+
+func TestSequenceRankAndSize(t *testing.T) {
+	for _, typed := range []bool{false, true} {
+		s := NewSession(Options{Typed: typed})
+		executeTypedWant(t,s,`let a=[1,2,3]; let m=[1,2;3,4]; let t=m.toTensor(); (a.rank(),a.size(),m.rank(),m.size(),t.rank(),t.size())`, "(1, 3, 2, 4, 2, 4)")
+		executeTypedWant(t,s,`let scalar=[42;].toTensor().reshape([]).unwrapOr([42;].toTensor()); ([1,2].push(3).size(), [[1],[2,3]].size(), scalar.rank(), scalar.size(), [1;].toTensor().broadcastTo([0,3]).unwrapOr([1;].toTensor()).size())`, "(3, 2, 0, 1, 0)")
+	}
+}

@@ -54,6 +54,16 @@ of a function. The postfix question mark in an executable expression still
 propagates Option/Result failure. Array indexing and HashMap semantics,
 generic binders, and all type checking rules are unchanged.
 
+## Fixed-rank Tensor spelling (migration stage)
+
+`Tensor[T, 1]` is another spelling for `Array[T]` / `[T]` and
+`Tensor[T, 2]` for `Matrix[T]` / `[T;]`. The nonnegative integer rank
+literal uses the ordinary integer-literal grammar. Other fixed ranks
+are not supported yet; `Tensor[T]` remains the runtime-rank type.
+No implicit conversion between fixed and runtime rank is introduced
+in this stage. `rank()` and `size()` are available on all three
+collection types; `size()` counts logical elements, not backing slots.
+
 ## Independent types
 
 ```monkey

@@ -5,6 +5,11 @@ import "testing"
 func TestCollectionTypeShorthandIdentity(t *testing.T) {
 	for _,tc:=range []struct{source,want string}{
 		{`let a:[i64]=[42]; let b:Array[i64]=a; b`,"Array[i64]"},
+		{`let a:Tensor[i64,1]=[42]; let b:[i64]=a; b`,"Array[i64]"},
+		{`let a:Tensor[i64,2]=[1;2]; let b:[i64;]=a; b`,"Matrix[i64]"},
+		{`alias Grid[T]=Tensor[T,2]; let a:Grid[i64]=[1;2]; a`,"Matrix[i64]"},
+		{`fn id[T](x:Tensor[T,1])->Tensor[T,1]{x}; id([42])`,"Array[i64]"},
+		{`fn id[T](x:T)->T{x}; id[Tensor[i64,2]]([1;2])`,"Matrix[i64]"},
 		{`let a:[i64;]=[1,2;3,4]; let b:Matrix[i64]=a; b`,"Matrix[i64]"},
 		{`let a:Matrix[i64]=[1;2]; let b:[i64;]=a; b`,"Matrix[i64]"},
 		{`fn id[T](x:T)->T{x}; id[[i64;]]([1;2])`,"Matrix[i64]"},
@@ -25,6 +30,8 @@ func TestCollectionTypeShorthandIdentity(t *testing.T) {
 	} {t.Run(tc.source,func(t *testing.T){checkType(t,tc.source,tc.want)})}
 	reject(t,`let x:{[i64]:i64}={}`,"HashMap key type must be hashable")
 	reject(t,`let x:i64?=42`,"cannot assign")
+	reject(t,`let x:Tensor[i64,2]=[1,2]`,"cannot assign")
+	reject(t,`let x:Tensor[i64,1]=[1;2]`,"cannot assign")
 	reject(t,`let x:[i64;]=[[1,2],[3,4]]`,"cannot assign")
 	reject(t,`let x:[[i64]]=[1,2;3,4]`,"cannot assign")
 }

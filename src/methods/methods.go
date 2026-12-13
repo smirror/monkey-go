@@ -28,6 +28,7 @@ var operations = map[string]string{
 	"transpose": "transpose",
 	"reshape": "reshape",
 	"rank": "dense_rank",
+	"size": "dense_size",
 	"sliceAxis": "slice_axis",
 	"broadcastTo": "broadcast_to",
 	"sum": "dense_sum",

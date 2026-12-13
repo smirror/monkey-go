@@ -3,6 +3,7 @@ package parser
 import (
 	"monkey-go/src/ast"
 	"monkey-go/src/token"
+	"strconv"
 )
 
 // Type grammar in annotations, aliases and explicit type arguments:
@@ -125,6 +126,10 @@ func (p *Parser) parseNamedType(qualified bool) *ast.TypeExpression {
 	if !p.peekTokenIs(token.LBRACKET) {
 		return named
 	}
+	return p.parseNamedTypeArguments(named)
+}
+
+func (p *Parser) parseNamedTypeArguments(named *ast.TypeExpression) *ast.TypeExpression {
 	p.nextToken()
 	for {
 		p.nextToken()
@@ -137,6 +142,9 @@ func (p *Parser) parseNamedType(qualified bool) *ast.TypeExpression {
 			break
 		}
 		p.nextToken()
+		if p.hasFixedSequenceRank(named) {
+			return p.parseFixedSequenceRank(named)
+		}
 	}
 	if !p.expectPeek(token.RBRACKET) {
 		return nil
@@ -238,4 +246,39 @@ func (p *Parser) parseConstraintName() *ast.TypeExpression {
 	}
 	p.locate(typ,start)
 	return typ
+}
+
+// A rank literal is special only in the second argument of the
+// unqualified built-in Tensor spelling.
+func (p *Parser) hasFixedSequenceRank(named *ast.TypeExpression) bool {
+	if named.Qualifier.Literal != "" || named.Token.Literal != "Tensor" {
+		return false
+	}
+	return len(named.Arguments) == 1 && p.peekTokenIs(token.INT)
+}
+
+// During the staged Tensor migration, ranks one and two normalize to the
+// existing checked representations. Retain the ordinary value-index probe.
+// Other ranks must not be silently erased to the dynamic Tensor type.
+func (p *Parser) parseFixedSequenceRank(named *ast.TypeExpression) *ast.TypeExpression {
+	p.nextToken()
+	rank, err := strconv.ParseUint(p.curToken.Literal, 0, 64)
+	if err != nil {
+		p.addError("invalid Tensor rank literal", p.curToken)
+		return nil
+	}
+	var name string
+	switch rank {
+	case 1:
+		name = "Array"
+	case 2:
+		name = "Matrix"
+	default:
+		p.addError("fixed Tensor ranks other than 1 and 2 are not supported yet", p.curToken)
+		return nil
+	}
+	if !p.expectPeek(token.RBRACKET) {
+		return nil
+	}
+	return shorthandType(named.Token, name, named.Arguments[0])
 }
