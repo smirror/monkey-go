@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   smt:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
@@ -36,7 +36,7 @@ jobs:
         run: go test ./src/verify ./src/cli -count=1
 
   orc:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
