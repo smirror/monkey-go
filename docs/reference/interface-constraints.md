@@ -117,7 +117,7 @@ activation, ownership, and initialization rules.
 ```monkey
 interface Reader { read(self) -> i64 }
 struct Box[T] { value: T }
-impl[T] Box[T]: Reader {
+impl Box: Reader {
     read(self) { 42 }
 }
 fn read[R: Reader](x: R) -> i64 { x.read() }
@@ -167,3 +167,8 @@ Only a single named bound per parameter is supported. Overlapping
 templates of the same method or contract are rejected conservatively
 even when their conditions might be disjoint. Conditional or unbounded
 open templates can fix closed receiver arguments but cannot compete within the same family/contract.
+
+For an unconditional family implementation, `impl Box: Reader { ... }`
+inherits `Box`'s declaration parameters. This uses the same checked receiver
+and conformance as the older explicit `impl[T] Box[T]: Reader`. Explicit
+conditional and concrete applications still use their existing forms.

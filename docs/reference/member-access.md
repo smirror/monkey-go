@@ -146,3 +146,8 @@ another constant initializer. Generic owner parameters not mentioned in
 the callable signature require further design. Compiler and SMT coverage
 remain separate. The examples and regression tests in this change require CI
 verification.
+
+Prefer an inherent `impl Type` block to standalone `method` declarations.
+An unconditional interface implementation also inherits the declared owner
+parameters with `impl Box: Reader`; explicit receiver constraints retain their
+existing contract semantics.

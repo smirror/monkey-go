@@ -3,14 +3,16 @@
 ```monkey
 struct Point { x: i64, y: i64 }
 
-method Point.sum(self) {
-    self.x + self.y
-}
+impl Point {
+    sum(self) {
+        self.x + self.y
+    }
 
-method Point.move(mut self, dx: i64, dy: i64) -> Point {
-    self.x += dx;
-    self.y += dy;
-    self
+    move(mut self, dx: i64, dy: i64) -> Point {
+        self.x += dx;
+        self.y += dy;
+        self
+    }
 }
 
 let p = new Point { x: 1, y: 2 };
@@ -19,7 +21,7 @@ p.sum(); // 3
 q.sum(); // 10
 ```
 
-A direct top-level declaration `method Type.name(self, ...)` attaches
+An inherent top-level `impl Type { name(self, ...) { ... } }` attaches
 an operation to a previously declared nominal Struct, Enum or defined numeric type. It reuses
 the callable header and body.
 The first parameter must be `self` or `mut self`, with its type
@@ -79,9 +81,11 @@ separate method sets when no overlapping family-wide method exists.
 ```monkey
 struct Box[T] { value: T }
 
-method[T] Box[T].get(self) -> T { self.value }
-method[T] Box[T].map[U](self, f: fn(T) -> U) -> Box[U] {
-    new Box[U] { value: f(self.value) }
+impl Box {
+    get(self) -> T { self.value }
+    map[U](self, f: fn(T) -> U) -> Box[U] {
+        new Box[U] { value: f(self.value) }
+    }
 }
 
 let b = new Box { value: 42 }
@@ -110,3 +114,12 @@ The same template can be exported by a typed module exporting the nominal
 family. Module imports retain the existing explicit activation and
 coherence rules. The interpreter caches concrete bodies on the original
 method closure. This is not generic VM or SMT method compilation.
+
+## Migration
+
+Use `impl Type` for new instance and associated members, inheriting the owner
+parameters from the type declaration. The older standalone `method` syntax
+(including explicit receiver binders) remains temporarily accepted for existing
+programs and backend fixtures. Specialized or conditional standalone methods
+are not silently widened into unconditional impls. Removing that syntax requires
+migration and a separate decision about their conditional receiver semantics.
