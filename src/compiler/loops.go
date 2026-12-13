@@ -87,7 +87,6 @@ func(c *compiler) rangeCall(node *ast.CallExpression){
 	name,ok:=node.Function.(*ast.Identifier)
 	if !ok{c.fail(node,"unsupported compiled call");return}
 	binding:=c.checked.Analysis.Bindings[c.checked.Analysis.References[name].Binding]
-	if index,ok:=c.functions[binding.ID];ok{c.directCall(node,index);return}
 	if binding.Kind!=semantic.BuiltinBinding||binding.Symbol.Name!="range"||len(node.Arguments)<1||len(node.Arguments)>3{
 		c.fail(node,"unsupported compiled call");return
 	}

@@ -39,8 +39,10 @@ func (c *compiler) expression(node ast.Expression) {
 		c.prefix(n)
 	case *ast.IfExpression:
 		c.conditional(n)
+	case *ast.FunctionLiteral:
+		c.functionValue(n)
 	case *ast.CallExpression:
-		if !c.conversionCall(n){c.rangeCall(n)}
+		if !c.conversionCall(n){c.callValue(n)}
 	default:
 		c.collection(node)
 	}
