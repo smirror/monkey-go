@@ -16,7 +16,7 @@ func normalizeInherentImpls(program *ast.Program, previous *State) (*ast.Program
 	}
 	found := false
 	for _, stmt := range program.Statements {
-		if n, ok := stmt.(*ast.ImplStatement); ok && n.Contract == nil {
+		if n, ok := stmt.(*ast.ImplStatement); ok && (n.Contract == nil || implicitImplOwner(n)) {
 			found = true
 			break
 		}
@@ -63,6 +63,13 @@ func normalizeInherentImpls(program *ast.Program, previous *State) (*ast.Program
 			}
 		case *ast.ImplStatement:
 			if n.Contract != nil {
+				// Only a bare local generic family inherits its binders.
+				// Explicit conditional and concrete receiver implementations
+				// retain their existing contract semantics.
+				if names := owners[n.Receiver.Token.Literal]; implicitImplOwner(n) && len(names) != 0 {
+					out.Statements = append(out.Statements, inheritContractOwner(n, names))
+					continue
+				}
 				break
 			}
 			names, ok := owners[n.Receiver.Token.Literal]
@@ -73,16 +80,7 @@ func normalizeInherentImpls(program *ast.Program, previous *State) (*ast.Program
 			for _, member := range n.Members {
 				switch m := member.(type) {
 				case *ast.MethodStatement:
-					method := *m
-					receiver := *m.Receiver
-					method.ReceiverParameters = implicitOwnerParameters(n.Receiver.Token, names)
-					receiver.Arguments = implicitOwnerParameters(n.Receiver.Token, names)
-					method.Receiver = &receiver
-					binding := *m.Binding
-					binding.Value = "$method$" + receiver.String() + "." + m.Name.Literal
-					binding.Token.Literal = binding.Value
-					method.Binding = &binding
-					out.Statements = append(out.Statements, &method)
+					out.Statements = append(out.Statements, inheritMethodOwner(m, names))
 				case *ast.LetStatement:
 					decl := *m
 					// Constants must be independent of inherited type parameters.
@@ -128,4 +126,40 @@ func implicitOwnerParameters(owner token.Token, names []string) []*ast.TypeExpre
 		params = append(params, param)
 	}
 	return params
+}
+
+func implicitImplOwner(n *ast.ImplStatement) bool {
+	return n.Receiver != nil && n.Receiver.Form == ast.NamedType &&
+		n.Receiver.Qualifier.Literal == "" && len(n.Receiver.Arguments) == 0 &&
+		len(n.ReceiverParameters) == 0
+}
+
+func inheritMethodOwner(m *ast.MethodStatement, names []string) *ast.MethodStatement {
+	method := *m
+	receiver := *m.Receiver
+	method.ReceiverParameters = implicitOwnerParameters(receiver.Token, names)
+	receiver.Arguments = implicitOwnerParameters(receiver.Token, names)
+	method.Receiver = &receiver
+	binding := *m.Binding
+	binding.Value = "$method$" + receiver.String() + "." + m.Name.Literal
+	binding.Token.Literal = binding.Value
+	method.Binding = &binding
+	return &method
+}
+
+func inheritContractOwner(n *ast.ImplStatement, names []string) *ast.ImplStatement {
+	out := *n
+	receiver := *n.Receiver
+	receiver.Arguments = implicitOwnerParameters(receiver.Token, names)
+	out.Receiver = &receiver
+	out.ReceiverParameters = implicitOwnerParameters(receiver.Token, names)
+	binding := *n.Binding
+	binding.Value = "$impl$" + receiver.String() + ":" + n.Contract.String()
+	binding.Token.Literal = binding.Value
+	out.Binding = &binding
+	out.Methods = make([]*ast.MethodStatement, len(n.Methods))
+	for i, method := range n.Methods {
+		out.Methods[i] = inheritMethodOwner(method, names)
+	}
+	return &out
 }
