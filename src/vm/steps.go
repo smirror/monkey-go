@@ -20,6 +20,8 @@ func (m *machine) step(inst bytecode.Instruction, span token.Span) *object.Error
 	case bytecode.Pop:
 		_, failure := m.take(1)
 		return failure
+	case bytecode.Call:
+		return m.call(inst.Arg)
 	case bytecode.Load:
 		return m.load(inst.Arg)
 	case bytecode.Store:

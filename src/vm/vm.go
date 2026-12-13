@@ -22,6 +22,7 @@ type machine struct {
 	stack []object.Object
 	pc int
 	loops []loopFrame
+	calls []callFrame
 }
 
 func Run(program *bytecode.Program) Result {
@@ -41,9 +42,12 @@ func (m *machine) run() Result {
 		}
 		switch inst.Op {
 		case bytecode.Halt:
+			if len(m.calls)!=0{return failureResult(invalid("Halt inside function"))}
 			return m.halt()
 		case bytecode.Return:
-			return m.returnValue(m.program.Spans[pc])
+			if len(m.calls)==0{return m.returnValue(m.program.Spans[pc])}
+			if err:=m.returnFromCall();err!=nil{return failureResult(located(err,m.program.Spans[pc]))}
+			continue
 		}
 		m.pc++
 		span := m.program.Spans[pc]

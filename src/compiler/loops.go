@@ -17,8 +17,9 @@ func(c *compiler) allocateSlot(name *ast.Identifier)(uint32,bool){
 	id:=c.checked.Analysis.Declarations[name]
 	binding:=c.checked.Analysis.Bindings[id]
 	frame:=c.checked.Analysis.Frames[binding.Frame]
-	if id==0||frame==nil||frame.Kind!=semantic.RootFrame||
-		(binding.Kind!=semantic.GlobalBinding&&binding.Kind!=semantic.LocalBinding&&binding.Kind!=semantic.IterationBinding){
+	if id==0||frame==nil||
+		(c.frame==0&&frame.Kind!=semantic.RootFrame)||(c.frame!=0&&binding.Frame!=c.frame)||
+		(binding.Kind!=semantic.GlobalBinding&&binding.Kind!=semantic.LocalBinding&&binding.Kind!=semantic.IterationBinding&&binding.Kind!=semantic.ParameterBinding){
 		c.fail(name,"only root bindings and root-frame loop locals are supported")
 		return 0,false
 	}
@@ -86,6 +87,7 @@ func(c *compiler) rangeCall(node *ast.CallExpression){
 	name,ok:=node.Function.(*ast.Identifier)
 	if !ok{c.fail(node,"unsupported compiled call");return}
 	binding:=c.checked.Analysis.Bindings[c.checked.Analysis.References[name].Binding]
+	if index,ok:=c.functions[binding.ID];ok{c.directCall(node,index);return}
 	if binding.Kind!=semantic.BuiltinBinding||binding.Symbol.Name!="range"||len(node.Arguments)<1||len(node.Arguments)>3{
 		c.fail(node,"unsupported compiled call");return
 	}

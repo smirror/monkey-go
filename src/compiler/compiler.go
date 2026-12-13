@@ -21,6 +21,8 @@ type compiler struct {
 	slots map[semantic.BindingID]uint32
 	loops map[semantic.LoopID]*compiledLoop
 	nextLoop uint32
+	frame semantic.FrameID
+	functions map[semantic.BindingID]uint32
 	failure *diagnostic.Diagnostic
 }
 
