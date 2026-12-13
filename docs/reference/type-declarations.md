@@ -22,7 +22,7 @@ identity and behavior. Do not change a transparent alias into a nominal
 type by accident.
 
 Only direct top-level declarations are supported, with no redefinition,
-reserved-type collisions, or forward/recursive alias dependencies. A
+reserved-type collisions, or recursive transparent alias dependencies. Forward aliases are allowed within nominal declaration groups. A
 generic parameter cannot shadow an already declared type name. Invalid targets are diagnosed during checking.
 No runtime bindings are installed. A declaration yields Unit when
 executed after checked lowering. Like macros, type names commit with a
@@ -170,18 +170,18 @@ an explicit callable annotation.
 
 ## Recursive nominal types
 
-Top-level struct and enum declarations form one forward declaration group,
-including mixed generic and non-generic declarations. The group starts at
-its first nominal declaration and extends across ordinary value statements
-and simple transparent aliases up to its last nominal declaration. All group
-identities are reserved before field and variant types are resolved. A
-declaration may refer to itself or another type in the group, including
-one declared later. Earlier declarations, aliases and imports remain
-visible. Simple unqualified name aliases between nominal declarations are resolved
-in source order after nominal identities are reserved. Other aliases,
-independent type declarations, interfaces, methods, impls and direct imports
-still delimit groups. Value statements are checked and executed in written
-order; only type identities/layouts are available forward.
+Top-level struct, enum and transparent alias declarations form a forward
+group when the group contains at least one nominal declaration. Identities
+are reserved before aliases and field/variant types are resolved. Complex
+closed aliases can reference other aliases and later nominal identities;
+alias dependencies are resolved in dependency order, and alias-only cycles
+are rejected. A group may use types from previously imported modules, and
+a module may export a nominal type defined through such a group.
+Independent type declarations, interfaces, methods, impls and direct imports
+still delimit groups. Ordinary statements execute in written order.
+Alias-only declaration sequences retain their sequential rules. Imports are
+not hoisted; cyclic module imports and cross-import forward declarations
+remain unsupported.
 
 ```monkey
 struct Root { child: Option[Branch[i64]] }
