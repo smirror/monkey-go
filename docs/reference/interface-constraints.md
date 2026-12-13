@@ -58,8 +58,11 @@ is necessary.
 
 ## Generic checking
 
-A quantified parameter may name one previously declared interface:
-`fn read[T: Reader](value: T)`. The ordinary [generic signature inference](explicit-generics.md)
+A quantified parameter may name one or more previously declared interfaces:
+`fn read[T: Reader](value: T)` or `fn transfer[T: Reader + Writer](value: T)`.
+A conjunction requires explicit conformance to every named contract. Bound
+order and repetitions do not change quantified identity. Methods from all
+bounds are available, but conflicting signatures for one name are rejected. The ordinary [generic signature inference](explicit-generics.md)
 rules apply. Call-site type arguments are inferred or given explicitly.
 
 ```monkey
@@ -96,7 +99,7 @@ retain lexical captures and value semantics. In a typed REPL, an
 implementation is registered only when execution reaches the entire block.
 
 Typed execution (`--types`) is required. Automatic constraint inference,
-multiple bounds, interface inheritance, generic
+interface inheritance, generic
 interface methods, associated types, default methods, intrinsic conformance
 and user-defined operators are not supported. The compiler/VM does not
 execute this subset.
@@ -161,7 +164,7 @@ earlier concrete conformance. A later declaration cannot retroactively
 justify an earlier call. Module metadata preserves the receiver bounds.
 No runtime fallback or structural interface matching is introduced.
 
-Only a single named bound per parameter is supported. Overlapping
+Multiple named bounds are supported on function and receiver binders, including qualified module contracts. Overlapping
 templates of the same method or contract are rejected conservatively
 even when their conditions might be disjoint. Conditional or unbounded
 open templates can fix closed receiver arguments but cannot compete within the same family/contract.
