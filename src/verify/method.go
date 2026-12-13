@@ -43,3 +43,35 @@ func (e *encoder) checkedMethodCall(n *ast.CallExpression,id semantic.BindingID,
 	if err==nil&&!types.Equal(out.typ,result){return term{},unsupported(n,"method call result type mismatch")}
 	return out,err
 }
+
+// checkedConstraintWitness uses only concrete conformance evidence recorded
+// by the checker. Coherence makes a local witness unique for a receiver and
+// nominal contract. Do not infer conformance from the receiver's method names
+// or reconstruct a declaration-order registry in the verifier.
+func(e *encoder) checkedConstraintWitness(n *ast.CallExpression,contract *types.Interface)(semantic.BindingID,error){
+	field,ok:=n.Function.(*ast.FieldExpression)
+	if !ok{return 0,unsupported(n,"missing checked constrained receiver")}
+	receiver:=e.nodeType(field.Left)
+	switch receiver.Kind(){
+	case types.Struct,types.Enum,types.Defined:
+	default:return 0,unsupported(n,"constrained call requires a concrete nominal receiver")
+	}
+	if !types.Concrete(receiver){return 0,unsupported(n,"open constrained receiver")}
+	required,ok:=contract.Method(field.Name.Literal)
+	if !ok{return 0,unsupported(n,"missing checked constraint method")}
+	var selected semantic.BindingID
+	for _,w:=range e.analysis.ConstraintWitnesses{
+		if !types.Equal(w.Argument,receiver)||!contract.Includes(w.Contract){continue}
+		signature,ok:=w.Contract.Method(field.Name.Literal)
+		if !ok||!types.Equal(signature,required){continue}
+		if w.ImportedMethods[field.Name.Literal].Signature!=nil{
+			return 0,unsupported(n,"imported constraint witness has no local body")
+		}
+		id:=w.Methods[field.Name.Literal]
+		if id==0{continue}
+		if selected!=0&&selected!=id{return 0,unsupported(n,"ambiguous checked constraint witness")}
+		selected=id
+	}
+	if selected==0{return 0,unsupported(n,"missing concrete checked constraint witness")}
+	return selected,nil
+}
