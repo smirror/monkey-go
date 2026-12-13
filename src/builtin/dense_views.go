@@ -30,14 +30,17 @@ func sliceSequenceAxis(value object.Object,axis,start,stop int64)object.Object{
 	case *object.Array:
 		if axis==0||axis==-1{return v.Slice(start,stop)}
 	case *object.Matrix:
-		out,ok:=v.SliceAxis(axis,start,stop)
-		if ok{return out}
+		return sliceAxisResult(v.SliceAxis(axis,start,stop))
 	case *object.Tensor:
-		out,ok:=v.SliceAxis(axis,start,stop)
-		if ok{return out}
+		return sliceAxisResult(v.SliceAxis(axis,start,stop))
 	default:return runtimeError("sliceAxis requires Matrix or Tensor")
 	}
 	return runtimeError("sliceAxis axis out of range")
+}
+
+func sliceAxisResult[T object.Object](value T,ok bool)object.Object {
+	if !ok{return runtimeError("sliceAxis axis out of range")}
+	return value
 }
 
 func sliceAxisArguments(args []object.Object)(int64,int64,int64,bool){
