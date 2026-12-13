@@ -1,0 +1,66 @@
+package typecheck
+
+import (
+	"monkey-go/src/ast"
+	"monkey-go/src/types"
+)
+
+func (c *checker) sequenceGetType(call *builtinInvocation, receiver *types.Type) *types.Type {
+	rank, known := receiver.SequenceRank()
+	count := len(call.args)-1
+	if count == 1 {
+		return c.singleCoordinateType(call, receiver, rank, known)
+	}
+	if known && count != rank {
+		c.coordinateArityError(call, rank, count)
+		return nil
+	}
+	for i := 1; i < len(call.args); i++ {
+		if c.builtinArg(call,i,types.I64).Kind()==types.Never { return types.NeverType }
+	}
+	return construct(types.Option, receiver.Arguments()[0])
+}
+
+func (c *checker) singleCoordinateType(call *builtinInvocation, receiver *types.Type, rank int, known bool) *types.Type {
+	syntax := call.node.Arguments[1]
+	var hint *types.Type
+	if literal, ok := syntax.(*ast.ArrayLiteral); ok {
+		hint = construct(types.Array, types.I64)
+		if known && len(literal.Elements) != rank {
+			c.coordinateArityError(call, rank, len(literal.Elements))
+		}
+	}
+	arg := c.builtinArg(call,1,hint)
+	if arg.Kind()==types.Never { return arg }
+	if arg.Kind()==types.Array {
+		c.require(arg,construct(types.Array,types.I64),syntax.Span())
+	} else {
+		if known && rank != 1 { c.coordinateArityError(call, rank, 1) }
+		c.require(arg,types.I64,syntax.Span())
+	}
+	return construct(types.Option, receiver.Arguments()[0])
+}
+
+func (c *checker) coordinateArityError(call *builtinInvocation, rank, count int) {
+	if rank == 2 {
+		c.errorAt(call.node.Span(), "get(Matrix, row, column) requires exactly two coordinates, got %d",count)
+		return
+	}
+	c.errorAt(call.node.Span(), "get requires exactly %d coordinates, got %d",rank,count)
+}
+
+func (c *checker) sequenceTransposeType(call *builtinInvocation, receiver *types.Type) *types.Type {
+	switch receiver.Kind() {
+	case types.Array,types.Matrix,types.Tensor:
+	default:
+		c.errorAt(call.node.Span(),"transpose requires Array, Matrix or Tensor")
+		return nil
+	}
+	if len(call.args)==1 {
+		if receiver.Kind()==types.Matrix { return receiver }
+		c.arity(call.node,2,2)
+		return nil
+	}
+	if c.builtinArg(call,1,construct(types.Array,types.I64)).Kind()==types.Never { return types.NeverType }
+	return receiver
+}

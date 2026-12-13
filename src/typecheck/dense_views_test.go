@@ -20,7 +20,7 @@ func TestDenseViewTypes(t *testing.T){
 }
 func TestDenseViewTypeRejections(t *testing.T){
 	for _,tc:=range []struct{source,want string}{
-		{"[1,2;].transpose([1,0])","wrong number of arguments"},
+		{"[1,2;].transpose([true])","cannot assign"},
 		{"[1,2;].toTensor().transpose()","wrong number of arguments"},
 		{"[1,2;].toTensor().transpose([true])","cannot assign"},
 		{"[1,2;].sliceAxis(true,0,1)","cannot assign"},

@@ -207,7 +207,9 @@ let row = [1, 2, 3;].toTensor();
 row.broadcastTo([2, 3]) // Ok(Tensor(shape=[2 3], values=[1, 2, 3, 1, 2, 3]))
 ```
 
-Matrix.transpose() retains its no-argument rank-two contract.
+Matrix.transpose() retains its no-argument rank-two contract. All three
+sequence kinds also accept an explicit full axis permutation; Array accepts
+[0] or [-1] and preserves its value. Dynamic Tensor requires explicit axes.
 Tensor.transpose(axes) requires a complete permutation, including negative
 axes counted from the end. A duplicate or out-of-range axis is a diagnostic.
 Matrix and Tensor both support sliceAxis(axis,start,stop), a value operation

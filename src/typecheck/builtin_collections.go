@@ -85,10 +85,13 @@ func supportsLength(value *types.Type) bool {
 func(c *checker)collectionGet(call *builtinInvocation)*types.Type{
 	collection:=c.builtinArg(call,0,nil)
 	switch collection.Kind(){
-	case types.Tensor:return c.tensorGet(call,collection)
-	case types.Matrix:return c.matrixGet(call,collection)
+	case types.Array, types.Matrix, types.Tensor:
+		return c.sequenceGetType(call, collection)
 	}
-	if len(call.args)==3{return c.matrixGet(call,collection)}
+	if len(call.args)!=2 {
+		c.errorAt(call.node.Span(), "get requires exactly one key or index")
+		return nil
+	}
 	index:=c.builtinArg(call,1,c.hashKeyHint(collection,call.node.Arguments[1]))
 	return c.positionalIndexType(collection,index,indexSite{syntax:call.node.Arguments[1],span:call.node.Span(),optional:true})
 }

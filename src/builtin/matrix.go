@@ -3,19 +3,9 @@ package builtin
 import "monkey-go/src/object"
 
 func matrixGet(matrix *object.Matrix, coords []object.Object) object.Object {
-	if len(coords) != 2 {
-		return runtimeError("get(Matrix, row, column) requires exactly two coordinates")
-	}
-	row, rok := coords[0].(*object.Integer)
-	column, cok := coords[1].(*object.Integer)
-	if !rok || !cok {
-		return runtimeError("matrix indices must be INTEGER")
-	}
-	value, present := matrix.At(row.Value, column.Value)
-	if !present {
-		return &object.Option{}
-	}
-	return presentElement(value)
+	return sequenceGet(coords, 2, func(indices []int64) (object.Object, bool) {
+		return matrix.At(indices[0], indices[1])
+	})
 }
 
 // MatrixShape returns the logical axis lengths of any sequence as a fresh Array.

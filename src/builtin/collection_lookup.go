@@ -65,9 +65,13 @@ func Index(collection, index object.Object) object.Object {
 // from an absent position or key.
 func Get(args ...object.Object) object.Object {
 	if len(args) > 0 {
-		if tensor,ok:=args[0].(*object.Tensor);ok{return tensorGet(tensor,args[1:])}
-		if matrix, ok := args[0].(*object.Matrix); ok {
-			return matrixGet(matrix, args[1:])
+		switch v := args[0].(type) {
+		case *object.Array:
+			return sequenceGet(args[1:], 1, func(coords []int64) (object.Object, bool) { return v.At(coords[0]) })
+		case *object.Matrix:
+			return matrixGet(v, args[1:])
+		case *object.Tensor:
+			return tensorGet(v, args[1:])
 		}
 	}
 	if len(args) != 2 {

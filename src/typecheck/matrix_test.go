@@ -37,7 +37,7 @@ func TestMatrixTypeRejections(t *testing.T) {
 		{"let mut m=[1;2]; m[0,0]=true", "cannot assign Bool to i64"},
 		{"let mut m=[1;2]; m[0]=[3]", "exactly two coordinates"},
 		{"[1;2].get(0)", "exactly two coordinates"},
-		{"[1].get(0,0)", "three-argument get requires Matrix"},
+		{"[1].get(0,0)", "requires exactly 1 coordinates"},
 		{"[1,2].toArray()", "requires Matrix"},
 		{"[1,2].toMatrix()", "requires Array[Array[T]]"},
 		{`"abc".shape()`, "requires Array, Matrix or Tensor"},

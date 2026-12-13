@@ -16,6 +16,9 @@ func TestSequenceVerificationZ3(t *testing.T){
 	}
 	for _,tc:=range []struct{name,source string; options verify.Options;want verify.Status}{
 		{"array input length","fn f(a:Array[i64]){a.len()>=0}",verify.Options{Function:"f",Prove:true},verify.Verified},
+		{"array coordinate vector","fn f(){[42].get([0]).unwrapOr(0)==42}",verify.Options{Function:"f",Prove:true},verify.Verified},
+		{"matrix coordinate vector","fn f(){[1,2;3,4].get([1,0]).unwrapOr(0)==3}",verify.Options{Function:"f",Prove:true},verify.Verified},
+		{"dynamic coordinate vector","fn f(){let coords=[0]; [1;2].get(coords)==none()}",verify.Options{Function:"f",Prove:true},verify.Verified},
 		{"array shape","fn f(a:Array[i64]){a.shape()==[a.len()]}",verify.Options{Function:"f",Prove:true},verify.Verified},
 		{"matrix shape is not transposed","fn f(){[1,2;].shape()==[2,1]}",verify.Options{Function:"f",Prove:true},verify.Failed},
 		{"array input domain","fn f(a:Array[u8]){match a.get(0){Option.None=>true,Option.Some(x)=>x<=255}}",verify.Options{Function:"f",Prove:true},verify.Verified},
