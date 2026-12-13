@@ -153,3 +153,10 @@ unused arguments are not evaluated. Instance methods remain eager.
 Owner-dependent constants, qualified constant reads in constant
 initializers and owner parameters absent from callable signatures remain
 separate work. Compiler and SMT coverage remain separate.
+
+Standalone `method Type.name(self, ...)` remains the primary declaration
+syntax for type-specific instance methods, while `impl Type: Interface`
+registers explicit conformance. The existing inherent block for associated
+members remains available; its supported instance-member syntax is not
+removed or made mandatory. An unconditional `impl Box: Reader` inherits
+its owner parameters; explicit conditional and specialized forms are unchanged.
