@@ -16,6 +16,7 @@ const (
 	GroupedType
 	ImplType // parser-only anonymous bound before normalization
 	DynamicType
+	ConstraintIntersection // parser-only conjunction of named generic bounds
 )
 
 type TypeParameter struct {
@@ -45,6 +46,8 @@ func (t *TypeExpression) String() string {
 	switch t.Form {
 	case UnionType:
 		return typeStrings(t.Arguments, " | ")
+	case ConstraintIntersection:
+		return typeStrings(t.Arguments," + ")
 	case FunctionType:
 		return t.functionString()
 	case GroupedType:
