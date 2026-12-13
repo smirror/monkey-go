@@ -9,3 +9,8 @@ func TestTaggedSequenceWidenTypes(t *testing.T){
 	reject(t,"let a=some([true]); let b:Option[Tensor[i64]]=a; b","cannot assign")
 	reject(t,"let a=[[1]]; let b:Array[Tensor[i64]]=a; b","cannot assign")
 }
+
+func TestGenericSequenceWidenTypes(t *testing.T){
+	checkType(t,"fn f[T](x:Tensor[T]){x}; f([1,2])","Tensor[i64]")
+	checkType(t,"fn f[T](x:Option[Tensor[T]]){x}; let a=some([1,2]); f(a)","Option[Tensor[i64]]")
+}
