@@ -13,7 +13,7 @@ method Point.move(mut self, dx: i64, dy: i64) -> Point {
     self
 }
 
-let p = new Point { x: 1, y: 2 };
+let p = Point { x: 1, y: 2 };
 let q = p.move(3, 4);
 p.sum(); // 3
 q.sum(); // 10
@@ -51,7 +51,7 @@ binding. It does not modify the caller's binding, even when the caller
 uses let mut. Return the updated value and assign it explicitly:
 
 ```monkey
-let mut p = new Point { x: 1, y: 2 };
+let mut p = Point { x: 1, y: 2 };
 p = p.move(3, 4);
 ```
 
@@ -82,10 +82,10 @@ struct Box[T] { value: T }
 
 method[T] Box[T].get(self) -> T { self.value }
 method[T] Box[T].map[U](self, f: fn(T) -> U) -> Box[U] {
-    new Box[U] { value: f(self.value) }
+    Box[U] { value: f(self.value) }
 }
 
-let b = new Box { value: 42 }
+let b = Box { value: 42 }
 b.get() // 42
 b.map(fn(x) { string(x) }).value // text value "42"
 b.map[String](fn(x) { string(x) }).value // "42"

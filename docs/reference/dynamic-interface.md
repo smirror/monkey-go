@@ -4,7 +4,7 @@
 interface Reader { read(self) -> i64 }
 struct Number { value:i64 }
 impl Number:Reader { read(self) { self.value } }
-let r: dyn Reader = new Number {value:42}
+let r: dyn Reader = Number {value:42}
 r.read() // 42
 fn read[T:Reader](x:T)->i64 { x.read() }
 read(r) // 42, specialized at dyn Reader

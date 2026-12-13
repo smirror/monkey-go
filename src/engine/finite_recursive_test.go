@@ -10,9 +10,9 @@ func TestAlternatingRecursiveSpecializations(t *testing.T){
 }
 func TestResetRecursiveLayoutAndUpdates(t *testing.T){
 	s:=NewSession(Options{Typed:true})
-	executeTypedWant(t,s,`struct Fixed[T]{value:T,next:Option[Fixed[i64]]};let mut root=new Fixed[String]{value:"x",next:some(new Fixed{value:41,next:none()})};let old=root;root=new Fixed{value:"y",next:some(new Fixed{value:42,next:none()})};(root.next.unwrapOr(new Fixed{value:0,next:none()}).value,old.next.unwrapOr(new Fixed{value:0,next:none()}).value)`,"(42, 41)")
+	executeTypedWant(t,s,`struct Fixed[T]{value:T,next:Option[Fixed[i64]]};let mut root=Fixed[String]{value:"x",next:some(Fixed{value:41,next:none()})};let old=root;root=Fixed{value:"y",next:some(Fixed{value:42,next:none()})};(root.next.unwrapOr(Fixed{value:0,next:none()}).value,old.next.unwrapOr(Fixed{value:0,next:none()}).value)`,"(42, 41)")
 	typedFailureWant(t,s,`struct Bad[T]{next:Bad[i64]}`,"cannot construct a finite value")
-	executeTypedWant(t,s,`struct Bad[T]{value:T};new Bad{value:42}.value`,"42")
+	executeTypedWant(t,s,`struct Bad[T]{value:T};Bad{value:42}.value`,"42")
 }
 func TestFiniteRecursiveModule(t *testing.T){
 	s:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:memoryModules{

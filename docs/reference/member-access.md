@@ -17,7 +17,7 @@ match event {
 };
 
 struct Point { x: i64, y: i64 }
-let point = new Point { x: 1, y: 2 };
+let point = Point { x: 1, y: 2 };
 point.x;
 [3, 1, 2].sort().get(0);
 ```
@@ -99,7 +99,7 @@ A `const` declaration defines a folded associated constant.
 ```monkey
 struct Point { x: i64, y: i64 }
 impl Point {
-    origin() -> Point { new Point { x: 0, y: 0 } }
+    origin() -> Point { Point { x: 0, y: 0 } }
     const DEFAULT_X: i64 = 6 * 7;
     sum(self) -> i64 { self.x + self.y }
 }
@@ -122,7 +122,7 @@ are inherited automatically, in their declaration order.
 ```monkey
 struct Box[T] { value: T }
 impl Box {
-    of(value: T) -> Box[T] { new Box[T] { value: value } }
+    of(value: T) -> Box[T] { Box[T] { value: value } }
     get(self) -> T { self.value }
 }
 Box.of(42).get();

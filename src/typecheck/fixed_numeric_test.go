@@ -32,7 +32,7 @@ func TestFixedNumericInference(t *testing.T) {
 		{"let a: Matrix[f32]=[1,2;3,4]; a","Matrix[f32]"},
 		{"let mut h:HashMap[u8,i32]={1:42}; h[2]=7; h.get(1)","Option[i32]"},
 		{"let mut a:Array[i32]=[1]; a[0]+=1; a","Array[i32]"},
-		{"struct P{x:i32}; method P.next(mut self)->P{self.x+=1;self}; new P{x:1}.next().x","i32"},
+		{"struct P{x:i32}; method P.next(mut self)->P{self.x+=1;self}; P{x:1}.next().x","i32"},
 		{"enum E{A(u8)}; match E.A(42){E.A(n)=>n}","u8"},
 		{"let id=fn[T](x:T)->T{x}; id[u8](42)","u8"},
 		{"const a:u8=42; const b=a+1; b","u8"},

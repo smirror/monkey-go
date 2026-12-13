@@ -8,7 +8,7 @@ import (
 func (p *Parser) parseMatchExpression() ast.Expression {
 	node := &ast.MatchExpression{Token: p.curToken}
 	p.nextToken()
-	node.Subject = p.parseExpression(LOWEST)
+	node.Subject = p.parseBlockHeader()
 	if node.Subject == nil || !p.expectPeek(token.LBRACE) {
 		return nil
 	}

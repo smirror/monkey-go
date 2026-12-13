@@ -139,10 +139,10 @@ semantics remain in effect.
 
 ```monkey
 struct Point { x: f64, y: f64 }
-let p = new Point { y: 2, x: 1 };
+let p = Point { y: 2, x: 1 };
 p.x;
 alias Position = Point;
-let q: Position = new Point { x: 1.0, y: 2.0 };
+let q: Position = Point { x: 1.0, y: 2.0 };
 p == q;
 ```
 
@@ -155,8 +155,9 @@ Non-generic recursive and forward-referenced structs are supported within
 a nominal declaration group (see below). Structural record subtyping is not supported;
 see [user-defined methods](user-methods.md) for methods. Direct top-level declarations only.
 
-The explicit new prefix avoids ambiguity with if/match/loop bodies; new and
-struct are contextual identifiers. Initializers must name each declared
+The `new` record-construction prefix is no longer accepted. `new` remains
+an ordinary identifier and `struct` is contextual. The control-header rule
+below avoids ambiguity with if/match/loop bodies. Initializers must name each declared
 field exactly once. They evaluate in written order but values are stored
 in declaration order. A field access has the declared type, not an
 optional lookup; missing fields are static errors. Unchecked construction
@@ -192,8 +193,8 @@ unsupported.
 ```monkey
 struct Root { child: Option[Branch[i64]] }
 struct Branch[T] { value: T, parent: Option[Root] }
-let root = new Root {
-    child: some(new Branch { value: 42, parent: none() })
+let root = Root {
+    child: some(Branch { value: 42, parent: none() })
 }
 ```
 
@@ -232,8 +233,8 @@ struct Tree { value: i64, children: Array[Tree] }
 struct A { b: B }
 struct B { a: Option[A] }
 
-let leaf = new Tree { value: 42, children: [] }
-let x = new A { b: new B { a: none() } }
+let leaf = Tree { value: 42, children: [] }
+let x = A { b: B { a: none() } }
 ```
 
 A mandatory recursive cycle without a finite construction is a static
@@ -254,9 +255,9 @@ yet translate recursive layouts; unsupported verification fails explicitly.
 struct Box[T] { value: T }
 struct Pair[A, B] { first: A, second: B }
 
-let a = new Box[i64] { value: 42 };
-let b = new Box { value: "text" };
-let c: Box[u8] = new Box { value: 255 };
+let a = Box[i64] { value: 42 };
+let b = Box { value: "text" };
+let c: Box[u8] = Box { value: 255 };
 
 fn get[T](box: Box[T]) {
     box.value
@@ -281,7 +282,7 @@ callable signatures instantiate concrete layouts before execution; no
 runtime inference from payload values is needed.
 
 ```monkey
-fn wrap[T](x: T) -> Box[T] { new Box[T] { value: x } }
+fn wrap[T](x: T) -> Box[T] { Box[T] { value: x } }
 wrap(42).value; // 42
 wrap("text").value; // text
 ```
@@ -296,7 +297,7 @@ declared generic family.
 
 ```monkey
 struct Point { x: i64, y: i64 }
-let a = new Point { x: 1, y: 2 };
+let a = Point { x: 1, y: 2 };
 let mut b = a;
 b.x += 41;
 a.x; // 1
@@ -325,7 +326,7 @@ See [member access](member-access.md).
 ## Module-qualified types
 
 A typed module may export a concrete type or generic nominal family. Use
-`lib.Point`, `lib.Box[i64]` in annotations, and `new lib.Point { ... }` in
+`lib.Point`, `lib.Box[i64]` in annotations, and `lib.Point { ... }` in
 construction. A local alias `alias Point = lib.Point` preserves nominal
 identity. See [typed modules](typed-modules.md) for visibility and the
 static-only export contract.
@@ -390,3 +391,14 @@ remain unchanged. Recursive enum coverage expands only the portions
 inspected by a finite pattern. Generic functions and methods specialize
 these layouts through their checked callable signatures. Recursive
 VM and SMT datatype translation remain unsupported.
+
+## Record literal spelling
+
+Use `Point { x: 1, y: 2 }` for construction, with the opening brace on the
+same line as the type qualifier. The type may be generic or module-qualified.
+The literal uses the same field checking, nominal identity and value semantics
+as the former `new Point { ... }` spelling, which is now rejected.
+In an unparenthesized `if`, `while`, `for` or `match` header, braces delimit
+its body. Parenthesize a record literal there (e.g. `match (Point { x: 1, y: 2 }) { ... }`),
+or use it inside an already delimited argument list. Empty records follow the
+same rule. A type name is still not a runtime value.

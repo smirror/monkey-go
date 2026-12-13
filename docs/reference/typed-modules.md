@@ -77,8 +77,8 @@ fn sum(p: Point) { p.x + p.y }
 ```monkey
 // main.mk
 let geo = import("geometry.mk")
-let p: geo.Point = new geo.Point { x: 20, y: 22 }
-let boxed: geo.Box[u8] = new geo.Box { value: 42 }
+let p: geo.Point = geo.Point { x: 20, y: 22 }
+let boxed: geo.Box[u8] = geo.Box { value: 42 }
 alias Position = geo.Point
 
 let event = geo.Event.Move(p)
@@ -136,7 +136,7 @@ impl Number: api.Reader {
 let api = import("reader.mk")
 let numbers = import("numbers.mk")
 
-let n = new numbers.Number { value: 21 }
+let n = numbers.Number { value: 21 }
 print(n.read())       // 21
 print(api.double(n))  // 42
 
@@ -145,7 +145,7 @@ impl Local: api.Reader {
     read(self) { self.value }
 }
 fn read[T: api.Reader](x: T) { x.read() }
-print(api.double(new Local { value: 21 })) // 42
+print(api.double(Local { value: 21 })) // 42
 ```
 
 Qualified interface names are constraints, not value types. The same

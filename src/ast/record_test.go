@@ -6,7 +6,7 @@ import (
 )
 
 func TestRecordSyntaxCopyAndRendering(t *testing.T) {
-	p := parseModifyProgram(t, "struct Point {x: i64}; new Point {x: 42}.x")
+	p := parseModifyProgram(t, "struct Point {x: i64}; Point {x: 42}.x")
 	copied := ast.Modify(p, func(node ast.Node) ast.Node {return node}).(*ast.Program)
 	decl := p.Statements[0].(*ast.StructStatement)
 	other := copied.Statements[0].(*ast.StructStatement)
@@ -23,11 +23,11 @@ func assertRecordCopy(t *testing.T, original,copied *ast.Program) {
 	t.Helper()
 	a:=original.Statements[1].(*ast.ExpressionStatement).Expression.(*ast.FieldExpression)
 	b:=copied.Statements[1].(*ast.ExpressionStatement).Expression.(*ast.FieldExpression)
-	if a.String()!="(new Point {x: 42}.x)" || a.TokenLiteral()!="." {
+	if a.String()!="(Point {x: 42}.x)" || a.TokenLiteral()!="." {
 		t.Fatal(a.String())
 	}
 	x,y:=a.Left.(*ast.RecordLiteral),b.Left.(*ast.RecordLiteral)
-	if x.TokenLiteral()!="new" {
+	if x.TokenLiteral()!="Point" {
 		t.Fatal("missing record token")
 	}
 	if x.Type==y.Type || x.Fields[0].Value==y.Fields[0].Value {

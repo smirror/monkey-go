@@ -9,7 +9,7 @@ import (
 )
 
 func TestCheckedRecordLoweringRetainsNominalLayout(t *testing.T){
-	checked:=engine.AnalyzeTypes("record.mk","struct P{x:f64}; new P{x:42}")
+	checked:=engine.AnalyzeTypes("record.mk","struct P{x:f64}; P{x:42}")
 	if len(checked.Diagnostics)!=0{t.Fatal(checked.Diagnostics)}
 	program,err:=typecheck.LowerInterpreter(checked)
 	if err!=nil{t.Fatal(err)}

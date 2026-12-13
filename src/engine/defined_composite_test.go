@@ -19,6 +19,6 @@ func TestDefinedTaggedAndNominalValues(t *testing.T){
 	executeTypedWant(t,s,`alias Raw=Option[i64];type Maybe=Raw;let x=Maybe(none());let y=Maybe(some(42));(Raw(x),Raw(y),x==Maybe(none()))`,"(None, Some(42), true)")
 	executeTypedWant(t,s,`alias R=Result[i64,String];type Outcome=R;R(Outcome(err("bad")))`,"Err(bad)")
 	executeTypedWant(t,s,`alias V=i64|String;type Value=V;let x=Value(42);V(x)`,"42")
-	executeTypedWant(t,s,`struct P{x:i64};type Wrapped=P;let a=Wrapped(new P{x:42});P(a).x`,"42")
+	executeTypedWant(t,s,`struct P{x:i64};type Wrapped=P;let a=Wrapped(P{x:42});P(a).x`,"42")
 	executeTypedWant(t,s,`enum E{Empty,Full(i64)};type Boxed=E;E(Boxed(E.Full(42)))`,"E.Full(42)")
 }

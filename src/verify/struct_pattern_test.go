@@ -20,7 +20,7 @@ var structPatternCases=[]struct{name,source string;want verify.Status}{
 	{"nested destructure","struct P{x:i64};struct Outer{p:P};fn f(v:Outer){let Outer{p:P{x:n}}=v;n==v.p.x}",verify.Verified},
 	{"generic","struct Box[T]{value:T};fn same[T](b:Box[T])->Bool{match b{Box[T]{value:x}=>x==b.value}};fn f(b:Box[i64]){same(b)}",verify.Verified},
 	{"counterexample","struct P{x:u8};fn f(p:P){match p{P{x:n}=>n<255}}",verify.Failed},
-	{"nonselected fault","struct P{x:Bool};fn f(){match new P{x:true}{P{x:true}=>1,P{x:false}=>1/0}}",verify.Verified},
+	{"nonselected fault","struct P{x:Bool};fn f(){match (P{x:true}){P{x:true}=>1,P{x:false}=>1/0}}",verify.Verified},
 }
 
 func TestStructPatternQueryConstruction(t *testing.T){
