@@ -73,17 +73,30 @@ a function may specify its result after ->. The separate type grammar is:
 
 ```text
 type       = atom { "|" atom }
-atom       = [ module "." ] name [ "[" type { "," type } "]" ]
-           | "(" [ type ] ")"
+atom       = primary { "?" }
+primary    = [ module "." ] name [ "[" type { "," type } "]" ]
+           | "[" type "]"
+           | "{" type ":" type "}"
+           | "(" [ type [ "," [ type { "," type } [ "," ] ] ] ] ")"
            | "fn" [ "[" typeParameter { "," typeParameter } "]" ] "(" [ parameter { "," parameter } ] ")" "->" type
 parameter  = [ "lazy" ] type
 typeParameter = name [ ":" name ]
 ```
 
-Examples: i64, Array[Option[i64]], i64 | None, fn(lazy i64) -> String,
-(fn(i64) -> i64) | None. Empty parentheses denote Unit; `Tuple[T, U]` describes a fixed-length
-positional value. A singleton tuple uses `(x,)`.
-A function result consumes a full type expression. Square brackets introduce
+Examples: i64, [i64?], {String: [i64?]}, (i64, Bool), i64 | None,
+fn(lazy i64) -> String, (fn(i64) -> i64) | None.
+The collection and Option shorthand is normalized to the existing named type
+constructors: `[T]` = `Array[T]`, `{K: V}` = `HashMap[K,V]`,
+`(A, B)` = `Tuple[A,B]`, `T?` = `Option[T]`.
+Both spellings are valid; there is no new runtime type or nullable reference.
+`()` denotes Unit, `(T)` groups, and `(T,)` denotes a singleton tuple.
+Postfix `?` binds more tightly than union: `T? | U` differs from `(T | U)?`.
+Repeated suffixes nest Option rather than flattening it. A function result
+consumes a full type expression, so `fn()->T?` returns Option while
+`(fn()->T)?` is an optional callable. In value expressions `?` is still
+propagation. Type shorthand in explicit type arguments retains the existing
+value-index alternative whenever the bracket contents are also an expression.
+Square brackets introduce
 type arguments in annotation contexts and distinct type parameter names after
 the fn keyword, as in `fn[T](x: T) -> T { x }`. Ordinary indexing/array literals
 retain their meaning. Explicit type argument calls use `f[T](x)`; lexical
