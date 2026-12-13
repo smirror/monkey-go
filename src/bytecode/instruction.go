@@ -26,6 +26,8 @@ const (
 	Index
 	Halt
 	Return
+	CheckHashKey
+	HashMap
 )
 
 type Instruction struct {
@@ -58,14 +60,14 @@ func Decode(data []byte, pc int) (Instruction, error) {
 
 func (i Instruction) validate() error {
 	switch i.Op {
-	case Constant, Load, Store, Jump, JumpFalse, JumpTrue, Array:
+	case Constant, Load, Store, Jump, JumpFalse, JumpTrue, Array, HashMap:
 		return nil
 	case Binary:
 		if _, ok := BinarySymbol(i.Arg); ok {
 			return nil
 		}
 		return fmt.Errorf("unknown binary operator %d", i.Arg)
-	case Pop, Negate, Not, Index, Halt, Return:
+	case Pop, Negate, Not, Index, Halt, Return, CheckHashKey:
 		if i.Arg == 0 {
 			return nil
 		}

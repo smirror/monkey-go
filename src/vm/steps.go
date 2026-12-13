@@ -71,6 +71,10 @@ func (m *machine) operation(inst bytecode.Instruction, span token.Span) *object.
 		return m.binary(inst, span)
 	case bytecode.Negate, bytecode.Not:
 		return m.unary(inst.Op, span)
+	case bytecode.CheckHashKey:
+		return m.checkHashKey()
+	case bytecode.HashMap:
+		return m.hashMap(inst.Arg)
 	case bytecode.Array:
 		values, failure := m.take(inst.Arg)
 		if failure != nil {

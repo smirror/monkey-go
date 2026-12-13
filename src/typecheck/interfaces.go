@@ -62,6 +62,10 @@ func (c *checker) checkObligations() bool {
 }
 
 func (c *checker) satisfiesConstraint(actual *types.Type,o constraintObligation) bool {
+	if parts:=o.contract.Components();len(parts)>1{
+		for _,contract:=range parts{part:=o;part.contract=contract;if !c.satisfiesConstraint(actual,part){return false}}
+		return true
+	}
 	if actual.Kind()==types.Dynamic {
 		if actual.DynamicContract().Includes(o.contract) {
 			c.result.Analysis.ConstraintWitnesses=append(c.result.Analysis.ConstraintWitnesses,semantic.ConstraintWitness{Span:o.span,Argument:actual,Contract:o.contract})

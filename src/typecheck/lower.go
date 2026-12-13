@@ -67,6 +67,7 @@ func (l interpreterLowering) node(node ast.Node) (ast.Node, bool) {
 		name.Annotation = nil
 		out.Name = &name
 		out.ResolvedBinding = uint64(l.result.Analysis.Declarations[n.Name])
+		out.AssociatedOwner=l.result.associatedOwners[n]
 		return &out, true
 	case *ast.DestructureStatement:
 		return l.destructure(n), true
@@ -103,6 +104,7 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 		if n.ModuleExports {return l.moduleExportTuple(n),true}
 	case *ast.FieldExpression:
 		if id:=l.result.associatedValues[n];id!=0{return l.associatedIdentifier(n,id),false}
+		if owner:=l.result.importedAssociated[n];owner!=""{out:=*n;out.AssociatedOwner=owner;return &out,false}
 		if target:=l.result.numericParseValues[n];target!=nil{
 			out:=*n
 			out.NumericParseTarget=target
@@ -124,6 +126,15 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 		if field != nil && l.result.associatedValues[field] != 0 {
 			out:=*n
 			out.Function=l.associatedIdentifier(field,l.result.associatedValues[field])
+			out.CheckedSignature=l.result.callSignatures[n]
+			out.Arguments=make([]ast.Expression,len(n.Arguments))
+			for i,arg:=range n.Arguments{out.Arguments[i]=ast.Rewrite(arg,l.node).(ast.Expression)}
+			return &out,false
+		}
+		if field!=nil&&l.result.importedAssociated[field]!=""{
+			out:=*n
+			callee:=*field;callee.AssociatedOwner=l.result.importedAssociated[field]
+			out.Function=&callee
 			out.CheckedSignature=l.result.callSignatures[n]
 			out.Arguments=make([]ast.Expression,len(n.Arguments))
 			for i,arg:=range n.Arguments{out.Arguments[i]=ast.Rewrite(arg,l.node).(ast.Expression)}

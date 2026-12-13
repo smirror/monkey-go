@@ -61,6 +61,7 @@ func (c *checker) associatedDeclaration(node *ast.LetStatement, ret *returns) *t
 		}
 	}
 	c.associated[key] = c.binding(node.Name)
+	c.result.associatedOwners[node]=identity
 	typ := c.let(node, ret)
 	if !node.Constant && !explicit && typ.Kind() == types.Quantified {
 		c.errorAt(node.Span(), "associated function requires a closed signature or explicit type parameters")
@@ -70,16 +71,26 @@ func (c *checker) associatedDeclaration(node *ast.LetStatement, ret *returns) *t
 }
 
 func (c *checker) associatedMember(field *ast.FieldExpression, qualifier *ast.TypeExpression) (*types.Type, bool) {
-	if qualifier == nil || qualifier.Qualifier.Literal != "" {
+	if qualifier == nil {
 		return nil, false
 	}
 	var identity types.ID
 	var args []*types.Type
-	family := c.genericTypes[qualifier.Token.Literal]
+	var family *types.Nominal
+	var layout *types.Type
+	var imports []*types.Type
+	if qualifier.Qualifier.Literal!=""{
+		entry,ok:=c.moduleType(qualifier);if !ok{return nil,true}
+		family,layout=entry.Generic,entry.Closed
+		imports=[]*types.Type{c.solver.Resolve(c.bindings[c.result.Analysis.TypeQualifiers[qualifier]])}
+	}else{
+		family=c.genericTypes[qualifier.Token.Literal]
+		layout=c.declaredTypes[qualifier.Token.Literal]
+		for _,ns:=range c.moduleImports{imports=append(imports,ns)}
+	}
 	if family != nil {
 		identity = family.ID()
 	} else {
-		layout := c.declaredTypes[qualifier.Token.Literal]
 		if layout == nil {
 			return nil, false
 		}
@@ -87,8 +98,19 @@ func (c *checker) associatedMember(field *ast.FieldExpression, qualifier *ast.Ty
 		args = layout.Arguments()
 	}
 	id := c.associated[methodKey{identity, field.Name.Literal}]
-	if id == 0 {
-		return nil, false
+	var typ *types.Type
+	if id!=0{
+		typ=c.solver.Resolve(c.bindings[id])
+		c.result.associatedValues[field]=id
+	}else{
+		for _,ns:=range imports{
+			for _,member:=range ns.PublicModuleMembers().Associated{
+				if member.Owner==identity&&member.Name==field.Name.Literal{typ=member.Type;break}
+			}
+			if typ!=nil{break}
+		}
+		if typ==nil{return nil,false}
+		c.result.importedAssociated[field]=identity
 	}
 	if len(qualifier.Arguments) != 0 {
 		layout := c.annotation(qualifier)
@@ -97,8 +119,6 @@ func (c *checker) associatedMember(field *ast.FieldExpression, qualifier *ast.Ty
 		}
 		args = layout.Arguments()
 	}
-	c.result.associatedValues[field] = id
-	typ := c.solver.Resolve(c.bindings[id])
 	if len(args) == 0 {
 		return typ, true
 	}
@@ -118,6 +138,8 @@ func (c *checker) associatedMember(field *ast.FieldExpression, qualifier *ast.Ty
 		return typ, true
 	}
 	if typ.Kind() != types.Quantified {
+		// Constants independent of owner parameters have one closed value.
+		if typ.Kind()!=types.Function{return typ,true}
 		c.errorAt(field.Span(), "associated member has no generic owner signature")
 		return nil, true
 	}

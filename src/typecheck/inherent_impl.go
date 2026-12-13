@@ -63,9 +63,9 @@ func normalizeInherentImpls(program *ast.Program, previous *State) (*ast.Program
 			}
 		case *ast.ImplStatement:
 			if n.Contract != nil {
-				// The shorthand applies only to an unqualified bare local
-				// generic family. Explicit conditional and concrete receiver
-				// implementations retain their existing contract semantics.
+				// Only a bare local generic family inherits its binders.
+				// Explicit conditional and concrete receiver implementations
+				// retain their existing contract semantics.
 				if names := owners[n.Receiver.Token.Literal]; implicitImplOwner(n) && len(names) != 0 {
 					out.Statements = append(out.Statements, inheritContractOwner(n, names))
 					continue
@@ -83,12 +83,9 @@ func normalizeInherentImpls(program *ast.Program, previous *State) (*ast.Program
 					out.Statements = append(out.Statements, inheritMethodOwner(m, names))
 				case *ast.LetStatement:
 					decl := *m
-					if m.Constant {
-						if len(names) != 0 {
-							report(m, "associated constants on generic owners are not supported yet")
-							continue
-						}
-					} else {
+					// Constants must be independent of inherited type parameters.
+					// Ordinary constant checking rejects unresolved owner names.
+					if !m.Constant {
 						fn := *m.Value.(*ast.FunctionLiteral)
 						fn.TypeParameters = append(implicitOwnerParameters(n.Receiver.Token, names), fn.TypeParameters...)
 						decl.Value = &fn

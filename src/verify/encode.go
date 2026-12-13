@@ -201,6 +201,7 @@ func (e *encoder) prefix(n *ast.PrefixExpression, typ *types.Type, env bindings)
 	if err != nil { return term{}, err }
 	if definedScalar(typ) && types.Equal(x.typ,typ) && n.Operator=="-" {
 		base:=types.ScalarBase(typ)
+		if base.Kind()==types.Float{return e.result(typ,app("fp.neg",x.value),x.safe),nil}
 		if base.Kind()==types.Integer && base.Signed(){
 			v:=e.define("Int",app("-",x.value))
 			return e.result(typ,v,all(x.safe,inRange(v,base))),nil
@@ -294,7 +295,10 @@ func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings,allo
 	if binding.Kind==semantic.BuiltinBinding && (binding.Symbol.Name=="none" || binding.Symbol.Name=="some" || binding.Symbol.Name=="ok" || binding.Symbol.Name=="err") {
 		return e.tag(n,binding.Symbol.Name,n.Arguments,typ,env)
 	}
-	if binding.Kind==semantic.BuiltinBinding && (binding.Symbol.Name=="int" || binding.Symbol.Name=="float") {return e.numericConversion(n,typ,env)}
+	if binding.Kind==semantic.BuiltinBinding && (binding.Symbol.Name=="int" || binding.Symbol.Name=="float") {
+		if len(n.Arguments)==1&&e.nodeType(n.Arguments[0]).Kind()==types.Defined{return e.definedConversion(n,typ,env)}
+		return e.numericConversion(n,typ,env)
+	}
 	fn, ok := e.functions[e.analysis.References[name].Binding]
 	if !ok { return term{}, unsupported(n, "builtin, dynamic or local function call") }
 	var args []term

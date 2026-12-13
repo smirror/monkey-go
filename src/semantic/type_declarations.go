@@ -3,22 +3,26 @@ package semantic
 import "monkey-go/src/ast"
 
 func (r *resolver) rootStatements(nodes []ast.Statement, ctx context) {
+	groupEnd:=0
 	for i, node := range nodes {
-		if _,decls:=ast.NominalForwardGroup(nodes,i);len(decls)!=0{
+		if end,decls:=ast.NominalForwardGroup(nodes,i);i>=groupEnd&&len(decls)!=0{
+			groupEnd=end
 			for _,decl:=range decls{
 				switch n:=decl.(type){
 				case *ast.StructStatement:r.state.typeShapes[n.Name.Literal]=annotationShape{}
 				case *ast.EnumStatement:r.state.typeShapes[n.Name.Literal]=annotationShape{}
 				}
 			}
-			for _,decl:=range decls{if n,ok:=decl.(*ast.TypeAliasStatement);ok{r.state.typeShapes[n.Name.Literal]=r.annotationShape(n.Target)}}
+			aliases,cycle:=ast.OrderForwardAliases(decls)
+			if cycle!=nil{r.errorAt(cycle.Span(),"cyclic transparent alias dependency: %s",cycle.Name.Literal)}
+			for _,n:=range aliases{r.state.typeShapes[n.Name.Literal]=r.annotationShape(n.Target)}
 		}
 		switch decl := node.(type) {
 		case *ast.TypeAliasStatement:
 			r.typeSyntax(decl.Target,ctx)
 			if decl.Token.Literal=="type" {
 				r.state.typeShapes[decl.Name.Literal]=annotationShape{}
-			}else{
+			}else if i>=groupEnd{
 				r.state.typeShapes[decl.Name.Literal] = r.annotationShape(decl.Target)
 			}
 		case *ast.StructStatement:

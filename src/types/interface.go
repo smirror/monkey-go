@@ -18,6 +18,7 @@ type Interface struct {
 	name string
 	id ID
 	methods []Requirement
+	components []*Interface // nonempty only for a generic bound intersection
 }
 
 var nextInterface atomic.Uint64
@@ -52,10 +53,20 @@ func (i *Interface) Method(name string) (*Type,bool) {
 	return nil,false
 }
 
-// Includes recognizes only the same declared contract. Structural similarity
-// is not evidence of conformance.
+// Includes is nominal set inclusion, never structural method matching.
 func (i *Interface) Includes(required *Interface) bool {
-	return i != nil && required != nil && i.ID() == required.ID()
+	if i==nil||required==nil{return false}
+	for _,want:=range required.Components(){
+		if !slices.ContainsFunc(i.Components(),func(have *Interface)bool{return have.ID()==want.ID()}){return false}
+	}
+	return true
+}
+
+// Components returns the original nominal requirements of a bound.
+func(i *Interface) Components()[]*Interface{
+	if i==nil{return nil}
+	if len(i.components)==0{return []*Interface{i}}
+	return slices.Clone(i.components)
 }
 
 func (t *Type) Constraint() *Interface {

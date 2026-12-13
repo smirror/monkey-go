@@ -14,6 +14,10 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 		}
 	case Jump, JumpFalse, JumpTrue:
 		return validateForwardJump(inst.Arg, pc, count)
+	case HashMap:
+		if inst.Arg > MaxStack/2 {
+			return fmt.Errorf("hash map operand exceeds stack limit")
+		}
 	case Array:
 		if inst.Arg > MaxStack {
 			return fmt.Errorf("array operand exceeds stack limit")

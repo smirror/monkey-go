@@ -55,7 +55,7 @@ func (a *Array) With(index int64, value Object) (*Array, bool) {
 // Tail returns a fresh array, including an empty array for an empty input.
 func (a *Array) Tail() *Array {
 	if a.Len() == 0 { return a.Rebuild(nil) }
-	if a.storage!=nil {return a.Rebuild(a.CopyElements()[1:])}
+	if a.storage!=nil {return a.Slice(1,int64(a.Len()))}
 	elements := make([]Object, a.Len()-1)
 	copy(elements, a.Elements[1:])
 	return a.Rebuild(elements)
