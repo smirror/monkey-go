@@ -8,6 +8,7 @@ import (
 )
 
 type runFlags struct {
+	backend    string
 	fileRoot   string
 	moduleRoot string
 	write      bool
@@ -18,6 +19,7 @@ func runFile(args []string, streams Streams) int {
 	flags := flag.NewFlagSet("run", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	var grants runFlags
+	flags.StringVar(&grants.backend, "engine", "interp", "execution backend (interp or vm)")
 	flags.StringVar(&grants.fileRoot, "fs-root", "", "grant read access within this directory")
 	flags.BoolVar(&grants.write, "fs-write", false, "add write access within the granted root")
 	flags.StringVar(&grants.moduleRoot, "module-root", "", "grant module loading within this directory")
@@ -31,6 +33,16 @@ func runFile(args []string, streams Streams) int {
 func runWithRoots(args []string, streams Streams, grants runFlags) int {
 	if len(args) == 0 {
 		return usageError(streams.Err, "missing source file")
+	}
+	switch grants.backend {
+	case "vm":
+		if grants.fileRoot != "" || grants.moduleRoot != "" || grants.write {
+			return usageError(streams.Err, "VM file and module grants are not supported")
+		}
+		return executeFile(args, streams, fileExecution{vm: true, typed: true})
+	case "", "interp":
+	default:
+		return usageError(streams.Err, "unknown execution engine: "+grants.backend)
 	}
 	if grants.write && grants.fileRoot == "" {
 		return usageError(streams.Err, "--fs-write requires --fs-root")

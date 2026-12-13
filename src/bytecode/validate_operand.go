@@ -48,6 +48,8 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 		if inst.Arg > MaxStack/2 {
 			return fmt.Errorf("hash map operand exceeds stack limit")
 		}
+	case Print:
+		if inst.Arg > MaxStack { return fmt.Errorf("print arity exceeds stack limit") }
 	case Array:
 		if inst.Arg > MaxStack {
 			return fmt.Errorf("array operand exceeds stack limit")
