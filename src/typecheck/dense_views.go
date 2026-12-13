@@ -11,7 +11,7 @@ func (c *checker) denseViewBuiltin(call *builtinInvocation) *types.Type {
 		case types.Never:
 			return receiver
 		default:
-			c.errorAt(call.node.Span(), "%s requires Array, Matrix or Tensor", call.name)
+			c.errorAt(call.node.Span(), "unknown method %s on %s: requires Array, Matrix or Tensor", call.name[6:], Display(receiver))
 			return nil
 		}
 	}
