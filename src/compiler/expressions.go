@@ -69,6 +69,13 @@ func (c *compiler) collection(node ast.Expression) {
 			c.expression(item)
 		}
 		c.emit(bytecode.Array, uint32(len(n.Elements)), n.Span())
+	case *ast.HashMapLiteral:
+		for _, pair := range n.Pairs {
+			c.expression(pair.Key)
+			c.emit(bytecode.CheckHashKey, 0, pair.Key.Span())
+			c.expression(pair.Value)
+		}
+		c.emit(bytecode.HashMap, uint32(len(n.Pairs)), n.Span())
 	case *ast.SliceExpression:
 		c.fail(n, "unsupported compiled expression: value slice")
 	case *ast.IndexExpression:

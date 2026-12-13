@@ -54,7 +54,9 @@ definitions. A matching method alone never implies conformance.
 
 A standalone method uses `method Type.name(self, ...)`. Inside `interface`
 and `impl`, the enclosing declaration supplies its owner, so no method keyword
-is necessary.
+is necessary. A separate inherent `impl Type { ... }` block defines type
+members without registering a contract; the explicit interface implementation
+syntax and its conditional receiver rules are unchanged.
 
 ## Generic checking
 
@@ -164,7 +166,9 @@ earlier concrete conformance. A later declaration cannot retroactively
 justify an earlier call. Module metadata preserves the receiver bounds.
 No runtime fallback or structural interface matching is introduced.
 
-Multiple named bounds are supported on function and receiver binders, including qualified module contracts. Templates of the same method or contract can coexist when at least one
-receiver argument position fixes different closed types. All potentially
-intersecting patterns are rejected, even if their bounds might be mutually
-exclusive. There is no specificity ordering or fallback.
+Multiple named bounds are supported on function and receiver binders,
+including qualified module contracts. Templates of the same method or
+contract can coexist when at least one receiver argument position fixes
+different closed types. Potentially intersecting patterns are rejected,
+even if their bounds might be mutually exclusive. There is no specificity
+ordering or fallback.

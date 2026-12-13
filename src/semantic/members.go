@@ -3,6 +3,7 @@ package semantic
 import (
 	"monkey-go/src/ast"
 	"monkey-go/src/types"
+	"strings"
 )
 
 // A single dot is used for both type qualification and value members.
@@ -35,6 +36,10 @@ func (r *resolver) qualifiedMember(field *ast.FieldExpression, ctx context, writ
 		return true
 	}
 	for _,arg:=range args {r.typeSyntax(arg,ctx)}
+	for _,id:=range ctx.scope.root().names {
+		b:=r.result.Bindings[id]
+		if strings.HasPrefix(b.Symbol.Name,"$associated$")&&strings.HasSuffix(b.Symbol.Name,"."+field.Name.Literal){r.access(b,ctx.scope.info.Frame)}
+	}
 	r.result.TypeMembers[field] = true
 	return true
 }

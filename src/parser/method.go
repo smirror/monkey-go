@@ -46,6 +46,10 @@ func (p *Parser) parseDeclaredFunction(open token.Token) *ast.FunctionLiteral {
 func (p *Parser) parseMethodBody(open token.Token, receiver *ast.TypeExpression, name token.Token) *ast.MethodStatement {
 	fn := p.parseDeclaredFunction(open)
 	if fn == nil { return nil }
+	return p.methodFromFunction(open, receiver, name, fn)
+}
+
+func (p *Parser) methodFromFunction(open token.Token, receiver *ast.TypeExpression, name token.Token, fn *ast.FunctionLiteral) *ast.MethodStatement {
 	hidden := name
 	hidden.Literal = "$method$" + receiver.String() + "." + name.Literal
 	node := &ast.MethodStatement{Token: open, Receiver: receiver, Name: name, Binding: identifier(hidden), Function: fn}

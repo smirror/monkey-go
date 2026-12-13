@@ -21,13 +21,22 @@ type ModuleImpl struct {
 	Contract *Interface
 }
 
+// ModuleAssociated uses the defining family identity; the callable's
+// leading quantified parameters are the inherited owner parameters.
+type ModuleAssociated struct {
+	Owner ID
+	Name string
+	Type *Type
+}
+
 type ModuleMembers struct {
 	Methods []ModuleMethod
 	Impls []ModuleImpl
+	Associated []ModuleAssociated
 }
 
 func (m ModuleMembers) clone() ModuleMembers {
-	return ModuleMembers{Methods:slices.Clone(m.Methods),Impls:slices.Clone(m.Impls)}
+	return ModuleMembers{Methods:slices.Clone(m.Methods),Impls:slices.Clone(m.Impls),Associated:slices.Clone(m.Associated)}
 }
 
 func (t *Type) PublicModuleMembers() ModuleMembers {
@@ -74,8 +83,24 @@ func ModuleBoundMethod(m ModuleMethod,receiver *Type)*Type{
 	return bound
 }
 
+// ExportsAssociatedOwner includes concrete aliases of a generic family.
+// Access through such an alias still fixes its owner type arguments.
+func ExportsAssociatedOwner(exported map[string]ExportedType,id ID)bool{
+	if id==""{return false}
+	for _,entry:=range exported{
+		if entry.Generic!=nil&&entry.Generic.ID()==id||entry.Closed!=nil&&entry.Closed.NominalIdentity()==id{return true}
+	}
+	return false
+}
+
 func (t *Type) validateModuleMembers(members ModuleMembers) error {
 	type methodKey struct {receiver ID;name string}
+	associated:=make(map[methodKey]bool)
+	for _,member:=range members.Associated{
+		key:=methodKey{member.Owner,member.Name}
+		if !ExportsAssociatedOwner(t.moduleTypes,member.Owner)||member.Name==""||!Concrete(member.Type)||associated[key]{return fmt.Errorf("invalid public associated member %s",member.Name)}
+		associated[key]=true
+	}
 	methods:=make(map[methodKey]ModuleMethod)
 	for _,m:=range members.Methods {
 		key:=methodKey{MethodReceiverKey(m.Receiver),m.Name}

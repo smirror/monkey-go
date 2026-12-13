@@ -31,9 +31,9 @@ func(c *checker)nominalGroup(nodes []ast.Statement)*types.Type{
 	before:=len(c.result.Diagnostics)
 	reserved:=c.reserveNominalGroup(nodes)
 	if len(c.result.Diagnostics)!=before{return nil}
-	for _,stmt:=range nodes{
-		if alias,ok:=stmt.(*ast.TypeAliasStatement);ok{c.note(alias,c.typeAlias(alias))}
-	}
+	aliases,cycle:=ast.OrderForwardAliases(nodes)
+	if cycle!=nil{c.errorAt(cycle.Span(),"cyclic transparent alias dependency: %s",cycle.Name.Literal);return nil}
+	for _,alias:=range aliases{c.note(alias,c.typeAlias(alias))}
 	if len(c.result.Diagnostics)!=before{return nil}
 	for i,stmt:=range nodes{
 		if _,ok:=stmt.(*ast.TypeAliasStatement);ok{continue}

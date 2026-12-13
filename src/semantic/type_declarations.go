@@ -3,35 +3,48 @@ package semantic
 import "monkey-go/src/ast"
 
 func (r *resolver) rootStatements(nodes []ast.Statement, ctx context) {
+	groupStart,groupEnd:=0,0
+	var pending []*ast.TypeExpression
 	for i, node := range nodes {
-		if _,decls:=ast.NominalForwardGroup(nodes,i);len(decls)!=0{
+		if i==groupEnd{r.finishForwardQualifiers(nodes[groupStart:groupEnd],pending);pending=nil}
+		if end,decls:=ast.NominalForwardGroup(nodes,i);i>=groupEnd&&len(decls)!=0{
+			groupStart,groupEnd=i,end
 			for _,decl:=range decls{
 				switch n:=decl.(type){
 				case *ast.StructStatement:r.state.typeShapes[n.Name.Literal]=annotationShape{}
 				case *ast.EnumStatement:r.state.typeShapes[n.Name.Literal]=annotationShape{}
 				}
 			}
-			for _,decl:=range decls{if n,ok:=decl.(*ast.TypeAliasStatement);ok{r.state.typeShapes[n.Name.Literal]=r.annotationShape(n.Target)}}
+			aliases,cycle:=ast.OrderForwardAliases(decls)
+			if cycle!=nil{r.errorAt(cycle.Span(),"cyclic transparent alias dependency: %s",cycle.Name.Literal)}
+			for _,n:=range aliases{r.state.typeShapes[n.Name.Literal]=r.annotationShape(n.Target)}
+		}
+		resolveType:=func(t *ast.TypeExpression){
+			if i<groupEnd{r.typeSyntaxForward(t,ctx,&pending)}else{r.typeSyntax(t,ctx)}
 		}
 		switch decl := node.(type) {
 		case *ast.TypeAliasStatement:
-			r.typeSyntax(decl.Target,ctx)
+			resolveType(decl.Target)
 			if decl.Token.Literal=="type" {
 				r.state.typeShapes[decl.Name.Literal]=annotationShape{}
-			}else{
+			}else if i>=groupEnd{
 				r.state.typeShapes[decl.Name.Literal] = r.annotationShape(decl.Target)
 			}
 		case *ast.StructStatement:
 			for _,param:=range decl.TypeParameters {r.typeSyntax(param,ctx)}
-			for _,field:=range decl.Fields {r.typeSyntax(field.Type,ctx)}
+			for _,field:=range decl.Fields {resolveType(field.Type)}
 			r.state.typeShapes[decl.Name.Literal] = annotationShape{}
 		case *ast.EnumStatement:
 			for _,param:=range decl.TypeParameters {r.typeSyntax(param,ctx)}
-			for _,variant:=range decl.Variants {for _,typ:=range variant.Payload {r.typeSyntax(typ,ctx)}}
+			for _,variant:=range decl.Variants {for _,typ:=range variant.Payload {resolveType(typ)}}
 			r.state.typeShapes[decl.Name.Literal] = annotationShape{}
 		case *ast.MethodStatement:
 			r.methodDeclaration(decl, ctx)
 		case *ast.ImplStatement:
+			if decl.Contract == nil {
+				r.errorAt(decl.Span(), "inherent impl requires checked normalization")
+				continue
+			}
 			for _,param:=range decl.ReceiverParameters{r.typeSyntax(param,ctx)}
 			r.typeSyntax(decl.Receiver,ctx)
 			r.typeSyntax(decl.Contract,ctx)
@@ -48,5 +61,24 @@ func (r *resolver) rootStatements(nodes []ast.Statement, ctx context) {
 				r.result.RootModuleImports[binding]=true
 			}
 		}
+	}
+	r.finishForwardQualifiers(nodes[groupStart:groupEnd],pending)
+}
+
+// Only missing type qualifiers in declaration syntax may use a unique
+// later direct immutable import. Value lookup never sees these bindings.
+func(r *resolver) finishForwardQualifiers(nodes []ast.Statement,pending []*ast.TypeExpression){
+	if len(pending)==0{return}
+	ids:=make(map[string]BindingID)
+	for _,stmt:=range nodes{
+		n,ok:=stmt.(*ast.LetStatement)
+		if !ok||!ast.ForwardImport(n)||!r.result.RootModuleImports[n]{continue}
+		name:=n.Name.Value
+		if _,exists:=ids[name];exists{ids[name]=0}else{ids[name]=r.result.Declarations[n.Name]}
+	}
+	for _,typ:=range pending{
+		id,exists:=ids[typ.Qualifier.Literal]
+		if id!=0{r.result.TypeQualifiers[typ]=id;continue}
+		if exists{r.errorAt(typ.Qualifier.Span,"ambiguous forward module qualifier %s",typ.Qualifier.Literal)}else{r.errorAt(typ.Qualifier.Span,"identifier not found: %s",typ.Qualifier.Literal)}
 	}
 }

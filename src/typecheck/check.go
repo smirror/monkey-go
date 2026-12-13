@@ -26,6 +26,7 @@ type State struct {
 	ownedNominals map[types.ID]bool
 	moduleImports map[types.ID]*types.Type
 	methods map[methodKey]semantic.BindingID
+	associated map[methodKey]semantic.BindingID
 	interfaces map[string]*types.Interface
 	impls map[implKey]implementation
 }
@@ -41,6 +42,7 @@ func NewState(options semantic.Options) *State {
 		ownedNominals: make(map[types.ID]bool),
 		moduleImports: make(map[types.ID]*types.Type),
 		methods: make(map[methodKey]semantic.BindingID),
+		associated:make(map[methodKey]semantic.BindingID),
 		interfaces: make(map[string]*types.Interface),
 		impls: make(map[implKey]implementation),
 	}
@@ -69,12 +71,16 @@ type Result struct {
 	callSignatures map[*ast.CallExpression]*types.Type
 	numericParseTargets map[*ast.CallExpression]*types.Type
 	numericParseValues map[*ast.FieldExpression]*types.Type
+	associatedValues map[*ast.FieldExpression]semantic.BindingID
+	importedAssociated map[*ast.FieldExpression]types.ID
+	associatedOwners map[*ast.LetStatement]types.ID
 	tensorZerosTargets map[*ast.CallExpression]*types.Type
 	dynamicCoercions map[ast.Expression]dynamicCoercion
 }
 
 type checker struct {
 	imports ImportResolver
+	precheckedImports map[*ast.CallExpression]*types.Type
 	moduleDefinition bool
 	ownedNominals map[types.ID]bool
 	moduleImports map[types.ID]*types.Type
@@ -94,6 +100,7 @@ type checker struct {
 	flow               flowFacts
 	constants          map[semantic.BindingID]ast.Expression
 	methods            map[methodKey]semantic.BindingID
+	associated         map[methodKey]semantic.BindingID
 	interfaces         map[string]*types.Interface
 	obligations        []constraintObligation
 	impls              map[implKey]implementation
@@ -137,6 +144,9 @@ func checkMemberPass(program *ast.Program, previous *State, imports ImportResolv
 		callSignatures:make(map[*ast.CallExpression]*types.Type),
 		numericParseTargets:make(map[*ast.CallExpression]*types.Type),
 		numericParseValues:make(map[*ast.FieldExpression]*types.Type),
+		associatedValues:make(map[*ast.FieldExpression]semantic.BindingID),
+		importedAssociated:make(map[*ast.FieldExpression]types.ID),
+		associatedOwners:make(map[*ast.LetStatement]types.ID),
 		tensorZerosTargets:make(map[*ast.CallExpression]*types.Type),
 		dynamicCoercions:make(map[ast.Expression]dynamicCoercion),
 	}
@@ -153,6 +163,7 @@ func checkMemberPass(program *ast.Program, previous *State, imports ImportResolv
 		genericTypes: cloneOrMake(previous.genericTypes),
 		constants: cloneOrMake(previous.constants),
 		methods: cloneOrMake(previous.methods),
+		associated:cloneOrMake(previous.associated),
 		interfaces: cloneOrMake(previous.interfaces),
 		impls: cloneOrMake(previous.impls),
 	}
@@ -253,6 +264,7 @@ func (c *checker) commit() {
 		ownedNominals: maps.Clone(c.ownedNominals),
 		moduleImports: maps.Clone(c.moduleImports),
 		methods: maps.Clone(c.methods),
+		associated:maps.Clone(c.associated),
 		interfaces: maps.Clone(c.interfaces),
 		impls: maps.Clone(c.impls),
 	}

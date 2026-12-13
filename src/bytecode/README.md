@@ -28,15 +28,20 @@ file or loader ABI yet.
 
 Supported: scalar literals, checked numeric literal fitting, root let
 and direct assignment, unary/binary arithmetic and comparison, short
-circuit, if/else, top-level return, arrays and indexing. Arithmetic,
+circuit, if/else, top-level return, arrays, hash map literals and indexing. Arithmetic,
 equality and index semantics reuse the existing value-level operations.
+Hash map pairs are evaluated in source order, key before value. `CheckHashKey`
+checks the top value without consuming it; `HashMap n` consumes `2*n` values
+in key/value order and constructs a fresh map using the runtime hash identity.
+Repeated keys retain the last value. The pair count is bounded by half the stack
+limit. Hash map methods and indexed updates are not yet supported.
 Tests compare results and runtime diagnostics with typed interpreter
 execution. Bytecode validation checks version, instruction boundaries,
 operands, jump targets, slots and constants; execution checks stack limits,
 uninitialized slots and Boolean control operands.
 
 Unsupported syntax produces a source-located compile diagnostic:
-functions/closures, lazy calls, builtin calls, loops, hash maps, match,
+functions/closures, lazy calls, builtin calls, loops, hash map methods/updates, match,
 macro-expansion frames, compound assignment, imports and persistent VM
 sessions. Unsupported code is rejected instead of being executed by a fallback. The CLI uses the interpreter.
 

@@ -108,6 +108,7 @@ func modifyDeclarationChildren(node Statement, visit Modifier) Statement {
 	case *LetStatement:
 		copyNode := *n
 		copyNode.Name = copyIdentifier(n.Name, visit)
+		copyNode.AssociatedType = modifyType(n.AssociatedType,visit)
 		copyNode.Value = modifyExpression(n.Value, visit)
 		return &copyNode
 	}
