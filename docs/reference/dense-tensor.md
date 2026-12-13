@@ -1,13 +1,8 @@
 # Dense Matrix and Tensor
 
-> **Planned type-family migration ([#465](https://github.com/smirror/monkey-go/issues/465)).**
-> The current implementation still exposes three distinct types. The agreed
-> direction is to make Tensor the underlying family, with Array as its
-> rank-one specialization and Matrix as its rank-two specialization.
-> The following target contract is only partially implemented. Fixed-rank
-> spellings (rank 0..64), explicit narrowing, and common rank(), size() and
-> shape() are available. Constructor rank inference and implicit widening
-> remain staged.
+> Array and Matrix are the canonical rank-one and rank-two Tensor types.
+> The typed interpreter supports fixed ranks, dynamic rank, shape inference
+> and explicit rank narrowing. Backend support is described below.
 
 ## Tensor-first type family (design target)
 
@@ -128,8 +123,8 @@ flattening and explicit checked rank narrowing. Only shape-changing conversions 
 `flatten()` returns rank one in logical row-major order (without recursively
 flattening nested element values). `toArray()` is the explicit
 rank-two-to-nested-Array conversion. `toMatrix()` retains fallible rectangularization. Use a dynamic Tensor
-type annotation to erase fixed rank; the former conversion method names
-are not part of the intrinsic API.
+type annotation to erase fixed rank; `toTensor()` is not part of the
+intrinsic API. `toArray()` is the only nested-array conversion name.
 
 Rank-one sequence operations (len, push, rest, filter, sort, iter and
 ordinary for-in iteration) remain rank-one operations. Multidimensional
@@ -175,7 +170,7 @@ runtime-rank `Tensor[i64]`, with None on rank mismatch. Rank 1 and 2
 narrowing produces the existing Array/Matrix runtime representation.
 `map`, `transpose` and `sliceAxis` preserve fixed rank. A literal shape
 in `zeros`, `reshape` and `broadcastTo` determines the result rank;
-a nonliteral shape produces dynamic rank. See the corresponding staged PRs.
+a nonliteral shape produces dynamic rank.
 `shape()` returns `Array[i64]` for Array, Matrix and Tensor. For example,
 `[1, 2].shape()` is `[2]`, `[1, 2;].shape()` is `[1, 2]`, and a rank-zero
 Tensor has shape `[]`. Matrix no longer returns a tuple. Axis lengths are
@@ -205,7 +200,10 @@ logical elements. Direct coordinate reads return the value or None;
 rank mismatch and missing coordinates stop evaluation. Mutable bindings
 support indexed updates with snapshot semantics. Rank zero uses get([]).
 Higher-rank value literals and general Tensor SMT/VM support remain outside
-this slice. Immutable Array backing can be shared by dense Tensor views;
+this slice. The VM supports the existing rank-one Array subset, and rejects
+unsupported Tensor representations at compile time. SMT supports the existing
+Array/Matrix layouts, including rank, size, shape, get and flatten; general
+Tensor rank is explicitly unsupported. Immutable Array backing can be shared by dense Tensor views;
 public host boxed slots are copied at the boundary.
 
 ## Axis operations and explicit broadcasting
