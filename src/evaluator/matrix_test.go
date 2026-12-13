@@ -36,7 +36,7 @@ func TestMatrixUncheckedEvaluation(t *testing.T) {
 		{"let mut a=[1;2]; a[0]=42", "matrix subscript requires exactly two coordinates"},
 		{"let a=[1;2]; a[0,0]=42", "cannot assign to immutable binding: a"},
 		
-		{"[1;2].get(0,true)", "sequence coordinates must be INTEGER"},
+		{"[1;2].get(0,true)", "sequence coordinates must be INTEGER or an array of integers"},
 		{`"abc".shape()`, "shape requires Array, Matrix or Tensor"},
 		{"[1,2].toMatrix()", "to_matrix requires an array of arrays"},
 	} {

@@ -183,11 +183,14 @@ func (c *checker) constructorAnnotation(node *ast.TypeExpression, kind types.Kin
 
 func checkedConstructor(node *ast.TypeExpression, kind types.Kind, args []*types.Type) (*types.Type,error) {
 	if node.TensorRank == "" { return types.Apply(kind,args...) }
-	rank, err := strconv.Atoi(node.TensorRank)
-	if err != nil || kind != types.Tensor || len(args)!=1 || rank<0 || rank>types.MaxSourceTensorRank {
+	if kind != types.Tensor || len(args)!=1 {
 		return nil, fmt.Errorf("invalid fixed Tensor descriptor")
 	}
-	return types.FixedTensor(args[0],rank)
+	rank, err := strconv.ParseUint(node.TensorRank,10,8)
+	if err != nil || rank>types.MaxSourceTensorRank {
+		return nil,fmt.Errorf("invalid fixed Tensor rank")
+	}
+	return types.FixedTensor(args[0],int(rank))
 }
 
 func (c *checker) functionAnnotation(node *ast.TypeExpression) *types.Type {

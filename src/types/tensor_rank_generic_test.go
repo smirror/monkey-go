@@ -2,36 +2,41 @@ package types
 
 import "testing"
 
-func TestFixedTensorSubstitutionAndUnification(t *testing.T) {
+func TestFixedTensorSubstitution(t *testing.T) {
 	v := FreshVariable()
 	abstract := fixedRank(t, v, 3)
 	concrete := fixedRank(t, I64, 3)
 	if !Equal(Substitute(abstract, map[ID]*Type{v.ID(): I64}), concrete) {
 		t.Fatal("substitution erased rank")
 	}
-	var solver Solver
-	if err := solver.Unify(abstract, fixedRank(t, I64, 4)); err == nil {
-		t.Fatal("unification erased differing ranks")
-	}
-	if !Equal(solver.Resolve(v), v) {
-		t.Fatal("failed unification changed bindings")
-	}
-	if err := solver.Unify(abstract, applied(t, Tensor, I64)); err == nil {
-		t.Fatal("unification erased dynamic/fixed distinction")
-	}
-	if err := solver.Unify(abstract, concrete); err != nil {
-		t.Fatal(err)
-	}
-	if !Equal(solver.Resolve(abstract), concrete) {
-		t.Fatal("solver reconstruction erased rank")
-	}
-	nested := applied(t, Option, abstract)
-	if !Equal(solver.Resolve(nested), applied(t, Option, concrete)) {
-		t.Fatal("nested rank lost")
-	}
 	if len(joined(t, concrete, fixedRank(t, I64, 4)).Arguments()) != 2 {
 		t.Fatal("union collapsed different ranks")
 	}
+}
+
+func TestFixedTensorUnificationRejectsRankMismatch(t *testing.T) {
+	v := FreshVariable()
+	abstract := fixedRank(t, v, 3)
+	for _, wrong := range []*Type{fixedRank(t,I64,4),applied(t,Tensor,I64)} {
+		var solver Solver
+		if err := solver.Unify(abstract, wrong); err == nil {
+			t.Fatalf("unification erased rank: %v",wrong)
+		}
+		if !Equal(solver.Resolve(v), v) {
+			t.Fatal("failed unification changed bindings")
+		}
+	}
+}
+
+func TestFixedTensorUnificationPreservesRank(t *testing.T) {
+	v := FreshVariable()
+	abstract := fixedRank(t, v, 3)
+	concrete := fixedRank(t, I64, 3)
+	var solver Solver
+	if err := solver.Unify(abstract, concrete); err != nil { t.Fatal(err) }
+	if !Equal(solver.Resolve(abstract), concrete) { t.Fatal("solver reconstruction erased rank") }
+	nested := applied(t, Option, abstract)
+	if !Equal(solver.Resolve(nested), applied(t, Option, concrete)) { t.Fatal("nested rank lost") }
 }
 
 func TestFixedTensorQuantifiedIdentity(t *testing.T) {

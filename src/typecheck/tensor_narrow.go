@@ -42,3 +42,9 @@ func(l interpreterLowering) lowerTensorNarrow(n *ast.CallExpression,target *type
 	for i,arg:=range n.Arguments { out.Arguments[i]=ast.Rewrite(arg,l.node).(ast.Expression) }
 	return &out
 }
+
+func(l interpreterLowering) lowerTensorMember(n *ast.CallExpression)*ast.CallExpression {
+	if target:=l.result.tensorZerosTargets[n];target!=nil { return l.lowerTensorZeros(n,target) }
+	if target:=l.result.tensorNarrowTargets[n];target!=nil { return l.lowerTensorNarrow(n,target) }
+	return nil
+}

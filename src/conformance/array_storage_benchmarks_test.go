@@ -26,7 +26,7 @@ func TestExperimentalArrayWorkloadParity(t *testing.T){
 				{`let a=[3,1,2]; a.sort().reverse().rest().map(fn(x){x*2}).filter(fn(x){x>2})`,"ARRAY","[4]"},
 				{`let c=ref(1); let a=[c]; let b=a.push(c); c.write(42); b.get(-1).unwrapOr(c).read()`,"INTEGER","42"},
 				{`let a=[1,"x"]; a.get(-1).unwrapOr("none")`,"STRING","x"},
-				{`let a=[[1,2],[3,4]]; match a.toMatrix(){Result.Ok(m)=>m.shape(), Result.Err(_)=>(0,0)}`,"TUPLE","(2, 2)"},
+				{`let a=[[1,2],[3,4]]; match a.toMatrix(){Result.Ok(m)=>m.shape(), Result.Err(_)=>[0,0]}`,"ARRAY","[2, 2]"},
 			}{
 				session:=engine.NewSession(engine.Options{Typed:true,Stdout:io.Discard,ExperimentalArrayStorage:mode.mode})
 				requirePerformanceResult(t,session.Execute("array.mk",tc.source),tc.kind,tc.want)
