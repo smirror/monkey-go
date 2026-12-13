@@ -60,6 +60,7 @@ type Parser struct {
 	diagnostics []Diagnostic
 	loopDepth   int
 	loopLabels  []ast.LoopLabel
+	blockHeader bool // a bare brace terminates an unparenthesized control header
 
 	curToken  token.Token
 	peekToken token.Token
@@ -294,6 +295,9 @@ func (p *Parser) parseIdentifier() ast.Expression {
 	if p.recordLiteralStart() {
 		return p.parseRecordLiteral()
 	}
+	if record, chosen := p.tryBareRecordLiteral(); chosen {
+		return record
+	}
 	return identifier(p.curToken)
 }
 
@@ -420,6 +424,8 @@ func (p *Parser) parseBoolean() ast.Expression {
 }
 
 func (p *Parser) parseGroupedExpression() ast.Expression {
+	restore := p.allowRecordLiteral()
+	defer restore()
 	opening := p.curToken
 	if p.peekTokenIs(token.RPAREN) {
 		p.nextToken()
@@ -445,7 +451,7 @@ func (p *Parser) parseIfExpression() ast.Expression {
 	// Parentheses, when present, are ordinary expression grouping, just
 	// as in while/match. No separate parenthesized condition grammar.
 	p.nextToken()
-	expression.Condition = p.parseExpression(LOWEST)
+	expression.Condition = p.parseBlockHeader()
 	if expression.Condition == nil { return nil }
 
 	if !p.expectPeek(token.LBRACE) {
@@ -469,6 +475,8 @@ func (p *Parser) parseIfExpression() ast.Expression {
 }
 
 func (p *Parser) parseBlockStatement() *ast.BlockStatement {
+	restore := p.allowRecordLiteral()
+	defer restore()
 	block := &ast.BlockStatement{Token: p.curToken}
 
 	p.nextToken()
@@ -606,6 +614,8 @@ func (p *Parser) parseStringLiteral() ast.Expression {
 }
 
 func (p *Parser) parseExpressionList(end token.TokenType) []ast.Expression {
+	restore := p.allowRecordLiteral()
+	defer restore()
 	var list []ast.Expression
 
 	if p.peekTokenIs(end) {
@@ -643,6 +653,8 @@ func (p *Parser) parseIndexExpression(left ast.Expression) ast.Expression {
 }
 
 func (p *Parser) parseValueIndex(left ast.Expression) ast.Expression {
+	restore := p.allowRecordLiteral()
+	defer restore()
 	bracket := p.curToken
 	if p.peekTokenIs(token.COLON) {
 		return p.parseSlice(left, bracket, nil)
@@ -676,6 +688,8 @@ func (p *Parser) parseIndexCoordinates(left ast.Expression, bracket token.Token,
 }
 
 func (p *Parser) parseHashMapLiteral() ast.Expression {
+	restore := p.allowRecordLiteral()
+	defer restore()
 	hashMap := &ast.HashMapLiteral{Token: p.curToken}
 
 	for !p.peekTokenIs(token.RBRACE) {

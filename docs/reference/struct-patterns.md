@@ -2,7 +2,7 @@
 
 ```monkey
 struct Point { x:i64, y:i64 }
-let p = new Point{x:20,y:22}
+let p = Point{x:20,y:22}
 let Point{x,y} = p
 match p { Point{x:0,y:n} => n, Point{x,y} => x+y }
 ```
