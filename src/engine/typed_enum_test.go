@@ -16,9 +16,9 @@ func TestTypedEnumIdentityAndValueSemantics(t *testing.T) {
 	executeTypedWant(t,s,"Event.Idle==Event.Idle","true")
 	executeTypedWant(t,s,"Event.Idle!=Event.Text(\"hi\")","true")
 	executeTypedWant(t,s,"let mut copy=event; copy=Event.Idle; (copy,event)","(Event.Idle, Event.Move(42, 2.0))")
-	executeTypedWant(t,s,"enum Box{Value(Ref[i64]),Empty}; let cell=ref(1); let boxed=Box.Value(cell); match boxed{Box.Value(r)=>r.write(42),Box.Empty=>()}; cell.read()","42")
-	executeTypedWant(t,s,"Box.Value(cell)==boxed","true")
-	executeTypedWant(t,s,"Box.Value(ref(42))==boxed","false")
+	executeTypedWant(t,s,"enum Box{Value(Array[i64]),Empty}; let a=[1]; let boxed=Box.Value(a); let updated=match boxed{Box.Value(v)=>v.push(42),Box.Empty=>[]}; updated.get(1).unwrapOr(0)","42")
+	executeTypedWant(t,s,"Box.Value(a)==boxed","true")
+	executeTypedWant(t,s,"Box.Value([42])==boxed","false")
 }
 
 func TestEnumEvaluationOrderAndCheckedPropagation(t *testing.T) {

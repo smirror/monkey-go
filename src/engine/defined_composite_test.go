@@ -12,7 +12,7 @@ func TestDefinedCollectionSnapshots(t *testing.T){
 func TestDefinedCallableAndReferenceIdentity(t *testing.T){
 	s:=NewSession(Options{Typed:true})
 	executeTypedWant(t,s,`alias Raw=fn(lazy i64)->i64;type Job=Raw;let mut n=0;let f:Raw=fn(lazy x:i64){n+=1;42};let job=Job(f);let g=Raw(job);(g(1/0),n,g==f)`,"(42, 1, true)")
-	executeTypedWant(t,s,`alias Cell=Ref[i64];type Counter=Cell;let cell=ref(1);let c=Counter(cell);Cell(c).write(42);(cell.read(),Cell(c)==cell)`,"(42, true)")
+	executeTypedWant(t,s,`alias Getter=fn()->i64;type Counter=Getter;let mut n=1;let read:Getter=fn(){n};let c=Counter(read);n=42;(Getter(c)(),Getter(c)==read)`,"(42, true)")
 }
 func TestDefinedTaggedAndNominalValues(t *testing.T){
 	s:=NewSession(Options{Typed:true})

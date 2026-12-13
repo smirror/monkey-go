@@ -25,7 +25,7 @@ func TestMixedRecursiveFailedGroupDoesNotPublish(t *testing.T){
 	typedFailureWant(t,s,`struct Root{child:Branch[i64]};struct Branch[T]{parent:Root}`,"cannot construct a finite value")
 	executeTypedWant(t,s,`struct Root{child:Branch[i64]};struct Branch[T]{value:T,parent:Option[Root]};Root{child:Branch{value:42,parent:none()}}.child.value`,"42")
 }
-func TestMixedRecursiveRefCycle(t *testing.T){
+func TestMixedRecursiveFiniteValue(t *testing.T){
 	s:=NewSession(Options{Typed:true})
-	executeTypedWant(t,s,`struct Root{next:Option[Branch[i64]]};struct Branch[T]{value:T,parent:Ref[Root]};let r=ref(Root{next:none()});let b=Branch{value:42,parent:r};r.write(Root{next:some(b)});match r.read().next{Some(n)=>n.parent==r,None=>false}`,"true")
+	executeTypedWant(t,s,`struct Root{next:Option[Branch[i64]]};struct Branch[T]{value:T,parent:Root};let root=Root{next:none()};let b=Branch{value:42,parent:root};let updated=Root{next:some(b)};match updated.next{Some(n)=>n.parent==root && n.value==42,None=>false}`,"true")
 }

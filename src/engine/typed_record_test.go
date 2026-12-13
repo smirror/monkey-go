@@ -32,7 +32,7 @@ func TestTypedRecordTypeCommitBoundary(t *testing.T){
 
 func TestFieldUpdateValueSemantics(t *testing.T) {
 	s := NewSession(Options{Typed:true})
-	executeTypedWant(t,s,"struct P{x:i64,y:f64}; struct Box{p:P,items:Array[P],matrix:Matrix[P],h:HashMap[String,P],cell:Ref[i64]}; let p=P{x:1,y:2}; let original=Box{p:p,items:[p],matrix:[p;],h:{\"p\":p},cell:ref(1)}; let mut b=original; b.p.x+=41", "42")
+	executeTypedWant(t,s,"struct P{x:i64,y:f64}; struct Box{p:P,items:Array[P],matrix:Matrix[P],h:HashMap[String,P],value:i64}; let p=P{x:1,y:2}; let original=Box{p:p,items:[p],matrix:[p;],h:{\"p\":p},value:1}; let mut b=original; b.p.x+=41", "42")
 	executeTypedWant(t,s,"b.p.y=7", "7.0")
 	executeTypedWant(t,s,"b.items[0].x=11", "11")
 	executeTypedWant(t,s,"b.matrix[0,0].x=12", "12")
@@ -40,7 +40,7 @@ func TestFieldUpdateValueSemantics(t *testing.T) {
 	executeTypedWant(t,s,"b.h[\"new\"]=P{x:14,y:2}", "P {x: 14, y: 2.0}")
 	executeTypedWant(t,s,"(b.p,b.items[0],b.matrix[0,0],b.h[\"p\"],b.h[\"new\"])", "(P {x: 42, y: 7.0}, P {x: 11, y: 2.0}, P {x: 12, y: 2.0}, P {x: 13, y: 2.0}, P {x: 14, y: 2.0})")
 	executeTypedWant(t,s,"(original.p,original.items[0],original.matrix[0,0],original.h[\"p\"],original.h[\"new\"])", "(P {x: 1, y: 2.0}, P {x: 1, y: 2.0}, P {x: 1, y: 2.0}, P {x: 1, y: 2.0}, None)")
-	executeTypedWant(t,s,"b.cell.write(99); original.cell.read()", "99")
+	executeTypedWant(t,s,"b.value=99; (original.value,b.value)", "(1, 99)")
 	executeTypedWant(t,s,"p.x", "1")
 }
 
