@@ -24,6 +24,12 @@ func (m *machine) step(inst bytecode.Instruction, span token.Span) *object.Error
 		return m.call(inst.Arg)
 	case bytecode.MakeClosure:
 		return m.makeClosure(inst.Arg)
+	case bytecode.BuiltinValue:
+		name,ok:=bytecode.BuiltinName(inst.Arg)
+		if !ok{return invalid("unknown compiled builtin")}
+		fn,ok:=evaluator.LookupValueBuiltin(name)
+		if !ok{return invalid("compiled builtin unavailable")}
+		return m.push(fn)
 	case bytecode.MakeTemplate:
 		return m.makeTemplate(inst.Arg)
 	case bytecode.Specialize:
@@ -60,7 +66,7 @@ func (m *machine) load(slot uint32) *object.Error {
 	if value == nil {
 		return invalid("uninitialized global slot")
 	}
-	if thunk,ok:=value.(*deferredClosure);ok{return m.enterClosure(thunk.closure,nil)}
+	if thunk,ok:=value.(*deferredClosure);ok{return m.enterClosure(thunk.closure,nil,false)}
 	return m.push(value)
 }
 

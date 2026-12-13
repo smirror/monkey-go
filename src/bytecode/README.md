@@ -60,8 +60,14 @@ including recursively reached instances. MakeTemplate captures lexical state;
 Specialize selects a precompiled region with that template identity. Direct
 calls (inferred or explicit) and concrete function-value coercions are
 supported. Arbitrary polymorphic aliases, higher-rank callable dispatch,
-nested generic declarations, builtin function values and full call traces
-remain outside this subset. The VM exposes a compiled-function display marker
+nested generic declarations remain outside this subset. The capability-free
+prelude operations (scalar conversions, type, range and Option/Result
+constructors) reuse the same runtime builtin objects as the interpreter.
+Where static checking accepts a concrete callable value, the VM can load
+and invoke it. Entered user calls retain source call-site names and spans;
+errors append frames innermost first, without synthetic thunk frames.
+Host-capability builtins and higher-order collection builtins remain
+unsupported. The VM exposes a compiled-function display marker
 rather than reconstructing interpreter AST text.
 Tests compare results and runtime diagnostics with typed interpreter
 execution. Bytecode validation checks version, instruction boundaries,
@@ -69,7 +75,7 @@ operands, jump targets, slots and constants; execution checks stack limits,
 uninitialized slots and Boolean control operands.
 
 Unsupported syntax produces a source-located compile diagnostic:
-dynamic quantified calls, builtin function values, most builtin calls, hash map methods/updates, match,
+dynamic quantified calls, capability-dependent and unsupported builtin calls, hash map methods/updates, match,
 macro-expansion frames, indexed compound assignment, imports and persistent VM
 sessions. Unsupported code is rejected instead of being executed by a fallback. The CLI uses the interpreter.
 

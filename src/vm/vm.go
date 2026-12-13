@@ -46,13 +46,13 @@ func (m *machine) run() Result {
 			return m.halt()
 		case bytecode.Return:
 			if len(m.calls)==0{return m.returnValue(m.program.Spans[pc])}
-			if err:=m.returnFromCall();err!=nil{return failureResult(located(err,m.program.Spans[pc]))}
+			if err:=m.returnFromCall();err!=nil{return m.tracedFailure(located(err,m.program.Spans[pc]))}
 			continue
 		}
 		m.pc++
 		span := m.program.Spans[pc]
 		if failure := m.step(inst, span); failure != nil {
-			return failureResult(located(failure, span))
+			return m.tracedFailure(located(failure, span))
 		}
 	}
 }
@@ -69,6 +69,15 @@ func (m *machine) halt() Result {
 	}
 }
 
+// Trace only entered user functions. Argument evaluation and thunk forcing
+// do not manufacture source call sites; the enclosing user call still traces.
+func(m *machine) tracedFailure(failure *object.Error)Result{
+	out:=*failure
+	out.Stack=append([]diagnostic.Frame(nil),failure.Stack...)
+	for i:=len(m.calls)-1;i>=0;i--{if frame:=m.calls[i].trace;frame!=nil{out.Stack=append(out.Stack,*frame)}}
+	return failureResult(&out)
+}
+
 func failureResult(failure *object.Error) Result {
 	return Result{Diagnostics: []diagnostic.Diagnostic{failure.Diagnostic()}}
 }
@@ -79,7 +88,9 @@ func invalid(message string) *object.Error {
 
 func located(failure *object.Error, span token.Span) *object.Error {
 	if failure.Span.Source == nil {
-		failure.Span = span
+		copy:=*failure
+		copy.Span=span
+		return &copy
 	}
 	return failure
 }
