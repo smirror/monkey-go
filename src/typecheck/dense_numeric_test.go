@@ -12,8 +12,8 @@ func TestDenseNumericTypes(t *testing.T){
 		{"[1,2;3,4].add([3,4])","Result[Matrix[i64],String]"},
 		{"[1,2;3,4].matmul([5,6;7,8])","Result[Matrix[i64],String]"},
 		{"[1,2;].toTensor().matmul([1;2].toTensor())","Result[Tensor[i64],String]"},
-		{"Tensor.zeros[f32]([0,2]).sum(0)","Tensor[f32]"},
-		{"Tensor.zeros[u8]([2]).add(Tensor.zeros[u8]([1]))","Result[Tensor[u8],String]"},
+		{"Tensor.zeros[f32]([0,2]).sum(0)","Array[f32]"},
+		{"Tensor.zeros[u8]([2]).add(Tensor.zeros[u8]([1]))","Result[Array[u8],String]"},
 	}{
 		t.Run(tc.source,func(t *testing.T){checkType(t,tc.source,tc.want)})
 	}

@@ -23,6 +23,8 @@ func DenseSliceAxis(args ...object.Object)object.Object{
 	axis,start,stop,ok:=sliceAxisArguments(args[1:])
 	if !ok{return runtimeError("sliceAxis requires integer axis and bounds")}
 	switch v:=args[0].(type){
+	case *object.Array:
+		if axis==0||axis==-1{return v.Slice(start,stop)}
 	case *object.Matrix:
 		out,ok:=v.SliceAxis(axis,start,stop)
 		if ok{return out}
@@ -46,7 +48,7 @@ func sliceAxisArguments(args []object.Object)(int64,int64,int64,bool){
 
 func TensorBroadcastTo(args ...object.Object)object.Object{
 	if len(args)!=2{return runtimeError("broadcastTo requires Tensor and shape")}
-	t,ok:=args[0].(*object.Tensor)
+	t,ok:=sequenceTensor(args[0])
 	if !ok{return runtimeError("broadcastTo requires Tensor")}
 	coords,ok:=integerCoordinates(args[1])
 	if !ok{return runtimeError("shape must be an array of integers")}

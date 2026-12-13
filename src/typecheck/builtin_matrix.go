@@ -26,6 +26,7 @@ func (c *checker) matrixBuiltin(call *builtinInvocation) *types.Type {
 	if call.name == "transpose" {
 		return c.sequenceTransposeType(call, matrix)
 	}
+	if call.name=="reshape"{return c.shapeTransformResult(call,matrix)}
 	if matrix.Kind()==types.Tensor {return c.tensorBuiltin(call,matrix)}
 	return c.matrixOperation(call,matrix)
 }
@@ -62,12 +63,6 @@ func (c *checker) toMatrix(call *builtinInvocation) *types.Type {
 }
 
 func(c *checker) tensorBuiltin(call *builtinInvocation,t *types.Type)*types.Type{
-	switch call.name{
-	case "reshape":
-		arg:=c.builtinArg(call,1,construct(types.Array,types.I64))
-		if arg.Kind()==types.Never{return arg}
-		return construct(types.Result,construct(types.Tensor,t.Arguments()[0]),types.Text)
-	default:c.errorAt(call.node.Span(),"%s is not a Tensor method",call.name);return nil
-	}
+	c.errorAt(call.node.Span(),"%s is not a Tensor method",call.name)
+	return nil
 }
-

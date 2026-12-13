@@ -81,7 +81,7 @@ func tensorGet(t *object.Tensor, args []object.Object) object.Object {
 }
 func TensorReshape(args ...object.Object)object.Object{
 	if len(args)!=2{return runtimeError("reshape requires a Tensor and a shape")}
-	t,ok:=args[0].(*object.Tensor)
+	t,ok:=sequenceTensor(args[0])
 	if !ok{return runtimeError("reshape requires TENSOR")}
 	dimensions,ok:=integerCoordinates(args[1])
 	if !ok{return runtimeError("shape must be an array of integers")}
@@ -90,4 +90,13 @@ func TensorReshape(args ...object.Object)object.Object{
 	view,ok:=t.Reshape(shape)
 	if !ok{return Err(&object.String{Value:"tensor shape mismatch or overflow"})}
 	return Ok(view)
+}
+
+func sequenceTensor(value object.Object)(*object.Tensor,bool){
+	switch v:=value.(type){
+	case *object.Array:return v.ToTensor()
+	case *object.Matrix:return v.ToTensor(),true
+	case *object.Tensor:return v,true
+	default:return nil,false
+	}
 }
