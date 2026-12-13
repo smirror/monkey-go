@@ -9,6 +9,7 @@ import (
 func evalDynamicExpression(node *ast.DynamicExpression,env *object.Environment)object.Object{
 	value:=eval(node.Value,env)
 	if isEvaluationExit(value){return value}
+	if node.Target.Kind()!=types.Dynamic {return widenSequenceValue(value,node.Target)}
 	packed,ok:=object.NewDynamicValue(node.Target.DynamicContract(),value)
 	if !ok{return newError("invalid checked dynamic interface value")}
 	return packed

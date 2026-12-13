@@ -21,7 +21,7 @@ func TestDenseNumericTypeErrors(t *testing.T){
 		{"[1,2;].sum(true)","cannot assign"},
 		{"[1,2;].matmul([1.0;2.0])","cannot assign"},
 		{"[1,2;].add([3,4;])","requires Tensor"},
-		{"[1,2;].toTensor().add([3,4;])","cannot assign"},
+		{"[1,2;].toTensor().add([true;])","cannot assign"},
 		{"[1,2].sum(0)","requires Matrix or Tensor"},
 		{"fn f[T](x:Tensor[T]){x.sum(0)}","concrete primitive numeric"},
 	}{
