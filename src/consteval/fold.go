@@ -16,8 +16,12 @@ func Fold(expr ast.Expression, lookup Lookup, materialize func(ast.Expression) a
 }
 
 func FoldConversions(expr ast.Expression,lookup Lookup,materialize func(ast.Expression)ast.Expression,conversion ConversionLookup)(ast.Expression,*Failure){
-	if f:=ValidateConversions(expr,lookup,conversion);f!=nil{return nil,f}
-	folder := folder{lookup: lookup, materialize: materialize, conversion:conversion}
+	return FoldReferences(expr, lookup, materialize, conversion, nil)
+}
+
+func FoldReferences(expr ast.Expression, lookup Lookup, materialize func(ast.Expression) ast.Expression, conversion ConversionLookup, member MemberLookup) (ast.Expression, *Failure) {
+	if f := ValidateReferences(expr, lookup, conversion, member); f != nil { return nil, f }
+	folder := folder{lookup: lookup, materialize: materialize, conversion: conversion, member: member}
 	value, failure := folder.expression(expr, 0)
 	if failure != nil {
 		return nil, failure
@@ -28,6 +32,7 @@ func FoldConversions(expr ast.Expression,lookup Lookup,materialize func(ast.Expr
 type folder struct {
 	lookup Lookup
 	conversion ConversionLookup
+	member MemberLookup
 	materialize func(ast.Expression) ast.Expression
 	nodes, bytes int
 }
@@ -75,6 +80,13 @@ func (f *folder) expression(expr ast.Expression, depth int) (object.Object, *Fai
 		if failure != nil {
 			return nil, fail(n, "%s", failure.Message)
 		}
+		return result, nil
+	case *ast.FieldExpression:
+		var value ast.Expression
+		if f.member != nil { value = f.member(n) }
+		if value == nil { return nil, fail(n, "associated constant reference is unavailable") }
+		result, failure := f.expression(value, depth+1)
+		if failure != nil { return nil, fail(n, "%s", failure.Message) }
 		return result, nil
 	case *ast.PrefixExpression:
 		right, failure := f.expression(n.Right, depth+1)
