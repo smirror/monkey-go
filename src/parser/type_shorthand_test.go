@@ -9,6 +9,11 @@ import (
 func TestCollectionTypeShorthand(t *testing.T) {
 	for _,tc:=range []struct{source,want string}{
 		{"[i64]", "Array[i64]"},
+		{"[i64;]", "Matrix[i64]"},
+		{"[[i64;]]", "Array[Matrix[i64]]"},
+		{"[[i64];]", "Matrix[Array[i64]]"},
+		{"[i64?;]?", "Option[Matrix[Option[i64]]]"},
+		{"fn(lazy [i64;])->[i64;]", "fn(lazy Matrix[i64]) -> Matrix[i64]"},
 		{"{String: [i64?]}", "HashMap[String, Array[Option[i64]]]"},
 		{"[[i64]]", "Array[Array[i64]]"},
 		{"(i64, Bool,)", "Tuple[i64, Bool]"},
@@ -37,6 +42,7 @@ func TestCollectionTypeShorthand(t *testing.T) {
 func TestMalformedCollectionTypes(t *testing.T) {
 	for _,source:=range []string{
 		"let x: [] = []", "let x: [i64, Bool] = []",
+		"let x: [;] = []", "let x: [i64;2] = []", "let x: [i64;;] = []", "let x: [i64;Bool] = []",
 		"let x: {} = {}", "let x: {i64:} = {}",
 		"let x: {i64, Bool} = {}", "let x: (?,) = (1,)",
 		"let x: (i64,,) = (1,)", "let x: ?i64 = 1",
@@ -49,7 +55,7 @@ func TestMalformedCollectionTypes(t *testing.T) {
 
 func TestShorthandPreservesBracketAlternatives(t *testing.T) {
 	for _,source:=range []string{
-		"f[[i64]]([])", "f[{String:i64}]({})", "f[(i64,Bool)]((1,true))",
+		"f[[i64]]([])", "f[[i64;]]([1;])", "f[{String:i64}]({})", "f[(i64,Bool)]((1,true))",
 		"f[x?](42)", "f[Container[[i64],Bool]](x)",
 	} {
 		p:=parseLocatedProgram(t,source)
@@ -61,4 +67,16 @@ func TestShorthandPreservesBracketAlternatives(t *testing.T) {
 	fn:=p.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.FunctionLiteral)
 	call:=fn.Body.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.CallExpression)
 	if _,ok:=call.Arguments[0].(*ast.PropagateExpression);!ok {t.Fatal("value propagation became type syntax")}
+}
+
+func TestMatrixValueIndexDoesNotBecomeType(t *testing.T) {
+	p := parseLocatedProgram(t, "f[[x;y]](42)")
+	call := p.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.CallExpression)
+	index := call.Function.(*ast.IndexExpression)
+	if len(index.TypeArguments) != 0 {
+		t.Fatal("multi-row value literal became a type argument")
+	}
+	if _, ok := index.Index.(*ast.MatrixLiteral); !ok {
+		t.Fatal("lost matrix value subscript")
+	}
 }

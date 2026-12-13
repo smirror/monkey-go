@@ -10,7 +10,7 @@ import (
 // atom = primary { "?" }
 // primary = [ module "." ] name [ "[" type { "," type } "]" ]
 //
-//	| "[" type "]" | "{" type ":" type "}"
+//	| "[" type [ ";" ] "]" | "{" type ":" type "}"
 //	| "(" [ type [ "," [ type { "," type } [ "," ] ] ] ] ")"
 //	| "fn" "(" [ parameter { "," parameter } ] ")" "->" type
 //
@@ -99,7 +99,7 @@ func (p *Parser) parseTypePrimaryQualified(qualified bool) *ast.TypeExpression {
 	case token.LPAREN:
 		result = p.parseGroupedType()
 	case token.LBRACKET:
-		result = p.parseArrayType()
+		result = p.parseSequenceType()
 	case token.LBRACE:
 		result = p.parseHashMapType()
 	case token.FUNCTION:
