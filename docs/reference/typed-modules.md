@@ -117,7 +117,7 @@ qualified annotations.
 ```monkey
 // reader.mk
 interface Reader { read(self) -> i64; }
-fn double(x: impl Reader) { x.read()*2 }
+fn double[T: Reader](x: T) { x.read()*2 }
 {"Reader": Reader, "double": double}
 ```
 
@@ -149,8 +149,8 @@ print(api.double(Local { value: 21 })) // 42
 ```
 
 Qualified interface names are constraints, not value types. The same
-nominal contract is used by `impl Type: api.Reader`, `T: api.Reader` and
-`x: impl api.Reader`. Identically shaped contracts from different modules
+nominal contract is used by `impl Type: api.Reader` and
+`T: api.Reader`. Identically shaped contracts from different modules
 are distinct. Interface aliases are not introduced by this feature.
 
 A direct immutable top-level `let name = import("...")` makes the public

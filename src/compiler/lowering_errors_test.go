@@ -109,7 +109,7 @@ func TestMatrixLiteralRequiresInterpreter(t *testing.T) {
 }
 
 func TestFieldAssignmentRequiresInterpreter(t *testing.T) {
-	c := testCompiler(t, "struct P{x:i64}; let mut p=new P{x:1}; p.x=2")
+	c := testCompiler(t, "struct P{x:i64}; let mut p=P{x:1}; p.x=2")
 	stmt := c.checked.Analysis.Program.Statements[2].(*ast.ExpressionStatement)
 	c.assignment(stmt.Expression.(*ast.InfixExpression))
 	assertLoweringFailure(t, c, "assignment target")

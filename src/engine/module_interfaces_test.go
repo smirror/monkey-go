@@ -11,7 +11,7 @@ func moduleContractFiles() memoryModules {
 		"api.mk": `
 interface Reader { read(self) -> i64; }
 interface Private { secret(self) -> i64; }
-fn double(value: impl Reader) { value.read()*2 }
+fn double[T: Reader](value:T) { value.read()*2 }
 fn compare[T: Reader](a:T,b:T){a.read()==b.read()}
 {"Reader":Reader,"double":double,"compare":compare}
 `,
@@ -32,7 +32,7 @@ let initial=api.double(Number{value:19})
 {"Number":Number,"Box":Box,"Signal":Signal,"initial":initial,"hidden":hidden}
 `,
 		"reexport.mk": `let numbers=import("numbers.mk"); alias N=numbers.Number; {"N":N}`,
-		"other.mk": `interface Reader{read(self)->i64}; fn use(v:impl Reader){v.read()}; {"Reader":Reader,"use":use}`,
+		"other.mk": `interface Reader{read(self)->i64}; fn use[T:Reader](v:T){v.read()}; {"Reader":Reader,"use":use}`,
 		"extension.mk": `let numbers=import("numbers.mk"); alias N=numbers.Number; method N.foreign(self){42}; {"N":N}`,
 	}
 }
@@ -43,25 +43,25 @@ func TestPublicModuleInterfacesAndMethods(t *testing.T) {
 	executeTypedWant(t,s,`let n=nums.Number{value:19}; n.read()+n.times(2)`,"59")
 	executeTypedWant(t,s,`api.double(n)`,"42")
 	executeTypedWant(t,s,`api.compare[nums.Number](n,n)`,"true")
-	typedFailureWant(t,s,`api.double[nums.Number](n)`,"named generic parameters")
+	executeTypedWant(t,s,`api.double[nums.Number](n)`,"42")
 	executeTypedWant(t,s,`api.double(nums.Box[i64]{value:21})`,"42")
 	executeTypedWant(t,s,`api.double(nums.Signal.Value(21))`,"42")
 	executeTypedWant(t,s,`fn read[T:api.Reader](x:T){x.read()}; read[nums.Number](n)`,"21")
 	executeTypedWant(t,s,`struct Local{value:i64}; impl Local: api.Reader {read(self){self.value}}; let local=Local{value:21}; api.double(local)`,"42")
-	executeTypedWant(t,s,`let alias=api; let f:fn(impl alias.Reader)->i64=api.double; f(local)`,"42")
+	executeTypedWant(t,s,`let alias=api; let f:fn[T:alias.Reader](T)->i64=api.double; f(local)`,"42")
 	executeTypedWant(t,s,`let re=import("reexport.mk"); let copy:re.N=n; copy.read()`,"21")
-	executeTypedWant(t,s,`interface Own{read(self)->i64}; impl nums.Number: Own {}; fn own(x:impl Own){x.read()}; own(n)`,"21")
+	executeTypedWant(t,s,`interface Own{read(self)->i64}; impl nums.Number: Own {}; fn own[T:Own](x:T){x.read()}; own(n)`,"21")
 	executeTypedWant(t,s,`method nums.Number.extra(self){self.read()+1}; n.extra()`,"22")
 	for _,tc:=range []struct{source,want string}{
 		{`n.times("wrong")`,"cannot assign"},
 		{`method nums.Number.read(self){0}`,"duplicate method"},
 		{`impl nums.Number: api.Reader {}`,"duplicate impl"},
 		{`let other=import("other.mk"); other.use(n)`,"missing explicit impl"},
-		{`fn readPrivate(x:impl api.Private){x.secret()}`,"no exported type Private"},
+		{`fn readPrivate[T:api.Private](x:T){x.secret()}`,"no exported type Private"},
 		{`nums.hidden().secret()`,"unknown field"},
 		{`api.double(nums.Box[u8]{value:1})`,"missing explicit impl"},
 		{`let x:api.Reader=n`,"only a generic constraint"},
-		{`let mut a=api; fn f(x:impl a.Reader){x.read()}`,"immutable eager module binding"},
+		{`let mut a=api; fn f[T:a.Reader](x:T){x.read()}`,"immutable eager module binding"},
 	}{
 		typedFailureWant(t,s,tc.source,tc.want)
 	}

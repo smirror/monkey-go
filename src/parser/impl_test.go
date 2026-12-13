@@ -36,7 +36,7 @@ func TestMalformedImplSyntax(t *testing.T) {
 }
 
 func TestQualifiedContractSyntax(t *testing.T) {
-	p:=parseLocatedProgram(t,"impl Number: lib.Reader { read(self){self.value} }; fn read[T:lib.Reader](x:T){x.read()}; fn twice(x:impl lib.Reader){x.read()*2}")
+	p:=parseLocatedProgram(t,"impl Number: lib.Reader { read(self){self.value} }; fn read[T:lib.Reader](x:T){x.read()}; fn twice[T:lib.Reader](x:T){x.read()*2}")
 	decl:=p.Statements[0].(*ast.ImplStatement)
 	if decl.Contract.String()!="lib.Reader" {t.Fatal(decl.Contract)}
 	clone:=ast.Modify(decl,func(node ast.Node)ast.Node{return node}).(*ast.ImplStatement)

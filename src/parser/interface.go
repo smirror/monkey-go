@@ -53,7 +53,7 @@ func (p *Parser) parseRequirementParameters(signature *ast.TypeExpression) bool 
 	}
 	seen := map[string]bool{"self":true}
 	for _, param := range params[1:] {
-		if param.Annotation==nil || param.Annotation.Form==ast.ImplType || seen[param.Value] {
+		if param.Annotation==nil || seen[param.Value] {
 			p.addError("interface method requires unique, explicitly typed parameters",param.Token)
 			return false
 		}

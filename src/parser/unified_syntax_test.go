@@ -8,7 +8,7 @@ import (
 
 func TestUnifiedDeclarations(t *testing.T) {
 	source:="interface Reader { read(self) -> i64; scale(self,n:i64) -> i64; };"
-	program:=parseLocatedProgram(t,source+" struct Box[T] { value:T }; enum Choice[T] { Empty,Value(T) }; impl Box[i64]: Reader { read(self){self.value} scale(self,n){self.value*n} }; macro twice(x){x+x}; fn compare(a: impl Reader,b: impl Reader){a.read()==b.read()};")
+	program:=parseLocatedProgram(t,source+" struct Box[T] { value:T }; enum Choice[T] { Empty,Value(T) }; impl Box[i64]: Reader { read(self){self.value} scale(self,n){self.value*n} }; macro twice(x){x+x}; fn compare[A: Reader,B: Reader](a:A,b:B){a.read()==b.read()};")
 	if len(program.Statements)!=6 { t.Fatalf("statement count: %d",len(program.Statements)) }
 	contract:=program.Statements[0].(*ast.InterfaceStatement)
 	checkSpanText(t,contract.Span(),source)
@@ -23,9 +23,9 @@ func TestUnifiedDeclarations(t *testing.T) {
 	macro:=program.Statements[4].(*ast.LetStatement)
 	if _,ok:=macro.Value.(*ast.MacroLiteral);!ok || macro.Name.Value!="twice" {t.Fatal("named macro was not normalized")}
 	fn:=program.Statements[5].(*ast.LetStatement).Value.(*ast.FunctionLiteral)
-	if len(fn.TypeParameters)!=2 || fn.TypeParameters[0].Token.Literal==fn.TypeParameters[1].Token.Literal {t.Fatal("anonymous bounds are not independent")}
+	if len(fn.TypeParameters)!=2 || fn.TypeParameters[0].Token.Literal==fn.TypeParameters[1].Token.Literal {t.Fatal("named bounds are not independent")}
 	for i,param:=range fn.TypeParameters {
-		if param.Constraint.String()!="Reader" || fn.Parameters[i].Annotation.Token.Literal!=param.Token.Literal {t.Fatal("anonymous bound lost")}
+		if param.Constraint.String()!="Reader" || fn.Parameters[i].Annotation.Token.Literal!=param.Token.Literal {t.Fatal("named bound lost")}
 	}
 }
 
@@ -50,6 +50,7 @@ func TestUnifiedSyntaxRejections(t *testing.T) {
 		"type R = struct { value:i64 }", "type R = enum { A }", "type R = interface { read(self)->i64 }",
 		"interface R {read()->i64}", "interface R {read(self,x)->i64}",
 		"interface R {read(self,x: impl R)->i64}",
+		"fn f(x:impl Reader){x}", "fn f[T](x:T,r:impl Reader){x}", "let f:fn(impl Reader)->i64 = f", "fn(x:impl lib.Reader){x}",
 		"impl N: R {read(self)}","macro name(x,x){x}",
 		"fn Number.read(self){self.value}",
 		"interface R {method read()->i64;}",

@@ -68,18 +68,19 @@ bounds are available, but conflicting signatures for one name are rejected. The 
 rules apply. Call-site type arguments are inferred or given explicitly.
 
 ```monkey
-fn double(value: impl Reader) { value.read() * 2 }
-fn compare(a: impl Reader, b: impl Reader) { a.read() == b.read() }
+fn double[T: Reader](value: T) { value.read() * 2 }
+fn compare[A: Reader, B: Reader](a: A, b: B) { a.read() == b.read() }
 fn same[T: Reader](a: T, b: T) { a.read() == b.read() }
 ```
 
-Each parameter annotated with `impl Reader` introduces its own anonymous
-quantified parameter. `compare` accepts independently chosen implementing
-types; `same` requires a single common type. Explicit type arguments specify
-only named binders (anonymous ones are inferred). The same shorthand is
-available in callable type annotations, e.g. `fn(impl Reader) -> i64`.
-It is not an interface value type and is not available in variable or result
-annotations outside a callable's parameter list.
+Declare separate named parameters when the argument types may differ.
+`compare` accepts independently chosen implementing types; `same` requires
+a single common type. Explicit type arguments follow the declaration order,
+and omitted type arguments are inferred. Use `fn[T: Reader](T) -> i64`
+for a quantified callable annotation. The former anonymous bound spelling
+`x: impl Reader` is rejected; migrate to an explicit named binder.
+This does not change dynamic interface values (`dyn Reader`) or
+`impl Type: Reader` conformance declarations.
 
 Generic bodies are checked using
 rigid variables, with only the methods guaranteed by the declared bound.
@@ -111,8 +112,7 @@ A concrete application can implement a contract, for example
 This does not register an implementation for other type arguments.
 
 Public interface contracts can be exported by a checked module and used as
-`impl Type: lib.Reader`, `fn f[T: lib.Reader](x: T)` or
-`fn f(x: impl lib.Reader)`. See [typed modules](typed-modules.md) for
+`impl Type: lib.Reader` or `fn f[T: lib.Reader](x: T)`. See [typed modules](typed-modules.md) for
 activation, ownership, and initialization rules.
 
 ## Family-wide explicit implementations
