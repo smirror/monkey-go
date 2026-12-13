@@ -19,3 +19,18 @@ invariant arguments. Reapplying a family during substitution or unification
 preserves nominal identity and substitutes field/variant types; it must not
 allocate a fresh declaration identity. Runtime allocation requires a closed
 application until the interpreter has reified type argument support.
+
+## Sequence rank descriptors (staged implementation)
+
+FixedTensor constructs an internal descriptor with a nonnegative rank.
+Rank 1 and 2 reuse Array and Matrix identity; other ranks retain Tensor
+kind and store rank separately from the element type. SequenceRank reports
+known rank, including zero, without treating a rank as a type argument.
+The dynamic Tensor descriptor has no fixed rank. Canonical identities,
+substitution, unification, generic receiver matching and finite recursive
+layout validation preserve the distinction. A rank-zero Tensor must contain
+one element, whereas positive-rank Tensor can have an empty axis.
+
+This internal foundation does not yet expose other fixed ranks in source
+syntax, change assignability, infer constructor ranks or alter runtime
+layout. Source limits and checked widening/narrowing are separate steps.

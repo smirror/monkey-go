@@ -4,6 +4,7 @@ import (
 	"monkey-go/src/ast"
 	"monkey-go/src/types"
 	"strings"
+	"strconv"
 )
 
 // Display uses source notation rather than internal structural ID encoding.
@@ -73,7 +74,16 @@ func displayComposite(t *types.Type, names map[types.ID]string) string {
 	for i, arg := range args {
 		rendered[i] = displayType(arg, names)
 	}
-	return name + "[" + strings.Join(rendered, ",") + "]"
+	return name + "[" + compositeArguments(t, rendered) + "]"
+}
+
+func compositeArguments(t *types.Type, rendered []string) string {
+	if t.Kind() == types.Tensor {
+		if rank, known := t.SequenceRank(); known {
+			rendered = append(rendered, strconv.Itoa(rank))
+		}
+	}
+	return strings.Join(rendered, ",")
 }
 
 func (c *checker) annotation(node *ast.TypeExpression) *types.Type {

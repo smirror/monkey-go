@@ -55,7 +55,8 @@ func(g *NominalGroup) DefineEnum(t *Type,variants []Variant)error{
 // memory-layout size, a recursive nominal can be inhabited even without an
 // explicit pointer: the runtime already boxes aggregates. Empty Array/Map,
 // None, or an enum base case terminate the construction. Ref requires an
-// already existing payload; Matrix and Tensor admit empty dimensions. Preserve
+// already existing payload; Matrix and positive-rank Tensor admit empty dimensions.
+// A fixed rank-zero Tensor requires one element. Preserve
 // existing nonrecursive Never-bearing layouts, but reject uninhabited
 // recursive declarations.
 func(g *NominalGroup) Seal()error{
@@ -124,11 +125,11 @@ func finiteStep(t *Type,finite map[ID]bool,abstract bool)bool{
 	case Invalid,Never:return false
 	case Variable:return abstract
 	case Struct:
-		for _,field:=range t.fields{if !finite[field.Type.ID()]{return false}}
-		return true
+		return finiteFields(t.fields, finite)
 	case Enum:
-		for _,variant:=range t.variants{if finiteProduct(variant.Payload,finite){return true}}
-		return false
+		return finiteVariants(t.variants, finite)
+	case Tensor:
+		return finiteTensor(t, finite)
 	case Tuple,Ref:
 		return finiteProduct(t.args,finite)
 	case Result,Union:
@@ -139,6 +140,28 @@ func finiteStep(t *Type,finite map[ID]bool,abstract bool)bool{
 		return true
 	}
 }
+func finiteFields(fields []Field, finite map[ID]bool) bool {
+	for _, field := range fields {
+		if !finite[field.Type.ID()] {
+			return false
+		}
+	}
+	return true
+}
+
+func finiteVariants(variants []Variant, finite map[ID]bool) bool {
+	return slices.ContainsFunc(variants, func(v Variant) bool {
+		return finiteProduct(v.Payload, finite)
+	})
+}
+
+func finiteTensor(t *Type, finite map[ID]bool) bool {
+	if rank, known := t.SequenceRank(); known && rank == 0 {
+		return finiteProduct(t.args, finite)
+	}
+	return true
+}
+
 func finiteProduct(args []*Type,finite map[ID]bool)bool{
 	for _,a:=range args{if !finite[a.ID()]{return false}}
 	return true

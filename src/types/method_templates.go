@@ -49,6 +49,9 @@ func MethodReceiverKey(receiver *Type)ID{
 		if t.Kind()==Variable{key.WriteByte('*');return}
 		if Concrete(t){key.WriteByte('c');field(string(t.ID()));return}
 		key.WriteByte('p');field(strconv.Itoa(int(t.Kind())));field(string(t.NominalIdentity()))
+		if t.fixedTensorRank {
+			field("rank=" + strconv.Itoa(t.tensorRank))
+		}
 		field(strconv.Itoa(len(t.args)))
 		for _,arg:=range t.args{encode(arg)}
 	}
@@ -57,7 +60,7 @@ func MethodReceiverKey(receiver *Type)ID{
 }
 
 func samePatternHead(a,b *Type)bool{
-	return a.Kind()==b.Kind()&&a.NominalIdentity()==b.NominalIdentity()&&len(a.args)==len(b.args)
+	return a.Kind()==b.Kind()&&a.NominalIdentity()==b.NominalIdentity()&&len(a.args)==len(b.args)&&sameTensorRank(a,b)
 }
 
 // Two linear constructor patterns are disjoint if corresponding known
