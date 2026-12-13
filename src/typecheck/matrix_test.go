@@ -15,7 +15,7 @@ func TestMatrixTypes(t *testing.T) {
 		{"[1;2].shape()", "Array[i64]"},
 		{"[1,2].shape()", "Array[i64]"},
 		{"[[1],[2,3]].shape()", "Array[i64]"},
-		{"[1;2].toTensor().shape()", "Array[i64]"},
+		{"let d:Tensor[i64]=[1;2]; d.shape()", "Array[i64]"},
 		{"[1;2].toArray()", "Array[Array[i64]]"},
 		{"[[1,2],[3]].toMatrix()", "Result[Matrix[i64],String]"},
 		{"[none();].get(0,0)", "Option[None]"},

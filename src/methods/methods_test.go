@@ -13,3 +13,9 @@ func TestPublicMethodNamesAndInternalOperations(t *testing.T) {
 		t.Fatal("free functions or legacy spellings conflated with methods")
 	}
 }
+
+func TestRemovedSequenceConversionNames(t *testing.T) {
+	for _,name:=range []string{"toNestedArray","toTensor","to_nested_array","to_tensor"} {
+		if _,ok:=Operation(name);ok||IsIntrinsicOperation(name){t.Fatalf("removed conversion retained: %s",name)}
+	}
+}

@@ -39,7 +39,7 @@ func TestFixedSequenceRankAliases(t *testing.T) {
 func TestSequenceRankAndSize(t *testing.T) {
 	for _, typed := range []bool{false, true} {
 		s := NewSession(Options{Typed: typed})
-		executeTypedWant(t,s,`let a=[1,2,3]; let m=[1,2;3,4]; let t=m.toTensor(); (a.rank(),a.size(),m.rank(),m.size(),t.rank(),t.size())`, "(1, 3, 2, 4, 2, 4)")
-		executeTypedWant(t,s,`let emptyShape=[0,3]; let dims=[0].rest(); let scalar=[42;].toTensor().reshape(dims).unwrapOr([42;].toTensor()); ([1,2].push(3).size(), [[1],[2,3]].size(), scalar.rank(), scalar.size(), [1;].toTensor().broadcastTo(emptyShape).unwrapOr([1;].toTensor()).size())`, "(3, 2, 0, 1, 0)")
+		executeTypedWant(t,s,`let a=[1,2,3]; let m=[1,2;3,4]; match m.reshape(m.shape()){Ok(t)=>(a.rank(),a.size(),m.rank(),m.size(),t.rank(),t.size()),Err(_)=>(-1,-1,-1,-1,-1,-1)}`, "(1, 3, 2, 4, 2, 4)")
+		executeTypedWant(t,s,`let emptyShape=[0,3]; let dims=[0].rest(); match [42;].reshape(dims){Ok(scalar)=>match [1;].broadcastTo(emptyShape){Ok(empty)=>([1,2].push(3).size(),[[1],[2,3]].size(),scalar.rank(),scalar.size(),empty.size()),Err(_)=>(-1,-1,-1,-1,-1)},Err(_)=>(-1,-1,-1,-1,-1)}`, "(3, 2, 0, 1, 0)")
 	}
 }

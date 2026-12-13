@@ -9,9 +9,6 @@ func shapeArray(shape []int)*object.Array{
 	for i,n:=range shape{values[i]=&object.Integer{Value:int64(n)}}
 	return &object.Array{Elements:values}
 }
-func ToTensor(args ...object.Object)object.Object{
-	return matrixUnary("to_tensor",args,func(m *object.Matrix)object.Object{return m.ToTensor()})
-}
 func MatrixTranspose(args ...object.Object) object.Object {
 	if len(args) == 0 {
 		return runtimeError("transpose requires a receiver")

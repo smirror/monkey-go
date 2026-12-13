@@ -51,3 +51,12 @@ func TestIntrinsicMethodRejections(t *testing.T) {
 	typedFailureWant(t, s, "let f=[1].get;", "unknown field get")
 	executeTypedWant(t, s, "struct Holder{get:fn(i64)->i64}; let h=Holder{get:fn(x:i64){x+1}}; h.get(41)", "42")
 }
+
+func TestRemovedSequenceConversions(t *testing.T) {
+	for _,typed:=range []bool{false,true}{
+		s:=NewSession(Options{Typed:typed})
+		typedFailureWant(t,s,"[1;2].toNestedArray()","unknown method toNestedArray")
+		typedFailureWant(t,s,"[1;2].toTensor()","unknown method toTensor")
+		executeTypedWant(t,s,"[1;2].toArray().toMatrix()","Ok([1; 2])")
+	}
+}

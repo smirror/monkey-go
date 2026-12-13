@@ -124,14 +124,12 @@ Rank-zero and distinct zero-sized shapes retain their existing meaning.
 
 Eliminate conversions that only change an alias spelling; retain
 semantically meaningful rectangularization, nested-array conversion,
-flattening and explicit checked rank narrowing. Existing toArray,
-toMatrix and toTensor must be audited individually against that rule.
+flattening and explicit checked rank narrowing. Only shape-changing conversions and checked rank narrowing are exposed.
 `flatten()` returns rank one in logical row-major order (without recursively
-flattening nested element values). `toNestedArray()` is the explicit
-rank-two-to-nested-Array conversion. The legacy Matrix `toArray()` spelling
-is retained temporarily with exactly the same meaning. `toMatrix()` retains
-fallible rectangularization. `toTensor()` is a legacy explicit rank erasure,
-not an alias conversion; implicit widening at typed boundaries is preferred.
+flattening nested element values). `toArray()` is the explicit
+rank-two-to-nested-Array conversion. `toMatrix()` retains fallible rectangularization. Use a dynamic Tensor
+type annotation to erase fixed rank; the former conversion method names
+are not part of the intrinsic API.
 
 Rank-one sequence operations (len, push, rest, filter, sort, iter and
 ordinary for-in iteration) remain rank-one operations. Multidimensional
@@ -189,7 +187,7 @@ convert to Matrix with zero columns; an empty outer array is 0x0.
 
 ```monkey
 let m = [1,2,3;4,5,6]
-let t:Tensor[i64] = m.transpose().toTensor()
+let t:Tensor[i64] = m.transpose()
 t.shape() // [3, 2]
 t.get([1,-1]) // Some(5)
 t.reshape([6]) // Result[Array[i64],String]
@@ -213,13 +211,13 @@ public host boxed slots are copied at the boundary.
 ## Axis operations and explicit broadcasting
 
 ```monkey
-let t = [1, 2, 3; 4, 5, 6].toTensor();
+let t:Tensor[i64] = [1, 2, 3; 4, 5, 6];
 t.rank() // 2
 t.transpose([1, 0]).shape() // [3, 2]
 t.sliceAxis(1, 1, 3) // Tensor(shape=[2 2], values=[2, 3, 5, 6])
 t.map(fn(x) { x * 2 }) // Tensor(shape=[2 3], values=[2, 4, 6, 8, 10, 12])
 
-let row = [1, 2, 3;].toTensor();
+let row:Tensor[i64] = [1, 2, 3;];
 row.broadcastTo([2, 3]) // Ok([1, 2, 3; 1, 2, 3])
 ```
 
@@ -250,7 +248,7 @@ silently evaluated once per backing slot.
 ## Numeric operations
 
 ```monkey
-let t = [1, 2, 3; 4, 5, 6].toTensor();
+let t:Tensor[i64] = [1, 2, 3; 4, 5, 6];
 t.sum(0) // Tensor(shape=[3], values=[5, 7, 9])
 t.min(-1) // Ok(Tensor(shape=[2], values=[1, 4]))
 t.max(1) // Ok(Tensor(shape=[2], values=[3, 6]))

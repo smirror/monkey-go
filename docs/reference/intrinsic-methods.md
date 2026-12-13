@@ -10,7 +10,7 @@ use such a name. A free function with the same name does not intercept a method 
 | String | get(i), len(), split(sep), replace(old, new), trim(), upper(), lower() |
 | Tuple | get(i), len() |
 | HashMap | get(key), len(), keys(), values() |
-| Matrix | get(row, column), get([row, column]), shape(), rank(), size(), map(fn), toNestedArray(), flatten() |
+| Matrix | get(row, column), get([row, column]), shape(), rank(), size(), map(fn), toArray(), flatten() |
 | Option / None | isSome(), unwrapOr(fallback) |
 | Result | isOk(), errorValue(), unwrapOr(fallback), andThen(fn), orElse(fn) |
 | Ref | read(), write(value) |
@@ -20,7 +20,7 @@ let xs = [3, 1, 2];
 let result = xs.map(fn(x) { x * 2 }).filter(fn(x) { x > 2 }).sort();
 let m = [1, 2; 3, 4];
 m.get(0, 1).unwrapOr(0);
-let a = m.toNestedArray();
+let a = m.toArray();
 let cell = ref(1);
 cell.write(42);
 cell.read();
@@ -36,7 +36,6 @@ Option/Result narrowing, invariant Ref payloads, and Matrix shape checks.
 `shape()` returns `Array[i64]` for Array, Matrix and Tensor. Array shape contains
 one length, including `[0]` for an empty array; nested arrays are not flattened.
 `flatten()` produces rank one without recursively flattening nested elements.
-Matrix `toArray()` remains a compatibility spelling of `toNestedArray()`.
 Value-returning operations do not mutate the receiver (e.g. push returns a
 new Array). Ref.write is the explicit shared-mutation boundary.
 
