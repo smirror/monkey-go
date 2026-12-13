@@ -3,6 +3,7 @@ package bytecode
 import (
 	"fmt"
 	"monkey-go/src/token"
+	"monkey-go/src/types"
 )
 
 const MaxSlots = 4096
@@ -16,6 +17,8 @@ type Program struct {
 	Spans []token.Span
 	Slots uint32
 	Functions []Function
+	Templates []Template
+	TypeTargets []*types.Type
 }
 
 func (p *Program) Validate() error {
