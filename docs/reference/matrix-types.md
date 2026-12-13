@@ -1,5 +1,12 @@
 # Rectangular matrix values
 
+> **Planned migration ([#465](https://github.com/smirror/monkey-go/issues/465)).**
+> Matrix remains a distinct rank-two type in the current implementation.
+> The target is a rank-two specialization of Tensor, with Array as rank one.
+> Preserve the semicolon-delimited matrix literal and the distinction from
+> ragged nested arrays. See [Tensor-first type family](dense-tensor.md#tensor-first-type-family-design-target).
+> The current Matrix API below is unchanged by this design decision.
+
 Ordinary arrays and rectangular matrices are separate types.
 
 ```monkey

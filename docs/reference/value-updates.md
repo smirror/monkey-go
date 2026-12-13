@@ -1,5 +1,13 @@
 # Non-destructive indexed value updates
 
+> **Planned changes ([#464](https://github.com/smirror/monkey-go/issues/464),
+> [#465](https://github.com/smirror/monkey-go/issues/465)).**
+> Public Ref values will be removed; internal capture cells and immutable
+> storage sharing will remain. The Tensor-first family will preserve the
+> value-update contract for every rank, including rank-one Array and
+> rank-two Matrix. The current implementation and examples below are
+> unchanged until those migrations are implemented.
+
 ```monkey
 let a = [[1, 2]];
 let mut b = a;

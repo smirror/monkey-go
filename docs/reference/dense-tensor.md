@@ -1,5 +1,81 @@
 # Dense Matrix and Tensor
 
+> **Planned type-family migration ([#465](https://github.com/smirror/monkey-go/issues/465)).**
+> The current implementation still exposes three distinct types. The agreed
+> direction is to make Tensor the underlying family, with Array as its
+> rank-one specialization and Matrix as its rank-two specialization.
+> The following target contract is not yet implemented.
+
+## Tensor-first type family (design target)
+
+The names Array and Matrix remain useful for common ranks. They must
+denote the same types as the corresponding fixed-rank Tensor applications,
+not independent nominal wrappers. The concrete notation below is a
+proposal, subject to the rank descriptor and parser design:
+
+```text
+Tensor[T, 1] == Array[T] == [T]
+Tensor[T, 2] == Matrix[T]
+Tensor[T, 3]             // rank three
+Tensor[T, 0]             // rank zero, one scalar element
+Tensor[T]                // runtime rank (proposed)
+[T; 2]                   // optional sugar, not decided
+```
+
+Rank denotes the number of axes, not their lengths. Shape remains runtime
+metadata. A rank-one tensor of rank-one values is still a nested Array,
+which may be ragged; it is not a rectangular rank-two tensor. Preserve the
+existing array and semicolon matrix literals, including one-row matrices,
+and do not implicitly flatten or rectangularize nested arrays.
+
+| Existing source form | Target meaning |
+| --- | --- |
+| `[1, 2, 3]` | rank-one Tensor |
+| `[1, 2; 3, 4]` | rank-two Tensor |
+| `[[1, 2], [3]]` | rank-one Tensor of rank-one values (ragged allowed) |
+| `Tensor.zeros[i64]([2,3,4])` | rank-three value, static rank depends on constructor typing |
+
+### Rank and API decisions required before implementation
+
+- Prefer a Tensor-specific fixed-rank descriptor first; do not introduce
+  general const generics merely to represent a small nonnegative rank.
+  The final fixed/dynamic rank syntax and rank polymorphism are open.
+- Fixed-rank to runtime-rank widening can preserve the same value; runtime
+  rank to fixed rank must validate the rank. A checked conversion may
+  return Result. Preserve static rank information where the operation
+  guarantees it. Specify shape-dependent return ranks before implementing
+  reshape, reductions and broadcast.
+- Preserve rank-one sequence operations (len, push, rest, filter, sort, iter)
+  and their element typing. Rank-specific APIs must be guarded by rank, not
+  the alias spelling. Numeric operations require their existing supported
+  element types; ordinary Array remains usable with nonnumeric elements.
+- Resolve existing shape result and transpose signature differences:
+  Matrix.shape() returns a pair, Tensor.shape() returns an array;
+  Matrix.transpose() takes no arguments, Tensor.transpose(axes) does.
+  Prefer a uniform shape array for the family, but record the migration
+  before changing existing behavior. A rank-two convenience transpose must
+  also work through the equivalent fixed-rank Tensor type.
+- Existing toTensor/toMatrix/toArray operations must be classified as
+  rank widening/checking, rectangularization, or nested-value conversion.
+  Changing only an alias spelling must not require a conversion.
+- Keep rank-zero, distinct empty shapes, signed indexing, explicit
+  broadcast, shape validation, structural equality and value-independent
+  updates. Do not coerce shape, numeric width or rank implicitly.
+
+### Implementation boundaries
+
+The type descriptor, substitution, nominal arguments, unions, aliases,
+module export and REPL must preserve rank identity. The runtime may keep
+specialized packed, chunked, boxed or dense storage; sharing shape/stride/
+offset semantics does not require identical physical layout for every rank.
+Do not regress rank-one Array operations or the existing Matrix/Tensor
+numerical operations. Preserve currently supported VM/SMT subsets and
+diagnose unsupported ranks rather than silently changing semantics. Use
+the existing array/storage and dense workloads to measure allocations,
+retained memory and runtime before claiming a performance improvement.
+
+This is a migration plan; the current APIs are documented below.
+
 Matrix remains rank two. Tensor[T] has runtime rank and shape.
 Both use an immutable buffer with shape, stride and offset metadata.
 Matrix transpose shares storage; updates copy logical order. Empty Matrix

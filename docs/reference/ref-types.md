@@ -1,5 +1,35 @@
 # Explicit shared references
 
+> **Planned language change ([#464](https://github.com/smirror/monkey-go/issues/464)).**
+> This page documents the currently implemented public Ref feature, not the
+> intended long-term API. Ref is scheduled for removal from source-visible
+> types, factories and operations. Internal binding/capture cells, host
+> memory management and immutable storage sharing will remain.
+
+## Migration target (not implemented yet)
+
+Use ordinary mutable bindings and value replacement for data updates.
+A stateful closure can deliberately retain a private mutable binding:
+
+```text
+fn counter() {
+    let mut n = 0
+    fn() { n += 1; n }
+}
+let next = counter()
+next() // 1
+next() // 2
+```
+
+The change deliberately removes arbitrary shared mutable cells embedded in
+data values. Graphs can represent edges by IDs into a value-owned map.
+Closures can still encapsulate state; they are not deeply copied. No borrow
+checker, ownership or lifetime syntax, automatic dereference, or replacement
+public Cell type is proposed. Removing public Ref must also cover typed and
+unchecked evaluation, imports, macro-generated code and host-value escape
+paths. The existing Ref examples below remain valid until the migration
+lands. Do not remove closure capture or the non-Ref verification subset.
+
 ```monkey
 let cell: Ref[i64] = ref(1);
 let alias = cell;
