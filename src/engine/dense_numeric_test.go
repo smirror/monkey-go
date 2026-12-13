@@ -21,7 +21,7 @@ func TestTypedDenseEmptyNumericIdentity(t *testing.T){
 	executeTypedWant(t,s,"t.max(0)","Ok([])")
 	executeTypedWant(t,s,"let b=Tensor.zeros[f32]([0,3]);t.matmul(b)","Ok([0.0, 0.0, 0.0; 0.0, 0.0, 0.0])")
 	executeTypedWant(t,s,"let a=Tensor.zeros[u128]([0]);type(a.sum(0).get([]).unwrapOr(u128(1)))","U128")
-	executeTypedWant(t,s,"Tensor.zeros[i64]([0,3]).add(Tensor.zeros[i64]([1,3]))","Ok(Matrix(shape=[0 3], values=[]))")
+	executeTypedWant(t,s,"Tensor.zeros[i64]([0,3]).add(Tensor.zeros[i64]([1,3]))","Ok(Matrix(0, 3))")
 }
 func TestTypedDenseRankAndShapeErrors(t *testing.T){
 	s:=NewSession(Options{Typed:true})

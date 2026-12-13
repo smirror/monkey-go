@@ -24,7 +24,7 @@ func DenseSliceAxis(args ...object.Object)object.Object{
 	if !ok{return runtimeError("sliceAxis requires integer axis and bounds")}
 	switch v:=args[0].(type){
 	case *object.Array:
-		if axis==0||axis==-1{return v.Slice(start,stop)}
+		return arraySliceAxis(v,axis,start,stop)
 	case *object.Matrix:
 		out,ok:=v.SliceAxis(axis,start,stop)
 		if ok{return out}
@@ -33,6 +33,11 @@ func DenseSliceAxis(args ...object.Object)object.Object{
 		if ok{return out}
 	default:return runtimeError("sliceAxis requires Matrix or Tensor")
 	}
+	return runtimeError("sliceAxis axis out of range")
+}
+
+func arraySliceAxis(a *object.Array,axis,start,stop int64)object.Object {
+	if axis==0||axis==-1{return a.Slice(start,stop)}
 	return runtimeError("sliceAxis axis out of range")
 }
 
