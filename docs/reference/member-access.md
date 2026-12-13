@@ -150,9 +150,11 @@ Associated functions accept ordinary by-name parameters, for example
 apply equally to direct, generic, imported and first-class calls. Each
 use evaluates the argument afresh in its captured caller environment;
 unused arguments are not evaluated. Instance methods remain eager.
-Owner-dependent constants, qualified constant reads in constant
-initializers and owner parameters absent from callable signatures remain
-separate work. Compiler and SMT coverage remain separate.
+Previously folded local associated constants may be referenced from constant
+initializers (including those of subsequent associated constants). See
+[compile-time constants](constants.md#associated-constant-references).
+Owner-dependent constants, imported constant reads in constant initializers
+and owner parameters absent from callable signatures remain separate work. Compiler and SMT coverage remain separate.
 
 Standalone `method Type.name(self, ...)` remains the primary declaration
 syntax for type-specific instance methods, while `impl Type: Interface`

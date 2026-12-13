@@ -24,7 +24,7 @@ the initializer is checked.
 
 The allowed subset is scalar literals (including fixed-width numeric and
 contextually fitted independent scalar types),
-earlier constants, checked unary and binary arithmetic/comparison,
+earlier constants (including statically qualified local associated constants), checked unary and binary arithmetic/comparison,
 short-circuit logical operators, single-expression if/else branches,
 and Array, Tuple and Matrix literals of constant values. Pure macro
 expansions with one expression are accepted after expansion. Statically
@@ -72,3 +72,23 @@ const Raw = u8(Total); // 42
 Constants may contain defined values in the existing Array,
 Tuple and Matrix subset, including wrappers over those constant aggregates. String limits also apply to concatenation of
 String-based defined constants.
+
+## Associated constant references
+
+A previously declared local associated constant is usable inside another
+constant initializer, through its nominal type, a transparent alias or an
+explicit generic family application when the constant is independent of its
+owner's parameters. Resolution and type checking still use the ordinary
+member rules; only an already folded snapshot is read. Runtime fields,
+associated functions, forward dependencies and imported associated constants
+are not admitted. Both selected and skipped branches are validated, and
+expanded references count towards the same resource limits.
+
+```monkey
+struct Limits { value: i64 }
+impl Limits {
+    const BASE: i64 = 40;
+    const TOTAL = Limits.BASE + 2;
+}
+const ANSWER = Limits.TOTAL; // 42
+```
