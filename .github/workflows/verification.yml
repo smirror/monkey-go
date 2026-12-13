@@ -34,3 +34,18 @@ jobs:
         env:
           MONKEY_REQUIRE_Z3: '1'
         run: go test ./src/verify ./src/cli -count=1
+
+  orc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Install LLVM
+        run: sudo apt-get update && sudo apt-get install -y llvm
+      - name: Compare ORC with interpreter and VM
+        env:
+          MONKEY_REQUIRE_LLI: '1'
+        run: go test ./src/jit -count=1
