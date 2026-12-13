@@ -1,26 +1,32 @@
 package compiler
 
-import "monkey-go/src/types"
+import (
+	"monkey-go/src/types"
+	"slices"
+)
 
-// Array is the canonical rank-one type and remains supported. Tensor
-// (including rank zero and fixed rank >=3) is not a VM representation.
-// Check nested types too: otherwise coercion could silently compile an
-// Array or a closure that returns Array instead of a dynamic Tensor.
+// Array is the canonical rank-one type and remains supported. Other
+// Tensor representations, including nested values, require the interpreter.
 func containsUnsupportedTensor(t *types.Type)bool {
 	return containsTensorType(t,make(map[types.ID]bool))
 }
 
 func containsTensorType(t *types.Type,seen map[types.ID]bool)bool {
-	if t==nil{return false}
-	if t.Kind()==types.Tensor{return true}
-	if seen[t.ID()]{return false}
+	if t==nil || seen[t.ID()]{return false}
 	seen[t.ID()]=true
-	if t.Kind()==types.Defined{return containsTensorType(t.DefinedBase(),seen)}
-	for _,arg:=range t.Arguments(){
-		if containsTensorType(arg,seen){return true}
+	switch t.Kind(){
+	case types.Tensor:
+		return true
+	case types.Defined:
+		return containsTensorType(t.DefinedBase(),seen)
+	default:
+		return tensorTypeChildren(t,seen)
 	}
-	for _,param:=range t.Parameters(){
-		if containsTensorType(param.Type,seen){return true}
+}
+
+func tensorTypeChildren(t *types.Type,seen map[types.ID]bool)bool {
+	if slices.ContainsFunc(t.Arguments(),func(arg *types.Type)bool{return containsTensorType(arg,seen)}){
+		return true
 	}
-	return false
+	return slices.ContainsFunc(t.Parameters(),func(param types.Parameter)bool{return containsTensorType(param.Type,seen)})
 }

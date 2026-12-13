@@ -40,8 +40,11 @@ func TestTensorVMRejectsUnimplementedRepresentation(t *testing.T){
 			checked:=engine.AnalyzeTypes("rank.mk",source)
 			if len(checked.Diagnostics)!=0{t.Fatal(checked.Diagnostics)}
 			p,reports:=compiler.Compile(checked)
-			if p!=nil||len(reports)!=1||!strings.Contains(reports[0].Message,"Tensor requires interpreter"){
+			if p!=nil||len(reports)!=1{
 				t.Fatalf("unexpected compilation result: %v %v",p,reports)
+			}
+			if !strings.Contains(reports[0].Message,"Tensor requires interpreter"){
+				t.Fatal(reports)
 			}
 		})
 	}

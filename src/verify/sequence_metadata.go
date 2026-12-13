@@ -5,21 +5,41 @@ import (
 	"monkey-go/src/types"
 )
 
-// Matrix layout stores dimensions separately from the row-major sequence.
-// Shape/size/flatten must use that layout, including empty axes.
-func(e *encoder)matrixSequenceMethod(n ast.Node,name string,receiver term,args []term,t *types.Type)(term,error){
-	if len(args)!=0{return term{},unsupported(n,"unsupported matrix method "+name)}
+type sequenceMetadata struct{
+	rank,shape,data string
+	dataType *types.Type
+}
+
+// Matrix data is already in logical row-major order in the SMT layout.
+// Array flatten is identity, even when its elements are themselves arrays.
+func(e *encoder) sequenceLayout(receiver term)sequenceMetadata{
+	if receiver.typ.Kind()==types.Array{
+		return sequenceMetadata{"1",app("seq.unit",app("seq.len",receiver.value)),receiver.value,receiver.typ}
+	}
 	l:=e.layouts[receiver.typ.ID()]
-	rows,cols,data:=l.field(0,0,receiver.value),l.field(0,1,receiver.value),l.field(0,2,receiver.value)
+	rows,cols:=l.field(0,0,receiver.value),l.field(0,1,receiver.value)
+	return sequenceMetadata{"2",app("seq.++",app("seq.unit",rows),app("seq.unit",cols)),l.field(0,2,receiver.value),l.variants[0][2]}
+}
+
+func(e *encoder)sequenceMetadata(n *ast.CallExpression,name string,receiver term,t *types.Type)(term,error){
+	if len(n.Arguments)!=0{return term{},unsupported(n,"unsupported sequence method arity")}
+	layout:=e.sequenceLayout(receiver)
+	value,expected:=layout.method(name,receiver.typ)
+	if !types.Equal(t,expected)||expected==nil{return term{},unsupported(n,"unsupported sequence method "+name)}
+	return e.result(t,value,receiver.safe),nil
+}
+
+func(l sequenceMetadata)method(name string,receiver *types.Type)(string,*types.Type){
 	switch name{
 	case "shape":
-		if isShapeType(t){return e.result(t,app("seq.++",app("seq.unit",rows),app("seq.unit",cols)),receiver.safe),nil}
-	case "rank":
-		if types.Equal(t,types.I64){return e.result(t,"2",receiver.safe),nil}
-	case "size":
-		if types.Equal(t,types.I64){return e.result(t,app("seq.len",data),receiver.safe),nil}
-	case "flatten":
-		if types.Equal(t,l.variants[0][2]){return e.result(t,data,receiver.safe),nil}
+		t,_:=types.Apply(types.Array,types.I64)
+		return l.shape,t
+	case "rank":return l.rank,types.I64
+	case "len":
+		if receiver.Kind()!=types.Array{return "",nil}
+		return app("seq.len",l.data),types.I64
+	case "size":return app("seq.len",l.data),types.I64
+	case "flatten":return l.data,l.dataType
+	default:return "",nil
 	}
-	return term{},unsupported(n,"unsupported matrix method "+name)
 }
