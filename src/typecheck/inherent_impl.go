@@ -1,0 +1,131 @@
+package typecheck
+
+import (
+	"monkey-go/src/ast"
+	"monkey-go/src/diagnostic"
+	"monkey-go/src/token"
+)
+
+// Resolve the implicit owner binders before either lexical/type checking pass.
+// Use accepted nominal descriptors for earlier REPL submissions and source
+// declarations for the current submission. Never infer binders from a name
+// appearing inside an impl body. The original parsed AST is not mutated.
+func normalizeInherentImpls(program *ast.Program, previous *State) (*ast.Program, []diagnostic.Diagnostic) {
+	if program == nil {
+		return nil, nil
+	}
+	found := false
+	for _, stmt := range program.Statements {
+		if n, ok := stmt.(*ast.ImplStatement); ok && n.Contract == nil {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return program, nil
+	}
+	owners := make(map[string][]string)
+	if previous != nil {
+		for name, typ := range previous.declaredTypes {
+			if previous.ownedNominals[typ.NominalIdentity()] &&
+				(name == typ.StructName() || name == typ.EnumName() || name == typ.DefinedName()) &&
+				len(typ.Arguments()) == 0 {
+				owners[name] = nil
+			}
+		}
+		for name, family := range previous.genericTypes {
+			if previous.ownedNominals[family.ID()] {
+				params := family.Parameters()
+				names := make([]string, len(params))
+				for i, p := range params {
+					names[i] = p.VariableName()
+				}
+				owners[name] = names
+			}
+		}
+	}
+
+	out := *program
+	out.Statements = nil
+	var reports []diagnostic.Diagnostic
+	report := func(n ast.Node, message string) {
+		reports = append(reports, diagnostic.Diagnostic{Kind: DiagnosticKind, Span: n.Span(), Message: message})
+	}
+	for _, stmt := range program.Statements {
+		switch n := stmt.(type) {
+		case *ast.StructStatement:
+			owners[n.Name.Literal] = sourceParameterNames(n.TypeParameters)
+		case *ast.EnumStatement:
+			owners[n.Name.Literal] = sourceParameterNames(n.TypeParameters)
+		case *ast.TypeAliasStatement:
+			if n.Token.Literal == "type" {
+				owners[n.Name.Literal] = nil
+			}
+		case *ast.ImplStatement:
+			if n.Contract != nil {
+				break
+			}
+			names, ok := owners[n.Receiver.Token.Literal]
+			if !ok {
+				report(n.Receiver, "inherent impl requires a previously declared local nominal type, not an alias")
+				continue
+			}
+			for _, member := range n.Members {
+				switch m := member.(type) {
+				case *ast.MethodStatement:
+					method := *m
+					receiver := *m.Receiver
+					method.ReceiverParameters = implicitOwnerParameters(n.Receiver.Token, names)
+					receiver.Arguments = implicitOwnerParameters(n.Receiver.Token, names)
+					method.Receiver = &receiver
+					binding := *m.Binding
+					binding.Value = "$method$" + receiver.String() + "." + m.Name.Literal
+					binding.Token.Literal = binding.Value
+					method.Binding = &binding
+					out.Statements = append(out.Statements, &method)
+				case *ast.LetStatement:
+					decl := *m
+					// Constants must be independent of inherited type parameters.
+					// Ordinary constant checking rejects unresolved owner names.
+					if !m.Constant {
+						fn := *m.Value.(*ast.FunctionLiteral)
+						fn.TypeParameters = append(implicitOwnerParameters(n.Receiver.Token, names), fn.TypeParameters...)
+						decl.Value = &fn
+					}
+					out.Statements = append(out.Statements, &decl)
+				default:
+					report(member, "unsupported inherent impl member")
+				}
+			}
+			// A declaration block produces Unit, not its last function value.
+			unit := &ast.UnitLiteral{Token: n.Token}
+			ast.SetSpan(unit, n.Span())
+			end := &ast.ExpressionStatement{Token: n.Token, Expression: unit}
+			ast.SetSpan(end, n.Span())
+			out.Statements = append(out.Statements, end)
+			continue
+		}
+		out.Statements = append(out.Statements, stmt)
+	}
+	return &out, reports
+}
+
+func sourceParameterNames(params []*ast.TypeExpression) []string {
+	names := make([]string, len(params))
+	for i, p := range params {
+		names[i] = p.Token.Literal
+	}
+	return names
+}
+
+func implicitOwnerParameters(owner token.Token, names []string) []*ast.TypeExpression {
+	var params []*ast.TypeExpression
+	for _, name := range names {
+		tok := owner
+		tok.Literal = name
+		param := &ast.TypeExpression{Token: tok, Form: ast.NamedType}
+		ast.SetSpan(param, owner.Span)
+		params = append(params, param)
+	}
+	return params
+}

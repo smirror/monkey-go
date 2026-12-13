@@ -25,8 +25,9 @@ the callable header and body.
 The first parameter must be `self` or `mut self`, with its type
 inferred from the qualifier. Other parameters and the return value use
 ordinary annotation/inference rules; the resulting signature must be
-closed at declaration time. Method arguments are eager. Generic methods and associated functions
-are not supported.
+closed at declaration time for non-generic methods. Method arguments are eager.
+The inherent `impl Type { ... }` block also permits instance methods and
+associated functions; see [member access](member-access.md#inherent-implementations).
 
 The method belongs to the nominal declaration, not its spelling:
 type aliases share the method set. Duplicate declarations and a method
@@ -93,11 +94,12 @@ The receiver binders precede the receiver; only the method-local binders
 appear in explicit call type arguments. Both sets are checked as rigid
 types, then specialized using the checked receiver and callable signature.
 Generic methods on a closed receiver use only the method-local list.
-For now a family-wide receiver binds every nominal argument, in order,
-with optional single interface bounds, but without duplicate binders or
-partial specialization. Reject
-overlap between a family-wide method and a concrete method of the same
-name. Receiver and method-local parameters may use the existing interface
+Receiver templates can bind distinct direct parameters and fix other
+arguments, e.g. `method[T] Pair[String,T].get(self)->T { self.second }`.
+Binders may occur in a different argument order, but cannot be unused,
+repeated or nested inside open constructor patterns. There is still at
+most one open template per family/member, and an open template conflicts
+with concrete methods of that name even when their patterns are disjoint. Receiver and method-local parameters may use the existing interface
 constraints. A receiver-bound method is callable only when its premises
 are proven by the visible explicit impls.
 `mut self` still modifies only its local value. Recursive calls must

@@ -31,7 +31,7 @@ func (e *encoder) equalAcross(a *types.Type,av string,b *types.Type,bv string)(s
 	if b.Kind()==types.None&&a.Kind()==types.Option{return e.layouts[a.ID()].test(0,av),nil}
 	if a.Kind()!=b.Kind(){return "false",nil}
 	switch a.Kind(){
-	case types.Struct,types.Enum:
+	case types.Struct,types.Enum,types.Defined:
 		// Nominal identity is part of runtime equality.
 		return "false",nil
 	case types.Option,types.Result:
@@ -80,7 +80,9 @@ func (e *encoder) equalArraysAcross(a *types.Type,av string,b *types.Type,bv str
 }
 
 func (e *encoder) equalMapsAcross(a *types.Type,av string,b *types.Type,bv string)(string,error){
-	if e.sort(a.Arguments()[0])==e.sort(b.Arguments()[0]){
+	ak,bk:=a.Arguments()[0],b.Arguments()[0]
+	sharedIdentity:=types.Equal(ak,bk)||(ak.Kind()!=types.Defined&&bk.Kind()!=types.Defined&&e.sort(ak)==e.sort(bk))
+	if sharedIdentity{
 		// Integer keys of different widths share the same exact numeric
 		// key identity, and out-of-domain keys are canonical absence.
 		return e.quantifyMapKey(a,func(k string)(string,error){

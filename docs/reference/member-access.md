@@ -86,3 +86,65 @@ aliases preserve this type member. The same type qualifier resolution is
 used for exported module types, enum constructors and associated numeric
 operations. A user enum variant named parse is still its own constructor.
 See [recoverable decimal parsing](fixed-numeric.md#recoverable-decimal-parsing).
+
+## Inherent implementations
+
+A top-level `impl Type { ... }` declares operations belonging to a previously
+declared local nominal type. It does not register an interface conformance.
+Like interface implementations, function definitions omit a redundant
+`fn` or `method` keyword. A first parameter of `self` or `mut self` defines
+an instance method; otherwise it defines an associated function.
+A `const` declaration defines a folded associated constant.
+
+```monkey
+struct Point { x: i64, y: i64 }
+impl Point {
+    origin() -> Point { new Point { x: 0, y: 0 } }
+    const DEFAULT_X: i64 = 6 * 7;
+    sum(self) -> i64 { self.x + self.y }
+}
+let make = Point.origin;
+make().sum();
+Point.DEFAULT_X;
+```
+
+The block is declaration-ordered and evaluates to Unit. Its members belong
+to the nominal declaration, not a separate runtime scope. Associated calls
+do not evaluate or pass a receiver. Functions can be used as callable
+values. Transparent aliases can qualify members of the same type, but
+cannot own an inherent impl. Duplicate associated names, enum variant
+collisions and collisions with the numeric parse operation are rejected.
+Instance methods remain a separate member category.
+
+The owner must be its bare declared name; all nominal type parameters
+are inherited automatically, in their declaration order.
+
+```monkey
+struct Box[T] { value: T }
+impl Box {
+    of(value: T) -> Box[T] { new Box[T] { value: value } }
+    get(self) -> T { self.value }
+}
+Box.of(42).get();
+Box[i64].of(42).get();
+```
+
+The checker normalizes inherited parameters using the accepted nominal
+descriptor or a preceding source declaration. Member-local generic
+parameters are allowed and cannot shadow inherited ones. The existing
+quantified callable rules still require each inherited parameter of an
+associated function to occur in its signature. Use explicit owner type
+arguments or inference at calls. Inherent implementations do not introduce
+conditional or specialized owner syntax: `impl[T] Box[T] { ... }` and
+`impl Box[i64] { ... }` are not accepted. Existing explicit interface
+implementations and standalone instance methods retain their syntax.
+
+Exporting a nominal type or a generic family from a checked module also
+exports its associated members. The defining closure and the original
+nominal identity are preserved on re-export. Runtime registration shares
+the module initialization transaction. Constants on generic owners are
+supported when their declared type and initializer are closed and independent
+of the inherited parameters; all applications share that immutable value.
+Lazy associated functions, owner-dependent constants, qualified constant
+reads in constant initializers and owner parameters absent from callable
+signatures remain separate work. Compiler and SMT coverage remain separate.

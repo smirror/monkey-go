@@ -59,6 +59,8 @@ type FieldExpression struct {
 	Token token.Token
 	Left Expression
 	Name token.Token
+	NumericParseTarget *types.Type // checked associated callable, no runtime receiver
+	AssociatedOwner types.ID // checked imported associated member
 }
 
 func (f *FieldExpression) expressionNode() {}

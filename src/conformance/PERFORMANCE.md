@@ -98,6 +98,21 @@ diagnostic or missing measurement is a CI failure; latency changes alone
 are not. Establish a stable-machine history before introducing a numeric
 regression threshold.
 
+To compare two existing `measurements.json` artifacts without rerunning
+benchmarks, use the standalone comparator. A threshold is explicitly chosen
+by the operator (percentage units); report-only is the default. Incompatible
+or invalid measurements return exit 2, and an enabled threshold violation
+returns exit 1. A regression must exceed the configured median change and
+have disjoint observed sample ranges. A zero baseline with positive disjoint
+samples is an increase regardless of percentage budget. Use thresholds only
+on calibrated comparable runners, not as an unconditional hosted-CI gate.
+
+```sh
+python3 scripts/performance_compare.py BASELINE.json CURRENT.json
+python3 scripts/performance_compare.py BASELINE.json CURRENT.json --budget B/op=10 --budget allocs/op=5
+python3 -m unittest discover -s scripts -p 'test_performance*.py'
+```
+
 To investigate a suspected bottleneck, profile an isolated phase:
 
 ```sh

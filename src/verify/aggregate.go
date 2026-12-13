@@ -38,6 +38,7 @@ func (e *encoder) charge() error {
 // Register children before parents. Recursive datatype translation is
 // not implemented; detect a cycle before expanding or emitting a layout.
 func (e *encoder) register(t *types.Type) error {
+	if t.Kind()==types.Defined{return e.register(t.DefinedBase())}
 	if types.Equal(t,types.UnitType) {return nil}
 	if scalar(t) {
 		if t.Kind()==types.Float {e.usesFloat=true}
@@ -112,6 +113,7 @@ func (e *encoder) register(t *types.Type) error {
 }
 
 func (e *encoder) sort(t *types.Type) string {
+	if t.Kind()==types.Defined{return e.sort(t.DefinedBase())}
 	if types.Equal(t,types.UnitType) || t.Kind()==types.Never {return "Bool"}
 	if scalar(t) {return sortOf(t)}
 	return e.layouts[t.ID()].name
@@ -119,6 +121,7 @@ func (e *encoder) sort(t *types.Type) string {
 
 // Cutoff placeholders are unconstrained but can occur only on unsafe paths.
 func (e *encoder) placeholder(t *types.Type) string {
+	if t.Kind()==types.Defined{return e.placeholder(t.DefinedBase())}
 	if types.Equal(t,types.UnitType) {return "true"}
 	if scalar(t) {return cutoffValue(t)}
 	e.next++
@@ -130,6 +133,8 @@ func (e *encoder) placeholder(t *types.Type) string {
 func (e *encoder) valid(t *types.Type,value string) (string,error) {
 	if err:=e.charge();err!=nil {return "",err}
 	switch t.Kind() {
+	case types.Defined:
+		return e.valid(t.DefinedBase(),value)
 	case types.Integer: return inRange(value,t),nil
 	case types.Float: return finiteFloat(value),nil
 	case types.Boolean: return "true",nil
@@ -155,6 +160,7 @@ func (e *encoder) valid(t *types.Type,value string) (string,error) {
 func (e *encoder) equalValue(t *types.Type,a,b string) (string,error) {
 	if err:=e.charge();err!=nil {return "",err}
 	if types.Equal(t,types.UnitType)||t.Kind()==types.Never{return "true",nil}
+	if t.Kind()==types.Defined{return e.equalValue(t.DefinedBase(),a,b)}
 	if t.Kind()==types.Float {return app("fp.eq",a,b),nil}
 	if scalar(t) {return app("=",a,b),nil}
 	if t.Kind()==types.Union {return e.equalAcross(t,a,t,b)}

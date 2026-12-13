@@ -18,10 +18,12 @@ type methodIdentity struct {
 type nominalMethodRegistry struct {
 	ready map[methodIdentity]*Function
 	pending []map[methodIdentity]*Function
+	associated map[methodIdentity]Object
+	pendingAssociated []map[methodIdentity]Object
 }
 
 func newNominalMethodRegistry() *nominalMethodRegistry {
-	return &nominalMethodRegistry{ready:make(map[methodIdentity]*Function)}
+	return &nominalMethodRegistry{ready:make(map[methodIdentity]*Function),associated:make(map[methodIdentity]Object)}
 }
 
 // ShareNominalMethods shares only the checked nominal registry, not
@@ -35,12 +37,16 @@ func (e *Environment) ShareNominalMethods(root *Environment) {
 func (e *Environment) BeginNominalMethodTransaction() func(bool) {
 	registry:=e.methods
 	registry.pending=append(registry.pending,make(map[methodIdentity]*Function))
+	registry.pendingAssociated=append(registry.pendingAssociated,make(map[methodIdentity]Object))
 	return func(commit bool) {
 		last:=len(registry.pending)-1
 		methods:=registry.pending[last]
 		registry.pending[last]=nil
 		registry.pending=registry.pending[:last]
-		if commit {maps.Copy(registry.ready,methods)}
+		associated:=registry.pendingAssociated[last]
+		registry.pendingAssociated[last]=nil
+		registry.pendingAssociated=registry.pendingAssociated[:last]
+		if commit {maps.Copy(registry.ready,methods);maps.Copy(registry.associated,associated)}
 	}
 }
 
@@ -81,5 +87,8 @@ func (e *Environment) LookupNominalMethod(receiver Object,name string) (*Functio
 		return nil,false
 	}
 	if fn,ok:=e.methods.lookup(methodIdentity{layout.ID(),name});ok{return fn,true}
-	return e.methods.lookup(methodIdentity{layout.NominalIdentity(),name})
+	fn,ok:=e.methods.lookup(methodIdentity{layout.NominalIdentity(),name})
+	if !ok{return nil,false}
+	if _,matches:=types.ReceiverArguments(types.MethodReceiver(fn.Signature),layout);!matches{return nil,false}
+	return fn,true
 }

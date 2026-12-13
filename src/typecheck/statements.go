@@ -13,9 +13,15 @@ func (c *checker) statementsExpected(nodes []ast.Statement, expected *types.Type
 	result := types.UnitType
 	for i:=0;i<len(nodes);{
 		var current *types.Type
-		if end:=nominalGroupEnd(nodes,i);end>i{
-			current=c.nominalGroup(nodes[i:end])
+		if end,decls:=ast.NominalForwardGroup(nodes,i);end>i{
+			if !c.prepareForwardImports(nodes[i:end]){return nil}
+			if c.nominalGroup(decls)==nil{return nil}
+			for j:=i;j<end;j++{
+				if ast.NominalGroupDeclaration(nodes[j]){current=types.UnitType}else{current=c.statementExpected(nodes[j],lastExpected(j,len(nodes),expected),ret)}
+				if result.Kind()!=types.Never{result=current}
+			}
 			i=end
+			continue
 		}else{
 			current=c.statementExpected(nodes[i],lastExpected(i,len(nodes),expected),ret)
 			i++
@@ -49,7 +55,7 @@ func (c *checker) statementExpected(node ast.Statement, expected *types.Type, re
 	case *ast.ExpressionStatement:
 		typ = c.expression(n.Expression, expected, ret)
 	case *ast.LetStatement:
-		typ = c.let(n, ret)
+		if n.AssociatedType!=nil{typ=c.associatedDeclaration(n,ret)}else{typ=c.let(n,ret)}
 	case *ast.DestructureStatement:
 		typ = c.destructure(n, ret)
 	case *ast.ReturnStatement:

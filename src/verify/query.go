@@ -107,14 +107,19 @@ func Build(checked *typecheck.Result, options Options) (Query, error) {
 }
 
 func (e *encoder) collectFunctions() {
-	for _, stmt := range e.analysis.Program.Statements {
-		decl, ok := stmt.(*ast.LetStatement)
-		if !ok || decl.Mutable || decl.Constant { continue }
-		fn, ok := decl.Value.(*ast.FunctionLiteral)
-		if !ok { continue }
-		id := e.analysis.Declarations[decl.Name]
-		if id != 0 {
-			e.functions[id] = function{fn, e.analysis.BindingTypes[id]}
+	add:=func(binding *ast.Identifier,fn *ast.FunctionLiteral){
+		id:=e.analysis.Declarations[binding]
+		if id!=0{e.functions[id]=function{fn,e.analysis.BindingTypes[id]}}
+	}
+	for _,stmt:=range e.analysis.Program.Statements{
+		switch decl:=stmt.(type){
+		case *ast.LetStatement:
+			if decl.Mutable||decl.Constant{continue}
+			if fn,ok:=decl.Value.(*ast.FunctionLiteral);ok{add(decl.Name,fn)}
+		case *ast.MethodStatement:
+			add(decl.Binding,decl.Function)
+		case *ast.ImplStatement:
+			for _,method:=range decl.Methods{add(method.Binding,method.Function)}
 		}
 	}
 }
@@ -130,10 +135,11 @@ func (e *encoder) lookup(name string) (function, error) {
 }
 
 func scalar(t *types.Type) bool {
-	return t.Kind() == types.Boolean || types.RuntimeNumeric(t)
+	return t.Kind() == types.Boolean || types.RuntimeNumeric(t) || definedScalar(t)
 }
 
 func sortOf(t *types.Type) string {
+	if definedScalar(t) { t=types.ScalarBase(t) }
 	switch t.Kind() {
 	case types.Boolean: return "Bool"
 	case types.Float:

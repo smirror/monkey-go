@@ -22,7 +22,7 @@ identity and behavior. Do not change a transparent alias into a nominal
 type by accident.
 
 Only direct top-level declarations are supported, with no redefinition,
-reserved-type collisions, or forward/recursive alias dependencies. A
+reserved-type collisions, or recursive transparent alias dependencies. Forward aliases are allowed within nominal declaration groups. A
 generic parameter cannot shadow an already declared type name. Invalid targets are diagnosed during checking.
 No runtime bindings are installed. A declaration yields Unit when
 executed after checked lowering. Like macros, type names commit with a
@@ -152,7 +152,7 @@ to each other and compare unequal. A type alias preserves the original
 identity. Fields may use previously declared types and declared generic parameters.
 Empty structs, nested fields and explicit callable field types are supported.
 Non-generic recursive and forward-referenced structs are supported within
-a consecutive declaration group (see below). Structural record subtyping is not supported;
+a nominal declaration group (see below). Structural record subtyping is not supported;
 see [user-defined methods](user-methods.md) for methods. Direct top-level declarations only.
 
 The explicit new prefix avoids ambiguity with if/match/loop bodies; new and
@@ -170,13 +170,24 @@ an explicit callable annotation.
 
 ## Recursive nominal types
 
-Consecutive top-level struct and enum declarations form one declaration
-group, including mixed generic and non-generic declarations. All group
-identities are reserved before field and variant types are resolved. A
-declaration may refer to itself or another type in the group, including
-one declared later. Earlier declarations, aliases and imports remain
-visible. Aliases and ordinary statements still delimit groups; forward
-references across those boundaries are not supported.
+Top-level struct, enum and transparent alias declarations form a forward
+group when the group contains at least one nominal declaration. Identities
+are reserved before aliases and field/variant types are resolved. Complex
+closed aliases can reference other aliases and later nominal identities;
+alias dependencies are resolved in dependency order, and alias-only cycles
+are rejected. A group may use types from previously imported modules, and
+a module may export a nominal type defined through such a group.
+Independent type declarations, interfaces, methods and impls delimit
+groups. A direct immutable unannotated literal import may occur inside
+a nominal group. Its checked namespace descriptor is available to type
+declarations before runtime initialization. A missing type qualifier in a
+group declaration may resolve to a unique later direct import in that group.
+Already visible lexical bindings take precedence; ambiguous later imports
+are rejected. Value bindings and interface conformance activation are never
+hoisted, and ordinary statements execute in written order. Alias-only
+declaration sequences retain sequential rules. Cyclic module imports and
+mutually recursive layouts across independently checked modules remain
+unsupported.
 
 ```monkey
 struct Root { child: Option[Branch[i64]] }
@@ -188,10 +199,10 @@ let root = new Root {
 
 A closed declaration can refer to a fixed generic instantiation. A
 generic declaration may refer back to a closed declaration without
-carrying its binders along that edge. Generic-to-generic edges on any
-recursive cycle must still preserve the current binders in order, even
-when the cycle passes through a closed declaration. Growing recursive
-applications remain rejected before layout expansion.
+carrying its binders along that edge. Type arguments can be rearranged,
+duplicated, replaced with fixed types, or transformed along a path that
+does not feed the transformed argument back into itself. The checker
+rejects growing parameter cycles before layout expansion.
 
 ```monkey
 enum List { Nil, Cons(i64, List) }
@@ -340,16 +351,33 @@ struct B[U] { a: Option[A[U]] }
 
 Generic struct and enum declarations reserve their family identities
 together with closed declarations in the same group. They may refer
-forward within the group and form mutually recursive families. Each
-generic-to-generic recursive edge within a cycle must pass the current
-declaration's type parameters unchanged and in order (parameter names
-may differ between families). Acyclic generic applications keep the
-ordinary type argument rules. Aliases and ordinary statements delimit a
-nominal declaration group.
+forward within the group and form mutually recursive families. Acyclic
+generic applications keep the ordinary type argument rules. The same
+forward declaration group boundaries described above apply.
 
-The checker validates recursive family edges before expanding layouts.
-`Node[Array[T]]`, permutations and concrete substitutions on recursive
-edges are deliberately rejected in this initial implementation.
+```monkey
+enum Alternating[A, B] {
+    End(A),
+    Next(A, Alternating[B, A])
+}
+struct Fixed[T] { value: T, next: Option[Fixed[i64]] }
+struct A[T] { next: Option[B[Array[T]]] }
+struct B[U] { next: Option[A[i64]] }
+```
+
+The checker builds a dependency graph between type parameters. A direct
+parameter use does not grow the type; a use inside another type
+constructor is conservatively treated as growth. A closed argument
+resets the dependency. A cycle containing a growing edge is rejected
+before expanding layouts (for example, `Node[Array[T]]` on a recursive
+path back to Node[T]). Permutations, projections, duplication and fixed
+arguments do not inherently cause growth. The check is conservative:
+some normalizing constructions that would reach a fixed point are still
+rejected. Finite recursive validation also has an explicit limit of
+8192 distinct reachable type descriptors and 65536 bytes per type
+identity to bound pathological but finite application graphs.
+This changes nominal layouts, not the separate same-instantiation
+restriction for recursive function and method calls.
 The finite-value check treats generic parameters as inhabited abstract
 types. Mandatory cycles with no finite construction are rejected, even
 when hidden inside tuples, Ref, or another generic family. Explicit

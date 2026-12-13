@@ -1,14 +1,9 @@
 package types
 
-import (
-	"fmt"
-	"slices"
-)
+import "slices"
 
-// SealNominalGroups validates the union of closed and generic declaration
-// reservations as a single transaction. The written dependency graph is
-// finite; do not materialize any generic layout until recursive argument
-// preservation has been checked across the entire graph.
+// SealNominalGroups checks the written dependency graph before expanding
+// any generic layout. A growing parameter cycle cannot reach materializeLayout.
 func SealNominalGroups(closed *NominalGroup,generic *GenericNominalGroup)error{
 	if err:=closed.sealReservations();err!=nil{return err}
 	if err:=generic.sealReservations();err!=nil{return err}
@@ -24,27 +19,26 @@ func SealNominalGroups(closed *NominalGroup,generic *GenericNominalGroup)error{
 func recursiveFamilies(families []*Nominal,edges nominalEdges)([]*Nominal,error){
 	byID:=make(map[ID]*Nominal,len(families))
 	for _,n:=range families{byID[n.ID()]=n}
+	flow:=make(parameterFlows)
 	var recursive []*Nominal
 	for _,n:=range families{
-		cyclic,err:=checkRecursiveFamily(n,byID,edges)
+		cyclic,err:=collectRecursiveFlows(n,byID,edges,flow)
 		if err!=nil{return nil,err}
 		if cyclic{recursive=append(recursive,n)}
 	}
+	if err:=flow.validate();err!=nil{return nil,err}
 	return recursive,nil
 }
 
-func checkRecursiveFamily(n *Nominal,families map[ID]*Nominal,edges nominalEdges)(bool,error){
+func collectRecursiveFlows(n *Nominal,families map[ID]*Nominal,edges nominalEdges,flow parameterFlows)(bool,error){
 	cyclic:=false
 	for _,edge:=range edges[n.ID()]{
 		if !reachableNominal(edge.target,n.ID(),edges,make(map[ID]bool)){continue}
 		cyclic=true
-		// A closed declaration has no binders. Its outgoing generic
-		// applications are fixed, closed instantiations. A generic edge
-		// to it resets the binder context, not a growing specialization.
-		target:=families[edge.target]
-		if target==nil{continue}
-		if !slices.EqualFunc(edge.args,n.parameters,Equal){
-			return false,fmt.Errorf("recursive generic nominal types must preserve the current type arguments: %s -> %s",n.name,target.name)
+		// A closed declaration resets the binder context. Only generic
+		// applications carry parameter dependencies along a cycle.
+		if target:=families[edge.target];target!=nil{
+			if err:=flow.addApplication(n,target,edge.args);err!=nil{return false,err}
 		}
 	}
 	return cyclic,nil
