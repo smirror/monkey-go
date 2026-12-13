@@ -142,6 +142,9 @@ func (e *encoder) expressionValue(node ast.Expression, env bindings) (term, erro
 	typ := e.nodeType(node)
 	if typ.Kind()==types.Ref {return e.localRefValue(node,typ,env)}
 	if err := e.register(typ); err != nil { return term{}, unsupported(node, err.Error()) }
+	if definedScalar(typ) {
+		if literal,ok:=definedLiteral(node,typ);ok{return literal,nil}
+	}
 	if typ.Kind()==types.Float {
 		e.usesFloat=true
 		if literal,ok:=floatLiteralTerm(node,typ);ok {return literal,nil}
@@ -196,6 +199,13 @@ func (e *encoder) expressionValue(node ast.Expression, env bindings) (term, erro
 func (e *encoder) prefix(n *ast.PrefixExpression, typ *types.Type, env bindings) (term, error) {
 	x, err := e.expression(n.Right, env)
 	if err != nil { return term{}, err }
+	if definedScalar(typ) && types.Equal(x.typ,typ) && n.Operator=="-" {
+		base:=types.ScalarBase(typ)
+		if base.Kind()==types.Integer && base.Signed(){
+			v:=e.define("Int",app("-",x.value))
+			return e.result(typ,v,all(x.safe,inRange(v,base))),nil
+		}
+	}
 	switch {
 	case n.Operator == "!" && types.Equal(x.typ, types.Bool) && types.Equal(typ, types.Bool):
 		return e.result(typ, app("not", x.value), x.safe), nil
@@ -263,7 +273,10 @@ func (e *encoder) conditional(n *ast.IfExpression, typ *types.Type, env bindings
 }
 
 func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings,allowShared bool) (term, error) {
-	if e.analysis.TypeCalls[n] { return e.numericConversion(n,typ,env) }
+	if e.analysis.TypeCalls[n] {
+		if typ.Kind()==types.Defined || (len(n.Arguments)==1 && e.nodeType(n.Arguments[0]).Kind()==types.Defined){return e.definedConversion(n,typ,env)}
+		return e.numericConversion(n,typ,env)
+	}
 	if field,ok:=n.Function.(*ast.FieldExpression);ok {
 		if e.analysis.TypeMembers[field] {
 			if tag:=ast.TaggedConstructor(field);tag!="" {return e.tag(n,tag,n.Arguments,typ,env)}
@@ -300,6 +313,7 @@ func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings,allo
 
 // The cutoff value is immaterial on safe paths. It must still be well-sorted.
 func cutoffValue(typ *types.Type) string {
+	if definedScalar(typ){typ=types.ScalarBase(typ)}
 	switch typ.Kind() {
 	case types.Boolean:
 		return "false"

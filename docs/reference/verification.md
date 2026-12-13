@@ -338,6 +338,17 @@ postfix failure propagation. Existing strict-expression propagation and
 final value returns remain supported. No invariant or unbounded proof
 is implied.
 
+### Defined scalar types
+
+Closed independent types whose ultimate base is an integer or Bool are
+supported in checked verification. SMT uses the base sort and range but
+keeps the declared type identity in each term. Only explicit immediate-base
+wrapping/unwrapping changes that identity; different nominal values remain
+unequal even when their payloads match. Integer arithmetic preserves the
+nominal result and checks overflow/division exactly as for the base.
+Defined float/string/composite payloads and defined HashMap keys remain
+unsupported by this initial extension.
+
 ### Recursive nominal layout boundary
 
 The typed interpreter supports recursive non-generic nominal types and

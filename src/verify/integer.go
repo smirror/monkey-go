@@ -29,6 +29,15 @@ func (e *encoder) binary(n *ast.InfixExpression, typ *types.Type, env bindings) 
 	if err != nil { return term{}, err }
 	b, err := e.expression(n.Right, env)
 	if err != nil { return term{}, err }
+	if definedScalar(a.typ) || definedScalar(b.typ) {
+		if a.typ.Kind()==types.Defined && b.typ.Kind()==types.Defined && types.Equal(a.typ,b.typ){return e.definedBinary(n,typ,a,b)}
+		if n.Operator=="=="||n.Operator=="!="{
+			value,err:=e.compareAggregate(n,a,b);if err!=nil{return term{},err}
+			if n.Operator=="!="{value=app("not",value)}
+			return e.result(typ,value,all(a.safe,b.safe)),nil
+		}
+		return term{},unsupported(n,"defined operands require identical nominal type")
+	}
 	if !scalar(a.typ) || !scalar(b.typ) {
 		if (n.Operator!="==" && n.Operator!="!=") || !types.Equal(typ,types.Bool) {
 			return term{},unsupported(n,"unsupported aggregate comparison")

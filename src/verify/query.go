@@ -130,10 +130,11 @@ func (e *encoder) lookup(name string) (function, error) {
 }
 
 func scalar(t *types.Type) bool {
-	return t.Kind() == types.Boolean || types.RuntimeNumeric(t)
+	return t.Kind() == types.Boolean || types.RuntimeNumeric(t) || definedScalar(t)
 }
 
 func sortOf(t *types.Type) string {
+	if definedScalar(t) { t=types.ScalarBase(t) }
 	switch t.Kind() {
 	case types.Boolean: return "Bool"
 	case types.Float:
