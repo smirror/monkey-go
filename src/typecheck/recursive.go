@@ -64,6 +64,13 @@ func(c *checker)reserveNominalGroup(nodes []ast.Statement)*nominalReservations{
 		names[name.Literal]=true
 	}
 	if len(names)!=len(nodes){return r}
+	for _,stmt:=range nodes {
+		if alias,ok:=stmt.(*ast.TypeAliasStatement);ok {
+			for _,param:=range alias.TypeParameters {
+				if names[param.Token.Literal] { c.errorAt(param.Span(),"type parameter %s cannot shadow a declared type",param.Token.Literal) }
+			}
+		}
+	}
 	for i,stmt:=range nodes{
 		if _,ok:=stmt.(*ast.TypeAliasStatement);ok{continue}
 		r.layouts[i]=c.reserveNominal(r,stmt,names)

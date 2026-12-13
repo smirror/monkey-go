@@ -12,7 +12,7 @@ f[UserId](entry[0]);
 
 `alias Name = Type` declares a transparent type alias. It preserves the
 target's identity and accepts closed types, including callable and nominal
-types. `type Name = Base` instead declares an independent nominal type.
+types, or an explicitly parameterized transparent alias. `type Name = Base` instead declares an independent nominal type.
 Both keywords are contextual; ordinary value bindings and `type(value)`
 retain their existing meaning.
 
@@ -402,3 +402,28 @@ In an unparenthesized `if`, `while`, `for` or `match` header, braces delimit
 its body. Parenthesize a record literal there (e.g. `match (Point { x: 1, y: 2 }) { ... }`),
 or use it inside an already delimited argument list. Empty records follow the
 same rule. A type name is still not a runtime value.
+
+## Generic transparent aliases
+
+```monkey
+alias StringMap[T] = HashMap[String, T];
+alias ParseResult[T] = Result[T, String];
+alias Pair[A,B] = Tuple[A,B];
+let users: StringMap[i64] = {"alice": 42};
+fn wrap[T](x:T) -> Pair[T,Bool] { (x,true) }
+```
+
+A generic alias is a transparent checked type template, not a new nominal
+family or runtime value. Type applications require exactly the declared
+number of arguments. Parameters use the ordinary type namespace and rigid
+binder rules. No new interface-bound aliases or generic independent `type`
+declarations are introduced. Generic keys of HashMap still obey the existing
+hashability rule. Alias expansion is bounded (4096 descriptor nodes, depth
+128) before substitution; aliases cannot recursively expand themselves.
+Forward alias dependencies inside nominal groups retain their existing cycle
+checks. The first implementation supports local declarations and REPL,
+annotations, callable type aliases, and explicit record construction/patterns.
+Export a closed alias application from a module; direct generic alias exports,
+type-qualified associated operations and inference of omitted alias arguments
+are not part of this implementation. The compiler and verifier see expanded
+existing types, with no separate runtime representation or new opcodes.

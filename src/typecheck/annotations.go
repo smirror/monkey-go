@@ -127,6 +127,9 @@ func (c *checker) namedType(node *ast.TypeExpression) *types.Type {
 		}
 		return typ
 	}
+	if alias, ok := c.genericAliases[name]; ok {
+		return c.applyAlias(node, alias)
+	}
 	if declaration := c.genericTypes[name]; declaration != nil {
 		return c.applyNominal(node, declaration, c.annotationArguments(node.Arguments))
 	}

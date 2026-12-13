@@ -15,16 +15,6 @@ func (r *resolver) annotationSignature(node *ast.TypeExpression) signature {
 	return r.annotationShape(node).callable
 }
 
-func (r *resolver) functionAnnotationSignature(node *ast.TypeExpression) signature {
-	modes := make([]ArgumentMode, len(node.Parameters))
-	for i, param := range node.Parameters {
-		if param.ByName {
-			modes[i] = ByName
-		}
-	}
-	return r.signatureWithResult(modes, node.Result)
-}
-
 func ungroupAnnotation(node *ast.TypeExpression) *ast.TypeExpression {
 	for node != nil && node.Form == ast.GroupedType {
 		if len(node.Arguments) != 1 {

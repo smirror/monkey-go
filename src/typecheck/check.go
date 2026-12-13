@@ -22,6 +22,7 @@ type State struct {
 	schemes  map[semantic.BindingID]scheme
 	declaredTypes map[string]*types.Type
 	genericTypes map[string]*types.Nominal
+	genericAliases map[string]aliasTemplate
 	constants map[semantic.BindingID]ast.Expression
 	ownedNominals map[types.ID]bool
 	moduleImports map[types.ID]*types.Type
@@ -38,6 +39,7 @@ func NewState(options semantic.Options) *State {
 		schemes:  make(map[semantic.BindingID]scheme),
 		declaredTypes: make(map[string]*types.Type),
 		genericTypes: make(map[string]*types.Nominal),
+		genericAliases: make(map[string]aliasTemplate),
 		constants: make(map[semantic.BindingID]ast.Expression),
 		ownedNominals: make(map[types.ID]bool),
 		moduleImports: make(map[types.ID]*types.Type),
@@ -87,6 +89,7 @@ type checker struct {
 	typeNames          map[string]*types.Type
 	declaredTypes map[string]*types.Type
 	genericTypes map[string]*types.Nominal
+	genericAliases map[string]aliasTemplate
 	runtimeLayouts []runtimeLayout
 	activeRigids       map[types.ID]bool
 	activeGenericCalls map[semantic.BindingID]scheme
@@ -161,6 +164,7 @@ func checkMemberPass(program *ast.Program, previous *State, imports ImportResolv
 		nodes: make(map[ast.Node]*types.Type), generalized: make(map[types.ID]bool),
 		flow: make(flowFacts), declaredTypes: cloneOrMake(previous.declaredTypes),
 		genericTypes: cloneOrMake(previous.genericTypes),
+		genericAliases: cloneOrMake(previous.genericAliases),
 		constants: cloneOrMake(previous.constants),
 		methods: cloneOrMake(previous.methods),
 		associated:cloneOrMake(previous.associated),
@@ -260,6 +264,7 @@ func (c *checker) commit() {
 		names: analysis.Next, bindings: maps.Clone(c.bindings), schemes: maps.Clone(c.schemes),
 		declaredTypes: maps.Clone(c.declaredTypes),
 		genericTypes: maps.Clone(c.genericTypes),
+		genericAliases: maps.Clone(c.genericAliases),
 		constants: maps.Clone(c.constants),
 		ownedNominals: maps.Clone(c.ownedNominals),
 		moduleImports: maps.Clone(c.moduleImports),
