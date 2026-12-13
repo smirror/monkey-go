@@ -10,7 +10,7 @@ func TestIntrinsicMethodChainsAndIsolation(t *testing.T) {
 	executeTypedWant(t, s, "xs", "[3, 1, 2]")
 	executeTypedWant(t, s, "let m=[1,2;3,4]; m.get(1,-1).unwrapOr(0)", "4")
 	executeTypedWant(t, s, "m.shape()", "[2, 2]")
-	executeTypedWant(t, s, "m.toArray().toMatrix()", "Ok([1, 2; 3, 4])")
+	executeTypedWant(t, s, "m.toNestedArray().toMatrix()", "Ok([1, 2; 3, 4])")
 	executeTypedWant(t, s, "let get=fn(x:i64,y:i64){x+y}; get(1,2)", "3")
 	executeTypedWant(t, s, "m.get(0,1)", "Some(2)")
 	executeTypedWant(t, s, "let cell=ref(1); cell.write(42); cell.read()", "42")
@@ -50,4 +50,13 @@ func TestIntrinsicMethodRejections(t *testing.T) {
 	typedFailureWant(t, s, "ref(1).write(\"bad\")", "cannot assign String to i64")
 	typedFailureWant(t, s, "let f=[1].get;", "unknown field get")
 	executeTypedWant(t, s, "struct Holder{get:fn(i64)->i64}; let h=Holder{get:fn(x:i64){x+1}}; h.get(41)", "42")
+}
+
+func TestRemovedSequenceConversions(t *testing.T) {
+	for _,typed:=range []bool{false,true}{
+		s:=NewSession(Options{Typed:typed})
+		typedFailureWant(t,s,"[1;2].toArray()","unknown method toArray")
+		typedFailureWant(t,s,"[1;2].toTensor()","unknown method toTensor")
+		executeTypedWant(t,s,"[1;2].toNestedArray().toMatrix()","Ok([1; 2])")
+	}
 }

@@ -15,7 +15,7 @@ func TestTypedRectangularMatrix(t *testing.T) {
 	typedFailureWant(t, s, "m[0,0]=true", "cannot assign Bool to f64")
 	typedFailureWant(t, s, "m[0,3]=7", "matrix update index out of range")
 	executeTypedWant(t, s, "m", "[1.0, 42.0; 3.0, 4.0]")
-	executeTypedWant(t, s, "copy.toArray()", "[[1.0, 2.0], [3.0, 4.0]]")
+	executeTypedWant(t, s, "copy.toNestedArray()", "[[1.0, 2.0], [3.0, 4.0]]")
 	executeTypedWant(t, s, "[[1,2],[3,4]].toMatrix()", "Ok([1, 2; 3, 4])")
 	executeTypedWant(t, s, "a.toMatrix()", "Err(matrix requires rectangular rows)")
 	executeTypedWant(t, s, "[none();].get(0,0)", "Some(None)")
