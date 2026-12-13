@@ -47,7 +47,12 @@ func (r *resolver) hashMap(node *ast.HashMapLiteral, ctx context) {
 func (r *resolver) forLoop(node *ast.ForInStatement, ctx context) {
 	r.expression(node.Iterable, ctx)
 	local := r.enterLoop(node, node.Label, ctx)
-	r.declare(declaration{name: node.Variable, kind: IterationBinding, mutable: node.Variable.Mutable}, local)
+	if node.Pattern != nil {
+		r.patternTypeSyntax(node.Pattern, ctx)
+		r.declarePattern(node.Pattern, declaration{kind: IterationBinding, mutable: node.PatternMutable}, local)
+	} else {
+		r.declare(declaration{name: node.Variable, kind: IterationBinding, mutable: node.Variable.Mutable}, local)
+	}
 	r.block(node.Body, local)
 }
 

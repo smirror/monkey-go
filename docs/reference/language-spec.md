@@ -44,7 +44,8 @@ Float tokens use digits, optional fractional part with digits on both sides of
 the dot, and/or exponent e/E with optional sign and mandatory digits. They
 are decimal. Overflowing or invalid literals are syntax diagnostics.
 
-The only for syntax is '[label:] for [mut] name in expression { statements }'. A
+The for syntax is '[label:] for [mut] binding in expression { statements }'.
+A binding is an identifier or an irrefutable tuple/struct pattern. A
 while loop may also have a label. while takes an
 ordinary expression, optionally parenthesized. if also takes an ordinary expression,
 with a block and optional else block. Parentheses are ordinary grouping
@@ -221,12 +222,18 @@ presence/success use explicit predicates rather than truthiness. The opt-in
 static analysis requires Bool for if/while conditions, ! and logical operands;
 the compatibility-mode runtime retains existing truthiness.
 
-for evaluates its iterable once in the outer scope, then iterates Array or
-Range values. A Range is lazy; range(stop), range(start, stop), and
+for evaluates its iterable once in the outer scope, then iterates Array,
+Iterator or Range values. A Range is lazy; range(stop), range(start, stop), and
 range(start, stop, step) use integer arguments, default start 0 and step 1,
 exclusive stop and a nonzero signed step. Iteration does not wrap at int64
 bounds. Each iteration of for creates a fresh child scope and fresh loop
-variable (immutable by default; for mut name allows local updates). Each
+bindings (immutable by default; for mut makes every bound leaf mutable).
+Tuple and struct patterns follow the same irrefutability, duplicate-name and
+shape rules as let; decomposition is atomic and failure is not a filter.
+For example, `for (key, value) in table.entries() { ... }` binds both
+components. The interpreter supports product bindings; bounded SMT supports
+immutable Array iteration with product patterns, and the VM rejects
+product binding until its aggregate support is implemented. Each
 while condition executes in the outer scope; its body also creates a fresh
 child scope per iteration. Assignments to mutable outer bindings remain
 visible. Body-local names do not persist into the next iteration. Both loops discard

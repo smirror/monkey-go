@@ -285,7 +285,10 @@ type ForInStatement struct {
 	SourceLocation
 	Token    token.Token // for
 	Label    LoopLabel
-	Variable *Identifier
+	Variable *Identifier // ordinary binding; nil for a product pattern
+	Pattern *Pattern
+	PatternMutable bool
+	ResolvedBindings map[Symbol]uint64 // checked product binder identities
 	Iterable Expression
 	Body     *BlockStatement
 }
@@ -295,7 +298,10 @@ func (fs *ForInStatement) TokenLiteral() string { return fs.Token.Literal }
 func (fs *ForInStatement) String() string {
 	var out bytes.Buffer
 	out.WriteString(fs.Label.prefix() + "for ")
-	if fs.Variable != nil {
+	if fs.Pattern != nil {
+		if fs.PatternMutable { out.WriteString("mut ") }
+		out.WriteString(fs.Pattern.String())
+	} else if fs.Variable != nil {
 		out.WriteString(fs.Variable.ParameterString())
 	}
 	out.WriteString(" in ")

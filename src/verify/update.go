@@ -105,7 +105,7 @@ func (e *encoder) arrayForControl(n *ast.ForInStatement,env bindings,target loop
 	array,err:=e.expression(n.Iterable,env);if err!=nil{return controlOutcome{},err}
 	element:=array.typ.Arguments()[0]
 	id:=e.analysis.Declarations[n.Variable]
-	if id==0 || !types.Equal(e.bindingType(id),element){return controlOutcome{},unsupported(n,"array iteration binding type")}
+	if n.Pattern == nil && (id==0 || !types.Equal(e.bindingType(id),element)){return controlOutcome{},unsupported(n,"array iteration binding type")}
 	// Capture the iterable once: rebinding the source local in the body
 	// must not change the array being traversed.
 	safe:=array.safe
@@ -119,9 +119,16 @@ func (e *encoder) arrayForControl(n *ast.ForInStatement,env bindings,target loop
 			break
 		}
 		next:=maps.Clone(env)
-		next[id]=term{app("seq.nth",array.value,index),"true",element}
+		value:=app("seq.nth",array.value,index)
+		condition:="true"
+		if n.Pattern != nil {
+			condition,err=e.pattern(n.Pattern,element,value,next)
+			if err!=nil{return controlOutcome{},err}
+		} else {
+			next[id]=term{value,"true",element}
+		}
 		body,heap,err:=e.scopedControlBlock(n.Body,next);if err!=nil{return controlOutcome{},err}
-		safe=e.define("Bool",all(safe,app("=>",run,body.value.safe)))
+		safe=e.define("Bool",all(safe,app("=>",run,all(condition,body.value.safe))))
 		e.mergeLoopState(env,next,run)
 		e.mergeHeap(heap,run)
 		active=e.loopTransition(target,run,body,&out)

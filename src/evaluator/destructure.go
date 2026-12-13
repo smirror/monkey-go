@@ -13,25 +13,29 @@ func evalDestructure(node *ast.DestructureStatement, env *object.Environment) ob
 	if isEvaluationExit(value) {
 		return value
 	}
+	return bindDestructuredValue(node.Pattern, value, env, node.Mutable, node.ResolvedBindings)
+}
+
+func bindDestructuredValue(pattern *ast.Pattern, value object.Object, env *object.Environment, mutable bool, ids map[ast.Symbol]uint64) object.Object {
 	// Reuse pattern matching in a private scope. No bindings are installed
 	// in the caller until every nested shape has matched.
 	local := object.NewEnclosedEnvironment(env)
-	matched, failure := matchArmValue(node.Pattern, value, local)
+	matched, failure := matchArmValue(pattern, value, local)
 	if failure != nil {
 		return failure
 	}
 	if !matched {
-		if node.Pattern.Kind==ast.StructPattern{return newError("struct destructuring pattern does not match value")}
+		if pattern.Kind==ast.StructPattern{return newError("struct destructuring pattern does not match value")}
 		return newError("tuple destructuring pattern does not match value")
 	}
-	installDestructuredBindings(node, local, env)
+	installDestructuredBindings(pattern, local, env, mutable, ids)
 	return value
 }
 
-func installDestructuredBindings(node *ast.DestructureStatement, local, env *object.Environment) {
-	for _, binder := range node.Pattern.Binders() {
+func installDestructuredBindings(pattern *ast.Pattern, local, env *object.Environment, mutable bool, ids map[ast.Symbol]uint64) {
+	for _, binder := range pattern.Binders() {
 		symbol := binder.Symbol()
 		value, _ := local.GetSymbol(symbol) // matchArmValue has installed every binder
-		env.DeclareResolvedSymbol(symbol, value, node.Mutable, node.ResolvedBindings[symbol])
+		env.DeclareResolvedSymbol(symbol, value, mutable, ids[symbol])
 	}
 }
