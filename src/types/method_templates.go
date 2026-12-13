@@ -7,9 +7,9 @@ func MethodReceiverKey(receiver *Type)ID{
 	return receiver.ID()
 }
 
-// ReceiverTemplatesOverlap assumes open receiver templates cover the entire
-// nominal family, not arbitrary partial patterns. Exact closed receivers
-// may have independent methods unless a family-wide method already exists.
+// ReceiverTemplatesOverlap deliberately reserves one open template per
+// nominal family/name (or contract), even for partial templates. This
+// conservative rule avoids unordered competing candidates in the registry.
 func ReceiverTemplatesOverlap(a,b *Type)bool{
 	return Equal(a,b)||a.NominalIdentity()!=""&&a.NominalIdentity()==b.NominalIdentity()&&(!Concrete(a)||!Concrete(b))
 }
@@ -23,8 +23,10 @@ func ReceiverArguments(template,actual *Type)(map[ID]*Type,bool){
 	a,b:=template.Arguments(),actual.Arguments()
 	if len(a)!=len(b){return nil,false}
 	for i,v:=range a{
-		if v.Kind()!=Variable||out[v.ID()]!=nil{return nil,false}
-		out[v.ID()]=b[i]
+		if v.Kind()==Variable {
+			if out[v.ID()]!=nil{return nil,false}
+			out[v.ID()]=b[i]
+		}else if !Concrete(v)||!Equal(v,b[i]){return nil,false}
 	}
 	return out,true
 }
