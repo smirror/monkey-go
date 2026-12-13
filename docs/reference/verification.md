@@ -363,3 +363,13 @@ an active type identity, rather than unfolding it indefinitely or claiming
 a proof. Bounded recursion of functions over acyclic values is unchanged.
 
 Pure Bool match guards use ordered conditional selection: an unsuccessful pattern skips its guard; a false guard continues; a failing guard on a matched pattern fails safety rather than falling through. Named Struct selectors and immutable destructuring are supported for supported nonrecursive layouts. Effectful guard state changes and control transfers outside the supported expression subset remain diagnostics.
+
+### Checked local methods
+
+A direct call to a local nominal method (including a method defined in an
+explicit impl) may be verified using its exact checked binding. Generic
+receiver and method-local binders must specialize to concrete types. The
+receiver is evaluated once before eager arguments; the same safety and
+recursion checks used for direct functions apply. Constrained/dynamic
+and imported dispatch, mutable parameters, unsupported captures and
+unsupported layouts still fail closed.
