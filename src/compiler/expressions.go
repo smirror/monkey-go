@@ -8,6 +8,14 @@ import (
 )
 
 func (c *compiler) expression(node ast.Expression) {
+	if containsUnsupportedTensor(c.nodeType(node)){
+		c.fail(node,"unsupported compiled expression: Tensor requires interpreter")
+		return
+	}
+	c.expressionValue(node)
+}
+
+func (c *compiler) expressionValue(node ast.Expression) {
 	typ:=c.nodeType(node)
 	if typ.Kind()==types.Defined {
 		if !types.ScalarConversionTarget(types.ScalarBase(typ)){c.fail(node,"defined composite values require interpreter");return}

@@ -1,13 +1,8 @@
 # Rectangular matrix values
 
-> **Planned migration ([#465](https://github.com/smirror/monkey-go/issues/465)).**
-> Matrix remains a distinct rank-two type in the current implementation.
-> The target is a rank-two specialization of Tensor, with Array as rank one.
-> Preserve the semicolon-delimited matrix literal and the distinction from
-> ragged nested arrays. See [Tensor-first type family](dense-tensor.md#tensor-first-type-family-design-target).
+> Matrix is the canonical rank-two Tensor specialization. See
+> [Tensor-first type family](dense-tensor.md#tensor-first-type-family-design-target).
 > The annotation is `[T;]`, `Matrix[T]` or `Tensor[T, 2]` (equivalent spellings).
-> `shape()` now returns `Array[i64]` for all three sequence types;
-> `transpose()` remains available for rank two.
 
 Ordinary arrays and rectangular matrices are separate types. The type
 annotation `[T;]` is shorthand for `Matrix[T]`; `[[T]]` is still a nested
@@ -55,6 +50,7 @@ and elements structurally. Explicit Ref elements retain their identity.
   errors stop immediately; completed effects and Ref identities remain.
   Option/Result/Unit are ordinary mapped payloads, not implicit failure.
 - `m.toArray()`: Array[Array[T]], an explicit shape-erasing conversion.
+- `m.flatten()`: Array[T] in logical row-major order; transpose changes that order.
 - `a.toMatrix()`: Result[Matrix[T],String]; ragged rows give Err. Empty rectangular rows give a zero-width Matrix;
   an empty outer array gives shape (0, 0). The input must be Array[Array[T]]. No implicit conversion.
 
