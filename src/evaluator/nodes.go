@@ -55,6 +55,8 @@ func evalExpression(node ast.Expression, env *object.Environment) object.Object 
 		return evalIdentifier(node, env)
 	case *ast.CallExpression:
 		return evalCallExpression(node, env)
+	case *ast.SequenceWidenExpression:
+		return evalSequenceWiden(node,env)
 	case *ast.DynamicExpression:
 		return evalDynamicExpression(node,env)
 	case *ast.SpecializedExpression:

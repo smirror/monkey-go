@@ -15,6 +15,7 @@ func (c *checker) expression(node ast.Expression, expected *types.Type, ret *ret
 	typ := c.specializeForContext(actual, wanted,node.Span())
 	if actual.Kind()==types.Quantified && typ.Kind()==types.Function {c.result.specializedValues[node]=typ}
 	typ=c.coerceDynamic(node,typ,wanted)
+	typ=c.coerceSequence(node,typ,wanted)
 	if expected != nil {
 		c.require(typ, expected, node.Span())
 	}

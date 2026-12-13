@@ -78,6 +78,7 @@ type Result struct {
 	associatedOwners map[*ast.LetStatement]types.ID
 	tensorZerosTargets map[*ast.CallExpression]*types.Type
 	tensorNarrowTargets map[*ast.CallExpression]*types.Type
+	sequenceWidens map[ast.Expression]bool
 	dynamicCoercions map[ast.Expression]dynamicCoercion
 }
 
@@ -153,6 +154,7 @@ func checkMemberPass(program *ast.Program, previous *State, imports ImportResolv
 		associatedOwners:make(map[*ast.LetStatement]types.ID),
 		tensorZerosTargets:make(map[*ast.CallExpression]*types.Type),
 		tensorNarrowTargets:make(map[*ast.CallExpression]*types.Type),
+		sequenceWidens:make(map[ast.Expression]bool),
 		dynamicCoercions:make(map[ast.Expression]dynamicCoercion),
 	}
 	if len(result.Diagnostics) != 0 {

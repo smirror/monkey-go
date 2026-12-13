@@ -7,7 +7,7 @@ import (
 )
 
 func (c *checker) array(node *ast.ArrayLiteral, expected *types.Type, ret *returns) *types.Type {
-	element := typeArgument(expected, types.Array, 0)
+	element := sequenceLiteralElement(expected, types.Array)
 	values := make([]*types.Type, len(node.Elements))
 	for i, expr := range node.Elements {
 		values[i] = c.expression(expr, element, ret)
