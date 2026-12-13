@@ -133,8 +133,8 @@ arguments may be closed types. It may reuse a previously declared
 family-wide method if its specialized bound signature exactly matches
 the closed interface requirement. Overlapping concrete/family-wide impls
 are rejected. Conditional implementations such as `impl[T:Reader]` are supported.
-Generic interface requirements and competing open implementations
-remain unsupported. Exporting the
+Generic interface requirements remain unsupported. Disjoint partial
+receiver implementations may coexist. Exporting the
 family makes checked methods and explicit conformance available to
 direct typed imports; runtime calls use the original module closure.
 
@@ -166,7 +166,9 @@ earlier concrete conformance. A later declaration cannot retroactively
 justify an earlier call. Module metadata preserves the receiver bounds.
 No runtime fallback or structural interface matching is introduced.
 
-Multiple named bounds are supported on function and receiver binders, including qualified module contracts. Overlapping
-templates of the same method or contract are rejected conservatively
-even when their conditions might be disjoint. Conditional or unbounded
-open templates can fix closed receiver arguments but cannot compete within the same family/contract.
+Multiple named bounds are supported on function and receiver binders,
+including qualified module contracts. Templates of the same method or
+contract can coexist when at least one receiver argument position fixes
+different closed types. Potentially intersecting patterns are rejected,
+even if their bounds might be mutually exclusive. There is no specificity
+ordering or fallback.

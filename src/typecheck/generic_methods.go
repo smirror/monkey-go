@@ -47,15 +47,11 @@ func(c *checker) methodConflict(layout *types.Type,name string)bool{
 }
 
 func(c *checker) lookupMethod(receiver *types.Type,name string)(semantic.BindingID,types.ModuleMethod){
-	for _,key:=range []methodKey{{receiver.ID(),name},{receiver.NominalIdentity(),name}}{
-		if key.receiver==""{continue}
-		if id:=c.methods[key];id!=0{
-			if _,matches:=types.ReceiverArguments(types.MethodReceiver(c.solver.Resolve(c.bindings[id])),receiver);matches{return id,types.ModuleMethod{}}
-		}
-		if m,ok:=findImportedMethod(c.moduleImports,key);ok{
-			if _,matches:=types.ReceiverArguments(m.Receiver,receiver);matches{return 0,m}
-		}
+	for key,id:=range c.methods{
+		if key.name!=name{continue}
+		if _,matches:=types.ReceiverArguments(types.MethodReceiver(c.solver.Resolve(c.bindings[id])),receiver);matches{return id,types.ModuleMethod{}}
 	}
+	if m,ok:=findImportedMethod(c.moduleImports,receiver,name);ok{return 0,m}
 	return 0,types.ModuleMethod{}
 }
 

@@ -117,15 +117,21 @@ func (t *Type) validateModuleMembers(members ModuleMembers) error {
 		methods[key]=m
 	}
 	type implKey struct {receiver,contract ID}
-	seen:=make(map[implKey]bool)
+	seen:=make(map[implKey]ModuleImpl)
 	for _,impl:=range members.Impls {
 		if impl.Contract==nil||!t.ExposesNominal(impl.Receiver){return fmt.Errorf("invalid public implementation")}
 		key:=implKey{MethodReceiverKey(impl.Receiver),impl.Contract.ID()}
-		if seen[key]{return fmt.Errorf("duplicate public implementation")}
-		seen[key]=true
+		if seen[key].Contract!=nil{return fmt.Errorf("duplicate public implementation")}
+		for _,old:=range seen{
+			if old.Contract.ID()==impl.Contract.ID()&&ReceiverTemplatesOverlap(old.Receiver,impl.Receiver){return fmt.Errorf("overlapping public implementation")}
+		}
+		seen[key]=impl
 		for _,required:=range impl.Contract.Methods(){
-			method:=methods[methodKey{impl.Receiver.ID(),required.Name}]
-			if method.Signature==nil{method=methods[methodKey{impl.Receiver.NominalIdentity(),required.Name}]}
+			var method ModuleMethod
+			for _,candidate:=range methods{
+				if candidate.Name!=required.Name{continue}
+				if _,matches:=ReceiverArguments(candidate.Receiver,impl.Receiver);matches{method=candidate;break}
+			}
 			if !ReceiverConditionsCompatible(method.Receiver,impl.Receiver)||!Equal(ModuleBoundMethod(method,impl.Receiver),required.Signature){
 				return fmt.Errorf("invalid public implementation method %s",required.Name)
 			}
