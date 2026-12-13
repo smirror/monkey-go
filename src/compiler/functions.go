@@ -80,7 +80,7 @@ func(c *compiler) compileQueued(){
 func(c *compiler) callValue(n *ast.CallExpression){
 	if name,ok:=n.Function.(*ast.Identifier);ok{
 		b:=c.checked.Analysis.Bindings[c.checked.Analysis.References[name].Binding]
-		if b.Kind==semantic.BuiltinBinding{c.rangeCall(n);return}
+		if b.Kind==semantic.BuiltinBinding&&b.Symbol.Name=="range"{c.rangeCall(n);return}
 	}
 	typ:=c.nodeType(n.Function)
 	if typ.Kind()!=types.Function||!types.Concrete(typ){c.fail(n,"compiled call requires a checked monomorphic callable");return}
@@ -96,5 +96,11 @@ func(c *compiler) callValue(n *ast.CallExpression){
 		if f==nil||(f.Kind!=semantic.DeferredFrame&&f.Kind!=semantic.CandidateFrame){c.fail(arg,"missing delayed argument frame");return}
 		c.queueFunction(queuedFunction{node:arg,frame:frame,expr:arg})
 	}
-	c.emit(bytecode.CallValue,uint32(len(params)),n.Span())
+	pc:=c.emit(bytecode.CallValue,uint32(len(params)),n.Span())
+	name:="<anonymous>"
+	callee:=n.Function
+	if index,ok:=callee.(*ast.IndexExpression);ok&&c.checked.Analysis.TypeApplications[index]{callee=index.Left}
+	if identifier,ok:=callee.(*ast.Identifier);ok{name=identifier.Value}
+	if c.program.CallNames==nil{c.program.CallNames=make(map[int]string)}
+	c.program.CallNames[pc]=name
 }

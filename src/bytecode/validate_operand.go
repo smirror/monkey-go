@@ -24,6 +24,8 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 		if inst.Arg>=p.slotLimit(pc){return fmt.Errorf("iteration slot out of bounds")}
 	case Convert:
 		if uint64(inst.Arg)>=uint64(len(p.TypeTargets)){return fmt.Errorf("conversion target index out of bounds")}
+	case BuiltinValue:
+		if _,ok:=BuiltinName(inst.Arg);!ok{return fmt.Errorf("unknown compiled builtin")}
 	case MakeTemplate:
 		if uint64(inst.Arg)>=uint64(len(p.Templates)){return fmt.Errorf("template index out of bounds")}
 		for _,slot:=range p.Templates[inst.Arg].Captures{if slot>=p.slotLimit(pc){return fmt.Errorf("template capture slot out of bounds")}}

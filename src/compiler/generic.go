@@ -56,6 +56,12 @@ func(c *compiler) declareTemplate(node *ast.LetStatement,fn *ast.FunctionLiteral
 }
 
 func(c *compiler) loadIdentifier(name *ast.Identifier,typ *types.Type){
+	binding:=c.checked.Analysis.Bindings[c.checked.Analysis.References[name].Binding]
+	if binding.Kind==semantic.BuiltinBinding{
+		operand,ok:=bytecode.BuiltinOperand(binding.Symbol.Name)
+		if !ok||typ.Kind()!=types.Function||!types.Concrete(typ){c.fail(name,"unsupported compiled builtin %s",name.Value);return}
+		c.emit(bytecode.BuiltinValue,operand,name.Span());return
+	}
 	slot,ok:=c.slot(name)
 	if !ok{return}
 	id:=c.checked.Analysis.References[name].Binding

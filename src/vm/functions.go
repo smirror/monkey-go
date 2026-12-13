@@ -2,6 +2,7 @@ package vm
 
 import (
 	"monkey-go/src/bytecode"
+	"monkey-go/src/diagnostic"
 	"monkey-go/src/object"
 )
 
@@ -10,6 +11,7 @@ type callFrame struct{
 	slots []object.Object
 	stack []object.Object
 	loops []loopFrame
+	trace *diagnostic.Frame
 }
 
 // Slots remain unboxed until captured. A declaration/iteration replaces
@@ -83,18 +85,24 @@ func(m *machine) call(index uint32)*object.Error{
 	fn:=m.program.Functions[index]
 	if len(fn.Captures)!=0||len(fn.ByName)!=0||fn.Thunk||fn.Template!=0{return invalid("direct call requires eager capture-free function")}
 	args,err:=m.take(fn.Arity);if err!=nil{return err}
-	return m.enterClosure(&compiledClosure{index:index},args)
+	return m.enterClosure(&compiledClosure{index:index},args,true)
 }
 
 func(m *machine) callValue(arity uint32)*object.Error{
 	if arity>=bytecode.MaxStack{return invalid("call arity exceeds stack limit")}
 	values,err:=m.take(arity+1);if err!=nil{return err}
-	fn,ok:=values[0].(*compiledClosure)
-	if !ok{return invalid("call requires a compiled function")}
-	return m.enterClosure(fn,values[1:])
+	switch fn:=values[0].(type){
+	case *compiledClosure:return m.enterClosure(fn,values[1:],true)
+	case *object.Builtin:
+		for _,arg:=range values[1:]{if _,lazy:=arg.(*deferredClosure);lazy{return invalid("builtin requires eager arguments")}}
+		result:=fn.Fn(values[1:]...)
+		clear(values)
+		return m.push(result)
+	default:return invalid("call requires a compiled function or builtin")
+	}
 }
 
-func(m *machine) enterClosure(closure *compiledClosure,args []object.Object)*object.Error{
+func(m *machine) enterClosure(closure *compiledClosure,args []object.Object,traced bool)*object.Error{
 	if len(m.calls)>=bytecode.MaxCallDepth{return invalid("call stack overflow")}
 	if closure==nil||closure.template!=0&&closure.origin==nil||uint64(closure.index)>=uint64(len(m.program.Functions)){return invalid("invalid function closure")}
 	fn:=m.program.Functions[closure.index]
@@ -107,7 +115,15 @@ func(m *machine) enterClosure(closure *compiledClosure,args []object.Object)*obj
 	copy(locals,args)
 	for i,cell:=range closure.captures{locals[int(fn.Arity)+i]=cell}
 	clear(args)
-	m.calls=append(m.calls,callFrame{pc:m.pc,slots:m.globals,stack:m.stack,loops:m.loops})
+	caller:=callFrame{pc:m.pc,slots:m.globals,stack:m.stack,loops:m.loops}
+	if traced{
+		pc:=m.pc-1
+		name:=m.program.CallNames[pc];if name==""{name="<anonymous>"}
+		frame:=diagnostic.Frame{Name:name}
+		if pc>=0&&pc<len(m.program.Spans){frame.Span=m.program.Spans[pc]}
+		caller.trace=&frame
+	}
+	m.calls=append(m.calls,caller)
 	m.pc=int(fn.Entry)
 	m.globals=locals
 	m.stack=nil
