@@ -209,7 +209,7 @@ The selected verification function remains monomorphic. Its checked direct calls
 to top-level generic functions may use inferred or explicit type arguments.
 The encoder specializes the checked body using the call's concrete signature,
 with separate substitutions at each call. Only supported concrete types and
-operations are admitted; dynamic dispatch and constrained method calls are
+operations are admitted; dynamic dispatch and constrained method calls without a concrete local witness are
 still rejected. A proof covers the reachable specializations, not every
 possible instantiation of a generic function.
 
@@ -370,6 +370,8 @@ A direct call to a local nominal method (including a method defined in an
 explicit impl) may be verified using its exact checked binding. Generic
 receiver and method-local binders must specialize to concrete types. The
 receiver is evaluated once before eager arguments; the same safety and
-recursion checks used for direct functions apply. Constrained/dynamic
-and imported dispatch, mutable parameters, unsupported captures and
-unsupported layouts still fail closed.
+recursion checks used for direct functions apply. Concrete constrained calls can additionally expand the exact local method
+identified by a checked conformance witness. The verifier does not infer
+implementations from method names. Missing, ambiguous, or imported
+witnesses are rejected. Dynamic dispatch, mutable parameters, unsupported
+captures and unsupported layouts still fail closed.

@@ -87,8 +87,17 @@ func (e *Environment) LookupNominalMethod(receiver Object,name string) (*Functio
 		return nil,false
 	}
 	if fn,ok:=e.methods.lookup(methodIdentity{layout.ID(),name});ok{return fn,true}
-	fn,ok:=e.methods.lookup(methodIdentity{layout.NominalIdentity(),name})
-	if !ok{return nil,false}
-	if _,matches:=types.ReceiverArguments(types.MethodReceiver(fn.Signature),layout);!matches{return nil,false}
-	return fn,true
+	var match *Function
+	visit:=func(methods map[methodIdentity]*Function)bool{
+		for key,fn:=range methods{
+			if key.name!=name{continue}
+			if _,matches:=types.ReceiverArguments(types.MethodReceiver(fn.Signature),layout);!matches{continue}
+			if match!=nil&&match!=fn{return false}
+			match=fn
+		}
+		return true
+	}
+	if !visit(e.methods.ready){return nil,false}
+	for _,pending:=range e.methods.pending{if !visit(pending){return nil,false}}
+	return match,match!=nil
 }
