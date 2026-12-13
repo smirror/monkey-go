@@ -206,7 +206,9 @@ diagnostics; this constructor currently limits allocation to 1,048,576
 logical elements. Direct coordinate reads return the value or None;
 rank mismatch and missing coordinates stop evaluation. Mutable bindings
 support indexed updates with snapshot semantics. Rank zero uses get([]).
-Tensor literals and Tensor SMT/VM support remain outside this slice. Array still uses its separate optimized storage.
+Higher-rank value literals and general Tensor SMT/VM support remain outside
+this slice. Immutable Array backing can be shared by dense Tensor views;
+public host boxed slots are copied at the boundary.
 
 ## Axis operations and explicit broadcasting
 
@@ -218,7 +220,7 @@ t.sliceAxis(1, 1, 3) // Tensor(shape=[2 2], values=[2, 3, 5, 6])
 t.map(fn(x) { x * 2 }) // Tensor(shape=[2 3], values=[2, 4, 6, 8, 10, 12])
 
 let row = [1, 2, 3;].toTensor();
-row.broadcastTo([2, 3]) // Ok(Tensor(shape=[2 3], values=[1, 2, 3, 1, 2, 3]))
+row.broadcastTo([2, 3]) // Ok([1, 2, 3; 1, 2, 3])
 ```
 
 Matrix.transpose() retains its no-argument rank-two contract. All three
@@ -232,7 +234,7 @@ diagnostics. Empty slices retain shape without retaining the backing buffer.
 Small slices (fewer than half the base's logical element slots) copy their
 selected values. Larger slices and permutations share immutable storage.
 
-Tensor.broadcastTo(shape) is explicit and returns Result[Tensor[T],String].
+broadcastTo(shape) is explicit and returns Result of the inferred sequence type.
 Align trailing dimensions; new leading axes behave as singleton axes.
 Each source dimension must match or be 1. Singleton dimensions may expand
 to zero; a zero dimension cannot expand to a positive dimension. Rank zero
@@ -253,10 +255,12 @@ t.sum(0) // Tensor(shape=[3], values=[5, 7, 9])
 t.min(-1) // Ok(Tensor(shape=[2], values=[1, 4]))
 t.max(1) // Ok(Tensor(shape=[2], values=[3, 6]))
 [1, 2; 3, 4].matmul([5, 6; 7, 8]) // Ok([19, 22; 43, 50])
-t.add([10, 20, 30;].toTensor()) // Ok(Tensor(shape=[2 3], values=[11, 22, 33, 14, 25, 36]))
+let row = [10, 20, 30;].broadcastTo([2, 3])
+match row { Ok(x) => t.add(x), Err(e) => err(e) } // Ok(Tensor(shape=[2 3], values=[11, 22, 33, 14, 25, 36]))
 ```
 
-Matrix and Tensor reductions remove one axis and return a Tensor.
+Array, Matrix and Tensor reductions remove one axis. A known rank yields
+the canonical fixed-rank result; a dynamic rank yields dynamic Tensor.
 Sum uses a zero of the concrete element type, including empty lanes.
 Min/max return Result: Err when an empty lane would need an extremum;
 if there are no output lanes, the result is an empty Tensor. Invalid
@@ -268,11 +272,10 @@ rank-two shapes, return Result of the same collection type, and compute
 each dot product in increasing inner-axis order. A zero inner dimension
 produces typed zero. Batch/vector matmul is not yet supported.
 
-Tensor.add/sub/mul/div explicitly request elementwise arithmetic with
-trailing-axis broadcasting. They return Result for incompatible shapes,
-size overflow or the existing logical allocation limit. Matrix must be
-explicitly converted to Tensor for these methods. No implicit scalar or
-collection conversion and no overloaded arithmetic operators are added.
+Array, Matrix and Tensor add/sub/mul/div perform elementwise arithmetic
+on equal shapes. To broadcast, call broadcastTo explicitly before arithmetic.
+A shape mismatch or output size limit returns Err. There is no implicit
+broadcast, scalar conversion, numeric-width coercion or overloaded operator.
 All operations require the same concrete primitive numeric type;
 scalar arithmetic failures (including overflow/division by zero) remain
 diagnostics rather than Err. Compatibility mode infers numeric type from
