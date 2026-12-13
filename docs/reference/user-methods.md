@@ -94,11 +94,13 @@ The receiver binders precede the receiver; only the method-local binders
 appear in explicit call type arguments. Both sets are checked as rigid
 types, then specialized using the checked receiver and callable signature.
 Generic methods on a closed receiver use only the method-local list.
-Receiver templates can bind distinct direct parameters and fix other
-arguments, e.g. `method[T] Pair[String,T].get(self)->T { self.second }`.
-Binders may occur in a different argument order, but cannot be unused,
-repeated or nested inside open constructor patterns. Multiple templates of the same member may coexist when a receiver argument
-position fixes different closed types. Any potentially intersecting patterns
+Receiver templates can bind distinct parameters, including inside supported
+nested nominal and structural constructors, and fix other arguments, e.g. `method[T] Pair[String,T].get(self)->T { self.second }`.
+Binders may occur in a different argument order or inside a nested type,
+for example `method[T] Box[Array[T]].count(self)->i64 { self.value.len() }`.
+Each declared binder must occur exactly once. Open union and callable
+patterns remain unsupported. Multiple templates of the same member may coexist when a receiver argument
+position fixes different closed types or distinct constructors. Any potentially intersecting patterns
 are rejected, including when their bounds differ. No specificity precedence
 or runtime fallback is used. Receiver and method-local parameters may use the existing interface
 constraints. A receiver-bound method is callable only when its premises

@@ -128,8 +128,8 @@ read(new Box { value: "text" }) // 42
 ```
 
 A family-wide implementation must satisfy every requirement
-for every receiver application satisfying its declared receiver bounds. Its receiver parameters are distinct direct binders; other nominal
-arguments may be closed types. It may reuse a previously declared
+for every receiver application satisfying its declared receiver bounds. Its receiver parameters are distinct binders, optionally nested under
+nominal or structural constructors; other positions may be closed types. It may reuse a previously declared
 family-wide method if its specialized bound signature exactly matches
 the closed interface requirement. Overlapping concrete/family-wide impls
 are rejected. Conditional implementations such as `impl[T:Reader]` are supported.
@@ -168,7 +168,7 @@ No runtime fallback or structural interface matching is introduced.
 
 Multiple named bounds are supported on function and receiver binders,
 including qualified module contracts. Templates of the same method or
-contract can coexist when at least one receiver argument position fixes
-different closed types. Potentially intersecting patterns are rejected,
+contract can coexist when a known constructor or closed type differs
+at a corresponding position, including inside nested arguments. Potentially intersecting patterns are rejected,
 even if their bounds might be mutually exclusive. There is no specificity
 ordering or fallback.
