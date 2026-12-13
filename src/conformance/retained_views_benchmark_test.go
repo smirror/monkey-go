@@ -60,6 +60,14 @@ func BenchmarkRuntimeArrayStorageRetainedViews(b *testing.B){
 		fixtures=append(fixtures,retentionFixture{mode.name,func(n int)retentionRoot{return retainedArray(mode.mode,n)}})
 	}
 	fixtures=append(fixtures,retentionFixture{"tensor",func(n int)retentionRoot{return retainedTensor(n)}})
+	for _,mode:=range arrayModes {
+		fixtures=append(fixtures,retentionFixture{"tensor-from-"+mode.name,func(n int)retentionRoot {
+			a:=object.NewArrayWithStorage(retentionValues(),mode.mode)
+			t,_:=a.ToTensor()
+			view,_:=t.SliceAxis(0,0,int64(n))
+			return view
+		}})
+	}
 	for _,f:=range fixtures{benchmarkRetentionFixture(b,f)}
 }
 func benchmarkRetentionFixture(b *testing.B,f retentionFixture){

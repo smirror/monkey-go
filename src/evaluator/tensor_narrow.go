@@ -25,9 +25,8 @@ func fixedTensorValue(t *object.Tensor,target *types.Type)(object.Object,bool) {
 	if !known || len(t.Shape())!=rank { return nil,false }
 	switch target.Kind() {
 	case types.Array:
-		elements:=make([]object.Object,t.Len())
-		for i:=range elements { elements[i],_=t.FlatAt(i) }
-		return &object.Array{Elements:elements},true
+		array,ok:=t.AsArray()
+		return array,ok
 	case types.Matrix:
 		matrix,ok:=t.AsMatrix()
 		return matrix,ok
