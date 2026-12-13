@@ -53,7 +53,7 @@ tensor. No implicit flattening or rectangularization.
 
 Fixed rank widens implicitly to runtime rank with the same element type,
 without changing the value, shape or storage semantics. Runtime rank
-narrows only through an explicit checked conversion (Result on failure).
+narrows only through an explicit checked conversion (Option, None on failure).
 Distinct fixed ranks cannot be assigned to each other. Preserve the
 existing element-type invariance and numeric conversion rules. The
 checked conversion spelling is an implementation detail to settle before
@@ -126,9 +126,12 @@ Eliminate conversions that only change an alias spelling; retain
 semantically meaningful rectangularization, nested-array conversion,
 flattening and explicit checked rank narrowing. Existing toArray,
 toMatrix and toTensor must be audited individually against that rule.
-Possible names such as toNestedArray and flatten are illustrative,
-not yet frozen. Do not silently redefine an existing method to mean
-a different shape transformation.
+`flatten()` returns rank one in logical row-major order (without recursively
+flattening nested element values). `toNestedArray()` is the explicit
+rank-two-to-nested-Array conversion. The legacy Matrix `toArray()` spelling
+is retained temporarily with exactly the same meaning. `toMatrix()` retains
+fallible rectangularization. `toTensor()` is a legacy explicit rank erasure,
+not an alias conversion; implicit widening at typed boundaries is preferred.
 
 Rank-one sequence operations (len, push, rest, filter, sort, iter and
 ordinary for-in iteration) remain rank-one operations. Multidimensional
@@ -172,8 +175,9 @@ Array and Matrix. The explicit checked conversion
 `Tensor.narrow[Tensor[i64,3]](t)` returns `Option[Tensor[i64,3]]` for a
 runtime-rank `Tensor[i64]`, with None on rank mismatch. Rank 1 and 2
 narrowing produces the existing Array/Matrix runtime representation.
-`map`, `transpose` and `sliceAxis` preserve fixed rank. Until shape-result
-inference is migrated, `reshape` and `broadcastTo` return runtime-rank Tensor.
+`map`, `transpose` and `sliceAxis` preserve fixed rank. A literal shape
+in `zeros`, `reshape` and `broadcastTo` determines the result rank;
+a nonliteral shape produces dynamic rank. See the corresponding staged PRs.
 `shape()` returns `Array[i64]` for Array, Matrix and Tensor. For example,
 `[1, 2].shape()` is `[2]`, `[1, 2;].shape()` is `[1, 2]`, and a rank-zero
 Tensor has shape `[]`. Matrix no longer returns a tuple. Axis lengths are
@@ -188,7 +192,7 @@ let m = [1,2,3;4,5,6]
 let t:Tensor[i64] = m.transpose().toTensor()
 t.shape() // [3, 2]
 t.get([1,-1]) // Some(5)
-t.reshape([6]) // Result[Tensor[i64],String]
+t.reshape([6]) // Result[Array[i64],String]
 ```
 
 Reshape preserves row-major logical order, sharing contiguous storage

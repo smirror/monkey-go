@@ -27,6 +27,7 @@ func (c *checker) matrixBuiltin(call *builtinInvocation) *types.Type {
 		return c.sequenceTransposeType(call, matrix)
 	}
 	if call.name=="reshape"{return c.shapeTransformResult(call,matrix)}
+	if call.name=="flatten"{return c.flattenType(call,matrix)}
 	if matrix.Kind()==types.Tensor {return c.tensorBuiltin(call,matrix)}
 	return c.matrixOperation(call,matrix)
 }
@@ -65,4 +66,14 @@ func (c *checker) toMatrix(call *builtinInvocation) *types.Type {
 func(c *checker) tensorBuiltin(call *builtinInvocation,t *types.Type)*types.Type{
 	c.errorAt(call.node.Span(),"%s is not a Tensor method",call.name)
 	return nil
+}
+
+func(c *checker) flattenType(call *builtinInvocation,receiver *types.Type)*types.Type {
+	switch receiver.Kind(){
+	case types.Array,types.Matrix,types.Tensor:
+		return construct(types.Array,receiver.Arguments()[0])
+	default:
+		c.errorAt(call.node.Span(),"flatten requires Array, Matrix or Tensor")
+		return nil
+	}
 }

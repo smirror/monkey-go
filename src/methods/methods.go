@@ -23,6 +23,8 @@ var operations = map[string]string{
 	"sort": "sort",
 	"shape": "shape",
 	"toArray": "to_array",
+	"toNestedArray": "to_array",
+	"flatten": "flatten",
 	"toMatrix": "to_matrix",
 	"toTensor": "to_tensor",
 	"transpose": "transpose",
