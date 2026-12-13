@@ -84,9 +84,7 @@ func(c *checker)checkNonNumericBuiltin(call *builtinInvocation)*types.Type{
 		return c.iteratorBuiltin(call)
 	case "map", "filter", "sort", "and_then", "or_else":
 		return c.callbackBuiltin(call)
-	case "dense_rank", "dense_size":
-		return c.sequenceMeasureBuiltin(call)
-	case "slice_axis", "broadcast_to":
+	case "dense_rank", "dense_size", "slice_axis", "broadcast_to":
 		return c.denseViewBuiltin(call)
 	case "shape", "to_array", "to_matrix", "to_tensor", "transpose", "reshape":
 		return c.matrixBuiltin(call)
