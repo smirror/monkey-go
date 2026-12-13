@@ -14,6 +14,7 @@ import (
 type ImportResolver func(path string, site token.Span) (*types.Type, []diagnostic.Diagnostic)
 
 func (c *checker) staticImport(node *ast.CallExpression) *types.Type {
+	if cached:=c.precheckedImports[node];cached!=nil{return cached}
 	if !c.arity(node,1,1) {return nil}
 	path,ok:=node.Arguments[0].(*ast.StringLiteral)
 	if !ok {
@@ -32,5 +33,22 @@ func (c *checker) staticImport(node *ast.CallExpression) *types.Type {
 	c.note(path,types.Text)
 	c.note(node.Function,functionType([]types.Parameter{{Type:types.Text}},namespace))
 	c.result.CallModes[node]=[]semantic.ArgumentMode{semantic.Eager}
+	if c.precheckedImports==nil{c.precheckedImports=make(map[*ast.CallExpression]*types.Type)}
+	c.precheckedImports[node]=namespace
 	return namespace
+}
+
+// Resolve dependency type metadata only. Do not activate methods/impls,
+// evaluate module initialization or publish a value binding before its let.
+func(c *checker) prepareForwardImports(nodes []ast.Statement)bool{
+	if c.imports==nil{return true}
+	before:=len(c.result.Diagnostics)
+	for _,stmt:=range nodes{
+		n,ok:=stmt.(*ast.LetStatement)
+		if !ok||!ast.ForwardImport(n)||!c.result.Analysis.RootModuleImports[n]{continue}
+		ns:=c.staticImport(n.Value.(*ast.CallExpression))
+		if ns==nil{return false}
+		c.bindings[c.binding(n.Name)]=ns
+	}
+	return len(c.result.Diagnostics)==before
 }

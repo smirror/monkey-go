@@ -11,8 +11,8 @@ func NominalGroupDeclaration(s Statement) bool {
 }
 
 // A forward group contains at least one nominal declaration and ends at
-// its last nominal or transparent alias declaration. Direct imports and
-// declarations which affect the type/member environment remain barriers.
+// its last nominal, alias or eligible literal import declaration. Other
+// declarations affecting the type/member environment remain barriers.
 func NominalForwardGroup(nodes []Statement,start int)(int,[]Statement){
 	if start<0||start>=len(nodes)||!NominalGroupDeclaration(nodes[start]){return start,nil}
 	end:=start
@@ -30,12 +30,26 @@ func NominalForwardGroup(nodes []Statement,start int)(int,[]Statement){
 		case *InterfaceStatement,*MethodStatement,*ImplStatement:
 			return finishForwardGroup(start,end,decls,nominal)
 		case *LetStatement:
+			if n.AssociatedType!=nil{return finishForwardGroup(start,end,decls,nominal)}
 			if call,ok:=n.Value.(*CallExpression);ok{
-				if id,ok:=call.Function.(*Identifier);ok&&id.Value=="import"{return finishForwardGroup(start,end,decls,nominal)}
+				if id,ok:=call.Function.(*Identifier);ok&&id.Value=="import"{
+					if !ForwardImport(n){return finishForwardGroup(start,end,decls,nominal)}
+					end=i+1
+				}
 			}
 		}
 	}
 	return finishForwardGroup(start,end,decls,nominal)
+}
+
+// ForwardImport is a syntactic candidate only; semantic analysis must
+// confirm the actual builtin binding. The value is still evaluated in order.
+func ForwardImport(n *LetStatement)bool{
+	if n.Mutable||n.Constant||n.Name.Annotation!=nil||n.AssociatedType!=nil{return false}
+	call,ok:=n.Value.(*CallExpression);if !ok||len(call.Arguments)!=1{return false}
+	name,ok:=call.Function.(*Identifier);if !ok||name.Value!="import"{return false}
+	_,ok=call.Arguments[0].(*StringLiteral)
+	return ok
 }
 
 func finishForwardGroup(start,end int,decls []Statement,nominal bool)(int,[]Statement){

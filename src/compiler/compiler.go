@@ -10,6 +10,7 @@ import (
 	"monkey-go/src/semantic"
 	"monkey-go/src/token"
 	"monkey-go/src/typecheck"
+	"monkey-go/src/types"
 )
 
 const DiagnosticKind diagnostic.Kind = "compile"
@@ -19,6 +20,13 @@ type compiler struct {
 	instructions []bytecode.Instruction
 	program bytecode.Program
 	slots map[semantic.BindingID]uint32
+	loops map[semantic.LoopID]*compiledLoop
+	nextLoop uint32
+	frame semantic.FrameID
+	queued []queuedFunction
+	substitution map[types.ID]*types.Type
+	genericTemplates map[semantic.BindingID]genericTemplate
+	instances map[genericInstance]uint32
 	failure *diagnostic.Diagnostic
 }
 
@@ -29,6 +37,7 @@ func Compile(checked *typecheck.Result) (*bytecode.Program, []diagnostic.Diagnos
 	c := compiler{checked: checked, slots: make(map[semantic.BindingID]uint32)}
 	c.program.Version = bytecode.Version
 	c.statements(checked.Analysis.Program.Statements)
+	c.compileQueued()
 	c.emit(bytecode.Halt, 0, checked.Analysis.Program.Span())
 	if c.failure != nil {
 		return nil, []diagnostic.Diagnostic{*c.failure}

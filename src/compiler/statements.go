@@ -3,7 +3,6 @@ package compiler
 import (
 	"monkey-go/src/ast"
 	"monkey-go/src/bytecode"
-	"monkey-go/src/semantic"
 	"monkey-go/src/types"
 )
 
@@ -25,6 +24,8 @@ func (c *compiler) statement(node ast.Statement) {
 		c.expression(n.Expression)
 	case *ast.LetStatement:
 		c.declaration(n)
+	case *ast.TypeAliasStatement:
+		c.constant(bytecode.Literal{Kind:types.Unit},n.Span())
 	case *ast.ReturnStatement:
 		if n.ReturnValue == nil {
 			c.constant(bytecode.Literal{Kind: types.Unit}, n.Span())
@@ -34,6 +35,14 @@ func (c *compiler) statement(node ast.Statement) {
 		c.emit(bytecode.Return, 0, n.Span())
 	case *ast.BlockStatement:
 		c.block(n)
+	case *ast.WhileStatement:
+		c.whileLoop(n)
+	case *ast.ForInStatement:
+		c.forLoop(n)
+	case *ast.BreakStatement:
+		c.loopTransfer(n,false)
+	case *ast.ContinueStatement:
+		c.loopTransfer(n,true)
 	default:
 		c.fail(node, "unsupported compiled statement %T", node)
 	}
@@ -48,16 +57,8 @@ func (c *compiler) block(node *ast.BlockStatement) {
 }
 
 func (c *compiler) declaration(node *ast.LetStatement) {
-	id := c.checked.Analysis.Declarations[node.Name]
-	binding := c.checked.Analysis.Bindings[id]
-	if id == 0 || binding.Kind != semantic.GlobalBinding {
-		c.fail(node, "only root bindings are supported by bytecode version 1")
-		return
-	}
-	if c.program.Slots >= bytecode.MaxSlots {
-		c.fail(node, "global slot limit exceeded")
-		return
-	}
+	slot,ok:=c.allocateSlot(node.Name)
+	if !ok{return}
 	value := node.Value
 	if node.Constant {
 		var ok bool
@@ -67,11 +68,14 @@ func (c *compiler) declaration(node *ast.LetStatement) {
 			return
 		}
 	}
+	if fn,ok:=value.(*ast.FunctionLiteral);ok{
+		c.emit(bytecode.Reserve,slot,node.Span())
+		if c.nodeType(fn).Kind()==types.Quantified{c.declareTemplate(node,fn)}else{c.functionValue(fn)}
+		c.emit(bytecode.Store,slot,node.Span())
+		return
+	}
 	c.expression(value)
-	slot := c.program.Slots
-	c.program.Slots++
-	c.slots[id] = slot
-	c.emit(bytecode.Store, slot, node.Span())
+	c.emit(bytecode.Bind, slot, node.Span())
 }
 
 func (c *compiler) slot(name *ast.Identifier) (uint32, bool) {

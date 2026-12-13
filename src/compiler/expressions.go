@@ -8,16 +8,18 @@ import (
 )
 
 func (c *compiler) expression(node ast.Expression) {
-	if c.checked.Analysis.Types[node].Kind()==types.Defined {
-		c.fail(node,"defined numeric values require interpreter")
-		return
+	typ:=c.nodeType(node)
+	if typ.Kind()==types.Defined {
+		if !types.ScalarConversionTarget(types.ScalarBase(typ)){c.fail(node,"defined composite values require interpreter");return}
+		if c.definedLiteral(node,typ){return}
 	}
-	if _,fixed:=node.(*ast.FixedLiteral);fixed || types.FixedNumeric(c.checked.Analysis.Types[node]) {
-		c.fail(node,"fixed-width numeric values require interpreter")
-		return
+	if fixed,ok:=node.(*ast.FixedLiteral);ok{c.fixedLiteral(fixed);return}
+	if types.FixedNumeric(typ)&&literalfit.NumericLiteral(node){
+		if fixed,ok:=literalfit.Materialize(node,typ).(*ast.FixedLiteral);ok{c.fixedLiteral(fixed);return}
+		c.fail(node,"could not materialize checked fixed numeric literal");return
 	}
 	if literalfit.WideLiteral(node) {
-		if lowered:=literalfit.Materialize(node,c.checked.Analysis.Types[node]);lowered!=nil {
+		if lowered:=literalfit.Materialize(node,c.nodeType(node));lowered!=nil {
 			c.expression(lowered)
 			return
 		}
@@ -28,15 +30,17 @@ func (c *compiler) expression(node ast.Expression) {
 	}
 	switch n := node.(type) {
 	case *ast.Identifier:
-		if slot, ok := c.slot(n); ok {
-			c.emit(bytecode.Load, slot, n.Span())
-		}
+		c.loadIdentifier(n,typ)
 	case *ast.InfixExpression:
 		c.infix(n)
 	case *ast.PrefixExpression:
 		c.prefix(n)
 	case *ast.IfExpression:
 		c.conditional(n)
+	case *ast.FunctionLiteral:
+		c.functionValue(n)
+	case *ast.CallExpression:
+		if !c.conversionCall(n){c.callValue(n)}
 	default:
 		c.collection(node)
 	}
@@ -45,7 +49,7 @@ func (c *compiler) expression(node ast.Expression) {
 func (c *compiler) literal(node ast.Expression) (bytecode.Literal, bool) {
 	switch n := node.(type) {
 	case *ast.IntegerLiteral:
-		if types.Equal(c.checked.Analysis.Types[n], types.F64) {
+		if types.Equal(c.nodeType(n), types.F64) {
 			return bytecode.Literal{Kind: types.Float, Float: float64(n.Value)}, true
 		}
 		return bytecode.Literal{Kind: types.Integer, Integer: n.Value}, true
@@ -79,6 +83,11 @@ func (c *compiler) collection(node ast.Expression) {
 	case *ast.SliceExpression:
 		c.fail(n, "unsupported compiled expression: value slice")
 	case *ast.IndexExpression:
+		if c.checked.Analysis.TypeApplications[n]{
+			name,ok:=n.Left.(*ast.Identifier)
+			if !ok{c.fail(n,"compiled explicit specialization requires a named function");return}
+			c.loadIdentifier(name,c.nodeType(n));return
+		}
 		if len(n.AdditionalIndices) != 0 {
 			c.fail(n, "unsupported compiled expression: multidimensional subscript")
 			return
@@ -107,7 +116,7 @@ func (c *compiler) infix(node *ast.InfixExpression) {
 	switch node.Operator {
 	case "&&", "||":
 		c.logical(node)
-	case "=":
+	case "=", "+=", "-=", "*=", "/=":
 		c.assignment(node)
 	default:
 		c.binary(node)
@@ -124,7 +133,13 @@ func (c *compiler) assignment(node *ast.InfixExpression) {
 	if !ok {
 		return
 	}
-	c.expression(node.Right)
+	if node.Operator!="="{
+		operand,valid:=bytecode.BinaryOperand(node.Operator[:1])
+		if _,checked:=c.checked.Operations[node];!valid||!checked{c.fail(node,"missing checked compound operator");return}
+		c.expression(name)
+		c.expression(node.Right)
+		c.emit(bytecode.Binary,operand,node.Token.Span)
+	}else{c.expression(node.Right)}
 	c.emit(bytecode.Store, slot, node.Token.Span)
 }
 

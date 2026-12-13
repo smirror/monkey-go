@@ -8,27 +8,22 @@ import (
 	"monkey-go/src/token"
 )
 
-// A receiver template can mix distinct direct binders with closed
-// arguments. Nested open patterns and unused/repeated binders are rejected.
+// A linear receiver pattern can bind parameters under nested nominal or
+// supported structural constructors. All declared binders must occur once.
 func(c *checker) validateGenericReceiver(layout *types.Type,vars []*types.Type,span token.Span)bool{
 	if len(vars)==0{
 		if types.Concrete(layout){return true}
 		c.errorAt(span,"receiver type parameters must be declared before the receiver");return false
 	}
-	args:=layout.Arguments()
-	if layout.NominalIdentity()==""||len(args)<len(vars){
-		c.errorAt(span,"generic receiver must bind its declared type parameters")
-		return false
+	patternVars,ok:=types.ReceiverPatternVariables(layout)
+	if !ok{
+		c.errorAt(span,"generic receiver requires distinct binders in constructor patterns");return false
 	}
 	remaining:=make(map[types.ID]bool,len(vars))
 	for _,v:=range vars{remaining[v.ID()]=true}
-	for _,arg:=range args{
-		if types.Concrete(arg){continue}
-		if arg.Kind()!=types.Variable||!remaining[arg.ID()]{
-			c.errorAt(span,"generic receiver requires distinct direct parameters or closed arguments")
-			return false
-		}
-		delete(remaining,arg.ID())
+	for _,v:=range patternVars{
+		if !remaining[v.ID()]{c.errorAt(span,"generic receiver contains an undeclared type parameter");return false}
+		delete(remaining,v.ID())
 	}
 	if len(remaining)!=0{c.errorAt(span,"generic receiver has unused parameters");return false}
 	return true
@@ -47,15 +42,11 @@ func(c *checker) methodConflict(layout *types.Type,name string)bool{
 }
 
 func(c *checker) lookupMethod(receiver *types.Type,name string)(semantic.BindingID,types.ModuleMethod){
-	for _,key:=range []methodKey{{receiver.ID(),name},{receiver.NominalIdentity(),name}}{
-		if key.receiver==""{continue}
-		if id:=c.methods[key];id!=0{
-			if _,matches:=types.ReceiverArguments(types.MethodReceiver(c.solver.Resolve(c.bindings[id])),receiver);matches{return id,types.ModuleMethod{}}
-		}
-		if m,ok:=findImportedMethod(c.moduleImports,key);ok{
-			if _,matches:=types.ReceiverArguments(m.Receiver,receiver);matches{return 0,m}
-		}
+	for key,id:=range c.methods{
+		if key.name!=name{continue}
+		if _,matches:=types.ReceiverArguments(types.MethodReceiver(c.solver.Resolve(c.bindings[id])),receiver);matches{return id,types.ModuleMethod{}}
 	}
+	if m,ok:=findImportedMethod(c.moduleImports,receiver,name);ok{return 0,m}
 	return 0,types.ModuleMethod{}
 }
 

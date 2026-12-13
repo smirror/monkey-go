@@ -71,7 +71,7 @@ func TestMissingCheckedOperator(t *testing.T) {
 }
 
 func TestCompileStopsAfterFailure(t *testing.T) {
-	c := testCompiler(t, "fn(x: i64) { x }; 1")
+	c := testCompiler(t, "fn[T](x:T)->T{x}; 1")
 	c.statements(c.checked.Analysis.Program.Statements)
 	assertLoweringFailure(t, c, "unsupported compiled expression")
 	if len(c.instructions) != 0 {
