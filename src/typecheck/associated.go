@@ -53,12 +53,9 @@ func (c *checker) associatedDeclaration(node *ast.LetStatement, ret *returns) *t
 			return nil
 		}
 		explicit = len(fn.TypeParameters) != 0
-		for _, p := range fn.Parameters {
-			if p.ByName {
-				c.errorAt(p.Span(), "associated function parameters must be eager")
-				return nil
-			}
-		}
+		// Associated functions have no implicit receiver and use the same
+		// checked eager/by-name calling convention as ordinary functions.
+		// Member-mode reconciliation rebuilds argument frames after checking.
 	}
 	c.associated[key] = c.binding(node.Name)
 	c.result.associatedOwners[node]=identity
