@@ -22,7 +22,7 @@ type compiler struct {
 	loops map[semantic.LoopID]*compiledLoop
 	nextLoop uint32
 	frame semantic.FrameID
-	functions map[semantic.BindingID]uint32
+	queued []queuedFunction
 	failure *diagnostic.Diagnostic
 }
 
@@ -33,6 +33,7 @@ func Compile(checked *typecheck.Result) (*bytecode.Program, []diagnostic.Diagnos
 	c := compiler{checked: checked, slots: make(map[semantic.BindingID]uint32)}
 	c.program.Version = bytecode.Version
 	c.statements(checked.Analysis.Program.Statements)
+	c.compileQueued()
 	c.emit(bytecode.Halt, 0, checked.Analysis.Program.Span())
 	if c.failure != nil {
 		return nil, []diagnostic.Diagnostic{*c.failure}

@@ -43,22 +43,27 @@ releases the target marker. `ForNext` writes the next iteration binding and
 pushes a Bool. `range` uses the same value-level constructor as the
 interpreter. Direct identifier compound assignment reads the old slot
 before evaluating the RHS.
-Immutable top-level monomorphic functions support direct calls, including
-recursion, eager parameters, local bindings, explicit/implicit returns and
-loops. Code regions are skipped by root execution and addressed through a
-validated function table. Each invocation has independent slots, operand
-stack and loop markers; recursion is bounded at 256 active calls. Calls
-are resolved by checked binding identity, not source spelling. A function
-declaration must have a following top-level statement; function values,
-closures capturing data, lazy/generic calls and full call traces are not
-yet supported.
+Monomorphic functions are first-class compiled closures, including nested
+functions, recursive declarations and captured mutable bindings. Function
+code regions are emitted in a deferred queue, with independent invocation
+slots and stacks. Capture cells are created on demand; each declaration
+or iteration creates a fresh binding, while assignment updates its
+current cell. A recursive declaration reserves its own cell before making
+the closure. By-name arguments compile to independent zero-argument
+thunks, capturing the caller's binding cells without evaluating the
+expression. Loading a deferred parameter evaluates its thunk afresh.
+Call-value dispatch validates arity and parameter modes. The existing
+static Call opcode is restricted to eager capture-free functions.
+Quantified functions, builtin function values and full call traces remain
+outside this subset. The VM exposes a compiled-function display marker
+rather than reconstructing interpreter AST text.
 Tests compare results and runtime diagnostics with typed interpreter
 execution. Bytecode validation checks version, instruction boundaries,
 operands, jump targets, slots and constants; execution checks stack limits,
 uninitialized slots and Boolean control operands.
 
 Unsupported syntax produces a source-located compile diagnostic:
-escaping function values/capturing closures, lazy/generic calls, most builtin calls, hash map methods/updates, match,
+generic calls, builtin function values, most builtin calls, hash map methods/updates, match,
 macro-expansion frames, indexed compound assignment, imports and persistent VM
 sessions. Unsupported code is rejected instead of being executed by a fallback. The CLI uses the interpreter.
 

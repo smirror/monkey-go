@@ -14,13 +14,6 @@ func (c *compiler) statements(nodes []ast.Statement) {
 		if i != 0 {
 			c.emit(bytecode.Pop, 0, node.Span())
 		}
-		if d,ok:=node.(*ast.LetStatement);ok {
-			if fn,ok:=d.Value.(*ast.FunctionLiteral);ok {
-				if c.frame!=0||i==len(nodes)-1{c.fail(d,"compiled function declaration requires a following statement in root scope");return}
-				c.functionDeclaration(d,fn)
-				continue
-			}
-		}
 		c.statement(node)
 	}
 }
@@ -75,8 +68,14 @@ func (c *compiler) declaration(node *ast.LetStatement) {
 			return
 		}
 	}
+	if fn,ok:=value.(*ast.FunctionLiteral);ok{
+		c.emit(bytecode.Reserve,slot,node.Span())
+		c.functionValue(fn)
+		c.emit(bytecode.Store,slot,node.Span())
+		return
+	}
 	c.expression(value)
-	c.emit(bytecode.Store, slot, node.Span())
+	c.emit(bytecode.Bind, slot, node.Span())
 }
 
 func (c *compiler) slot(name *ast.Identifier) (uint32, bool) {

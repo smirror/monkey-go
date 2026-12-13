@@ -8,7 +8,7 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 		if uint64(inst.Arg) >= uint64(len(p.Constants)) {
 			return fmt.Errorf("constant index out of bounds")
 		}
-	case Load, Store:
+	case Load, Store, Bind, Reserve:
 		if inst.Arg >= p.slotLimit(pc) {
 			return fmt.Errorf("global slot out of bounds")
 		}
@@ -24,8 +24,15 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 		if inst.Arg>=p.slotLimit(pc){return fmt.Errorf("iteration slot out of bounds")}
 	case Convert:
 		if uint64(inst.Arg)>=uint64(len(p.TypeTargets)){return fmt.Errorf("conversion target index out of bounds")}
-	case Call:
+	case Call, MakeClosure:
 		if uint64(inst.Arg)>=uint64(len(p.Functions)){return fmt.Errorf("function index out of bounds")}
+		fn:=p.Functions[inst.Arg]
+		if inst.Op==Call&&(len(fn.Captures)!=0||len(fn.ByName)!=0||fn.Thunk){return fmt.Errorf("direct call requires an eager capture-free function")}
+		if inst.Op==MakeClosure{
+			for _,slot:=range fn.Captures{if slot>=p.slotLimit(pc){return fmt.Errorf("capture slot out of bounds")}}
+		}
+	case CallValue:
+		if inst.Arg>=MaxStack{return fmt.Errorf("call arity exceeds stack limit")}
 	case Halt:
 		if p.functionAt(pc)>=0{return fmt.Errorf("halt inside function")}
 	case Range:

@@ -37,6 +37,10 @@ const (
 	ForNext
 	Call
 	Convert
+	Bind
+	Reserve
+	MakeClosure
+	CallValue
 )
 
 type Instruction struct {
@@ -69,7 +73,7 @@ func Decode(data []byte, pc int) (Instruction, error) {
 
 func (i Instruction) validate() error {
 	switch i.Op {
-	case Constant, Load, Store, Jump, JumpFalse, JumpTrue, Array, HashMap, JumpBack, LoopEnter, LoopReset, LoopLeave, Range, ForEnter, ForNext, Call, Convert:
+	case Constant, Load, Store, Jump, JumpFalse, JumpTrue, Array, HashMap, JumpBack, LoopEnter, LoopReset, LoopLeave, Range, ForEnter, ForNext, Call, Convert, Bind, Reserve, MakeClosure, CallValue:
 		return nil
 	case Binary:
 		if _, ok := BinarySymbol(i.Arg); ok {
