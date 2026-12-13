@@ -39,6 +39,7 @@ var builtins = map[string]*object.Builtin{
 	"to_tensor": {Fn: builtin.ToTensor},
 	"transpose": {Fn: builtin.MatrixTranspose},
 	"dense_rank": {Fn: builtin.DenseRank},
+	"dense_size": {Fn: builtin.DenseSize},
 	"slice_axis": {Fn: builtin.DenseSliceAxis},
 	"broadcast_to": {Fn: builtin.TensorBroadcastTo},
 	"reshape": {Fn: builtin.TensorReshape},

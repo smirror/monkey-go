@@ -10,6 +10,10 @@ func TestCollectionTypeShorthand(t *testing.T) {
 	for _,tc:=range []struct{source,want string}{
 		{"[i64]", "Array[i64]"},
 		{"[i64;]", "Matrix[i64]"},
+		{"Tensor[i64,1]", "Array[i64]"},
+		{"Tensor[i64,2]", "Matrix[i64]"},
+		{"Tensor[Tensor[i64,1],1]", "Array[Array[i64]]"},
+		{"Tensor[i64,0x2]?", "Option[Matrix[i64]]"},
 		{"[[i64;]]", "Array[Matrix[i64]]"},
 		{"[[i64];]", "Matrix[Array[i64]]"},
 		{"[i64?;]?", "Option[Matrix[Option[i64]]]"},
@@ -42,6 +46,9 @@ func TestCollectionTypeShorthand(t *testing.T) {
 func TestMalformedCollectionTypes(t *testing.T) {
 	for _,source:=range []string{
 		"let x: [] = []", "let x: [i64, Bool] = []",
+		"let x: Tensor[i64,0] = []", "let x: Tensor[i64,3] = []",
+		"let x: Tensor[i64,-1] = []", "let x: Tensor[i64,1,2] = []",
+		"let x: Tensor[i64,999999999999999999999999] = []",
 		"let x: [;] = []", "let x: [i64;2] = []", "let x: [i64;;] = []", "let x: [i64;Bool] = []",
 		"let x: {} = {}", "let x: {i64:} = {}",
 		"let x: {i64, Bool} = {}", "let x: (?,) = (1,)",
@@ -55,7 +62,7 @@ func TestMalformedCollectionTypes(t *testing.T) {
 
 func TestShorthandPreservesBracketAlternatives(t *testing.T) {
 	for _,source:=range []string{
-		"f[[i64]]([])", "f[[i64;]]([1;])", "f[{String:i64}]({})", "f[(i64,Bool)]((1,true))",
+		"f[[i64]]([])", "f[Tensor[i64,1]]([])", "f[Tensor[i64,2]]([1;])", "f[[i64;]]([1;])", "f[{String:i64}]({})", "f[(i64,Bool)]((1,true))",
 		"f[x?](42)", "f[Container[[i64],Bool]](x)",
 	} {
 		p:=parseLocatedProgram(t,source)
@@ -79,4 +86,11 @@ func TestMatrixValueIndexDoesNotBecomeType(t *testing.T) {
 	if _, ok := index.Index.(*ast.MatrixLiteral); !ok {
 		t.Fatal("lost matrix value subscript")
 	}
+}
+
+// A qualified user type is not the built-in Tensor family.
+func TestQualifiedTensorNameIsNotNormalized(t *testing.T) {
+	p := parseLocatedProgram(t, "let x: lib.Tensor[i64, Bool] = 1")
+	n := p.Statements[0].(*ast.LetStatement).Name.Annotation
+	assertTypeSyntax(t, n, "lib.Tensor[i64, Bool]", "lib.Tensor[i64, Bool]")
 }

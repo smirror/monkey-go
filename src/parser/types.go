@@ -3,6 +3,7 @@ package parser
 import (
 	"monkey-go/src/ast"
 	"monkey-go/src/token"
+	"strconv"
 )
 
 // Type grammar in annotations, aliases and explicit type arguments:
@@ -137,6 +138,10 @@ func (p *Parser) parseNamedType(qualified bool) *ast.TypeExpression {
 			break
 		}
 		p.nextToken()
+		if named.Qualifier.Literal == "" && named.Token.Literal == "Tensor" &&
+			len(named.Arguments) == 1 && p.peekTokenIs(token.INT) {
+			return p.parseFixedSequenceRank(named)
+		}
 	}
 	if !p.expectPeek(token.RBRACKET) {
 		return nil
@@ -238,4 +243,30 @@ func (p *Parser) parseConstraintName() *ast.TypeExpression {
 	}
 	p.locate(typ,start)
 	return typ
+}
+
+// During the staged Tensor migration, ranks one and two normalize to the
+// existing checked representations. Retain the ordinary value-index probe.
+// Other ranks must not be silently erased to the dynamic Tensor type.
+func (p *Parser) parseFixedSequenceRank(named *ast.TypeExpression) *ast.TypeExpression {
+	p.nextToken()
+	rank, err := strconv.ParseUint(p.curToken.Literal, 0, 64)
+	if err != nil {
+		p.addError("invalid Tensor rank literal", p.curToken)
+		return nil
+	}
+	var name string
+	switch rank {
+	case 1:
+		name = "Array"
+	case 2:
+		name = "Matrix"
+	default:
+		p.addError("fixed Tensor ranks other than 1 and 2 are not supported yet", p.curToken)
+		return nil
+	}
+	if !p.expectPeek(token.RBRACKET) {
+		return nil
+	}
+	return shorthandType(named.Token, name, named.Arguments[0])
 }

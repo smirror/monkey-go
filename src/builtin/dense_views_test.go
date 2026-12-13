@@ -23,7 +23,8 @@ func TestDenseViewBuiltins(t *testing.T){
 }
 func TestDenseViewBuiltinRejections(t *testing.T){
 	v:=tensorFixture(t)
-	assertError(t,DenseRank(intIndex(0)),"rank requires Matrix or Tensor")
+	assertError(t,DenseRank(intIndex(0)),"rank requires Array, Matrix or Tensor")
+	assertError(t,DenseSize(intIndex(0)),"size requires Array, Matrix or Tensor")
 	assertError(t,DenseSliceAxis(v),"sliceAxis requires axis, start and stop")
 	assertError(t,DenseSliceAxis(v,stringValue("bad"),intIndex(0),intIndex(1)),"sliceAxis requires integer axis and bounds")
 	assertError(t,DenseSliceAxis(v,intIndex(9),intIndex(0),intIndex(1)),"sliceAxis axis out of range")
@@ -58,4 +59,16 @@ func TestTensorMapStopsOnError(t *testing.T){
 	empty,_:=v.SliceAxis(1,0,0)
 	assertValue(t,Map(resolveTestCallback,empty,callback),object.TENSOR_OBJ,"Tensor(shape=[1 0], values=[])")
 	if calls!=1{t.Fatal("callback on empty tensor")}
+}
+
+func TestDenseSizeAndArrayRank(t *testing.T) {
+	assertValue(t, DenseRank(ints(1,2)), object.INTEGER_OBJ, "1")
+	assertValue(t, DenseSize(ints(1,2)), object.INTEGER_OBJ, "2")
+	m, _ := object.NewMatrix(1, 3, ints(1,2,3).Elements)
+	assertValue(t, DenseSize(m), object.INTEGER_OBJ, "3")
+	assertValue(t, DenseSize(tensorFixture(t)), object.INTEGER_OBJ, "3")
+	empty, _ := object.NewMatrix(0, 3, nil)
+	assertValue(t, DenseSize(empty), object.INTEGER_OBJ, "0")
+	scalar, _ := object.NewTensor(nil, ints(42).Elements)
+	assertValue(t, DenseSize(scalar), object.INTEGER_OBJ, "1")
 }

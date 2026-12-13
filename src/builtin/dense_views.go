@@ -10,9 +10,10 @@ const denseLogicalLimit = 1<<20
 func DenseRank(args ...object.Object)object.Object{
 	return unary("rank",args,func(value object.Object)object.Object{
 		switch v:=value.(type){
+		case *object.Array:return &object.Integer{Value:1}
 		case *object.Matrix:return &object.Integer{Value:2}
 		case *object.Tensor:return &object.Integer{Value:int64(len(v.Shape()))}
-		default:return runtimeError("rank requires Matrix or Tensor")
+		default:return runtimeError("rank requires Array, Matrix or Tensor")
 		}
 	})
 }
@@ -63,4 +64,20 @@ func validDenseShape(coords []int64)([]int,bool){
 		shape[i]=int(n)
 	}
 	return shape,true
+}
+
+func DenseSize(args ...object.Object) object.Object {
+	return unary("size", args, func(value object.Object) object.Object {
+		switch v := value.(type) {
+		case *object.Array:
+			return &object.Integer{Value: int64(v.Len())}
+		case *object.Matrix:
+			rows, columns := v.Shape()
+			return &object.Integer{Value: int64(rows) * int64(columns)}
+		case *object.Tensor:
+			return &object.Integer{Value: int64(v.Len())}
+		default:
+			return runtimeError("size requires Array, Matrix or Tensor")
+		}
+	})
 }

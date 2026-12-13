@@ -98,6 +98,10 @@ consumes a full type expression, so `fn()->T?` returns Option while
 `(fn()->T)?` is an optional callable. In value expressions `?` is still
 propagation. Type shorthand in explicit type arguments retains the existing
 value-index alternative whenever the bracket contents are also an expression.
+`Tensor[T, 1]` and `Tensor[T, 2]` normalize to Array and Matrix in
+this migration stage. Other fixed ranks remain unsupported; `Tensor[T]`
+is unchanged. `rank()` and `size()` are available for Array, Matrix and
+Tensor. The latter counts logical elements, including broadcast repetitions.
 Square brackets introduce
 type arguments in annotation contexts and distinct type parameter names after
 the fn keyword, as in `fn[T](x: T) -> T { x }`. Ordinary indexing/array literals
