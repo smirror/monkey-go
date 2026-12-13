@@ -16,10 +16,11 @@ if len(diagnostics) == 0 {
 ```
 
 Version 1 encodes each instruction as one opcode byte plus a little-endian
-uint32 operand. Jump targets are absolute instruction indices and must be
-forward. The source map has one span per instruction. The constant pool
+uint32 operand. Jump targets are absolute instruction indices. Ordinary
+branches are forward; `JumpBack` is strictly backward. The source map has one span per instruction. The constant pool
 stores scalar literals; root bindings use independent slots selected
-from resolved binding IDs. A declaration or assignment leaves its value
+from resolved binding IDs. Loop-local and iteration bindings use distinct
+slots in this root-frame subset. A declaration or assignment leaves its value
 on the stack, and earlier statement values are popped. Halt returns the
 last value (or no value for empty input). Return exits with the top value,
 abandoning pending expression operands. Pools, source maps and version
@@ -35,14 +36,21 @@ checks the top value without consuming it; `HashMap n` consumes `2*n` values
 in key/value order and constructs a fresh map using the runtime hash identity.
 Repeated keys retain the last value. The pair count is bounded by half the stack
 limit. Hash map methods and indexed updates are not yet supported.
+`while` and `for-in` over arrays and lazy ranges use checked loop identities.
+`LoopEnter`/`ForEnter` save the operand-stack depth, `LoopReset` unwinds
+pending operands and nested loops for break/continue, and `LoopLeave`
+releases the target marker. `ForNext` writes the next iteration binding and
+pushes a Bool. `range` uses the same value-level constructor as the
+interpreter. Direct identifier compound assignment reads the old slot
+before evaluating the RHS. Functions/closures still require later work.
 Tests compare results and runtime diagnostics with typed interpreter
 execution. Bytecode validation checks version, instruction boundaries,
 operands, jump targets, slots and constants; execution checks stack limits,
 uninitialized slots and Boolean control operands.
 
 Unsupported syntax produces a source-located compile diagnostic:
-functions/closures, lazy calls, builtin calls, loops, hash map methods/updates, match,
-macro-expansion frames, compound assignment, imports and persistent VM
+functions/closures, lazy calls, most builtin calls, hash map methods/updates, match,
+macro-expansion frames, indexed compound assignment, imports and persistent VM
 sessions. Unsupported code is rejected instead of being executed by a fallback. The CLI uses the interpreter.
 
 Checked const declarations use their folded initializers in the existing

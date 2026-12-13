@@ -3,7 +3,6 @@ package compiler
 import (
 	"monkey-go/src/ast"
 	"monkey-go/src/bytecode"
-	"monkey-go/src/semantic"
 	"monkey-go/src/types"
 )
 
@@ -34,6 +33,14 @@ func (c *compiler) statement(node ast.Statement) {
 		c.emit(bytecode.Return, 0, n.Span())
 	case *ast.BlockStatement:
 		c.block(n)
+	case *ast.WhileStatement:
+		c.whileLoop(n)
+	case *ast.ForInStatement:
+		c.forLoop(n)
+	case *ast.BreakStatement:
+		c.loopTransfer(n,false)
+	case *ast.ContinueStatement:
+		c.loopTransfer(n,true)
 	default:
 		c.fail(node, "unsupported compiled statement %T", node)
 	}
@@ -48,16 +55,8 @@ func (c *compiler) block(node *ast.BlockStatement) {
 }
 
 func (c *compiler) declaration(node *ast.LetStatement) {
-	id := c.checked.Analysis.Declarations[node.Name]
-	binding := c.checked.Analysis.Bindings[id]
-	if id == 0 || binding.Kind != semantic.GlobalBinding {
-		c.fail(node, "only root bindings are supported by bytecode version 1")
-		return
-	}
-	if c.program.Slots >= bytecode.MaxSlots {
-		c.fail(node, "global slot limit exceeded")
-		return
-	}
+	slot,ok:=c.allocateSlot(node.Name)
+	if !ok{return}
 	value := node.Value
 	if node.Constant {
 		var ok bool
@@ -68,9 +67,6 @@ func (c *compiler) declaration(node *ast.LetStatement) {
 		}
 	}
 	c.expression(value)
-	slot := c.program.Slots
-	c.program.Slots++
-	c.slots[id] = slot
 	c.emit(bytecode.Store, slot, node.Span())
 }
 

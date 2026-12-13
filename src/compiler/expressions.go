@@ -37,6 +37,8 @@ func (c *compiler) expression(node ast.Expression) {
 		c.prefix(n)
 	case *ast.IfExpression:
 		c.conditional(n)
+	case *ast.CallExpression:
+		c.rangeCall(n)
 	default:
 		c.collection(node)
 	}
@@ -107,7 +109,7 @@ func (c *compiler) infix(node *ast.InfixExpression) {
 	switch node.Operator {
 	case "&&", "||":
 		c.logical(node)
-	case "=":
+	case "=", "+=", "-=", "*=", "/=":
 		c.assignment(node)
 	default:
 		c.binary(node)
@@ -124,7 +126,13 @@ func (c *compiler) assignment(node *ast.InfixExpression) {
 	if !ok {
 		return
 	}
-	c.expression(node.Right)
+	if node.Operator!="="{
+		operand,valid:=bytecode.BinaryOperand(node.Operator[:1])
+		if _,checked:=c.checked.Operations[node];!valid||!checked{c.fail(node,"missing checked compound operator");return}
+		c.expression(name)
+		c.expression(node.Right)
+		c.emit(bytecode.Binary,operand,node.Token.Span)
+	}else{c.expression(node.Right)}
 	c.emit(bytecode.Store, slot, node.Token.Span)
 }
 
