@@ -150,7 +150,7 @@ func TestCheckedConstantPoolUsesFoldedInitializers(t *testing.T) {
 }
 
 func TestUserMethodsRemainInterpreterOnly(t *testing.T) {
-	checked:=engine.AnalyzeTypes("methods.mk","struct P{x:i64}; method P.get(self){self.x}; new P{x:42}.get()")
+	checked:=engine.AnalyzeTypes("methods.mk","struct P{x:i64}; method P.get(self){self.x}; P{x:42}.get()")
 	if len(checked.Diagnostics)!=0 {t.Fatal(checked.Diagnostics)}
 	if p,reports:=compiler.Compile(checked);p!=nil || len(reports)==0 {t.Fatal("user method unexpectedly compiled")}
 }
@@ -174,7 +174,7 @@ func TestFixedWidthAndWideLiteralBackendParity(t *testing.T) {
 }
 
 func TestInterfaceConstraintRemainsInterpreterOnly(t *testing.T) {
-	checked:=engine.AnalyzeTypes("interfaces.mk","interface Reader{read(self)->i64}; let f=fn[T:Reader](x:T)->i64{x.read()}; struct P{x:i64}; impl P: Reader {read(self){self.x}}; f(new P{x:42})")
+	checked:=engine.AnalyzeTypes("interfaces.mk","interface Reader{read(self)->i64}; let f=fn[T:Reader](x:T)->i64{x.read()}; struct P{x:i64}; impl P: Reader {read(self){self.x}}; f(P{x:42})")
 	if len(checked.Diagnostics)!=0 {t.Fatal(checked.Diagnostics)}
 	if p,reports:=compiler.Compile(checked);p!=nil || len(reports)==0 {t.Fatal("unsupported interface constraints compiled")}
 }

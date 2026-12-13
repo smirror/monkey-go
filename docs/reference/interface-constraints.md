@@ -28,7 +28,7 @@ impl Signal: Reader {
     }
 }
 
-read(new Number { value: 42 }); // 42
+read(Number { value: 42 }); // 42
 read[Signal](Signal.Value(21)); // 21
 ```
 
@@ -124,7 +124,7 @@ impl[T] Box[T]: Reader {
     read(self) { 42 }
 }
 fn read[R: Reader](x: R) -> i64 { x.read() }
-read(new Box { value: "text" }) // 42
+read(Box { value: "text" }) // 42
 ```
 
 A family-wide implementation must satisfy every requirement
@@ -151,8 +151,8 @@ impl[T: Reader] Box[T]: Reader {
 }
 
 fn read[R: Reader](x: R) -> i64 { x.read() }
-read(new Box { value: new Number { value: 42 } }) // 42
-// read(new Box { value: true }) is a type error.
+read(Box { value: Number { value: 42 } }) // 42
+// read(Box { value: true }) is a type error.
 ```
 
 A conditional receiver conformance is not evidence that every

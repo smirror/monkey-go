@@ -292,10 +292,13 @@ func (p *Parser) parseExpressionStatement() ast.Statement {
 }
 
 func (p *Parser) parseIdentifier() ast.Expression {
-	if p.recordLiteralStart() {
-		return p.parseRecordLiteral()
+	// Reject the removed prefix rather than interpreting it as two
+	// adjacent expressions. The word new is still an ordinary identifier.
+	if p.curToken.Literal == "new" && p.peekTokenIs(token.IDENT) {
+		p.addError("record construction no longer uses new; write Type { fields }", p.curToken)
+		return nil
 	}
-	if record, chosen := p.tryBareRecordLiteral(); chosen {
+	if record, chosen := p.tryRecordLiteral(); chosen {
 		return record
 	}
 	return identifier(p.curToken)

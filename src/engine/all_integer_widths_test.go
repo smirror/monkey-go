@@ -98,7 +98,7 @@ func TestWideConstantsAndContainers(t *testing.T) {
 	executeTypedWant(t,s,"[max,w,1,0.5].sort()","[0.5, 1, 18446744073709551615, 340282366920938463463374607431768211455]")
 	executeTypedWant(t,s,"match max{340282366920938463463374607431768211455=>42,_=>0}","42")
 	executeTypedWant(t,s,"match min{-170141183460469231731687303715884105728=>42,_=>0}","42")
-	executeTypedWant(t,s,"struct P{x:u128}; method P.next(mut self)->P{self.x+=1;self}; new P{x:18446744073709551616}.next().x","18446744073709551617")
+	executeTypedWant(t,s,"struct P{x:u128}; method P.next(mut self)->P{self.x+=1;self}; P{x:18446744073709551616}.next().x","18446744073709551617")
 	executeTypedWant(t,s,"let id=fn[T](x:T)->T{x}; id[u128](340282366920938463463374607431768211455)","340282366920938463463374607431768211455")
 	result:=executeTypedWant(t,s,"max","340282366920938463463374607431768211455")
 	result.Value.(*object.FixedInteger).BigValue().SetInt64(0)

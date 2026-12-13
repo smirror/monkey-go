@@ -155,9 +155,9 @@ Non-generic recursive and forward-referenced structs are supported within
 a nominal declaration group (see below). Structural record subtyping is not supported;
 see [user-defined methods](user-methods.md) for methods. Direct top-level declarations only.
 
-The legacy `new` prefix remains accepted; `new` and `struct` are contextual
-identifiers. For bare record literals, the control-header rule below avoids
-ambiguity with if/match/loop bodies. Initializers must name each declared
+The `new` record-construction prefix is no longer accepted. `new` remains
+an ordinary identifier and `struct` is contextual. The control-header rule
+below avoids ambiguity with if/match/loop bodies. Initializers must name each declared
 field exactly once. They evaluate in written order but values are stored
 in declaration order. A field access has the declared type, not an
 optional lookup; missing fields are static errors. Unchecked construction
@@ -397,7 +397,7 @@ VM and SMT datatype translation remain unsupported.
 Use `Point { x: 1, y: 2 }` for construction, with the opening brace on the
 same line as the type qualifier. The type may be generic or module-qualified.
 The literal uses the same field checking, nominal identity and value semantics
-as the old `new Point { ... }` spelling, retained for compatibility in this PR.
+as the former `new Point { ... }` spelling, which is now rejected.
 In an unparenthesized `if`, `while`, `for` or `match` header, braces delimit
 its body. Parenthesize a record literal there (e.g. `match (Point { x: 1, y: 2 }) { ... }`),
 or use it inside an already delimited argument list. Empty records follow the

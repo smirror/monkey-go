@@ -18,7 +18,7 @@ func TestAggregateUpdatesAndArrayIteration(t *testing.T){
 		{"array snapshot","fn f(){let mut a=[1,2]; let old=a; a[-1]=9; a.get(1).unwrapOr(0)==9 && old.get(1).unwrapOr(0)==2}",verify.Verified},
 		{"nested","fn f(){let mut a=[[1,2],[3,4]]; a[0,1]=7; a==[[1,7],[3,4]]}",verify.Verified},
 		{"matrix","fn f(){let mut m=[1,2;3,4]; let old=m; m[-1,0]=9; m==[1,2;9,4] && old==[1,2;3,4]}",verify.Verified},
-		{"record","struct R{a:Array[i64]}; fn f(){let mut r=new R{a:[1,2]}; let old=r; r.a[1]+=3; r.a==[1,5] && old.a==[1,2]}",verify.Verified},
+		{"record","struct R{a:Array[i64]}; fn f(){let mut r=R{a:[1,2]}; let old=r; r.a[1]+=3; r.a==[1,5] && old.a==[1,2]}",verify.Verified},
 		{"out of range","fn f(){let mut a=[1]; a[1]=2; true}",verify.Failed},
 		{"update overflow","fn f(x:u8){let mut a=[x]; a[0]+=1; true}",verify.Failed},
 		{"rebinding","fn f(){let mut a=[1]; let old=a; a=[2]; a==[2] && old==[1]}",verify.Verified},

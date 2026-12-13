@@ -4,7 +4,7 @@ import "testing"
 
 func TestDynamicRefAndGenericModuleBoundaries(t *testing.T){
 	files:=memoryModules{
-		"lib.mk":`interface Reader{read(self)->i64}; struct Number{value:i64}; impl Number:Reader{read(self){self.value}}; struct Box[T]{value:T}; impl[T:Reader] Box[T]:Reader{read(self){self.value.read()}}; fn make(n:i64)->Number{new Number{value:n}}; fn pack(n:i64)->dyn Reader{make(n)}; fn box[T](x:T)->Box[T]{new Box[T]{value:x}}; {"Reader":Reader,"Number":Number,"Box":Box,"make":make,"pack":pack,"box":box}`,
+		"lib.mk":`interface Reader{read(self)->i64}; struct Number{value:i64}; impl Number:Reader{read(self){self.value}}; struct Box[T]{value:T}; impl[T:Reader] Box[T]:Reader{read(self){self.value.read()}}; fn make(n:i64)->Number{Number{value:n}}; fn pack(n:i64)->dyn Reader{make(n)}; fn box[T](x:T)->Box[T]{Box[T]{value:x}}; {"Reader":Reader,"Number":Number,"Box":Box,"make":make,"pack":pack,"box":box}`,
 		"other.mk":`interface Reader{read(self)->i64}; {"Reader":Reader}`,
 	}
 	s:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:files}})

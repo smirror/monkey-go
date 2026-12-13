@@ -7,7 +7,7 @@ import (
 
 func TestCheckedGenericSpecializationAndCache(t *testing.T){
 	s:=NewSession(Options{Typed:true})
-	executeTypedWant(t,s,`struct Box[T]{value:T}; fn wrap[T](x:T)->Box[T]{new Box[T]{value:x}}; wrap(42).value`,"42")
+	executeTypedWant(t,s,`struct Box[T]{value:T}; fn wrap[T](x:T)->Box[T]{Box[T]{value:x}}; wrap(42).value`,"42")
 	executeTypedWant(t,s,`wrap("text").value`,"text")
 	executeTypedWant(t,s,`wrap(7).value`,"7")
 	value,ok:=s.env.Get("wrap");if !ok{t.Fatal("missing closure")}
@@ -16,7 +16,7 @@ func TestCheckedGenericSpecializationAndCache(t *testing.T){
 	executeTypedWant(t,s,`let f:fn(i64)->Box[i64]=wrap; f(8).value`,"8")
 	if len(fn.Specializations)!=2{t.Fatal("contextual specialization missed cache")}
 	executeTypedWant(t,s,`[1,2].map(wrap).map(fn(x){x.value})`,"[1, 2]")
-	executeTypedWant(t,s,`fn make(x){new Box{value:x}}; make(true).value`,"true")
+	executeTypedWant(t,s,`fn make(x){Box{value:x}}; make(true).value`,"true")
 }
 func TestGenericEnumConstructionAndMatching(t *testing.T){
 	s:=NewSession(Options{Typed:true})
@@ -26,13 +26,13 @@ func TestGenericEnumConstructionAndMatching(t *testing.T){
 }
 func TestGenericSpecializationCapturesAndRecursion(t *testing.T){
 	s:=NewSession(Options{Typed:true})
-	executeTypedWant(t,s,`struct Box[T]{value:T}; let mut n=0; fn wrap[T](x:T)->Box[T]{n+=1;new Box[T]{value:x}}; (wrap(42).value,wrap("x").value,n)`,"(42, x, 2)")
-	executeTypedWant(t,s,`fn make[T](x:T)->fn()->Box[T]{fn(){new Box[T]{value:x}}}; let a=make(42); let b=make("x"); (a().value,b().value)`,"(42, x)")
-	executeTypedWant(t,s,`fn repeat[T](x:T,n:i64)->Box[T]{if(n==0){new Box[T]{value:x}}else{repeat[T](x,n-1)}}; repeat("ok",3).value`,"ok")
+	executeTypedWant(t,s,`struct Box[T]{value:T}; let mut n=0; fn wrap[T](x:T)->Box[T]{n+=1;Box[T]{value:x}}; (wrap(42).value,wrap("x").value,n)`,"(42, x, 2)")
+	executeTypedWant(t,s,`fn make[T](x:T)->fn()->Box[T]{fn(){Box[T]{value:x}}}; let a=make(42); let b=make("x"); (a().value,b().value)`,"(42, x)")
+	executeTypedWant(t,s,`fn repeat[T](x:T,n:i64)->Box[T]{if(n==0){Box[T]{value:x}}else{repeat[T](x,n-1)}}; repeat("ok",3).value`,"ok")
 	executeTypedWant(t,s,`fn use(f:fn[U](U)->Box[U])->String{f(1); f("yes").value}; use(wrap)`,"yes")
 }
 func TestGenericSpecializationModuleBoundary(t *testing.T){
-	files:=memoryModules{"lib.mk":`struct Box[T]{value:T}; fn wrap[T](x:T)->Box[T]{new Box[T]{value:x}}; {"Box":Box,"wrap":wrap}`}
+	files:=memoryModules{"lib.mk":`struct Box[T]{value:T}; fn wrap[T](x:T)->Box[T]{Box[T]{value:x}}; {"Box":Box,"wrap":wrap}`}
 	s:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:files}})
 	executeTypedWant(t,s,`let lib=import("lib.mk"); (lib.wrap[i64](42).value,lib.wrap("text").value)`,"(42, text)")
 }

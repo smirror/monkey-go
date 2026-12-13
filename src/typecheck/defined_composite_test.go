@@ -13,7 +13,7 @@ func TestDefinedCompositeTypes(t *testing.T){
 		{`alias Raw=Option[i64];type Maybe=Raw;Raw(Maybe(none()))`,"Option[i64]"},
 		{`alias Raw=Result[i64,String];type Outcome=Raw;Outcome(ok(42))`,"Outcome"},
 		{`alias Raw=i64|String;type Value=Raw;Raw(Value("a"))`,"Union[String,i64]"},
-		{`struct Point{x:i64};type P=Point;Point(P(new Point{x:42})).x`,"i64"},
+		{`struct Point{x:i64};type P=Point;Point(P(Point{x:42})).x`,"i64"},
 		{`type Scores=Array[i64];const s=Scores([1,2]);s`,"Scores"},
 	}{
 		t.Run(tc.source,func(t *testing.T){checkType(t,tc.source,tc.want)})

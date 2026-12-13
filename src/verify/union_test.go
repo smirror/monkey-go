@@ -32,7 +32,7 @@ func TestClosedUnionVerification(t *testing.T){
 		{"map payload union","fn f(){let a:HashMap[i64,i64|Bool]={1:true}; a[1]==true && a[2]==none()}","f()",verify.Verified,"true"},
 		{"result error payload union","fn f(x:Result[i64,i64|Bool]){match x{Result.Ok(n)=>n==n,Result.Err(e)=>e==e}}","f(err(true))",verify.Verified,"true"},
 		{"generic specialization","fn id[T](x:T)->T{x}; fn f(x:i64|Bool){id(x)==x}","f(true)",verify.Verified,"true"},
-		{"nominal tag","struct A{x:i64}; struct B{x:i64}; fn f(){let a:A|B=new A{x:1}; let b:A|B=new B{x:1}; a!=b}","f()",verify.Verified,"true"},
+		{"nominal tag","struct A{x:i64}; struct B{x:i64}; fn f(){let a:A|B=A{x:1}; let b:A|B=B{x:1}; a!=b}","f()",verify.Verified,"true"},
 	}{
 		t.Run(tc.name,func(t *testing.T){
 			r:=engine.NewSession(engine.Options{Typed:true}).Execute("union.mk",tc.source+"; "+tc.run)

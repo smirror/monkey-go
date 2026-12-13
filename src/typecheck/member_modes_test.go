@@ -13,10 +13,10 @@ func TestReceiverCheckedArgumentFrames(t *testing.T) {
 		name, source string
 		mode semantic.ArgumentMode
 	}{
-		{"local collision", "struct P{x:i64}; method P.f(self,x:i64){x}; struct Q{f:fn(lazy i64)->i64}; let q=new Q{f:fn(lazy x:i64){x}}; let mut n=0; q.f(n+=1)", semantic.ByName},
-		{"intrinsic collision", "struct Q{get:fn(lazy i64)->i64}; let q=new Q{get:fn(lazy x:i64){x}}; let mut n=0; q.get(n+=1)", semantic.ByName},
-		{"unknown lazy field", "struct Q{f:fn(lazy i64)->i64}; let q=new Q{f:fn(lazy x:i64){x}}; let mut n=0; q.f(n+=1)", semantic.ByName},
-		{"unknown eager field", "struct Q{f:fn(i64)->i64}; let q=new Q{f:fn(x:i64){x}}; let mut n=0; q.f(n+=1)", semantic.Eager},
+		{"local collision", "struct P{x:i64}; method P.f(self,x:i64){x}; struct Q{f:fn(lazy i64)->i64}; let q=Q{f:fn(lazy x:i64){x}}; let mut n=0; q.f(n+=1)", semantic.ByName},
+		{"intrinsic collision", "struct Q{get:fn(lazy i64)->i64}; let q=Q{get:fn(lazy x:i64){x}}; let mut n=0; q.get(n+=1)", semantic.ByName},
+		{"unknown lazy field", "struct Q{f:fn(lazy i64)->i64}; let q=Q{f:fn(lazy x:i64){x}}; let mut n=0; q.f(n+=1)", semantic.ByName},
+		{"unknown eager field", "struct Q{f:fn(i64)->i64}; let q=Q{f:fn(x:i64){x}}; let mut n=0; q.f(n+=1)", semantic.Eager},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			assertReceiverArgumentFrame(t, tc.source, tc.mode)
@@ -60,8 +60,8 @@ func assertDeferredMemberFrame(t *testing.T, a *semantic.Analysis, arg semantic.
 }
 
 func TestReceiverCheckedControlBoundaries(t *testing.T) {
-	checkType(t, "struct Q{f:fn(i64)->i64}; let q=new Q{f:fn(x:i64){x}}; let f=fn(x:Option[i64])->Option[i64]{some(q.f(x?))}; f(some(42))", "Option[i64]")
-	checkType(t, "struct Q{f:fn(lazy i64)->i64}; let q=new Q{f:fn(lazy x:i64){x}}; q.f(if(true){return 42;}else{0})", "i64")
-	reject(t, "struct Q{get:fn(lazy i64)->i64}; let q=new Q{get:fn(lazy x:i64){x}}; let f=fn(x:Option[i64])->Option[i64]{some(q.get(x?))}; f(some(42))", "failure propagation requires a function boundary")
-	reject(t, "struct Q{get:fn(lazy i64)->i64}; let q=new Q{get:fn(lazy x:i64){x}}; outer: while true {q.get(if(true){break outer;}else{0});}", "loop control target is outside")
+	checkType(t, "struct Q{f:fn(i64)->i64}; let q=Q{f:fn(x:i64){x}}; let f=fn(x:Option[i64])->Option[i64]{some(q.f(x?))}; f(some(42))", "Option[i64]")
+	checkType(t, "struct Q{f:fn(lazy i64)->i64}; let q=Q{f:fn(lazy x:i64){x}}; q.f(if(true){return 42;}else{0})", "i64")
+	reject(t, "struct Q{get:fn(lazy i64)->i64}; let q=Q{get:fn(lazy x:i64){x}}; let f=fn(x:Option[i64])->Option[i64]{some(q.get(x?))}; f(some(42))", "failure propagation requires a function boundary")
+	reject(t, "struct Q{get:fn(lazy i64)->i64}; let q=Q{get:fn(lazy x:i64){x}}; outer: while true {q.get(if(true){break outer;}else{0});}", "loop control target is outside")
 }

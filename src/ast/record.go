@@ -42,7 +42,6 @@ type RecordLiteral struct {
 	Type *TypeExpression
 	Fields []RecordField
 	Layout *types.Type // set only by checked lowering
-	Bare bool // source uses Type { fields } rather than legacy new
 }
 
 func (r *RecordLiteral) expressionNode() {}
@@ -52,9 +51,7 @@ func (r *RecordLiteral) String() string {
 	for i, field := range r.Fields {
 		fields[i] = field.Name.Literal + ": " + field.Value.String()
 	}
-	prefix := "new "
-	if r.Bare { prefix = "" }
-	return prefix + r.Type.String() + " {" + strings.Join(fields, ", ") + "}"
+	return r.Type.String() + " {" + strings.Join(fields, ", ") + "}"
 }
 
 type FieldExpression struct {

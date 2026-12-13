@@ -49,5 +49,5 @@ func TestIntrinsicMethodRejections(t *testing.T) {
 	typedFailureWant(t, s, "let m=[1;2]; m.get(0)", "exactly two coordinates")
 	typedFailureWant(t, s, "ref(1).write(\"bad\")", "cannot assign String to i64")
 	typedFailureWant(t, s, "let f=[1].get;", "unknown field get")
-	executeTypedWant(t, s, "struct Holder{get:fn(i64)->i64}; let h=new Holder{get:fn(x:i64){x+1}}; h.get(41)", "42")
+	executeTypedWant(t, s, "struct Holder{get:fn(i64)->i64}; let h=Holder{get:fn(x:i64){x+1}}; h.get(41)", "42")
 }

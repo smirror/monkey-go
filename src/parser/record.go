@@ -9,10 +9,6 @@ func (p *Parser) structDeclarationStart() bool {
 	return p.curTokenIs(token.IDENT) && p.curToken.Literal == "struct" && p.peekTokenIs(token.IDENT)
 }
 
-func (p *Parser) recordLiteralStart() bool {
-	return p.curTokenIs(token.IDENT) && p.curToken.Literal == "new" && p.peekTokenIs(token.IDENT)
-}
-
 func (p *Parser) parseStructDeclaration() ast.Statement {
 	node := &ast.StructStatement{Token: p.curToken}
 	p.nextToken()
@@ -35,14 +31,6 @@ func (p *Parser) parseStructDeclaration() ast.Statement {
 		p.nextToken()
 	}
 	return node
-}
-
-func (p *Parser) parseRecordLiteral() ast.Expression {
-	node := &ast.RecordLiteral{Token: p.curToken}
-	p.nextToken()
-	node.Type = p.parseTypeAtom()
-	if node.Type == nil { return nil }
-	return p.parseRecordFields(node)
 }
 
 func (p *Parser) parseRecordFields(node *ast.RecordLiteral) ast.Expression {
@@ -74,7 +62,7 @@ func (p *Parser) parseFieldExpression(left ast.Expression) ast.Expression {
 // A bare type qualifier followed by a same-line opening brace is a
 // record literal. Probe only the type prefix; once selected, malformed
 // fields are errors, not a fallback to an unrelated expression.
-func (p *Parser) tryBareRecordLiteral() (ast.Expression, bool) {
+func (p *Parser) tryRecordLiteral() (ast.Expression, bool) {
 	if p.blockHeader || !p.curTokenIs(token.IDENT) {
 		return nil, false
 	}
@@ -92,7 +80,7 @@ func (p *Parser) tryBareRecordLiteral() (ast.Expression, bool) {
 		p.restore(before)
 		return nil, false
 	}
-	node := &ast.RecordLiteral{Token: start, Type: typ, Bare: true}
+	node := &ast.RecordLiteral{Token: start, Type: typ}
 	return p.parseRecordFields(node), true
 }
 

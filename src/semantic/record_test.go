@@ -6,7 +6,7 @@ import (
 )
 
 func TestRecordNamesAreNotValueReferences(t *testing.T){
-	result:=accepted(t,"struct P{x:i64}; let n=42; let p=new P{x:n}; p.x",nil)
+	result:=accepted(t,"struct P{x:i64}; let n=42; let p=P{x:n}; p.x",nil)
 	record:=result.Program.Statements[2].(*ast.LetStatement).Value.(*ast.RecordLiteral)
 	value:=record.Fields[0].Value.(*ast.Identifier)
 	if result.References[value].Binding!=declarationAt(t,result,1).ID{
