@@ -44,6 +44,16 @@ func TestCheckedBytecodeMatchesInterpreter(t *testing.T) {
 		"return 42; 7", "if (true) { return 42; }; 0", "return;",
 		"let flag = true; 1 + if (flag) { return 42; } else { 2 }",
 		"[1, 2, 3]", "let xs: Array[i64] = []; xs", "[1, 2][-1]", "\"日本\"[1]", "[1][10]",
+		`let h = {1: 20, 2: 22}; h[2]`,
+		`let h = {1: 20, 1: 42}; h[1]`,
+		`let h = {"日本": 42}; h["日本"]`,
+		`let h = {true: 42, false: 0}; h[true]`,
+		`let h = {1: 42}; h[2]`,
+		`let h: HashMap[i64, i64] = {}; h[1]`,
+		`let h = {2: [1, 42], 1: [2, 3]}; h`,
+		`let h = {1: 20, 2: 22}; let mut other = h; other = {1: 42}; h[1]`,
+		`let mut n = 0; let h = {(n = n + 1): (n = n + 1), (n = n + 1): (n = n + 1)}; h[3]`,
+		`let mut n = 0; let h = {(n = n + 1): (n = n + 1), (n = n + 1): (n = n + 1)}; n`,
 	} {
 		t.Run(source, func(t *testing.T) {
 			program, reports := compiler.Compile(engine.AnalyzeTypes("vm.mk", source))
@@ -61,7 +71,7 @@ func TestCheckedBytecodeMatchesInterpreter(t *testing.T) {
 }
 
 func TestCheckedBytecodeRuntimeErrors(t *testing.T) {
-	for _, source := range []string{"1 / 0", "9223372036854775807 + 1", "1 % 0", "1.0 / 0.0"} {
+	for _, source := range []string{"1 / 0", "9223372036854775807 + 1", "1 % 0", "1.0 / 0.0", "let h = {1: 1 / 0}; h", "let h = {(1 / 0): 2}; h"} {
 		t.Run(source, func(t *testing.T) {
 			p, reports := compiler.Compile(engine.AnalyzeTypes("vm.mk", source))
 			if len(reports) != 0 {
@@ -90,7 +100,7 @@ func TestCheckedBytecodeRuntimeErrors(t *testing.T) {
 }
 
 func TestCompilerRejectsUnsupportedAndUncheckedSource(t *testing.T) {
-	for _, source := range []string{"1 + true", "fn(x: i64) { x }", "let x = 1; print(x)", "let x = {1: 2}; x", "while true { break; }", "let mut x = 1; x += 1"} {
+	for _, source := range []string{"1 + true", "fn(x: i64) { x }", "let x = 1; print(x)", "while true { break; }", "let mut x = 1; x += 1"} {
 		t.Run(source, func(t *testing.T) {
 			if p, reports := compiler.Compile(engine.AnalyzeTypes("vm.mk", source)); p != nil || len(reports) == 0 {
 				t.Fatal("unsupported source compiled")
@@ -109,7 +119,7 @@ func TestCompilerRejectsUnsupportedAndUncheckedSource(t *testing.T) {
 }
 
 func TestCompilerDeterministicBytecode(t *testing.T) {
-	source := "let x = 1; if (x > 0) { x + 1 } else { 0 }"
+	source := `let x = 1; let h = {2: x, 1: x + 1, 2: 42}; if (x > 0) { h[2] } else { 0 }`
 	first, a := compiler.Compile(engine.AnalyzeTypes("vm.mk", source))
 	second, b := compiler.Compile(engine.AnalyzeTypes("vm.mk", source))
 	if len(a)+len(b) != 0 {
