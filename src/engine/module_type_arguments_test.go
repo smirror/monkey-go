@@ -22,7 +22,7 @@ fn mono(x:i64){x}
 	executeTypedWant(t,s,`let c=lib.Choice[u8].Value(42); match c{lib.Choice[u8].Empty=>"empty",lib.Choice[u8].Value(v)=>type(v)}`,"U8")
 	executeTypedWant(t,s,`let c=lib.Choice[u8].Empty; match c{lib.Choice[u8].Empty=>42,lib.Choice[u8].Value(v)=>i64(v)}`,"42")
 	executeTypedWant(t,s,`let c=lib.identity[lib.Choice[u8]](lib.Choice[u8].Value(42)); match c{lib.Choice[u8].Empty=>0,lib.Choice[u8].Value(v)=>i64(v)}`,"42")
-	executeTypedWant(t,s,`let c=lib.Choice[lib.Box[u8]].Value(new lib.Box[u8]{value:42}); match c{lib.Choice[lib.Box[u8]].Empty=>0,lib.Choice[lib.Box[u8]].Value(b)=>i64(b.value)}`,"42")
+	executeTypedWant(t,s,`let c=lib.Choice[lib.Box[u8]].Value(lib.Box[u8]{value:42}); match c{lib.Choice[lib.Box[u8]].Empty=>0,lib.Choice[lib.Box[u8]].Value(b)=>i64(b.value)}`,"42")
 	executeTypedWant(t,s,`let alias=lib; alias.identity[String]("text")`,"text")
 	executeTypedWant(t,s,`lib.identity[fn(i64)->i64](fn(x:i64){x+1})(41)`,"42")
 	executeTypedWant(t,s,`lib.keep[i64](1/0,42)`,"42")

@@ -89,7 +89,7 @@ func TestFixedValuesInCollectionsMethodsAndConstants(t *testing.T) {
 	executeTypedWant(t,s,"let n:u32=4294967295; [n,0,1.5,u8(1)].sort()","[0, 1, 1.5, 4294967295]")
 	executeTypedWant(t,s,"let mut m:Matrix[f32]=[1,2;3,4]; m[0,1]+=0.5; m","[1.0, 2.5; 3.0, 4.0]")
 	executeTypedWant(t,s,"type(m.get(0,1).unwrapOr(f32(0)))","F32")
-	executeTypedWant(t,s,"struct P{x:i32}; method P.next(mut self)->P{self.x+=1;self}; new P{x:41}.next().x","42")
+	executeTypedWant(t,s,"struct P{x:i32}; method P.next(mut self)->P{self.x+=1;self}; P{x:41}.next().x","42")
 	executeTypedWant(t,s,"enum E{A(u8)}; match E.A(42){E.A(n)=>type(n)}","U8")
 	executeTypedWant(t,s,"let id=fn[T](x:T)->T{x}; type(id[u8](42))","U8")
 	executeTypedWant(t,s,"const limit:u8=254; const next=limit+1; type(next)","U8")

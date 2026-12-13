@@ -51,7 +51,7 @@ func (r *RecordLiteral) String() string {
 	for i, field := range r.Fields {
 		fields[i] = field.Name.Literal + ": " + field.Value.String()
 	}
-	return "new " + r.Type.String() + " {" + strings.Join(fields, ", ") + "}"
+	return r.Type.String() + " {" + strings.Join(fields, ", ") + "}"
 }
 
 type FieldExpression struct {

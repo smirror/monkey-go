@@ -27,7 +27,7 @@ func (p *Parser) parseForInStatement(forToken token.Token, label ast.LoopLabel) 
 	}
 	p.nextToken() // First token of the iterable expression.
 
-	iterable := p.parseExpression(LOWEST)
+	iterable := p.parseBlockHeader()
 	if iterable == nil {
 		return nil
 	}
@@ -48,7 +48,7 @@ func (p *Parser) parseForInStatement(forToken token.Token, label ast.LoopLabel) 
 func (p *Parser) parseWhileStatement(label ast.LoopLabel) ast.Statement {
 	stmt := &ast.WhileStatement{Token: p.curToken, Label: label}
 	p.nextToken()
-	stmt.Condition = p.parseExpression(LOWEST)
+	stmt.Condition = p.parseBlockHeader()
 	if stmt.Condition == nil || !p.expectPeek(token.LBRACE) {
 		return nil
 	}

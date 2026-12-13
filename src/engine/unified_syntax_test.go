@@ -12,10 +12,10 @@ impl Number: Reader { read(self){self.value} }
 impl Signal: Reader { read(self){match self{Signal.Empty=>0,Signal.Value(n)=>n}} }
 fn compare[A:Reader,B:Reader](a:A,b:B){a.read()==b.read()}
 macro twice(x){x+x}
-let n=new Number{value:twice(21)}
+let n=Number{value:twice(21)}
 compare(n,Signal.Value(42))
 `,"true")
-	executeTypedWant(t,s,"struct Box[T] { value:T }; method Box[i64].double(self){self.value*2}; new Box{value:21}.double()","42")
+	executeTypedWant(t,s,"struct Box[T] { value:T }; method Box[i64].double(self){self.value*2}; Box{value:21}.double()","42")
 	executeTypedWant(t,s,"fn keep[T,R:Reader](x:T,reader:R)->T{x}; keep[String,Number](\"text\",n)","text")
 	executeTypedWant(t,s,"fn read[R:Reader](x:R){x.read()}; let f:fn[R:Reader](R)->i64=read; f(Signal.Value(42))","42")
 	executeTypedWant(t,s,"let a=Option.Some(42); match a{Option.Some(v)=>v,Option.None=>0}","42")

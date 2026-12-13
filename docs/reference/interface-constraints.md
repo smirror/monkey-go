@@ -28,7 +28,7 @@ impl Signal: Reader {
     }
 }
 
-read(new Number { value: 42 }); // 42
+read(Number { value: 42 }); // 42
 read[Signal](Signal.Value(21)); // 21
 ```
 
@@ -120,11 +120,11 @@ activation, ownership, and initialization rules.
 ```monkey
 interface Reader { read(self) -> i64 }
 struct Box[T] { value: T }
-impl[T] Box[T]: Reader {
+impl Box: Reader {
     read(self) { 42 }
 }
-fn read[R: Reader](x: R) -> i64 { x.read() }
-read(new Box { value: "text" }) // 42
+let box = Box { value: "text" }
+box.read() // 42
 ```
 
 A family-wide implementation must satisfy every requirement
@@ -151,8 +151,8 @@ impl[T: Reader] Box[T]: Reader {
 }
 
 fn read[R: Reader](x: R) -> i64 { x.read() }
-read(new Box { value: new Number { value: 42 } }) // 42
-// read(new Box { value: true }) is a type error.
+read(Box { value: Number { value: 42 } }) // 42
+// read(Box { value: true }) is a type error.
 ```
 
 A conditional receiver conformance is not evidence that every
@@ -172,3 +172,9 @@ contract can coexist when a known constructor or closed type differs
 at a corresponding position, including inside nested arguments. Potentially intersecting patterns are rejected,
 even if their bounds might be mutually exclusive. There is no specificity
 ordering or fallback.
+
+For an unconditional family implementation, `impl Box: Reader { ... }`
+inherits `Box`'s declaration parameters. It is equivalent to the explicit
+`impl[T] Box[T]: Reader` spelling. Conditional and concrete receiver
+implementations retain their existing forms. Standalone `method`
+declarations remain the primary syntax for type-specific instance methods.

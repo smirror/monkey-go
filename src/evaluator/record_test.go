@@ -10,7 +10,7 @@ import (
 
 func TestUncheckedRecordDiagnostics(t *testing.T){
 	checkOperatorError(t,"struct P{x:i64}","type declarations require static checking")
-	checkOperatorError(t,"new P{x:42}","record construction requires static checking")
+	checkOperatorError(t,"P{x:42}","record construction requires static checking")
 	checkOperatorError(t,"1.x","field access requires RECORD, got INTEGER")
 }
 

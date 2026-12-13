@@ -56,7 +56,7 @@ func TestTypedModuleGraphAndRuntimeCache(t *testing.T) {
 func TestTypedModuleAnalysisDoesNotExecuteAndPinsSource(t *testing.T) {
 	var out bytes.Buffer
 	source:=&countingModuleSource{files:memoryModules{
-		"lib.mk": `print("init"); struct P{x:i64}; fn make(){new P{x:42}}; {"make":make}`,
+		"lib.mk": `print("init"); struct P{x:i64}; fn make(){P{x:42}}; {"make":make}`,
 	},reads:make(map[string]int)}
 	options:=ModuleOptions{Source:source}
 	a:=NewTypeSessionWithModules(options)
@@ -130,7 +130,7 @@ func TestTypedModuleFailureLocationsAndRetry(t *testing.T) {
 }
 
 func TestTypedModuleEmptyAndIndependentSessions(t *testing.T) {
-	files:=memoryModules{"empty.mk":"{}","lib.mk":`struct P{x:i64}; {"p":new P{x:42}}`}
+	files:=memoryModules{"empty.mk":"{}","lib.mk":`struct P{x:i64}; {"p":P{x:42}}`}
 	a,b:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:files}}),NewSession(Options{Typed:true,Modules:ModuleOptions{Source:files}})
 	executeTypedWant(t,a,`import("empty.mk")==import("./empty.mk")`,"true")
 	executeTypedWant(t,a,`let m=import("lib.mk"); m.p.x`,"42")
@@ -149,7 +149,7 @@ enum Choice[T] { Empty, Value(T) }
 struct Private { value:i64 }
 alias Count=i64
 alias Bytes=Array[u8]
-fn make(x:i64)->Point { new Point{x:x,y:2} }
+fn make(x:i64)->Point { Point{x:x,y:2} }
 fn sum(p:Point)->i64 {p.x+p.y}
 {"Point":Point,"Box":Box,"Event":Event,"Choice":Choice,"Count":Count,"Bytes":Bytes,"make":make,"sum":sum}
 `,
@@ -158,9 +158,9 @@ fn sum(p:Point)->i64 {p.x+p.y}
 	}
 	s:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:files}})
 	executeTypedWant(t,s,`let geo=import("geometry.mk"); let p:geo.Point=geo.make(40); geo.sum(p)`,"42")
-	executeTypedWant(t,s,`let p2=new geo.Point{x:20,y:22}; geo.sum(p2)`,"42")
-	executeTypedWant(t,s,`let box:geo.Box[u8]=new geo.Box{value:42}; alias ByteBox=geo.Box[u8]; let b:ByteBox=box; type(b.value)`,"U8")
-	executeTypedWant(t,s,`fn readBox[T](x:geo.Box[T]){x.value}; readBox(new geo.Box{value:"hello"})`,"hello")
+	executeTypedWant(t,s,`let p2=geo.Point{x:20,y:22}; geo.sum(p2)`,"42")
+	executeTypedWant(t,s,`let box:geo.Box[u8]=geo.Box{value:42}; alias ByteBox=geo.Box[u8]; let b:ByteBox=box; type(b.value)`,"U8")
+	executeTypedWant(t,s,`fn readBox[T](x:geo.Box[T]){x.value}; readBox(geo.Box{value:"hello"})`,"hello")
 	executeTypedWant(t,s,`fn identity[T](x:T){x}; identity[geo.Point](p).x`,"40")
 	executeTypedWant(t,s,`let count:geo.Count=42; let bytes:geo.Bytes=[42]; count`,"42")
 	executeTypedWant(t,s,`alias Event=geo.Event; let event=Event.Move(p); match event{geo.Event.Idle=>0,geo.Event.Move(v)=>geo.sum(v)}`,"42")
@@ -175,7 +175,7 @@ fn sum(p:Point)->i64 {p.x+p.y}
 	executeTypedWant(t,s,`fn field(p:geo.Point){p.x}; field(p)`,"40")
 	executeTypedWant(t,s,`method geo.Point.sum(self){self.x+self.y}; p.sum()`,"42")
 	typedFailureWant(t,s,`let other=import("other.mk"); let wrong:other.Point=p`,"cannot assign")
-	typedFailureWant(t,s,`let wrong:geo.Private=new geo.Private{value:1}`,"no exported type Private")
+	typedFailureWant(t,s,`let wrong:geo.Private=geo.Private{value:1}`,"no exported type Private")
 	typedFailureWant(t,s,`geo.Point`,"unknown field Point")
 	typedFailureWant(t,s,`let wrong:geo.Box[i64]=box`,"cannot assign")
 	typedFailureWant(t,s,`let mut changing=geo; let wrong:changing.Point=p`,"immutable eager module binding")
@@ -190,10 +190,10 @@ func TestTypedModuleTypeOnlyExportsAndAmbiguity(t *testing.T) {
 		"contract.mk":`interface Reader{read(self)->i64}; {"Reader":Reader}`,
 	}
 	s:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:files}})
-	executeTypedWant(t,s,`let m=import("only.mk"); let p:m.P=new m.P{x:42}; p.x`,"42")
+	executeTypedWant(t,s,`let m=import("only.mk"); let p:m.P=m.P{x:42}; p.x`,"42")
 	typedFailureWant(t,s,`m.P`,"unknown field")
-	executeTypedWant(t,s,`let contracts=import("contract.mk"); struct R{value:i64}; impl R: contracts.Reader {read(self){self.value}}; fn read[T:contracts.Reader](r:T){r.read()}; read(new R{value:42})`,"42")
-	typedFailureWant(t,s,`let x:contracts.Reader=new R{value:42}`,"only a generic constraint")
+	executeTypedWant(t,s,`let contracts=import("contract.mk"); struct R{value:i64}; impl R: contracts.Reader {read(self){self.value}}; fn read[T:contracts.Reader](r:T){r.read()}; read(R{value:42})`,"42")
+	typedFailureWant(t,s,`let x:contracts.Reader=R{value:42}`,"only a generic constraint")
 	typedFailureWant(t,s,`contracts.Reader`,"unknown field")
 	for _,tc:=range []struct{source,want string}{
 		{`import("mixed.mk")`,"ambiguous module export"},

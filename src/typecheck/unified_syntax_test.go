@@ -12,12 +12,12 @@ impl Signal: Reader { read(self){match self{Signal.Empty=>0,Signal.Value(n)=>n}}
 
 func TestNamedInterfaceBounds(t *testing.T) {
 	for _,tc:=range []struct{source,want string}{
-		{"fn compare[A: Reader,B: Reader](a:A,b:B){a.read()==b.read()}; compare(new Number{value:42},Signal.Value(42))","Bool"},
-		{"fn double[R:Reader](x:R){x.read()*2}; double(new Number{value:21})","i64"},
-		{"fn keep[R:Reader](x:R){x}; keep(new Number{value:42})","Number"},
+		{"fn compare[A: Reader,B: Reader](a:A,b:B){a.read()==b.read()}; compare(Number{value:42},Signal.Value(42))","Bool"},
+		{"fn double[R:Reader](x:R){x.read()*2}; double(Number{value:21})","i64"},
+		{"fn keep[R:Reader](x:R){x}; keep(Number{value:42})","Number"},
 		{"fn keep[T,R:Reader](x:T,reader:R)->T{x}; keep[String,Signal](\"s\",Signal.Empty)","String"},
 		{"fn read[R:Reader](x:R){x.read()}; let f:fn[R:Reader](R)->i64=read; f(Signal.Value(42))","i64"},
-		{"let f=fn[R:Reader](x:R){x.read()}; f(new Number{value:42})","i64"},
+		{"let f=fn[R:Reader](x:R){x.read()}; f(Number{value:42})","i64"},
 		{"fn rec[T,R:Reader](x:T,r:R,n:i64)->T{if n==0{x}else{rec[T,R](x,r,n-1)}}; rec[i64,Signal](42,Signal.Empty,2)","i64"},
 	}{
 		t.Run(tc.source,func(t *testing.T){checkType(t,readerTypes+tc.source,tc.want)})
@@ -27,12 +27,12 @@ func TestNamedInterfaceBounds(t *testing.T) {
 func TestNamedInterfaceBoundRejections(t *testing.T) {
 	for _,tc:=range []struct{source,want string}{
 		{"fn f[R:Reader](x:R){x.read()}; f(42)","does not satisfy interface Reader"},
-		{"struct Fake{value:i64}; method Fake.read(self){self.value}; fn f[R:Reader](x:R){x.read()}; f(new Fake{value:42})","missing explicit impl"},
-		{"fn same[T:Reader](a:T,b:T){a.read()==b.read()}; same(new Number{value:1},Signal.Value(1))","cannot assign"},
+		{"struct Fake{value:i64}; method Fake.read(self){self.value}; fn f[R:Reader](x:R){x.read()}; f(Fake{value:42})","missing explicit impl"},
+		{"fn same[T:Reader](a:T,b:T){a.read()==b.read()}; same(Number{value:1},Signal.Value(1))","cannot assign"},
 		{"fn f[R:Missing](x:R){x}","unknown interface constraint"},
 		{"fn f[R:Reader](x:R){x.other()}","has no method other"},
-		{"fn f[R:Reader](x:R){x.read()}; f[Number,Number](new Number{value:42})","wrong number of type arguments"},
-		{"let r:Reader=new Number{value:42}","only a generic constraint"},
+		{"fn f[R:Reader](x:R){x.read()}; f[Number,Number](Number{value:42})","wrong number of type arguments"},
+		{"let r:Reader=Number{value:42}","only a generic constraint"},
 	}{
 		t.Run(tc.source,func(t *testing.T){reject(t,readerTypes+tc.source,tc.want)})
 	}

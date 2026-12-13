@@ -8,6 +8,8 @@ import (
 // A comma separates elements; a semicolon inside the outer brackets
 // introduces a rectangular matrix. A trailing semicolon can mark one row.
 func (p *Parser) parseArrayLiteral() ast.Expression {
+	restore := p.allowRecordLiteral()
+	defer restore()
 	open := p.curToken
 	if p.peekTokenIs(token.RBRACKET) {
 		p.nextToken()

@@ -45,7 +45,7 @@ func TestUnifiedMemberResolution(t *testing.T) {
 	for _, tc := range []struct{ source, want string }{
 		{"enum event{idle,pair(i64,i64)}; event.pair(1,2)", "event"},
 		{"enum E{A}; let value=E.A; let E=42; let typed:E=value; match typed{E.A=>E}", "i64"},
-		{"struct P{x:i64}; let p=new P{x:42}; p.x", "i64"},
+		{"struct P{x:i64}; let p=P{x:42}; p.x", "i64"},
 		{"enum E{len,sort(i64)}; E.sort(42)", "E"},
 		{"enum E{A}; E.A()", "E"},
 		{"enum E{A}; let E=42; E", "i64"},

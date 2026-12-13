@@ -24,9 +24,9 @@ func TestTypedNestedReferenceAndRuntimeFailure(t *testing.T){
 func TestTypedReferenceWithRecordAndTypeAlias(t *testing.T) {
 	s := NewSession(Options{Typed: true})
 	executeTypedWant(t, s, "alias Cell = Ref[i64]; struct Holder{cell:Cell};", "()")
-	executeTypedWant(t, s, "let h = new Holder{cell:ref(1)}; let other=h; other.cell.write(42); h.cell.read()", "42")
+	executeTypedWant(t, s, "let h = Holder{cell:ref(1)}; let other=h; other.cell.write(42); h.cell.read()", "42")
 	executeTypedWant(t, s, "h==other", "true")
-	executeTypedWant(t, s, "h==new Holder{cell:ref(42)}", "false")
+	executeTypedWant(t, s, "h==Holder{cell:ref(42)}", "false")
 	typedFailureWant(t, s, "h.cell.write(\"bad\")", "cannot assign String to i64")
 	typedFailureWant(t, s, "alias Ref = i64;", "duplicate or reserved type name Ref")
 	executeTypedWant(t, s, "h.cell.read()", "42")
