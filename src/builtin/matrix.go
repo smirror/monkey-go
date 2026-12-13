@@ -25,8 +25,8 @@ func MatrixShape(args ...object.Object) object.Object {
 	})
 }
 
-func MatrixToNestedArray(args ...object.Object) object.Object {
-	return matrixUnary("to_nested_array", args, func(matrix *object.Matrix) object.Object {
+func MatrixToArray(args ...object.Object) object.Object {
+	return matrixUnary("to_array", args, func(matrix *object.Matrix) object.Object {
 		return matrix.ToArray()
 	})
 }

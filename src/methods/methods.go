@@ -22,7 +22,7 @@ var operations = map[string]string{
 	"filter": "filter",
 	"sort": "sort",
 	"shape": "shape",
-	"toNestedArray": "to_nested_array",
+	"toArray": "to_array",
 	"flatten": "flatten",
 	"toMatrix": "to_matrix",
 	"transpose": "transpose",

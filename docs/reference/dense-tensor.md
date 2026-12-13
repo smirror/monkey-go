@@ -126,7 +126,7 @@ Eliminate conversions that only change an alias spelling; retain
 semantically meaningful rectangularization, nested-array conversion,
 flattening and explicit checked rank narrowing. Only shape-changing conversions and checked rank narrowing are exposed.
 `flatten()` returns rank one in logical row-major order (without recursively
-flattening nested element values). `toNestedArray()` is the explicit
+flattening nested element values). `toArray()` is the explicit
 rank-two-to-nested-Array conversion. `toMatrix()` retains fallible rectangularization. Use a dynamic Tensor
 type annotation to erase fixed rank; the former conversion method names
 are not part of the intrinsic API.

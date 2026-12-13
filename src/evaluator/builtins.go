@@ -34,7 +34,7 @@ var builtins = map[string]*object.Builtin{
 	"import":      {Fn: builtin.Import(nil), TraceCall: true},
 	"get":         {Fn: builtin.Get},
 	"shape":       {Fn: builtin.MatrixShape},
-	"to_nested_array": {Fn: builtin.MatrixToNestedArray},
+	"to_array": {Fn: builtin.MatrixToArray},
 	"flatten":     {Fn: builtin.FlattenSequence},
 	"to_matrix":   {Fn: builtin.ArrayToMatrix},
 	"transpose": {Fn: builtin.MatrixTranspose},

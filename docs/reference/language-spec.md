@@ -639,7 +639,7 @@ Each row must have the same nonzero width. `[1, 2;]` is a one-row Matrix;
 
 Receiver operations use method syntax exclusively; the former free-function
 names are not registered as language builtins. For example, `xs.get(i)`,
-`xs.map(f)`, `m.toNestedArray()`, `r.read()`, and `option.unwrapOr(fallback)`.
+`xs.map(f)`, `m.toArray()`, `r.read()`, and `option.unwrapOr(fallback)`.
 The receiver and eager arguments are evaluated once, left to right.
 A user-defined function with a matching name does not intercept a method.
 See [intrinsic methods](intrinsic-methods.md).

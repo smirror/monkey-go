@@ -28,10 +28,10 @@ func (c *checker) matrixBuiltin(call *builtinInvocation) *types.Type {
 	}
 	if call.name=="reshape"{return c.shapeTransformResult(call,matrix)}
 	if call.name=="flatten"{return c.flattenType(call,matrix)}
-	return c.toNestedArray(call,matrix)
+	return c.toArray(call,matrix)
 }
 
-func(c *checker)toNestedArray(call *builtinInvocation,matrix *types.Type)*types.Type{
+func(c *checker)toArray(call *builtinInvocation,matrix *types.Type)*types.Type{
 	element := typeArgument(matrix, types.Matrix, 0)
 	if element == nil {
 		c.errorAt(call.node.Span(), "%s requires Matrix", call.name)
