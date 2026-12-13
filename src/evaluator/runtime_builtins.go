@@ -50,6 +50,16 @@ func NewRuntimeEnvironmentWithOptions(options RuntimeOptions) *object.Environmen
 	return env
 }
 
+// PrintValues implements the same output contract for both execution backends.
+func PrintValues(out io.Writer, values []object.Object) object.Object {
+	return writePrint(out, values)
+}
+
+// ProgramArgsBuiltin captures a private copy of the explicit program arguments.
+func ProgramArgsBuiltin(args []string) *object.Builtin {
+	return newArgsBuiltin(args)
+}
+
 func writePrint(out io.Writer, values []object.Object) object.Object {
 	for _, value := range values {
 		if _, err := fmt.Fprintln(out, value.Inspect()); err != nil {

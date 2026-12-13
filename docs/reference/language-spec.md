@@ -53,7 +53,7 @@ comma-separated identifiers, optionally prefixed with lazy, mut, or lazy mut
 (in that order for a mutable by-name parameter). Function and macro
 bodies use braces. A named function declaration uses `fn name(parameters) { ... }`;
 an anonymous function expression uses `fn(parameters) { ... }`. A qualified
-method uses `impl Type { name(self, ...) { ... } }` (standalone `method` remains a migration-compatible spelling). Array and hash literals use brackets and braces respectively.
+method uses `method Type.name(self, ...) { ... }`. Array and hash literals use brackets and braces respectively.
 A comma inside parentheses constructs a fixed tuple, such as (1, "text")
 or (1,). Empty parentheses remain Unit. Destructure a tuple with
 let (x, y) = value, or let mut (x, y) for mutable leaves. All names are

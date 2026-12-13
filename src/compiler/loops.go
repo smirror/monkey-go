@@ -17,8 +17,9 @@ func(c *compiler) allocateSlot(name *ast.Identifier)(uint32,bool){
 	id:=c.checked.Analysis.Declarations[name]
 	binding:=c.checked.Analysis.Bindings[id]
 	frame:=c.checked.Analysis.Frames[binding.Frame]
-	if id==0||frame==nil||frame.Kind!=semantic.RootFrame||
-		(binding.Kind!=semantic.GlobalBinding&&binding.Kind!=semantic.LocalBinding&&binding.Kind!=semantic.IterationBinding){
+	if id==0||frame==nil||
+		(c.frame==0&&frame.Kind!=semantic.RootFrame)||(c.frame!=0&&binding.Frame!=c.frame)||
+		(binding.Kind!=semantic.GlobalBinding&&binding.Kind!=semantic.LocalBinding&&binding.Kind!=semantic.IterationBinding&&binding.Kind!=semantic.ParameterBinding){
 		c.fail(name,"only root bindings and root-frame loop locals are supported")
 		return 0,false
 	}
@@ -64,7 +65,7 @@ func(c *compiler) whileLoop(node *ast.WhileStatement){
 }
 
 func(c *compiler) forLoop(node *ast.ForInStatement){
-	kind:=c.checked.Analysis.Types[node.Iterable].Kind()
+	kind:=c.nodeType(node.Iterable).Kind()
 	if kind!=types.Array&&kind!=types.Range{c.fail(node,"compiled for-in requires Array or Range");return}
 	loop:=c.beginLoop(node,node.Iterable);if loop==nil{return}
 	slot,ok:=c.allocateSlot(node.Variable);if !ok{return}

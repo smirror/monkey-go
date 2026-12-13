@@ -154,7 +154,9 @@ Owner-dependent constants, qualified constant reads in constant
 initializers and owner parameters absent from callable signatures remain
 separate work. Compiler and SMT coverage remain separate.
 
-Prefer an inherent `impl Type` block to standalone `method` declarations.
-An unconditional interface implementation also inherits the declared owner
-parameters with `impl Box: Reader`; explicit receiver constraints retain their
-existing contract semantics.
+Standalone `method Type.name(self, ...)` remains the primary declaration
+syntax for type-specific instance methods, while `impl Type: Interface`
+registers explicit conformance. The existing inherent block for associated
+members remains available; its supported instance-member syntax is not
+removed or made mandatory. An unconditional `impl Box: Reader` inherits
+its owner parameters; explicit conditional and specialized forms are unchanged.

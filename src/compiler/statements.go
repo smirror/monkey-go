@@ -24,6 +24,8 @@ func (c *compiler) statement(node ast.Statement) {
 		c.expression(n.Expression)
 	case *ast.LetStatement:
 		c.declaration(n)
+	case *ast.TypeAliasStatement:
+		c.constant(bytecode.Literal{Kind:types.Unit},n.Span())
 	case *ast.ReturnStatement:
 		if n.ReturnValue == nil {
 			c.constant(bytecode.Literal{Kind: types.Unit}, n.Span())
@@ -66,8 +68,14 @@ func (c *compiler) declaration(node *ast.LetStatement) {
 			return
 		}
 	}
+	if fn,ok:=value.(*ast.FunctionLiteral);ok{
+		c.emit(bytecode.Reserve,slot,node.Span())
+		if c.nodeType(fn).Kind()==types.Quantified{c.declareTemplate(node,fn)}else{c.functionValue(fn)}
+		c.emit(bytecode.Store,slot,node.Span())
+		return
+	}
 	c.expression(value)
-	c.emit(bytecode.Store, slot, node.Span())
+	c.emit(bytecode.Bind, slot, node.Span())
 }
 
 func (c *compiler) slot(name *ast.Identifier) (uint32, bool) {

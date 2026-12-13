@@ -8,27 +8,22 @@ import (
 	"monkey-go/src/token"
 )
 
-// A receiver template can mix distinct direct binders with closed
-// arguments. Nested open patterns and unused/repeated binders are rejected.
+// A linear receiver pattern can bind parameters under nested nominal or
+// supported structural constructors. All declared binders must occur once.
 func(c *checker) validateGenericReceiver(layout *types.Type,vars []*types.Type,span token.Span)bool{
 	if len(vars)==0{
 		if types.Concrete(layout){return true}
 		c.errorAt(span,"receiver type parameters must be declared before the receiver");return false
 	}
-	args:=layout.Arguments()
-	if layout.NominalIdentity()==""||len(args)<len(vars){
-		c.errorAt(span,"generic receiver must bind its declared type parameters")
-		return false
+	patternVars,ok:=types.ReceiverPatternVariables(layout)
+	if !ok{
+		c.errorAt(span,"generic receiver requires distinct binders in constructor patterns");return false
 	}
 	remaining:=make(map[types.ID]bool,len(vars))
 	for _,v:=range vars{remaining[v.ID()]=true}
-	for _,arg:=range args{
-		if types.Concrete(arg){continue}
-		if arg.Kind()!=types.Variable||!remaining[arg.ID()]{
-			c.errorAt(span,"generic receiver requires distinct direct parameters or closed arguments")
-			return false
-		}
-		delete(remaining,arg.ID())
+	for _,v:=range patternVars{
+		if !remaining[v.ID()]{c.errorAt(span,"generic receiver contains an undeclared type parameter");return false}
+		delete(remaining,v.ID())
 	}
 	if len(remaining)!=0{c.errorAt(span,"generic receiver has unused parameters");return false}
 	return true

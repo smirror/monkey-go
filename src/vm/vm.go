@@ -3,6 +3,8 @@ package vm
 
 import (
 	"fmt"
+	"io"
+	"monkey-go/src/evaluator"
 	"monkey-go/src/bytecode"
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/object"
@@ -16,19 +18,33 @@ type Result struct {
 	Diagnostics []diagnostic.Diagnostic
 }
 
+// Options grants only explicit session output and program arguments.
+// A nil Stdout does not grant output. Run retains the no-output default.
+type Options struct {
+	Stdout io.Writer
+	Args []string
+}
+
 type machine struct {
+	stdout io.Writer
+	arguments *object.Builtin
 	program *bytecode.Program
 	globals []object.Object
 	stack []object.Object
 	pc int
 	loops []loopFrame
+	calls []callFrame
 }
 
 func Run(program *bytecode.Program) Result {
+	return RunWithOptions(program, Options{})
+}
+
+func RunWithOptions(program *bytecode.Program, options Options) Result {
 	if err := program.Validate(); err != nil {
 		return failureResult(invalid(err.Error()))
 	}
-	m := machine{program: program, globals: make([]object.Object, program.Slots)}
+	m := machine{program: program, globals: make([]object.Object, program.Slots), stdout: options.Stdout, arguments: evaluator.ProgramArgsBuiltin(options.Args)}
 	return m.run()
 }
 
@@ -41,14 +57,17 @@ func (m *machine) run() Result {
 		}
 		switch inst.Op {
 		case bytecode.Halt:
+			if len(m.calls)!=0{return failureResult(invalid("Halt inside function"))}
 			return m.halt()
 		case bytecode.Return:
-			return m.returnValue(m.program.Spans[pc])
+			if len(m.calls)==0{return m.returnValue(m.program.Spans[pc])}
+			if err:=m.returnFromCall();err!=nil{return m.tracedFailure(located(err,m.program.Spans[pc]))}
+			continue
 		}
 		m.pc++
 		span := m.program.Spans[pc]
 		if failure := m.step(inst, span); failure != nil {
-			return failureResult(located(failure, span))
+			return m.tracedFailure(located(failure, span))
 		}
 	}
 }
@@ -65,6 +84,15 @@ func (m *machine) halt() Result {
 	}
 }
 
+// Trace only entered user functions. Argument evaluation and thunk forcing
+// do not manufacture source call sites; the enclosing user call still traces.
+func(m *machine) tracedFailure(failure *object.Error)Result{
+	out:=*failure
+	out.Stack=append([]diagnostic.Frame(nil),failure.Stack...)
+	for i:=len(m.calls)-1;i>=0;i--{if frame:=m.calls[i].trace;frame!=nil{out.Stack=append(out.Stack,*frame)}}
+	return failureResult(&out)
+}
+
 func failureResult(failure *object.Error) Result {
 	return Result{Diagnostics: []diagnostic.Diagnostic{failure.Diagnostic()}}
 }
@@ -75,7 +103,9 @@ func invalid(message string) *object.Error {
 
 func located(failure *object.Error, span token.Span) *object.Error {
 	if failure.Span.Source == nil {
-		failure.Span = span
+		copy:=*failure
+		copy.Span=span
+		return &copy
 	}
 	return failure
 }

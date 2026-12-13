@@ -1,6 +1,6 @@
 # Checked bytecode version 1
 
-The Compiler/VM is a Go API, separate from the interpreter.
+The Compiler/VM is available through a Go API and the opt-in file CLI, separate from the interpreter.
 It compiles a successful result from `engine.AnalyzeTypes` and never
 falls back to interpreter execution. The compiler consumes the expanded
 AST, resolved binding IDs, checked literal types and operator table; it
@@ -20,7 +20,7 @@ uint32 operand. Jump targets are absolute instruction indices. Ordinary
 branches are forward; `JumpBack` is strictly backward. The source map has one span per instruction. The constant pool
 stores scalar literals; root bindings use independent slots selected
 from resolved binding IDs. Loop-local and iteration bindings use distinct
-slots in this root-frame subset. A declaration or assignment leaves its value
+slots within the root or a function frame. A declaration or assignment leaves its value
 on the stack, and earlier statement values are popped. Halt returns the
 last value (or no value for empty input). Return exits with the top value,
 abandoning pending expression operands. Pools, source maps and version
@@ -42,22 +42,59 @@ pending operands and nested loops for break/continue, and `LoopLeave`
 releases the target marker. `ForNext` writes the next iteration binding and
 pushes a Bool. `range` uses the same value-level constructor as the
 interpreter. Direct identifier compound assignment reads the old slot
-before evaluating the RHS. Functions/closures still require later work.
+before evaluating the RHS.
+Monomorphic functions are first-class compiled closures, including nested
+functions, recursive declarations and captured mutable bindings. Function
+code regions are emitted in a deferred queue, with independent invocation
+slots and stacks. Capture cells are created on demand; each declaration
+or iteration creates a fresh binding, while assignment updates its
+current cell. A recursive declaration reserves its own cell before making
+the closure. By-name arguments compile to independent zero-argument
+thunks, capturing the caller's binding cells without evaluating the
+expression. Loading a deferred parameter evaluates its thunk afresh.
+Call-value dispatch validates arity and parameter modes. The existing
+static Call opcode is restricted to eager capture-free functions.
+Immutable explicitly generic top-level declarations retain their original
+captured cells. The compiler queues each concrete checked signature once,
+including recursively reached instances. MakeTemplate captures lexical state;
+Specialize selects a precompiled region with that template identity. Direct
+calls (inferred or explicit) and concrete function-value coercions are
+supported. Arbitrary polymorphic aliases, higher-rank callable dispatch,
+nested generic declarations remain outside this subset. The capability-free
+prelude operations (scalar conversions, type, range and Option/Result
+constructors) reuse the same runtime builtin objects as the interpreter.
+Where static checking accepts a concrete callable value, the VM can load
+and invoke it. Entered user calls retain source call-site names and spans;
+errors append frames innermost first, without synthetic thunk frames.
+Direct print and args calls use the explicit VM session options, not the
+capability-free builtin table. Other host-capability builtins and higher-order
+collection builtins remain unsupported. The VM exposes a compiled-function display marker
+rather than reconstructing interpreter AST text.
 Tests compare results and runtime diagnostics with typed interpreter
 execution. Bytecode validation checks version, instruction boundaries,
 operands, jump targets, slots and constants; execution checks stack limits,
 uninitialized slots and Boolean control operands.
 
 Unsupported syntax produces a source-located compile diagnostic:
-functions/closures, lazy calls, most builtin calls, hash map methods/updates, match,
+dynamic quantified calls, capability-dependent and unsupported builtin calls, hash map methods/updates, match,
 macro-expansion frames, indexed compound assignment, imports and persistent VM
-sessions. Unsupported code is rejected instead of being executed by a fallback. The CLI uses the interpreter.
+sessions. Unsupported code is rejected instead of being executed by a fallback. The CLI defaults to the interpreter; `run --engine=vm` selects checked VM execution.
 
 Checked const declarations use their folded initializers in the existing
 literal pool/array lowering. No constant evaluator runs in the VM; tuple
 and Matrix constants still require an interpreter because those runtime
 types are outside bytecode version 1.
 
-Non-default-width integer and f32 interpreter types are not
-supported in bytecode version 1. Compilation rejects those values, including folded
-narrow constants, rather than silently widening them.
+Non-default integer widths, f32 and closed defined scalar types use exact
+checked literal descriptors. Convert references a validated in-memory
+scalar type-target table and reuses the checked conversion implementation.
+Defined chains retain every immediate nominal wrapper, including nominal
+hash key identity. Type declarations produce Unit at runtime. Composite
+defined types and module execution remain unsupported.
+
+The file CLI supplies its output stream and program arguments through
+`vm.RunWithOptions`. The plain Go API `vm.Run` grants no output and supplies
+an empty argument list. Print consumes its eager operands in source order,
+produces Unit, and reports writer failures. Arguments returns a fresh Array.
+The original BuiltinValue allowlist is unchanged. File/module grants, input,
+and persistent VM REPL sessions are not supported by this slice.

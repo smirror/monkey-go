@@ -4,6 +4,7 @@ import (
 	"monkey-go/src/builtin"
 	"monkey-go/src/bytecode"
 	"monkey-go/src/evaluator"
+	"monkey-go/src/diagnostic"
 	"monkey-go/src/object"
 	"monkey-go/src/token"
 	"slices"
@@ -20,6 +21,43 @@ func (m *machine) step(inst bytecode.Instruction, span token.Span) *object.Error
 	case bytecode.Pop:
 		_, failure := m.take(1)
 		return failure
+	case bytecode.Call:
+		return m.call(inst.Arg)
+	case bytecode.MakeClosure:
+		return m.makeClosure(inst.Arg)
+	case bytecode.BuiltinValue:
+		name,ok:=bytecode.BuiltinName(inst.Arg)
+		if !ok{return invalid("unknown compiled builtin")}
+		fn,ok:=evaluator.LookupValueBuiltin(name)
+		if !ok{return invalid("compiled builtin unavailable")}
+		return m.push(fn)
+	case bytecode.Print:
+		values, failure := m.take(inst.Arg)
+		if failure != nil {
+			return failure
+		}
+		if m.stdout == nil && len(values) != 0 {
+			return &object.Error{Kind: diagnostic.IO, Message: "VM output is not granted"}
+		}
+		return m.push(evaluator.PrintValues(m.stdout, values))
+	case bytecode.Arguments:
+		return m.push(m.arguments.Fn())
+	case bytecode.MakeTemplate:
+		return m.makeTemplate(inst.Arg)
+	case bytecode.Specialize:
+		return m.specialize(inst.Arg)
+	case bytecode.CallValue:
+		return m.callValue(inst.Arg)
+	case bytecode.Reserve:
+		m.globals[inst.Arg]=&bindingCell{}
+		return nil
+	case bytecode.Bind:
+		if len(m.stack)==0{return invalid("stack underflow: bind requires a value")}
+		m.globals[inst.Arg]=m.stack[len(m.stack)-1]
+		return nil
+	case bytecode.Convert:
+		values,err:=m.take(1);if err!=nil{return err}
+		return m.push(builtin.ConvertScalar(m.program.TypeTargets[inst.Arg],values[0]))
 	case bytecode.Load:
 		return m.load(inst.Arg)
 	case bytecode.Store:
@@ -36,9 +74,11 @@ func (m *machine) step(inst bytecode.Instruction, span token.Span) *object.Error
 
 func (m *machine) load(slot uint32) *object.Error {
 	value := m.globals[slot]
+	if cell,ok:=value.(*bindingCell);ok{value=cell.value}
 	if value == nil {
 		return invalid("uninitialized global slot")
 	}
+	if thunk,ok:=value.(*deferredClosure);ok{return m.enterClosure(thunk.closure,nil,false)}
 	return m.push(value)
 }
 
@@ -46,7 +86,8 @@ func (m *machine) store(slot uint32) *object.Error {
 	if len(m.stack) == 0 {
 		return invalid("stack underflow: store requires a value")
 	}
-	m.globals[slot] = m.stack[len(m.stack)-1]
+	value:=m.stack[len(m.stack)-1]
+	if cell,ok:=m.globals[slot].(*bindingCell);ok{cell.value=value}else{m.globals[slot]=value}
 	return nil
 }
 

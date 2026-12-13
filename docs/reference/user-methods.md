@@ -3,16 +3,14 @@
 ```monkey
 struct Point { x: i64, y: i64 }
 
-impl Point {
-    sum(self) {
-        self.x + self.y
-    }
+method Point.sum(self) {
+    self.x + self.y
+}
 
-    move(mut self, dx: i64, dy: i64) -> Point {
-        self.x += dx;
-        self.y += dy;
-        self
-    }
+method Point.move(mut self, dx: i64, dy: i64) -> Point {
+    self.x += dx;
+    self.y += dy;
+    self
 }
 
 let p = new Point { x: 1, y: 2 };
@@ -21,15 +19,16 @@ p.sum(); // 3
 q.sum(); // 10
 ```
 
-An inherent top-level `impl Type { name(self, ...) { ... } }` attaches
+A direct top-level declaration `method Type.name(self, ...)` attaches
 an operation to a previously declared nominal Struct, Enum or defined numeric type. It reuses
 the callable header and body.
 The first parameter must be `self` or `mut self`, with its type
 inferred from the qualifier. Other parameters and the return value use
 ordinary annotation/inference rules; the resulting signature must be
 closed at declaration time for non-generic methods. Method arguments are eager.
-The inherent `impl Type { ... }` block also permits instance methods and
-associated functions; see [member access](member-access.md#inherent-implementations).
+Standalone `method` is the primary declaration syntax for type-specific
+instance methods; it is not deprecated. The existing inherent `impl Type { ... }`
+block also permits instance methods and associated functions; see [member access](member-access.md#inherent-implementations).
 
 The method belongs to the nominal declaration, not its spelling:
 type aliases share the method set. Duplicate declarations and a method
@@ -81,11 +80,9 @@ separate method sets when no overlapping family-wide method exists.
 ```monkey
 struct Box[T] { value: T }
 
-impl Box {
-    get(self) -> T { self.value }
-    map[U](self, f: fn(T) -> U) -> Box[U] {
-        new Box[U] { value: f(self.value) }
-    }
+method[T] Box[T].get(self) -> T { self.value }
+method[T] Box[T].map[U](self, f: fn(T) -> U) -> Box[U] {
+    new Box[U] { value: f(self.value) }
 }
 
 let b = new Box { value: 42 }
@@ -98,11 +95,13 @@ The receiver binders precede the receiver; only the method-local binders
 appear in explicit call type arguments. Both sets are checked as rigid
 types, then specialized using the checked receiver and callable signature.
 Generic methods on a closed receiver use only the method-local list.
-Receiver templates can bind distinct direct parameters and fix other
-arguments, e.g. `method[T] Pair[String,T].get(self)->T { self.second }`.
-Binders may occur in a different argument order, but cannot be unused,
-repeated or nested inside open constructor patterns. Multiple templates of the same member may coexist when a receiver argument
-position fixes different closed types. Any potentially intersecting patterns
+Receiver templates can bind distinct parameters, including inside supported
+nested nominal and structural constructors, and fix other arguments, e.g. `method[T] Pair[String,T].get(self)->T { self.second }`.
+Binders may occur in a different argument order or inside a nested type,
+for example `method[T] Box[Array[T]].count(self)->i64 { self.value.len() }`.
+Each declared binder must occur exactly once. Open union and callable
+patterns remain unsupported. Multiple templates of the same member may coexist when a receiver argument
+position fixes different closed types or distinct constructors. Any potentially intersecting patterns
 are rejected, including when their bounds differ. No specificity precedence
 or runtime fallback is used. Receiver and method-local parameters may use the existing interface
 constraints. A receiver-bound method is callable only when its premises
@@ -115,12 +114,3 @@ The same template can be exported by a typed module exporting the nominal
 family. Module imports retain the existing explicit activation and
 coherence rules. The interpreter caches concrete bodies on the original
 method closure. This is not generic VM or SMT method compilation.
-
-## Migration
-
-Use `impl Type` for new instance and associated members, inheriting the owner
-parameters from the type declaration. The older standalone `method` syntax
-(including explicit receiver binders) remains temporarily accepted for existing
-programs and backend fixtures. Specialized or conditional standalone methods
-are not silently widened into unconditional impls. Removing that syntax requires
-migration and a separate decision about their conditional receiver semantics.
