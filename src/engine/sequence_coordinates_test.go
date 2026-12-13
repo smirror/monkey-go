@@ -7,7 +7,7 @@ func TestSequenceCoordinateForms(t *testing.T) {
 		s:=NewSession(Options{Typed:typed})
 		executeTypedWant(t,s,`([42].get([0]),[1,2;3,4].get([1,-1]))`,"(Some(42), Some(4))")
 		executeTypedWant(t,s,`let coords=[0]; ([42].get(coords),[1;2].get(coords))`,"(Some(42), None)")
-		executeTypedWant(t,s,`let dims=[1,1,1]; let t=[42;].toTensor().reshape(dims).unwrapOr([42;].toTensor()); (t.get(0,0,0),t.get(0,0),t.get([0,0,0]))`,"(Some(42), None, Some(42))")
+		executeTypedWant(t,s,`let dims=[1,1,1]; match [42;].reshape(dims){Ok(t)=>(t.get(0,0,0),t.get(0,0),t.get([0,0,0])),Err(_)=>(none(),none(),none())}`,"(Some(42), None, Some(42))")
 		executeTypedWant(t,s,`let mut n=0; [1;2].get([n+=1,n+=1]); n`,"2")
 	}
 }

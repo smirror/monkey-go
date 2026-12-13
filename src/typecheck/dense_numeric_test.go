@@ -6,12 +6,12 @@ func TestDenseNumericTypes(t *testing.T){
 	for _,tc:=range []struct{source,want string}{
 		{"[1,2;3,4].sum(0)","Array[i64]"},
 		{"[1,2;3,4].min(1)","Result[Array[i64],String]"},
-		{"[1,2;3,4].toTensor().max(-1)","Result[Tensor[i64],String]"},
+		{"let d:Tensor[i64]=[1,2;3,4]; d.max(-1)","Result[Tensor[i64],String]"},
 		{"[1,2].sum(0)","Tensor[i64,0]"},
 		{"[1,2].add([3,4])","Result[Array[i64],String]"},
 		{"[1,2;3,4].add([3,4])","Result[Matrix[i64],String]"},
 		{"[1,2;3,4].matmul([5,6;7,8])","Result[Matrix[i64],String]"},
-		{"[1,2;].toTensor().matmul([1;2].toTensor())","Result[Tensor[i64],String]"},
+		{"let d:Tensor[i64]=[1,2;]; d.matmul([1;2])","Result[Tensor[i64],String]"},
 		{"Tensor.zeros[f32]([0,2]).sum(0)","Array[f32]"},
 		{"Tensor.zeros[u8]([2]).add(Tensor.zeros[u8]([1]))","Result[Array[u8],String]"},
 	}{
