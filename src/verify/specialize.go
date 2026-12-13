@@ -21,6 +21,10 @@ func (e *encoder) bindingType(id semantic.BindingID) *types.Type {
 // Instantiate only a checked, concrete direct call. Use the function body's
 // binder identities, not a separately alpha-equivalent quantified signature.
 func (e *encoder) applySpecialized(n *ast.CallExpression,fn function,args []term)(term,error){
+	return e.applyInstance(n,fn,e.nodeType(n.Function),args)
+}
+
+func (e *encoder) applyInstance(n *ast.CallExpression,fn function,instance *types.Type,args []term)(term,error){
 	previous:=e.substitution
 	defer func(){e.substitution=previous}()
 	if fn.typ.Kind()!=types.Quantified {
@@ -28,7 +32,6 @@ func (e *encoder) applySpecialized(n *ast.CallExpression,fn function,args []term
 		return e.apply(fn,args)
 	}
 	poly:=e.analysis.Types[fn.node]
-	instance:=e.nodeType(n.Function)
 	if poly.Kind()!=types.Quantified || !types.Equal(poly,fn.typ) || instance.Kind()!=types.Function || !types.Concrete(instance) {
 		return term{},unsupported(n,"generic call requires a checked concrete instantiation")
 	}
