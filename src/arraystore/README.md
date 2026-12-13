@@ -136,7 +136,10 @@ packed values are still snapshots and host writes cannot change the source
 or another materialization. Boxed and explicit Ref payloads retain their
 original shallow identities. Retaining one scalar box can retain a slab,
 not the entire array; this is a deliberate allocation/retention tradeoff.
-Single-element At and the default boxed Elements contract are unchanged.
+Slice views also materialize only their selected range in bounded scalar
+slabs. Experimental `Tail` reuses the immutable, retention-bounded slice
+path rather than materializing the entire source. Single-element At and
+the default boxed Elements contract are unchanged.
 The Performance job measures the previous per-index materialization
 against bulk copy in the same process across all four packed primitive
 widths and boxed chunks at 16, 256 and 4096 elements. The original
