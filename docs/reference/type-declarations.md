@@ -177,11 +177,17 @@ closed aliases can reference other aliases and later nominal identities;
 alias dependencies are resolved in dependency order, and alias-only cycles
 are rejected. A group may use types from previously imported modules, and
 a module may export a nominal type defined through such a group.
-Independent type declarations, interfaces, methods, impls and direct imports
-still delimit groups. Ordinary statements execute in written order.
-Alias-only declaration sequences retain their sequential rules. Imports are
-not hoisted; cyclic module imports and cross-import forward declarations
-remain unsupported.
+Independent type declarations, interfaces, methods and impls delimit
+groups. A direct immutable unannotated literal import may occur inside
+a nominal group. Its checked namespace descriptor is available to type
+declarations before runtime initialization. A missing type qualifier in a
+group declaration may resolve to a unique later direct import in that group.
+Already visible lexical bindings take precedence; ambiguous later imports
+are rejected. Value bindings and interface conformance activation are never
+hoisted, and ordinary statements execute in written order. Alias-only
+declaration sequences retain sequential rules. Cyclic module imports and
+mutually recursive layouts across independently checked modules remain
+unsupported.
 
 ```monkey
 struct Root { child: Option[Branch[i64]] }

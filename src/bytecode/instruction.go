@@ -28,6 +28,13 @@ const (
 	Return
 	CheckHashKey
 	HashMap
+	JumpBack
+	LoopEnter
+	LoopReset
+	LoopLeave
+	Range
+	ForEnter
+	ForNext
 )
 
 type Instruction struct {
@@ -60,7 +67,7 @@ func Decode(data []byte, pc int) (Instruction, error) {
 
 func (i Instruction) validate() error {
 	switch i.Op {
-	case Constant, Load, Store, Jump, JumpFalse, JumpTrue, Array, HashMap:
+	case Constant, Load, Store, Jump, JumpFalse, JumpTrue, Array, HashMap, JumpBack, LoopEnter, LoopReset, LoopLeave, Range, ForEnter, ForNext:
 		return nil
 	case Binary:
 		if _, ok := BinarySymbol(i.Arg); ok {

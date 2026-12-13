@@ -24,7 +24,7 @@ func (m *machine) step(inst bytecode.Instruction, span token.Span) *object.Error
 		return m.load(inst.Arg)
 	case bytecode.Store:
 		return m.store(inst.Arg)
-	case bytecode.Jump:
+	case bytecode.Jump,bytecode.JumpBack:
 		m.pc = int(inst.Arg)
 		return nil
 	case bytecode.JumpFalse, bytecode.JumpTrue:
@@ -71,6 +71,17 @@ func (m *machine) operation(inst bytecode.Instruction, span token.Span) *object.
 		return m.binary(inst, span)
 	case bytecode.Negate, bytecode.Not:
 		return m.unary(inst.Op, span)
+	case bytecode.LoopEnter:
+		return m.enterLoop(inst.Arg,nil)
+	case bytecode.ForEnter:
+		return m.enterFor(inst.Arg)
+	case bytecode.ForNext:
+		return m.nextFor(inst.Arg)
+	case bytecode.LoopReset,bytecode.LoopLeave:
+		return m.resetLoop(inst.Arg,inst.Op==bytecode.LoopLeave)
+	case bytecode.Range:
+		values,failure:=m.take(inst.Arg);if failure!=nil{return failure}
+		return m.push(builtin.Range(values...))
 	case bytecode.CheckHashKey:
 		return m.checkHashKey()
 	case bytecode.HashMap:

@@ -101,9 +101,10 @@ Generic methods on a closed receiver use only the method-local list.
 Receiver templates can bind distinct direct parameters and fix other
 arguments, e.g. `method[T] Pair[String,T].get(self)->T { self.second }`.
 Binders may occur in a different argument order, but cannot be unused,
-repeated or nested inside open constructor patterns. There is still at
-most one open template per family/member, and an open template conflicts
-with concrete methods of that name even when their patterns are disjoint. Receiver and method-local parameters may use the existing interface
+repeated or nested inside open constructor patterns. Multiple templates of the same member may coexist when a receiver argument
+position fixes different closed types. Any potentially intersecting patterns
+are rejected, including when their bounds differ. No specificity precedence
+or runtime fallback is used. Receiver and method-local parameters may use the existing interface
 constraints. A receiver-bound method is callable only when its premises
 are proven by the visible explicit impls.
 `mut self` still modifies only its local value. Recursive calls must

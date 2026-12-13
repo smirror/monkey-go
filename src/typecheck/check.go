@@ -80,6 +80,7 @@ type Result struct {
 
 type checker struct {
 	imports ImportResolver
+	precheckedImports map[*ast.CallExpression]*types.Type
 	moduleDefinition bool
 	ownedNominals map[types.ID]bool
 	moduleImports map[types.ID]*types.Type

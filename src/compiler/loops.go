@@ -1,0 +1,94 @@
+package compiler
+
+import (
+	"monkey-go/src/ast"
+	"monkey-go/src/bytecode"
+	"monkey-go/src/semantic"
+	"monkey-go/src/types"
+)
+
+type compiledLoop struct{
+	marker uint32
+	start uint32
+	breaks []int
+}
+
+func(c *compiler) allocateSlot(name *ast.Identifier)(uint32,bool){
+	id:=c.checked.Analysis.Declarations[name]
+	binding:=c.checked.Analysis.Bindings[id]
+	frame:=c.checked.Analysis.Frames[binding.Frame]
+	if id==0||frame==nil||frame.Kind!=semantic.RootFrame||
+		(binding.Kind!=semantic.GlobalBinding&&binding.Kind!=semantic.LocalBinding&&binding.Kind!=semantic.IterationBinding){
+		c.fail(name,"only root bindings and root-frame loop locals are supported")
+		return 0,false
+	}
+	if c.program.Slots>=bytecode.MaxSlots{c.fail(name,"global slot limit exceeded");return 0,false}
+	slot:=c.program.Slots
+	c.program.Slots++
+	c.slots[id]=slot
+	return slot,true
+}
+
+func(c *compiler) beginLoop(node ast.Statement,iter ast.Expression)*compiledLoop{
+	id:=c.checked.Analysis.Loops[node].ID
+	if id==0||c.nextLoop>=bytecode.MaxSlots{c.fail(node,"missing loop identity or loop marker limit exceeded");return nil}
+	if c.loops==nil{c.loops=make(map[semantic.LoopID]*compiledLoop)}
+	marker:=c.nextLoop;c.nextLoop++
+	op:=bytecode.LoopEnter
+	if iter!=nil{
+		c.expression(iter)
+		op=bytecode.ForEnter
+	}
+	c.emit(op,marker,node.Span())
+	loop:=&compiledLoop{marker:marker,start:uint32(len(c.instructions))}
+	c.loops[id]=loop
+	return loop
+}
+
+func(c *compiler) endLoop(node ast.Statement,loop *compiledLoop,exit int){
+	c.emit(bytecode.Pop,0,node.Span())
+	c.emit(bytecode.JumpBack,loop.start,node.Span())
+	c.patch(exit)
+	for _,jump:=range loop.breaks{c.patch(jump)}
+	c.emit(bytecode.LoopLeave,loop.marker,node.Span())
+	c.constant(bytecode.Literal{Kind:types.Unit},node.Span())
+	delete(c.loops,c.checked.Analysis.Loops[node].ID)
+}
+
+func(c *compiler) whileLoop(node *ast.WhileStatement){
+	loop:=c.beginLoop(node,nil);if loop==nil{return}
+	c.expression(node.Condition)
+	exit:=c.emit(bytecode.JumpFalse,0,node.Condition.Span())
+	c.block(node.Body)
+	c.endLoop(node,loop,exit)
+}
+
+func(c *compiler) forLoop(node *ast.ForInStatement){
+	kind:=c.checked.Analysis.Types[node.Iterable].Kind()
+	if kind!=types.Array&&kind!=types.Range{c.fail(node,"compiled for-in requires Array or Range");return}
+	loop:=c.beginLoop(node,node.Iterable);if loop==nil{return}
+	slot,ok:=c.allocateSlot(node.Variable);if !ok{return}
+	c.emit(bytecode.ForNext,slot,node.Variable.Span())
+	exit:=c.emit(bytecode.JumpFalse,0,node.Span())
+	c.block(node.Body)
+	c.endLoop(node,loop,exit)
+}
+
+func(c *compiler) loopTransfer(node ast.Statement,again bool){
+	loop:=c.loops[c.checked.Analysis.Controls[node]]
+	if loop==nil{c.fail(node,"unavailable compiled loop target");return}
+	c.emit(bytecode.LoopReset,loop.marker,node.Span())
+	if again{c.emit(bytecode.JumpBack,loop.start,node.Span());return}
+	loop.breaks=append(loop.breaks,c.emit(bytecode.Jump,0,node.Span()))
+}
+
+func(c *compiler) rangeCall(node *ast.CallExpression){
+	name,ok:=node.Function.(*ast.Identifier)
+	if !ok{c.fail(node,"unsupported compiled call");return}
+	binding:=c.checked.Analysis.Bindings[c.checked.Analysis.References[name].Binding]
+	if binding.Kind!=semantic.BuiltinBinding||binding.Symbol.Name!="range"||len(node.Arguments)<1||len(node.Arguments)>3{
+		c.fail(node,"unsupported compiled call");return
+	}
+	for _,arg:=range node.Arguments{c.expression(arg)}
+	c.emit(bytecode.Range,uint32(len(node.Arguments)),node.Span())
+}

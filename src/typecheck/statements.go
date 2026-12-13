@@ -14,6 +14,7 @@ func (c *checker) statementsExpected(nodes []ast.Statement, expected *types.Type
 	for i:=0;i<len(nodes);{
 		var current *types.Type
 		if end,decls:=ast.NominalForwardGroup(nodes,i);end>i{
+			if !c.prepareForwardImports(nodes[i:end]){return nil}
 			if c.nominalGroup(decls)==nil{return nil}
 			for j:=i;j<end;j++{
 				if ast.NominalGroupDeclaration(nodes[j]){current=types.UnitType}else{current=c.statementExpected(nodes[j],lastExpected(j,len(nodes),expected),ret)}

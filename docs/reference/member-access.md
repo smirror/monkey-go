@@ -145,9 +145,14 @@ nominal identity are preserved on re-export. Runtime registration shares
 the module initialization transaction. Constants on generic owners are
 supported when their declared type and initializer are closed and independent
 of the inherited parameters; all applications share that immutable value.
-Lazy associated functions, owner-dependent constants, qualified constant
-reads in constant initializers and owner parameters absent from callable
-signatures remain separate work. Compiler and SMT coverage remain separate.
+Associated functions accept ordinary by-name parameters, for example
+`choose(lazy value:i64)->i64 { value }`. Their checked callable modes
+apply equally to direct, generic, imported and first-class calls. Each
+use evaluates the argument afresh in its captured caller environment;
+unused arguments are not evaluated. Instance methods remain eager.
+Owner-dependent constants, qualified constant reads in constant
+initializers and owner parameters absent from callable signatures remain
+separate work. Compiler and SMT coverage remain separate.
 
 Prefer an inherent `impl Type` block to standalone `method` declarations.
 An unconditional interface implementation also inherits the declared owner

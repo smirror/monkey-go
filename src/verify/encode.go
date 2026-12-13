@@ -278,6 +278,17 @@ func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings,allo
 		if typ.Kind()==types.Defined || (len(n.Arguments)==1 && e.nodeType(n.Arguments[0]).Kind()==types.Defined){return e.definedConversion(n,typ,env)}
 		return e.numericConversion(n,typ,env)
 	}
+	if id:=e.analysis.MethodCalls[n];id!=0 {
+		return e.checkedMethodCall(n,id,typ,env,allowShared)
+	}
+	if contract:=e.analysis.ConstraintCalls[n];contract!=nil {
+		id,err:=e.checkedConstraintWitness(n,contract)
+		if err!=nil{return term{},err}
+		return e.checkedMethodCall(n,id,typ,env,allowShared)
+	}
+	if e.analysis.ImportedMethodCalls[n].Signature!=nil {
+		return term{},unsupported(n,"imported method call")
+	}
 	if field,ok:=n.Function.(*ast.FieldExpression);ok {
 		if e.analysis.TypeMembers[field] {
 			if tag:=ast.TaggedConstructor(field);tag!="" {return e.tag(n,tag,n.Arguments,typ,env)}
