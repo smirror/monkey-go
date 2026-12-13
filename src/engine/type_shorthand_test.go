@@ -40,6 +40,6 @@ func TestSequenceRankAndSize(t *testing.T) {
 	for _, typed := range []bool{false, true} {
 		s := NewSession(Options{Typed: typed})
 		executeTypedWant(t,s,`let a=[1,2,3]; let m=[1,2;3,4]; let t=m.toTensor(); (a.rank(),a.size(),m.rank(),m.size(),t.rank(),t.size())`, "(1, 3, 2, 4, 2, 4)")
-		executeTypedWant(t,s,`([1,2].push(3).size(), [[1],[2,3]].size(), Tensor.zeros[i64]([]).size(), Tensor.zeros[i64]([0,3]).size())`, "(3, 2, 1, 0)")
+		executeTypedWant(t,s,`([1,2].push(3).size(), [[1],[2,3]].size(), [42;].toTensor().reshape([]).unwrapOr([42;].toTensor()).size(), [1;].toTensor().broadcastTo([0,3]).unwrapOr([1;].toTensor()).size())`, "(3, 2, 1, 0)")
 	}
 }
