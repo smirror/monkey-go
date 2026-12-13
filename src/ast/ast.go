@@ -442,6 +442,7 @@ type CallExpression struct {
 	ConversionTarget *types.Type // checked static scalar conversion, no runtime receiver
 	NumericParseTarget *types.Type // checked Type.parse call, no runtime receiver
 	TensorZerosTarget *types.Type // checked numeric Tensor.zeros[T], no runtime receiver
+	TensorNarrowTarget *types.Type // checked explicit Tensor rank conversion
 	BuiltinTarget string // checked Option/Result tag, independent of lexical value bindings
 	CheckedSignature *types.Type // checked callable instance, including receiver for methods
 }

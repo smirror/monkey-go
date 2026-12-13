@@ -77,6 +77,7 @@ type Result struct {
 	importedAssociated map[*ast.FieldExpression]types.ID
 	associatedOwners map[*ast.LetStatement]types.ID
 	tensorZerosTargets map[*ast.CallExpression]*types.Type
+	tensorNarrowTargets map[*ast.CallExpression]*types.Type
 	dynamicCoercions map[ast.Expression]dynamicCoercion
 }
 
@@ -151,6 +152,7 @@ func checkMemberPass(program *ast.Program, previous *State, imports ImportResolv
 		importedAssociated:make(map[*ast.FieldExpression]types.ID),
 		associatedOwners:make(map[*ast.LetStatement]types.ID),
 		tensorZerosTargets:make(map[*ast.CallExpression]*types.Type),
+		tensorNarrowTargets:make(map[*ast.CallExpression]*types.Type),
 		dynamicCoercions:make(map[ast.Expression]dynamicCoercion),
 	}
 	if len(result.Diagnostics) != 0 {
@@ -249,6 +251,7 @@ func (c *checker) finish() {
 	for fn,typ:=range c.result.functionTemplates{c.result.functionTemplates[fn]=c.solver.Resolve(typ)}
 	for expr,typ:=range c.result.specializedValues{c.result.specializedValues[expr]=c.solver.Resolve(typ)}
 	for call,typ:=range c.result.callSignatures{c.result.callSignatures[call]=c.solver.Resolve(typ)}
+	for call,typ:=range c.result.tensorNarrowTargets{c.result.tensorNarrowTargets[call]=c.solver.Resolve(typ)}
 	for expr,coercion:=range c.result.dynamicCoercions {
 		coercion.source=c.solver.Resolve(coercion.source)
 		c.result.dynamicCoercions[expr]=coercion

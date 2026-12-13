@@ -33,6 +33,7 @@ type TypeExpression struct {
 	Qualifier token.Token // optional module namespace in a named type
 	Form       TypeForm
 	Shorthand  bool // normalized constructor syntax; parser ambiguity metadata only
+	TensorRank string // canonical nonnegative rank literal; empty for dynamic rank
 	Arguments  []*TypeExpression
 	Parameters []TypeParameter
 	TypeParameters []*TypeExpression // quantified callable binders
@@ -65,7 +66,13 @@ func (t *TypeExpression) namedString() string {
 	if len(t.Arguments) == 0 {
 		return name + annotationString(": ",t.Constraint)
 	}
-	return name + "[" + typeStrings(t.Arguments, ", ") + "]"
+	return name + "[" + t.namedArguments() + "]"
+}
+
+func (t *TypeExpression) namedArguments() string {
+	args := typeStrings(t.Arguments, ", ")
+	if t.TensorRank != "" { return args + ", " + t.TensorRank }
+	return args
 }
 
 func (t *TypeExpression) functionString() string {

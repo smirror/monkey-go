@@ -12,6 +12,10 @@ func TestCollectionTypeShorthand(t *testing.T) {
 		{"[i64;]", "Matrix[i64]"},
 		{"Tensor[i64,1]", "Array[i64]"},
 		{"Tensor[i64,2]", "Matrix[i64]"},
+		{"Tensor[i64,0]", "Tensor[i64, 0]"},
+		{"Tensor[i64,3]", "Tensor[i64, 3]"},
+		{"Tensor[i64,64]", "Tensor[i64, 64]"},
+		{"Tensor[Tensor[i64,0],0x3]?", "Option[Tensor[Tensor[i64, 0], 3]]"},
 		{"Tensor[Tensor[i64,1],1]", "Array[Array[i64]]"},
 		{"Tensor[i64,0x2]?", "Option[Matrix[i64]]"},
 		{"[[i64;]]", "Array[Matrix[i64]]"},
@@ -46,7 +50,7 @@ func TestCollectionTypeShorthand(t *testing.T) {
 func TestMalformedCollectionTypes(t *testing.T) {
 	for _,source:=range []string{
 		"let x: [] = []", "let x: [i64, Bool] = []",
-		"let x: Tensor[i64,0] = []", "let x: Tensor[i64,3] = []",
+		"let x: Tensor[i64,65] = []", "let x: Tensor[i64,1+2] = []",
 		"let x: Tensor[i64,-1] = []", "let x: Tensor[i64,1,2] = []",
 		"let x: Tensor[i64,999999999999999999999999] = []",
 		"let x: [;] = []", "let x: [i64;2] = []", "let x: [i64;;] = []", "let x: [i64;Bool] = []",
