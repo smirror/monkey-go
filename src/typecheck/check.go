@@ -73,6 +73,8 @@ type Result struct {
 	numericParseValues map[*ast.FieldExpression]*types.Type
 	associatedValues map[*ast.FieldExpression]semantic.BindingID
 	contextualMatrices map[*ast.ArrayLiteral]*ast.MatrixLiteral
+	importedAssociated map[*ast.FieldExpression]types.ID
+	associatedOwners map[*ast.LetStatement]types.ID
 	tensorZerosTargets map[*ast.CallExpression]*types.Type
 	dynamicCoercions map[ast.Expression]dynamicCoercion
 }
@@ -144,6 +146,8 @@ func checkMemberPass(program *ast.Program, previous *State, imports ImportResolv
 		numericParseValues:make(map[*ast.FieldExpression]*types.Type),
 		associatedValues:make(map[*ast.FieldExpression]semantic.BindingID),
 		contextualMatrices:make(map[*ast.ArrayLiteral]*ast.MatrixLiteral),
+		importedAssociated:make(map[*ast.FieldExpression]types.ID),
+		associatedOwners:make(map[*ast.LetStatement]types.ID),
 		tensorZerosTargets:make(map[*ast.CallExpression]*types.Type),
 		dynamicCoercions:make(map[ast.Expression]dynamicCoercion),
 	}
