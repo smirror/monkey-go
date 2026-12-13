@@ -79,9 +79,9 @@ including through specialization, callbacks and higher-rank values.
 Automatic inference of method constraints is not supported. See
 [interface constraints](interface-constraints.md).
 
-Anonymous interface bounds use `fn read(value: impl Reader) { value.read() }`.
-Each such parameter adds an independent quantified binder after any named
-binders; only named type arguments can be specified explicitly at calls.
+Use named type parameters for all interface bounds, including independent
+arguments such as `fn compare[A: Reader, B: Reader](a: A, b: B)`.
+The old anonymous parameter spelling is not accepted.
 
 A member containing an explicitly generic callable, such as a module export,
 can also be specialized with `lib.identity[i64](42)`. Member brackets keep

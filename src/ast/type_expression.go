@@ -14,7 +14,6 @@ const (
 	UnionType
 	FunctionType
 	GroupedType
-	ImplType // parser-only anonymous bound before normalization
 	DynamicType
 	ConstraintIntersection // parser-only conjunction of named generic bounds
 )
@@ -52,8 +51,6 @@ func (t *TypeExpression) String() string {
 		return t.functionString()
 	case GroupedType:
 		return "(" + typeStrings(t.Arguments, ", ") + ")"
-	case ImplType:
-		return "impl " + t.Constraint.String()
 	case DynamicType:
 		return "dyn " + t.Constraint.String()
 	default:

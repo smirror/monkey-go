@@ -23,11 +23,6 @@ func (p *Parser) parseCallableHeader(kind token.TokenType) (callableHeader, bool
 	}
 	header.params = p.parseFunctionParameters(kind)
 	if !p.curTokenIs(token.RPAREN) { return header,false }
-	if kind == token.FUNCTION {
-		for _, param := range header.params {
-			param.Annotation = anonymousParameter(param.Annotation,&header.typeParams)
-		}
-	}
 	header.result, ok = p.parseOptionalResultType(kind)
 	return header, ok
 }

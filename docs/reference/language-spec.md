@@ -680,9 +680,9 @@ Generic nominal types use square brackets: `struct Box[T] { value: T }` and
 `enum Choice[T] { Empty, Value(T) }`. See [named types](type-declarations.md)
 and [enum types](enum-types.md) for construction and inference rules.
 
-The shorthand `fn read(value: impl Reader) { value.read() }` introduces a fresh
-anonymous generic type parameter for that argument. No interface value or
-new dynamic dispatch semantics are introduced. See [interface constraints](interface-constraints.md).
+Use named generic parameters for interface bounds, for example
+`fn read[T: Reader](value: T) { value.read() }`. Use distinct named parameters
+for independently inferred arguments. See [interface constraints](interface-constraints.md).
 
 ### Standard tag constructor aliases
 

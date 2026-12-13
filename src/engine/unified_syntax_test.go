@@ -10,14 +10,14 @@ struct Number { value:i64 }
 enum Signal { Empty, Value(i64) }
 impl Number: Reader { read(self){self.value} }
 impl Signal: Reader { read(self){match self{Signal.Empty=>0,Signal.Value(n)=>n}} }
-fn compare(a:impl Reader,b:impl Reader){a.read()==b.read()}
+fn compare[A:Reader,B:Reader](a:A,b:B){a.read()==b.read()}
 macro twice(x){x+x}
 let n=new Number{value:twice(21)}
 compare(n,Signal.Value(42))
 `,"true")
 	executeTypedWant(t,s,"struct Box[T] { value:T }; method Box[i64].double(self){self.value*2}; new Box{value:21}.double()","42")
-	executeTypedWant(t,s,"fn keep[T](x:T,reader:impl Reader)->T{x}; keep[String](\"text\",n)","text")
-	executeTypedWant(t,s,"fn read(x:impl Reader){x.read()}; let f:fn(impl Reader)->i64=read; f(Signal.Value(42))","42")
+	executeTypedWant(t,s,"fn keep[T,R:Reader](x:T,reader:R)->T{x}; keep[String,Number](\"text\",n)","text")
+	executeTypedWant(t,s,"fn read[R:Reader](x:R){x.read()}; let f:fn[R:Reader](R)->i64=read; f(Signal.Value(42))","42")
 	executeTypedWant(t,s,"let a=Option.Some(42); match a{Option.Some(v)=>v,Option.None=>0}","42")
 	executeTypedWant(t,s,"let r:Result[i64,String]=Result.Err(\"bad\"); match r{Result.Ok(v)=>v,Result.Err(_)=>42}","42")
 	executeTypedWant(t,s,"let x=[42][0]; if x!=Option.None{x}else{0}","42")
