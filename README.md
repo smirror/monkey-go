@@ -40,6 +40,7 @@ Run or check a `.mk` source file:
 ./monkey check program.mk
 ./monkey check --types program.mk
 ./monkey run --types program.mk
+./monkey run --engine=vm program.mk
 ./monkey repl --types
 ```
 
@@ -50,7 +51,7 @@ let message = "Hello, Monkey!";
 print(message);
 ```
 
-`run` executes the file; `check` parses and expands macros without evaluating it. The optional `--types` flag enables static checking (and typed execution for `run` and `repl`). Running without a subcommand starts the REPL. See [typed execution](docs/reference/typed-execution.md) for details.
+`run` executes the file; `check` parses and expands macros without evaluating it. The optional `--types` flag enables static checking (and typed execution for `run` and `repl`). `run --engine=vm` explicitly selects the experimental checked VM file backend; the interpreter remains the default. Running without a subcommand starts the REPL. See [typed execution](docs/reference/typed-execution.md) for details.
 
 ### Runtime permissions and arguments
 
