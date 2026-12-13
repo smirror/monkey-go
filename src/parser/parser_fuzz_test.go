@@ -9,7 +9,7 @@ import (
 
 func FuzzParser(f *testing.F) {
 	for _, input := range []string{
-		"let value2: Array[Option[i64]]=[];", "let a:{String:[i64?]}={};", "let t:(i64,)=(1,);", "fn(lazy x:[i64])->i64?{none()}", "f[x?](42)", "let broken:{i64:}={};", "fn(lazy x: fn(i64) -> String) -> () {}", "let x: i64 | = 1;", "1.25 + 2e-3", "1e+", "1e999", "1.2.3",
+		"let value2: Array[Option[i64]]=[];", "let m:[i64;]=[1;2]", "f[[i64;]]([1;])", "let bad:[i64;2]=[]", "let a:{String:[i64?]}={};", "let t:(i64,)=(1,);", "fn(lazy x:[i64])->i64?{none()}", "f[x?](42)", "let broken:{i64:}={};", "fn(lazy x: fn(i64) -> String) -> () {}", "let x: i64 | = 1;", "1.25 + 2e-3", "1e+", "1e999", "1.2.3",
 		"", "let x = 1; x + 2;", "let = 1;", "let x = ;", "return ;", "return +;", "()", "(())", "fn() { return }()", "1 + ;",
 		"for i in range(3) {", "if (true) { 10", "fn(x) { return x", "(",
 		"[1,]", "f(,)", "if (;) {}", "\x00let x = 1", "\xff+1",

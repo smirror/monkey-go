@@ -9,7 +9,10 @@
 > annotation is [T;], Matrix[T] or Tensor[T, 2] (equivalent types). The target shape()
 > result is Array[i64]; transpose() remains available for rank two.
 
-Ordinary arrays and rectangular matrices are separate types.
+Ordinary arrays and rectangular matrices are separate types. The type
+annotation `[T;]` is shorthand for `Matrix[T]`; `[[T]]` is still a nested
+Array. The semicolon marks rank two, not a fixed axis length. `[T; N]` is
+not supported.
 
 ```monkey
 let a = [[1, 2], [3]]; // Array[Array[i64]], ragged rows allowed

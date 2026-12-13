@@ -20,3 +20,11 @@ func TestTypeShorthandModuleIdentity(t *testing.T) {
 	s:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:files}})
 	executeTypedWant(t,s,`let lib=import("lib.mk"); let a:[i64?]=lib.make(); let b:lib.Values=a; a==b`,"true")
 }
+
+func TestMatrixTypeShorthandExecution(t *testing.T) {
+	s := NewSession(Options{Typed: true})
+	executeTypedWant(t, s, `let mut m:[i64;]=[1,2;3,4]; let original:Matrix[i64]=m; m[0,1]=42; (original,m)`, "([1, 2; 3, 4], [1, 42; 3, 4])")
+	executeTypedWant(t, s, `fn id[T](x:T)->T{x}; id[[i64;]]([1;2])`, "[1; 2]")
+	executeTypedWant(t, s, `alias Grid[T]=[T;]; let g:Grid[i64]=[42;]; g.get(0,0)`, "Some(42)")
+	executeTypedWant(t, s, `let a:[i64;]?=some([1;2]); a`, "Some([1; 2])")
+}
