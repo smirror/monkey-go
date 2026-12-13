@@ -126,6 +126,10 @@ func (p *Parser) parseNamedType(qualified bool) *ast.TypeExpression {
 	if !p.peekTokenIs(token.LBRACKET) {
 		return named
 	}
+	return p.parseNamedTypeArguments(named)
+}
+
+func (p *Parser) parseNamedTypeArguments(named *ast.TypeExpression) *ast.TypeExpression {
 	p.nextToken()
 	for {
 		p.nextToken()

@@ -17,6 +17,15 @@ func (c *checker) sequenceMeasureBuiltin(call *builtinInvocation) *types.Type {
 }
 
 func (c *checker) denseViewBuiltin(call *builtinInvocation) *types.Type {
+	switch call.name {
+	case "dense_rank", "dense_size":
+		return c.sequenceMeasureBuiltin(call)
+	default:
+		return c.denseTransformBuiltin(call)
+	}
+}
+
+func (c *checker) denseTransformBuiltin(call *builtinInvocation) *types.Type {
 	receiver:=c.builtinArg(call,0,nil)
 	switch receiver.Kind(){
 	case types.Matrix,types.Tensor:
