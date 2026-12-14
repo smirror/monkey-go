@@ -84,16 +84,12 @@ func normalSignal(s string)string{
 	return app("=",s,"0")
 }
 
-func(e *encoder) scopedControlBlock(n *ast.BlockStatement,env bindings)(controlOutcome,map[string]term,error){
+func(e *encoder) scopedControlBlock(n *ast.BlockStatement,env bindings)(controlOutcome,error){
 	if !hasControl(n,false){
-		v,h,err:=e.scopedBlock(n,env,true)
-		return normalControl(v),h,err
+		v,err:=e.block(n,env,false,true)
+		return normalControl(v),err
 	}
-	before:=e.localHeap
-	e.localHeap=maps.Clone(before)
-	defer func(){e.localHeap=before}()
-	out,err:=e.controlBlock(n,env)
-	return out,e.localHeap,err
+	return e.controlBlock(n,env)
 }
 
 // Translate every statement, including unsupported unreachable syntax,
@@ -106,17 +102,11 @@ func(e *encoder) controlBlock(n *ast.BlockStatement,env bindings)(controlOutcome
 		if err:=e.charge();err!=nil{return controlOutcome{},err}
 		run:=normalSignal(out.signal)
 		next:=maps.Clone(env)
-		before:=e.localHeap
-		e.localHeap=maps.Clone(before)
 		part,err:=e.controlStatement(n,stmt,next)
-		after:=e.localHeap
-		e.localHeap=before
 		if err!=nil{return controlOutcome{},err}
 		safe=e.define("Bool",all(safe,app("=>",run,part.value.safe)))
 		e.mergeLoopState(env,next,run)
-		e.mergeHeap(after,run)
 		for id,value:=range next{if _,ok:=env[id];!ok{env[id]=value}}
-		for id,value:=range after{if _,ok:=e.localHeap[id];!ok{e.localHeap[id]=value}}
 		out.returned=e.selectReturned(run,part.returned,out.returned)
 		out.signal=e.selectSignal(run,part.signal,out.signal)
 		out.value=part.value
@@ -179,18 +169,15 @@ func(e *encoder) controlIf(n *ast.IfExpression,env bindings)(controlOutcome,erro
 	t:=e.nodeType(n)
 	if err:=e.register(t);err!=nil{return controlOutcome{},unsupported(n,err.Error())}
 	left,right:=maps.Clone(env),maps.Clone(env)
-	a,heapA,err:=e.scopedControlBlock(n.Consequence,left)
+	a,err:=e.scopedControlBlock(n.Consequence,left)
 	if err!=nil{return controlOutcome{},err}
 	b:=normalControl(controlUnit("true"))
-	heapB:=maps.Clone(e.localHeap)
 	if n.Alternative!=nil{
-		b,heapB,err=e.scopedControlBlock(n.Alternative,right)
+		b,err=e.scopedControlBlock(n.Alternative,right)
 		if err!=nil{return controlOutcome{},err}
 	}
 	e.mergeLoopState(env,right,app("not",cond.value))
 	e.mergeLoopState(env,left,cond.value)
-	e.mergeHeap(heapB,app("not",cond.value))
-	e.mergeHeap(heapA,cond.value)
 	safe:=all(cond.safe,app("ite",cond.value,a.value.safe,b.value.safe))
 	signal:=e.selectSignal(cond.value,a.signal,b.signal)
 	returned:=e.selectReturned(cond.value,a.returned,b.returned)

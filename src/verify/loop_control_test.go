@@ -33,7 +33,7 @@ func TestBoundedLoopControlZ3(t *testing.T){
 		t.Run(tc.name,func(t *testing.T){
 			rt:=engine.NewSession(engine.Options{Typed:true}).Execute("control.mk",tc.source+"; "+tc.run)
 			if len(rt.Diagnostics)!=0||rt.Value==nil||rt.Value.Inspect()!=tc.runtime{t.Fatalf("runtime: %+v; want %s",rt,tc.runtime)}
-			q:=build(t,tc.source,verify.Options{Function:"f",Prove:true,MaxLoopIterations:tc.bound,LocalRefEffects:true})
+			q:=build(t,tc.source,verify.Options{Function:"f",Prove:true,MaxLoopIterations:tc.bound})
 			ctx,cancel:=context.WithTimeout(context.Background(),10*time.Second);defer cancel()
 			got,err:=verify.Solve(ctx,q);if err!=nil||got.Status!=tc.want{t.Fatalf("got %+v %v; want %s\n%s",got,err,tc.want,q.Script())}
 		})

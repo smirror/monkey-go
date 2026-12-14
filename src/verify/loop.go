@@ -27,7 +27,7 @@ func (e *encoder) statementExpression(node ast.Expression, env bindings, allowSt
 	ref:=e.analysis.References[path.Root]
 	root,present:=env[ref.Binding]
 	binding:=e.analysis.Bindings[ref.Binding]
-	if !present || !binding.Mutable || (ref.Use!=semantic.Write && ref.Use!=semantic.ReadWrite) || root.typ.Kind()==types.Ref {
+	if !present || !binding.Mutable || (ref.Use!=semantic.Write && ref.Use!=semantic.ReadWrite) {
 		return term{},unsupported(n,"assignment requires a mutable local value")
 	}
 	old,slots,err:=e.captureValuePath(path,root,env,n.Operator=="=")
@@ -85,11 +85,10 @@ func (e *encoder) whileControl(n *ast.WhileStatement, env bindings) (controlOutc
 			break
 		}
 		next := maps.Clone(env)
-		body,heap,err:=e.scopedControlBlock(n.Body,next)
+		body,err:=e.scopedControlBlock(n.Body,next)
 		if err != nil { return controlOutcome{}, err }
 		safe = e.define("Bool", app("and", safe, app("=>", run, body.value.safe)))
 		e.mergeLoopState(env,next,run)
-		e.mergeHeap(heap,run)
 		active=e.loopTransition(target,run,body,&out)
 	}
 	out.value=controlUnit(safe)
@@ -149,11 +148,10 @@ func (e *encoder) forControl(n *ast.ForInStatement, env bindings) (controlOutcom
 		}
 		next := maps.Clone(env)
 		next[id] = term{current, "true", types.I64}
-		body,heap,err:=e.scopedControlBlock(n.Body,next)
+		body,err:=e.scopedControlBlock(n.Body,next)
 		if err != nil { return controlOutcome{}, err }
 		safe = e.define("Bool", app("and", safe, app("=>", run, app("and", inRange(current, types.I64), body.value.safe))))
 		e.mergeLoopState(env,next,run)
-		e.mergeHeap(heap,run)
 		active=e.loopTransition(target,run,body,&out)
 	}
 	out.value=controlUnit(safe)
