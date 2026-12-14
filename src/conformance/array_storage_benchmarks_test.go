@@ -24,7 +24,7 @@ func TestExperimentalArrayWorkloadParity(t *testing.T){
 			for _,tc:=range []struct{source,kind,want string}{
 				{`let mut a=[1,2]; let b=a; a[0]=3; (a,b)`,"TUPLE","([3, 2], [1, 2])"},
 				{`let a=[3,1,2]; a.sort().reverse().rest().map(fn(x){x*2}).filter(fn(x){x>2})`,"ARRAY","[4]"},
-				{`let c=ref(1); let a=[c]; let b=a.push(c); c.write(42); b.get(-1).unwrapOr(c).read()`,"INTEGER","42"},
+				{`let mut state=1; let read=fn(){state}; let a=[read]; let b=a.push(read); state=42; b.get(-1).unwrapOr(read)()`,"INTEGER","42"},
 				{`let a=[1,"x"]; a.get(-1).unwrapOr("none")`,"STRING","x"},
 				{`let a=[[1,2],[3,4]]; match a.toMatrix(){Result.Ok(m)=>m.shape(), Result.Err(_)=>[0,0]}`,"ARRAY","[2, 2]"},
 			}{

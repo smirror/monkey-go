@@ -1,6 +1,9 @@
 package engine
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestRemovedRefFactory(t *testing.T){
 	for _,typed:=range []bool{false,true}{
@@ -22,5 +25,10 @@ func TestOrdinaryRefNameAndReadWriteMethods(t *testing.T){
 
 func TestRefUnavailableInModule(t *testing.T){
 	s:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:memoryModules{"bad.mk":`let x=ref(1); {"x":x}`}}})
-	typedFailureWant(t,s,`import("bad.mk")`,"identifier not found: ref")
+	r:=s.Execute("caller.mk",`import("bad.mk")`)
+	if r.Value!=nil || len(r.Diagnostics)==0{t.Fatalf("expected module failure: %+v",r)}
+	for _,d:=range r.Diagnostics{
+		if strings.Contains(d.Message,"identifier not found: ref") && d.Span.Source!=nil && d.Span.Source.Name=="bad.mk"{return}
+	}
+	t.Fatalf("missing located module diagnostic: %+v",r.Diagnostics)
 }
