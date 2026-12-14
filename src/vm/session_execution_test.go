@@ -28,13 +28,25 @@ func TestPersistentMachineRestoresRootAfterError(t *testing.T){
  analysis:=engine.NewTypeSession()
  var compile compiler.Session
  runtime:=NewSession(Options{})
- for _,source:=range []string{"let mut x=1;fn fail()->i64{x=2;1/0};x","fail()","x"}{
-  p,reports:=compile.Compile(analysis.Analyze("repl.mk",source))
+ for _,tc:=range []struct{source,want string;failed bool}{
+  {"let mut x=1;fn fail()->i64{x=2;1/0};x","1",false},
+  {"fail()","",true},
+  {"x","2",false},
+ }{
+  p,reports:=compile.Compile(analysis.Analyze("repl.mk",tc.source))
   if len(reports)!=0{t.Fatal(reports)}
   result,accepted:=runtime.Append(p)
   if !accepted{t.Fatal(result)}
-  if source=="fail()"{if len(result.Diagnostics)!=1{t.Fatal(result)};continue}
-  if len(result.Diagnostics)!=0{t.Fatal(result)}
-  if source=="x"&&result.Value.Inspect()!="2"{t.Fatal(result.Value)}
+  assertPersistentResult(t,result,tc.want,tc.failed)
  }
+}
+
+func assertPersistentResult(t *testing.T,result Result,want string,failed bool){
+ t.Helper()
+ if failed{
+  if len(result.Diagnostics)!=1{t.Fatal(result)}
+  return
+ }
+ if len(result.Diagnostics)!=0{t.Fatal(result)}
+ if result.Value.Inspect()!=want{t.Fatal(result.Value)}
 }
