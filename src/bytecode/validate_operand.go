@@ -78,7 +78,7 @@ func(p *Program) validateMatchInstruction(inst Instruction,pc int)error{
 	switch inst.Op{
 	case EnumNew:return p.validateEnumOperand(inst.Arg)
 	case MatchPattern:return p.validateMatchOperand(inst.Arg,p.slotLimit(pc))
-	default:return p.validateExtendedUpdate(inst,pc)
+	default:return p.validateSessionInstruction(inst,pc)
 	}
 }
 
@@ -88,4 +88,12 @@ func validateForwardJump(target uint32, pc, count int) error {
 		return fmt.Errorf("invalid forward jump target")
 	}
 	return nil
+}
+
+func(p *Program) validateSessionInstruction(inst Instruction,pc int)error{
+	if inst.Op==Input{
+		if inst.Arg>1{return fmt.Errorf("invalid input arity")}
+		return nil
+	}
+	return p.validateExtendedUpdate(inst,pc)
 }

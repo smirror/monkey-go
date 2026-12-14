@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 	"monkey-go/src/evaluator"
+	"monkey-go/src/builtin"
+	"monkey-go/src/programio"
 	"monkey-go/src/bytecode"
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/object"
@@ -23,11 +25,13 @@ type Result struct {
 type Options struct {
 	Stdout io.Writer
 	Args []string
+	Stdin *programio.Lines
 }
 
 type machine struct {
 	stdout io.Writer
 	arguments *object.Builtin
+	input object.BuiltinFunction
 	program *bytecode.Program
 	globals []object.Object
 	stack []object.Object
@@ -45,7 +49,7 @@ func RunWithOptions(program *bytecode.Program, options Options) Result {
 	if err := program.Validate(); err != nil {
 		return failureResult(invalid(err.Error()))
 	}
-	m := machine{program: program, globals: make([]object.Object, program.Slots), stdout: options.Stdout, arguments: evaluator.ProgramArgsBuiltin(options.Args)}
+	m := machine{program: program, globals: make([]object.Object, program.Slots), stdout: options.Stdout, arguments: evaluator.ProgramArgsBuiltin(options.Args),input:sessionInput(options)}
 	return m.run()
 }
 
@@ -139,4 +143,10 @@ func (m *machine) returnValue(span token.Span) Result {
 		return failureResult(located(failure, span))
 	}
 	return Result{Value: values[0]}
+}
+
+func sessionInput(options Options)object.BuiltinFunction{
+	out:=options.Stdout
+	if out==nil{out=io.Discard}
+	return builtin.Input(options.Stdin,out)
 }

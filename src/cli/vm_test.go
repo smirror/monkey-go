@@ -27,7 +27,7 @@ func TestVMFileEngineDiagnostics(t *testing.T) {
 	}{
 		{"let = 1", "syntax error:", "", ExitUsage},
 		{"print(1);let n:i64=true", "type error:", "", ExitFailure},
-		{"print(1);input()", "compile error:", "", ExitFailure},
+		{"print(1);[1,2][:1]", "compile error:", "", ExitFailure},
 		{"print(1);1/0", "runtime error: division by zero", "1\n", ExitFailure},
 	} {
 		path := writeProgram(t, tc.source)

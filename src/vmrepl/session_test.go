@@ -50,7 +50,7 @@ func TestPersistentVMNoReplayAndFailures(t *testing.T){
 	s:=NewSession(vm.Options{Stdout:&out})
 	want(t,s,"let mut n=1;print(n);n","1")
 	fail(t,s,"n=9;print(n);let wrong:i64=true","cannot assign")
-	fail(t,s,"n=9;print(n);input()","unsupported")
+	fail(t,s,"n=9;print(n);[1,2][:1]","unsupported")
 	want(t,s,"n","1")
 	fail(t,s,"n=2;print(n);let installed=42;1/0;let missing=3","division by zero")
 	want(t,s,"installed+n","44")
@@ -75,7 +75,7 @@ func TestPersistentVMIteratorAndMacro(t *testing.T){
 	want(t,s,"n","4")
 	want(t,s,"let twice=macro(x){x+x}; ()","()")
 	want(t,s,"twice(21)","42")
-	fail(t,s,"let twice=macro(x){0}; input()","unsupported")
+	fail(t,s,"let twice=macro(x){0}; [1,2][:1]","unsupported")
 	want(t,s,"twice(21)","42")
 }
 

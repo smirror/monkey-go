@@ -167,3 +167,9 @@ inside-out. Final HashMap insertion is allowed for plain assignment only;
 compound assignments require an existing key. Array updates use the same
 value-only primitive as the interpreter, with no AST execution. Dense
 higher-rank Tensor paths remain unsupported.
+
+Input supports direct checked input() and input(prompt) calls using the
+existing value-only line reader. The VM receives an optional Stdin grant;
+nil returns Err(input_unavailable). CLI and REPL share one buffered line
+stream with source/program input, preserving EOF, CRLF, UTF-8 and prompt
+failure semantics. Module grants are independent and remain unsupported.

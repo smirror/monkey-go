@@ -4,6 +4,7 @@ import (
 	"monkey-go/src/compiler"
 	"monkey-go/src/engine"
 	"monkey-go/src/vm"
+	"monkey-go/src/programio"
 )
 
 // The VM always consumes a successful checked program. No interpreter
@@ -17,6 +18,6 @@ func executeVM(args []string, source string, streams Streams) int {
 	if len(reports) != 0 {
 		return reportDiagnostics(streams.Err, reports)
 	}
-	result := vm.RunWithOptions(program, vm.Options{Stdout: streams.Out, Args: args[1:]})
+	result := vm.RunWithOptions(program, vm.Options{Stdout: streams.Out, Args: args[1:],Stdin:programio.NewLines(streams.In)})
 	return reportDiagnostics(streams.Err, result.Diagnostics)
 }
