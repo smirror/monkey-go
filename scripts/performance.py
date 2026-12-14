@@ -130,6 +130,9 @@ def measure_processes(binary, directory, env, samples):
         ("check_typed_short", ["check", "--types", "short.mk"], ""),
         ("run_short", ["run", "short.mk"], "42\n"),
         ("run_typed_short", ["run", "--types", "short.mk"], "42\n"),
+        ("run_vm_short", ["run", "--engine=vm", "short.mk"], "42\n"),
+        ("run_interp_loop", ["run", "--types", "loop.mk"], "499500\n"),
+        ("run_vm_loop", ["run", "--engine=vm", "loop.mk"], "499500\n"),
         ("run_typed_data", ["run", "--types", "data.mk"], "6000\n"),
         ("run_typed_module", ["run", "--types", "--module-root", ".", "entry.mk"], "42\n"),
     ]
