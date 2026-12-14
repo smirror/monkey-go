@@ -52,7 +52,14 @@ func TestTupleBytecodeErrorParity(t *testing.T) {
 	if len(got.Diagnostics) != 1 || len(want.Diagnostics) != 1 {
 		t.Fatal(got.Diagnostics, want.Diagnostics)
 	}
-	if got.Diagnostics[0].Message != want.Diagnostics[0].Message || got.Diagnostics[0].Kind != want.Diagnostics[0].Kind || got.Diagnostics[0].Span.Start != want.Diagnostics[0].Span.Start {
+	a, b := got.Diagnostics[0], want.Diagnostics[0]
+	if a.Message != b.Message {
+		t.Fatal(got.Diagnostics, want.Diagnostics)
+	}
+	if a.Kind != b.Kind {
+		t.Fatal(got.Diagnostics, want.Diagnostics)
+	}
+	if a.Span.Start != b.Span.Start {
 		t.Fatal(got.Diagnostics, want.Diagnostics)
 	}
 }
