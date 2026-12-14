@@ -39,7 +39,7 @@ func (s *TypeSession) Analyze(filename, source string) *typecheck.Result {
 		*s = *NewTypeSession()
 	}
 	staged := s.modules.stage()
-	result, macros := analyzeSubmissionWithImports(filename,source,s.state,s.macros,staged.importer(modulePath(staged.options.Entry)))
+	result, macros := analyzeSubmissionWithImports(filename,source,s.state,s.macros,staged.dependencies(modulePath(staged.options.Entry)))
 	if result.Next != nil && len(result.Diagnostics) == 0 {
 		s.state = result.Next
 		s.macros = macros
@@ -61,11 +61,11 @@ func newTypeState() *typecheck.State {
 // Analyze a tentative source submission using the same boundary for
 // analysis-only clients and checked execution. Neither the lexical nor
 // macro snapshot is installed here; its caller owns the commit policy.
-func analyzeSubmissionWithImports(filename,source string,state *typecheck.State,macros *object.Environment,imports typecheck.ImportResolver) (*typecheck.Result,*object.Environment) {
+func analyzeSubmissionWithImports(filename,source string,state *typecheck.State,macros *object.Environment,dependencies typecheck.ModuleDependencies) (*typecheck.Result,*object.Environment) {
 	staged := macros.Capture()
 	program, diagnostics := prepare(filename, source, staged)
 	if len(diagnostics) != 0 {
 		return &typecheck.Result{Diagnostics: diagnostics}, staged
 	}
-	return typecheck.CheckWithImports(program.(*ast.Program), state, imports), staged
+	return typecheck.CheckWithDependencies(program.(*ast.Program), state, dependencies), staged
 }

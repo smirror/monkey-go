@@ -83,6 +83,7 @@ type Result struct {
 
 type checker struct {
 	imports ImportResolver
+	importedConstant AssociatedConstantResolver
 	precheckedImports map[*ast.CallExpression]*types.Type
 	moduleDefinition bool
 	ownedNominals map[types.ID]bool
@@ -124,16 +125,25 @@ func Check(program *ast.Program, previous *State) *Result {
 // CheckWithImports resolves statically known import dependencies through an
 // explicitly supplied source-analysis capability, never by evaluating code.
 func CheckWithImports(program *ast.Program, previous *State, imports ImportResolver) *Result {
-	return checkWithImports(program,previous,imports,false)
+	return CheckWithDependencies(program,previous,ModuleDependencies{Import:imports})
 }
 
 // CheckModule checks a separate module definition. Only its own nominal
 // types may acquire methods/impls; entry programs retain local extensions.
 func CheckModule(program *ast.Program, previous *State, imports ImportResolver) *Result {
-	return checkWithImports(program,previous,imports,true)
+	return CheckModuleWithDependencies(program,previous,ModuleDependencies{Import:imports})
 }
 
-func checkMemberPass(program *ast.Program, previous *State, imports ImportResolver,moduleDefinition bool,modes map[*ast.CallExpression][]semantic.ArgumentMode) *Result {
+// CheckWithDependencies extends static imports with immutable constant snapshots.
+func CheckWithDependencies(program *ast.Program, previous *State, dependencies ModuleDependencies) *Result {
+	return checkWithImports(program,previous,dependencies,false)
+}
+
+func CheckModuleWithDependencies(program *ast.Program, previous *State, dependencies ModuleDependencies) *Result {
+	return checkWithImports(program,previous,dependencies,true)
+}
+
+func checkMemberPass(program *ast.Program, previous *State, dependencies ModuleDependencies,moduleDefinition bool,modes map[*ast.CallExpression][]semantic.ArgumentMode) *Result {
 	if previous == nil || previous.names == nil {
 		previous = NewState(semantic.Options{})
 	}
@@ -159,7 +169,7 @@ func checkMemberPass(program *ast.Program, previous *State, imports ImportResolv
 		return result
 	}
 	c := &checker{
-		imports: imports, moduleDefinition:moduleDefinition,
+		imports: dependencies.Import, importedConstant:dependencies.AssociatedConstant, moduleDefinition:moduleDefinition,
 		ownedNominals:cloneOrMake(previous.ownedNominals),
 		moduleImports:cloneOrMake(previous.moduleImports),
 		result: result, bindings: maps.Clone(previous.bindings), schemes: maps.Clone(previous.schemes),

@@ -114,26 +114,32 @@ func(c *checker)checkedConstantConversion(n *ast.CallExpression)*types.Type{
 }
 
 
-// Authorize local type members before checking expressions, just as scalar
-// conversions are first screened and then authorized using checked metadata.
-// The exact qualifier arguments and ambiguity are checked by the ordinary
-// expression checker. Only the already-folded local binding may be read.
+// Authorize static constant candidates before typing, then use the exact
+// checked resolution during folding. No runtime receiver is evaluated.
 func (c *checker) constantMemberCandidate(field *ast.FieldExpression) ast.Expression {
-	if !c.result.Analysis.TypeMembers[field] { return nil }
-	qualifier := ast.TypeQualifier(field)
-	if qualifier == nil || qualifier.Qualifier.Literal != "" { return nil }
-	var owner types.ID
-	if family := c.genericTypes[qualifier.Token.Literal]; family != nil {
-		owner = family.ID()
-	} else if layout := c.declaredTypes[qualifier.Token.Literal]; layout != nil {
-		owner = layout.NominalIdentity()
-	} else if alias := c.genericAliases[qualifier.Token.Literal]; alias.target!=nil {
-		owner = alias.target.NominalIdentity()
+	if owner,qualifier:=ast.ModuleTypeQualifier(field);qualifier!=nil {
+		return c.qualifiedConstantCandidate(owner,qualifier,field.Name.Literal)
 	}
-	if owner == "" { return nil }
-	return c.constants[c.associated[methodKey{owner, field.Name.Literal}]]
+	if !c.result.Analysis.TypeMembers[field] {return nil}
+	qualifier:=ast.TypeQualifier(field)
+	if qualifier==nil {return nil}
+	owner:=c.localConstantOwner(qualifier.Token.Literal)
+	if owner=="" {return nil}
+	if value:=c.constants[c.associated[methodKey{owner,field.Name.Literal}]];value!=nil {
+		return value
+	}
+	for _,namespace:=range c.moduleImports {
+		if value:=c.publicConstant(namespace,owner,field.Name.Literal);value!=nil {return value}
+	}
+	return nil
 }
 
 func (c *checker) checkedConstantMember(field *ast.FieldExpression) ast.Expression {
-	return c.constants[c.result.associatedValues[field]]
+	if id:=c.result.associatedValues[field];id!=0 {
+		return c.constants[id]
+	}
+	if owner:=c.result.importedAssociated[field];owner!="" && c.importedConstant!=nil {
+		return c.importedConstant(owner,field.Name.Literal)
+	}
+	return nil
 }
