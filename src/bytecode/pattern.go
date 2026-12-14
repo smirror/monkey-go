@@ -34,18 +34,11 @@ func (plan PatternPlan) validate(slots uint32) error {
 	pending := 1
 	seen := make(map[uint32]bool)
 	for _, step := range plan {
-		if pending == 0 {
-			return fmt.Errorf("trailing pattern nodes")
-		}
-		pending--
-		children, err := step.validate(slots, seen)
+		next, err := step.advance(pending, slots, seen)
 		if err != nil {
 			return err
 		}
-		pending += children
-		if pending > MaxStack {
-			return fmt.Errorf("pattern exceeds stack limit")
-		}
+		pending = next
 	}
 	if pending != 0 {
 		return fmt.Errorf("incomplete pattern")
@@ -73,4 +66,19 @@ func (step PatternStep) validate(slots uint32, seen map[uint32]bool) (int, error
 		return 0, fmt.Errorf("unknown pattern operation")
 	}
 	return 0, nil
+}
+
+func (step PatternStep) advance(pending int, slots uint32, seen map[uint32]bool) (int, error) {
+	if pending == 0 {
+		return 0, fmt.Errorf("trailing pattern nodes")
+	}
+	children, err := step.validate(slots, seen)
+	if err != nil {
+		return 0, err
+	}
+	next := pending - 1 + children
+	if next > MaxStack {
+		return 0, fmt.Errorf("pattern exceeds stack limit")
+	}
+	return next, nil
 }

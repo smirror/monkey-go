@@ -28,28 +28,44 @@ func (m *machine) destructure(index uint32) *object.Error {
 }
 
 func collectPatternBindings(plan bytecode.PatternPlan, value object.Object) ([]patternBinding, *object.Error) {
-	pending := []object.Object{value}
-	var bindings []patternBinding
+	state := patternMatch{pending: []object.Object{value}}
 	for _, step := range plan {
-		last := len(pending)-1
-		value := pending[last]
-		pending = pending[:last]
-		switch step.Kind {
-		case bytecode.PatternBind:
-			bindings = append(bindings, patternBinding{slot:step.Arg, value:value})
-		case bytecode.PatternTuple:
-			tuple, ok := value.(*object.Tuple)
-			if !ok || len(tuple.Elements) != int(step.Arg) {
-				return nil, invalid("tuple destructuring shape mismatch")
-			}
-			for i := len(tuple.Elements)-1; i >= 0; i-- {
-				pending = append(pending, tuple.Elements[i])
-			}
-		case bytecode.PatternUnit:
-			if _, ok := value.(*object.Unit); !ok {
-				return nil, invalid("destructuring requires Unit")
-			}
+		if failure := state.step(step); failure != nil {
+			return nil, failure
 		}
 	}
-	return bindings, nil
+	return state.bindings, nil
+}
+
+type patternMatch struct {
+	pending []object.Object
+	bindings []patternBinding
+}
+
+func (s *patternMatch) step(step bytecode.PatternStep) *object.Error {
+	last := len(s.pending)-1
+	value := s.pending[last]
+	s.pending = s.pending[:last]
+	switch step.Kind {
+	case bytecode.PatternBind:
+		s.bindings = append(s.bindings, patternBinding{slot:step.Arg, value:value})
+	case bytecode.PatternTuple:
+		return s.tuple(value, step.Arg)
+	case bytecode.PatternUnit:
+		if _, ok := value.(*object.Unit); !ok {
+			return invalid("destructuring requires Unit")
+		}
+	}
+	return nil
+}
+
+func (s *patternMatch) tuple(value object.Object, arity uint32) *object.Error {
+	tuple, ok := value.(*object.Tuple)
+	if !ok || len(tuple.Elements) != int(arity) {
+		return invalid("tuple destructuring shape mismatch")
+	}
+	for i := len(tuple.Elements)-1; i >= 0; i-- {
+		s.pending = append(s.pending, tuple.Elements[i])
+	}
+	return nil
 }
