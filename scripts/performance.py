@@ -123,6 +123,7 @@ def measure_processes(binary, directory, env, samples):
     (directory / "entry.mk").write_text(
         'let lib=import("lib.mk"); print(lib.add(2))\n'
     )
+    (directory / "loop.mk").write_text("let mut sum=0;for i in range(1000){sum+=i};print(sum)\n")
     cases = [
         ("help", ["help"], None),
         ("check_short", ["check", "short.mk"], ""),
