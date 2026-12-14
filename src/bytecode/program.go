@@ -23,6 +23,8 @@ type Program struct {
 	Patterns []PatternPlan
 	Records []RecordPlan
 	RecordPaths []RecordPath
+	Enums []EnumPlan
+	Matches []MatchPlan
 }
 
 func (p *Program) Validate() error {

@@ -153,7 +153,7 @@ func (m *machine) recordUpdateOperation(inst bytecode.Instruction)*object.Error{
 	case bytecode.RecordCapture:return m.captureRecordPath(inst.Arg)
 	case bytecode.RecordCommit:return m.commitRecordPath(inst.Arg)
 	case bytecode.RecordNew,bytecode.RecordField:return m.recordOperation(inst)
-	default:return invalid("unsupported instruction")
+	default:return m.matchOperation(inst)
 	}
 }
 

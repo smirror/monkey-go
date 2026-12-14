@@ -14,6 +14,12 @@ const (
 	PatternIgnore
 	PatternUnit
 	PatternRecord
+	PatternEnum
+	PatternLiteral
+	PatternNone
+	PatternSome
+	PatternOk
+	PatternErr
 )
 
 type PatternStep struct {
@@ -29,13 +35,19 @@ func (p *Program) validatePatternOperand(index, slots uint32) error {
 }
 
 func (plan PatternPlan) validate(slots uint32, records []RecordPlan) error {
+	seen:=make(map[uint32]bool)
+	return plan.validateTree(func(step PatternStep)(int,error){
+		return step.childCount(slots,seen,records)
+	})
+}
+
+func (plan PatternPlan) validateTree(children func(PatternStep)(int,error)) error {
 	if len(plan) == 0 || len(plan) > MaxStack {
 		return fmt.Errorf("invalid pattern size")
 	}
 	pending := 1
-	seen := make(map[uint32]bool)
 	for _, step := range plan {
-		next, err := step.advance(pending, slots, seen, records)
+		next, err := step.advance(pending, children)
 		if err != nil {
 			return err
 		}
@@ -87,11 +99,11 @@ func (step PatternStep) validateLeaf() error {
 	return nil
 }
 
-func (step PatternStep) advance(pending int, slots uint32, seen map[uint32]bool, records []RecordPlan) (int, error) {
+func (step PatternStep) advance(pending int, count func(PatternStep)(int,error)) (int, error) {
 	if pending == 0 {
 		return 0, fmt.Errorf("trailing pattern nodes")
 	}
-	children, err := step.childCount(slots, seen, records)
+	children, err := count(step)
 	if err != nil {
 		return 0, err
 	}

@@ -48,6 +48,7 @@ func (c *compiler) recordLiteral(node *ast.RecordLiteral) {
 
 func (c *compiler) recordField(node *ast.FieldExpression) {
 	if c.checked.Analysis.TypeMembers[node] {
+		if c.constructor(node,nil,node.Span()){return}
 		c.fail(node, "compiled type member requires interpreter")
 		return
 	}

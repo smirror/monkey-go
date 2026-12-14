@@ -20,7 +20,7 @@ func(c *compiler) allocateSlot(name *ast.Identifier)(uint32,bool){
 	frame:=c.checked.Analysis.Frames[binding.Frame]
 	if id==0||frame==nil||
 		(c.frame==0&&frame.Kind!=semantic.RootFrame)||(c.frame!=0&&binding.Frame!=c.frame)||
-		(binding.Kind!=semantic.GlobalBinding&&binding.Kind!=semantic.LocalBinding&&binding.Kind!=semantic.IterationBinding&&binding.Kind!=semantic.ParameterBinding){
+		(binding.Kind!=semantic.GlobalBinding&&binding.Kind!=semantic.LocalBinding&&binding.Kind!=semantic.IterationBinding&&binding.Kind!=semantic.ParameterBinding&&binding.Kind!=semantic.PatternBinding){
 		c.fail(name,"only root bindings and root-frame loop locals are supported")
 		return 0,false
 	}

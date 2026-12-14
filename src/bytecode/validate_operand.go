@@ -30,6 +30,10 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 		return p.validateRecordOperand(inst)
 	case CollectionMember:
 		if _,ok:=CollectionMemberSpec(inst.Arg); !ok { return fmt.Errorf("unknown collection member") }
+	case EnumNew:
+		return p.validateEnumOperand(inst.Arg)
+	case MatchPattern:
+		return p.validateMatchOperand(inst.Arg,p.slotLimit(pc))
 	case Destructure:
 		return p.validatePatternOperand(inst.Arg, p.slotLimit(pc))
 	case Convert:

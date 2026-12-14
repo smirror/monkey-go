@@ -133,3 +133,12 @@ the existing specialization cache. A constrained call uses the checked
 conformance witness and the original root method slot; it never performs
 runtime name lookup. Dynamic existential receivers and imported methods
 remain unsupported in bytecode.
+
+EnumNew uses a validated nominal variant descriptor and preserves payload
+evaluation order. MatchPattern consumes a subject and pure literal operands,
+then tests a bounded preorder plan. Tuple/record/binding steps share the
+destructuring machinery; enum identity, Option/Result tags and scalar
+literal equality extend it. A successful pattern installs fresh binding
+slots only after the complete match. Guards are evaluated in source order
+only for successful patterns; the subject is evaluated once. MatchFail is
+a defensive runtime diagnostic for invalid non-exhaustive bytecode.
