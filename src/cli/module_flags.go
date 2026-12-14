@@ -26,7 +26,7 @@ func runREPL(args []string, streams Streams) int {
 	switch *backend{
 	case "vm":
 		if *path!=""{return usageError(streams.Err,"VM module grants are not supported")}
-		return startREPL(streams,engine.ModuleOptions{},true,true)
+		return startREPL(streams,replExecution{typed:true,vm:true})
 	case "interp":
 	default:
 		return usageError(streams.Err,"unknown execution engine: "+*backend)
@@ -36,7 +36,7 @@ func runREPL(args []string, streams Streams) int {
 		return ioFailure(streams.Err, err)
 	}
 	defer closeRoot(root)
-	return startREPL(streams, modules, *typed,false)
+	return startREPL(streams,replExecution{modules:modules,typed:*typed})
 }
 
 // moduleGrant does not grant read_file/write_file access. The root is

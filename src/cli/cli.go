@@ -60,13 +60,19 @@ func showHelp(args []string, streams Streams) int {
 	return ExitOK
 }
 
-func startREPL(streams Streams, modules engine.ModuleOptions, typed, vm bool) int {
+type replExecution struct{
+	modules engine.ModuleOptions
+	typed bool
+	vm bool
+}
+
+func startREPL(streams Streams, mode replExecution) int {
 	current, _ := user.Current()
 	name := username(current)
 	if _, err := fmt.Fprintf(streams.Out, "Hello %s! This is the Monkey programming language!\nFeel free to type in commands\nType 'exit' or press Ctrl+D (EOF) to quit.\n", name); err != nil {
 		return ioFailure(streams.Err, err)
 	}
-	return finishREPL(streams, name, modules, typed,vm)
+	return finishREPL(streams, name, mode)
 }
 
 func username(current *user.User) string {
@@ -76,8 +82,8 @@ func username(current *user.User) string {
 	return current.Username
 }
 
-func finishREPL(streams Streams, name string, modules engine.ModuleOptions, typed,vm bool) int {
-	if !runREPLBackend(streams,modules,typed,vm) {
+func finishREPL(streams Streams, name string, mode replExecution) int {
+	if !runREPLBackend(streams,mode) {
 		return ExitFailure
 	}
 	if _, err := fmt.Fprintf(streams.Out, "Goodbye %s!\nSee you again!\n", name); err != nil {
@@ -172,7 +178,7 @@ func ioFailure(out io.Writer, err error) int {
 	return ExitFailure
 }
 
-func runREPLBackend(streams Streams,modules engine.ModuleOptions,typed,vm bool)bool{
-	if vm{return repl.RunWithVM(streams.In,streams.Out,streams.Err)}
-	return repl.RunWithOptions(streams.In,streams.Out,streams.Err,engine.Options{Modules:modules,Typed:typed})
+func runREPLBackend(streams Streams,mode replExecution)bool{
+	if mode.vm{return repl.RunWithVM(streams.In,streams.Out,streams.Err)}
+	return repl.RunWithOptions(streams.In,streams.Out,streams.Err,engine.Options{Modules:mode.modules,Typed:mode.typed})
 }

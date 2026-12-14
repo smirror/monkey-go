@@ -12,14 +12,20 @@ func TestVMSessionAppendKeepsRoot(t *testing.T){
 	p:=programForTest(t,bytecode.Instruction{Op:bytecode.Constant},bytecode.Instruction{Op:bytecode.Bind},bytecode.Instruction{Op:bytecode.Halt})
 	r,ok:=s.Append(p)
 	if !ok||len(r.Diagnostics)!=0||!s.InitializedRootSlot(0){t.Fatal(r)}
+	q:=appendLoadProgram(t,p)
+	r,ok=s.Append(q)
+	if !ok||len(r.Diagnostics)!=0||r.Value.Inspect()!="1"{t.Fatal(r)}
+	if _,ok:=s.Append(q);ok{t.Fatal("replayed image")}
+}
+
+func appendLoadProgram(t *testing.T,p *bytecode.Program)*bytecode.Program{
+	t.Helper()
 	q:=*p
 	code,err:=bytecode.Encode([]bytecode.Instruction{{Op:bytecode.Load},{Op:bytecode.Halt}})
 	if err!=nil{t.Fatal(err)}
 	q.Code=append(append([]byte(nil),p.Code...),code...)
 	q.Spans=append(append([]token.Span(nil),p.Spans...),token.Span{},token.Span{})
-	r,ok=s.Append(&q)
-	if !ok||len(r.Diagnostics)!=0||r.Value.Inspect()!="1"{t.Fatal(r)}
-	if _,ok:=s.Append(&q);ok{t.Fatal("replayed image")}
+	return &q
 }
 
 func TestVMSessionRejectsChangedPool(t *testing.T){
