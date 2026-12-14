@@ -9,6 +9,7 @@ import (
 )
 
 func (c *compiler) expression(node ast.Expression) {
+	if c.packDynamic(node){return}
 	if containsUnsupportedTensor(c.nodeType(node)){
 		c.fail(node,"unsupported compiled expression: Tensor requires interpreter")
 		return

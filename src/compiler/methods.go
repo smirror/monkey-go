@@ -50,6 +50,7 @@ func(c *compiler) methodCall(node *ast.CallExpression)bool{
 	site:=checkedMethodSite{node:node,id:analysis.MethodCalls[node],contract:analysis.ConstraintCalls[node]}
 	if site.id==0 && site.contract==nil{return false}
 	if !c.prepareMethodSite(&site){return true}
+	if c.dynamicMethod(site){return true}
 	if !c.loadMethod(site){return true}
 	c.emitMethodCall(site)
 	return true
@@ -113,15 +114,16 @@ func(c *compiler) methodSlot(site checkedMethodSite)(semantic.BindingID,uint32,b
 
 func(c *compiler) constraintMethod(field *ast.FieldExpression,contract *types.Interface)semantic.BindingID{
 	receiver:=c.nodeType(field.Left)
-	if receiver.Kind()==types.Dynamic{
-		c.fail(field,"compiled dynamic interface dispatch requires interpreter")
-		return 0
-	}
+	if id:=c.witnessMethod(receiver,contract,field.Name.Literal);id!=0{return id}
+	c.fail(field,"compiled interface dispatch requires a local concrete witness")
+	return 0
+}
+
+func(c *compiler) witnessMethod(receiver *types.Type,contract *types.Interface,name string)semantic.BindingID{
 	for _,w:=range c.witnesses{
 		if !types.Equal(w.Argument,receiver){continue}
 		if !contract.Includes(w.Contract){continue}
-		if id:=w.Methods[field.Name.Literal];id!=0{return id}
+		if id:=w.Methods[name];id!=0{return id}
 	}
-	c.fail(field,"compiled interface dispatch requires a local concrete witness")
 	return 0
 }

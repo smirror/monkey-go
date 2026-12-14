@@ -63,6 +63,7 @@ func sameProgramTables(old,next *bytecode.Program)bool{
 		samePrefix(old.TypeTargets,next.TypeTargets),samePrefix(old.Patterns,next.Patterns),
 		samePrefix(old.Records,next.Records),samePrefix(old.RecordPaths,next.RecordPaths),
 		samePrefix(old.Enums,next.Enums),samePrefix(old.Matches,next.Matches),
+		samePrefix(old.DynamicPacks,next.DynamicPacks),samePrefix(old.DynamicCalls,next.DynamicCalls),
 	}
 	return !slices.Contains(checks,false)
 }

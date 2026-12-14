@@ -25,6 +25,8 @@ type Program struct {
 	RecordPaths []RecordPath
 	Enums []EnumPlan
 	Matches []MatchPlan
+	DynamicPacks []DynamicPackPlan
+	DynamicCalls []DynamicCallPlan
 }
 
 func (p *Program) Validate() error {

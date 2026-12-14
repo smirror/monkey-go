@@ -34,6 +34,7 @@ type machine struct {
 	pc int
 	loops []loopFrame
 	calls []callFrame
+	dynamicMethods map[dynamicKey]*compiledClosure
 }
 
 func Run(program *bytecode.Program) Result {

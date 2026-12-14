@@ -1,9 +1,7 @@
 package compiler_test
 
 import (
-	"monkey-go/src/compiler"
-	"monkey-go/src/engine"
-	"testing"
+			"testing"
 )
 
 func TestVMUserMethods(t *testing.T){
@@ -31,9 +29,3 @@ func TestVMConcreteInterfaceWitnesses(t *testing.T){
 	}
 }
 
-func TestVMDynamicInterfaceUnsupported(t *testing.T){
-	source:=`interface Reader{read(self)->i64}; struct P{x:i64}; impl P:Reader{read(self){self.x}}; let x:dyn Reader=P{x:42}; x.read()`
-	checked:=engine.AnalyzeTypes("method.mk",source)
-	if len(checked.Diagnostics)!=0{t.Fatal(checked.Diagnostics)}
-	if p,reports:=compiler.Compile(checked);p!=nil||len(reports)==0{t.Fatal("dynamic interface accepted")}
-}

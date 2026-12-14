@@ -23,3 +23,12 @@ func (c *checker) coerceDynamic(node ast.Expression, actual, expected *types.Typ
 		return actual
 	}
 }
+
+// DynamicCoercion exposes checked existential packing, excluding sequence
+// widenings recorded in the same lowering table.
+func(r *Result) DynamicCoercion(expr ast.Expression)(source,target *types.Type){
+	if !canLower(r){return nil,nil}
+	packed:=r.dynamicCoercions[expr]
+	if packed.target.Kind()!=types.Dynamic{return nil,nil}
+	return packed.source,packed.target
+}
