@@ -50,8 +50,6 @@ var operations = map[string]string{
 	"errorValue": "error_value",
 	"andThen": "and_then",
 	"orElse": "or_else",
-	"read": "read_ref",
-	"write": "write_ref",
 }
 
 func Operation(name string) (string, bool) {

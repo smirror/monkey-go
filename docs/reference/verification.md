@@ -213,26 +213,13 @@ operations are admitted; dynamic dispatch and constrained method calls without a
 still rejected. A proof covers the reachable specializations, not every
 possible instantiation of a generic function.
 
-## Nonescaping reference effects
+## Local value effects
 
-Opt in with `--local-ref-effects`. Immutable local bindings may allocate
-`ref(value)`, create aliases, read with `.read()`, compare identity, and
-update with standalone `.write(value)` statements. Direct internal calls
-with Ref parameters may borrow those cells at the root of a stateful
-statement, initializer or final return; aliases of one cell share one
-heap entry. Returned ordinary values may include snapshots of payloads.
-The callee cannot publish newly allocated cells to its caller.
-
-Statement-level if branches and bounded loop iterations use heap snapshots
-and merge existing cells only on their selected paths. Ref allocations
-inside branches or iterations have fresh identities and cannot escape.
-Local value updates still require the explicit loop/state option.
-Nested expression calls with Ref arguments (including short-circuit
-operands), arbitrary captured state, external Ref inputs, Ref returns,
-Ref values nested in aggregates or payloads, mutable Ref bindings,
-effectful match branches and external I/O remain unsupported.
-This proves effects within the selected invocation tree, not an arbitrary
-externally shared heap or postconditions on external reference arguments.
+Mutable local value updates in bounded loops and statement-level conditionals
+use the explicit loop/state option. Captured mutable state and external I/O
+remain unsupported. Public Ref operations have been removed; the old reference
+effects option is temporarily retained during internal cleanup but has no
+source-level Ref operations to verify.
 
 ## Result values
 
@@ -247,11 +234,11 @@ Strict expression trees (arithmetic, constructors, eager direct calls,
 record/tuple/array literals, single-coordinate reads) preserve evaluation
 order, including diagnostics before a failed operand and skipping the
 remaining computation after it. Calls have independent return boundaries.
-Later statements, including supported shared Ref writes and bounded loops,
+Later statements, including bounded loops,
 are guarded by the remaining normal path. Err/None are not runtime errors.
 This slice deliberately rejects propagation in a short-circuit/conditional/
 match/loop body, multi-coordinate read, assignment, mutable initializer,
-Ref allocation or write, and other unsupported contexts. Such contexts
+and other unsupported contexts. Such contexts
 are rejected even when unreachable, rather than assumed safe.
 
 ## HashMap values
@@ -298,7 +285,7 @@ representations, string values and unsupported effects remain rejected.
 ## Bounded loop control
 
 A break exits its nearest loop, and continue skips the remaining body
-while retaining earlier local value and Ref writes. Nested loops consume
+while retaining earlier local value updates. Nested loops consume
 their own signals. Branches with a control signal are translated as
 statement-level if; unsupported expression-level exits are rejected.
 The encoder guards each later statement's effects and safety by the normal
@@ -330,7 +317,7 @@ return) is distinguished from normal fallthrough and recoverable failure.
 The function joins the returned value with the final normal value under
 its checked result descriptor. Each branch and iteration guards subsequent
 state, safety and cutoff obligations. Nested calls have independent return
-and loop targets. Ref mutations preceding an exit are preserved.
+and loop targets. Local updates preceding an exit are preserved.
 
 This slice does not admit control transfer inside arbitrary nested
 expressions, effectful match arms or combinations of early return and
@@ -350,7 +337,7 @@ rounding. Equality requires the same nominal identity and uses the
 payload's semantic equality, including floating signed zeros in arrays.
 Closed integer/Bool-based defined HashMap keys are supported; different
 nominal key types occupy disjoint key domains even when their SMT sorts
-coincide. String, Ref/callable wrappers, unsupported composite bases and
+coincide. String, callable wrappers, unsupported composite bases and
 recursive layouts still fail closed.
 
 ### Recursive nominal layout boundary

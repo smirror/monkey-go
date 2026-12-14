@@ -13,7 +13,7 @@ func TestIntrinsicMethodChainsAndIsolation(t *testing.T) {
 	executeTypedWant(t, s, "m.toArray().toMatrix()", "Ok([1, 2; 3, 4])")
 	executeTypedWant(t, s, "let get=fn(x:i64,y:i64){x+y}; get(1,2)", "3")
 	executeTypedWant(t, s, "m.get(0,1)", "Some(2)")
-	executeTypedWant(t, s, "let cell=ref(1); cell.write(42); cell.read()", "42")
+	executeTypedWant(t, s, "struct Reader{value:i64}; method Reader.read(self){self.value}; Reader{value:42}.read()", "42")
 	executeTypedWant(t, s, "\" a,b \".trim().split(\",\")", "[a, b]")
 	executeTypedWant(t, s, "err(\"bad\").orElse(fn(e){ok(e.len())})", "Ok(3)")
 }
@@ -32,7 +32,7 @@ func TestIntrinsicMethodsAreNotFreeFunctions(t *testing.T) {
 		for _, tc := range []struct{ source, name string }{
 			{"get([1],0)", "get"}, {"len([1])", "len"},
 			{"map([1],fn(x){x})", "map"}, {"to_array([1;])", "to_array"},
-			{"write_ref(ref(1),2)", "write_ref"}, {"is_some(none())", "is_some"},
+			{"write_ref(1,2)", "write_ref"}, {"is_some(none())", "is_some"},
 			{"let f=get;", "get"},
 		} {
 			typedFailureWant(t, s, tc.source, "identifier not found: "+tc.name)
@@ -47,7 +47,7 @@ func TestIntrinsicMethodRejections(t *testing.T) {
 	typedFailureWant(t, s, "[1,2].unknown()", "unknown method unknown")
 	typedFailureWant(t, s, "[1,2].get(true)", "cannot assign Bool to i64")
 	typedFailureWant(t, s, "let m=[1;2]; m.get(0)", "exactly two coordinates")
-	typedFailureWant(t, s, "ref(1).write(\"bad\")", "cannot assign String to i64")
+	typedFailureWant(t, s, "(1).write(2)", "unknown method write")
 	typedFailureWant(t, s, "let f=[1].get;", "unknown field get")
 	executeTypedWant(t, s, "struct Holder{get:fn(i64)->i64}; let h=Holder{get:fn(x:i64){x+1}}; h.get(41)", "42")
 }

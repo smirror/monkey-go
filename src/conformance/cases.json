@@ -2191,11 +2191,11 @@
     ]
   },
   {
-    "name": "explicit-ref-alias",
+    "name": "closure-alias",
     "steps": [
       {
         "file": "case.mk",
-        "source": "let r=ref(1); let a=r; a.write(42); r.read()",
+        "source": "let mut n=1; let set=fn(){n=42}; let alias=set; alias(); n",
         "want": {
           "value": {
             "type": "INTEGER",
@@ -2206,11 +2206,11 @@
     ]
   },
   {
-    "name": "explicit-ref-cycle",
+    "name": "closure-independent-bindings",
     "steps": [
       {
         "file": "case.mk",
-        "source": "let r=ref(1); r.write(r); r.read()==r",
+        "source": "let make=fn(){let mut n=0; fn(){n+=1;n}}; let a=make(); let b=make(); a()==1 && a()==2 && b()==1",
         "want": {
           "value": {
             "type": "BOOLEAN",
@@ -2221,11 +2221,11 @@
     ]
   },
   {
-    "name": "explicit-ref-value-boundary",
+    "name": "closure-in-tuple",
     "steps": [
       {
         "file": "case.mk",
-        "source": "let r=ref(1); let a=(r,); a[0].write(42); r.read()",
+        "source": "let mut n=1; let set=fn(){n=42}; let a=(set,); a[0](); n",
         "want": {
           "value": {
             "type": "INTEGER",

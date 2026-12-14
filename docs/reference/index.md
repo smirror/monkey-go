@@ -27,7 +27,7 @@ Use the following topic references for more detailed examples and rules.
 - [Type aliases and structs](./type-declarations.md)
 - [Enums](./enum-types.md)
 - [Value updates](./value-updates.md)
-- [Shared references](./ref-types.md)
+- [Shared state and closures](./ref-types.md)
 
 ## Functions and methods
 

@@ -90,11 +90,11 @@ Contradictory branches are still checked.
 
 Types include Bool, String, Unit, None, Never, Range, numeric types,
 Array[T], HashMap[K,V], Option[T], Result[T,E], Tuple[T, ...], Matrix[T],
-Ref[T], function signatures, unions, and declared nominal types. Never
+Tensor[T], function signatures, unions, and declared nominal types. Never
 denotes an expression with no normal result. Unions flatten nested unions,
 deduplicate members, and omit Never. Assignability supports identical
 types, widening to a containing union, Never, and None to Option[T].
-Mutable containers and Ref payloads are invariant. General overload
+Mutable containers are invariant. General overload
 solving and automatic higher-rank inference are not supported; use explicit
 annotations where necessary. See [higher-rank callable types](higher-rank-types.md).
 
@@ -111,8 +111,8 @@ Postfix `?` is checked only in a function with a known Option or Result
 result. It does not infer that result type or convert failure payloads.
 See [failure propagation](failure-propagation.md).
 
-Explicit shared state is provided by Ref[T]; its payload is invariant.
-See [shared references](ref-types.md) for creation, reading and writing.
+Shared lexical state is available through closures capturing mutable bindings.
+See [shared state](ref-types.md).
 
 Matrix[T] is a separate invariant structural constructor with runtime
 shape. Its two integer coordinates yield T | None, and its mutable-root

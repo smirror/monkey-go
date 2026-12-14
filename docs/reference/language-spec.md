@@ -588,8 +588,7 @@ a[8:2] // []
 
 Evaluate the receiver, then each present endpoint once from left to right;
 runtime errors and control transfers stop evaluation. Slices are ordinary
-values, not mutable views; nested values keep value semantics and explicit
-Ref objects keep their shared identity. Boxed arrays preserve independent
+values, not mutable views; nested values keep value semantics. Boxed arrays preserve independent
 Go-host element slots. Experimental immutable array storage shares ranges
 covering at least half the original base, copies small ranges, and flattens
 nested views. Strings materialize their selected code points. Array storage
@@ -625,9 +624,8 @@ diagnostics. See [failure propagation](failure-propagation.md).
 
 ### Explicit shared references
 
-`ref(value)`, `cell.read()` and `cell.write(value)` expose shared
-cells. A Ref is distinct from a mutable variable binding and compares
-by identity. See [shared references](ref-types.md).
+Mutable lexical bindings can be captured by closures. No public Ref type or
+factory is provided. See [shared state](ref-types.md).
 
 ### Rectangular matrices
 
@@ -650,7 +648,7 @@ Mutable root bindings also support named record field assignment and
 compound assignment, including mixed field/subscript paths. The nominal
 layout and declared field types are preserved; only the changed path is
 rebuilt after a successful RHS. Missing intermediate storage is a diagnostic.
-No implicit Ref dereference or field insertion is supported.
+No implicit dereference or field insertion is supported.
 See [value updates](value-updates.md).
 
 ### Compile-time constants

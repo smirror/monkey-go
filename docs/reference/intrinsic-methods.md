@@ -13,7 +13,6 @@ use such a name. A free function with the same name does not intercept a method 
 | Matrix | get(row, column), get([row, column]), shape(), rank(), size(), map(fn), toArray(), flatten() |
 | Option / None | isSome(), unwrapOr(fallback) |
 | Result | isOk(), errorValue(), unwrapOr(fallback), andThen(fn), orElse(fn) |
-| Ref | read(), write(value) |
 
 ```monkey
 let xs = [3, 1, 2];
@@ -21,8 +20,6 @@ let result = xs.map(fn(x) { x * 2 }).filter(fn(x) { x > 2 }).sort();
 let m = [1, 2; 3, 4];
 m.get(0, 1).unwrapOr(0);
 let a = m.toArray();
-let cell = ref(1);
-cell.write(42);
 cell.read();
 ```
 
@@ -32,12 +29,12 @@ read_file, write_file and import. User functions and macros are unchanged.
 
 A call evaluates the receiver once before its eager arguments. Intrinsic
 typing uses the existing operation rules, including contextual callbacks,
-Option/Result narrowing, invariant Ref payloads, and Matrix shape checks.
+Option/Result narrowing and Matrix shape checks.
 `shape()` returns `Array[i64]` for Array, Matrix and Tensor. Array shape contains
 one length, including `[0]` for an empty array; nested arrays are not flattened.
 `flatten()` produces rank one without recursively flattening nested elements.
 Value-returning operations do not mutate the receiver (e.g. push returns a
-new Array). Ref.write is the explicit shared-mutation boundary.
+new Array).
 
 Methods are not first-class bound values. To pass an operation
 as a callback, use an explicit function, e.g. fn(x) { x.len() }.

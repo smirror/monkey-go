@@ -19,7 +19,7 @@ func TestMixedRecursiveTypeRejections(t *testing.T){
 	for _,tc:=range []struct{source,want string}{
 		{`struct Root{child:Branch[i64]};struct Branch[T]{parent:Root}`,"cannot construct a finite value"},
 		{`struct Root{child:Branch[Never]};struct Branch[T]{value:T,parent:Option[Root]}`,"cannot construct a finite value"},
-		{`struct Root{child:Ref[Branch[i64]]};struct Branch[T]{parent:Root}`,"cannot construct a finite value"},
+		{`struct Root{child:(Branch[i64],i64)};struct Branch[T]{parent:Root}`,"cannot construct a finite value"},
 		{`struct Root{child:Branch[i64]};struct Branch[T]{parent:Root,next:Option[Branch[Array[T]]]}`,"growing type argument cycle"},
 		{`struct Root{child:Branch[i64]};type Barrier=i64;struct Branch[T]{value:T}`,"unknown or unsupported type"},
 		{`struct Root{child:Branch[i64]};let barrier=0;struct Branch[T]{parent:Root}`,"cannot construct a finite value"},

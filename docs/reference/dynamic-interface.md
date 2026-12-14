@@ -16,30 +16,28 @@ An already-built container is not implicitly converted to a container of
 dynamic values. The package retains the actual nominal value, interface
 identity, and the checked method contract. Only that contract's methods are
 accessible; known concrete receivers keep the existing direct call path.
-Assignment, argument passing, annotated collection literals and Ref payloads
+Assignment, argument passing, and annotated collection literals
 follow ordinary value semantics. Equality of packages uses the same contract
 and structural equality of their nominal payloads. A dynamic package cannot
 be downcast implicitly. Interfaces currently have closed eager method
 signatures; no generic/self-returning interface methods or vtable layout ABI
 are introduced. VM/SMT dynamic dispatch is not implemented in this slice.
 
-## Module and Ref boundaries
+## Module and value boundaries
 
 ```monkey
 // lib exports the Reader interface and a concrete Number that implements it.
 let lib = import("lib.mk");
-let cell: Ref[dyn lib.Reader] = ref(lib.make());
-let snapshot = cell.read();
+let mut current: dyn lib.Reader = lib.make();
+let snapshot = current;
 snapshot.read()
 ```
 
 The exported contract retains its original nominal identity. Importing
 an identically named interface from another module does not establish
-conformance. Ref construction and writes use the declared payload context:
-a concrete value is packed only after checking its explicit implementation.
-A Ref of a concrete type cannot be implicitly converted to Ref[dyn I].
-Reading a cell returns a value snapshot; aliasing the cell itself shares
-writes as usual.
+conformance. Assignment to a declared dynamic interface context packs a concrete value
+only after checking its explicit implementation. Reassignment does not change
+previously copied values. Existing containers remain invariant.
 
 ## Object safety
 

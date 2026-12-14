@@ -41,7 +41,7 @@ func TestConstantRejections(t *testing.T) {
 		{"const a=b; const b=a", "identifier not found: b"},
 		{"const a=1; a=2", "immutable binding"},
 		{"const a=[1]; a[0]=2", "immutable binding"},
-		{"const a=ref(1)", "not allowed in a constant expression"},
+		{"const a=some(1)", "not allowed in a constant expression"},
 		{"const a=print(1)", "not allowed in a constant expression"},
 		{"const a=read_file(\"x\")", "not allowed in a constant expression"},
 		{"const a=[1].len()", "not allowed in a constant expression"},
