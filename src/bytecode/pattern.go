@@ -46,33 +46,46 @@ func (plan PatternPlan) validate(slots uint32) error {
 	return nil
 }
 
-func (step PatternStep) validate(slots uint32, seen map[uint32]bool) (int, error) {
+func (step PatternStep) childCount(slots uint32, seen map[uint32]bool) (int, error) {
 	switch step.Kind {
 	case PatternTuple:
-		if step.Arg == 0 || step.Arg > MaxStack {
-			return 0, fmt.Errorf("invalid tuple pattern arity")
-		}
-		return int(step.Arg), nil
+		return step.tupleArity()
 	case PatternBind:
-		if step.Arg >= slots || seen[step.Arg] {
-			return 0, fmt.Errorf("invalid or duplicate pattern binding slot")
-		}
-		seen[step.Arg] = true
+		return 0, step.validateBinding(slots, seen)
 	case PatternIgnore, PatternUnit:
-		if step.Arg != 0 {
-			return 0, fmt.Errorf("unexpected pattern operand")
-		}
+		return 0, step.validateLeaf()
 	default:
 		return 0, fmt.Errorf("unknown pattern operation")
 	}
-	return 0, nil
+}
+
+func (step PatternStep) tupleArity() (int, error) {
+	if step.Arg == 0 || step.Arg > MaxStack {
+		return 0, fmt.Errorf("invalid tuple pattern arity")
+	}
+	return int(step.Arg), nil
+}
+
+func (step PatternStep) validateBinding(slots uint32, seen map[uint32]bool) error {
+	if step.Arg >= slots || seen[step.Arg] {
+		return fmt.Errorf("invalid or duplicate pattern binding slot")
+	}
+	seen[step.Arg] = true
+	return nil
+}
+
+func (step PatternStep) validateLeaf() error {
+	if step.Arg != 0 {
+		return fmt.Errorf("unexpected pattern operand")
+	}
+	return nil
 }
 
 func (step PatternStep) advance(pending int, slots uint32, seen map[uint32]bool) (int, error) {
 	if pending == 0 {
 		return 0, fmt.Errorf("trailing pattern nodes")
 	}
-	children, err := step.validate(slots, seen)
+	children, err := step.childCount(slots, seen)
 	if err != nil {
 		return 0, err
 	}
