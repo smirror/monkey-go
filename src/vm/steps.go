@@ -123,6 +123,15 @@ func (m *machine) operation(inst bytecode.Instruction, span token.Span) *object.
 	case bytecode.Range:
 		values,failure:=m.take(inst.Arg);if failure!=nil{return failure}
 		return m.push(builtin.Range(values...))
+	default:
+		return m.collectionOperation(inst)
+	}
+}
+
+func (m *machine) collectionOperation(inst bytecode.Instruction) *object.Error {
+	switch inst.Op {
+	case bytecode.Destructure:
+		return m.destructure(inst.Arg)
 	case bytecode.CheckHashKey:
 		return m.checkHashKey()
 	case bytecode.HashMap:

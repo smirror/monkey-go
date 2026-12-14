@@ -39,8 +39,14 @@ limit. Hash map methods and indexed updates are not yet supported.
 `Tuple n` consumes `n` positional operands in source order and constructs a
 fresh tuple, distinct from Array. The operand must be between 1 and MaxStack;
 `()` is Unit (not an empty tuple). Indexing reuses the runtime positional
-lookup, including negative and missing indices. Tuple methods, destructuring,
+lookup, including negative and missing indices. Tuple methods, struct patterns,
 and module export tuples remain interpreter-only.
+`Destructure p` checks an in-memory preorder pattern plan against the top
+value without consuming it. Plans contain tuple arities, Unit checks,
+wildcards and frame-local binding slots. All checks finish before any slot
+is replaced; each successful binding is fresh, including loop captures.
+Plans and slot operands are validated and bounded. Tuple let and Array/range
+for-in patterns use this same operation, with the iterable evaluated once.
 `while` and `for-in` over arrays and lazy ranges use checked loop identities.
 `LoopEnter`/`ForEnter` save the operand-stack depth, `LoopReset` unwinds
 pending operands and nested loops for break/continue, and `LoopLeave`
