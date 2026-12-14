@@ -42,7 +42,7 @@ func TestVMStructPatterns(t *testing.T) {
 
 func TestVMRejectsUnsupportedRecordOperations(t *testing.T) {
 	for _, source := range []string{
-		`struct P{x:i64}; let mut p=P{x:42}; p.x=1`,
+		`struct P{x:i64}; let mut p=[P{x:42}]; p[0].x=1`,
 		`struct P{x:i64}; method P.read(self){self.x}; P{x:42}.read()`,
 		`struct P{x:i64}; let P{y}=P{x:42}; y`,
 	} {

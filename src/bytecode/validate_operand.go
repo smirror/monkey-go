@@ -22,6 +22,8 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 		if inst.Arg>=MaxSlots{return fmt.Errorf("loop marker out of bounds")}
 	case ForNext:
 		if inst.Arg>=p.slotLimit(pc){return fmt.Errorf("iteration slot out of bounds")}
+	case RecordCapture, RecordCommit:
+		return p.validateRecordPath(inst.Arg,p.slotLimit(pc))
 	case RecordNew, RecordField:
 		return p.validateRecordOperand(inst)
 	case Destructure:

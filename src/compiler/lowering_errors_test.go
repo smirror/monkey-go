@@ -108,10 +108,9 @@ func TestMatrixLiteralRequiresInterpreter(t *testing.T) {
 	assertLoweringFailure(t, c, "unsupported compiled expression")
 }
 
-func TestFieldAssignmentRequiresInterpreter(t *testing.T) {
-	c := testCompiler(t, "struct P{x:i64}; let mut p=P{x:1}; p.x=2")
-	stmt := c.checked.Analysis.Program.Statements[2].(*ast.ExpressionStatement)
-	c.assignment(stmt.Expression.(*ast.InfixExpression))
+func TestIndexedAssignmentRequiresInterpreter(t *testing.T) {
+	c := testCompiler(t, "let mut a=[1]; a[0]=2")
+	c.statements(c.checked.Analysis.Program.Statements)
 	assertLoweringFailure(t, c, "assignment target")
 }
 
@@ -126,4 +125,21 @@ func TestInvalidStructPatternLayout(t *testing.T) {
 	pattern := &ast.Pattern{Kind: ast.StructPattern, StructType: &ast.TypeExpression{}}
 	c.destructurePattern(pattern)
 	assertLoweringFailure(t, c, "compiled record requires a concrete nominal struct")
+}
+
+func TestRecordAssignmentPathLimit(t *testing.T) {
+	c:=testCompiler(t,"struct P{x:i64}; let mut p=P{x:1}; p.x=2")
+	c.statements(c.checked.Analysis.Program.Statements[:2])
+	c.program.RecordPaths=make([]bytecode.RecordPath,bytecode.MaxSlots)
+	c.statement(c.checked.Analysis.Program.Statements[2])
+	assertLoweringFailure(t,c,"record path limit")
+}
+
+func TestRecordAssignmentMissingOperator(t *testing.T){
+	c:=testCompiler(t,"struct P{x:i64}; let mut p=P{x:1}; p.x+=2")
+	c.statements(c.checked.Analysis.Program.Statements[:2])
+	node:=c.checked.Analysis.Program.Statements[2].(*ast.ExpressionStatement).Expression.(*ast.InfixExpression)
+	delete(c.checked.Operations,node)
+	c.assignment(node)
+	assertLoweringFailure(t,c,"missing checked compound operator")
 }

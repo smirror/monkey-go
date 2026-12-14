@@ -130,6 +130,10 @@ func (m *machine) operation(inst bytecode.Instruction, span token.Span) *object.
 
 func (m *machine) collectionOperation(inst bytecode.Instruction) *object.Error {
 	switch inst.Op {
+	case bytecode.RecordCapture:
+		return m.captureRecordPath(inst.Arg)
+	case bytecode.RecordCommit:
+		return m.commitRecordPath(inst.Arg)
 	case bytecode.RecordNew, bytecode.RecordField:
 		return m.recordOperation(inst)
 	case bytecode.Destructure:

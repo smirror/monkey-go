@@ -45,8 +45,11 @@ export tuples remain interpreter-only.
 checked nominal layout order. `RecordField` verifies the nominal layout and
 reads a named field. A bounded record plan table stores concrete descriptors
 and field names, also used by struct destructuring plans. Struct declarations
-produce Unit. Field assignment, methods, enum construction and module values
-remain interpreter-only.
+produce Unit. Field-only assignment paths use RecordCapture and RecordCommit: the former
+captures the original immutable parents and old leaf before RHS effects; the
+latter rebuilds parents, updates the root slot (or its capture cell), and
+returns the assigned leaf. Indexed/mixed assignment paths, methods, enum
+construction and module values remain interpreter-only.
 `Destructure p` checks an in-memory preorder pattern plan against the top
 value without consuming it. Plans contain tuple arities, nominal struct field selections, Unit checks,
 wildcards and frame-local binding slots. All checks finish before any slot
