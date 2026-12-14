@@ -2,6 +2,7 @@ package engine
 
 import (
 	"monkey-go/src/object"
+	"strings"
 	"testing"
 )
 
@@ -31,6 +32,10 @@ func TestImportedAssociatedConstantAnalysisOnly(t *testing.T){
 	analysis:=NewTypeSessionWithModules(options)
 	if r:=analysis.Analyze("entry.mk",`let lib=import("lib.mk"); const x=lib.P.A;x`);len(r.Diagnostics)!=0{t.Fatal(r.Diagnostics)}
 	s:=NewSession(Options{Typed:true,Modules:options})
-	typedFailureWant(t,s,`let lib=import("lib.mk"); const x=lib.P.A;x`,"division by zero")
+	result:=s.Execute("typed.mk",`let lib=import("lib.mk"); const x=lib.P.A;x`)
+	if len(result.Diagnostics)!=1 || result.Value!=nil{t.Fatal(result)}
+	d:=result.Diagnostics[0]
+	if !strings.Contains(d.Message,"division by zero"){t.Fatal(d)}
+	if d.Span.Source==nil || !strings.HasSuffix(d.Span.Source.Name,"lib.mk"){t.Fatal("module initializer diagnostic lost its source",d)}
 	typedFailureWant(t,s,`x`,"identifier not found")
 }
