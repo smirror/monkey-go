@@ -16,7 +16,7 @@ func (p *Program) validateRecordPath(index, slots uint32) error {
 		return fmt.Errorf("record path index out of bounds")
 	}
 	path:=p.RecordPaths[index]
-	if path.Slot>=slots || len(path.Steps)==0 || len(path.Steps)>MaxStack {
+	if path.Slot>=slots || !path.validSize() {
 		return fmt.Errorf("invalid record path layout")
 	}
 	return p.validateRecordSteps(path.Steps)
@@ -35,4 +35,8 @@ func (p *Program) validateRecordSteps(steps []uint32) error {
 		_,previous,_=plan.Layout.FieldIndex(plan.Fields[0])
 	}
 	return nil
+}
+
+func (path RecordPath) validSize() bool {
+	return len(path.Steps)>0 && len(path.Steps)<=MaxStack
 }
