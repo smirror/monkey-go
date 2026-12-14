@@ -25,7 +25,7 @@ func (p *Program) validateRecords() error {
 }
 
 func (plan RecordPlan) validate() error {
-	if !ValidRecordLayout(plan.Layout) {
+	if !ValidRecordLayout(plan.Layout) && !plan.Layout.IsModuleNamespace() {
 		return fmt.Errorf("invalid nominal record layout")
 	}
 	if err := plan.validateSize(); err != nil {
@@ -65,6 +65,7 @@ func (p *Program) validateRecordOperand(inst Instruction) error {
 	plan := p.Records[inst.Arg]
 	switch inst.Op {
 	case RecordNew:
+		if plan.Layout.IsModuleNamespace(){return fmt.Errorf("module namespace construction requires module initialization")}
 		if len(plan.Fields) != len(plan.Layout.Fields()) {
 			return fmt.Errorf("incomplete record constructor")
 		}

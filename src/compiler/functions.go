@@ -12,6 +12,7 @@ import (
 
 type queuedFunction struct{
 	checked *typecheck.Result
+	moduleID types.ID
 	node ast.Node
 	frame semantic.FrameID
 	params []*ast.Identifier
@@ -35,6 +36,7 @@ func(c *compiler) queueFunction(q queuedFunction){
 	q.captures=slices.Sorted(maps.Keys(frame.Captures))
 	q.substitution=c.substitution
 	q.checked=c.checked
+	q.moduleID=c.moduleID
 	sources:=make([]uint32,0,len(q.captures))
 	for _,id:=range q.captures{
 		slot,ok:=c.slots[id]
@@ -57,9 +59,14 @@ func(c *compiler) queueFunction(q queuedFunction){
 func(c *compiler) compileQueued(){
 	rootSlots,rootCount,rootLoops,rootNext:=c.slots,c.program.Slots,c.loops,c.nextLoop
 	rootChecked:=c.checked
+	rootMethods,rootTemplates:=c.methodSlots,c.genericTemplates
+	c.entryMethods,c.entryTemplates=rootMethods,rootTemplates
 	for i:=c.queuedStart;i<len(c.queued)&&c.failure==nil;i++{
  		q:=c.queued[i]
 		c.checked=q.checked
+		c.moduleID=q.moduleID
+		c.methodSlots,c.genericTemplates=rootMethods,rootTemplates
+		if unit:=c.modules[q.moduleID];unit!=nil{c.methodSlots,c.genericTemplates=unit.methods,unit.templates}
 		c.substitution=q.substitution
 		skip:=c.emit(bytecode.Jump,0,q.node.Span())
 		c.program.Functions[i].Entry=uint32(len(c.instructions))
@@ -80,6 +87,9 @@ func(c *compiler) compileQueued(){
 	}
  	c.substitution=nil
 	c.checked=rootChecked
+	c.moduleID=""
+	c.methodSlots,c.genericTemplates=rootMethods,rootTemplates
+	c.entryMethods,c.entryTemplates=nil,nil
 	c.frame=0;c.slots,c.program.Slots,c.loops,c.nextLoop=rootSlots,rootCount,rootLoops,rootNext
 }
 
@@ -95,6 +105,8 @@ func(c *compiler) directBuiltinCall(n *ast.CallExpression)bool{
 		b:=c.checked.Analysis.Bindings[c.checked.Analysis.References[name].Binding]
 		if b.Kind==semantic.BuiltinBinding {
 			switch b.Symbol.Name {
+			case "import":
+				c.moduleImport(n);return true
 			case "range":
 				c.rangeCall(n); return true
 			case "print", "args", "input":

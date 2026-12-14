@@ -8,6 +8,7 @@ import(
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/semantic"
 	"monkey-go/src/typecheck"
+	"monkey-go/src/types"
 )
 
 // Session owns stable bytecode addresses across submissions. A value copy
@@ -15,10 +16,15 @@ import(
 type Session struct{current *compiler}
 
 func(s *Session) Compile(checked *typecheck.Result)(*bytecode.Program,[]diagnostic.Diagnostic){
+	return s.CompileWithModules(checked,nil)
+}
+
+func(s *Session) CompileWithModules(checked *typecheck.Result,sources []ModuleSource)(*bytecode.Program,[]diagnostic.Diagnostic){
 	if !acceptedAnalysis(checked){
 		return nil,[]diagnostic.Diagnostic{{Kind:DiagnosticKind,Message:"compilation requires successful type analysis"}}
 	}
 	c:=s.nextCompiler(checked)
+	c.compileModules(sources)
 	program,reports:=c.compileSubmission()
 	if len(reports)==0{s.current=c}
 	return program,reports
@@ -40,6 +46,8 @@ func(s *Session) nextCompiler(checked *typecheck.Result)*compiler{
 	c.queuedStart=len(c.queued)
 	c.witnesses=append(slices.Clone(c.witnesses),checked.Analysis.ConstraintWitnesses...)
 	c.nextLoop=0
+	c.modules=maps.Clone(c.modules)
+	c.moduleWitnesses=slices.Clone(c.moduleWitnesses)
 	return &c
 }
 
@@ -76,5 +84,6 @@ func cloneProgram(p bytecode.Program)bytecode.Program{
 	p.Matches=slices.Clone(p.Matches)
 	p.DynamicPacks=slices.Clone(p.DynamicPacks)
 	p.DynamicCalls=slices.Clone(p.DynamicCalls)
+	p.Modules=slices.Clone(p.Modules)
 	return p
 }

@@ -94,7 +94,10 @@ func (c *compiler) collection(node ast.Expression) {
 	case *ast.IndexExpression:
 		if c.checked.Analysis.TypeApplications[n]{
 			name,ok:=n.Left.(*ast.Identifier)
-			if !ok{c.fail(n,"compiled explicit specialization requires a named function");return}
+			if !ok{
+				if field,ok:=n.Left.(*ast.FieldExpression);ok{c.fieldWithType(field,c.nodeType(n));return}
+				c.fail(n,"compiled explicit specialization requires a named function");return
+			}
 			c.loadIdentifier(name,c.nodeType(n));return
 		}
 		if len(n.AdditionalIndices) != 0 {
@@ -176,7 +179,7 @@ func (c *compiler) sequenceLiteral(elements []ast.Expression, op bytecode.Opcode
 
 func (c *compiler) tupleLiteral(node *ast.TupleLiteral) {
 	if node.ModuleExports {
-		c.fail(node, "module export tuple requires interpreter")
+		c.moduleExportTuple(node)
 		return
 	}
 	c.sequenceLiteral(node.Elements, bytecode.Tuple, node.Span())

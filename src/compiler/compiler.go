@@ -28,6 +28,11 @@ type compiler struct {
 	queued []queuedFunction
 	queuedStart int
 	witnesses []semantic.ConstraintWitness
+	moduleID types.ID
+	modules map[types.ID]*compiledModule
+	moduleWitnesses []moduleWitness
+	entryMethods map[semantic.BindingID]uint32
+	entryTemplates map[semantic.BindingID]genericTemplate
 	substitution map[types.ID]*types.Type
 	genericTemplates map[semantic.BindingID]genericTemplate
 	methodSlots map[semantic.BindingID]uint32
