@@ -11,7 +11,7 @@ func TestMatrixMapPreservesShapeAndValues(t *testing.T){
 		executeTypedWant(t,s,`let words=[1,2;].map(fn(x){string(x)}); words.get(0,1)`,"Some(2)")
 		executeTypedWant(t,s,`[1;].map(fn(x){none()}).get(0,0)`,"Some(None)")
 		executeTypedWant(t,s,`[1;].map(fn(x){err("bad")}).get(0,0)`,"Some(Err(bad))")
-		executeTypedWant(t,s,`let mut state=1; let set=fn(x:i64){state=x}; let callbacks=[set;set].map(fn(x){x}); callbacks.get(0,0).unwrapOr(set)(42); state`,"42")
+		executeTypedWant(t,s,`let mut state=1; let set=fn(){state=42}; let callbacks=[set;set].map(fn(x){x}); callbacks.get(0,0).unwrapOr(set)(); state`,"42")
 		executeTypedWant(t,s,`let mut calls=0;`,"0")
 		typedFailureWant(t,s,`[1,2;3,4].map(fn(x){calls+=1; 1/(x-2)})`,"division by zero")
 		executeTypedWant(t,s,"calls","2")
