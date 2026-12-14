@@ -127,10 +127,9 @@ func (e *encoder) arrayForControl(n *ast.ForInStatement,env bindings,target loop
 		} else {
 			next[id]=term{value,"true",element}
 		}
-		body,heap,err:=e.scopedControlBlock(n.Body,next);if err!=nil{return controlOutcome{},err}
+		body,err:=e.scopedControlBlock(n.Body,next);if err!=nil{return controlOutcome{},err}
 		safe=e.define("Bool",all(safe,app("=>",run,all(condition,body.value.safe))))
 		e.mergeLoopState(env,next,run)
-		e.mergeHeap(heap,run)
 		active=e.loopTransition(target,run,body,&out)
 	}
 	out.value=controlUnit(safe)
