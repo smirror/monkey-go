@@ -83,12 +83,13 @@ func ModuleBoundMethod(m ModuleMethod,receiver *Type)*Type{
 	return bound
 }
 
-// ExportsAssociatedOwner includes concrete aliases of a generic family.
-// Access through such an alias still fixes its owner type arguments.
+// ExportsAssociatedOwner includes closed and generic transparent aliases
+// whose target has a nominal identity. Member access still fixes the exact
+// instantiated owner arguments; no private type name becomes visible.
 func ExportsAssociatedOwner(exported map[string]ExportedType,id ID)bool{
 	if id==""{return false}
 	for _,entry:=range exported{
-		if entry.Generic!=nil&&entry.Generic.ID()==id||entry.Closed!=nil&&entry.Closed.NominalIdentity()==id{return true}
+		if associatedExportOwner(entry)==id{return true}
 	}
 	return false
 }
@@ -138,4 +139,11 @@ func (t *Type) validateModuleMembers(members ModuleMembers) error {
 		}
 	}
 	return nil
+}
+
+func associatedExportOwner(entry ExportedType) ID {
+	if entry.Generic!=nil {return entry.Generic.ID()}
+	if entry.Closed!=nil {return entry.Closed.NominalIdentity()}
+	if entry.Alias!=nil {return entry.Alias.Target().NominalIdentity()}
+	return ""
 }

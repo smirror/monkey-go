@@ -68,54 +68,21 @@ func (c *checker) associatedDeclaration(node *ast.LetStatement, ret *returns) *t
 }
 
 func (c *checker) associatedMember(field *ast.FieldExpression, qualifier *ast.TypeExpression) (*types.Type, bool) {
-	if qualifier == nil {
-		return nil, false
+	source,failed:=c.resolveAssociatedSource(qualifier)
+	if failed {return nil,true}
+	if source.identity=="" {return nil,false}
+	typ,id:=c.lookupAssociated(field,source)
+	if typ==nil {return nil,false}
+	args:=source.args
+	if !source.appliedAlias && len(qualifier.Arguments)!=0 {
+		layout:=c.annotation(qualifier)
+		if layout==nil {return nil,true}
+		args=layout.Arguments()
 	}
-	var identity types.ID
-	var args []*types.Type
-	var family *types.Nominal
-	var layout *types.Type
-	var imports []*types.Type
-	if qualifier.Qualifier.Literal!=""{
-		entry,ok:=c.moduleType(qualifier);if !ok{return nil,true}
-		family,layout=entry.Generic,entry.Closed
-		imports=[]*types.Type{c.solver.Resolve(c.bindings[c.result.Analysis.TypeQualifiers[qualifier]])}
-	}else{
-		family=c.genericTypes[qualifier.Token.Literal]
-		layout=c.declaredTypes[qualifier.Token.Literal]
-		for _,ns:=range c.moduleImports{imports=append(imports,ns)}
-	}
-	if family != nil {
-		identity = family.ID()
-	} else {
-		if layout == nil {
-			return nil, false
-		}
-		identity = layout.NominalIdentity()
-		args = layout.Arguments()
-	}
-	id := c.associated[methodKey{identity, field.Name.Literal}]
-	var typ *types.Type
-	if id!=0{
-		typ=c.solver.Resolve(c.bindings[id])
-		c.result.associatedValues[field]=id
-	}else{
-		for _,ns:=range imports{
-			for _,member:=range ns.PublicModuleMembers().Associated{
-				if member.Owner==identity&&member.Name==field.Name.Literal{typ=member.Type;break}
-			}
-			if typ!=nil{break}
-		}
-		if typ==nil{return nil,false}
-		c.result.importedAssociated[field]=identity
-	}
-	if len(qualifier.Arguments) != 0 {
-		layout := c.annotation(qualifier)
-		if layout == nil {
-			return nil, true
-		}
-		args = layout.Arguments()
-	}
+	return c.specializeAssociated(field,typ,id,args)
+}
+
+func (c *checker) specializeAssociated(field *ast.FieldExpression,typ *types.Type,id semantic.BindingID,args []*types.Type)(*types.Type,bool){
 	if len(args) == 0 {
 		return typ, true
 	}
