@@ -13,13 +13,6 @@ func (s *State) AssociatedConstantSnapshot(owner types.ID,name string) ast.Expre
 	return ast.Modify(value,func(node ast.Node)ast.Node{return node}).(ast.Expression)
 }
 
-func (c *checker) localConstantOwner(name string) types.ID {
-	if family:=c.genericTypes[name];family!=nil {return family.ID()}
-	if layout:=c.declaredTypes[name];layout!=nil {return layout.NominalIdentity()}
-	if alias:=c.genericAliases[name];alias.target!=nil {return alias.target.NominalIdentity()}
-	return ""
-}
-
 func (c *checker) qualifiedConstantCandidate(name *ast.Identifier,qualifier *ast.TypeExpression,member string)ast.Expression {
 	id:=c.result.Analysis.References[name].Binding
 	binding:=c.result.Analysis.Bindings[id]

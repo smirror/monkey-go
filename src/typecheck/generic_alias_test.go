@@ -30,3 +30,16 @@ func TestGenericAliasRejections(t *testing.T) {
 func TestAliasExpansionBudget(t *testing.T) {
 	reject(t,`alias Pair[T]=Tuple[T,T]; alias P1[T]=Pair[Pair[T]]; alias P2[T]=P1[P1[T]]; alias P3[T]=P2[P2[T]]; alias P4[T]=P3[P3[T]]`,"generic alias expansion exceeds")
 }
+
+func TestGenericAliasAssociatedTyping(t *testing.T){
+	for _,tc:=range []struct{source,want string}{
+		{`struct P[A,B]{a:A,b:B}; impl P { of(a:A,b:B)->P[A,B]{P[A,B]{a:a,b:b}} }; alias Flip[A,B]=P[B,A]; Flip[Bool,i64].of(42,true)`,"P[i64,Bool]"},
+		{`struct P[T]{a:T}; impl P { const N=42; }; alias Wrap[T]=P[T]; const n=Wrap[Bool].N+1; n`,"i64"},
+		{`struct P[T]{a:T}; impl P { of(a:T)->P[T]{P[T]{a:a}} }; alias Wrap[T]=P[T]; let f=Wrap[i64].of; f(42).a`,"i64"},
+	}{t.Run(tc.source,func(t *testing.T){checkType(t,tc.source,tc.want)})}
+}
+func TestGenericAliasAssociatedArity(t *testing.T){
+	prefix:=`struct P[T]{a:T}; impl P { of(a:T)->P[T]{P[T]{a:a}} }; alias Wrap[T]=P[T]; `
+	reject(t,prefix+"Wrap.of(42)","invalid type arguments")
+	reject(t,prefix+"Wrap[i64,Bool].of(42)","invalid type arguments")
+}

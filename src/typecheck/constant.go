@@ -143,3 +143,10 @@ func (c *checker) checkedConstantMember(field *ast.FieldExpression) ast.Expressi
 	}
 	return nil
 }
+
+func (c *checker) localConstantOwner(name string) types.ID {
+	if family:=c.genericTypes[name];family!=nil {return family.ID()}
+	if layout:=c.declaredTypes[name];layout!=nil {return layout.NominalIdentity()}
+	if alias:=c.genericAliases[name];alias.target!=nil {return alias.target.NominalIdentity()}
+	return ""
+}
