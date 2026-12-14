@@ -122,16 +122,18 @@ func (c *checker) constantMemberCandidate(field *ast.FieldExpression) ast.Expres
 	if !c.result.Analysis.TypeMembers[field] { return nil }
 	qualifier := ast.TypeQualifier(field)
 	if qualifier == nil || qualifier.Qualifier.Literal != "" { return nil }
-	var owner types.ID
-	if family := c.genericTypes[qualifier.Token.Literal]; family != nil {
-		owner = family.ID()
-	} else if layout := c.declaredTypes[qualifier.Token.Literal]; layout != nil {
-		owner = layout.NominalIdentity()
-	}
+	owner:=c.localConstantOwner(qualifier.Token.Literal)
 	if owner == "" { return nil }
 	return c.constants[c.associated[methodKey{owner, field.Name.Literal}]]
 }
 
 func (c *checker) checkedConstantMember(field *ast.FieldExpression) ast.Expression {
 	return c.constants[c.result.associatedValues[field]]
+}
+
+func (c *checker) localConstantOwner(name string) types.ID {
+	if family:=c.genericTypes[name];family!=nil {return family.ID()}
+	if layout:=c.declaredTypes[name];layout!=nil {return layout.NominalIdentity()}
+	if alias:=c.genericAliases[name];alias.target!=nil {return alias.target.NominalIdentity()}
+	return ""
 }
