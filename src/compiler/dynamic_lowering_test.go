@@ -14,6 +14,7 @@ func TestCheckedDynamicLowering(t *testing.T){
 	}{
 		t.Run(source,func(t *testing.T){
 			c:=testCompiler(t,source)
+			c.witnesses=c.checked.Analysis.ConstraintWitnesses
 			c.statements(c.checked.Analysis.Program.Statements)
 			c.compileQueued()
 			if c.failure!=nil{t.Fatal(c.failure)}
@@ -34,6 +35,7 @@ func assertDynamicOps(t *testing.T,code []bytecode.Instruction){
 
 func TestDynamicPackTableLimit(t *testing.T){
 	c:=testCompiler(t,`interface R{read(self)->i64};struct P{x:i64};impl P:R{read(self){self.x}};let r:dyn R=P{x:42}`)
+	c.witnesses=c.checked.Analysis.ConstraintWitnesses
 	nodes:=c.checked.Analysis.Program.Statements
 	c.statements(nodes[:len(nodes)-1])
 	c.program.DynamicPacks=make([]bytecode.DynamicPackPlan,bytecode.MaxSlots)
@@ -43,6 +45,7 @@ func TestDynamicPackTableLimit(t *testing.T){
 
 func TestDynamicCallTableLimit(t *testing.T){
 	c:=testCompiler(t,`interface R{read(self)->i64};struct P{x:i64};impl P:R{read(self){self.x}};let r:dyn R=P{x:42};r.read()`)
+	c.witnesses=c.checked.Analysis.ConstraintWitnesses
 	nodes:=c.checked.Analysis.Program.Statements
 	c.statements(nodes[:len(nodes)-1])
 	c.program.DynamicCalls=make([]bytecode.DynamicCallPlan,bytecode.MaxSlots)
