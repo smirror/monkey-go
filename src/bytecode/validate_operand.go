@@ -30,10 +30,6 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 		return p.validateRecordOperand(inst)
 	case CollectionMember:
 		if _,ok:=CollectionMemberSpec(inst.Arg); !ok { return fmt.Errorf("unknown collection member") }
-	case EnumNew:
-		return p.validateEnumOperand(inst.Arg)
-	case MatchPattern:
-		return p.validateMatchOperand(inst.Arg,p.slotLimit(pc))
 	case Destructure:
 		return p.validatePatternOperand(inst.Arg, p.slotLimit(pc))
 	case Convert:
@@ -72,8 +68,18 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 		if inst.Arg > MaxStack {
 			return fmt.Errorf("array operand exceeds stack limit")
 		}
+	default:
+		return p.validateMatchInstruction(inst,pc)
 	}
 	return nil
+}
+
+func(p *Program) validateMatchInstruction(inst Instruction,pc int)error{
+	switch inst.Op{
+	case EnumNew:return p.validateEnumOperand(inst.Arg)
+	case MatchPattern:return p.validateMatchOperand(inst.Arg,p.slotLimit(pc))
+	default:return nil
+	}
 }
 
 // Ordinary branches remain forward; explicit JumpBack represents loops.
