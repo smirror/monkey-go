@@ -31,7 +31,6 @@ const (
 	Tuple
 	Function
 	Union
-	Ref
 	Quantified
 	Struct
 	Matrix
@@ -222,8 +221,6 @@ func constructor(kind Kind) (string, int) {
 		return "Result", 2
 	case Tuple:
 		return "Tuple", -1
-	case Ref:
-		return "Ref", 1
 	default:
 		return "", 0
 	}

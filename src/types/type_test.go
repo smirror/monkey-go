@@ -128,7 +128,6 @@ func TestAssignable(t *testing.T) {
 		{union, I64, false},
 		{I64, F64, false},
 		{NeverType, Text, true},
-		{applied(t, Ref, I64), applied(t, Ref, union), false},
 		{applied(t, Array, I64), applied(t, Array, union), false},
 		{FreshVariable(), I64, false},
 	} {
@@ -139,7 +138,7 @@ func TestAssignable(t *testing.T) {
 }
 
 func TestInvalidConstructors(t *testing.T) {
-	for _, kind := range []Kind{Array, HashMap, Option, Result, Ref, Tuple, Function, Invalid} {
+	for _, kind := range []Kind{Array, HashMap, Option, Result, Tuple, Function, Invalid} {
 		if _, err := Apply(kind); err == nil {
 			t.Errorf("empty constructor %d accepted", kind)
 		}

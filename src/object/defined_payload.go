@@ -5,7 +5,7 @@ import (
 	"slices"
 )
 
-// Mutable-element descriptors are erased from ordinary Array, Ref and
+// Mutable-element descriptors are erased from ordinary Array and
 // other structural runtime values. The checker proves their complete
 // invariant base type; this boundary checks the runtime representation,
 // nominal layouts and callable signatures without walking/copying data.
@@ -35,7 +35,7 @@ func nonScalarPayloadMatches(base *types.Type,value Object)bool{
 
 var structuralPayloadKinds=map[ObjectType]types.Kind{
 	ARRAY_OBJ:types.Array,HASHMAP_OBJ:types.HashMap,TUPLE_OBJ:types.Tuple,
-	MATRIX_OBJ:types.Matrix,TENSOR_OBJ:types.Tensor,REF_OBJ:types.Ref,
+	MATRIX_OBJ:types.Matrix,TENSOR_OBJ:types.Tensor,
 	RANGE_OBJ:types.Range,RESULT_OBJ:types.Result,OPTION_OBJ:types.Option,
 	UNIT_OBJ:types.Unit,"ITERATOR":types.Iterator,
 }

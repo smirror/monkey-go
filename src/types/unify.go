@@ -55,7 +55,7 @@ func sameShape(left, right *Type) bool {
 	switch left.Kind() {
 	case Struct, Enum:
 		return left.nominal != nil && right.nominal != nil && left.nominal.id == right.nominal.id && len(left.args) == len(right.args)
-	case Array, HashMap, Option, Result, Tuple, Ref, Matrix, Tensor, Iterator, Function:
+	case Array, HashMap, Option, Result, Tuple, Matrix, Tensor, Iterator, Function:
 		return sameStructuralShape(left, right)
 	default:
 		return false

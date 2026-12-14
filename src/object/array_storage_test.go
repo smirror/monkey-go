@@ -24,7 +24,7 @@ func TestExperimentalArrayPacking(t *testing.T){
 	if v,_:=a.At(1);v.Inspect()!="1"{t.Fatal("packed host snapshot changed")}
 }
 
-func TestExperimentalArrayNumericBitsAndReferences(t *testing.T){
+func TestExperimentalArrayNumericBitsAndClosures(t *testing.T){
 	for _,bits:=range []uint32{0x80000000,1,0x7f7fffff}{
 		a:=NewArrayWithStorage([]Object{&Float32{Value:math.Float32frombits(bits)}},PackedArrays)
 		v,ok:=a.At(0);if !ok||math.Float32bits(v.(*Float32).Value)!=bits{t.Fatal(bits)}
@@ -36,14 +36,16 @@ func TestExperimentalArrayNumericBitsAndReferences(t *testing.T){
 	u8,_:=NewFixedInteger(types.U8,255)
 	a:=NewArrayWithStorage([]Object{u8},PackedArrays)
 	v,ok:=a.At(0);if !ok||v.Type()!="U8"||v.Inspect()!="255"{t.Fatal(v)}
-	cell,ok:=NewRef(&Integer{Value:1});if !ok{t.Fatal("ref")}
+	env:=NewEnvironment()
+	env.Set("n",&Integer{Value:1})
+	cell:=&Function{Env:env.Capture()}
 	for _,mode:=range []ArrayStorageMode{ChunkedArrays,PackedArrays}{
 		a:=NewArrayWithStorage([]Object{cell,&Integer{Value:2}},mode)
 		b:=a.Push(cell)
-		if !cell.Write(&Integer{Value:42}){t.Fatal("write")}
+		if _,ok:=env.Reassign("n",&Integer{Value:42});!ok{t.Fatal("write")}
 		for _,array:=range []*Array{a,b}{
 			v,_:=array.At(0);if v!=cell{t.Fatal("identity lost")}
-			if val,_:=v.(*Ref).Read();val.Inspect()!="42"{t.Fatal(val)}
+			if val,_:=v.(*Function).Env.Get("n");val.Inspect()!="42"{t.Fatal(val)}
 		}
 	}
 }

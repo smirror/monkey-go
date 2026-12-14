@@ -34,7 +34,6 @@ const (
 	RECORD_OBJ       = "RECORD"
 	ENUM_OBJ         = "ENUM"
 	DEFINED_OBJ      = "DEFINED"
-	REF_OBJ          = "REF"
 	RANGE_OBJ        = "RANGE"
 	HASHMAP_OBJ      = "HASHMAP"
 )

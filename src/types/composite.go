@@ -84,7 +84,7 @@ func Concrete(t *Type) bool {
 	})
 }
 
-// Assignable is intentionally conservative. Mutable composites and Ref are
+// Assignable is intentionally conservative. Mutable composites are
 // invariant; no implicit numeric conversion is performed on assignment.
 // Union membership and immutable Option/Result payload widening are supported.
 func Assignable(from, to *Type) bool {
@@ -125,7 +125,7 @@ func assignConcrete(from, to *Type) bool {
 }
 
 // Option and Result are immutable tagged values; widening their payload
-// descriptors is safe. Array/HashMap/Ref remain invariant.
+// descriptors is safe. Array/HashMap remain invariant.
 func assignTaggedPayloads(from, to *Type) bool {
 	if from.Kind() != to.Kind() {
 		return false
