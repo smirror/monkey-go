@@ -317,3 +317,10 @@ func functionType(params []types.Parameter, result *types.Type) *types.Type {
 	fn, _ := types.Callable(params, result)
 	return fn
 }
+
+// CallSignature returns the checked full callable signature, including an
+// explicit receiver for user methods and interface calls.
+func (r *Result) CallSignature(node *ast.CallExpression) *types.Type {
+	if !canLower(r) {return nil}
+	return r.callSignatures[node]
+}
