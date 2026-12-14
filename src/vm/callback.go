@@ -21,7 +21,7 @@ func isDeferredArgument(value object.Object)bool{
 func (m *machine) resolveCallback(value object.Object,arity int)(builtin.Callback,*object.Error){
 	switch fn:=value.(type){
 	case *compiledClosure:
-		if fn.template!=0 && fn.origin==nil || uint64(fn.index)>=uint64(len(m.program.Functions)){
+		if !m.validCallbackClosure(fn){
 			return nil,invalid("invalid callback closure")
 		}
 		if int(m.program.Functions[fn.index].Arity)!=arity {
@@ -29,7 +29,7 @@ func (m *machine) resolveCallback(value object.Object,arity int)(builtin.Callbac
 		}
 		return func(args ...object.Object)object.Object{return m.invokeCallback(fn,args)},nil
 	case *object.Builtin:
-		return fn.Fn,nil
+		return builtin.Callback(fn.Fn),nil
 	default:
 		return nil,invalid("callback must be a function")
 	}
@@ -68,4 +68,9 @@ func (m *machine) callbackStep()*object.Error{
 		if failure:=m.step(inst,span);failure!=nil {return located(failure,span)}
 	}
 	return nil
+}
+
+func (m *machine) validCallbackClosure(fn *compiledClosure)bool{
+	if fn.template!=0 && fn.origin==nil{return false}
+	return uint64(fn.index)<uint64(len(m.program.Functions))
 }

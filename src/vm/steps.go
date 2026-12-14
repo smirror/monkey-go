@@ -131,12 +131,6 @@ func (m *machine) operation(inst bytecode.Instruction, span token.Span) *object.
 
 func (m *machine) collectionOperation(inst bytecode.Instruction) *object.Error {
 	switch inst.Op {
-	case bytecode.RecordCapture:
-		return m.captureRecordPath(inst.Arg)
-	case bytecode.RecordCommit:
-		return m.commitRecordPath(inst.Arg)
-	case bytecode.RecordNew, bytecode.RecordField:
-		return m.recordOperation(inst)
 	case bytecode.CollectionMember:
 		return m.collectionMember(inst.Arg)
 	case bytecode.Destructure:
@@ -148,7 +142,16 @@ func (m *machine) collectionOperation(inst bytecode.Instruction) *object.Error {
 	case bytecode.Array, bytecode.Tuple:
 		return m.sequence(inst)
 	default:
-		return invalid("unsupported instruction")
+		return m.recordUpdateOperation(inst)
+	}
+}
+
+func (m *machine) recordUpdateOperation(inst bytecode.Instruction)*object.Error{
+	switch inst.Op{
+	case bytecode.RecordCapture:return m.captureRecordPath(inst.Arg)
+	case bytecode.RecordCommit:return m.commitRecordPath(inst.Arg)
+	case bytecode.RecordNew,bytecode.RecordField:return m.recordOperation(inst)
+	default:return invalid("unsupported instruction")
 	}
 }
 

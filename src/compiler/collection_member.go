@@ -8,8 +8,7 @@ import (
 
 func (c *compiler) collectionMember(node *ast.CallExpression)bool{
 	field,ok:=node.Function.(*ast.FieldExpression)
-	if !ok || c.checked.Analysis.TypeMembers[field] {return false}
-	if c.checked.Analysis.MethodCalls[node]!=0 || c.checked.Analysis.ConstraintCalls[node]!=nil || c.checked.Analysis.ImportedMethodCalls[node].Receiver!=nil {return false}
+	if !ok || !c.intrinsicCollectionSite(node,field) {return false}
 	kind:=c.nodeType(field.Left).Kind()
 	operand,spec,ok:=bytecode.CollectionMemberOperand(field.Name.Literal)
 	if !ok || !collectionReceiver(spec.Name,kind) {return false}
@@ -23,13 +22,26 @@ func (c *compiler) collectionMember(node *ast.CallExpression)bool{
 	return true
 }
 
+func (c *compiler) intrinsicCollectionSite(node *ast.CallExpression,field *ast.FieldExpression)bool{
+	analysis:=c.checked.Analysis
+	if analysis.TypeMembers[field] || analysis.MethodCalls[node]!=0 {return false}
+	return analysis.ConstraintCalls[node]==nil && analysis.ImportedMethodCalls[node].Receiver==nil
+}
+
+var collectionReceivers=map[string][]types.Kind{
+	"iter":{types.Array,types.Range},
+	"take":{types.Iterator},
+	"collect":{types.Iterator},
+	"map":{types.Array,types.Iterator},
+	"filter":{types.Array,types.Iterator},
+	"entries":{types.HashMap},
+	"keys":{types.HashMap},
+	"values":{types.HashMap},
+	"len":{types.Array,types.HashMap,types.Tuple,types.String},
+	"get":{types.Array,types.HashMap,types.Tuple,types.String},
+}
+
 func collectionReceiver(name string,kind types.Kind)bool{
-	switch name {
-	case "iter":return kind==types.Array || kind==types.Range
-	case "take","collect":return kind==types.Iterator
-	case "map","filter":return kind==types.Iterator || kind==types.Array
-	case "entries","keys","values":return kind==types.HashMap
-	case "len","get":return kind==types.Array || kind==types.HashMap || kind==types.Tuple || kind==types.String
-	default:return false
-	}
+	for _,allowed:=range collectionReceivers[name]{if kind==allowed{return true}}
+	return false
 }
