@@ -196,5 +196,5 @@ func (m *machine) sequence(inst bytecode.Instruction) *object.Error {
 
 func (m *machine) nominalOperation(inst bytecode.Instruction)*object.Error{
 	if inst.Op==bytecode.LoadRootMethod{return m.loadRootMethod(inst.Arg)}
-	return invalid("unsupported instruction")
+	return m.matchOperation(inst)
 }

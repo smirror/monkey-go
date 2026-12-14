@@ -27,6 +27,7 @@ func (p *Program) validateLayout() error {
 	if len(p.Patterns) > MaxSlots { return fmt.Errorf("pattern table limit exceeded") }
 	if err := p.validateRecords(); err != nil { return err }
 	if len(p.RecordPaths)>MaxSlots { return fmt.Errorf("record path table limit exceeded") }
+	if err:=p.validateMatchTables();err!=nil{return err}
 	return p.validateConstants()
 }
 

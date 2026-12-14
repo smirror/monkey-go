@@ -22,6 +22,8 @@ func (c *compiler) recordPlan(site ast.Node, layout *types.Type, fields []string
 
 func (c *compiler) recordExpression(node ast.Expression) {
 	switch n := node.(type) {
+	case *ast.MatchExpression:
+		c.matchExpression(n)
 	case *ast.RecordLiteral:
 		c.recordLiteral(n)
 	case *ast.FieldExpression:
@@ -48,6 +50,7 @@ func (c *compiler) recordLiteral(node *ast.RecordLiteral) {
 
 func (c *compiler) recordField(node *ast.FieldExpression) {
 	if c.checked.Analysis.TypeMembers[node] {
+		if c.constructor(node,nil,node.Span()){return}
 		c.fail(node, "compiled type member requires interpreter")
 		return
 	}

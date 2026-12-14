@@ -54,6 +54,9 @@ const (
 	RecordCommit
 	CollectionMember
 	LoadRootMethod
+	EnumNew
+	MatchPattern
+	MatchFail
 )
 
 type Instruction struct {
@@ -86,14 +89,14 @@ func Decode(data []byte, pc int) (Instruction, error) {
 
 func (i Instruction) validate() error {
 	switch i.Op {
-	case Constant, Load, Store, Jump, JumpFalse, JumpTrue, Array, HashMap, JumpBack, LoopEnter, LoopReset, LoopLeave, Range, ForEnter, ForNext, Call, Convert, Bind, Reserve, MakeClosure, CallValue, MakeTemplate, Specialize, BuiltinValue, Print, Tuple, Destructure, RecordNew, RecordField, RecordCapture, RecordCommit, CollectionMember, LoadRootMethod:
+	case Constant, Load, Store, Jump, JumpFalse, JumpTrue, Array, HashMap, JumpBack, LoopEnter, LoopReset, LoopLeave, Range, ForEnter, ForNext, Call, Convert, Bind, Reserve, MakeClosure, CallValue, MakeTemplate, Specialize, BuiltinValue, Print, Tuple, Destructure, RecordNew, RecordField, RecordCapture, RecordCommit, CollectionMember, LoadRootMethod, EnumNew, MatchPattern:
 		return nil
 	case Binary:
 		if _, ok := BinarySymbol(i.Arg); ok {
 			return nil
 		}
 		return fmt.Errorf("unknown binary operator %d", i.Arg)
-	case Pop, Negate, Not, Index, Halt, Return, CheckHashKey, Arguments:
+	case Pop, Negate, Not, Index, Halt, Return, CheckHashKey, Arguments, MatchFail:
 		if i.Arg == 0 {
 			return nil
 		}
