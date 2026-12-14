@@ -134,7 +134,7 @@ func (c *compiler) infix(node *ast.InfixExpression) {
 func (c *compiler) assignment(node *ast.InfixExpression) {
 	name, ok := node.Left.(*ast.Identifier)
 	if !ok {
-		c.fail(node, "unsupported compiled assignment target")
+		c.recordAssignment(node)
 		return
 	}
 	slot, ok := c.slot(name)

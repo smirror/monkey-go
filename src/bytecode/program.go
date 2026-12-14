@@ -22,6 +22,7 @@ type Program struct {
 	TypeTargets []*types.Type
 	Patterns []PatternPlan
 	Records []RecordPlan
+	RecordPaths []RecordPath
 }
 
 func (p *Program) Validate() error {

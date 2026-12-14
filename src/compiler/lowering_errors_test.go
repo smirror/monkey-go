@@ -108,10 +108,9 @@ func TestMatrixLiteralRequiresInterpreter(t *testing.T) {
 	assertLoweringFailure(t, c, "unsupported compiled expression")
 }
 
-func TestFieldAssignmentRequiresInterpreter(t *testing.T) {
-	c := testCompiler(t, "struct P{x:i64}; let mut p=P{x:1}; p.x=2")
-	stmt := c.checked.Analysis.Program.Statements[2].(*ast.ExpressionStatement)
-	c.assignment(stmt.Expression.(*ast.InfixExpression))
+func TestIndexedAssignmentRequiresInterpreter(t *testing.T) {
+	c := testCompiler(t, "let mut a=[1]; a[0]=2")
+	c.statements(c.checked.Analysis.Program.Statements)
 	assertLoweringFailure(t, c, "assignment target")
 }
 
