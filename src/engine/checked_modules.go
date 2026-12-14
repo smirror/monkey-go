@@ -18,6 +18,7 @@ import (
 type checkedModule struct {
 	program *ast.Program
 	layout *types.Type
+	constants map[associatedConstantKey]ast.Expression
 }
 
 // moduleGraph belongs to one serialized session. Each submission stages
@@ -81,13 +82,13 @@ func (g *moduleGraph) check(name modulePath) (*checkedModule,[]diagnostic.Diagno
 	if len(reports)!=0 {return nil,reports}
 	program,names,reports:=moduleExportProgram(parsed.(*ast.Program))
 	if len(reports)!=0 {return nil,reports}
-	checked:=typecheck.CheckModule(program,newTypeState(),g.importer(name))
+	checked:=typecheck.CheckModuleWithDependencies(program,newTypeState(),g.dependencies(name))
 	if len(checked.Diagnostics)!=0 {return nil,checked.Diagnostics}
 	layout,reports:=moduleLayout(name,names,checked,program)
 	if len(reports)!=0 {return nil,reports}
 	executable,err:=typecheck.LowerInterpreter(checked)
 	if err!=nil {return nil,moduleReports(program.Span(),"module lowering: %s",err)}
-	return &checkedModule{program:executable,layout:layout},nil
+	return &checkedModule{program:executable,layout:layout,constants:g.moduleConstants(checked.Next,layout)},nil
 }
 
 func moduleLayout(name modulePath,names []string,checked *typecheck.Result,program *ast.Program) (*types.Type,[]diagnostic.Diagnostic) {

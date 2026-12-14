@@ -23,7 +23,7 @@ func (s *Session) executeTyped(filename, source string) Result {
 		return typedBoundaryFailure(s.typedFailure)
 	}
 	staged := s.modules.checked.stage()
-	checked, macros := analyzeSubmissionWithImports(filename,source,s.typedState,s.macroEnv,staged.importer(modulePath(staged.options.Entry)))
+	checked, macros := analyzeSubmissionWithImports(filename,source,s.typedState,s.macroEnv,staged.dependencies(modulePath(staged.options.Entry)))
 	if len(checked.Diagnostics) != 0 {
 		return Result{Diagnostics: checked.Diagnostics}
 	}

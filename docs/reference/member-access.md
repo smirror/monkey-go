@@ -156,8 +156,10 @@ unused arguments are not evaluated. Instance methods remain eager.
 Previously folded local associated constants may be referenced from constant
 initializers (including those of subsequent associated constants). See
 [compile-time constants](constants.md#associated-constant-references).
-Owner-dependent constants, imported constant reads in constant initializers
-and owner parameters absent from callable signatures remain separate work. Compiler and SMT coverage remain separate.
+Public imported associated constants may also be referenced from constant
+initializers, using the checked dependency snapshot. Owner-dependent
+constants and owner parameters absent from callable signatures remain
+separate work. Compiler and SMT coverage remain separate.
 
 Standalone `method Type.name(self, ...)` remains the primary declaration
 syntax for type-specific instance methods, while `impl Type: Interface`
