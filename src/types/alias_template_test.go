@@ -57,3 +57,23 @@ func TestInvalidAliasBinders(t *testing.T) {
 		}
 	}
 }
+
+func TestAssociatedExportOwnerForAliases(t *testing.T){
+	layout,err:=NewStruct("P",[]Field{{Name:"x",Type:I64}})
+	if err!=nil{t.Fatal(err)}
+	v:=FreshVariable()
+	alias,err:=NewAliasTemplate([]*Type{v},layout)
+	if err!=nil{t.Fatal(err)}
+	exports:=map[string]ExportedType{"Alias":{Alias:alias}}
+	if !ExportsAssociatedOwner(exports,layout.NominalIdentity()){t.Fatal("nominal alias owner not exported")}
+	if ExportsAssociatedOwner(exports,"unrelated"){t.Fatal("unrelated owner exported")}
+	if ExportsAssociatedOwner(exports,""){t.Fatal("empty owner exported")}
+}
+
+func TestAssociatedExportOwnerNonNominal(t *testing.T){
+	v:=FreshVariable()
+	alias,err:=NewAliasTemplate([]*Type{v},v)
+	if err!=nil{t.Fatal(err)}
+	if ExportsAssociatedOwner(map[string]ExportedType{"Alias":{Alias:alias}},"unknown"){t.Fatal("parameter-only alias published nominal owner")}
+	if associatedExportOwner(ExportedType{})!=""{t.Fatal("empty export has owner")}
+}

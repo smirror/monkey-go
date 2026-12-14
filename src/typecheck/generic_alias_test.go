@@ -43,3 +43,12 @@ func TestGenericAliasAssociatedArity(t *testing.T){
 	reject(t,prefix+"Wrap.of(42)","invalid type arguments")
 	reject(t,prefix+"Wrap[i64,Bool].of(42)","invalid type arguments")
 }
+
+func TestAliasAssociatedModuleTyping(t *testing.T){
+	// The source grant is exercised in engine tests. Here cover additional
+	// local descriptor paths directly in the typecheck package.
+	checkType(t,`struct P[A,B]{a:A,b:B}; impl P{of(a:A,b:B)->P[A,B]{P[A,B]{a:a,b:b}}}; alias Fixed[T]=P[T,i64]; Fixed[Bool].of(true,42).b`,"i64")
+	checkType(t,`struct P[T]{x:T};impl P{const N=42;};alias A[T]=P[T];alias B[T]=A[T];const n=B[Bool].N;n`,"i64")
+	reject(t,`alias A[T]=Array[T]; A[i64].missing`,"")
+	reject(t,`alias A[T]=T; A[i64].missing`,"")
+}

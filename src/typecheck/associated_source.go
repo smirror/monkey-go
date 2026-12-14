@@ -19,15 +19,22 @@ func (c *checker) resolveAssociatedSource(qualifier *ast.TypeExpression)(associa
 	source:=associatedSource{imports:imports}
 	if failed {return source,true}
 	if aliasTarget!=nil {
-		if aliasTarget.NominalIdentity()=="" {return source,false}
-		layout=c.annotation(qualifier)
-		if layout==nil {return source,true}
-		source.appliedAlias=true
+		return c.resolveAssociatedAlias(source,qualifier,aliasTarget)
 	}
 	if family!=nil {source.identity=family.ID()} else if layout!=nil {
 		source.identity=layout.NominalIdentity()
 		source.args=layout.Arguments()
 	}
+	return source,false
+}
+
+func(c *checker) resolveAssociatedAlias(source associatedSource,qualifier *ast.TypeExpression,target *types.Type)(associatedSource,bool){
+	if target.NominalIdentity()=="" {return source,false}
+	layout:=c.annotation(qualifier)
+	if layout==nil{return source,true}
+	source.appliedAlias=true
+	source.identity=layout.NominalIdentity()
+	source.args=layout.Arguments()
 	return source,false
 }
 
