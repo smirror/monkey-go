@@ -13,6 +13,15 @@ import (
 // builtin with one string literal argument, after macro expansion.
 type ImportResolver func(path string, site token.Span) (*types.Type, []diagnostic.Diagnostic)
 
+// AssociatedConstantResolver provides a fresh folded snapshot by nominal
+// owner identity. The checker must authorize the public member first.
+type AssociatedConstantResolver func(owner types.ID, name string) ast.Expression
+
+type ModuleDependencies struct {
+	Import ImportResolver
+	AssociatedConstant AssociatedConstantResolver
+}
+
 func (c *checker) staticImport(node *ast.CallExpression) *types.Type {
 	if cached:=c.precheckedImports[node];cached!=nil{return cached}
 	if !c.arity(node,1,1) {return nil}

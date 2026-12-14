@@ -206,3 +206,23 @@ can be used directly as a conversion target, for example `lib.UserId(42)`.
 It must be qualified by an immutable eager module binding. A type-only
 export is still not a value or a first-class function. An ordinary exported
 function retains its normal call signature and argument evaluation mode.
+
+## Generic transparent aliases
+
+A module may export an alias template without exporting its target's name.
+The template is checked metadata, not a runtime value or a new nominal type.
+
+```monkey
+// lib.mk
+alias Pair[T] = (T,T)
+{"Pair": Pair}
+```
+
+```monkey
+let lib = import("lib.mk")
+let pair: lib.Pair[i64] = (20,22)
+pair[0] + pair[1] // 42
+```
+
+Use explicit alias arguments; the same arity and expansion limits apply as
+for local aliases. A closed application can be exported as another alias.
