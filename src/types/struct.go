@@ -95,15 +95,8 @@ func NewModuleNamespaceWithMembers(path string,fields []Field,exported map[strin
 	if err!=nil {return nil,err}
 	for name,entry:=range exported {
 		_,_,value:=layout.FieldIndex(name)
-		count:=0
-		if entry.Closed!=nil {count++}
-		if entry.Generic!=nil {count++}
-		if entry.Alias!=nil {count++}
-		if entry.Contract!=nil {count++}
-		if name=="" || value || count!=1 ||
-			entry.Closed!=nil && (!Concrete(entry.Closed) || !availableDescriptor(entry.Closed)) ||
-			entry.Alias!=nil && !entry.Alias.valid() {
-			return nil,fmt.Errorf("invalid or duplicate exported type %s",name)
+		if name == "" || value || !entry.valid() {
+			return nil, fmt.Errorf("invalid or duplicate exported type %s", name)
 		}
 	}
 	layout.moduleNamespace=true
@@ -111,6 +104,28 @@ func NewModuleNamespaceWithMembers(path string,fields []Field,exported map[strin
 	if err:=layout.validateModuleMembers(members);err!=nil {return nil,err}
 	layout.moduleMembers=members.clone()
 	return layout,nil
+}
+
+func (entry ExportedType) valid() bool {
+	if entry.descriptorCount() != 1 {
+		return false
+	}
+	if entry.Closed != nil {
+		return Concrete(entry.Closed) && availableDescriptor(entry.Closed)
+	}
+	if entry.Alias != nil {
+		return entry.Alias.valid()
+	}
+	return true
+}
+
+func (entry ExportedType) descriptorCount() int {
+	count := 0
+	if entry.Closed != nil { count++ }
+	if entry.Generic != nil { count++ }
+	if entry.Alias != nil { count++ }
+	if entry.Contract != nil { count++ }
+	return count
 }
 
 func (t *Type) ExportedType(name string) (ExportedType,bool) {
