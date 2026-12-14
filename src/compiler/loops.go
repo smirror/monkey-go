@@ -4,6 +4,7 @@ import (
 	"monkey-go/src/ast"
 	"monkey-go/src/bytecode"
 	"monkey-go/src/semantic"
+	"monkey-go/src/token"
 	"monkey-go/src/types"
 )
 
@@ -69,7 +70,7 @@ func(c *compiler) forLoop(node *ast.ForInStatement){
 	if kind!=types.Array&&kind!=types.Range{c.fail(node,"compiled for-in requires Array or Range");return}
 	loop:=c.beginLoop(node,node.Iterable);if loop==nil{return}
 	slot,ok:=c.iterationSlot(node);if !ok{return}
-	c.emit(bytecode.ForNext,slot,node.Span())
+	c.emit(bytecode.ForNext,slot,iterationSpan(node))
 	exit:=c.emit(bytecode.JumpFalse,0,node.Span())
 	if node.Pattern != nil {
 		c.emit(bytecode.Load,slot,node.Pattern.Span())
@@ -97,4 +98,11 @@ func(c *compiler) rangeCall(node *ast.CallExpression){
 	}
 	for _,arg:=range node.Arguments{c.expression(arg)}
 	c.emit(bytecode.Range,uint32(len(node.Arguments)),node.Span())
+}
+
+func iterationSpan(node *ast.ForInStatement) token.Span {
+	if node.Pattern != nil {
+		return node.Pattern.Span()
+	}
+	return node.Variable.Span()
 }

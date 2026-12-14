@@ -8,7 +8,7 @@ import (
 )
 
 func TestInstructionRoundTrip(t *testing.T) {
-	instructions := []Instruction{{Constant, 0}, {Store, 1}, {Load, 1}, {Binary, 0}, {Negate, 0}, {Not, 0}, {Pop, 0}, {Jump, 12}, {JumpFalse, 12}, {JumpTrue, 12}, {Array, 2}, {Tuple, 2}, {Index, 0}, {Halt, 0}, {Return, 0}, {CheckHashKey, 0}, {HashMap, 2}}
+	instructions := []Instruction{{Constant, 0}, {Store, 1}, {Load, 1}, {Binary, 0}, {Negate, 0}, {Not, 0}, {Pop, 0}, {Jump, 12}, {JumpFalse, 12}, {JumpTrue, 12}, {Array, 2}, {Tuple, 2}, {Destructure, 0}, {Index, 0}, {Halt, 0}, {Return, 0}, {CheckHashKey, 0}, {HashMap, 2}}
 	encoded, err := Encode(instructions)
 	if err != nil {
 		t.Fatal(err)
