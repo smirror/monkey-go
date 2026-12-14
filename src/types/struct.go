@@ -75,11 +75,13 @@ func NewModuleNamespace(path string, fields []Field) (*Type,error) {
 	return NewModuleNamespaceWithTypes(path,fields,nil)
 }
 
-// ExportedType identifies a closed descriptor or a generic nominal family.
+// ExportedType identifies a closed descriptor, nominal family, transparent
+// alias template or interface contract.
 // It is never stored as a runtime object or an executable namespace field.
 type ExportedType struct {
 	Closed *Type
 	Generic *Nominal
+	Alias *AliasTemplate
 	Contract *Interface // public constraint, never a value type
 	Owned bool // nominal declaration belongs to this source unit
 }
@@ -96,9 +98,11 @@ func NewModuleNamespaceWithMembers(path string,fields []Field,exported map[strin
 		count:=0
 		if entry.Closed!=nil {count++}
 		if entry.Generic!=nil {count++}
+		if entry.Alias!=nil {count++}
 		if entry.Contract!=nil {count++}
 		if name=="" || value || count!=1 ||
-			entry.Closed!=nil && (!Concrete(entry.Closed) || !availableDescriptor(entry.Closed)) {
+			entry.Closed!=nil && (!Concrete(entry.Closed) || !availableDescriptor(entry.Closed)) ||
+			entry.Alias!=nil && !entry.Alias.valid() {
 			return nil,fmt.Errorf("invalid or duplicate exported type %s",name)
 		}
 	}
