@@ -32,7 +32,7 @@ func TestPropagationZ3(t *testing.T){
 			runtime:=engine.NewSession(engine.Options{Typed:true}).Execute("propagation.mk",tc.source+"; "+tc.run)
 			want:=verify.Verified
 			if tc.failed{want=verify.Failed;if len(runtime.Diagnostics)==0{t.Fatal("expected interpreter diagnostic")}}else if len(runtime.Diagnostics)!=0||runtime.Value==nil||runtime.Value.Inspect()!=tc.want{t.Fatalf("interpreter: %+v",runtime)}
-			q:=build(t,tc.source,verify.Options{Function:"f",Prove:true,LocalRefEffects:true,MaxLoopIterations:3})
+			q:=build(t,tc.source,verify.Options{Function:"f",Prove:true,MaxLoopIterations:3})
 			ctx,cancel:=context.WithTimeout(context.Background(),10*time.Second);defer cancel()
 			r,err:=verify.Solve(ctx,q);if err!=nil||r.Status!=want{t.Fatalf("got %+v %v; want %s\n%s",r,err,want,q.Script())}
 		})
@@ -54,6 +54,6 @@ func TestRejectUnsupportedPropagationContexts(t *testing.T){
 		"fn f(x:Option[i64])->Option[i64]{let mut a=1; a=x?; some(a)}",
 	}{
 		checked:=engine.AnalyzeTypes("propagation.mk",source);if len(checked.Diagnostics)!=0{t.Fatal(checked.Diagnostics)}
-		if _,err:=verify.Build(checked,verify.Options{Function:"f",LocalRefEffects:true,MaxLoopIterations:3});err==nil{t.Fatalf("accepted %s",source)}
+		if _,err:=verify.Build(checked,verify.Options{Function:"f",MaxLoopIterations:3});err==nil{t.Fatalf("accepted %s",source)}
 	}
 }

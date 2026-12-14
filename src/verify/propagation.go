@@ -1,7 +1,6 @@
 package verify
 
 import (
-	"maps"
 	"monkey-go/src/ast"
 	"monkey-go/src/types"
 )
@@ -47,10 +46,6 @@ func (e *encoder) strictPropagation(n ast.Expression)error{
 			}
 		case *ast.IndexExpression:
 			if !e.analysis.TypeApplications[x] && len(x.Indices())!=1 {problem=unsupported(node,"propagation in a multi-coordinate expression")}
-		case *ast.CallExpression:
-			if field,ok:=x.Function.(*ast.FieldExpression);ok && field.Name.Literal=="write" && e.nodeType(field.Left).Kind()==types.Ref {
-				problem=unsupported(node,"propagation in a Ref write")
-			}
 		}
 		return node,problem==nil
 	})
@@ -61,7 +56,7 @@ func (e *encoder) propagationStatement(stmt ast.Statement)error{
 	var expression ast.Expression
 	switch n:=stmt.(type){
 	case *ast.LetStatement:
-		if n.Mutable || n.Constant || e.bindingType(e.analysis.Declarations[n.Name]).Kind()==types.Ref{return unsupported(n,"propagation requires an immutable value initializer")}
+		if n.Mutable || n.Constant{return unsupported(n,"propagation requires an immutable value initializer")}
 		expression=n.Value
 	case *ast.ExpressionStatement:expression=n.Expression
 	case *ast.ReturnStatement:expression=n.ReturnValue
@@ -80,8 +75,6 @@ func (e *encoder) functionBlock(block *ast.BlockStatement,result *types.Type,env
 	flow:=&propagationFlow{result:result,active:"true",failure:e.placeholder(result),safe:"true"}
 	var last term
 	for i,stmt:=range block.Statements{
-		before:=flow.active
-		heap:=maps.Clone(e.localHeap)
 		contains:=hasPropagation(stmt)
 		if contains{
 			if err:=e.propagationStatement(stmt);err!=nil{return term{},err}
@@ -95,14 +88,6 @@ func (e *encoder) functionBlock(block *ast.BlockStatement,result *types.Type,env
 		e.propagation=nil
 		if err!=nil{return term{},err}
 		flow.require(e,value.safe)
-		// No heap write in a propagating expression is admitted; later
-		// ordinary statements are skipped if an earlier operand failed.
-		if before!="true" {
-			after:=e.localHeap
-			e.localHeap=heap
-			e.mergeHeap(after,before)
-			for key,v:=range after {if _,ok:=heap[key];!ok {e.localHeap[key]=v}}
-		}
 		last=value
 	}
 	if last.typ.Kind()==types.Never {

@@ -28,7 +28,7 @@ func TestLocalValueBranchEffectsZ3(t *testing.T){
 					if len(actual.Diagnostics)!=0 || actual.Value==nil || actual.Value.Inspect()!=want{t.Fatalf("interpreter: %+v; want %s",actual,want)}
 				}
 			}
-			q:=build(t,tc.source,verify.Options{Function:"f",Prove:true,LocalRefEffects:true,MaxLoopIterations:3})
+			q:=build(t,tc.source,verify.Options{Function:"f",Prove:true,MaxLoopIterations:3})
 			ctx,cancel:=context.WithTimeout(context.Background(),10*time.Second);defer cancel()
 			r,err:=verify.Solve(ctx,q);if err!=nil || r.Status!=tc.want{t.Fatalf("SMT: %+v, %v; want %s\n%s",r,err,tc.want,q.Script())}
 		})

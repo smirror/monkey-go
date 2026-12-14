@@ -8,7 +8,7 @@ import (
 
 // Only the exact local binding selected by the checker can be expanded.
 // No method-name search or dynamic/interface dispatch is performed here.
-func (e *encoder) checkedMethodCall(n *ast.CallExpression,id semantic.BindingID,result *types.Type,env bindings,allowShared bool)(term,error){
+func (e *encoder) checkedMethodCall(n *ast.CallExpression,id semantic.BindingID,result *types.Type,env bindings)(term,error){
 	fn,ok:=e.functions[id]
 	if !ok{return term{},unsupported(n,"method body is not available in this verification unit")}
 	target:=n.Function
@@ -36,7 +36,6 @@ func (e *encoder) checkedMethodCall(n *ast.CallExpression,id semantic.BindingID,
 	for _,expr:=range exprs{
 		t,err:=e.expression(expr,env)
 		if err!=nil{return term{},err}
-		if t.typ.Kind()==types.Ref&&!allowShared{return term{},unsupported(expr,"shared Ref calls require a stateful statement or initializer")}
 		args=append(args,t)
 	}
 	out,err:=e.applyInstance(n,fn,instance,args)
