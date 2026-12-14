@@ -1,0 +1,63 @@
+package vm
+
+import(
+	"monkey-go/src/bytecode"
+	"monkey-go/src/compiler"
+	"monkey-go/src/engine"
+	"monkey-go/src/object"
+	"testing"
+)
+
+func TestCollectionRuntimePipelines(t *testing.T){
+	for _,tc:=range []struct{source,want string}{
+		{`range(1000000).iter().filter(fn(x){x>10}).take(3).collect()`,"[11, 12, 13]"},
+		{`let mut n=0;let it=[1,2].iter().map(fn(x){n+=1;x});let a=it.collect();let b=it.collect();(a,b,n)`,"([1, 2], [1, 2], 4)"},
+		{`[1,2,3].map(fn(x){x*2}).filter(fn(x){x>2})`,"[4, 6]"},
+		{`[1,2].iter().map(fn(lazy x:i64)->i64{x+x}).collect()`,"[2, 4]"},
+		{`[1,2].iter().map(fn(x){[x].iter().map(fn(y){y+1}).collect()[0]}).collect()`,"[2, 3]"},
+		{`let mut n=0;for x in [1,2,3].iter().map(fn(x){n+=1;x}){break};n`,"1"},
+		{`let mut total=0;for (k,v) in {2:20,1:22}.entries(){total+=v};total`,"42"},
+		{`(42,true).len()`,"2"},
+		{`[1].iter().map(fn(x){1/0}).take(0).collect()`,"[]"},
+	}{
+		t.Run(tc.source,func(t *testing.T){
+			p,reports:=compiler.Compile(engine.AnalyzeTypes("iterator.mk",tc.source))
+			if len(reports)!=0{t.Fatal(reports)}
+			got:=Run(p)
+			if len(got.Diagnostics)!=0{t.Fatal(got.Diagnostics)}
+			if got.Value.Inspect()!=tc.want{t.Fatal(got.Value,tc.want)}
+		})
+	}
+}
+
+func TestCollectionRuntimeInvalidOperands(t *testing.T){
+	p:=programForTest(t,bytecode.Instruction{Op:bytecode.CollectionMember,Arg:99},bytecode.Instruction{Op:bytecode.Halt})
+	assertVMFailure(t,p,"unknown collection member")
+	p=programForTest(t,bytecode.Instruction{Op:bytecode.CollectionMember},bytecode.Instruction{Op:bytecode.Halt})
+	assertVMFailure(t,p,"stack underflow")
+	m:=machine{}
+	if m.collectionMember(99)==nil{t.Fatal("invalid member accepted")}
+	if _,ok:=m.collectionResult("missing",nil).(*object.Error);!ok{t.Fatal("invalid lookup accepted")}
+}
+
+func TestCallbackResolverRejectsInvalid(t *testing.T){
+	m:=machine{program:&bytecode.Program{Functions:[]bytecode.Function{{Arity:2}}}}
+	for _,value:=range []object.Object{&object.Integer{Value:1},&compiledClosure{index:1},&compiledClosure{template:1},&compiledClosure{index:0}}{
+		if _,err:=m.resolveCallback(value,1);err==nil{t.Fatal("invalid callback accepted")}
+	}
+}
+
+func TestCallbackBuiltin(t *testing.T){
+	m:=machine{}
+	fn:=&object.Builtin{Fn:func(args ...object.Object)object.Object{return args[0]}}
+	call,err:=m.resolveCallback(fn,1)
+	if err!=nil{t.Fatal(err)}
+	value:=&object.Integer{Value:42}
+	if call(value)!=value{t.Fatal("builtin callback value lost")}
+}
+
+func TestCallbackRuntimeError(t *testing.T){
+	p,reports:=compiler.Compile(engine.AnalyzeTypes("iterator.mk",`[1].iter().map(fn(x){x/0}).collect()`))
+	if len(reports)!=0{t.Fatal(reports)}
+	assertVMFailure(t,p,"division by zero")
+}
