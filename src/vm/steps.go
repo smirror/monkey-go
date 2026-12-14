@@ -197,7 +197,7 @@ func (m *machine) sequence(inst bytecode.Instruction) *object.Error {
 func (m *machine) nominalOperation(inst bytecode.Instruction)*object.Error{
 	if inst.Op==bytecode.LoadRootMethod{return m.loadRootMethod(inst.Arg)}
 	if inst.Op==bytecode.Input{return m.readInput(inst.Arg)}
-	return m.dynamicOperation(inst)
+	return m.moduleOperation(inst)
 }
 
 func(m *machine) readInput(count uint32)*object.Error{

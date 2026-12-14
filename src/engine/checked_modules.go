@@ -17,6 +17,7 @@ import (
 // Initialization must use this executable, never read or recheck the file.
 type checkedModule struct {
 	program *ast.Program
+	checked *typecheck.Result
 	layout *types.Type
 	constants map[associatedConstantKey]ast.Expression
 }
@@ -27,6 +28,7 @@ type checkedModule struct {
 type moduleGraph struct {
 	options ModuleOptions
 	plans map[modulePath]*checkedModule
+	order []modulePath
 	loading map[modulePath]bool
 }
 
@@ -37,6 +39,7 @@ func newModuleGraph(options ModuleOptions) *moduleGraph {
 func (g *moduleGraph) stage() *moduleGraph {
 	out:=newModuleGraph(g.options)
 	out.plans=maps.Clone(g.plans)
+	out.order=slices.Clone(g.order)
 	return out
 }
 
@@ -57,6 +60,7 @@ func (g *moduleGraph) importer(importer modulePath) typecheck.ImportResolver {
 		plan,reports:=g.check(resolved)
 		if len(reports)!=0 {return nil,importReports(reports,site)}
 		g.plans[resolved]=plan
+		g.order=append(g.order,resolved)
 		return plan.layout,nil
 	}
 }
@@ -88,7 +92,7 @@ func (g *moduleGraph) check(name modulePath) (*checkedModule,[]diagnostic.Diagno
 	if len(reports)!=0 {return nil,reports}
 	executable,err:=typecheck.LowerInterpreter(checked)
 	if err!=nil {return nil,moduleReports(program.Span(),"module lowering: %s",err)}
-	return &checkedModule{program:executable,layout:layout,constants:g.moduleConstants(checked.Next,layout)},nil
+	return &checkedModule{program:executable,checked:checked,layout:layout,constants:g.moduleConstants(checked.Next,layout)},nil
 }
 
 func moduleLayout(name modulePath,names []string,checked *typecheck.Result,program *ast.Program) (*types.Type,[]diagnostic.Diagnostic) {

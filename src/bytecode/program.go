@@ -27,6 +27,7 @@ type Program struct {
 	Matches []MatchPlan
 	DynamicPacks []DynamicPackPlan
 	DynamicCalls []DynamicCallPlan
+	Modules []ModulePlan
 }
 
 func (p *Program) Validate() error {
@@ -35,6 +36,7 @@ func (p *Program) Validate() error {
 	}
 	count := len(p.Code)/InstructionWidth
 	if err:=p.validateFunctions(count);err!=nil{return err}
+	if err:=p.validateModules(count);err!=nil{return err}
 	for pc,name:=range p.CallNames{
 		if pc<0||pc>=count||name==""{return fmt.Errorf("invalid call site metadata")}
 		inst,err:=Decode(p.Code,pc)
