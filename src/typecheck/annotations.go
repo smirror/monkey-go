@@ -121,15 +121,8 @@ func (c *checker) annotationArguments(nodes []*ast.TypeExpression) []*types.Type
 }
 
 func (c *checker) namedType(node *ast.TypeExpression) *types.Type {
-	if node.Qualifier.Literal!="" {
-		entry,ok:=c.moduleType(node)
-		if !ok {return nil}
-		if entry.Contract!=nil {
-			c.errorAt(node.Span(),"interface %s is only a generic constraint",node.String())
-			return nil
-		}
-		if entry.Generic!=nil {return c.applyNominal(node,entry.Generic,c.annotationArguments(node.Arguments))}
-		return c.declaredAnnotation(node,entry.Closed)
+	if node.Qualifier.Literal != "" {
+		return c.qualifiedAnnotation(node)
 	}
 	name := node.Token.Literal
 	if typ := c.typeNames[name]; typ != nil {
@@ -159,6 +152,24 @@ func (c *checker) namedType(node *ast.TypeExpression) *types.Type {
 	}
 	c.errorAt(node.Span(), "unknown or unsupported type: %s", name)
 	return nil
+}
+
+func (c *checker) qualifiedAnnotation(node *ast.TypeExpression) *types.Type {
+	entry, ok := c.moduleType(node)
+	if !ok {
+		return nil
+	}
+	if entry.Contract != nil {
+		c.errorAt(node.Span(), "interface %s is only a generic constraint", node.String())
+		return nil
+	}
+	if entry.Generic != nil {
+		return c.applyNominal(node, entry.Generic, c.annotationArguments(node.Arguments))
+	}
+	if entry.Alias != nil {
+		return c.applyAlias(node, aliasTemplate{params: entry.Alias.Parameters(), target: entry.Alias.Target()})
+	}
+	return c.declaredAnnotation(node, entry.Closed)
 }
 
 func (c *checker) primitiveAnnotation(node *ast.TypeExpression, typ *types.Type) *types.Type {
