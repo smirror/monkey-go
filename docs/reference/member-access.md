@@ -127,6 +127,9 @@ impl Box {
 }
 Box.of(42).get();
 Box[i64].of(42).get();
+
+alias Wrapped[T] = Box[T];
+Wrapped[i64].of(42).get();
 ```
 
 The checker normalizes inherited parameters using the accepted nominal
@@ -153,8 +156,10 @@ unused arguments are not evaluated. Instance methods remain eager.
 Previously folded local associated constants may be referenced from constant
 initializers (including those of subsequent associated constants). See
 [compile-time constants](constants.md#associated-constant-references).
-Owner-dependent constants, imported constant reads in constant initializers
-and owner parameters absent from callable signatures remain separate work. Compiler and SMT coverage remain separate.
+Public imported associated constants may also be referenced from constant
+initializers, using the checked dependency snapshot. Owner-dependent
+constants and owner parameters absent from callable signatures remain
+separate work. Compiler and SMT coverage remain separate.
 
 Standalone `method Type.name(self, ...)` remains the primary declaration
 syntax for type-specific instance methods, while `impl Type: Interface`
@@ -162,3 +167,13 @@ registers explicit conformance. The existing inherent block for associated
 members remains available; its supported instance-member syntax is not
 removed or made mandatory. An unconditional `impl Box: Reader` inherits
 its owner parameters; explicit conditional and specialized forms are unchanged.
+
+An explicitly applied generic transparent alias may qualify associated
+members of its nominal target, including reordered or fixed owner type
+arguments. For example, `alias Flip[A,B] = Pair[B,A]` uses the instantiated
+Pair argument order, not the alias binder order. A generic alias requires its
+explicit type arguments; bare alias inference is not introduced. Exporting
+such an alias makes the target's associated members accessible through the
+alias, without exporting the original type name or unrelated members. A
+non-nominal alias or an alias whose target is only a type parameter does not
+publish a nominal owner. Re-export retains the defining member identity.

@@ -44,6 +44,7 @@ func (c *checker) constructionLayout(node *ast.TypeExpression, expected *types.T
 			c.errorAt(node.Span(),"interface %s is only a generic constraint",node.String())
 			return nil
 		}
+		if entry.Alias!=nil {return c.annotation(node)}
 		decl=entry.Generic
 		if decl==nil {return c.note(node,entry.Closed)}
 	}
