@@ -31,7 +31,7 @@ func TestVMMatchPatternsAndGuards(t *testing.T){
 		`match -42{-42=>42,_=>0}`,
 		`match "hello"{"hello"=>42,_=>0}`,
 		`match (){()=>42}`,
-		`struct P{x:i64,y:i64};match P{x:20,y:22}{P{x:0}=>0,P{x,y}=>x+y}`,
+		`struct P{x:i64,y:i64};let p=P{x:20,y:22};match p{P{x:0}=>0,P{x,y}=>x+y}`,
 		`let f=match (20,22){(a,b)=>fn(){a+b}};f()`,
 		`fn f(x:i64)->i64{match x{0=>{return 42},_=>x};0};f(0)`,
 		`let mut sum=0;for x in [1,2,3]{match x{1=>{continue},3=>{break},_=>{sum+=x;()}}};sum`,

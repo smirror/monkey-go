@@ -46,8 +46,6 @@ func (c *compiler) expressionValue(node ast.Expression) {
 		c.prefix(n)
 	case *ast.IfExpression:
 		c.conditional(n)
-	case *ast.MatchExpression:
-		c.matchExpression(n)
 	case *ast.FunctionLiteral:
 		c.functionValue(n)
 	case *ast.CallExpression:

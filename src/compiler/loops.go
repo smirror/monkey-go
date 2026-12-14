@@ -18,9 +18,7 @@ func(c *compiler) allocateSlot(name *ast.Identifier)(uint32,bool){
 	id:=c.checked.Analysis.Declarations[name]
 	binding:=c.checked.Analysis.Bindings[id]
 	frame:=c.checked.Analysis.Frames[binding.Frame]
-	if id==0||frame==nil||
-		(c.frame==0&&frame.Kind!=semantic.RootFrame)||(c.frame!=0&&binding.Frame!=c.frame)||
-		(binding.Kind!=semantic.GlobalBinding&&binding.Kind!=semantic.LocalBinding&&binding.Kind!=semantic.IterationBinding&&binding.Kind!=semantic.ParameterBinding&&binding.Kind!=semantic.PatternBinding){
+	if !c.validSlotBinding(id,binding,frame){
 		c.fail(name,"only root bindings and root-frame loop locals are supported")
 		return 0,false
 	}
@@ -109,4 +107,18 @@ func iterationSpan(node *ast.ForInStatement) token.Span {
 
 func compiledIterable(kind types.Kind)bool{
 	switch kind{case types.Array,types.Range,types.Iterator:return true;default:return false}
+}
+
+func(c *compiler) validSlotBinding(id semantic.BindingID,binding semantic.Binding,frame *semantic.Frame)bool{
+	if id==0 || frame==nil{return false}
+	if !compiledBindingKind(binding.Kind){return false}
+	if c.frame==0{return frame.Kind==semantic.RootFrame}
+	return binding.Frame==c.frame
+}
+
+func compiledBindingKind(kind semantic.BindingKind)bool{
+	switch kind{
+	case semantic.GlobalBinding,semantic.LocalBinding,semantic.IterationBinding,semantic.ParameterBinding,semantic.PatternBinding:return true
+	default:return false
+	}
 }
