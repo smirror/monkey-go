@@ -12,7 +12,7 @@ import (
 // lexical analysis. Rebuild from the original state instead of trying to
 // move declarations and captures between already resolved frames. The
 // ordinary path remains one pass when all modes already agree.
-func checkWithImports(program *ast.Program, previous *State, imports ImportResolver, moduleDefinition bool) *Result {
+func checkWithImports(program *ast.Program, previous *State, dependencies ModuleDependencies, moduleDefinition bool) *Result {
 	program, reports := normalizeInherentImpls(program, previous)
 	if len(reports) != 0 {
 		return &Result{Diagnostics: reports}
@@ -20,7 +20,7 @@ func checkWithImports(program *ast.Program, previous *State, imports ImportResol
 	reconcile := memberModeReconciliation{hints: make(map[*ast.CallExpression][]semantic.ArgumentMode)}
 	const maxPasses = 4
 	for pass := 1; ; pass++ {
-		result := checkMemberPass(program, previous, imports, moduleDefinition, reconcile.hints)
+		result := checkMemberPass(program, previous, dependencies, moduleDefinition, reconcile.hints)
 		if !reconcile.retry(result) {
 			return reconcile.verify(result)
 		}

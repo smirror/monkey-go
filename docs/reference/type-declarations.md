@@ -456,7 +456,8 @@ hashability rule. Alias expansion is bounded (4096 descriptor nodes, depth
 Forward alias dependencies inside nominal groups retain their existing cycle
 checks. The first implementation supports local declarations and REPL,
 annotations, callable type aliases, and explicit record construction/patterns.
-Export a closed alias application from a module; direct generic alias exports,
-type-qualified associated operations and inference of omitted alias arguments
-are not part of this implementation. The compiler and verifier see expanded
+Modules can export a generic alias or a closed application. An imported
+alias uses the same explicit type arguments and expansion limits as a local
+alias. Type-qualified associated operations through generic aliases and
+inference of omitted alias arguments are not supported. The compiler and verifier see expanded
 existing types, with no separate runtime representation or new opcodes.
