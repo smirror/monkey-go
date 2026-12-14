@@ -40,12 +40,14 @@ func(c *compiler) declareTemplate(node *ast.LetStatement,fn *ast.FunctionLiteral
 	if !root||c.frame!=0||node.Mutable||node.Constant||len(fn.TypeParameters)==0||typ.Kind()!=types.Quantified||!types.Concrete(typ)||frame==nil{
 		c.fail(node,"compiled generic template requires an immutable explicit top-level function");return
 	}
-	c.declareGenericTemplate(node,fn,id,typ,frameID)
+	c.declareGenericTemplate(node,fn,id)
 }
 
-func(c *compiler) declareGenericTemplate(node ast.Node,fn *ast.FunctionLiteral,id semantic.BindingID,typ *types.Type,frameID semantic.FrameID){
+func(c *compiler) declareGenericTemplate(node ast.Node,fn *ast.FunctionLiteral,id semantic.BindingID){
+	typ:=c.nodeType(fn)
+	frameID:=c.checked.Analysis.Functions[fn]
 	frame:=c.checked.Analysis.Frames[frameID]
-	if frame==nil || typ.Kind()!=types.Quantified || !types.Concrete(typ){c.fail(node,"invalid compiled generic template");return}
+	if frame==nil || !validTemplateType(typ){c.fail(node,"invalid compiled generic template");return}
 	if len(c.program.Templates)>=bytecode.MaxSlots{c.fail(node,"generic template limit exceeded");return}
 	captures:=slices.Sorted(maps.Keys(frame.Captures))
 	sources:=make([]uint32,0,len(captures))
@@ -105,4 +107,8 @@ func(c *compiler) specialization(template genericTemplate,instance *types.Type,s
 		ByName:modes,Template:template.index+1,
 	})
 	return index,true
+}
+
+func validTemplateType(typ *types.Type)bool{
+	return typ.Kind()==types.Quantified && types.Concrete(typ)
 }

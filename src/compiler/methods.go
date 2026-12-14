@@ -17,7 +17,7 @@ func(c *compiler) methodDeclaration(node *ast.MethodStatement){
 	fn:=node.Function
 	typ:=c.nodeType(fn)
 	if typ.Kind()==types.Quantified{
-		c.declareGenericTemplate(node,fn,id,typ,c.checked.Analysis.Functions[fn])
+		c.declareGenericTemplate(node,fn,id)
 	}else{
 		c.functionValue(fn)
 	}
@@ -37,26 +37,45 @@ func(c *compiler) implDeclaration(node *ast.ImplStatement){
 	c.emit(bytecode.Bind,slot,node.Span())
 }
 
+type checkedMethodSite struct {
+	node *ast.CallExpression
+	field *ast.FieldExpression
+	id semantic.BindingID
+	contract *types.Interface
+	signature *types.Type
+}
+
 func(c *compiler) methodCall(node *ast.CallExpression)bool{
 	analysis:=c.checked.Analysis
-	id:=analysis.MethodCalls[node]
-	contract:=analysis.ConstraintCalls[node]
-	if id==0 && contract==nil{return false}
-	field:=methodField(node)
-	if field==nil{c.fail(node,"invalid checked method call");return true}
-	sig:=c.checked.CallSignature(node)
-	sig=types.Substitute(sig,c.substitution)
-	if sig.Kind()!=types.Function || !types.Concrete(sig){
-		c.fail(node,"compiled method requires a concrete checked signature")
-		return true
-	}
-	if !c.loadMethod(node,field,id,contract,sig){return true}
-	c.expression(field.Left)
-	for _,arg:=range node.Arguments{c.expression(arg)}
-	pc:=c.emit(bytecode.CallValue,uint32(len(node.Arguments)+1),node.Span())
-	if c.program.CallNames==nil{c.program.CallNames=make(map[int]string)}
-	c.program.CallNames[pc]=field.Name.Literal
+	site:=checkedMethodSite{node:node,id:analysis.MethodCalls[node],contract:analysis.ConstraintCalls[node]}
+	if site.id==0 && site.contract==nil{return false}
+	if !c.prepareMethodSite(&site){return true}
+	if !c.loadMethod(site){return true}
+	c.emitMethodCall(site)
 	return true
+}
+
+func(c *compiler) prepareMethodSite(site *checkedMethodSite)bool{
+	site.field=methodField(site.node)
+	if site.field==nil{c.fail(site.node,"invalid checked method call");return false}
+	site.signature=types.Substitute(c.checked.CallSignature(site.node),c.substitution)
+	if site.signature.Kind()!=types.Function{
+		c.fail(site.node,"compiled method requires a concrete checked signature")
+		return false
+	}
+	if !types.Concrete(site.signature){
+		c.fail(site.node,"compiled method requires a concrete checked signature")
+		return false
+	}
+	return true
+}
+
+func(c *compiler) emitMethodCall(site checkedMethodSite){
+	c.expression(site.field.Left)
+	for _,arg:=range site.node.Arguments{c.expression(arg)}
+	pc:=c.emit(bytecode.CallValue,uint32(len(site.node.Arguments)+1),site.node.Span())
+	if c.program.CallNames==nil{c.program.CallNames=make(map[int]string)}
+	c.program.CallNames[pc]=site.field.Name.Literal
 }
 
 func methodField(node *ast.CallExpression)*ast.FieldExpression{
@@ -66,24 +85,30 @@ func methodField(node *ast.CallExpression)*ast.FieldExpression{
 	return field
 }
 
-func(c *compiler) loadMethod(node *ast.CallExpression,field *ast.FieldExpression,id semantic.BindingID,contract *types.Interface,sig *types.Type)bool{
-	if contract!=nil{
-		id=c.constraintMethod(field,contract)
-		if id==0{return false}
-		slot,ok:=c.methodSlots[id]
-		if !ok{c.fail(node,"checked interface method is not available");return false}
-		c.emit(bytecode.LoadRootMethod,slot,node.Span())
-	}else{
-		slot,ok:=c.slots[id]
-		if !ok{c.fail(node,"checked method binding is not available");return false}
-		c.emit(bytecode.Load,slot,node.Span())
-	}
+func(c *compiler) loadMethod(site checkedMethodSite)bool{
+	id,slot,op,ok:=c.methodSlot(site)
+	if !ok{return false}
+	c.emit(op,slot,site.node.Span())
 	if template,ok:=c.genericTemplates[id];ok{
-		index,ok:=c.specialization(template,sig,node)
+		index,ok:=c.specialization(template,site.signature,site.node)
 		if !ok{return false}
-		c.emit(bytecode.Specialize,index,node.Span())
+		c.emit(bytecode.Specialize,index,site.node.Span())
 	}
 	return true
+}
+
+func(c *compiler) methodSlot(site checkedMethodSite)(semantic.BindingID,uint32,bytecode.Opcode,bool){
+	id:=site.id
+	if site.contract!=nil{
+		id=c.constraintMethod(site.field,site.contract)
+		if id==0{return 0,0,0,false}
+		slot,ok:=c.methodSlots[id]
+		if !ok{c.fail(site.node,"checked interface method is not available")}
+		return id,slot,bytecode.LoadRootMethod,ok
+	}
+	slot,ok:=c.slots[id]
+	if !ok{c.fail(site.node,"checked method binding is not available")}
+	return id,slot,bytecode.Load,ok
 }
 
 func(c *compiler) constraintMethod(field *ast.FieldExpression,contract *types.Interface)semantic.BindingID{
