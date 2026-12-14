@@ -126,3 +126,20 @@ func TestInvalidStructPatternLayout(t *testing.T) {
 	c.destructurePattern(pattern)
 	assertLoweringFailure(t, c, "compiled record requires a concrete nominal struct")
 }
+
+func TestRecordAssignmentPathLimit(t *testing.T) {
+	c:=testCompiler(t,"struct P{x:i64}; let mut p=P{x:1}; p.x=2")
+	c.statements(c.checked.Analysis.Program.Statements[:2])
+	c.program.RecordPaths=make([]bytecode.RecordPath,bytecode.MaxSlots)
+	c.statement(c.checked.Analysis.Program.Statements[2])
+	assertLoweringFailure(t,c,"record path limit")
+}
+
+func TestRecordAssignmentMissingOperator(t *testing.T){
+	c:=testCompiler(t,"struct P{x:i64}; let mut p=P{x:1}; p.x+=2")
+	c.statements(c.checked.Analysis.Program.Statements[:2])
+	node:=c.checked.Analysis.Program.Statements[2].(*ast.ExpressionStatement).Expression.(*ast.InfixExpression)
+	delete(c.checked.Operations,node)
+	c.assignment(node)
+	assertLoweringFailure(t,c,"missing checked compound operator")
+}
