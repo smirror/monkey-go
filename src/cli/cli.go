@@ -20,7 +20,7 @@ const (
 	ExitUsage   = 2
 )
 
-const usage = "Usage: monkey [repl [--types] [--module-root DIR] | run [--engine=interp|vm] [--types] [--module-root DIR] [--fs-root DIR] [--fs-write] <file> [args...] | check [--types] [--module-root DIR] <file> | verify --function NAME [options] <file> | help]\n"
+const usage = "Usage: monkey [repl [--engine=interp|vm] [--types] [--module-root DIR] | run [--engine=interp|vm] [--types] [--module-root DIR] [--fs-root DIR] [--fs-write] <file> [args...] | check [--types] [--module-root DIR] <file> | verify --function NAME [options] <file> | help]\n"
 
 // Streams separates the process boundary from the command implementation.
 // Callers supply non-nil readers and writers.
@@ -60,13 +60,13 @@ func showHelp(args []string, streams Streams) int {
 	return ExitOK
 }
 
-func startREPL(streams Streams, modules engine.ModuleOptions, typed bool) int {
+func startREPL(streams Streams, modules engine.ModuleOptions, typed, vm bool) int {
 	current, _ := user.Current()
 	name := username(current)
 	if _, err := fmt.Fprintf(streams.Out, "Hello %s! This is the Monkey programming language!\nFeel free to type in commands\nType 'exit' or press Ctrl+D (EOF) to quit.\n", name); err != nil {
 		return ioFailure(streams.Err, err)
 	}
-	return finishREPL(streams, name, modules, typed)
+	return finishREPL(streams, name, modules, typed,vm)
 }
 
 func username(current *user.User) string {
@@ -76,8 +76,8 @@ func username(current *user.User) string {
 	return current.Username
 }
 
-func finishREPL(streams Streams, name string, modules engine.ModuleOptions, typed bool) int {
-	if !repl.RunWithOptions(streams.In, streams.Out, streams.Err, engine.Options{Modules: modules, Typed: typed}) {
+func finishREPL(streams Streams, name string, modules engine.ModuleOptions, typed,vm bool) int {
+	if !runREPLBackend(streams,modules,typed,vm) {
 		return ExitFailure
 	}
 	if _, err := fmt.Fprintf(streams.Out, "Goodbye %s!\nSee you again!\n", name); err != nil {
@@ -170,4 +170,9 @@ func usageError(out io.Writer, message string) int {
 func ioFailure(out io.Writer, err error) int {
 	_ = diagnostic.Write(out, diagnostic.Diagnostic{Kind: diagnostic.IO, Message: err.Error()})
 	return ExitFailure
+}
+
+func runREPLBackend(streams Streams,modules engine.ModuleOptions,typed,vm bool)bool{
+	if vm{return repl.RunWithVM(streams.In,streams.Out,streams.Err)}
+	return repl.RunWithOptions(streams.In,streams.Out,streams.Err,engine.Options{Modules:modules,Typed:typed})
 }

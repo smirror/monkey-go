@@ -5,11 +5,13 @@ import (
 	"monkey-go/src/ast"
 	"monkey-go/src/bytecode"
 	"monkey-go/src/semantic"
+	"monkey-go/src/typecheck"
 	"monkey-go/src/types"
 	"slices"
 )
 
 type queuedFunction struct{
+	checked *typecheck.Result
 	node ast.Node
 	frame semantic.FrameID
 	params []*ast.Identifier
@@ -32,6 +34,7 @@ func(c *compiler) queueFunction(q queuedFunction){
 	if frame==nil||len(c.queued)>=bytecode.MaxSlots{c.fail(q.node,"invalid or excessive function frames");return}
 	q.captures=slices.Sorted(maps.Keys(frame.Captures))
 	q.substitution=c.substitution
+	q.checked=c.checked
 	sources:=make([]uint32,0,len(q.captures))
 	for _,id:=range q.captures{
 		slot,ok:=c.slots[id]
@@ -53,8 +56,10 @@ func(c *compiler) queueFunction(q queuedFunction){
 // are disjoint, and the root skips them while retaining its result.
 func(c *compiler) compileQueued(){
 	rootSlots,rootCount,rootLoops,rootNext:=c.slots,c.program.Slots,c.loops,c.nextLoop
-	for i:=0;i<len(c.queued)&&c.failure==nil;i++{
+	rootChecked:=c.checked
+	for i:=c.queuedStart;i<len(c.queued)&&c.failure==nil;i++{
  		q:=c.queued[i]
+		c.checked=q.checked
 		c.substitution=q.substitution
 		skip:=c.emit(bytecode.Jump,0,q.node.Span())
 		c.program.Functions[i].Entry=uint32(len(c.instructions))
@@ -74,6 +79,7 @@ func(c *compiler) compileQueued(){
 		c.patch(skip)
 	}
  	c.substitution=nil
+	c.checked=rootChecked
 	c.frame=0;c.slots,c.program.Slots,c.loops,c.nextLoop=rootSlots,rootCount,rootLoops,rootNext
 }
 

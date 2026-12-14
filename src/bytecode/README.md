@@ -142,3 +142,12 @@ literal equality extend it. A successful pattern installs fresh binding
 slots only after the complete match. Guards are evaluated in source order
 only for successful patterns; the subject is evaluated once. MatchFail is
 a defensive runtime diagnostic for invalid non-exhaustive bytecode.
+
+The VM REPL compiles each accepted submission onto an append-only in-memory
+program image. Previous instruction indices, function and specialization
+IDs, capture cells and root slots remain stable. Only the new entry point
+executes; earlier output and side effects are never replayed. Analysis and
+compile failures do not commit. Runtime failure retains executed root cells
+and reconciles visible bindings, while type/macro declaration rules follow
+the shared checked session. VM module and program input grants remain
+unsupported and are not silently passed to the interpreter.

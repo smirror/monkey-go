@@ -50,7 +50,7 @@ func TestVMEngineGrantBoundary(t *testing.T) {
 		code,out,errOut:=invoke(args,"")
 		if code!=ExitUsage||out!=""||!strings.Contains(errOut,usage){t.Fatalf("%v: %d %q %q",args,code,out,errOut)}
 	}
-	code,out,errOut:=invoke([]string{"repl","--engine=vm"},"")
+	code,out,errOut:=invoke([]string{"repl","--engine=vm","--module-root",t.TempDir()},"")
 	if code!=ExitUsage||out!=""||!strings.Contains(errOut,usage){t.Fatalf("repl: %d %q %q",code,out,errOut)}
 }
 
@@ -64,4 +64,18 @@ func TestVMPrintShadowingAndEvaluationOrder(t *testing.T) {
 	path:=writeProgram(t,"let mut n=0;print(n+=1,n+=1);let print=fn(x:i64)->i64{x+1};1/(print(41)-42)")
 	code,out,errOut:=invoke([]string{"run","--engine=vm",path},"")
 	if code!=ExitFailure||out!="1\n2\n"||!strings.Contains(errOut,"division by zero"){t.Fatalf("%d %q %q",code,out,errOut)}
+}
+
+func TestVMREPLPersistsDefinitions(t *testing.T){
+	input:="let mut n=40\nfn read()->i64{n}\nn+=2\nread()\nexit\n"
+	code,out,errOut:=invoke([]string{"repl","--engine=vm"},input)
+	if code!=ExitOK || errOut!=""{t.Fatal(code,out,errOut)}
+	if !strings.Contains(out,">> 42\n"){t.Fatal(out)}
+}
+
+func TestVMREPLFailureRecovery(t *testing.T){
+	input:="let mut n=1\nn=2;1/0;let missing=42\nn\nmissing\nexit\n"
+	code,out,errOut:=invoke([]string{"repl","--engine=vm"},input)
+	if code!=ExitOK || !strings.Contains(out,">> 2\n"){t.Fatal(code,out,errOut)}
+	if !strings.Contains(errOut,"division by zero") || !strings.Contains(errOut,"identifier not found"){t.Fatal(errOut)}
 }
