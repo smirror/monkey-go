@@ -22,6 +22,8 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 		if inst.Arg>=MaxSlots{return fmt.Errorf("loop marker out of bounds")}
 	case ForNext:
 		if inst.Arg>=p.slotLimit(pc){return fmt.Errorf("iteration slot out of bounds")}
+	case CollectionMember:
+		if _,ok:=CollectionMemberSpec(inst.Arg); !ok { return fmt.Errorf("unknown collection member") }
 	case Destructure:
 		return p.validatePatternOperand(inst.Arg, p.slotLimit(pc))
 	case Convert:

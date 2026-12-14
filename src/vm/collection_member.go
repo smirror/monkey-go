@@ -1,0 +1,46 @@
+package vm
+
+import (
+	"monkey-go/src/builtin"
+	"monkey-go/src/bytecode"
+	"monkey-go/src/evaluator"
+	"monkey-go/src/object"
+)
+
+func (m *machine) collectionMember(operand uint32)*object.Error{
+	spec,ok:=bytecode.CollectionMemberSpec(operand)
+	if !ok {return invalid("unknown collection member")}
+	values,failure:=m.take(spec.Arity)
+	if failure!=nil {return failure}
+	// Callbacks can re-enter the machine, so do not retain a stack view.
+	args:=append([]object.Object(nil),values...)
+	return m.push(m.collectionResult(spec.Name,args))
+}
+
+func (m *machine) collectionResult(name string,args []object.Object)object.Object{
+	switch name {
+	case "map","filter":
+		if plan,ok:=args[0].(*object.IteratorPlan);ok {
+			return m.transformIterator(name,plan,args[1])
+		}
+		if name=="map" {return builtin.Map(m.resolveCallback,args...)}
+		return builtin.Filter(m.resolveCallback,args...)
+	default:
+		fn,ok:=evaluator.LookupCollectionBuiltin(name)
+		if !ok {return invalid("compiled collection member unavailable")}
+		return fn.Fn(args...)
+	}
+}
+
+func (m *machine) transformIterator(name string,plan *object.IteratorPlan,fn object.Object)object.Object{
+	call,failure:=m.resolveCallback(fn,1)
+	if failure!=nil {return failure}
+	return plan.Transform(func(value object.Object)(object.Object,bool){
+		result:=call(value)
+		if _,failed:=result.(*object.Error);failed {return result,true}
+		if name=="map" {return result,true}
+		flag,ok:=result.(*object.Boolean)
+		if !ok {return invalid("filter callback must return Bool"),true}
+		return value,flag.Value
+	})
+}

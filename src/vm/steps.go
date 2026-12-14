@@ -79,6 +79,7 @@ func (m *machine) load(slot uint32) *object.Error {
 		return invalid("uninitialized global slot")
 	}
 	if thunk,ok:=value.(*deferredClosure);ok{return m.enterClosure(thunk.closure,nil,false)}
+	if ready,ok:=value.(*evaluatedArgument);ok{return m.push(ready.value)}
 	return m.push(value)
 }
 
@@ -130,6 +131,8 @@ func (m *machine) operation(inst bytecode.Instruction, span token.Span) *object.
 
 func (m *machine) collectionOperation(inst bytecode.Instruction) *object.Error {
 	switch inst.Op {
+	case bytecode.CollectionMember:
+		return m.collectionMember(inst.Arg)
 	case bytecode.Destructure:
 		return m.destructure(inst.Arg)
 	case bytecode.CheckHashKey:

@@ -94,7 +94,7 @@ func(m *machine) callValue(arity uint32)*object.Error{
 	switch fn:=values[0].(type){
 	case *compiledClosure:return m.enterClosure(fn,values[1:],true)
 	case *object.Builtin:
-		for _,arg:=range values[1:]{if _,lazy:=arg.(*deferredClosure);lazy{return invalid("builtin requires eager arguments")}}
+		for _,arg:=range values[1:]{if isDeferredArgument(arg){return invalid("builtin requires eager arguments")}}
 		result:=fn.Fn(values[1:]...)
 		clear(values)
 		return m.push(result)
@@ -108,7 +108,7 @@ func(m *machine) enterClosure(closure *compiledClosure,args []object.Object,trac
 	fn:=m.program.Functions[closure.index]
 	if uint64(len(args))!=uint64(fn.Arity)||len(closure.captures)!=len(fn.Captures){return invalid("function arity or capture mismatch")}
 	for i,arg:=range args{
-		_,delayed:=arg.(*deferredClosure)
+		delayed:=isDeferredArgument(arg)
 		if delayed!=(len(fn.ByName)!=0&&fn.ByName[i]){return invalid("argument evaluation mode mismatch")}
 	}
 	locals:=make([]object.Object,fn.Slots)

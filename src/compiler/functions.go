@@ -78,6 +78,7 @@ func(c *compiler) compileQueued(){
 }
 
 func(c *compiler) callValue(n *ast.CallExpression){
+	if c.collectionMember(n) {return}
 	if name,ok:=n.Function.(*ast.Identifier);ok{
 		b:=c.checked.Analysis.Bindings[c.checked.Analysis.References[name].Binding]
 		if b.Kind==semantic.BuiltinBinding {
