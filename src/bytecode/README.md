@@ -159,3 +159,11 @@ the original receiver and compiled closure to CallValue. Registration is
 local to the VM session and survives incremental REPL compilation. There
 is no interpreter method lookup or structural name fallback. Imported
 witnesses require separate compiled module support.
+
+Mixed assignment paths use UpdateBegin, UpdateField, UpdateIndex and
+UpdateCommit. Each subscript is evaluated and checked before the next
+coordinate or RHS, then the captured immutable containers are rebuilt
+inside-out. Final HashMap insertion is allowed for plain assignment only;
+compound assignments require an existing key. Array updates use the same
+value-only primitive as the interpreter, with no AST execution. Dense
+higher-rank Tensor paths remain unsupported.

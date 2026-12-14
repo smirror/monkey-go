@@ -72,3 +72,11 @@ func hashUpdateSlot(hash *object.HashMap,index object.Object,insert bool)(update
 func validUpdateValue(value object.Object)bool{
 	return value!=nil && value.Type()!=object.NULL_OBJ
 }
+
+// CaptureIndexedUpdate is the value-only storage primitive shared by both
+// backends. It evaluates no AST and captures the original container.
+func CaptureIndexedUpdate(parent,index object.Object,insert bool)(object.Object,func(object.Object)object.Object,*object.Error){
+	slot,failure:=indexedSlot(parent,index,insert)
+	if failure!=nil{return nil,nil,failure.(*object.Error)}
+	return slot.old,slot.replace,nil
+}
