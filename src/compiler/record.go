@@ -7,7 +7,7 @@ import (
 )
 
 func (c *compiler) recordPlan(site ast.Node, layout *types.Type, fields []string) (uint32, bool) {
-	if layout.Kind() != types.Struct || layout.IsModuleNamespace() || !types.Concrete(layout) {
+	if !bytecode.ValidRecordLayout(layout) {
 		c.fail(site, "compiled record requires a concrete nominal struct")
 		return 0, false
 	}

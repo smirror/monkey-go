@@ -25,12 +25,28 @@ func (p *Program) validateRecords() error {
 }
 
 func (plan RecordPlan) validate() error {
-	if plan.Layout.Kind() != types.Struct || plan.Layout.IsModuleNamespace() || !types.Concrete(plan.Layout) {
+	if !ValidRecordLayout(plan.Layout) {
 		return fmt.Errorf("invalid nominal record layout")
 	}
+	if err := plan.validateSize(); err != nil {
+		return err
+	}
+	return plan.validateFields()
+}
+
+// ValidRecordLayout is shared by compiler and bytecode validation.
+func ValidRecordLayout(layout *types.Type) bool {
+	return layout.Kind() == types.Struct && !layout.IsModuleNamespace() && types.Concrete(layout)
+}
+
+func (plan RecordPlan) validateSize() error {
 	if len(plan.Fields) > MaxStack || len(plan.Layout.Fields()) > MaxStack {
 		return fmt.Errorf("record field limit exceeded")
 	}
+	return nil
+}
+
+func (plan RecordPlan) validateFields() error {
 	seen := make(map[string]bool)
 	for _, name := range plan.Fields {
 		_, _, ok := plan.Layout.FieldIndex(name)
