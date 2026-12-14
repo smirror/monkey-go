@@ -5,7 +5,7 @@ import "testing"
 func TestDefinedStringAndBool(t *testing.T){
 	s:=NewSession(Options{Typed:true})
 	executeTypedWant(t,s,`type Email=String;type UserName=String;let a:Email="a";let b=Email("b");(a+b,"c"+a,a=="a")`,"(Email(ab), Email(ca), true)")
-	executeTypedWant(t,s,`(String(a),string(b),Email(a),some(a),ref(a).read())`,"(a, b, Email(a), Some(Email(a)), Email(a))")
+	executeTypedWant(t,s,`(String(a),string(b),Email(a),some(a),[a].get(0).unwrapOr(a))`,"(a, b, Email(a), Some(Email(a)), Email(a))")
 	executeTypedWant(t,s,`method Email.size(self){String(self).len()};a.size()`,"1")
 	executeTypedWant(t,s,`type Flag=Bool;let f:Flag=true;let g=Flag(false);(f==true,false==g,Bool(f),if Bool(g){1}else{2})`,"(true, true, true, 2)")
 	executeTypedWant(t,s,`let mut f2=f;let before=f2;f2=false;(before,f2)`,"(Flag(true), Flag(false))")

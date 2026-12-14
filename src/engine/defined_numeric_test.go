@@ -14,7 +14,7 @@ func TestDefinedNumericExecution(t *testing.T){
 	executeTypedWant(t,s,`(h.keys(),h.values())`,"([1, UserId(1), OrderId(1)], [primitive, user, order])")
 	executeTypedWant(t,s,`let m:HashMap[UserId,String]={1:"one"}; m[1]`,"one")
 	executeTypedWant(t,s,`let xs:Array[UserId]=[1,2]; xs.map(fn(x){x+1})`,"[UserId(2), UserId(3)]")
-	executeTypedWant(t,s,`(some(a), ok(a), ref(a).read())`,"(Some(UserId(1)), Ok(UserId(1)), UserId(1))")
+	executeTypedWant(t,s,`(some(a), ok(a), [a].get(0).unwrapOr(a))`,"(Some(UserId(1)), Ok(UserId(1)), UserId(1))")
 	executeTypedWant(t,s,`type Byte=u8; let byte:Byte=255; Byte(42)`,"Byte(42)")
 	typedFailureWant(t,s,`byte+1`,"overflow")
 	executeTypedWant(t,s,`type Wide=u128; let w:Wide=18446744073709551616; w+1`,"Wide(18446744073709551617)")

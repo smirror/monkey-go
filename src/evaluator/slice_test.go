@@ -17,7 +17,7 @@ func TestEvalValueSlices(t *testing.T) {
 		"\"a日本\"[:] == \"a日本\"",
 		"\"日本\"[2:1] == \"\"",
 		"let mut n=0; let a=fn(){n=n*10+1;[1,2]}; let lo=fn(){n=n*10+2;0}; let hi=fn(){n=n*10+3;1}; a()[lo():hi()] == [1] && n==123",
-		"let r=ref(1); let a=[r]; let b=a[:]; r.write(42); b.get(0).unwrapOr(r).read()==42",
+		"let mut state=1; let read=fn(){state}; let a=[read]; let b=a[:]; state=42; b.get(0).unwrapOr(read)()==42",
 	} {
 		t.Run(input, func(t *testing.T) { testBooleanObject(t, evalOperatorInput(t, input), true) })
 	}

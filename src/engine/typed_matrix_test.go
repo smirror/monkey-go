@@ -34,6 +34,6 @@ func TestMatrixEvaluationAndUpdateOrder(t *testing.T) {
 	executeTypedWant(t, s, "m", "[42, 2; 3, 4]")
 	executeTypedWant(t, s, "let mut nested=[m]; nested[0,1,1]=99; nested[0,1,1]", "99")
 	executeTypedWant(t, s, "m[1,1]", "4")
-	executeTypedWant(t, s, "let cell=ref(1); let refs=[cell;cell]; refs.get(0,0).unwrapOr(cell).write(42); cell.read()", "42")
+	executeTypedWant(t, s, "let mut state=1; let set=fn(x:i64){state=x}; let callbacks=[set;set]; callbacks.get(0,0).unwrapOr(set)(42); state", "42")
 	executeTypedWant(t, s, "let make=macro(x){[x;x]}; make(7)", "[7; 7]")
 }
