@@ -125,3 +125,11 @@ only on demand, retaining lexical cells and fresh cursors on replay.
 Array map/filter use the shared builtin callback adapter. Callback frames
 share the VM call-depth bound and preserve already evaluated by-name inputs.
 No AST evaluator fallback is used.
+
+Local user methods and concrete interface-constrained generic calls use
+ordinary compiled closures and checked signatures. Method declarations
+reserve lexical cells before creating their closures. Generic methods share
+the existing specialization cache. A constrained call uses the checked
+conformance witness and the original root method slot; it never performs
+runtime name lookup. Dynamic existential receivers and imported methods
+remain unsupported in bytecode.

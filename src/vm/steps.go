@@ -58,6 +58,8 @@ func (m *machine) step(inst bytecode.Instruction, span token.Span) *object.Error
 	case bytecode.Convert:
 		values,err:=m.take(1);if err!=nil{return err}
 		return m.push(builtin.ConvertScalar(m.program.TypeTargets[inst.Arg],values[0]))
+	case bytecode.LoadRootMethod:
+		return m.loadRootMethod(inst.Arg)
 	case bytecode.Load:
 		return m.load(inst.Arg)
 	case bytecode.Store:
