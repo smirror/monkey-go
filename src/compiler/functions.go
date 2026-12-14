@@ -60,6 +60,7 @@ func(c *compiler) compileQueued(){
 	rootSlots,rootCount,rootLoops,rootNext:=c.slots,c.program.Slots,c.loops,c.nextLoop
 	rootChecked:=c.checked
 	rootMethods,rootTemplates:=c.methodSlots,c.genericTemplates
+	c.entrySlots=rootSlots
 	c.entryMethods,c.entryTemplates=rootMethods,rootTemplates
 	for i:=c.queuedStart;i<len(c.queued)&&c.failure==nil;i++{
  		q:=c.queued[i]
@@ -89,6 +90,7 @@ func(c *compiler) compileQueued(){
 	c.checked=rootChecked
 	c.moduleID=""
 	c.methodSlots,c.genericTemplates=rootMethods,rootTemplates
+	c.entrySlots=nil
 	c.entryMethods,c.entryTemplates=nil,nil
 	c.frame=0;c.slots,c.program.Slots,c.loops,c.nextLoop=rootSlots,rootCount,rootLoops,rootNext
 }

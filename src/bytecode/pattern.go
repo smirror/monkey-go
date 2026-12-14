@@ -67,6 +67,7 @@ func (step PatternStep) childCount(slots uint32, seen map[uint32]bool, records [
 		if uint64(step.Arg) >= uint64(len(records)) {
 			return 0, fmt.Errorf("record pattern index out of bounds")
 		}
+		if records[step.Arg].Layout.IsModuleNamespace(){return 0,fmt.Errorf("module namespace cannot be a record pattern")}
 		return len(records[step.Arg].Fields), nil
 	case PatternBind:
 		return 0, step.validateBinding(slots, seen)

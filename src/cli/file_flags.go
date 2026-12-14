@@ -36,10 +36,7 @@ func runWithRoots(args []string, streams Streams, grants runFlags) int {
 	}
 	switch grants.backend {
 	case "vm":
-		if grants.fileRoot != "" || grants.moduleRoot != "" || grants.write {
-			return usageError(streams.Err, "VM file and module grants are not supported")
-		}
-		return executeFile(args, streams, fileExecution{vm: true, typed: true})
+		return runVMWithModules(args,streams,grants)
 	case "", "interp":
 	default:
 		return usageError(streams.Err, "unknown execution engine: "+grants.backend)
@@ -77,4 +74,12 @@ func closeRoot(root *os.Root) {
 	if root != nil {
 		_ = root.Close()
 	}
+}
+
+func runVMWithModules(args []string,streams Streams,grants runFlags)int{
+	if grants.fileRoot!="" || grants.write{return usageError(streams.Err,"VM file grants are not supported")}
+	modules,root,err:=moduleGrant(grants.moduleRoot,args[0])
+	if err!=nil{return ioFailure(streams.Err,err)}
+	defer closeRoot(root)
+	return executeFile(args,streams,fileExecution{vm:true,typed:true,modules:modules})
 }

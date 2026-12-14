@@ -53,10 +53,9 @@ func(c *compiler) localAssociatedTarget(id semantic.BindingID)(callableTarget,bo
 	if slot,ok:=c.slots[id];ok{return callableTarget{slot:slot,op:bytecode.Load,template:c.genericTemplates[id]},true}
 	// Associated members are immutable root declarations. Semantic type
 	// member qualification does not necessarily introduce a value capture.
-	if c.moduleID!=""{
-		unit:=c.modules[c.moduleID]
-		if slot,ok:=unit.slots[id];ok{return callableTarget{slot:slot,op:bytecode.LoadRootValue,template:unit.templates[id]},true}
-	}
+	slots:=c.entrySlots
+	if unit:=c.modules[c.moduleID];unit!=nil{slots=unit.slots}
+	if slot,ok:=slots[id];ok{return callableTarget{slot:slot,op:bytecode.LoadRootValue,template:c.genericTemplates[id]},true}
 	return callableTarget{},false
 }
 

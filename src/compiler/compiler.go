@@ -31,6 +31,7 @@ type compiler struct {
 	moduleID types.ID
 	modules map[types.ID]*compiledModule
 	moduleWitnesses []moduleWitness
+	entrySlots map[semantic.BindingID]uint32
 	entryMethods map[semantic.BindingID]uint32
 	entryTemplates map[semantic.BindingID]genericTemplate
 	substitution map[types.ID]*types.Type

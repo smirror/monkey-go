@@ -44,13 +44,12 @@ func TestVMEngineGrantBoundary(t *testing.T) {
 		{"--engine=unknown"},
 		{"--engine=vm", "--fs-root", t.TempDir()},
 		{"--engine=vm", "--fs-write"},
-		{"--engine=vm", "--module-root", t.TempDir()},
 	} {
 		args := append(append([]string{"run"},flags...),path)
 		code,out,errOut:=invoke(args,"")
 		if code!=ExitUsage||out!=""||!strings.Contains(errOut,usage){t.Fatalf("%v: %d %q %q",args,code,out,errOut)}
 	}
-	code,out,errOut:=invoke([]string{"repl","--engine=vm","--module-root",t.TempDir()},"")
+	code,out,errOut:=invoke([]string{"repl","--engine=unknown"},"")
 	if code!=ExitUsage||out!=""||!strings.Contains(errOut,usage){t.Fatalf("repl: %d %q %q",code,out,errOut)}
 }
 
