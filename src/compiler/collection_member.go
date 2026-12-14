@@ -8,10 +8,12 @@ import (
 
 func (c *compiler) collectionMember(node *ast.CallExpression)bool{
 	field,ok:=node.Function.(*ast.FieldExpression)
-	if !ok || !c.intrinsicCollectionSite(node,field) {return false}
+	if !ok {return false}
+	if !c.intrinsicCollectionSite(node,field) {return false}
 	kind:=c.nodeType(field.Left).Kind()
 	operand,spec,ok:=bytecode.CollectionMemberOperand(field.Name.Literal)
-	if !ok || !collectionReceiver(spec.Name,kind) {return false}
+	if !ok {return false}
+	if !collectionReceiver(spec.Name,kind) {return false}
 	if uint32(len(node.Arguments))+1!=spec.Arity {
 		c.fail(node,"invalid compiled collection member arity")
 		return true
