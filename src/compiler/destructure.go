@@ -67,6 +67,8 @@ func (c *compiler) patternStep(p *ast.Pattern) (bytecode.PatternStep, bool) {
 		return bytecode.PatternStep{Kind: bytecode.PatternBind, Arg: slot}, ok
 	case ast.TuplePattern:
 		return bytecode.PatternStep{Kind: bytecode.PatternTuple, Arg: uint32(len(p.Elements))}, true
+	case ast.StructPattern:
+		return c.structPatternStep(p)
 	case ast.WildcardPattern:
 		return bytecode.PatternStep{Kind: bytecode.PatternIgnore}, true
 	case ast.LiteralPattern:
@@ -74,6 +76,6 @@ func (c *compiler) patternStep(p *ast.Pattern) (bytecode.PatternStep, bool) {
 			return bytecode.PatternStep{Kind: bytecode.PatternUnit}, true
 		}
 	}
-	c.fail(p, "compiled destructuring supports tuple, binding, wildcard and Unit patterns only")
+	c.fail(p, "compiled destructuring supports tuple, struct, binding, wildcard and Unit patterns only")
 	return bytecode.PatternStep{}, false
 }

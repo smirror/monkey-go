@@ -26,7 +26,7 @@ func (c *compiler) statement(node ast.Statement) {
 		c.declaration(n)
 	case *ast.DestructureStatement:
 		c.destructureDeclaration(n)
-	case *ast.TypeAliasStatement:
+	case *ast.TypeAliasStatement, *ast.StructStatement:
 		c.constant(bytecode.Literal{Kind:types.Unit},n.Span())
 	case *ast.ReturnStatement:
 		if n.ReturnValue == nil {

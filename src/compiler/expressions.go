@@ -104,7 +104,7 @@ func (c *compiler) collection(node ast.Expression) {
 		c.expression(n.Index)
 		c.emit(bytecode.Index, 0, n.Span())
 	default:
-		c.fail(node, "unsupported compiled expression %T", node)
+		c.recordExpression(node)
 	}
 }
 
