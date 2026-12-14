@@ -25,8 +25,8 @@ func TestPropagationZ3(t *testing.T){
 		{"failure before later error","fn g(x:Option[i64])->Option[i64]{some(x?+1/0)}; fn f(){g(none())==none()}","f()","true",false},
 		{"operand error","fn g()->Option[i64]{some(some(1/0)?)}; fn f(){g()==none()}","f()","",true},
 		{"none statement","fn g()->Option[i64]{none()?; some(1/0)}; fn f(){g()==none()}","f()","true",false},
-		{"borrowed heap","fn g(r:Ref[i64],x:Option[i64])->Option[i64]{r.write(2); let n=x?; r.write(3); some(n)}; fn f(){let r=ref(1); let value=g(r,none()); value==none() && r.read()==2}","f()","true",false},
-		{"heap success","fn g(r:Ref[i64],x:Option[i64])->Option[i64]{let n=x?; r.write(n); some(n)}; fn f(){let r=ref(1); let v=g(r,some(9)); r.read()==9 && v.unwrapOr(0)==9}","f()","true",false},
+		{"independent call failure","fn g(x:Option[i64])->Option[i64]{let n=x?; some(n+1)}; fn f(){let value=g(none()); value==none() && g(some(2))==some(3)}","f()","true",false},
+		{"independent call success","fn g(x:Option[i64])->Option[i64]{let n=x?; some(n)}; fn f(){let v=g(some(9)); v.unwrapOr(0)==9 && g(none())==none()}","f()","true",false},
 	}{
 		t.Run(tc.name,func(t *testing.T){
 			runtime:=engine.NewSession(engine.Options{Typed:true}).Execute("propagation.mk",tc.source+"; "+tc.run)

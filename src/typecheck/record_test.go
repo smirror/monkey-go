@@ -64,7 +64,7 @@ func TestRecordFieldUpdateRejections(t *testing.T) {
 		{"struct P{x:i64}; let p=P{x:1}; p.x=42", "immutable binding"},
 		{"struct P{x:i64}; let mut p=P{x:1}; p.y=42", "unknown field y"},
 		{"struct P{x:i64}; let mut p=P{x:1}; p.x.y=42", "cannot update field y on i64"},
-		{"struct P{x:i64}; let mut r=ref(P{x:1}); r.x=42", "cannot update field x on Ref"},
+		{"struct P{x:i64}; let mut r=some(P{x:1}); r.x=42", "cannot update field x on Option"},
 		{"struct P{x:i64}; let mut a=[P{x:1}]; a[0].x+=2.0", "cannot assign f64 to i64"},
 		{"struct P{x:i64}; let mut m=[P{x:1};]; m[0].x=42", "exactly two coordinates"},
 		{"struct P{x:i64}; P{x:1}.x=42", "left side of assignment must be an identifier"},

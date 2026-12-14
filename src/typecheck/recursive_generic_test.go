@@ -22,7 +22,7 @@ func TestRegularRecursiveGenericRejections(t *testing.T){
 		{`enum Bad[T]{Next(Bad[T])}`,"cannot construct a finite value"},
 		{`struct A[T]{b:B[T]}; struct B[U]{a:A[U]}`,"cannot construct a finite value"},
 		{`struct Box[T]{value:T}; struct Bad[T]{next:Box[Bad[T]]}`,"cannot construct a finite value"},
-		{`struct Node[T]{next:Ref[Node[T]]}`,"cannot construct a finite value"},
+		{`struct Node[T]{next:(Node[T],T)}`,"cannot construct a finite value"},
 		{`struct Node[T]{next:Option[Node[Array[T]]]}`,"growing type argument cycle"},
 		{`struct A[T]{b:B[T]}; struct B[U]{a:Option[A[Array[U]]]}`,"growing type argument cycle"},
 		{`enum List[T]{Nil,Cons(T,List[T])}; fn f[T](xs:List[T]){match xs{List[T].Nil=>0}}`,"non-exhaustive match"},

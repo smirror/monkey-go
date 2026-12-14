@@ -16,7 +16,7 @@ func TestRecursiveNominalDeclarations(t *testing.T){
 		{`struct Box[T]{value:T}; struct Node{next:Box[Option[Node]]}; Node{next:Box{value:none()}}`,"Node"},
 		{`enum List{Nil,Cons(i64,List)}; fn sum(xs:List)->i64{match xs{List.Nil=>0,List.Cons(n,rest)=>n+sum(rest)}}; sum(List.Cons(1,List.Nil))`,"i64"},
 		{`enum List{Nil,Cons(i64,List)}; fn length(xs:List)->i64{match xs{List.Nil=>0,List.Cons(_,List.Nil)=>1,List.Cons(_,List.Cons(_,tail))=>2+length(tail)}}; length(List.Nil)`,"i64"},
-		{`struct Node{next:Option[Ref[Node]]}; let r=ref(Node{next:none()}); r.write(Node{next:some(r)}); r.read()`,"Node"},
+		{`struct Node{next:Option[Node]}; Node{next:some(Node{next:none()})}`,"Node"},
 	}{
 		t.Run(tc.source,func(t *testing.T){checkType(t,tc.source,tc.want)})
 	}
@@ -26,7 +26,7 @@ func TestRecursiveNominalRejections(t *testing.T){
 		{`struct Bad{next:Bad}`,"cannot construct a finite value"},
 		{`struct A{b:B}; struct B{a:A}`,"cannot construct a finite value"},
 		{`enum A{Next(B)}; enum B{Next(A)}`,"cannot construct a finite value"},
-		{`struct Bad{next:Ref[Bad]}`,"cannot construct a finite value"},
+		{`struct Bad{next:(Bad,i64)}`,"cannot construct a finite value"},
 		{`struct Bad{next:Option[Bad],impossible:Never}`,"cannot construct a finite value"},
 
 		{`struct Node[T]{next:Option[Node[Array[T]]]}`,"recursive generic nominal types"},

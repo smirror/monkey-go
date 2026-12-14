@@ -213,7 +213,6 @@ untrusted scripts. Writes may be partially applied if I/O fails.
 | `range(end)`, `range(start, end)`, `range(start, end, step)` | Lazy integer range; end is exclusive and step must be nonzero. |
 | `Option.Some(value)`, `Option.None` | Construct an Option. |
 | `Result.Ok(value)`, `Result.Err(value)` | Construct a Result. |
-| `ref(value)` | Create an explicit shared reference. |
 | `import(path)` | Load a source module; see [module loading](language-spec.md#8-module-loading). |
 
 ```monkey
@@ -222,7 +221,7 @@ for i in range(3) { print(i); }
 ```
 
 See [pattern matching](pattern-matching.md), [failure propagation](failure-propagation.md),
-and [shared references](ref-types.md) for examples.
+and [shared state](ref-types.md) for examples.
 
 The default short constructors `some(value)`, `none()`, `ok(value)` and
 `err(value)` are equivalent to the qualified Option/Result constructors.
