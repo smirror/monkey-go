@@ -34,6 +34,11 @@ func TestRecordPathCaptureAndCommit(t *testing.T){
 	cell:=&bindingCell{value:q}
 	m:=machine{program:program,globals:[]object.Object{cell},stack:[]object.Object{q}}
 	if failure:=m.step(bytecode.Instruction{Op:bytecode.RecordCapture},token.Span{});failure!=nil {t.Fatal(failure)}
+	assertRecordPathCommit(t,&m,cell,q)
+}
+
+func assertRecordPathCommit(t *testing.T,m *machine,cell *bindingCell,q *object.Record){
+	t.Helper()
 	if len(m.stack)!=2 || m.stack[1].Inspect()!="20" {t.Fatal("wrong old value")}
 	m.stack[1]=&object.Integer{Value:42}
 	if failure:=m.step(bytecode.Instruction{Op:bytecode.RecordCommit},token.Span{});failure!=nil {t.Fatal(failure)}
