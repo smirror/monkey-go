@@ -36,6 +36,7 @@ func TestVMRejectsMalformedStackPrograms(t *testing.T) {
 		assertVMFailure(t, programForTest(t, bytecode.Instruction{Op: op}, bytecode.Instruction{Op: bytecode.Halt}), "stack underflow")
 	}
 	assertVMFailure(t, programForTest(t, bytecode.Instruction{Op: bytecode.Array, Arg: 1}, bytecode.Instruction{Op: bytecode.Halt}), "stack underflow")
+	assertVMFailure(t, programForTest(t, bytecode.Instruction{Op: bytecode.Tuple, Arg: 1}, bytecode.Instruction{Op: bytecode.Halt}), "stack underflow")
 	assertVMFailure(t, programForTest(t, bytecode.Instruction{Op: bytecode.Load}, bytecode.Instruction{Op: bytecode.Halt}), "uninitialized")
 	assertVMFailure(t, programForTest(t, bytecode.Instruction{Op: bytecode.JumpFalse, Arg: 1}, bytecode.Instruction{Op: bytecode.Halt}), "stack underflow")
 }

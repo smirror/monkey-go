@@ -77,3 +77,10 @@ Use `for mut (x, y)` to create mutable leaves, and nested tuples or `_`
 within the pattern as in let. Every iteration creates fresh bindings, and
 the original iterable is evaluated once. A mismatched shape is a type error
 in checked code, not an implicitly skipped element.
+
+## Execution engines
+
+Checked VM execution supports tuple literals, direct indexing, structural
+equality, passing and returning tuple values, and folded tuple constants.
+Tuple methods, destructuring declarations and for-in patterns still require
+the interpreter. The native JIT subset does not support tuples.

@@ -81,6 +81,15 @@ func (c *compiler) collection(node ast.Expression) {
 			c.expression(item)
 		}
 		c.emit(bytecode.Array, uint32(len(n.Elements)), n.Span())
+	case *ast.TupleLiteral:
+		if n.ModuleExports {
+			c.fail(n, "module export tuple requires interpreter")
+			return
+		}
+		for _, item := range n.Elements {
+			c.expression(item)
+		}
+		c.emit(bytecode.Tuple, uint32(len(n.Elements)), n.Span())
 	case *ast.HashMapLiteral:
 		for _, pair := range n.Pairs {
 			c.expression(pair.Key)

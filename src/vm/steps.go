@@ -127,6 +127,8 @@ func (m *machine) operation(inst bytecode.Instruction, span token.Span) *object.
 		return m.checkHashKey()
 	case bytecode.HashMap:
 		return m.hashMap(inst.Arg)
+	case bytecode.Tuple:
+		return m.tuple(inst.Arg)
 	case bytecode.Array:
 		values, failure := m.take(inst.Arg)
 		if failure != nil {
@@ -162,4 +164,13 @@ func (m *machine) unary(op bytecode.Opcode, span token.Span) *object.Error {
 		return m.push(evaluator.ApplyUnary("!", values[0], span))
 	}
 	return m.push(evaluator.ApplyUnary("-", values[0], span))
+}
+
+func (m *machine) tuple(count uint32) *object.Error {
+	values, failure := m.take(count)
+	if failure != nil {
+		return failure
+	}
+	// take returns a view into the operand stack, which subsequent pushes reuse.
+	return m.push(&object.Tuple{Elements: slices.Clone(values)})
 }

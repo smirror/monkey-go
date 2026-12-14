@@ -50,6 +50,10 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 		}
 	case Print:
 		if inst.Arg > MaxStack { return fmt.Errorf("print arity exceeds stack limit") }
+	case Tuple:
+		if inst.Arg == 0 || inst.Arg > MaxStack {
+			return fmt.Errorf("tuple operand must be between 1 and stack limit")
+		}
 	case Array:
 		if inst.Arg > MaxStack {
 			return fmt.Errorf("array operand exceeds stack limit")
