@@ -127,6 +127,8 @@ func (c *checker) constantMemberCandidate(field *ast.FieldExpression) ast.Expres
 		owner = family.ID()
 	} else if layout := c.declaredTypes[qualifier.Token.Literal]; layout != nil {
 		owner = layout.NominalIdentity()
+	} else if alias := c.genericAliases[qualifier.Token.Literal]; alias.target!=nil {
+		owner = alias.target.NominalIdentity()
 	}
 	if owner == "" { return nil }
 	return c.constants[c.associated[methodKey{owner, field.Name.Literal}]]

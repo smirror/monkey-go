@@ -76,14 +76,22 @@ func (c *checker) associatedMember(field *ast.FieldExpression, qualifier *ast.Ty
 	var family *types.Nominal
 	var layout *types.Type
 	var imports []*types.Type
+	var aliasTarget *types.Type
 	if qualifier.Qualifier.Literal!=""{
 		entry,ok:=c.moduleType(qualifier);if !ok{return nil,true}
 		family,layout=entry.Generic,entry.Closed
+		if entry.Alias!=nil {aliasTarget=entry.Alias.Target()}
 		imports=[]*types.Type{c.solver.Resolve(c.bindings[c.result.Analysis.TypeQualifiers[qualifier]])}
 	}else{
 		family=c.genericTypes[qualifier.Token.Literal]
 		layout=c.declaredTypes[qualifier.Token.Literal]
+		aliasTarget=c.genericAliases[qualifier.Token.Literal].target
 		for _,ns:=range c.moduleImports{imports=append(imports,ns)}
+	}
+	if aliasTarget!=nil {
+		if aliasTarget.NominalIdentity()=="" {return nil,false}
+		layout=c.annotation(qualifier)
+		if layout==nil {return nil,true}
 	}
 	if family != nil {
 		identity = family.ID()
@@ -109,7 +117,7 @@ func (c *checker) associatedMember(field *ast.FieldExpression, qualifier *ast.Ty
 		if typ==nil{return nil,false}
 		c.result.importedAssociated[field]=identity
 	}
-	if len(qualifier.Arguments) != 0 {
+	if aliasTarget==nil && len(qualifier.Arguments) != 0 {
 		layout := c.annotation(qualifier)
 		if layout == nil {
 			return nil, true
