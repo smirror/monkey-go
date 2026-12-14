@@ -7,7 +7,7 @@ import (
 
 func TestPatternPlanValidation(t *testing.T) {
 	valid := PatternPlan{{PatternTuple,2},{PatternBind,0},{PatternUnit,0}}
-	if err:=valid.validate(1);err!=nil {
+	if err:=valid.validate(1,nil);err!=nil {
 		t.Fatal(err)
 	}
 	for _, plan := range []PatternPlan{
@@ -23,7 +23,7 @@ func TestPatternPlanValidation(t *testing.T) {
 		{{0,0}},
 		make(PatternPlan,MaxStack+1),
 	} {
-		if err:=plan.validate(1);err==nil {
+		if err:=plan.validate(1,nil);err==nil {
 			t.Fatal("invalid plan accepted",plan)
 		}
 	}

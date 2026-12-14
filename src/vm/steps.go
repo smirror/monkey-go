@@ -130,6 +130,8 @@ func (m *machine) operation(inst bytecode.Instruction, span token.Span) *object.
 
 func (m *machine) collectionOperation(inst bytecode.Instruction) *object.Error {
 	switch inst.Op {
+	case bytecode.RecordNew, bytecode.RecordField:
+		return m.recordOperation(inst)
 	case bytecode.Destructure:
 		return m.destructure(inst.Arg)
 	case bytecode.CheckHashKey:

@@ -39,10 +39,16 @@ limit. Hash map methods and indexed updates are not yet supported.
 `Tuple n` consumes `n` positional operands in source order and constructs a
 fresh tuple, distinct from Array. The operand must be between 1 and MaxStack;
 `()` is Unit (not an empty tuple). Indexing reuses the runtime positional
-lookup, including negative and missing indices. Tuple methods, struct patterns,
-and module export tuples remain interpreter-only.
+lookup, including negative and missing indices. Tuple methods and module
+export tuples remain interpreter-only.
+`RecordNew` consumes field initializers in source order, then places them in
+checked nominal layout order. `RecordField` verifies the nominal layout and
+reads a named field. A bounded record plan table stores concrete descriptors
+and field names, also used by struct destructuring plans. Struct declarations
+produce Unit. Field assignment, methods, enum construction and module values
+remain interpreter-only.
 `Destructure p` checks an in-memory preorder pattern plan against the top
-value without consuming it. Plans contain tuple arities, Unit checks,
+value without consuming it. Plans contain tuple arities, nominal struct field selections, Unit checks,
 wildcards and frame-local binding slots. All checks finish before any slot
 is replaced; each successful binding is fresh, including loop captures.
 Plans and slot operands are validated and bounded. Tuple let and Array/range
