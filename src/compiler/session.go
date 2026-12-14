@@ -8,7 +8,6 @@ import(
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/semantic"
 	"monkey-go/src/typecheck"
-	"monkey-go/src/types"
 )
 
 // Session owns stable bytecode addresses across submissions. A value copy
