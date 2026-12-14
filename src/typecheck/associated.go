@@ -68,62 +68,83 @@ func (c *checker) associatedDeclaration(node *ast.LetStatement, ret *returns) *t
 }
 
 func (c *checker) associatedMember(field *ast.FieldExpression, qualifier *ast.TypeExpression) (*types.Type, bool) {
-	if qualifier == nil {
-		return nil, false
-	}
-	var identity types.ID
-	var args []*types.Type
-	var family *types.Nominal
-	var layout *types.Type
-	var imports []*types.Type
-	var aliasTarget *types.Type
-	if qualifier.Qualifier.Literal!=""{
-		entry,ok:=c.moduleType(qualifier);if !ok{return nil,true}
-		family,layout=entry.Generic,entry.Closed
-		if entry.Alias!=nil {aliasTarget=entry.Alias.Target()}
-		imports=[]*types.Type{c.solver.Resolve(c.bindings[c.result.Analysis.TypeQualifiers[qualifier]])}
-	}else{
-		family=c.genericTypes[qualifier.Token.Literal]
-		layout=c.declaredTypes[qualifier.Token.Literal]
-		aliasTarget=c.genericAliases[qualifier.Token.Literal].target
-		for _,ns:=range c.moduleImports{imports=append(imports,ns)}
-	}
-	if aliasTarget!=nil {
-		if aliasTarget.NominalIdentity()=="" {return nil,false}
-		layout=c.annotation(qualifier)
+	source,failed:=c.resolveAssociatedSource(qualifier)
+	if failed {return nil,true}
+	if source.identity=="" {return nil,false}
+	typ,id:=c.lookupAssociated(field,source)
+	if typ==nil {return nil,false}
+	args:=source.args
+	if !source.appliedAlias && len(qualifier.Arguments)!=0 {
+		layout:=c.annotation(qualifier)
 		if layout==nil {return nil,true}
+		args=layout.Arguments()
 	}
-	if family != nil {
-		identity = family.ID()
-	} else {
-		if layout == nil {
-			return nil, false
-		}
-		identity = layout.NominalIdentity()
-		args = layout.Arguments()
+	return c.specializeAssociated(field,typ,id,args)
+}
+
+type associatedSource struct{
+	identity types.ID
+	args []*types.Type
+	imports []*types.Type
+	appliedAlias bool
+}
+
+func (c *checker) resolveAssociatedSource(qualifier *ast.TypeExpression)(associatedSource,bool){
+	if qualifier==nil {return associatedSource{},false}
+	family,layout,aliasTarget,imports,failed:=c.associatedQualifier(qualifier)
+	source:=associatedSource{imports:imports}
+	if failed {return source,true}
+	if aliasTarget!=nil {
+		if aliasTarget.NominalIdentity()=="" {return source,false}
+		layout=c.annotation(qualifier)
+		if layout==nil {return source,true}
+		source.appliedAlias=true
 	}
-	id := c.associated[methodKey{identity, field.Name.Literal}]
-	var typ *types.Type
+	if family!=nil {source.identity=family.ID()} else if layout!=nil {
+		source.identity=layout.NominalIdentity()
+		source.args=layout.Arguments()
+	}
+	return source,false
+}
+
+func (c *checker) associatedQualifier(q *ast.TypeExpression)(*types.Nominal,*types.Type,*types.Type,[]*types.Type,bool){
+	if q.Qualifier.Literal!=""{
+		entry,ok:=c.moduleType(q)
+		if !ok {return nil,nil,nil,nil,true}
+		var alias *types.Type
+		if entry.Alias!=nil {alias=entry.Alias.Target()}
+		namespace:=c.solver.Resolve(c.bindings[c.result.Analysis.TypeQualifiers[q]])
+		return entry.Generic,entry.Closed,alias,[]*types.Type{namespace},false
+	}
+	name:=q.Token.Literal
+	var imports []*types.Type
+	for _,ns:=range c.moduleImports {imports=append(imports,ns)}
+	return c.genericTypes[name],c.declaredTypes[name],c.genericAliases[name].target,imports,false
+}
+
+func (c *checker) lookupAssociated(field *ast.FieldExpression,source associatedSource)(*types.Type,semantic.BindingID){
+	id:=c.associated[methodKey{source.identity,field.Name.Literal}]
 	if id!=0{
-		typ=c.solver.Resolve(c.bindings[id])
 		c.result.associatedValues[field]=id
-	}else{
-		for _,ns:=range imports{
-			for _,member:=range ns.PublicModuleMembers().Associated{
-				if member.Owner==identity&&member.Name==field.Name.Literal{typ=member.Type;break}
-			}
-			if typ!=nil{break}
-		}
-		if typ==nil{return nil,false}
-		c.result.importedAssociated[field]=identity
+		return c.solver.Resolve(c.bindings[id]),id
 	}
-	if aliasTarget==nil && len(qualifier.Arguments) != 0 {
-		layout := c.annotation(qualifier)
-		if layout == nil {
-			return nil, true
+	for _,ns:=range source.imports{
+		if typ:=importedAssociatedType(ns,source.identity,field.Name.Literal);typ!=nil {
+			c.result.importedAssociated[field]=source.identity
+			return typ,0
 		}
-		args = layout.Arguments()
 	}
+	return nil,0
+}
+
+func importedAssociatedType(ns *types.Type,owner types.ID,name string)*types.Type{
+	for _,member:=range ns.PublicModuleMembers().Associated{
+		if member.Owner==owner && member.Name==name {return member.Type}
+	}
+	return nil
+}
+
+func (c *checker) specializeAssociated(field *ast.FieldExpression,typ *types.Type,id semantic.BindingID,args []*types.Type)(*types.Type,bool){
 	if len(args) == 0 {
 		return typ, true
 	}
