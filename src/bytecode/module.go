@@ -43,18 +43,31 @@ func(p *Program) validateModulePlan(plan ModulePlan,index uint32,count int)error
 }
 
 func(p *Program) validateModuleBoundary(plan ModulePlan,index uint32)error{
-	skip,err:=Decode(p.Code,int(plan.Entry)-1)
-	if err!=nil || skip.Op!=Jump || skip.Arg!=plan.End{
-		return fmt.Errorf("module region requires a root jump over its body")
-	}
-	last,err:=Decode(p.Code,int(plan.End)-1)
-	if err!=nil || last.Op!=ModuleFinish || last.Arg!=index{
-		return fmt.Errorf("module region must finish with its own module boundary")
-	}
+	if err:=p.validateModuleEndpoints(plan,index);err!=nil{return err}
 	for _,fn:=range p.Functions{
-		if fn.Entry<plan.End && plan.Entry<fn.End{return fmt.Errorf("module overlaps function region")}
+		if overlapsFunction(plan,fn){return fmt.Errorf("module overlaps function region")}
 	}
 	return nil
+}
+
+func overlapsFunction(plan ModulePlan,fn Function)bool{
+	return fn.Entry<plan.End && plan.Entry<fn.End
+}
+
+func(p *Program) validateModuleEndpoints(plan ModulePlan,index uint32)error{
+	if !p.matchesInstruction(int(plan.Entry)-1,Jump,plan.End){
+		return fmt.Errorf("module region requires a root jump over its body")
+	}
+	if !p.matchesInstruction(int(plan.End)-1,ModuleFinish,index){
+		return fmt.Errorf("module region must finish with its own module boundary")
+	}
+	return nil
+}
+
+func(p *Program) matchesInstruction(pc int,op Opcode,arg uint32)bool{
+	inst,err:=Decode(p.Code,pc)
+	if err!=nil{return false}
+	return inst.Op==op && inst.Arg==arg
 }
 
 func(p *Program) moduleAt(pc int)int{

@@ -50,11 +50,8 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 		}
 	case CallValue:
 		if inst.Arg>=MaxStack{return fmt.Errorf("call arity exceeds stack limit")}
-	case Halt:
-		if p.functionAt(pc)>=0{return fmt.Errorf("halt inside function")}
-		if p.moduleAt(pc)>=0{return fmt.Errorf("halt inside module")}
-	case Return:
-		if p.moduleAt(pc)>=0{return fmt.Errorf("return inside module initializer")}
+	case Halt,Return:
+		return p.validateExit(inst.Op,pc)
 	case Range:
 		if inst.Arg<1||inst.Arg>3{return fmt.Errorf("invalid range argument count")}
 	case HashMap:
@@ -100,4 +97,10 @@ func(p *Program) validateSessionInstruction(inst Instruction,pc int)error{
 	}
 	if handled,err:=p.validateModuleInstruction(inst,pc);handled{return err}
 	return p.validateExtendedUpdate(inst,pc)
+}
+
+func(p *Program) validateExit(op Opcode,pc int)error{
+	if op==Halt && p.functionAt(pc)>=0{return fmt.Errorf("halt inside function")}
+	if p.moduleAt(pc)>=0{return fmt.Errorf("halt or return inside module initializer")}
+	return nil
 }

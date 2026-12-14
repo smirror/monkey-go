@@ -65,9 +65,7 @@ func(c *compiler) compileQueued(){
 	for i:=c.queuedStart;i<len(c.queued)&&c.failure==nil;i++{
  		q:=c.queued[i]
 		c.checked=q.checked
-		c.moduleID=q.moduleID
-		c.methodSlots,c.genericTemplates=rootMethods,rootTemplates
-		if unit:=c.modules[q.moduleID];unit!=nil{c.methodSlots,c.genericTemplates=unit.methods,unit.templates}
+		c.selectQueuedModule(q.moduleID)
 		c.substitution=q.substitution
 		skip:=c.emit(bytecode.Jump,0,q.node.Span())
 		c.program.Functions[i].Entry=uint32(len(c.instructions))
@@ -141,4 +139,12 @@ func(c *compiler) callCheckedValue(n *ast.CallExpression){
 	if identifier,ok:=callee.(*ast.Identifier);ok{name=identifier.Value}
 	if c.program.CallNames==nil{c.program.CallNames=make(map[int]string)}
 	c.program.CallNames[pc]=name
+}
+
+func(c *compiler) selectQueuedModule(id types.ID){
+	c.moduleID=id
+	c.methodSlots,c.genericTemplates=c.entryMethods,c.entryTemplates
+	if unit:=c.modules[id];unit!=nil{
+		c.methodSlots,c.genericTemplates=unit.methods,unit.templates
+	}
 }
