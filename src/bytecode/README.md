@@ -35,12 +35,12 @@ Hash map pairs are evaluated in source order, key before value. `CheckHashKey`
 checks the top value without consuming it; `HashMap n` consumes `2*n` values
 in key/value order and constructs a fresh map using the runtime hash identity.
 Repeated keys retain the last value. The pair count is bounded by half the stack
-limit. Hash map methods and indexed updates are not yet supported.
+limit. Hash map entries/keys/values and collection len/get are supported by a
+restricted intrinsic dispatch; indexed updates remain unsupported.
 `Tuple n` consumes `n` positional operands in source order and constructs a
 fresh tuple, distinct from Array. The operand must be between 1 and MaxStack;
 `()` is Unit (not an empty tuple). Indexing reuses the runtime positional
-lookup, including negative and missing indices. Tuple methods and module
-export tuples remain interpreter-only.
+lookup, including negative and missing indices. Other tuple methods and module export tuples remain interpreter-only.
 `RecordNew` consumes field initializers in source order, then places them in
 checked nominal layout order. `RecordField` verifies the nominal layout and
 reads a named field. A bounded record plan table stores concrete descriptors
@@ -56,7 +56,7 @@ wildcards and frame-local binding slots. All checks finish before any slot
 is replaced; each successful binding is fresh, including loop captures.
 Plans and slot operands are validated and bounded. Tuple let and Array/range
 for-in patterns use this same operation, with the iterable evaluated once.
-`while` and `for-in` over arrays and lazy ranges use checked loop identities.
+`while` and `for-in` over arrays, lazy ranges and Iterator plans use checked loop identities.
 `LoopEnter`/`ForEnter` save the operand-stack depth, `LoopReset` unwinds
 pending operands and nested loops for break/continue, and `LoopLeave`
 releases the target marker. `ForNext` writes the next iteration binding and
@@ -96,7 +96,7 @@ operands, jump targets, slots and constants; execution checks stack limits,
 uninitialized slots and Boolean control operands.
 
 Unsupported syntax produces a source-located compile diagnostic:
-dynamic quantified calls, capability-dependent and unsupported builtin calls, hash map methods/updates, match,
+dynamic quantified calls, capability-dependent and unsupported builtin calls, unsupported hash map methods/updates, match,
 macro-expansion frames, indexed compound assignment, imports and persistent VM
 sessions. Unsupported code is rejected instead of being executed by a fallback. The CLI defaults to the interpreter; `run --engine=vm` selects checked VM execution.
 
@@ -117,3 +117,19 @@ an empty argument list. Print consumes its eager operands in source order,
 produces Unit, and reports writer failures. Arguments returns a fresh Array.
 The original BuiltinValue allowlist is unchanged. File/module grants, input,
 and persistent VM REPL sessions are not supported by this slice.
+
+CollectionMember uses a closed table of receiver operations and operand counts.
+Iterator iter/map/filter/take/collect and HashMap entries/keys/values reuse
+value-level implementations. Lazy transformations call compiled closures
+only on demand, retaining lexical cells and fresh cursors on replay.
+Array map/filter use the shared builtin callback adapter. Callback frames
+share the VM call-depth bound and preserve already evaluated by-name inputs.
+No AST evaluator fallback is used.
+
+Local user methods and concrete interface-constrained generic calls use
+ordinary compiled closures and checked signatures. Method declarations
+reserve lexical cells before creating their closures. Generic methods share
+the existing specialization cache. A constrained call uses the checked
+conformance witness and the original root method slot; it never performs
+runtime name lookup. Dynamic existential receivers and imported methods
+remain unsupported in bytecode.

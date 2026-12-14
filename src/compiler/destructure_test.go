@@ -62,7 +62,6 @@ func TestVMRejectsInvalidDestructureSource(t *testing.T) {
 		`let (a,())=(1,true)`,
 		`for (a,b) in [(1,2)]{a=3}`,
 		`for (a,b) in [(1,2)]{};a`,
-		`for (a,b) in [(1,2)].iter(){a+b}`,
 	} {
 		t.Run(source,func(t *testing.T){
 			if p,reports:=compiler.Compile(engine.AnalyzeTypes("pattern.mk",source));p!=nil || len(reports)==0 {

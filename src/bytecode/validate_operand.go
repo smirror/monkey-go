@@ -8,6 +8,8 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 		if uint64(inst.Arg) >= uint64(len(p.Constants)) {
 			return fmt.Errorf("constant index out of bounds")
 		}
+	case LoadRootMethod:
+		if inst.Arg>=p.Slots{return fmt.Errorf("root method slot out of bounds")}
 	case Load, Store, Bind, Reserve:
 		if inst.Arg >= p.slotLimit(pc) {
 			return fmt.Errorf("global slot out of bounds")
@@ -26,6 +28,8 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 		return p.validateRecordPath(inst.Arg,p.slotLimit(pc))
 	case RecordNew, RecordField:
 		return p.validateRecordOperand(inst)
+	case CollectionMember:
+		if _,ok:=CollectionMemberSpec(inst.Arg); !ok { return fmt.Errorf("unknown collection member") }
 	case Destructure:
 		return p.validatePatternOperand(inst.Arg, p.slotLimit(pc))
 	case Convert:

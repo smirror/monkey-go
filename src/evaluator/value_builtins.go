@@ -13,3 +13,15 @@ func LookupValueBuiltin(name string)(*object.Builtin,bool){
 	default:return nil,false
 	}
 }
+
+// LookupCollectionBuiltin exposes only callback-free collection operations.
+// Callback execution is supplied separately by each backend.
+func LookupCollectionBuiltin(name string)(*object.Builtin,bool){
+	switch name {
+	case "iter","take","collect","entries","keys","values","len","get":
+		fn,ok:=builtins[name]
+		return fn,ok
+	default:
+		return nil,false
+	}
+}

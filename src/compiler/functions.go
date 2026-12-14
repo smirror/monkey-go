@@ -78,17 +78,27 @@ func(c *compiler) compileQueued(){
 }
 
 func(c *compiler) callValue(n *ast.CallExpression){
+	if c.methodCall(n) {return}
+	if c.collectionMember(n) || c.directBuiltinCall(n) {return}
+	c.callCheckedValue(n)
+}
+
+func(c *compiler) directBuiltinCall(n *ast.CallExpression)bool{
 	if name,ok:=n.Function.(*ast.Identifier);ok{
 		b:=c.checked.Analysis.Bindings[c.checked.Analysis.References[name].Binding]
 		if b.Kind==semantic.BuiltinBinding {
 			switch b.Symbol.Name {
 			case "range":
-				c.rangeCall(n); return
+				c.rangeCall(n); return true
 			case "print", "args":
-				c.sessionBuiltinCall(n,b.Symbol.Name); return
+				c.sessionBuiltinCall(n,b.Symbol.Name); return true
 			}
 		}
 	}
+	return false
+}
+
+func(c *compiler) callCheckedValue(n *ast.CallExpression){
 	typ:=c.nodeType(n.Function)
 	if typ.Kind()!=types.Function||!types.Concrete(typ){c.fail(n,"compiled call requires a checked monomorphic callable");return}
 	params:=typ.Parameters()

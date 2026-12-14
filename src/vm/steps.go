@@ -79,6 +79,7 @@ func (m *machine) load(slot uint32) *object.Error {
 		return invalid("uninitialized global slot")
 	}
 	if thunk,ok:=value.(*deferredClosure);ok{return m.enterClosure(thunk.closure,nil,false)}
+	if ready,ok:=value.(*evaluatedArgument);ok{return m.push(ready.value)}
 	return m.push(value)
 }
 
@@ -130,12 +131,8 @@ func (m *machine) operation(inst bytecode.Instruction, span token.Span) *object.
 
 func (m *machine) collectionOperation(inst bytecode.Instruction) *object.Error {
 	switch inst.Op {
-	case bytecode.RecordCapture:
-		return m.captureRecordPath(inst.Arg)
-	case bytecode.RecordCommit:
-		return m.commitRecordPath(inst.Arg)
-	case bytecode.RecordNew, bytecode.RecordField:
-		return m.recordOperation(inst)
+	case bytecode.CollectionMember:
+		return m.collectionMember(inst.Arg)
 	case bytecode.Destructure:
 		return m.destructure(inst.Arg)
 	case bytecode.CheckHashKey:
@@ -145,7 +142,16 @@ func (m *machine) collectionOperation(inst bytecode.Instruction) *object.Error {
 	case bytecode.Array, bytecode.Tuple:
 		return m.sequence(inst)
 	default:
-		return invalid("unsupported instruction")
+		return m.recordUpdateOperation(inst)
+	}
+}
+
+func (m *machine) recordUpdateOperation(inst bytecode.Instruction)*object.Error{
+	switch inst.Op{
+	case bytecode.RecordCapture:return m.captureRecordPath(inst.Arg)
+	case bytecode.RecordCommit:return m.commitRecordPath(inst.Arg)
+	case bytecode.RecordNew,bytecode.RecordField:return m.recordOperation(inst)
+	default:return m.nominalOperation(inst)
 	}
 }
 
@@ -186,4 +192,9 @@ func (m *machine) sequence(inst bytecode.Instruction) *object.Error {
 		return m.push(&object.Tuple{Elements: elements})
 	}
 	return m.push(&object.Array{Elements: elements})
+}
+
+func (m *machine) nominalOperation(inst bytecode.Instruction)*object.Error{
+	if inst.Op==bytecode.LoadRootMethod{return m.loadRootMethod(inst.Arg)}
+	return invalid("unsupported instruction")
 }

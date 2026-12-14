@@ -67,7 +67,7 @@ func(c *compiler) whileLoop(node *ast.WhileStatement){
 
 func(c *compiler) forLoop(node *ast.ForInStatement){
 	kind:=c.nodeType(node.Iterable).Kind()
-	if kind!=types.Array&&kind!=types.Range{c.fail(node,"compiled for-in requires Array or Range");return}
+	if !compiledIterable(kind){c.fail(node,"compiled for-in requires Array, Range or Iterator");return}
 	loop:=c.beginLoop(node,node.Iterable);if loop==nil{return}
 	slot,ok:=c.iterationSlot(node);if !ok{return}
 	c.emit(bytecode.ForNext,slot,iterationSpan(node))
@@ -105,4 +105,8 @@ func iterationSpan(node *ast.ForInStatement) token.Span {
 		return node.Pattern.Span()
 	}
 	return node.Variable.Span()
+}
+
+func compiledIterable(kind types.Kind)bool{
+	switch kind{case types.Array,types.Range,types.Iterator:return true;default:return false}
 }

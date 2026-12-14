@@ -26,6 +26,7 @@ type compiler struct {
 	queued []queuedFunction
 	substitution map[types.ID]*types.Type
 	genericTemplates map[semantic.BindingID]genericTemplate
+	methodSlots map[semantic.BindingID]uint32
 	instances map[genericInstance]uint32
 	failure *diagnostic.Diagnostic
 }
