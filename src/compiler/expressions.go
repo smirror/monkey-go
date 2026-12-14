@@ -4,6 +4,7 @@ import (
 	"monkey-go/src/ast"
 	"monkey-go/src/bytecode"
 	"monkey-go/src/literalfit"
+	"monkey-go/src/token"
 	"monkey-go/src/types"
 )
 
@@ -77,10 +78,9 @@ func (c *compiler) literal(node ast.Expression) (bytecode.Literal, bool) {
 func (c *compiler) collection(node ast.Expression) {
 	switch n := node.(type) {
 	case *ast.ArrayLiteral:
-		for _, item := range n.Elements {
-			c.expression(item)
-		}
-		c.emit(bytecode.Array, uint32(len(n.Elements)), n.Span())
+		c.sequenceLiteral(n.Elements, bytecode.Array, n.Span())
+	case *ast.TupleLiteral:
+		c.tupleLiteral(n)
 	case *ast.HashMapLiteral:
 		for _, pair := range n.Pairs {
 			c.expression(pair.Key)
@@ -164,4 +164,19 @@ func (c *compiler) binary(node *ast.InfixExpression) {
 	c.expression(node.Left)
 	c.expression(node.Right)
 	c.emit(bytecode.Binary, operand, node.Token.Span)
+}
+
+func (c *compiler) sequenceLiteral(elements []ast.Expression, op bytecode.Opcode, span token.Span) {
+	for _, item := range elements {
+		c.expression(item)
+	}
+	c.emit(op, uint32(len(elements)), span)
+}
+
+func (c *compiler) tupleLiteral(node *ast.TupleLiteral) {
+	if node.ModuleExports {
+		c.fail(node, "module export tuple requires interpreter")
+		return
+	}
+	c.sequenceLiteral(node.Elements, bytecode.Tuple, node.Span())
 }

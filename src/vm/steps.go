@@ -127,12 +127,8 @@ func (m *machine) operation(inst bytecode.Instruction, span token.Span) *object.
 		return m.checkHashKey()
 	case bytecode.HashMap:
 		return m.hashMap(inst.Arg)
-	case bytecode.Array:
-		values, failure := m.take(inst.Arg)
-		if failure != nil {
-			return failure
-		}
-		return m.push(&object.Array{Elements: slices.Clone(values)})
+	case bytecode.Array, bytecode.Tuple:
+		return m.sequence(inst)
 	default:
 		return invalid("unsupported instruction")
 	}
@@ -162,4 +158,17 @@ func (m *machine) unary(op bytecode.Opcode, span token.Span) *object.Error {
 		return m.push(evaluator.ApplyUnary("!", values[0], span))
 	}
 	return m.push(evaluator.ApplyUnary("-", values[0], span))
+}
+
+func (m *machine) sequence(inst bytecode.Instruction) *object.Error {
+	values, failure := m.take(inst.Arg)
+	if failure != nil {
+		return failure
+	}
+	// take returns a view into the operand stack, which subsequent pushes reuse.
+	elements := slices.Clone(values)
+	if inst.Op == bytecode.Tuple {
+		return m.push(&object.Tuple{Elements: elements})
+	}
+	return m.push(&object.Array{Elements: elements})
 }

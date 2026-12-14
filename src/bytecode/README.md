@@ -29,13 +29,18 @@ file or loader ABI yet.
 
 Supported: scalar literals, checked numeric literal fitting, root let
 and direct assignment, unary/binary arithmetic and comparison, short
-circuit, if/else, top-level return, arrays, hash map literals and indexing. Arithmetic,
+circuit, if/else, top-level return, arrays, tuples, hash map literals and indexing. Arithmetic,
 equality and index semantics reuse the existing value-level operations.
 Hash map pairs are evaluated in source order, key before value. `CheckHashKey`
 checks the top value without consuming it; `HashMap n` consumes `2*n` values
 in key/value order and constructs a fresh map using the runtime hash identity.
 Repeated keys retain the last value. The pair count is bounded by half the stack
 limit. Hash map methods and indexed updates are not yet supported.
+`Tuple n` consumes `n` positional operands in source order and constructs a
+fresh tuple, distinct from Array. The operand must be between 1 and MaxStack;
+`()` is Unit (not an empty tuple). Indexing reuses the runtime positional
+lookup, including negative and missing indices. Tuple methods, destructuring,
+and module export tuples remain interpreter-only.
 `while` and `for-in` over arrays and lazy ranges use checked loop identities.
 `LoopEnter`/`ForEnter` save the operand-stack depth, `LoopReset` unwinds
 pending operands and nested loops for break/continue, and `LoopLeave`
@@ -81,9 +86,8 @@ macro-expansion frames, indexed compound assignment, imports and persistent VM
 sessions. Unsupported code is rejected instead of being executed by a fallback. The CLI defaults to the interpreter; `run --engine=vm` selects checked VM execution.
 
 Checked const declarations use their folded initializers in the existing
-literal pool/array lowering. No constant evaluator runs in the VM; tuple
-and Matrix constants still require an interpreter because those runtime
-types are outside bytecode version 1.
+literal pool and array/tuple lowering. No constant evaluator runs in the VM;
+Matrix constants still require an interpreter.
 
 Non-default integer widths, f32 and closed defined scalar types use exact
 checked literal descriptors. Convert references a validated in-memory
