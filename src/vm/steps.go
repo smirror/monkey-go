@@ -111,8 +111,6 @@ func (m *machine) operation(inst bytecode.Instruction, span token.Span) *object.
 	switch inst.Op {
 	case bytecode.Binary, bytecode.Index:
 		return m.binary(inst, span)
-	case bytecode.LoadRootMethod:
-		return m.loadRootMethod(inst.Arg)
 	case bytecode.Negate, bytecode.Not:
 		return m.unary(inst.Op, span)
 	case bytecode.LoopEnter:
@@ -153,7 +151,7 @@ func (m *machine) recordUpdateOperation(inst bytecode.Instruction)*object.Error{
 	case bytecode.RecordCapture:return m.captureRecordPath(inst.Arg)
 	case bytecode.RecordCommit:return m.commitRecordPath(inst.Arg)
 	case bytecode.RecordNew,bytecode.RecordField:return m.recordOperation(inst)
-	default:return invalid("unsupported instruction")
+	default:return m.nominalOperation(inst)
 	}
 }
 
@@ -194,4 +192,9 @@ func (m *machine) sequence(inst bytecode.Instruction) *object.Error {
 		return m.push(&object.Tuple{Elements: elements})
 	}
 	return m.push(&object.Array{Elements: elements})
+}
+
+func (m *machine) nominalOperation(inst bytecode.Instruction)*object.Error{
+	if inst.Op==bytecode.LoadRootMethod{return m.loadRootMethod(inst.Arg)}
+	return invalid("unsupported instruction")
 }
