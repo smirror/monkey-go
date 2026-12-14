@@ -3,12 +3,14 @@ package compiler_test
 import (
 	"monkey-go/src/compiler"
 	"monkey-go/src/engine"
+	"monkey-go/src/vm"
+	"monkey-go/src/object"
 	"testing"
 )
 
 func TestVMRecordValues(t *testing.T) {
 	for _, source := range []string{
-		`struct P{x:i64,y:i64}; P{x:20,y:22}`,
+		`struct P{x:i64,y:i64}; let p=P{x:20,y:22}; (p.x,p.y)`,
 		`struct P{x:i64,y:i64}; let p=P{x:20,y:22}; p.x+p.y`,
 		`struct P{x:i64,y:i64}; let mut n=0; let p=P{y:n+=1,x:n+=1}; (p.x,p.y,n)`,
 		`struct P{x:i64}; let a=P{x:42}; let mut b=a; b=P{x:0}; (a.x,b.x)`,
@@ -49,4 +51,17 @@ func TestVMRejectsUnsupportedRecordOperations(t *testing.T) {
 			t.Fatal("accepted unsupported record operation",source)
 		}
 	}
+}
+
+// Separate analyses allocate different nominal IDs. Compare observable record
+// layout and contents instead of treating independently declared types as equal.
+func TestVMRecordResult(t *testing.T) {
+	source := "struct P{x:i64,y:i64}; P{y:22,x:20}"
+	p, reports := compiler.Compile(engine.AnalyzeTypes("record.mk",source))
+	if len(reports)!=0 {t.Fatal(reports)}
+	got:=vm.Run(p)
+	if len(got.Diagnostics)!=0 {t.Fatal(got.Diagnostics)}
+	record,ok:=got.Value.(*object.Record)
+	if !ok {t.Fatal("expected record",got.Value)}
+	if record.Inspect()!="P {x: 20, y: 22}" {t.Fatal(record.Inspect())}
 }
