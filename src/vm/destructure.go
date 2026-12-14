@@ -16,7 +16,7 @@ func (m *machine) destructure(index uint32) *object.Error {
 	}
 	// Program.Validate checks the plan and every frame-relative binding slot.
 	plan := m.program.Patterns[index]
-	bindings, failure := collectPatternBindings(plan, m.stack[len(m.stack)-1])
+	bindings, failure := collectPatternBindings(plan, m.stack[len(m.stack)-1], m.program.Records)
 	if failure != nil {
 		return failure
 	}
@@ -27,8 +27,8 @@ func (m *machine) destructure(index uint32) *object.Error {
 	return nil
 }
 
-func collectPatternBindings(plan bytecode.PatternPlan, value object.Object) ([]patternBinding, *object.Error) {
-	state := patternMatch{pending: []object.Object{value}}
+func collectPatternBindings(plan bytecode.PatternPlan, value object.Object, records []bytecode.RecordPlan) ([]patternBinding, *object.Error) {
+	state := patternMatch{pending: []object.Object{value}, records: records}
 	for _, step := range plan {
 		if failure := state.step(step); failure != nil {
 			return nil, failure
@@ -40,6 +40,7 @@ func collectPatternBindings(plan bytecode.PatternPlan, value object.Object) ([]p
 type patternMatch struct {
 	pending []object.Object
 	bindings []patternBinding
+	records []bytecode.RecordPlan
 }
 
 func (s *patternMatch) step(step bytecode.PatternStep) *object.Error {
@@ -49,6 +50,8 @@ func (s *patternMatch) step(step bytecode.PatternStep) *object.Error {
 	switch step.Kind {
 	case bytecode.PatternBind:
 		s.bindings = append(s.bindings, patternBinding{slot:step.Arg, value:value})
+	case bytecode.PatternRecord:
+		return s.record(value, s.records[step.Arg])
 	case bytecode.PatternTuple:
 		return s.tuple(value, step.Arg)
 	case bytecode.PatternUnit:
@@ -66,6 +69,21 @@ func (s *patternMatch) tuple(value object.Object, arity uint32) *object.Error {
 	}
 	for i := len(tuple.Elements)-1; i >= 0; i-- {
 		s.pending = append(s.pending, tuple.Elements[i])
+	}
+	return nil
+}
+
+func (s *patternMatch) record(value object.Object, plan bytecode.RecordPlan) *object.Error {
+	record, failure := checkedRecord(value, plan.Layout)
+	if failure != nil {
+		return failure
+	}
+	for i := len(plan.Fields)-1; i >= 0; i-- {
+		field, ok := record.Get(plan.Fields[i])
+		if !ok {
+			return invalid("invalid record pattern field")
+		}
+		s.pending = append(s.pending, field)
 	}
 	return nil
 }

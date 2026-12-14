@@ -21,6 +21,8 @@ type Program struct {
 	Templates []Template
 	TypeTargets []*types.Type
 	Patterns []PatternPlan
+	Records []RecordPlan
+	RecordPaths []RecordPath
 }
 
 func (p *Program) Validate() error {

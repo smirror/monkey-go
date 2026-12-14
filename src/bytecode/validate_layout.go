@@ -25,6 +25,8 @@ func (p *Program) validateLayout() error {
 	if len(p.TypeTargets)>MaxSlots{return fmt.Errorf("conversion target limit exceeded")}
 	for _,target:=range p.TypeTargets{if target==nil||!types.Concrete(target)||!types.ScalarConversionTarget(types.ScalarBase(target)){return fmt.Errorf("invalid scalar conversion target")}}
 	if len(p.Patterns) > MaxSlots { return fmt.Errorf("pattern table limit exceeded") }
+	if err := p.validateRecords(); err != nil { return err }
+	if len(p.RecordPaths)>MaxSlots { return fmt.Errorf("record path table limit exceeded") }
 	return p.validateConstants()
 }
 

@@ -33,3 +33,13 @@ The pattern's nominal type and fields are checked against the element type.
 Each iteration binds fresh leaves; `for mut Point { x, y }` permits local
 updates without modifying the original record. The same nested and wildcard
 patterns as let are supported. Refutable patterns are rejected.
+
+## Execution engines
+
+The checked VM supports concrete nominal record construction, field reads,
+structural equality and irrefutable struct patterns in let and Array for-in.
+Initializers keep source evaluation order; storage uses checked layout order.
+Generic records use the concrete checked layout. Field-only updates (including nested and compound updates) preserve value
+semantics and evaluate the RHS after capturing the old path. Indexed/mixed
+updates, user-defined methods, match expressions, module values and native JIT are not supported by
+this VM subset.
