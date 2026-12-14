@@ -82,5 +82,7 @@ in checked code, not an implicitly skipped element.
 
 Checked VM execution supports tuple literals, direct indexing, structural
 equality, passing and returning tuple values, and folded tuple constants.
-Tuple methods, destructuring declarations and for-in patterns still require
-the interpreter. The native JIT subset does not support tuples.
+Tuple destructuring declarations and tuple/wildcard/Unit for-in patterns over
+VM-supported iterables are supported, with fresh leaf bindings on each
+iteration. Tuple methods, struct patterns, HashMap.entries() and Iterator
+loops still require the interpreter. The native JIT subset does not support tuples.

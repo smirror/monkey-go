@@ -55,6 +55,8 @@ func (m *machine) step(inst bytecode.Instruction, span token.Span) *object.Error
 		if len(m.stack)==0{return invalid("stack underflow: bind requires a value")}
 		m.globals[inst.Arg]=m.stack[len(m.stack)-1]
 		return nil
+	case bytecode.Destructure:
+		return m.destructure(inst.Arg)
 	case bytecode.Convert:
 		values,err:=m.take(1);if err!=nil{return err}
 		return m.push(builtin.ConvertScalar(m.program.TypeTargets[inst.Arg],values[0]))

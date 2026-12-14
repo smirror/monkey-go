@@ -20,6 +20,7 @@ type Program struct {
 	Functions []Function
 	Templates []Template
 	TypeTargets []*types.Type
+	Patterns []PatternPlan
 }
 
 func (p *Program) Validate() error {

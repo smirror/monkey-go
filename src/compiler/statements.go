@@ -24,6 +24,8 @@ func (c *compiler) statement(node ast.Statement) {
 		c.expression(n.Expression)
 	case *ast.LetStatement:
 		c.declaration(n)
+	case *ast.DestructureStatement:
+		c.destructureDeclaration(n)
 	case *ast.TypeAliasStatement:
 		c.constant(bytecode.Literal{Kind:types.Unit},n.Span())
 	case *ast.ReturnStatement:
