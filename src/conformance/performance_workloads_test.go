@@ -21,7 +21,7 @@ type performanceWorkload struct {
 func performanceWorkloads() []performanceWorkload {
 	return []performanceWorkload{
 		{"vm_iterator_128",`range(1000).iter().map(fn(x){x+1}).filter(fn(x){x>10}).take(128).collect().len()`,"INTEGER","128",true},
-		{"vm_mixed_update_128",`struct P{x:i64};let mut a=[P{x:0}];for i in range(128){a[0].x+=1};a[0].x`,"INTEGER","128",true},
+		{"vm_mixed_update_128",`struct P{x:i64};let mut a=[P{x:0}];for i in range(127){a[0].x+=1};a[0].x+=1`,"INTEGER","128",true},
 		{"vm_enum_match_128",`enum E{A,B(i64)};let mut sum=0;for i in range(128){sum+=match E.B(i){E.A=>0,E.B(x)=>x}};sum`,"INTEGER","8128",true},
 		{"vm_dynamic_128",`interface Reader{read(self)->i64};struct P{x:i64};impl P:Reader{read(self){self.x}};let r:dyn Reader=P{x:1};let mut sum=0;for i in range(128){sum+=r.read()};sum`,"INTEGER","128",true},
 		{"short",`let x=40; if x>0 {x+2} else {0}`,"INTEGER","42",true},
