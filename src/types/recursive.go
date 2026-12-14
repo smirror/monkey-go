@@ -54,8 +54,8 @@ func(g *NominalGroup) DefineEnum(t *Type,variants []Variant)error{
 // Seal computes the least fixed point of finite-value inhabitance. Unlike
 // memory-layout size, a recursive nominal can be inhabited even without an
 // explicit pointer: the runtime already boxes aggregates. Empty Array/Map,
-// None, or an enum base case terminate the construction. Ref requires an
-// already existing payload; Matrix and positive-rank Tensor admit empty dimensions.
+// None, or an enum base case terminate the construction. Matrix and
+// positive-rank Tensor admit empty dimensions.
 // A fixed rank-zero Tensor requires one element. Preserve
 // existing nonrecursive Never-bearing layouts, but reject uninhabited
 // recursive declarations.
@@ -130,7 +130,7 @@ func finiteStep(t *Type,finite map[ID]bool,abstract bool)bool{
 		return finiteVariants(t.variants, finite)
 	case Tensor:
 		return finiteTensor(t, finite)
-	case Tuple,Ref:
+	case Tuple:
 		return finiteProduct(t.args,finite)
 	case Result,Union:
 		return slices.ContainsFunc(t.args,func(a *Type)bool{return finite[a.ID()]})

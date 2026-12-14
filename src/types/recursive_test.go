@@ -19,7 +19,6 @@ func TestRecursiveGroupFiniteValues(t *testing.T){
 		{"direct",Struct,func(a,b *Type)([]Field,[]Variant){return []Field{{"next",a}},nil},true},
 		{"option",Struct,func(a,b *Type)([]Field,[]Variant){opt,_:=Apply(Option,a);return []Field{{"next",opt}},nil},false},
 		{"array",Struct,func(a,b *Type)([]Field,[]Variant){xs,_:=Apply(Array,a);return []Field{{"children",xs}},nil},false},
-		{"ref",Struct,func(a,b *Type)([]Field,[]Variant){ref,_:=Apply(Ref,a);return []Field{{"next",ref}},nil},true},
 		{"empty matrix",Struct,func(a,b *Type)([]Field,[]Variant){m,_:=Apply(Matrix,a);return []Field{{"matrix",m}},nil},false},
 		{"mutual mandatory",Struct,func(a,b *Type)([]Field,[]Variant){return []Field{{"next",b}},nil},true},
 		{"mutual option",Struct,func(a,b *Type)([]Field,[]Variant){opt,_:=Apply(Option,b);return []Field{{"next",opt}},nil},false},

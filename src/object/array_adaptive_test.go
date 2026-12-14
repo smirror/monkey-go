@@ -40,15 +40,14 @@ func TestAdaptiveSmallAndAppendThreshold(t *testing.T){
 	if old.Len()!=adaptiveMinLength-1 || a.Len()!=adaptiveMinLength {t.Fatal("append changed old snapshot")}
 }
 
-func TestAdaptiveNumericAndRefBoundary(t *testing.T){
-	cell,ok:=NewRef(&Integer{Value:1});if !ok{t.Fatal("ref")}
+func TestAdaptiveNumericAndClosureBoundary(t *testing.T){
+	cell:=&Function{Env:NewEnvironment()}
 	values:=make([]Object,adaptiveMinLength)
 	for i:=range values {values[i]=cell}
 	a:=NewArrayWithStorage(values,AdaptiveArrays)
 	for range adaptiveMinEdits {a,_=a.With(0,cell)}
-	if _,ok:=a.storage.(*typedStorage[Object]);!ok{t.Fatal("reference payload must be boxed")}
-	if !cell.Write(&Integer{Value:9}){t.Fatal("write")}
-	v,_:=a.At(-1);if v!=cell{t.Fatal("reference identity lost")}
+	if _,ok:=a.storage.(*typedStorage[Object]);!ok{t.Fatal("closure payload must be boxed")}
+	v,_:=a.At(-1);if v!=cell{t.Fatal("closure identity lost")}
 	clone:=a.CopyElements();clone[0]=&Integer{Value:7}
 	v,_=a.At(0);if v!=cell{t.Fatal("host slice changed array")}
 	for i:=range values{values[i]=&Float32{Value:math.Float32frombits(0x80000000)}}

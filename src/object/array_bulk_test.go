@@ -56,7 +56,9 @@ func TestArrayBulkMaterialization(t *testing.T){
 }
 
 func TestArrayBulkBoxedIdentity(t *testing.T){
-	cell,ok:=NewRef(&Integer{Value:1});if !ok{t.Fatal("ref")}
+	env:=NewEnvironment()
+	env.Set("n",&Integer{Value:1})
+	cell:=&Function{Env:env.Capture()}
 	nested:=&Array{Elements:[]Object{cell}}
 	values:=make([]Object,129)
 	for i:=range values{values[i]=nested};values[64]=cell
@@ -64,11 +66,11 @@ func TestArrayBulkBoxedIdentity(t *testing.T){
 		a:=NewArrayWithStorage(values,mode)
 		for range 3{a,_=a.With(64,cell)}
 		copy:=a.CopyElements()
-		if copy[0]!=nested||copy[64]!=cell{t.Fatal("boxed or Ref identity changed")}
+		if copy[0]!=nested||copy[64]!=cell{t.Fatal("boxed or closure identity changed")}
 		copy[0]=cell
 		if v,_:=a.At(0);v!=nested{t.Fatal("copy changed source slots")}
-		if !cell.Write(&Integer{Value:42}){t.Fatal("ref write")}
-		if v,_:=copy[64].(*Ref).Read();v.Inspect()!="42"{t.Fatal("lost shared ref")}
+		if _,ok:=env.Reassign("n",&Integer{Value:42});!ok{t.Fatal("captured binding write")}
+		if v,_:=copy[64].(*Function).Env.Get("n");v.Inspect()!="42"{t.Fatal("lost captured binding")}
 	}
 	if out:=NewArrayWithStorage(nil,PackedArrays).CopyElements();len(out)!=0{t.Fatal("empty copy")}
 }

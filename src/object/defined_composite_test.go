@@ -51,13 +51,9 @@ func TestDefinedCallablePayload(t *testing.T){
 	if _,ok:=NewDefinedValue(layout,&Function{Signature:other});ok{t.Fatal("lazy signature erased")}
 	if _,ok:=NewDefinedValue(layout,&Builtin{Fn:func(...Object)Object{return &Integer{}}});!ok{t.Fatal("checked builtin rejected")}
 }
-func TestDefinedTupleAndRefPayloads(t *testing.T){
+func TestDefinedTuplePayload(t *testing.T){
 	tuple,_:=types.Apply(types.Tuple,types.I64)
 	layout:=definedBaseFixture(t,tuple)
 	if _,ok:=NewDefinedValue(layout,&Tuple{});ok{t.Fatal("wrong tuple arity")}
 	if _,ok:=NewDefinedValue(layout,&Tuple{Elements:[]Object{&Integer{}}});!ok{t.Fatal("tuple rejected")}
-	ref,_:=types.Apply(types.Ref,types.I64)
-	cell,_:=NewRef(&Integer{Value:1})
-	v,ok:=NewDefinedValue(definedBaseFixture(t,ref),cell)
-	if !ok||v.BaseValue()!=cell{t.Fatal("Ref identity lost")}
 }

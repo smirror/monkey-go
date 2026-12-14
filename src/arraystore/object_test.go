@@ -8,9 +8,10 @@ import (
 	"testing"
 )
 
-func TestMixedAndNestedValuesPreserveRefIdentity(t *testing.T) {
-	cell,ok:=object.NewRef(&object.Integer{Value:1})
-	if !ok {t.Fatal("ref construction")}
+func TestMixedAndNestedValuesPreserveClosureIdentity(t *testing.T) {
+	env:=object.NewEnvironment()
+	env.Set("n",&object.Integer{Value:1})
+	cell:=&object.Function{Env:env.Capture()}
 	inner:=&object.Array{Elements:[]object.Object{&object.Integer{Value:2},cell}}
 	mixed:=[]object.Object{inner,&object.String{Value:"text"},cell}
 	base:=arraystore.NewChunked(mixed)
@@ -22,11 +23,11 @@ func TestMixedAndNestedValuesPreserveRefIdentity(t *testing.T) {
 	if v,_:=base.At(0);v!=inner {t.Fatal("constructor retained slice")}
 	if v,_:=flat.At(0);v!=inner {t.Fatal("flat retained slice")}
 	if v,_:=changed.At(0);v!=changedInner {t.Fatal("update lost value")}
-	if !cell.Write(&object.Integer{Value:9}) {t.Fatal("shared mutation")}
+	if _,ok:=env.Reassign("n",&object.Integer{Value:9});!ok {t.Fatal("captured binding mutation")}
 	for _,snapshot:=range []arraystore.Chunked[object.Object]{base,changed} {
 		ref,ok:=snapshot.At(-1)
-		if !ok || ref!=cell {t.Fatal("Ref identity lost")}
-		value,_:=ref.(*object.Ref).Read()
+		if !ok || ref!=cell {t.Fatal("closure identity lost")}
+		value,_:=ref.(*object.Function).Env.Get("n")
 		if value.Inspect()!="9" {t.Fatal("shared write invisible")}
 	}
 }
