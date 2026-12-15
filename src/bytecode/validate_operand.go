@@ -54,25 +54,12 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 		return p.validateExit(inst.Op,pc)
 	case Range:
 		if inst.Arg<1||inst.Arg>3{return fmt.Errorf("invalid range argument count")}
-	case HashMap:
-		if inst.Arg > MaxStack/2 {
-			return fmt.Errorf("hash map operand exceeds stack limit")
-		}
 	case Print:
 		if inst.Arg > MaxStack { return fmt.Errorf("print arity exceeds stack limit") }
-	case Tuple:
-		if inst.Arg == 0 || inst.Arg > MaxStack {
-			return fmt.Errorf("tuple operand must be between 1 and stack limit")
-		}
-	case Matrix:
-		rows, cols := MatrixShape(inst.Arg)
-		if rows*cols == 0 || rows*cols > MaxStack {
-			return fmt.Errorf("invalid matrix dimensions")
-		}
 	case Array:
-		if inst.Arg > MaxStack {
-			return fmt.Errorf("array operand exceeds stack limit")
-		}
+		if inst.Arg > MaxStack { return fmt.Errorf("array operand exceeds stack limit") }
+	case HashMap, Tuple, Matrix:
+		return validateCollectionSize(inst)
 	default:
 		return p.validateMatchInstruction(inst,pc)
 	}
@@ -109,3 +96,19 @@ func(p *Program) validateExit(op Opcode,pc int)error{
 	if p.moduleAt(pc)>=0{return fmt.Errorf("halt or return inside module initializer")}
 	return nil
 }
+
+
+func validateCollectionSize(inst Instruction) error {
+	switch inst.Op {
+	case Matrix:
+		rows, cols := MatrixShape(inst.Arg)
+		if !validLiteralCount(rows*cols) { return fmt.Errorf("invalid matrix dimensions") }
+	case Tuple:
+		if !validLiteralCount(inst.Arg) { return fmt.Errorf("tuple operand must be between 1 and stack limit") }
+	case HashMap:
+		if inst.Arg > MaxStack/2 { return fmt.Errorf("hash map operand exceeds stack limit") }
+	}
+	return nil
+}
+
+func validLiteralCount(n uint32) bool { return n != 0 && n <= MaxStack }

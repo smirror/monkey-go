@@ -126,13 +126,13 @@ func (e *encoder) expressionValue(node ast.Expression, env bindings) (term, erro
 	if definedScalar(typ) {
 		if literal,ok:=definedLiteral(node,typ);ok{return literal,nil}
 	}
-	if typ.Kind()==types.Float {
-		e.usesFloat=true
-		if literal,ok:=floatLiteralTerm(node,typ);ok {return literal,nil}
+	if typ.Kind() == types.Float {
+		if literal, ok := floatLiteralTerm(node, typ); ok {return literal,nil}
 	}
-	if value, ok := literalfit.IntegerValue(node); ok && typ.Kind() == types.Integer {
-		if !types.IntegerFitsBig(typ, value) { return term{}, unsupported(node, "integer literal out of range") }
-		return term{numeral(value), "true", typ}, nil
+	if typ.Kind() == types.Integer {
+		if value, ok := literalfit.IntegerValue(node); ok {
+			return checkedNumeral(node, typ, value)
+		}
 	}
 	switch n := node.(type) {
 	case *ast.PropagateExpression:

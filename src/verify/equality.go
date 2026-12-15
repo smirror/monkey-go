@@ -29,11 +29,10 @@ func (e *encoder) equalAcross(a *types.Type,av string,b *types.Type,bv string)(s
 	}
 	if a.Kind()==types.None&&b.Kind()==types.Option{return e.layouts[b.ID()].test(0,bv),nil}
 	if b.Kind()==types.None&&a.Kind()==types.Option{return e.layouts[a.ID()].test(0,av),nil}
-	if identityOnly(a) && identityKind(a) == identityKind(b) {
-		return app("=", av, bv), nil
-	}
-	if a.Kind()!=b.Kind(){return "false",nil}
+	if identityKind(a) != identityKind(b) { return "false", nil }
 	switch a.Kind(){
+	case types.Function,types.Quantified,types.Iterator:
+		return app("=", av, bv), nil
 	case types.Struct,types.Enum,types.Defined:
 		// Nominal identity is part of runtime equality.
 		return "false",nil

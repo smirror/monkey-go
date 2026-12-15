@@ -78,11 +78,7 @@ func (e *encoder) registerComposite(t *types.Type) error {
 	case types.HashMap:
 		return e.registerMap(t)
 	case types.Array:
-		if !types.Concrete(t) {return fmt.Errorf("open array type")}
-		if err:=e.register(t.Arguments()[0]);err!=nil {return err}
-		if e.layouts==nil {e.layouts=make(map[types.ID]layout)}
-		e.layouts[t.ID()]=layout{name:app("Seq",e.sort(t.Arguments()[0]))}
-		return nil
+		return e.registerArray(t)
 	case types.Matrix:
 		array,err:=types.Apply(types.Array,t.Arguments()[0]);if err!=nil {return err}
 		variants=[][]*types.Type{{types.I64,types.I64,array}}
@@ -96,6 +92,14 @@ func (e *encoder) registerComposite(t *types.Type) error {
 	if e.layouts==nil {e.layouts=make(map[types.ID]layout)}
 	e.layouts[t.ID()]=layout{name:fmt.Sprintf("d%d",len(e.layouts)),variants:variants}
 	return nil
+}
+
+func (e *encoder) registerArray(t *types.Type) error {
+		if !types.Concrete(t) {return fmt.Errorf("open array type")}
+		if err:=e.register(t.Arguments()[0]);err!=nil {return err}
+		if e.layouts==nil {e.layouts=make(map[types.ID]layout)}
+		e.layouts[t.ID()]=layout{name:app("Seq",e.sort(t.Arguments()[0]))}
+		return nil
 }
 
 func (e *encoder) sort(t *types.Type) string {
@@ -150,7 +154,7 @@ func(e *encoder) validFields(l layout,value string)(string,error){
 
 func (e *encoder) equalValue(t *types.Type,a,b string) (string,error) {
 	if err:=e.charge();err!=nil {return "",err}
-	if types.Equal(t,types.UnitType)||t.Kind()==types.Never{return "true",nil}
+	switch t.Kind() {case types.Unit, types.Never: return "true",nil}
 	if t.Kind()==types.Defined{return e.equalValue(t.DefinedBase(),a,b)}
 	if t.Kind()==types.Float {return app("fp.eq",a,b),nil}
 	if scalar(t) {return app("=",a,b),nil}
