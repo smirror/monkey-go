@@ -12,6 +12,7 @@ type Token struct {
 
 const (
 	ILLEGAL = "ILLEGAL"
+	COMMENT = "COMMENT" // returned only by NextTokenWithComments
 	EOF     = "EOF"
 
 	// 演算子＋リテラル
