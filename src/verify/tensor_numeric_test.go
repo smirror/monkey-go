@@ -15,6 +15,9 @@ func TestTensorKernelProofs(t *testing.T) {
 		source string
 		want   verify.Status
 	}{
+		{"fn f(){[1,2].add([1,2]).unwrapOr([1/0]).size()==2}", verify.Failed},
+		{"fn f(){[1,2;3,4].transpose().flatten().matmul([1,2,3,4]).unwrapOr(Tensor.zeros[i64]([])).get([])==some(29)}", verify.Verified},
+		{"fn f(){let z=Tensor.zeros[i64]([0,9223372036854775807]);z.matmul(Tensor.zeros[i64]([9223372036854775807,0])).unwrapOr([1;]).shape()==[0,0]}", verify.Verified},
 		{"fn f(){[1,2;3,4].map(fn(x){x*2}).sliceAxis(1,0,1).toArray()==[[2],[6]]}", verify.Verified},
 		{"fn f(){let rows:[[i64]]=[[],[]];Tensor.zeros[i64]([2,0]).toArray()==rows}", verify.Verified},
 		{"fn f(x:i64){[x,2;3,4].map(fn(v){v>0}).get(0,0)==some(x>0)}", verify.Verified},
@@ -67,6 +70,8 @@ func TestTensorKernelProofs(t *testing.T) {
 
 func TestTensorExpansionGuards(t *testing.T) {
 	for _, tc := range []struct{ source, reason string }{
+		{"fn f(){Tensor.zeros[i64]([5000,0]).toArray().len()==5000}", "expansion limit"},
+		{"fn f(){[1].broadcastTo([2,3]).unwrapOr([0;]).matmul(Tensor.zeros[i64]([3,2000])).isOk()}", "expansion limit"},
 		{"fn f(n:i64){[1,2].map(fn(x){x+n}).size()==2}", "nonlocal"},
 		{"fn f(cb:fn(i64)->i64){[1].map(cb).size()==1}", "function literal"},
 		{"fn f(x:Matrix[i64]){x.transpose().size()==0}", "known shape"},
