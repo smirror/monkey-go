@@ -64,6 +64,11 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 		if inst.Arg == 0 || inst.Arg > MaxStack {
 			return fmt.Errorf("tuple operand must be between 1 and stack limit")
 		}
+	case Matrix:
+		rows, cols := MatrixShape(inst.Arg)
+		if rows*cols == 0 || rows*cols > MaxStack {
+			return fmt.Errorf("invalid matrix dimensions")
+		}
 	case Array:
 		if inst.Arg > MaxStack {
 			return fmt.Errorf("array operand exceeds stack limit")

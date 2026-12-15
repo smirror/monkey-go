@@ -19,9 +19,8 @@ func (c *compiler) expression(node ast.Expression) {
 
 func (c *compiler) expressionValue(node ast.Expression) {
 	typ:=c.nodeType(node)
-	if typ.Kind()==types.Defined {
-		if !types.ScalarConversionTarget(types.ScalarBase(typ)){c.fail(node,"defined composite values require interpreter");return}
-		if c.definedLiteral(node,typ){return}
+	if typ.Kind() == types.Defined && c.definedLiteral(node, typ) {
+		return
 	}
 	if fixed,ok:=node.(*ast.FixedLiteral);ok{c.fixedLiteral(fixed);return}
 	if types.FixedNumeric(typ)&&literalfit.NumericLiteral(node){
@@ -80,6 +79,8 @@ func (c *compiler) collection(node ast.Expression) {
 	switch n := node.(type) {
 	case *ast.ArrayLiteral:
 		c.sequenceLiteral(n.Elements, bytecode.Array, n.Span())
+	case *ast.MatrixLiteral:
+		c.matrixLiteral(n)
 	case *ast.TupleLiteral:
 		c.tupleLiteral(n)
 	case *ast.HashMapLiteral:
@@ -163,6 +164,17 @@ func (c *compiler) sequenceLiteral(elements []ast.Expression, op bytecode.Opcode
 		c.expression(item)
 	}
 	c.emit(op, uint32(len(elements)), span)
+}
+
+func (c *compiler) matrixLiteral(n *ast.MatrixLiteral) {
+	if !n.ValidShape() || len(n.Elements) > bytecode.MaxStack {
+		c.fail(n, "invalid or oversized matrix literal")
+		return
+	}
+	for _, item := range n.Elements {
+		c.expression(item)
+	}
+	c.emit(bytecode.Matrix, bytecode.MatrixOperand(n.Rows, n.Columns), n.Span())
 }
 
 func (c *compiler) tupleLiteral(node *ast.TupleLiteral) {

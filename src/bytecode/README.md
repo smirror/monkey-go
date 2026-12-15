@@ -102,15 +102,19 @@ macro-expansion frames, indexed compound assignment, imports and persistent VM
 sessions. Unsupported code is rejected instead of being executed by a fallback. The CLI defaults to the interpreter; `run --engine=vm` selects checked VM execution.
 
 Checked const declarations use their folded initializers in the existing
-literal pool and array/tuple lowering. No constant evaluator runs in the VM;
-Matrix constants still require an interpreter.
+literal pool and array/tuple/matrix lowering. No constant evaluator runs
+in the VM. Matrix takes the row and column counts in the high and low
+16 bits of its operand. Their product must be in 1..MaxStack. The VM
+consumes that many values in row-major order.
 
 Non-default integer widths, f32 and closed defined scalar types use exact
 checked literal descriptors. Convert references a validated in-memory
-scalar type-target table and reuses the checked conversion implementation.
-Defined chains retain every immediate nominal wrapper, including nominal
-hash key identity. Type declarations produce Unit at runtime. Composite
-defined types and module execution remain unsupported.
+type-target table and reuses the checked conversion implementation.
+A defined type wraps any supported closed base, including composite values
+and typed closures. Unwrapping removes exactly one layer. The VM preserves
+the captured cells, closure identity, nominal hash keys and immutable
+storage of the wrapped value. Function signatures carry the checked type
+through specialization. Type declarations produce Unit at runtime.
 
 The file CLI supplies its output stream and program arguments through
 `vm.RunWithOptions`. The plain Go API `vm.Run` grants no output and supplies

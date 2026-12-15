@@ -48,7 +48,12 @@ func(c *compiler) queueFunction(q queuedFunction){
 	for i:=range modes{modes[i]=q.params[i].ByName}
 	index:=uint32(len(c.queued))
 	c.queued=append(c.queued,q)
+	var signature *types.Type
+	if q.expr == nil {
+		signature = c.nodeType(q.node)
+	}
 	c.program.Functions=append(c.program.Functions,bytecode.Function{
+		Signature: signature,
 		Arity:uint32(len(q.params)),Captures:sources,ByName:modes,Thunk:q.expr!=nil,
 	})
 	c.emit(bytecode.MakeClosure,index,q.node.Span())

@@ -24,6 +24,17 @@ func newModuleFixture(files map[string]string,out *bytes.Buffer)(*Session,*modul
 	return NewSessionWithModules(vm.Options{Stdout:out},engine.ModuleOptions{Source:f}),f
 }
 
+func TestVMImportedDefinedCollection(t *testing.T) {
+	var out bytes.Buffer
+	s, files := newModuleFixture(map[string]string{
+		"lib.mk": `alias Raw=Array[u8]; type Bytes=Raw; const first=Bytes([1,2]); {"Raw":Raw,"Bytes":Bytes,"first":first}`,
+	}, &out)
+	want(t, s, `let lib=import("lib.mk");let a=lib.Bytes([1,2]);a==lib.first`, "true")
+	want(t, s, `let mut copy=lib.Raw(a);copy[0]=255;(copy,lib.Raw(a))`, "([255, 2], [1, 2])")
+	want(t, s, `let other=import("lib.mk");other.Bytes(copy)==a`, "false")
+	if files.reads["lib.mk"] != 1 { t.Fatal(files.reads) }
+}
+
 func TestVMCheckedModuleValueAndClosure(t *testing.T){
 	var out bytes.Buffer
 	s,f:=newModuleFixture(map[string]string{

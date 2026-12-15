@@ -28,6 +28,8 @@ func nonScalarPayloadMatches(base *types.Type,value Object)bool{
 	case *DynamicValue:
 		return base.Kind()==types.Dynamic&&v.Contract().Includes(base.DynamicContract())
 	case *Function:return types.Equal(base,v.Signature)
+	case interface{ CallableSignature() *types.Type }:
+		return types.Equal(base, v.CallableSignature())
 	case *Builtin:return base.Kind()==types.Function
 	default:return structuralPayloadMatches(base,value)
 	}

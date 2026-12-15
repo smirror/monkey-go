@@ -102,10 +102,15 @@ func TestFinishRejectsInvalidBytecode(t *testing.T) {
 	}
 }
 
-func TestMatrixLiteralRequiresInterpreter(t *testing.T) {
+func TestMatrixLiteralShape(t *testing.T) {
 	c := testCompiler(t, "[1,2;3,4]")
 	c.statements(c.checked.Analysis.Program.Statements)
-	assertLoweringFailure(t, c, "unsupported compiled expression")
+	want := bytecode.Instruction{Op: bytecode.Matrix, Arg: bytecode.MatrixOperand(2, 2)}
+	if got := c.instructions[len(c.instructions)-1]; got != want {
+		t.Fatal(got)
+	}
+	c.matrixLiteral(&ast.MatrixLiteral{Rows: 1, Columns: 2})
+	assertLoweringFailure(t, c, "invalid or oversized matrix literal")
 }
 
 func TestIndexedAssignmentLowering(t *testing.T) {
