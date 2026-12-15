@@ -8,7 +8,6 @@ import (
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/engine"
 	"monkey-go/src/fileio"
-	"monkey-go/src/programio"
 	"monkey-go/src/repl"
 	"os"
 	"os/user"
@@ -20,7 +19,7 @@ const (
 	ExitUsage   = 2
 )
 
-const usage = "Usage: monkey [repl [--engine=interp|vm] [--types] [--module-root DIR] | run [--engine=interp|vm] [--types] [--module-root DIR] [--fs-root DIR] [--fs-write] <file> [args...] | check [--types] [--module-root DIR] <file> | verify --function NAME [options] <file> | fmt [--check|--diff|--write] <file>... | help]\n"
+const usage = "Usage: monkey [repl [--engine=interp|vm] [--types] [--module-root DIR] | run [--engine=interp|vm] [--types] [--module-root DIR] [--fs-root DIR] [--fs-write] <file> [args...] | check [--types] [--module-root DIR] <file> | verify --function NAME [options] <file> | fmt [--check|--diff|--write] <file>... | test [--engine=interp|vm] [--module-root DIR] [--fs-root DIR] [--fs-write] <file|dir>... | help]\n"
 
 // Streams separates the process boundary from the command implementation.
 // Callers supply non-nil readers and writers.
@@ -37,8 +36,8 @@ func Run(args []string, streams Streams) int {
 	switch args[0] {
 	case "repl":
 		return runREPL(args[1:], streams)
-	case "run":
-		return runFile(args[1:], streams)
+	case "run", "test":
+		return runFile(args[0], args[1:], streams)
 	case "check":
 		return runCheck(args[1:], streams)
 	case "fmt":
@@ -142,14 +141,8 @@ func processSource(args []string, source string, streams Streams, mode fileExecu
 		}
 		return reportDiagnostics(streams.Err, engine.Check(args[0], source))
 	}
-	if mode.vm {
-		return executeVM(args, source, streams, mode)
-	}
-	session := engine.NewSession(engine.Options{
-		Stdout: streams.Out, Args: args[1:], Files: mode.files,
-		Stdin: programio.NewLines(streams.In), Modules: mode.modules, Typed: mode.typed,
-	})
-	result := session.Execute(args[0], source)
+	execute := mode.executor(args[1:], streams)
+	result := execute(args[0], source)
 	return reportDiagnostics(streams.Err, result.Diagnostics)
 }
 

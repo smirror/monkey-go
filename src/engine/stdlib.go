@@ -30,6 +30,9 @@ var jsonSource string
 //go:embed stdlib/math.mk
 var mathSource string
 
+//go:embed stdlib/test.mk
+var testSource string
+
 func moduleTypeState(name modulePath) *typecheck.State {
 	signatures := make(map[string]*types.Type)
 	for fn := range builtin.StandardFunctions() {
@@ -42,27 +45,19 @@ func moduleTypeState(name modulePath) *typecheck.State {
 
 // A colon cannot occur in a host module path. Keep logical names exact,
 // independent of the importer, working directory and host filesystem.
-func standardSource(name modulePath) (string, bool) {
-	switch name {
-	case "std:bytes":
-		return bytesSource, true
-	case "std:csv":
-		return csvSource, true
-	case "std:json":
-		return jsonSource, true
-	case "std:math":
-		return mathSource, true
-	case "std:seq":
-		return sequenceSource, true
-	case "std:option":
-		return optionSource, true
-	}
-	return "", false
+var standardSources = map[modulePath]string{
+	"std:bytes":  bytesSource,
+	"std:csv":    csvSource,
+	"std:json":   jsonSource,
+	"std:math":   mathSource,
+	"std:option": optionSource,
+	"std:seq":    sequenceSource,
+	"std:test":   testSource,
 }
 
 func (o ModuleOptions) resolve(importer modulePath, name string) (modulePath, error) {
 	if strings.HasPrefix(name, "std:") {
-		if _, ok := standardSource(modulePath(name)); !ok {
+		if _, ok := standardSources[modulePath(name)]; !ok {
 			return "", fmt.Errorf("unknown standard module: %q", name)
 		}
 		return modulePath(name), nil
@@ -78,7 +73,7 @@ func (o ModuleOptions) resolve(importer modulePath, name string) (modulePath, er
 }
 
 func (o ModuleOptions) checkedSource(name modulePath) (string, fileio.Failure) {
-	if source, ok := standardSource(name); ok {
+	if source, ok := standardSources[name]; ok {
 		return source, ""
 	}
 	return o.Source.ReadText(string(name))

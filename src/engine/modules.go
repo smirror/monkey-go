@@ -60,7 +60,7 @@ func (l *moduleLoader) environment(importer modulePath) *object.Environment {
 }
 
 func (l *moduleLoader) load(importer modulePath, name string) object.Object {
-	if _, standard := standardSource(modulePath(name)); standard && l.checked == nil {
+	if _, standard := standardSources[modulePath(name)]; standard && l.checked == nil {
 		return moduleError("standard modules require static checking (use --types or --engine=vm)")
 	}
 	if l.checked == nil && l.options.Source == nil {

@@ -32,6 +32,11 @@ jobs:
       - name: Check Monkey library formatting
         run: go run . fmt --check src/engine/stdlib/*.mk
 
+      - name: Run Monkey library tests
+        run: |
+          go run . test --engine=interp src/engine/stdlib
+          go run . test --engine=vm src/engine/stdlib
+
       - name: Run coverage
         run: go test -race -coverprofile=coverage.out -covermode=atomic ./...
 

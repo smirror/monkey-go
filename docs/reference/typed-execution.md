@@ -6,6 +6,8 @@ unsupported operations in unchecked mode.
 
 | Command | What runs |
 | --- | --- |
+| [`fmt`](source-tools.md#formatting) | Parse and format without expanding macros or running the program |
+| [`test`](source-tools.md#running-tests) | Run each test in a fresh checked interpreter or, with `--engine=vm`, a checked VM |
 | `check` | Parse and expand macros without running the program |
 | `check --types` | Also resolve names, types and granted literal module dependencies |
 | `run`, `repl`, no subcommand | Unchecked interpreter, with the REPL when no subcommand is given |
