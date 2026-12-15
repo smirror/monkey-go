@@ -35,6 +35,29 @@ func TestCheckedDenseSequenceVM(t *testing.T) {
 	}
 }
 
+func TestRankShorthandAndUnionSelection(t *testing.T) {
+	for source, want := range map[string]string{
+		`let t:Tensor[i64]=[1,2;3,4];(Tensor.narrow[[i64;]](t),Tensor.narrow[[i64]](t))`: "(Some([1, 2; 3, 4]), None)",
+		`let t:Tensor[i64?]=[some(42)];Tensor.narrow[[i64?]](t)`:                         "Some([Some(42)])",
+		`let a:[i64]|Tensor[i64]=[1];type(a)`:                                            "ARRAY",
+		`let a:Tensor[i64]|Tensor[String]=[1];type(a)`:                                   "TENSOR",
+		`fn f[T](t:Tensor[T])->[T;]?{Tensor.narrow[[T;]](t)};f([42;])`:                   "Some([42;])",
+	} {
+		t.Run(source, func(t *testing.T) { checkValue(t, source, want) })
+	}
+	for source, message := range map[string]string{
+		`let r=ok([1]); let x:Result[Tensor[i64],Bool]|Result[Tensor[i64],String]=r`: "ambiguous Tensor widening",
+		`let a=[1];let t:Tensor[i64|String]=a`:                                       "cannot assign",
+		`let a:Tensor[i64]=[1];let x:[i64]=a`:                                        "cannot assign",
+		`let a:Tensor[i64]=[1];Tensor.narrow[[Bool]](a)`:                             "cannot assign",
+	} {
+		got := compareChecked(t, "print(0);"+source)
+		if got.Stdout != "" || len(got.Diagnostics) != 1 || !strings.Contains(got.Diagnostics[0].Message, message) {
+			t.Errorf("%s: %+v", source, got)
+		}
+	}
+}
+
 func TestCheckedDenseFailures(t *testing.T) {
 	for _, source := range []string{
 		"Tensor.zeros[i64]([-1])",

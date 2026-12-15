@@ -34,6 +34,20 @@ func TestResolveAmbiguousValueIndex(t *testing.T) {
 	}
 }
 
+func TestOptionalBracketDefersPropagationBoundary(t *testing.T) {
+	result := accepted(t, "let box=0; let i=0; let mut f=fn(x){x}; f(box.values[i?]())", nil)
+	call := expressionAt(result, 3).(*ast.CallExpression)
+	frame := result.Calls[call].Arguments[0].Frame
+	index := call.Arguments[0].(*ast.CallExpression).Function.(*ast.IndexExpression)
+	choice := result.MemberBrackets[index]
+	if choice == nil || len(choice.TypeDiagnostics) != 0 || result.CandidateBoundaryErrors[frame] {
+		t.Fatalf("type argument inherited value propagation: %+v", choice)
+	}
+	if reports := choice.SelectValue(result); len(reports) != 1 || !result.CandidateBoundaryErrors[frame] {
+		t.Fatalf("lost deferred propagation error: %+v", reports)
+	}
+}
+
 func TestResolveTypeOnlyBracketWithoutValueFallback(t *testing.T) {
 	result := accepted(t, "let a = [1]; a[i64 | None,String](1)", nil)
 	index := expressionAt(result, 1).(*ast.CallExpression).Function.(*ast.IndexExpression)

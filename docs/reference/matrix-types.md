@@ -1,12 +1,11 @@
 # Rectangular matrix values
 
 > Matrix is the canonical rank-two Tensor specialization. See
-> [Tensor-first type family](dense-tensor.md#tensor-first-type-family-design-target).
+> [Tensor type family](dense-tensor.md#tensor-type-family).
 > The annotation is `[T;]`, `Matrix[T]` or `Tensor[T, 2]` (equivalent spellings).
 
-Ordinary arrays and rectangular matrices are separate types. The type
-annotation `[T;]` is shorthand for `Matrix[T]`; `[[T]]` is still a nested
-Array. The semicolon marks rank two, not a fixed axis length. `[T; N]` is
+A rank-one Array can contain rows of different lengths. A rank-two Matrix
+is rectangular. `[[T]]` denotes a nested Array and `[T;]` denotes a Matrix. The semicolon marks rank two, not a fixed axis length. `[T; N]` is
 not supported.
 
 ```monkey
