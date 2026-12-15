@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"monkey-go/src/bytecode"
 	"monkey-go/src/compiler"
 	"monkey-go/src/object"
 	"monkey-go/src/typecheck"
@@ -17,19 +18,25 @@ import (
 )
 
 var (
-	ErrOverflow = errors.New("JIT integer overflow")
+	ErrOverflow       = errors.New("JIT integer overflow")
 	ErrDivisionByZero = errors.New("JIT division by zero")
-	ErrModuloByZero = errors.New("JIT modulo by zero")
+	ErrModuloByZero   = errors.New("JIT modulo by zero")
 )
 
 // Lower reuses checked bytecode compilation before selecting the supported
 // subset. Unsupported programs are rejected rather than run by another engine.
 func Lower(checked *typecheck.Result) (string, error) {
+	ir, _, err := compileIR(checked)
+	return ir, err
+}
+
+func compileIR(checked *typecheck.Result) (string, *bytecode.Program, error) {
 	program, reports := compiler.Compile(checked)
 	if len(reports) != 0 {
-		return "", fmt.Errorf("compile: %s", reports[0].Message)
+		return "", nil, fmt.Errorf("compile: %s", reports[0].Message)
 	}
-	return lowerProgram(program)
+	ir, err := lowerProgram(program)
+	return ir, program, err
 }
 
 // Run uses LLVM's lli with ORC in an isolated child process. The executable
@@ -37,7 +44,7 @@ func Lower(checked *typecheck.Result) (string, error) {
 // Callers should supply a deadline. This is a correctness PoC, not an
 // in-process JIT or a production sandbox.
 func Run(ctx context.Context, lli string, checked *typecheck.Result) (object.Object, error) {
-	ir, err := Lower(checked)
+	ir, program, err := compileIR(checked)
 	if err != nil {
 		return nil, err
 	}
@@ -64,19 +71,27 @@ func Run(ctx context.Context, lli string, checked *typecheck.Result) (object.Obj
 	if err != nil {
 		var exited *exec.ExitError
 		if errors.As(err, &exited) {
-			switch exited.ExitCode() {
-			case 101:
-				return nil, ErrOverflow
-			case 102:
-				return nil, ErrDivisionByZero
-			case 103:
-				return nil, ErrModuloByZero
+			fault := map[int]error{101: ErrOverflow, 102: ErrDivisionByZero, 103: ErrModuloByZero}[exited.ExitCode()]
+			if fault != nil {
+				return nil, sourceFault(program, string(out), fault)
 			}
 			return nil, fmt.Errorf("lli: %w: %s", err, strings.TrimSpace(string(exited.Stderr)))
 		}
 		return nil, err
 	}
 	return decodeResult(strings.TrimSpace(string(out)))
+}
+
+func sourceFault(program *bytecode.Program, out string, fault error) error {
+	pc, err := strconv.Atoi(strings.TrimSpace(out))
+	if err != nil || pc < 0 || pc >= len(program.Spans) {
+		return fmt.Errorf("invalid JIT fault location %q", out)
+	}
+	span := program.Spans[pc]
+	if span.Source == nil {
+		return fault
+	}
+	return fmt.Errorf("%s:%d:%d: %w", span.Source.Name, span.Start.Line, span.Start.Column, fault)
 }
 
 func decodeResult(out string) (object.Object, error) {
@@ -86,14 +101,14 @@ func decodeResult(out string) (object.Object, error) {
 	case "unit":
 		return &object.Unit{}, nil
 	case "bool:0":
-		return &object.Boolean{Value:false}, nil
+		return &object.Boolean{Value: false}, nil
 	case "bool:1":
-		return &object.Boolean{Value:true}, nil
+		return &object.Boolean{Value: true}, nil
 	}
 	if value, ok := strings.CutPrefix(out, "i64:"); ok {
 		n, err := strconv.ParseInt(value, 10, 64)
 		if err == nil {
-			return &object.Integer{Value:n}, nil
+			return &object.Integer{Value: n}, nil
 		}
 	}
 	return nil, fmt.Errorf("invalid JIT result: %q", out)
