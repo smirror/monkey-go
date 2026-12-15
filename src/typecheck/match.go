@@ -32,7 +32,11 @@ func (c *checker) matchExpression(node *ast.MatchExpression, expected *types.Typ
 	ctx := matchContext{subject: node.Subject, expected: expected, ret: ret, base: c.flow}
 	ctx.guarded = hasMatchGuard(node.Arms)
 	if ctx.guarded { ctx.base = c.withoutMutableFacts(ctx.base) }
+	before := len(c.result.Diagnostics)
 	result := c.checkMatchArms(node.Arms, regions, ctx)
+	if len(c.result.Diagnostics) != before {
+		c.needElements(subject)
+	}
 	if len(result.remaining) != 0 {
 		c.errorAt(node.Span(), "non-exhaustive match; add a missing pattern or wildcard")
 	}

@@ -87,6 +87,7 @@ func (c *checker) recordField(node *ast.FieldExpression, expected *types.Type, r
 	}
 	_, typ, ok := receiver.FieldIndex(node.Name.Literal)
 	if !ok {
+		c.needShape(receiver)
 		c.errorAt(node.Name.Span, "unknown field %s on %s", node.Name.Literal, Display(receiver))
 	}
 	return typ

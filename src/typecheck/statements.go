@@ -131,6 +131,7 @@ func (c *checker) forLoop(node *ast.ForInStatement, ret *returns) *types.Type {
 	case types.Never:
 		element = types.NeverType
 	default:
+		c.needShape(iterable)
 		c.errorAt(node.Iterable.Span(), "cannot iterate %s", Display(iterable))
 	}
 	if node.Pattern != nil {

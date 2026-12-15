@@ -51,6 +51,7 @@ func (c *checker) callFunction(node *ast.CallExpression, fn *types.Type, ret *re
 		return fn
 	}
 	if fn.Kind() != types.Function {
+		c.needShape(fn)
 		c.errorAt(node.Function.Span(), "cannot call %s; annotate callable parameters", Display(fn))
 		return nil
 	}

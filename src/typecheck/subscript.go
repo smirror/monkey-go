@@ -9,6 +9,7 @@ import (
 // stored Option value. Absence at any coordinate yields None.
 func (c *checker) subscript(node *ast.IndexExpression, ret *returns) *types.Type {
 	collection := c.expression(node.Left, nil, ret)
+	c.needShape(collection)
 	if collection==nil {return nil}
 	if !c.chooseMemberBracket(node,false) {return nil}
 	return c.subscriptCollection(node,collection,ret)

@@ -40,7 +40,7 @@ func TestFunctionInferenceErrors(t *testing.T) {
 		{"[1].map(fn(x, y) { x })", "parameter count"},
 		{"[1, \"s\"].sort()", "sort requires"},
 		{"ok(1).andThen(fn(x) { x })", "callback must return Result"},
-		{"let f = fn(g) { g(1) }; f(fn(x) { x })", "annotate callable parameters"},
+		{"let f = fn(g) { g(1) }", "annotate callable parameters"},
 		{"let f: fn(lazy i64) -> i64 = fn(x: i64) { x }; f(1)", "cannot assign"},
 	} {
 		t.Run(tc.source, func(t *testing.T) { reject(t, tc.source, tc.message) })
