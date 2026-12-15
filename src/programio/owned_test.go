@@ -45,7 +45,10 @@ func TestOwnedLinesCancellationInterruptsRead(t *testing.T) {
 
 func TestReleaseAndReuse(t *testing.T) {
 	l := NewLines(strings.NewReader("a\nb\n"))
-	if l.Busy() || !l.Acquire() || l.Acquire() {
+	if l.Busy() {
+		t.Fatal("unexpected lease")
+	}
+	if !l.Acquire() || l.Acquire() {
 		t.Fatal("lease exclusion")
 	}
 	assertLine(t, l, "a")
@@ -53,7 +56,10 @@ func TestReleaseAndReuse(t *testing.T) {
 		t.Fatal("borrowed reader not released")
 	}
 	assertLine(t, l, "b")
-	l = NewOwnedLines(t.Context(), io.NopCloser(strings.NewReader("hidden")))
+}
+
+func TestCloseUnused(t *testing.T) {
+	l := NewOwnedLines(t.Context(), io.NopCloser(strings.NewReader("hidden")))
 	for range 2 {
 		if err := l.Close(); err != nil {
 			t.Fatal(err)

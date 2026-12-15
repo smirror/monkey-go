@@ -38,21 +38,22 @@ func TestOneShotStream(t *testing.T) {
 	checkValue(t, `type Meter=i64;method Meter.next(self)->Meter{self+1};Meter(41).next()`, "Meter(42)")
 }
 
-func TestPersistentStreamFailure(t *testing.T) {
-	run := func(factory Factory) []Outcome {
-		var out bytes.Buffer
-		s := factory(engine.Options{Stdout: &out, Stdin: programio.NewLines(strings.NewReader("first\nsecond\nlast"))})
-		var results []Outcome
-		for _, source := range []string{
-			`let s:Stream[String]=input_stream().map(fn(x){print(x);if(x=="second"){1/0};x});s.next()`,
-			`s.collect()`, `(s.next(),input())`,
-		} {
-			results = append(results, snapshot(s.Execute("session.mk", source), out.String()))
-			out.Reset()
-		}
-		return results
+func streamSubmissions(factory Factory) []Outcome {
+	var out bytes.Buffer
+	s := factory(engine.Options{Stdout: &out, Stdin: programio.NewLines(strings.NewReader("first\nsecond\nlast"))})
+	var results []Outcome
+	for _, source := range []string{
+		`let s:Stream[String]=input_stream().map(fn(x){print(x);if(x=="second"){1/0};x});s.next()`,
+		`s.collect()`, `(s.next(),input())`,
+	} {
+		results = append(results, snapshot(s.Execute("session.mk", source), out.String()))
+		out.Reset()
 	}
-	want, got := run(checkedInterpreter), run(checkedVM)
+	return results
+}
+
+func TestPersistentStreamFailure(t *testing.T) {
+	want, got := streamSubmissions(checkedInterpreter), streamSubmissions(checkedVM)
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("interpreter %+v, VM %+v", want, got)
 	}

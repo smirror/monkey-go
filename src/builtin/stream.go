@@ -180,12 +180,13 @@ func (s *Stream) read() (object.Object, object.Object) {
 		if err != nil {
 			return nil, s.finish(err)
 		}
-		if keep {
-			if s.limited {
-				return item, s.end(nil)
-			}
-			return item, nil
+		if !keep {
+			continue
 		}
+		if s.limited {
+			return item, s.end(nil)
+		}
+		return item, nil
 	}
 	return nil, s.end(nil)
 }
