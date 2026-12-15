@@ -7,6 +7,9 @@ import (
 )
 
 func (e *encoder) nodeType(n ast.Node) *types.Type {
+	if n == e.unpacked && n != nil {
+		return e.payloadType
+	}
 	t := e.analysis.Types[n]
 	if len(e.substitution) == 0 {
 		return t
@@ -29,8 +32,10 @@ func (e *encoder) applySpecialized(n *ast.CallExpression, fn function, args []te
 }
 
 func (e *encoder) applyInstance(n *ast.CallExpression, fn function, instance *types.Type, args []term) (term, error) {
-	previous := e.substitution
-	defer func() { e.substitution = previous }()
+	previous, unit := e.substitution, e.proofUnit
+	owner := types.Substitute(e.checked.AssociatedLayout(e.callField(n)), previous)
+	e.proofUnit = fn.unit
+	defer func() { e.substitution, e.proofUnit = previous, unit }()
 	if fn.typ.Kind() != types.Quantified {
 		e.substitution = nil
 		return e.apply(fn, args)
@@ -39,11 +44,11 @@ func (e *encoder) applyInstance(n *ast.CallExpression, fn function, instance *ty
 	if poly.Kind() != types.Quantified || !types.Equal(poly, fn.typ) || instance.Kind() != types.Function || !types.Concrete(instance) {
 		return term{}, unsupported(n, "generic call requires a checked concrete instantiation")
 	}
-	owner := types.Substitute(e.checked.AssociatedLayout(e.callField(n)), previous)
 	replacements, err := types.BindMemberSpecialization(poly, instance, owner)
 	if err != nil {
 		return term{}, unsupported(n, err.Error())
 	}
 	e.substitution = replacements
-	return e.apply(function{fn.node, instance}, args)
+	fn.typ = instance
+	return e.apply(fn, args)
 }

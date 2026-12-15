@@ -8,6 +8,13 @@ import (
 	"monkey-go/src/types"
 )
 
+// ModuleSnapshot pairs a namespace with its accepted source unit.
+// Consumers receive no source provider or runtime capabilities.
+type ModuleSnapshot struct{
+	Layout *types.Type
+	Checked *Result
+}
+
 // ImportResolver returns a checked namespace descriptor, or located
 // diagnostics from a dependency. It is invoked only for the resolved import
 // builtin with one string literal argument, after macro expansion.

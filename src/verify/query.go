@@ -5,7 +5,6 @@ package verify
 import (
 	"fmt"
 	"monkey-go/src/ast"
-	"monkey-go/src/semantic"
 	"monkey-go/src/typecheck"
 	"monkey-go/src/types"
 	"strings"
@@ -38,15 +37,18 @@ type term struct {
 }
 
 type function struct {
+	unit *proofUnit
 	node *ast.FunctionLiteral
 	typ  *types.Type
 }
 
 type encoder struct {
-	checked *typecheck.Result
-	analysis *semantic.Analysis
-	constants map[semantic.BindingID]*ast.LetStatement
-	functions map[semantic.BindingID]function
+	*proofUnit
+	units []*proofUnit
+	witnesses []checkedWitness
+	declaringInputs bool
+	unpacked ast.Expression
+	payloadType *types.Type
 	active map[*ast.FunctionLiteral]int
 	maxRecursionDepth int
 	maxLoopIterations int
@@ -66,8 +68,13 @@ type encoder struct {
 // their declarations have been reached. Every call and arithmetic operation
 // is modeled, including failures in intermediate expressions.
 func Build(checked *typecheck.Result, options Options) (Query, error) {
-	if checked == nil || checked.Next == nil || len(checked.Diagnostics) != 0 ||
-		checked.Analysis == nil || checked.Analysis.Next == nil || checked.Analysis.Program == nil {
+	return BuildWithModules(checked,options,nil)
+}
+
+// BuildWithModules expands checked dependency bodies under the same
+// assumption that declarations and module initialization have completed.
+func BuildWithModules(checked *typecheck.Result, options Options, snapshots []typecheck.ModuleSnapshot) (Query, error) {
+	if !acceptedUnit(checked){
 		return Query{}, fmt.Errorf("verification requires successful static analysis")
 	}
 	if options.Function == "" {
@@ -80,13 +87,12 @@ func Build(checked *typecheck.Result, options Options) (Query, error) {
 		return Query{}, fmt.Errorf("max loop iterations must be between 0 and 32")
 	}
 	e := encoder{
-		checked: checked, constants: make(map[semantic.BindingID]*ast.LetStatement),
-		analysis: checked.Analysis, functions: make(map[semantic.BindingID]function),
+		proofUnit:newProofUnit(checked),
 		active: make(map[*ast.FunctionLiteral]int), budget: 4096,
 		maxRecursionDepth: options.MaxRecursionDepth,
 		maxLoopIterations: options.MaxLoopIterations,
 	}
-	e.collectFunctions()
+	if err:=e.linkModules(snapshots);err!=nil{return Query{},err}
 	target, err := e.lookup(options.Function)
 	if err != nil { return Query{}, err }
 	args, inputs, err := e.declareInputs(target)
@@ -114,10 +120,10 @@ func (e *encoder) logic() string {
 	return "QF_NIA"
 }
 
-func (e *encoder) collectFunctions() {
+func (e *proofUnit) collectFunctions() {
 	add:=func(binding *ast.Identifier,fn *ast.FunctionLiteral){
 		id:=e.analysis.Declarations[binding]
-		if id!=0{e.functions[id]=function{fn,e.analysis.BindingTypes[id]}}
+		if id!=0{e.functions[id]=function{e,fn,e.analysis.BindingTypes[id]}}
 	}
 	for _,stmt:=range e.analysis.Program.Statements{
 		switch decl:=stmt.(type){
@@ -174,6 +180,7 @@ func (e *encoder) signature(fn function) error {
 }
 
 func (e *encoder) declareInputs(fn function) ([]term, []Input, error) {
+	if err:=e.registerInputs(fn);err!=nil{return nil,nil,err}
 	if err := e.signature(fn); err != nil { return nil, nil, err }
 	var args []term
 	var inputs []Input

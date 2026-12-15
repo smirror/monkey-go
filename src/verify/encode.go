@@ -113,7 +113,7 @@ func (e *encoder) block(block *ast.BlockStatement, env bindings, tailReturn, all
 }
 
 func (e *encoder) expression(node ast.Expression, env bindings) (term, error) {
-	value,err:=e.expressionValue(node,env)
+	value,err:=e.packedExpression(node,env)
 	if err==nil && e.propagation!=nil {e.propagation.require(e,value.safe)}
 	return value,err
 }
@@ -265,27 +265,7 @@ func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings) (te
 		if typ.Kind()==types.Defined || (len(n.Arguments)==1 && e.nodeType(n.Arguments[0]).Kind()==types.Defined){return e.definedConversion(n,typ,env)}
 		return e.numericConversion(n,typ,env)
 	}
-	if id:=e.analysis.MethodCalls[n];id!=0 {
-		return e.checkedMethodCall(n,id,typ,env)
-	}
-	if contract:=e.analysis.ConstraintCalls[n];contract!=nil {
-		id,err:=e.checkedConstraintWitness(n,contract)
-		if err!=nil{return term{},err}
-		return e.checkedMethodCall(n,id,typ,env)
-	}
-	if e.analysis.ImportedMethodCalls[n].Signature!=nil {
-		return term{},unsupported(n,"imported method call")
-	}
-	if field:=e.callField(n);field!=nil {
-		if target:=e.checked.NumericParser(field);target!=nil{return e.parseLiteral(n,target,typ)}
-		if id,owner:=e.checked.AssociatedReference(field);id!=0||owner!=""{return e.directCall(n,e.functions[id],env)}
-		if e.analysis.TypeMembers[field] {
-			if tag:=ast.TaggedConstructor(field);tag!="" {return e.tag(n,tag,n.Arguments,typ,env)}
-			if typ.Kind()==types.Enum {return e.enumValue(field,n.Arguments,typ,env)}
-			return term{},unsupported(n,"unsupported type member call")
-		}
-		return e.collectionMethod(n,field,typ,env)
-	}
+	if field:=e.callField(n);field!=nil{return e.fieldCall(n,field,env)}
 	name, ok := n.Function.(*ast.Identifier)
 	if index,explicit:=n.Function.(*ast.IndexExpression);explicit && e.analysis.TypeApplications[index] {
 		name,ok=index.Left.(*ast.Identifier)

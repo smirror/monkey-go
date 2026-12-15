@@ -100,5 +100,20 @@ inferred from runtime payload values. Specializations are session-local
 and per closure, with a limit of 1024 distinct signatures per closure.
 Same-instantiation recursive calls reuse the cached body; changing the
 current explicit type arguments in a recursive call remains a static error.
-This is the interpreter specialization foundation, not a claim that the
-VM compiles generic functions or that every operation has unboxed storage.
+The VM creates a template with the same lexical captures and precompiles
+concrete instances. Calls through higher-rank parameters, returned closures,
+mutable quantified cells and imported aliases use the original template
+and the checked signature. A REPL submission can add new signatures for
+existing functions and new templates for existing calls. A failed
+compilation leaves the previous dispatch table intact. Both execution
+engines reject excessive type expansion at the same 4,096-node or depth-128
+limit used for transparent aliases. Payloads can remain boxed.
+
+```monkey
+fn id[T](x:T)->T { x }
+fn use(f:fn[U](U)->U)->(i64,Bool) { (f(42), f(true)) }
+use(id)
+```
+
+[Verification](verification.md#concrete-generic-calls) distinguishes
+direct concrete instantiations from calls through unknown function values.

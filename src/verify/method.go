@@ -6,71 +6,151 @@ import (
 	"monkey-go/src/types"
 )
 
-// Only the exact local binding selected by the checker can be expanded.
-// No method-name search or dynamic/interface dispatch is performed here.
-func (e *encoder) checkedMethodCall(n *ast.CallExpression,id semantic.BindingID,result *types.Type,env bindings)(term,error){
-	fn,ok:=e.functions[id]
-	if !ok{return term{},unsupported(n,"method body is not available in this verification unit")}
-	target:=n.Function
-	if index,explicit:=target.(*ast.IndexExpression);explicit&&e.analysis.TypeApplications[index]{
-		target=index.Left
+func (e *encoder) fieldCall(n *ast.CallExpression, field *ast.FieldExpression, env bindings) (term, error) {
+	if id := e.analysis.MethodCalls[n]; id != 0 {
+		return e.checkedMethodCall(n, e.functions[id], env)
 	}
-	field,ok:=target.(*ast.FieldExpression)
-	if !ok{return term{},unsupported(n,"missing checked method receiver")}
-	bound:=e.nodeType(n.Function)
-	receiver:=e.nodeType(field.Left)
-	if bound.Kind()!=types.Function||!types.Concrete(bound)||!types.Concrete(receiver){
-		return term{},unsupported(n,"method requires a concrete checked signature")
+	if contract := e.analysis.ConstraintCalls[n]; contract != nil {
+		return e.constrainedCall(n, contract, env)
 	}
-	params:=append([]types.Parameter{{Type:receiver}},bound.Parameters()...)
-	instance,err:=types.Callable(params,bound.Arguments()[0])
-	if err!=nil||!types.Equal(instance.Arguments()[0],result){
-		return term{},unsupported(n,"method result specialization")
+	if method := e.analysis.ImportedMethodCalls[n]; method.Signature != nil {
+		return e.checkedMethodCall(n, e.importedMethod(method), env)
 	}
-	if fn.typ.Kind()!=types.Quantified&&!types.Equal(fn.typ,instance){
-		return term{},unsupported(n,"method signature mismatch")
+	t := e.nodeType(n)
+	if target := e.checked.NumericParser(field); target != nil {
+		return e.parseLiteral(n, target, t)
 	}
-	// The receiver is evaluated exactly once, before the eager arguments.
-	exprs:=append([]ast.Expression{field.Left},n.Arguments...)
-	args:=make([]term,0,len(exprs))
-	for _,expr:=range exprs{
-		t,err:=e.expression(expr,env)
-		if err!=nil{return term{},err}
-		args=append(args,t)
+	if u, id := e.memberBinding(field); u != nil {
+		return e.directCall(n, u.functions[id], env)
 	}
-	out,err:=e.applyInstance(n,fn,instance,args)
-	if err==nil&&!types.Equal(out.typ,result){return term{},unsupported(n,"method call result type mismatch")}
-	return out,err
+	if e.analysis.TypeMembers[field] {
+		return e.constructorCall(n, field, t, env)
+	}
+	return e.collectionMethod(n, field, t, env)
 }
 
-// checkedConstraintWitness uses only concrete conformance evidence recorded
-// by the checker. Coherence makes a local witness unique for a receiver and
-// nominal contract. Do not infer conformance from the receiver's method names
-// or reconstruct a declaration-order registry in the verifier.
-func(e *encoder) checkedConstraintWitness(n *ast.CallExpression,contract *types.Interface)(semantic.BindingID,error){
-	field,ok:=n.Function.(*ast.FieldExpression)
-	if !ok{return 0,unsupported(n,"missing checked constrained receiver")}
-	receiver:=e.nodeType(field.Left)
-	switch receiver.Kind(){
-	case types.Struct,types.Enum,types.Defined:
-	default:return 0,unsupported(n,"constrained call requires a concrete nominal receiver")
+func (e *encoder) constructorCall(n *ast.CallExpression, field *ast.FieldExpression, t *types.Type, env bindings) (term, error) {
+	if tag := ast.TaggedConstructor(field); tag != "" {
+		return e.tag(n, tag, n.Arguments, t, env)
 	}
-	if !types.Concrete(receiver){return 0,unsupported(n,"open constrained receiver")}
-	required,ok:=contract.Method(field.Name.Literal)
-	if !ok{return 0,unsupported(n,"missing checked constraint method")}
-	var selected semantic.BindingID
-	for _,w:=range e.analysis.ConstraintWitnesses{
-		if !types.Equal(w.Argument,receiver)||!contract.Includes(w.Contract){continue}
-		signature,ok:=w.Contract.Method(field.Name.Literal)
-		if !ok||!types.Equal(signature,required){continue}
-		if w.ImportedMethods[field.Name.Literal].Signature!=nil{
-			return 0,unsupported(n,"imported constraint witness has no local body")
+	if t.Kind() == types.Enum {
+		return e.enumValue(field, n.Arguments, t, env)
+	}
+	return term{}, unsupported(n, "unsupported type member call")
+}
+
+// Evaluate the receiver once, before the eager arguments.
+func (e *encoder) methodArguments(n *ast.CallExpression, env bindings) ([]term, error) {
+	field := e.callField(n)
+	receiver, err := e.expression(field.Left, env)
+	if err != nil {
+		return nil, err
+	}
+	args := []term{receiver}
+	for _, expr := range n.Arguments {
+		t, err := e.expression(expr, env)
+		if err != nil {
+			return nil, err
 		}
-		id:=w.Methods[field.Name.Literal]
-		if id==0{continue}
-		if selected!=0&&selected!=id{return 0,unsupported(n,"ambiguous checked constraint witness")}
-		selected=id
+		args = append(args, t)
 	}
-	if selected==0{return 0,unsupported(n,"missing concrete checked constraint witness")}
-	return selected,nil
+	return args, nil
+}
+
+func (e *encoder) checkedMethodCall(n *ast.CallExpression, fn function, env bindings) (term, error) {
+	args, err := e.methodArguments(n, env)
+	if err != nil {
+		return term{}, err
+	}
+	return e.invokeMethod(n, fn, args)
+}
+
+func (e *encoder) invokeMethod(n *ast.CallExpression, fn function, args []term) (term, error) {
+	if fn.node == nil {
+		return term{}, unsupported(n, "method body is not available in this verification unit")
+	}
+	bound := e.nodeType(n.Function)
+	if bound.Kind() != types.Function || !types.Concrete(bound) {
+		return term{}, unsupported(n, "method requires a concrete checked signature")
+	}
+	params := append([]types.Parameter{{Type: args[0].typ}}, bound.Parameters()...)
+	instance, err := types.Callable(params, bound.Arguments()[0])
+	if err != nil || !types.Equal(instance.Arguments()[0], e.nodeType(n)) {
+		return term{}, unsupported(n, "method result specialization")
+	}
+	if fn.typ.Kind() != types.Quantified && !types.Equal(fn.typ, instance) {
+		return term{}, unsupported(n, "method signature mismatch")
+	}
+	return e.applyInstance(n, fn, instance, args)
+}
+
+func (e *encoder) constrainedCall(n *ast.CallExpression, contract *types.Interface, env bindings) (term, error) {
+	args, err := e.methodArguments(n, env)
+	if err != nil {
+		return term{}, err
+	}
+	if args[0].typ.Kind() == types.Dynamic {
+		return e.dynamicCall(n, contract, args)
+	}
+	fn, err := e.constraintWitness(n, contract, args[0].typ)
+	if err != nil {
+		return term{}, err
+	}
+	return e.invokeMethod(n, fn, args)
+}
+
+type checkedWitness struct {
+	semantic.ConstraintWitness
+	unit *proofUnit
+}
+
+type witnessRequest struct {
+	required types.Requirement
+	contract *types.Interface
+	receiver *types.Type
+}
+
+func (r witnessRequest) matches(w semantic.ConstraintWitness) bool {
+	if !types.Equal(w.Argument, r.receiver) || !r.contract.Includes(w.Contract) {
+		return false
+	}
+	signature, ok := w.Contract.Method(r.required.Name)
+	return ok && types.Equal(signature, r.required.Signature)
+}
+
+// A generic defined by a dependency can be instantiated by its caller.
+// Use only checked conformance evidence and retain the defining unit.
+func (e *encoder) constraintWitness(n *ast.CallExpression, contract *types.Interface, receiver *types.Type) (function, error) {
+	name := e.callField(n).Name.Literal
+	required, ok := contract.Method(name)
+	if !ok {
+		return function{}, unsupported(n, "missing checked constraint method")
+	}
+
+	request := witnessRequest{types.Requirement{Name: name, Signature: required}, contract, receiver}
+	var selected function
+	for _, w := range e.witnesses {
+		if !request.matches(w.ConstraintWitness) {
+			continue
+		}
+		fn := e.witnessMethod(w, name)
+		if fn.node == nil {
+			return function{}, unsupported(n, "missing checked method body")
+		}
+		if selected.node != nil && selected.node != fn.node {
+			return function{}, unsupported(n, "ambiguous checked constraint witness")
+		}
+		selected = fn
+	}
+	if selected.node == nil {
+		return function{}, unsupported(n, "missing concrete checked constraint witness")
+	}
+	return selected, nil
+}
+
+func (e *encoder) witnessMethod(w checkedWitness, name string) function {
+	if method := w.ImportedMethods[name]; method.Signature != nil {
+		return e.importedMethod(method)
+	}
+	return w.unit.functions[w.Methods[name]]
 }
