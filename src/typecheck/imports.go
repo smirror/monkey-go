@@ -1,12 +1,25 @@
 package typecheck
 
 import (
+	"maps"
+	"slices"
 	"monkey-go/src/ast"
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/semantic"
 	"monkey-go/src/token"
 	"monkey-go/src/types"
 )
+
+// NewModuleState adds typed primitives only to this module's lexical scope.
+func NewModuleState(prelude []string, signatures map[string]*types.Type) *State {
+	names:=slices.Concat(prelude,slices.Collect(maps.Keys(signatures)))
+	state:=NewState(semantic.Options{Builtins:names})
+	for name,typ:=range signatures {
+		binding,_:=state.names.Lookup(name)
+		state.bindings[binding.ID]=typ
+	}
+	return state
+}
 
 // ModuleSnapshot pairs a namespace with its accepted source unit.
 // Consumers receive no source provider or runtime capabilities.

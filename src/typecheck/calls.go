@@ -34,7 +34,7 @@ func (c *checker) builtinName(expr ast.Expression) string {
 		return ""
 	}
 	binding := c.result.Analysis.Bindings[c.result.Analysis.References[name].Binding]
-	if binding.Kind == semantic.BuiltinBinding {
+	if binding.Kind == semantic.BuiltinBinding && c.bindings[binding.ID] == nil {
 		return binding.Symbol.Name
 	}
 	return ""
