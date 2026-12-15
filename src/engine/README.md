@@ -13,6 +13,10 @@ use `Result.Imports` for direct import sites and `CheckedModules` for the
 transitive graph. Each namespace supplies its logical `ModulePath()`.
 `TypeSession.ModuleExports(layout)` returns public signatures and source
 locations from the same accepted tree. It does not reload any source.
+Use `TypeSession.AnalyzeModule(path)` to check a library with its final
+export map and private declarations. Like an ordinary import, a successful
+check pins the source in that session. The [editor server](../../docs/reference/source-tools.md#editor-support)
+starts a fresh session for each affected document after an edit.
 
 Checked sessions include [standard modules](../../docs/reference/standard-library.md#embedded-monkey-modules).
 Only the defining module sees its private primitives. Static analysis

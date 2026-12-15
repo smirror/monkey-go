@@ -71,6 +71,7 @@ func moduleReports(site token.Span,format string,args ...any) []diagnostic.Diagn
 }
 
 func importReports(reports []diagnostic.Diagnostic,site token.Span) []diagnostic.Diagnostic {
+	if site.Source==nil {return reports}
 	out:=slices.Clone(reports)
 	for i,report:=range out {
 		if report.Span.Source==nil {out[i].Span=site}
