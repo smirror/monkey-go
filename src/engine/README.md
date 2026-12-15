@@ -8,6 +8,12 @@ retain their usage exit code. No program output, input or data-file operations a
 only the entry source is read from disk. `--types --module-root DIR`
 additionally grants dependency source reads without executing modules.
 
+For a [project report](../../docs/reference/typed-modules.md#inspecting-a-project),
+use `Result.Imports` for direct import sites and `CheckedModules` for the
+transitive graph. Each namespace supplies its logical `ModulePath()`.
+`TypeSession.ModuleExports(layout)` returns public signatures and source
+locations from the same accepted tree. It does not reload any source.
+
 Checked sessions include [standard modules](../../docs/reference/standard-library.md#embedded-monkey-modules).
 Only the defining module sees its private primitives. Static analysis
 receives their signatures without file grants. The VM shares capability-free

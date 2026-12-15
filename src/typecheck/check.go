@@ -61,6 +61,7 @@ func (s *State) Lookup(name string) (*types.Type, bool) {
 
 type Result struct {
 	Analysis    *semantic.Analysis
+	Imports     map[*ast.CallExpression]*types.Type // resolved static imports, including forward references
 	Type        *types.Type
 	Diagnostics []diagnostic.Diagnostic
 	Operations  map[*ast.InfixExpression]types.Operation
@@ -87,7 +88,6 @@ type checker struct {
 	methodBounds map[*ast.TypeExpression]methodBound
 	imports ImportResolver
 	importedConstant AssociatedConstantResolver
-	precheckedImports map[*ast.CallExpression]*types.Type
 	moduleDefinition bool
 	ownedNominals map[types.ID]bool
 	moduleImports map[types.ID]*types.Type
