@@ -2,6 +2,7 @@ package builtin
 
 import (
 	"monkey-go/src/object"
+	"monkey-go/src/sequence"
 )
 
 func shapeArray(shape []int)*object.Array{
@@ -83,9 +84,9 @@ func TensorReshape(args ...object.Object)object.Object{
 	dimensions,ok:=integerCoordinates(args[1])
 	if !ok{return runtimeError("shape must be an array of integers")}
 	shape,ok:=validDenseShape(dimensions)
-	if !ok{return Err(&object.String{Value:"invalid tensor dimension"})}
+	if !ok{return Err(&object.String{Value:sequence.InvalidDimension})}
 	view,ok:=t.Reshape(shape)
-	if !ok{return Err(&object.String{Value:"tensor shape mismatch or overflow"})}
+	if !ok{return Err(&object.String{Value:sequence.InvalidReshape})}
 	return Ok(view)
 }
 

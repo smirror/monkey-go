@@ -2,6 +2,8 @@ package verify
 
 import (
 	"monkey-go/src/ast"
+	"monkey-go/src/methods"
+	"monkey-go/src/object"
 	"monkey-go/src/types"
 )
 
@@ -30,7 +32,13 @@ func(e *encoder)sequenceMetadata(n *ast.CallExpression,name string,receiver term
 	layout:=e.sequenceLayout(receiver)
 	value,expected:=layout.method(name,receiver.typ)
 	if !types.Equal(t,expected)||expected==nil{return term{},unsupported(n,"unsupported sequence method "+name)}
-	return e.result(t,value,receiver.safe),nil
+	out := e.result(t,value,receiver.safe)
+	if name != "flatten" {return out,nil}
+	if shape,ok := e.knownShapes[receiver.value]; ok {
+		count,_ := object.DenseElementCount(shape)
+		return e.shaped(out,[]int{count}),nil
+	}
+	return out,nil
 }
 
 func(l sequenceMetadata)method(name string,receiver *types.Type)(string,*types.Type){
@@ -53,8 +61,16 @@ func (e *encoder) sequenceMethod(n *ast.CallExpression, receiver term, args []te
 	switch name {
 	case "get":
 		return e.sequenceGetMethod(n, receiver, args, t)
+	case "toArray": return e.nestedRows(n,receiver,t)
 	case "reshape":
-		return e.tensorReshape(receiver, args[0], t)
+		out, err := e.tensorReshape(receiver, args[0], t)
+		if err != nil {return term{},err}
+		return e.literalShape(out,n.Arguments[0],&receiver),nil
+	case "transpose", "sliceAxis", "broadcastTo":
+		return e.tensorView(n, receiver, args, t)
+	}
+	if op,_ := methods.Operation(name); methods.DenseNumeric(op) {
+		return e.tensorNumeric(n,receiver,args[0],t)
 	}
 	if receiver.typ.Kind() == types.Array {
 		return e.arrayMethod(n, name, receiver, args, t)

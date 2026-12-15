@@ -105,9 +105,8 @@ func (e *encoder) sequenceLiteral(n ast.Node,array *types.Type,items []ast.Expre
 		units=append(units,app("seq.unit",value.value))
 		safety=append(safety,value.safe)
 	}
-	value:=app("as seq.empty",e.sort(array))
-	if len(units)==1 {value=units[0]} else if len(units)>1 {value=app("seq.++",units...)}
-	return e.result(array,value,all(safety...)),nil
+	out := e.result(array, sequenceUnits(e.sort(array),units), all(safety...))
+	return e.shaped(out, []int{len(items)}), nil
 }
 
 func (e *encoder) arrayLiteral(n *ast.ArrayLiteral,t *types.Type,env bindings)(term,error){
@@ -117,7 +116,8 @@ func (e *encoder) matrixLiteral(n *ast.MatrixLiteral,t *types.Type,env bindings)
 	if t.Kind()!=types.Matrix || !n.ValidShape(){return term{},unsupported(n,"matrix literal shape")}
 	l:=e.layouts[t.ID()]
 	data,err:=e.sequenceLiteral(n,l.variants[0][2],n.Elements,env);if err!=nil {return term{},err}
-	return e.result(t,l.construct(0,[]string{strconv.Itoa(n.Rows),strconv.Itoa(n.Columns),data.value}),data.safe),nil
+	out := e.result(t,l.construct(0,[]string{strconv.Itoa(n.Rows),strconv.Itoa(n.Columns),data.value}),data.safe)
+	return e.shaped(out, []int{n.Rows,n.Columns}), nil
 }
 
 func (e *encoder) tag(n ast.Node,tag string,items []ast.Expression,t *types.Type,env bindings)(term,error){
@@ -173,10 +173,10 @@ func (e *encoder) collectionLookup(n ast.Node,receiver term,coords []term,t *typ
 }
 
 func (e *encoder) collectionMethod(n *ast.CallExpression,field *ast.FieldExpression,t *types.Type,env bindings)(term,error){
-	if e.analysis.MethodCalls[n]!=0 || e.analysis.ConstraintCalls[n]!=nil || e.analysis.ImportedMethodCalls[n].Receiver!=nil {
-		return term{},unsupported(n,"user or constrained method call")
-	}
 	receiver,err:=e.expression(field.Left,env);if err!=nil {return term{},err}
+	if field.Name.Literal=="map" {
+		return e.tensorMap(n,receiver,t)
+	}
 	var args []term
 	for _,expr:=range n.Arguments {value,err:=e.expression(expr,env);if err!=nil {return term{},err};args=append(args,value)}
 	switch receiver.typ.Kind(){

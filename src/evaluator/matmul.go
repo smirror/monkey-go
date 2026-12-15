@@ -14,11 +14,11 @@ type matmulPlan struct {
 func denseMatmul(left, right denseOperand, element *types.Type) object.Object {
 	layout, ok := sequence.PlanMatmul(left.tensor.Shape(), right.tensor.Shape())
 	if !ok {
-		return denseFailure("matmul requires matching batch shapes and inner dimensions")
+		return denseFailure(sequence.InvalidMatmul)
 	}
 	size, ok := object.DenseElementCount(layout.Shape)
 	if !ok || size > maxTensorZeroElements {
-		return denseFailure("matmul output size or overflow")
+		return denseFailure(sequence.MatmulLimit)
 	}
 	p := matmulPlan{layout, left.tensor, right.tensor}
 	values := make([]object.Object, size)

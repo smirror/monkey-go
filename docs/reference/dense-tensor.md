@@ -218,7 +218,10 @@ operations, compiled map callbacks, numeric methods and coordinate paths,
 including in imported modules and across REPL submissions. Higher-rank
 values use zeros or reshape. [SMT verification](verification.md#array-matrix-tensor-option-and-direct-indexing)
 covers fixed and dynamic rank, metadata, checked rank conversion, zeros,
-reshape, coordinate reads and bounded snapshot updates.
+reshape, coordinate reads and bounded snapshot updates. When shapes are
+known, it also models permutations, slices, explicit broadcasting,
+literal map callbacks, axis reductions and numeric products within the
+verification expansion budget.
 Immutable Array backing can be shared by dense Tensor views;
 public host boxed slots are copied at the boundary.
 

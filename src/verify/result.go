@@ -48,7 +48,8 @@ func(e *encoder) resultMethod(n ast.Node,name string,r term,args []term,t *types
    fallback,err:=e.widen(n,args[0],t);if err!=nil{return term{},err}
    if payload[0].Kind()==types.Never{return e.result(t,fallback.value,all(r.safe,fallback.safe)),nil}
    v,err:=e.widen(n,term{l.field(0,0,r.value),"true",payload[0]},t);if err!=nil{return term{},err}
-   return e.result(t,app("ite",ok,v.value,fallback.value),all(r.safe,fallback.safe,app("=>",ok,v.safe))),nil
+   out := e.result(t,app("ite",ok,v.value,fallback.value),all(r.safe,fallback.safe,app("=>",ok,v.safe)))
+   return e.sameShape(out,r),nil
   }
  }
  return term{},unsupported(n,"unsupported Result method "+name)
