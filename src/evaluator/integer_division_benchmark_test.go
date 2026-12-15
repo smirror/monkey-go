@@ -32,7 +32,10 @@ func guardedRemainder(x, y int64) int64 {
 }
 
 func checkDivisionCandidates(t *testing.T, x, y int64) {
-	if y == 0 || x == math.MinInt64 && y == -1 {
+	if y == 0 {
+		return
+	}
+	if x == math.MinInt64 && y == -1 {
 		return
 	}
 	if guardedQuotient(x, y) != x/y || guardedRemainder(x, y) != x%y {
@@ -45,25 +48,31 @@ func checkDivisionCandidates(t *testing.T, x, y int64) {
 
 type divisionPair struct{ x, y int64 }
 
+func divisionPairFor(rng *rand.Rand, distribution string, i int) divisionPair {
+	x := rng.Int64N(2*exactLimit+1) - exactLimit
+	y := rng.Int64N(100000) + 1
+	if i%2 == 1 {
+		y = -y
+	}
+	switch distribution {
+	case "wide":
+		y = rng.Int64N(2*exactLimit+1) - exactLimit
+		if y == 0 {
+			y = 1
+		}
+	case "mixed":
+		if rng.IntN(2) == 0 {
+			x = int64(rng.Uint64())
+		}
+	}
+	return divisionPair{x, y}
+}
+
 func divisionInputs(distribution string) []divisionPair {
 	rng := rand.New(rand.NewPCG(235, 273))
 	pairs := make([]divisionPair, 4096)
 	for i := range pairs {
-		x := rng.Int64N(2*exactLimit+1) - exactLimit
-		y := rng.Int64N(100000) + 1
-		if i%2 == 1 {
-			y = -y
-		}
-		if distribution == "wide" {
-			y = rng.Int64N(2*exactLimit+1) - exactLimit
-			if y == 0 {
-				y = 1
-			}
-		}
-		if distribution == "mixed" && rng.IntN(2) == 0 {
-			x = int64(rng.Uint64())
-		}
-		pairs[i] = divisionPair{x, y}
+		pairs[i] = divisionPairFor(rng, distribution, i)
 	}
 	return pairs
 }
