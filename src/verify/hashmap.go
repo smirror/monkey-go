@@ -102,10 +102,10 @@ func (e *encoder) mapMethod(n *ast.CallExpression, receiver term, args []term, t
 		return term{}, unsupported(n, "unsupported collection method "+name)
 	}
 	arg := args[0]
-	safe := all(receiver.safe, arg.safe)
 	if name == "merge" && types.Equal(arg.typ, receiver.typ) {
-		return e.result(t, e.mergeMaps(receiver, arg), safe), nil
+		return e.mergeMaps(receiver, arg)
 	}
+	safe := all(receiver.safe, arg.safe)
 	if !types.Equal(arg.typ, receiver.typ.Arguments()[0]) {
 		return term{}, unsupported(n, "HashMap key type mismatch")
 	}
@@ -119,11 +119,19 @@ func (e *encoder) mapMethod(n *ast.CallExpression, receiver term, args []term, t
 	return term{}, unsupported(n, "unsupported collection method "+name)
 }
 
-// Check the outer presence tag even when the stored value is itself None.
-func (e *encoder) mergeMaps(left, right term) string {
+// Constrain a fresh array pointwise. Z3 4.13 can return unknown when
+// comparing lambda arrays, even for a Bool key and a simple counterexample.
+func (e *encoder) mergeMaps(left, right term) (term, error) {
 	e.next++
-	key := "mk" + strconv.Itoa(e.next)
-	r := app("select", right.value, key)
-	entry := app("ite", e.mapOption(left.typ).test(1, r), r, app("select", left.value, key))
-	return "(lambda ((" + key + " " + e.sort(left.typ.Arguments()[0]) + ")) " + entry + ")"
+	name := "merged" + strconv.Itoa(e.next)
+	rule, err := e.quantifyMapKey(left.typ, func(key string) (string, error) {
+		r := app("select", right.value, key)
+		entry := app("ite", e.mapOption(left.typ).test(1, r), r, app("select", left.value, key))
+		return app("=", app("select", name, key), entry), nil
+	})
+	if err != nil {
+		return term{}, err
+	}
+	fmt.Fprintf(&e.out, "(declare-const %s %s)\n(assert %s)\n", name, e.sort(left.typ), rule)
+	return e.result(left.typ, name, all(left.safe, right.safe)), nil
 }
