@@ -423,8 +423,55 @@ Mutability of introduced declarations and parameter/loop binders survives
 expansion. Assignments, including explicit identifier parameters, respect
 mutability at the resolved runtime binding. See macro hygiene tests for
 shadowing and source-location contracts.
-Macros are syntax templates; quotation and AST transformation are not
-supported.
+### Explicit expression splices
+
+Write `quote` immediately after a macro's parameter list to mark each
+insertion explicitly. In the example `x` belongs to the returned function,
+while `unquote(x)` inserts the caller's expression even under that binder.
+
+```monkey
+macro offset(x) quote {
+    fn(x) { x + unquote(x) }
+}
+let x = 12
+let add = offset(x + 1)
+add(29) // 42
+```
+
+The `let name = macro(...)` spelling accepts the same marker. Quotation
+covers the whole block, including nested functions, loops and arrays.
+
+```monkey
+let sum = macro(items) quote {
+    let mut total = 0
+    for items in unquote(items) {
+        total += items
+    }
+    total
+}
+sum([10, 20, 12]) // 42
+```
+
+Inside that block only a direct `unquote(parameter)` call splices syntax.
+The argument must name a macro parameter. Arbitrary computations, nested
+macro definitions and `: ident` parameters are syntax errors in this form.
+Use the ordinary template form for explicit caller bindings. Outside a
+quoted body, `quote` and `unquote` remain ordinary names. Argument syntax
+inserted from the caller is never reinterpreted as an unquote directive.
+
+The parser gives parameters and their explicit splices a private syntax
+context. Expansion then uses the usual template machinery. Each insertion
+copies the original expression and its source location. Splicing twice
+can therefore execute an effect twice, and splicing inside a returned
+function defers the effect until the function runs. Expansion cannot call
+runtime functions, inspect values or perform I/O. The resulting code is
+subject to the usual name, type and [constant](constants.md) checks.
+
+Both template forms share the depth limit above and a cumulative limit
+of 65,536 syntax-node visits during template substitution and argument
+copying per expansion pass. These checks also bound repeated duplication
+across distinct macros. Exceeding either limit produces a macro diagnostic
+before execution. The next submission gets a fresh budget.
 
 ## 5. Values and collections
 

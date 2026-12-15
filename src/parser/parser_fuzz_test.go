@@ -17,6 +17,7 @@ func FuzzParser(f *testing.F) {
 		"[1,]", "f(,)", "if (;) {}", "\x00let x = 1", "\xff+1",
 		"\"あ\n🙂", "// あ🙂\r\nlet x = @;", "{\"key\": [1, 2]}",
 		"let twice = macro(x) { x + x; }; twice(3 + 1);",
+		"macro m(x) quote { fn(x) { x + unquote(x) } }", "let m = macro(x) quote {unquote((x,))}", "macro bad(x) quote {unquote(}",
 		"fn identity[T](x:T)->T{x}; identity[i64](42)", "fn name[T:]() {}", "fn name() {",
 		"macro(name: ident, value) { let name = value; name; }",
 		"macro(name: expr) {}", "macro(name: ident, name) {}", "fn(name: ident) {}",

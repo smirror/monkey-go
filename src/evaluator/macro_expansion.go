@@ -30,9 +30,9 @@ func DefineMacros(program *ast.Program, env *object.Environment) {
 
 // ExpandMacros replaces macro calls with syntax templates before runtime.
 // Templates expand from the outside in, so unused arguments are never visited.
-// A depth limit prevents unbounded self-expanding macros.
+// Limit both recursive calls and the syntax copied by repeated substitution.
 func ExpandMacros(program ast.Node, env *object.Environment) (ast.Node, error) {
-	expander := &macroExpander{env: env, root: make(macroScope)}
+	expander := &macroExpander{env: env, root: make(macroScope), remaining: macroNodeLimit}
 	result := expander.expand(program, expander.root, 0)
 	if expander.failure != nil {
 		return nil, expander.failure
@@ -40,10 +40,13 @@ func ExpandMacros(program ast.Node, env *object.Environment) (ast.Node, error) {
 	return result, nil
 }
 
+const macroNodeLimit = 1 << 16
+
 type macroExpander struct {
-	env     *object.Environment
-	root    macroScope
-	failure error
+	env       *object.Environment
+	root      macroScope
+	failure   error
+	remaining int
 }
 
 func (e *macroExpander) expand(program ast.Node, scope macroScope, depth int) ast.Node {
@@ -73,7 +76,7 @@ func (e *macroExpander) expandCall(call *ast.CallExpression, macro *object.Macro
 		e.failure = newMacroExpansionError(call.Span(), "macro expansion exceeded %d nested expansions", maxDepth)
 		return call
 	}
-	replacement, err := expandMacroCall(call, macro)
+	replacement, err := e.expandMacroCall(call, macro)
 	if err != nil {
 		e.failure = err
 		return call
@@ -97,7 +100,7 @@ func (e *macroExpander) lookupMacro(call *ast.CallExpression, scope macroScope) 
 	return macro
 }
 
-func expandMacroCall(call *ast.CallExpression, macro *object.Macro) (ast.Expression, error) {
+func (e *macroExpander) expandMacroCall(call *ast.CallExpression, macro *object.Macro) (ast.Expression, error) {
 	if len(call.Arguments) != len(macro.Parameters) {
 		return nil, newMacroExpansionError(call.Span(), "macro %s expects %d arguments, got %d", call.Function.String(), len(macro.Parameters), len(call.Arguments))
 	}
@@ -109,8 +112,12 @@ func expandMacroCall(call *ast.CallExpression, macro *object.Macro) (ast.Express
 		}
 	}
 	context := ast.NewSyntaxContext()
+	body := e.substituteMacroBody(macro, call.Arguments, context)
+	if e.remaining < 0 {
+		return nil, newMacroExpansionError(call.Span(), "macro expansion exceeded %d syntax nodes", macroNodeLimit)
+	}
 	expanded := &ast.MacroExpansion{
-		Body:    substituteMacroBody(macro, call.Arguments, context),
+		Body:    body,
 		Call:    cloneMacroSyntax(call).(*ast.CallExpression),
 		Context: context,
 	}

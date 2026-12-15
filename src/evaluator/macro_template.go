@@ -17,7 +17,7 @@ func (a templateArgument) canSubstitute(shadowed bool) bool {
 // substituteMacroBody preserves the context of inserted arguments and marks
 // every template identifier with this expansion's context. Identifier parameters
 // explicitly substitute binding positions as well as references.
-func substituteMacroBody(macro *object.Macro, arguments []ast.Expression, context *ast.SyntaxContext) *ast.BlockStatement {
+func (e *macroExpander) substituteMacroBody(macro *object.Macro, arguments []ast.Expression, context *ast.SyntaxContext) *ast.BlockStatement {
 	bindings := make(map[ast.Symbol]templateArgument, len(arguments))
 	for i, parameter := range macro.Parameters {
 		bindings[parameter.Symbol()] = templateArgument{arguments[i], parameter.IdentifierParameter}
@@ -25,13 +25,17 @@ func substituteMacroBody(macro *object.Macro, arguments []ast.Expression, contex
 	walker := macroSyntaxWalker{
 		scope: make(macroScope),
 		rewrite: func(node ast.Node, scope macroScope) (ast.Node, bool) {
+			e.remaining--
+			if e.remaining < 0 {
+				return node, false
+			}
 			identifier, ok := node.(*ast.Identifier)
 			if !ok {
 				return contextualLoopLabels(node, context), true
 			}
 			argument, found := bindings[identifier.Symbol()]
 			if found && argument.canSubstitute(scope[identifier.Symbol()]) {
-				return cloneMacroSyntax(argument.expression), false
+				return ast.Rewrite(argument.expression, e.copyArgument), false
 			}
 			return contextualIdentifier(identifier, context), false
 		},
@@ -51,6 +55,13 @@ func substituteMacroBody(macro *object.Macro, arguments []ast.Expression, contex
 		},
 	}
 	return walker.walk(macro.Body).(*ast.BlockStatement)
+}
+
+// Charge during copying. Checking only the final result would let a small
+// template double an argument at every level before the depth check runs.
+func (e *macroExpander) copyArgument(n ast.Node) (ast.Node, bool) {
+	e.remaining--
+	return n, e.remaining >= 0
 }
 
 func contextualIdentifier(identifier *ast.Identifier, context *ast.SyntaxContext) *ast.Identifier {

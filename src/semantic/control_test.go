@@ -53,7 +53,16 @@ func TestPathDependentAndRepeatedDeclarations(t *testing.T) {
 }
 
 func TestHygienicMacroBindings(t *testing.T) {
-	result := accepted(t, "let x = 10; let m = macro(arg) { let x = 1; arg + x }; m(x)", nil)
+	for _, source := range []string{
+		"let x = 10; let m = macro(arg) { let x = 1; arg + x }; m(x)",
+		"let x = 10; macro m(x) quote { let x = 1; unquote(x) + x }; m(x)",
+	} {
+		assertHygienicBindings(t, accepted(t, source, nil))
+	}
+}
+
+func assertHygienicBindings(t *testing.T, result *semantic.Analysis) {
+	t.Helper()
 	global := declarationAt(t, result, 0)
 	expansion := expressionAt(result, 1).(*ast.MacroExpansion)
 	decl := expansion.Body.Statements[0].(*ast.LetStatement)

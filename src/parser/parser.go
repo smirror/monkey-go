@@ -500,26 +500,14 @@ func (p *Parser) parseBlockStatement() *ast.BlockStatement {
 }
 
 func (p *Parser) parseFunctionExpression() ast.Expression {
-	return p.parseCallableLiteral()
-}
-
-func (p *Parser) parseMacroLiteral() ast.Expression {
-	return p.parseCallableLiteral()
-}
-
-// Functions and macros share their parameter-list and block syntax.
-func (p *Parser) parseCallableLiteral() ast.Expression {
 	literalToken := p.curToken
-	header, ok := p.parseCallableHeader(literalToken.Type)
+	header, ok := p.parseCallableHeader(token.FUNCTION)
 	if !ok {
 		return nil
 	}
 	body := p.parseCallableBody()
 	if body == nil {
 		return nil
-	}
-	if literalToken.Type == token.MACRO {
-		return &ast.MacroLiteral{Token: literalToken, Parameters: header.params, Body: body}
 	}
 	return &ast.FunctionLiteral{Token: literalToken, TypeParameters: header.typeParams,
 		Parameters: header.params, ReturnType: header.result, Body: body}
