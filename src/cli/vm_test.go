@@ -42,7 +42,6 @@ func TestVMEngineGrantBoundary(t *testing.T) {
 	path := writeProgram(t, "42")
 	for _, flags := range [][]string{
 		{"--engine=unknown"},
-		{"--engine=vm", "--fs-root", t.TempDir()},
 		{"--engine=vm", "--fs-write"},
 	} {
 		args := append(append([]string{"run"},flags...),path)

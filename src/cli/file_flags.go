@@ -35,9 +35,7 @@ func runWithRoots(args []string, streams Streams, grants runFlags) int {
 		return usageError(streams.Err, "missing source file")
 	}
 	switch grants.backend {
-	case "vm":
-		return runVMWithModules(args,streams,grants)
-	case "", "interp":
+	case "vm", "", "interp":
 	default:
 		return usageError(streams.Err, "unknown execution engine: "+grants.backend)
 	}
@@ -60,7 +58,7 @@ func runWithModules(args []string, streams Streams, grants runFlags, files filei
 		return ioFailure(streams.Err, err)
 	}
 	defer closeRoot(root)
-	return executeFile(args, streams, fileExecution{files: files, modules: modules, typed: grants.typed})
+	return executeFile(args, streams, fileExecution{files: files, modules: modules, typed: grants.typed || grants.backend == "vm", vm: grants.backend == "vm"})
 }
 
 func optionalRoot(path string) (*os.Root, error) {
@@ -74,12 +72,4 @@ func closeRoot(root *os.Root) {
 	if root != nil {
 		_ = root.Close()
 	}
-}
-
-func runVMWithModules(args []string,streams Streams,grants runFlags)int{
-	if grants.fileRoot!="" || grants.write{return usageError(streams.Err,"VM file grants are not supported")}
-	modules,root,err:=moduleGrant(grants.moduleRoot,args[0])
-	if err!=nil{return ioFailure(streams.Err,err)}
-	defer closeRoot(root)
-	return executeFile(args,streams,fileExecution{vm:true,typed:true,modules:modules})
 }

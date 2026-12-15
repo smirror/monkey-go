@@ -23,10 +23,23 @@ func (c *compiler) sessionBuiltinCall(n *ast.CallExpression, name string) {
 	for _, arg := range n.Arguments {
 		c.expression(arg)
 	}
-	op:=bytecode.Print
-	if name=="input"{
-		if len(n.Arguments)>1{c.fail(n,"invalid input arity");return}
-		op=bytecode.Input
+	op, count, ok := sessionOperation(name, len(n.Arguments))
+	if !ok {
+		c.fail(n, "invalid %s arity", name)
+		return
 	}
-	c.emit(op, uint32(len(n.Arguments)), n.Span())
+	c.emit(op, count, n.Span())
+}
+
+func sessionOperation(name string, count int) (bytecode.Opcode, uint32, bool) {
+	switch name {
+	case "read_file":
+		return bytecode.ReadFile, 0, count == 1
+	case "write_file":
+		return bytecode.WriteFile, 0, count == 2
+	case "input":
+		return bytecode.Input, uint32(count), count <= 1
+	default:
+		return bytecode.Print, uint32(count), true
+	}
 }

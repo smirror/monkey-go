@@ -141,7 +141,7 @@ func processSource(args []string, source string, streams Streams, mode fileExecu
 		return reportDiagnostics(streams.Err, engine.Check(args[0], source))
 	}
 	if mode.vm {
-		return executeVM(args, source, streams,mode.modules)
+		return executeVM(args, source, streams, mode)
 	}
 	session := engine.NewSession(engine.Options{
 		Stdout: streams.Out, Args: args[1:], Files: mode.files,
