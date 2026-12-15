@@ -150,6 +150,9 @@ bottleneck hypotheses. Use a stable-machine rerun for optimization decisions.
 [Paired local measurements with fast-anything](baselines/2026-12-15-fast-anything.md)
 cover interpreter, VM, front end, storage, JIT and SMT, with paired intervals.
 
+[Local runtime changes](baselines/2026-12-15-runtime.md) cover dynamic method checks,
+fixed-width tags, builtin lookup, splitting and the cost of repeated array copies.
+
 ## Paired investigation
 
 Start with a clean revision and a representative slow command. Choose an
