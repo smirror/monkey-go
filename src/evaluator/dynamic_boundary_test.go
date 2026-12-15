@@ -17,8 +17,20 @@ func TestDynamicMethodSignatureBoundary(t *testing.T){
 	}{
 		t.Run(tc.name,func(t *testing.T){
 			fn,_:=types.Callable([]types.Parameter{{Type:tc.receiver,ByName:tc.lazy}},tc.result)
-			if got:=matchesDynamicMethod(fn,required,layout);got!=tc.want{t.Fatal(got)}
+			if got:=types.MatchesBoundMethod(fn,required,layout);got!=tc.want{t.Fatal(got)}
 		})
 	}
-	if matchesDynamicMethod(required,required,layout)||matchesDynamicMethod(types.I64,required,layout){t.Fatal("accepted invalid receiver signature")}
+	if types.MatchesBoundMethod(required,required,layout)||types.MatchesBoundMethod(types.I64,required,layout){t.Fatal("accepted invalid receiver signature")}
+}
+
+func TestBoundMethodArgumentMode(t *testing.T) {
+	receiver, _ := types.NewStruct("Item", nil)
+	lazy := types.Parameter{Type: types.I64, ByName: true}
+	method, _ := types.Callable([]types.Parameter{{Type: receiver}, lazy}, types.Text)
+	for _, arg := range []types.Parameter{lazy, {Type: types.I64}, {Type: types.Text, ByName: true}} {
+		required, _ := types.Callable([]types.Parameter{arg}, types.Text)
+		if types.MatchesBoundMethod(method, required, receiver) != (arg == lazy) {
+			t.Errorf("incorrect match for %s", required)
+		}
+	}
 }

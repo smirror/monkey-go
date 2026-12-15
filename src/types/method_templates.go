@@ -163,3 +163,22 @@ func ReceiverConditionsCompatible(template,actual *Type)bool{
 	}
 	return true
 }
+
+// MatchesBoundMethod compares a full method signature with a requirement
+// that omits its eager receiver. The callable includes each evaluation mode.
+func MatchesBoundMethod(signature, required, receiver *Type) bool {
+	if signature.Kind() != Function || required.Kind() != Function {
+		return false
+	}
+	full, want := signature.params, required.params
+	if len(full) != len(want)+1 || full[0].ByName || !Equal(full[0].Type, receiver) {
+		return false
+	}
+	for i, p := range want {
+		q := full[i+1]
+		if p.ByName != q.ByName || !Equal(p.Type, q.Type) {
+			return false
+		}
+	}
+	return Equal(signature.args[0], required.args[0])
+}
