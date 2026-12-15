@@ -25,7 +25,10 @@ on the stack, and earlier statement values are popped. Halt returns the
 last value (or no value for empty input). Return exits with the top value,
 abandoning pending expression operands. Pools, source maps and version
 metadata are in-memory Go structures; there is no persisted bytecode
-file or loader ABI yet.
+file or loader ABI yet. Version 1 is independent of LLVM IR. The optional
+[LLVM experiment](../jit/README.md) lowers a limited subset of the same
+validated image. See [VM acceptance and measurements](../conformance/baselines/2026-12-16.md)
+for the conformance scope and costs.
 
 Each inlined macro has a call-site frame and a half-open instruction
 range in `Program.MacroSites`. Ranges are nested or disjoint, in source
