@@ -268,7 +268,7 @@ func evalInfixExpressionNode(node *ast.InfixExpression, env *object.Environment)
 		return evalAssignmentExpression(node, env)
 	case token.CompoundOperator(node.Operator) != "":
 		return evalCompoundAssignment(node, env)
-	case node.Operator == token.AND || node.Operator == token.OR:
+	case token.IsLogical(node.Operator):
 		return evalLogicalExpression(node.Operator, node.Left, node.Right, env)
 	default:
 		return evalBinaryOperands(node, env)

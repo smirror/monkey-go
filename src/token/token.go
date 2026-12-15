@@ -128,6 +128,8 @@ func CompoundOperator(op string) string {
 
 func IsAssignment(op string) bool { return op == ASSIGN || CompoundOperator(op) != "" }
 
+func IsLogical(op string) bool { return op == AND || op == OR }
+
 func IsBitwise(op string) bool {
 	switch op {
 	case BIT_AND, PIPE, BIT_XOR, SHL, SHR:

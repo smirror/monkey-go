@@ -79,7 +79,7 @@ func (r *resolver) infix(node *ast.InfixExpression, ctx context) {
 		r.assignment(node, Write, ctx)
 	case token.CompoundOperator(node.Operator) != "":
 		r.assignment(node, ReadWrite, ctx)
-	case node.Operator == token.AND || node.Operator == token.OR:
+	case token.IsLogical(node.Operator):
 		r.shortCircuit(node, ctx)
 	default:
 		r.expression(node.Left, ctx)

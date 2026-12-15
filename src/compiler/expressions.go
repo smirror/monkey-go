@@ -114,7 +114,7 @@ func (c *compiler) prefix(node *ast.PrefixExpression) {
 
 func (c *compiler) infix(node *ast.InfixExpression) {
 	switch {
-	case node.Operator == "&&" || node.Operator == "||":
+	case token.IsLogical(node.Operator):
 		c.logical(node)
 	case token.IsAssignment(node.Operator):
 		c.assignment(node)

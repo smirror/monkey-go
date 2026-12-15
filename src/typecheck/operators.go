@@ -13,7 +13,7 @@ func (c *checker) infix(node *ast.InfixExpression, expected *types.Type, ret *re
 		return c.binary(node, node.Operator, left, right)
 	case token.IsAssignment(node.Operator):
 		return c.assignment(node, ret)
-	case node.Operator == token.AND || node.Operator == token.OR:
+	case token.IsLogical(node.Operator):
 		return c.logicalOperands(node, ret)
 	default:
 		left,right := c.binaryOperands(node,ret)
