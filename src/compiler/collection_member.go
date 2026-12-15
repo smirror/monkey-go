@@ -77,6 +77,7 @@ var collectionReceivers=map[string][]types.Kind{
 	"errorValue":{types.Result},
 	"next":{types.Stream},
 	"close":{types.Stream},
+	"use":{types.Stream},
 	"take":{types.Iterator,types.Stream},
 	"collect":{types.Iterator,types.Stream},
 	"map":{types.Array,types.Matrix,types.Tensor,types.Iterator,types.Stream},

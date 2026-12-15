@@ -23,6 +23,8 @@ func (m *machine) collectionResult(name string,args []object.Object)object.Objec
 		return builtin.Unfold(m.resolveCallback,args...)
 	case "map","filter":
 		return m.transformCollection(name,args)
+	case "use":
+		return builtin.StreamUse(m.resolveCallback,args...)
 	case "sort":
 		return builtin.Sort(m.resolveCallback,args...)
 	case "andThen":
