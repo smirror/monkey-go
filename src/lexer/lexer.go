@@ -89,7 +89,13 @@ func (l *Lexer) NextToken() token.Token {
 		return *invalid
 	}
 	start := l.current
-	tok := l.readToken()
+	var tok token.Token
+	if l.field.outer != nil {
+		tok = l.fieldBoundary()
+	}
+	if tok.Type == "" {
+		tok = l.readToken()
+	}
 	tok.Span = token.Span{Source: l.source, Start: start, End: l.current}
 	return tok
 }
@@ -125,11 +131,6 @@ func (l *Lexer) skipComment() *token.Token {
 func (l *Lexer) readToken() token.Token {
 	if l.atEnd() {
 		return token.Token{Type: token.EOF}
-	}
-	if l.field.outer != nil {
-		if tok := l.fieldBoundary(); tok.Type != "" {
-			return tok
-		}
 	}
 	if tok, ok := l.readOperator(); ok {
 		return tok

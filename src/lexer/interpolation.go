@@ -77,17 +77,21 @@ func (l *Lexer) finishPart(start int, first bool) token.Token {
 		return token.Token{Type: token.ILLEGAL, LexicalError: "unmatched } in interpolated string (use }})"}
 	}
 	value = strings.ReplaceAll(strings.ReplaceAll(value, "{{", "{"), "}}", "}")
-	kind := token.TokenType(token.STRING)
-	if delim == '{' {
-		kind = token.INTERP_MIDDLE
+	return token.Token{Type: l.partKind(delim, first), Literal: value}
+}
+
+func (l *Lexer) partKind(delim rune, first bool) token.TokenType {
+	if delim == '"' {
 		if first {
-			outer := l.field
-			l.field = interpolation{outer: &outer}
-			kind = token.INTERP_START
+			return token.STRING
 		}
-	} else if !first {
 		l.field = *l.field.outer
-		kind = token.INTERP_END
+		return token.INTERP_END
 	}
-	return token.Token{Type: kind, Literal: value}
+	if !first {
+		return token.INTERP_MIDDLE
+	}
+	outer := l.field
+	l.field = interpolation{outer: &outer}
+	return token.INTERP_START
 }
