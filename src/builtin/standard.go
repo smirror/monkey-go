@@ -76,6 +76,8 @@ var csvTableType = dataType(types.Array, dataType(types.Array, types.Text))
 
 var byteArrayType = dataType(types.Array, types.U8)
 
+var jsonValueType = types.FreshVariable()
+
 var standardFunctions = []StandardFunction{
 	unaryMath("mathSqrt", math.Sqrt),
 	unaryMath("mathLog", naturalLog),
@@ -88,4 +90,6 @@ var standardFunctions = []StandardFunction{
 	primitive("std:bytes", "bytesSHA256", withBytes(digestSHA256), resultOf(types.Text), byteArrayType),
 	primitive("std:csv", "csvDecode", decodeCSV, resultOf(csvTableType), types.Text),
 	primitive("std:csv", "csvEncode", encodeCSV, resultOf(types.Text), csvTableType),
+	jsonPrimitive("jsonDecode", decodeJSON, jsonValueType, types.Text, jsonValueType),
+	jsonPrimitive("jsonEncode", encodeJSON, types.Text, jsonValueType),
 }

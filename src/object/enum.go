@@ -29,6 +29,11 @@ func NewEnum(layout *types.Type, variant string, values []Object) (*Enum, bool) 
 
 func (e *Enum) Type() ObjectType { return ENUM_OBJ }
 
+// Parts returns the nominal identity, tag and an independent payload slice.
+func (e *Enum) Parts() (*types.Type, string, []Object) {
+	return e.layout, e.variant, slices.Clone(e.values)
+}
+
 func (e *Enum) Match(layout *types.Type, variant string) ([]Object, bool) {
 	if !types.Equal(e.layout, layout) || e.variant != variant {
 		return nil, false

@@ -24,6 +24,9 @@ var bytesSource string
 //go:embed stdlib/csv.mk
 var csvSource string
 
+//go:embed stdlib/json.mk
+var jsonSource string
+
 //go:embed stdlib/math.mk
 var mathSource string
 
@@ -45,6 +48,8 @@ func standardSource(name modulePath) (string, bool) {
 		return bytesSource, true
 	case "std:csv":
 		return csvSource, true
+	case "std:json":
+		return jsonSource, true
 	case "std:math":
 		return mathSource, true
 	case "std:seq":
