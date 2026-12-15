@@ -14,6 +14,8 @@ var operations = map[string]string{
 	"reverse": "reverse",
 	"keys": "keys",
 	"entries": "entries",
+	"remove": "remove",
+	"merge": "merge",
 	"values": "values",
 	"map": "map",
 	"iter": "iter",

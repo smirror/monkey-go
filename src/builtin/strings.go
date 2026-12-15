@@ -74,6 +74,11 @@ func stringArgumentError(name string, position int, value object.Object) object.
 }
 
 func Contains(args ...object.Object) object.Object {
+	if len(args) == 2 {
+		if table, ok := args[0].(*object.HashMap); ok {
+			return hashContains(table, args[1])
+		}
+	}
 	return stringPredicate("contains", args, strings.Contains)
 }
 

@@ -18,6 +18,7 @@ var collectionMembers = [...]MemberSpec{
 	{"slice", 3}, // bracket syntax with omitted bounds filled in by the compiler
 	{"Iterator.unfold", 2}, // seed and step, no runtime receiver
 	{"format", 2}, {"use", 2},
+	{"remove", 2}, {"merge", 2},
 }
 
 func CollectionMemberSpec(operand uint32) (MemberSpec, bool) {

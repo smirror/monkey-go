@@ -181,7 +181,7 @@ func (e *encoder) collectionMethod(n *ast.CallExpression,field *ast.FieldExpress
 	for _,expr:=range n.Arguments {value,err:=e.expression(expr,env);if err!=nil {return term{},err};args=append(args,value)}
 	switch receiver.typ.Kind(){
 	case types.HashMap:
-		if field.Name.Literal=="get" {return e.collectionLookup(n,receiver,args,t,true)}
+		return e.mapMethod(n,receiver,args,t)
 	case types.Array, types.Matrix, types.Tensor:
 		return e.sequenceMethod(n, receiver, args, t)
 	case types.Tuple:

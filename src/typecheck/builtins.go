@@ -13,6 +13,7 @@ type builtinRule struct {
 
 var builtinArities = map[string]builtinRule{
 	"type": {1, 1}, "int": {1, 1}, "float": {1, 1}, "string": {1, 1},
+	"remove": {2, 2}, "merge": {2, 2},
 	"format": {2, 2}, "contains": {2, 2}, "startsWith": {2, 2}, "endsWith": {2, 2},
 	"split": {2, 2}, "replace": {3, 3}, "trim": {1, 1}, "upper": {1, 1}, "lower": {1, 1},
 	"some": {1, 1}, "none": {0, 0}, "is_some": {1, 1}, "unwrap_or": {2, 2},
@@ -98,7 +99,7 @@ func(c *checker)checkNonNumericBuiltin(call *builtinInvocation)*types.Type{
 	switch call.name {
 	case "some", "none", "ok", "err", "is_some", "is_ok", "error_value", "unwrap_or":
 		return c.taggedBuiltin(call)
-	case "get", "first", "last", "rest", "reverse", "keys", "values", "entries", "push", "len":
+	case "get", "first", "last", "rest", "reverse", "keys", "values", "entries", "push", "len", "remove", "merge", "contains":
 		return c.collectionBuiltin(call)
 	case "iter", "collect", "take", "close", "next":
 		return c.iteratorBuiltin(call)

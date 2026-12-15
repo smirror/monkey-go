@@ -11,7 +11,7 @@ use such a name. A free function with the same name does not intercept a method 
 | [Primitive integers, floats, Bool, String](standard-library.md#scalar-formatting) | format(spec) |
 | String | get(i), len(), iter(), contains(text), startsWith(prefix), endsWith(suffix), split(sep), replace(old, new), trim(), upper(), lower() |
 | Tuple | get(i), len() |
-| HashMap | get(key), len(), keys(), values(), entries() |
+| [HashMap](hashmap-order.md) | get(key), contains(key), remove(key), merge(other), len(), keys(), values(), entries() |
 | Range | iter() |
 | Iterator | map(fn), filter(fn), take(n), collect() |
 | [Stream](../design/stream-boundary.md) | map(fn), filter(fn), take(n), next(), collect(), use(fn), close() |

@@ -466,6 +466,10 @@ exact numeric comparison. String sort is lexicographic byte order. `keys()`,
 `values()` and `entries()` enumerate the same [canonical key order](hashmap-order.md).
 Hash literals evaluate pairs in source order, even when keys repeat.
 The printed representation does not specify an enumeration order.
+[HashMap membership and updates](hashmap-order.md#membership-removal-and-merging)
+use the same key identity. `contains` tests presence, `remove` drops the
+key, and `merge` prefers the right entry. Both map operations preserve
+the original values.
 
 ## 6. Explicit absence, recoverable failure and diagnostics
 

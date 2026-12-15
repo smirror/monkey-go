@@ -3,7 +3,7 @@ package evaluator
 import "testing"
 
 func TestCollectionBuiltinLookup(t *testing.T){
-	for _,name:=range []string{"iter","take","collect","entries","keys","values","len","get"}{
+	for _,name:=range []string{"iter","take","collect","entries","keys","values","len","get","contains","remove","merge"}{
 		fn,ok:=LookupCollectionBuiltin(name)
 		if !ok||fn==nil||fn!=builtins[name]{t.Fatal("wrong builtin",name)}
 	}
