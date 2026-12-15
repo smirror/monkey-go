@@ -32,29 +32,54 @@ func (l *Lexer) fieldBoundary() token.Token {
 func (l *Lexer) formatSpec() token.Token {
 	l.readRune()
 	start := l.position
+	bad := token.Token{Type: token.ILLEGAL, LexicalError: "expected } after interpolation format"}
+	tok := token.Token{Type: token.FORMAT_SPEC}
 	for !l.atEnd() && l.r != '}' {
 		switch l.r {
-		case '{', '"', '\n', '\r':
-			return token.Token{Type: token.ILLEGAL, LexicalError: "expected } after interpolation format"}
+		case '"':
+			if tok.Type == token.ILLEGAL && l.skipQuotedFormatText() {
+				continue
+			}
+			l.readRune()
+			l.field = *l.field.outer
+			return bad
+		case '{', '\n', '\r':
+			tok = bad
 		}
 		l.readRune()
 	}
-	return token.Token{Type: token.FORMAT_SPEC, Literal: l.input[start:l.position]}
+	tok.Literal = l.input[start:l.position]
+	return tok
+}
+
+// After a malformed specifier, a quoted "}" on that line is still text.
+func (l *Lexer) skipQuotedFormatText() bool {
+	after := *l
+	if after.readString().Incomplete || after.current.Line != l.current.Line {
+		return false
+	}
+	*l = after
+	return true
 }
 
 // Each part consumes its opening quote or closing brace and the next delimiter.
 func (l *Lexer) interpolatedPart(first bool) token.Token {
 	l.readRune()
 	start := l.position
+	message := ""
 	for !l.atEnd() {
 		switch l.r {
 		case '"':
-			return l.finishPart(start, first)
+			return l.finishPart(start, first, message)
 		case '{', '}':
-			if l.peekRune() != l.r {
-				return l.finishPart(start, first)
+			if l.peekRune() == l.r {
+				l.readRune()
+				break
 			}
-			l.readRune()
+			if l.r == '{' {
+				return l.finishPart(start, first, message)
+			}
+			message = "unmatched } in interpolated string (use }})"
 		case '\\':
 			l.readRune()
 		}
@@ -63,21 +88,19 @@ func (l *Lexer) interpolatedPart(first bool) token.Token {
 	return token.Token{Type: token.ILLEGAL, LexicalError: "unterminated interpolated string", Incomplete: true}
 }
 
-func (l *Lexer) finishPart(start int, first bool) token.Token {
-	value, message := decodeString(l.input[start:l.position])
-	delim := l.r
+// Keep scanning nested expressions even after an error in the preceding text.
+func (l *Lexer) finishPart(start int, first bool, message string) token.Token {
+	kind := l.partKind(l.r, first)
+	value, escapeError := decodeString(l.input[start:l.position])
 	l.readRune()
+	if escapeError != "" {
+		message = escapeError
+	}
 	if message != "" {
 		return token.Token{Type: token.ILLEGAL, LexicalError: message}
 	}
-	if delim == '}' {
-		if l.r == '"' {
-			l.readRune()
-		}
-		return token.Token{Type: token.ILLEGAL, LexicalError: "unmatched } in interpolated string (use }})"}
-	}
 	value = strings.ReplaceAll(strings.ReplaceAll(value, "{{", "{"), "}}", "}")
-	return token.Token{Type: l.partKind(delim, first), Literal: value}
+	return token.Token{Type: kind, Literal: value}
 }
 
 func (l *Lexer) partKind(delim rune, first bool) token.TokenType {
