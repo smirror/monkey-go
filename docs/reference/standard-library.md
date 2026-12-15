@@ -4,6 +4,54 @@ Use built-in functions for global operations and receiver methods for data opera
 See [receiver methods](intrinsic-methods.md) for the available methods and
 [language specification](language-spec.md) for evaluation and collection rules.
 
+## Embedded Monkey modules
+
+The checked interpreter and VM include two modules written in Monkey.
+Use `--types` or `--engine=vm`. No module root or data-file grant is needed.
+
+```monkey
+let seq = import("std:seq")
+let pairs = seq.zip(["a", "b", "c"], [10, 20])
+let total = seq.fold(pairs, 0, fn(acc, pair) { acc + pair[1] });
+(pairs.take(1).collect(), total) // ([(a, 10)], 30)
+```
+
+```monkey
+let opt = import("std:option")
+fn positive(n: i64) -> i64? {
+    if n > 0 { some(n) } else { none() }
+}
+let a = opt.andThen([42].first(), positive)
+let b = opt.andThen([-1].first(), positive);
+(a, b) // (Some(42), None)
+```
+
+| Module and function | Result and evaluation |
+| --- | --- |
+| `std:seq` · `fold[T, U](items: Iterator[T], initial: U, combine: fn(U, T) -> U) -> U` | Traverse once from left to right. Return the initial value for an empty source. Call the function once per element. |
+| `std:seq` · `zip[A, B](left: [A], right: [B]) -> Iterator[(A, B)]` | Capture both array values. Produce pairs on demand in index order, ending at the shorter length. Repeatable like any [Iterator](iterator.md). |
+| `std:option` · `andThen[T, U](value: T?, next: fn(T) -> U?) -> U?` | Return None for None. Otherwise call the function exactly once and return its Option. |
+
+Arguments evaluate eagerly, once in source order. A callback failure stops
+the operation and retains the call stack. A fold takes one step per input
+and retains one accumulator. Limit infinite sources with `take`. Each zip
+step reads at most two array positions and does not build an intermediate
+array. Option composition adds a single tag check. These bounds exclude work
+and allocations inside callbacks and the source iterator.
+
+The runtime supplies indexing, iteration and tagged values. The modules
+implement the algorithms in `src/engine/stdlib/*.mk` and
+expose only the names in their final export maps. Importing a module adds
+no global function or receiver method. The sources are compiled into the
+same release as the executable or Go host. Changing them requires a rebuild.
+
+The names `std:seq` and `std:option` are exact and independent of the
+importer's location. An unknown `std:` name fails during checking and is
+never sent to a host loader. Ordinary paths such as `seq.mk` still require
+a separate source grant. Type checking loads only referenced modules.
+Each session caches the checked source and initializes a module on first
+execution. See [typed modules](typed-modules.md) for cache and export rules.
+
 ## Type inspection and explicit conversions
 
 ```monkey

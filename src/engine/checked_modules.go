@@ -44,10 +44,9 @@ func (g *moduleGraph) stage() *moduleGraph {
 }
 
 func (g *moduleGraph) importer(importer modulePath) typecheck.ImportResolver {
-	if g.options.Source==nil {return nil}
 	return func(name string,site token.Span)(*types.Type,[]diagnostic.Diagnostic) {
-		resolved,ok:=resolveModulePath(importer,name)
-		if !ok {return nil,moduleReports(site,"invalid module path: %q",name)}
+		resolved, err := g.options.resolve(importer, name)
+		if err != nil {return nil,moduleReports(site,"%s",err)}
 		if g.loading[resolved] || resolved==modulePath(g.options.Entry) {
 			return nil,moduleReports(site,"cyclic module import: %s",resolved)
 		}
@@ -79,7 +78,7 @@ func importReports(reports []diagnostic.Diagnostic,site token.Span) []diagnostic
 }
 
 func (g *moduleGraph) check(name modulePath) (*checkedModule,[]diagnostic.Diagnostic) {
-	source,failure:=g.options.Source.ReadText(string(name))
+	source,failure:=g.options.checkedSource(name)
 	if failure!="" {return nil,moduleReports(token.Span{},"cannot import %s: %s",name,failure)}
 	if err:=validateModuleSource(source);err!=nil {return nil,moduleReports(token.Span{},"%s",err.Message)}
 	parsed,reports:=prepare(string(name),source,object.NewEnvironment())
