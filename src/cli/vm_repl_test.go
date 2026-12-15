@@ -37,7 +37,10 @@ exit
 		t.Fatal(diag)
 	}
 	got, stdout, stderr := invoke([]string{"repl", "--engine=vm"}, input)
-	if got != code || stdout != out || stderr != diag {
-		t.Fatalf("VM: %d %q %q, checked interpreter: %d %q %q", got, stdout, stderr, code, out, diag)
+	if got != code {
+		t.Fatalf("VM exit %d, checked interpreter exit %d", got, code)
+	}
+	if stdout != out || stderr != diag {
+		t.Fatalf("VM output %q %q, checked interpreter output %q %q", stdout, stderr, out, diag)
 	}
 }
