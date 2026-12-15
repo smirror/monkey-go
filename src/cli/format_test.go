@@ -11,7 +11,10 @@ import (
 func expectFormat(t *testing.T, status int, stdout string, args ...string) {
 	t.Helper()
 	code, out, diagnostic := invoke(append([]string{"fmt"}, args...), "")
-	if code != status || out != stdout || diagnostic != "" {
+	if diagnostic != "" {
+		t.Fatal(diagnostic)
+	}
+	if code != status || out != stdout {
 		t.Fatalf("%v: %d %q %q", args, code, out, diagnostic)
 	}
 }
@@ -66,7 +69,10 @@ func TestFormatBatchSafety(t *testing.T) {
 	first, bad := writeProgram(t, "1+2"), writeProgram(t, "let =")
 	for _, args := range [][]string{{}, {"--bad"}, {"--diff", "--write", first}, {first, bad}, {"--write", first, bad}} {
 		code, out, diagnostic := invoke(append([]string{"fmt"}, args...), "")
-		if code != ExitUsage || out != "" || diagnostic == "" {
+		if diagnostic == "" {
+			t.Fatalf("%v: missing diagnostic", args)
+		}
+		if code != ExitUsage || out != "" {
 			t.Fatalf("%v: %d %q %q", args, code, out, diagnostic)
 		}
 	}
@@ -90,7 +96,10 @@ func TestFormatRejectsWrite(t *testing.T) {
 	}
 	for _, args := range [][]string{{"--write", link}, {"--write", dir}, {"--write", first, locked}, {"--write", first + ".missing"}, {first + ".missing"}} {
 		code, out, diagnostic := invoke(append([]string{"fmt"}, args...), "")
-		if code != ExitFailure || out != "" || diagnostic == "" {
+		if diagnostic == "" {
+			t.Fatalf("%v: missing diagnostic", args)
+		}
+		if code != ExitFailure || out != "" {
 			t.Fatalf("%v: %d %q %q", args, code, out, diagnostic)
 		}
 	}

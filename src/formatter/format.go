@@ -65,7 +65,10 @@ func sameTokens(a, b string) bool {
 	left, right := lexer.New(a), lexer.New(b)
 	for {
 		x, y := left.NextTokenWithComments(), right.NextTokenWithComments()
-		if x.Type != y.Type || x.Span.Start.Line != y.Span.Start.Line || spelling(x) != spelling(y) {
+		if x.Span.Start.Line != y.Span.Start.Line {
+			return false
+		}
+		if x.Type != y.Type || spelling(x) != spelling(y) {
 			return false
 		}
 		if x.Type == token.EOF {
@@ -90,7 +93,7 @@ type printer struct {
 	tight map[int]bool
 }
 
-func (f *printer) emit(t token.Token) {
+func (f *printer) layout(t token.Token) (int, token.TokenType) {
 	var top group
 	if len(f.stack) > 0 {
 		top = f.stack[len(f.stack)-1]
@@ -111,10 +114,15 @@ func (f *printer) emit(t token.Token) {
 		}
 		f.stack = append(f.stack, next)
 	}
+	return indent, top.compact
+}
+
+func (f *printer) emit(t token.Token) {
+	indent, compact := f.layout(t)
 	gap := t.Span.Source.Text[f.prev.Span.End.Offset:t.Span.Start.Offset]
 	if strings.ContainsAny(gap, "\r\n") {
 		f.lineBreaks(gap, indent, t.Type)
-	} else if f.space(t.Type, top.compact) {
+	} else if f.space(t.Type, compact) {
 		f.out.WriteByte(' ')
 	}
 	f.out.WriteString(spelling(t))
