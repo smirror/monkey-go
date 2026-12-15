@@ -88,8 +88,9 @@ func(c *compiler) conversionCall(n *ast.CallExpression)bool{
 		}
 	}
 	if target==nil{return false}
-	if len(n.Arguments)!=1||!types.ScalarConversionTarget(types.ScalarBase(target)){
-		c.fail(n,"unsupported compiled scalar conversion");return true
+	if len(n.Arguments) != 1 || !types.ConversionTarget(target) {
+		c.fail(n, "unsupported compiled conversion")
+		return true
 	}
 	c.expression(n.Arguments[0])
 	c.emitConversion(target,n.Span())

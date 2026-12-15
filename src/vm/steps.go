@@ -139,6 +139,8 @@ func (m *machine) collectionOperation(inst bytecode.Instruction) *object.Error {
 		return m.checkHashKey()
 	case bytecode.HashMap:
 		return m.hashMap(inst.Arg)
+	case bytecode.Matrix:
+		return m.matrix(inst.Arg)
 	case bytecode.Array, bytecode.Tuple:
 		return m.sequence(inst)
 	default:
@@ -182,6 +184,19 @@ func (m *machine) unary(op bytecode.Opcode, span token.Span) *object.Error {
 		return m.push(evaluator.ApplyUnary("!", values[0], span))
 	}
 	return m.push(evaluator.ApplyUnary("-", values[0], span))
+}
+
+func (m *machine) matrix(arg uint32) *object.Error {
+	rows, cols := bytecode.MatrixShape(arg)
+	values, failure := m.take(rows * cols)
+	if failure != nil {
+		return failure
+	}
+	matrix, ok := object.NewMatrix(int(rows), int(cols), values)
+	if !ok {
+		return invalid("matrix requires ordinary non-null elements")
+	}
+	return m.push(matrix)
 }
 
 func (m *machine) sequence(inst bytecode.Instruction) *object.Error {

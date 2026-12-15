@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"monkey-go/src/ast"
 	"monkey-go/src/types"
+	"slices"
 	"strconv"
 )
 
@@ -66,13 +67,23 @@ func (e *encoder) validMatrix(t *types.Type,value string)(string,error){
 	return all(inRange(rows,types.I64),inRange(cols,types.I64),app(">=",rows,"0"),app(">=",cols,"0"),app("=",app("*",rows,cols),app("seq.len",data)),valid),nil
 }
 
-func semanticEqualityRequired(t *types.Type)bool {
-	if t.Kind()==types.Defined{return semanticEqualityRequired(t.DefinedBase())}
-	if t.Kind()==types.Float || t.Kind()==types.Union {return true}
-	for _,child:=range t.Arguments(){if semanticEqualityRequired(child){return true}}
-	for _,field:=range t.Fields(){if semanticEqualityRequired(field.Type){return true}}
-	for _,variant:=range t.Variants(){for _,payload:=range variant.Payload{if semanticEqualityRequired(payload){return true}}}
-	return false
+func semanticEqualityRequired(t *types.Type) bool {
+	seen := make(map[types.ID]bool)
+	var visit func(*types.Type) bool
+	visit = func(t *types.Type) bool {
+		t = types.ScalarBase(t)
+		if seen[t.ID()] { return false }
+		seen[t.ID()] = true
+		if t.Kind() == types.Float || t.Kind() == types.Union { return true }
+		if slices.ContainsFunc(t.Arguments(), visit) { return true }
+		for _, field := range t.Fields() {
+			if visit(field.Type) { return true }
+		}
+		return slices.ContainsFunc(t.Variants(), func(v types.Variant) bool {
+			return slices.ContainsFunc(v.Payload, visit)
+		})
+	}
+	return visit(t)
 }
 
 func (e *encoder) equalSequence(t *types.Type,a,b string)(string,error){

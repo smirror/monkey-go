@@ -2,12 +2,14 @@ package bytecode
 
 import (
 	"fmt"
+	"monkey-go/src/types"
 	"sort"
 )
 
 // Function is a statically addressed, immutable code region. End is exclusive.
 // Parameters occupy slots [0, Arity); each invocation gets independent slots.
 type Function struct {
+	Signature *types.Type // checked closure type for nominal wrapping
 	Entry uint32
 	End uint32
 	Slots uint32
@@ -16,6 +18,25 @@ type Function struct {
 	ByName []bool // parameter evaluation modes; nil means all eager
 	Thunk bool
 	Template uint32 // 1-based template identity for specialized code
+}
+
+func (fn Function) validSignature() bool {
+	if fn.Signature == nil {
+		return true
+	}
+	if fn.Signature.Kind() != types.Function || !types.Concrete(fn.Signature) {
+		return false
+	}
+	params := fn.Signature.Parameters()
+	if len(params) != int(fn.Arity) || fn.Thunk {
+		return false
+	}
+	for i, p := range params {
+		if p.ByName != (len(fn.ByName) != 0 && fn.ByName[i]) {
+			return false
+		}
+	}
+	return true
 }
 
 type Template struct{Captures []uint32}
@@ -32,6 +53,9 @@ func(p *Program) validateFunctions(count int)error{
 			(len(fn.ByName)!=0&&uint64(len(fn.ByName))!=uint64(fn.Arity))||
 			(fn.Thunk&&fn.Arity!=0){
 			return fmt.Errorf("invalid function code region or frame layout")
+		}
+		if !fn.validSignature() {
+			return fmt.Errorf("invalid function signature")
 		}
 		if fn.Template!=0{
 			if uint64(fn.Template)>uint64(len(p.Templates))||fn.Thunk||len(fn.Captures)!=len(p.Templates[fn.Template-1].Captures){return fmt.Errorf("invalid specialized function template")}

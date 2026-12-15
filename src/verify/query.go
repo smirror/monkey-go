@@ -52,7 +52,8 @@ type encoder struct {
 	next, budget int
 	usesFloat, usesBits bool
 	layouts map[types.ID]layout
-	registering map[types.ID]bool
+	registering map[types.ID]int
+	pending []pendingLayout
 	substitution map[types.ID]*types.Type
 	propagation *propagationFlow
 	controlResult *types.Type

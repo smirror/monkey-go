@@ -23,7 +23,11 @@ func (p *Program) validateLayout() error {
 		return fmt.Errorf("global slot limit exceeded")
 	}
 	if len(p.TypeTargets)>MaxSlots{return fmt.Errorf("conversion target limit exceeded")}
-	for _,target:=range p.TypeTargets{if target==nil||!types.Concrete(target)||!types.ScalarConversionTarget(types.ScalarBase(target)){return fmt.Errorf("invalid scalar conversion target")}}
+	for _, target := range p.TypeTargets {
+		if !types.ConversionTarget(target) {
+			return fmt.Errorf("invalid conversion target")
+		}
+	}
 	if len(p.Patterns) > MaxSlots { return fmt.Errorf("pattern table limit exceeded") }
 	if err := p.validateRecords(); err != nil { return err }
 	if len(p.RecordPaths)>MaxSlots { return fmt.Errorf("record path table limit exceeded") }
@@ -41,3 +45,17 @@ func (p *Program) validateConstants() error {
 	return nil
 }
 
+func validateCollectionSize(inst Instruction) error {
+	switch inst.Op {
+	case Matrix:
+		rows, cols := MatrixShape(inst.Arg)
+		if !validLiteralCount(rows*cols) { return fmt.Errorf("invalid matrix dimensions") }
+	case Tuple:
+		if !validLiteralCount(inst.Arg) { return fmt.Errorf("tuple operand must be between 1 and stack limit") }
+	case HashMap:
+		if inst.Arg > MaxStack/2 { return fmt.Errorf("hash map operand exceeds stack limit") }
+	}
+	return nil
+}
+
+func validLiteralCount(n uint32) bool { return n != 0 && n <= MaxStack }

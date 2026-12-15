@@ -27,10 +27,10 @@ func(c *compiler) functionValue(fn *ast.FunctionLiteral){
 	if typ.Kind()!=types.Function||!types.Concrete(typ)||len(fn.TypeParameters)!=0{
 		c.fail(fn,"unsupported compiled expression: function requires a monomorphic signature");return
 	}
-	c.queueFunction(queuedFunction{node:fn,frame:c.checked.Analysis.Functions[fn],params:fn.Parameters,body:fn.Body})
+	c.queueFunction(queuedFunction{node:fn,frame:c.checked.Analysis.Functions[fn],params:fn.Parameters,body:fn.Body}, typ)
 }
 
-func(c *compiler) queueFunction(q queuedFunction){
+func (c *compiler) queueFunction(q queuedFunction, signature *types.Type) {
 	frame:=c.checked.Analysis.Frames[q.frame]
 	if frame==nil||len(c.queued)>=bytecode.MaxSlots{c.fail(q.node,"invalid or excessive function frames");return}
 	q.captures=slices.Sorted(maps.Keys(frame.Captures))
@@ -49,6 +49,7 @@ func(c *compiler) queueFunction(q queuedFunction){
 	index:=uint32(len(c.queued))
 	c.queued=append(c.queued,q)
 	c.program.Functions=append(c.program.Functions,bytecode.Function{
+		Signature: signature,
 		Arity:uint32(len(q.params)),Captures:sources,ByName:modes,Thunk:q.expr!=nil,
 	})
 	c.emit(bytecode.MakeClosure,index,q.node.Span())
@@ -123,7 +124,7 @@ func(c *compiler) callCheckedValue(n *ast.CallExpression){
 		frame:=info.Arguments[i].Frame
 		f:=c.checked.Analysis.Frames[frame]
 		if f==nil||(f.Kind!=semantic.DeferredFrame&&f.Kind!=semantic.CandidateFrame){c.fail(arg,"missing delayed argument frame");return}
-		c.queueFunction(queuedFunction{node:arg,frame:frame,expr:arg})
+		c.queueFunction(queuedFunction{node:arg,frame:frame,expr:arg}, nil)
 	}
 	pc:=c.emit(bytecode.CallValue,uint32(len(params)),n.Span())
 	name:="<anonymous>"

@@ -118,25 +118,41 @@ func (e *encoder) expression(node ast.Expression, env bindings) (term, error) {
 	return value,err
 }
 
+func checkedLiteral(node ast.Expression, typ *types.Type) (term, bool, error) {
+	if definedScalar(typ) {
+		value, ok := definedLiteral(node, typ)
+		return value, ok, nil
+	}
+	if typ.Kind() == types.Float {
+		value, ok := floatLiteralTerm(node, typ)
+		return value, ok, nil
+	}
+	if typ.Kind() != types.Integer {
+		return term{}, false, nil
+	}
+	value, ok := literalfit.IntegerValue(node)
+	if !ok {
+		return term{}, false, nil
+	}
+	if !types.IntegerFitsBig(typ, value) {
+		return term{}, true, unsupported(node, "integer literal out of range")
+	}
+	return term{numeral(value), "true", typ}, true, nil
+}
+
 func (e *encoder) expressionValue(node ast.Expression, env bindings) (term, error) {
 	e.budget--
 	if e.budget < 0 { return term{}, unsupported(node, "expression expansion limit exceeded") }
 	typ := e.nodeType(node)
 	if err := e.register(typ); err != nil { return term{}, unsupported(node, err.Error()) }
-	if definedScalar(typ) {
-		if literal,ok:=definedLiteral(node,typ);ok{return literal,nil}
-	}
-	if typ.Kind()==types.Float {
-		e.usesFloat=true
-		if literal,ok:=floatLiteralTerm(node,typ);ok {return literal,nil}
-	}
-	if value, ok := literalfit.IntegerValue(node); ok && typ.Kind() == types.Integer {
-		if !types.IntegerFitsBig(typ, value) { return term{}, unsupported(node, "integer literal out of range") }
-		return term{numeral(value), "true", typ}, nil
+	if literal, ok, err := checkedLiteral(node, typ); ok {
+		return literal, err
 	}
 	switch n := node.(type) {
 	case *ast.PropagateExpression:
 		return e.propagate(n,typ,env)
+	case *ast.StringLiteral:
+		return e.textLiteral(n, typ)
 	case *ast.Boolean:
 		return term{strconv.FormatBool(n.Value), "true", typ}, nil
 	case *ast.UnitLiteral:

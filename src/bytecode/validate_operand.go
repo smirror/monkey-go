@@ -54,20 +54,12 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 		return p.validateExit(inst.Op,pc)
 	case Range:
 		if inst.Arg<1||inst.Arg>3{return fmt.Errorf("invalid range argument count")}
-	case HashMap:
-		if inst.Arg > MaxStack/2 {
-			return fmt.Errorf("hash map operand exceeds stack limit")
-		}
 	case Print:
 		if inst.Arg > MaxStack { return fmt.Errorf("print arity exceeds stack limit") }
-	case Tuple:
-		if inst.Arg == 0 || inst.Arg > MaxStack {
-			return fmt.Errorf("tuple operand must be between 1 and stack limit")
-		}
 	case Array:
-		if inst.Arg > MaxStack {
-			return fmt.Errorf("array operand exceeds stack limit")
-		}
+		if inst.Arg > MaxStack { return fmt.Errorf("array operand exceeds stack limit") }
+	case HashMap, Tuple, Matrix:
+		return validateCollectionSize(inst)
 	default:
 		return p.validateMatchInstruction(inst,pc)
 	}

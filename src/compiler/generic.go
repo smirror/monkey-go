@@ -107,6 +107,7 @@ func(c *compiler) specialization(template genericTemplate,instance *types.Type,s
 	for _,p:=range fn.Parameters{if p.ByName{modes=make([]bool,len(fn.Parameters));break}}
 	for i:=range modes{modes[i]=fn.Parameters[i].ByName}
 	c.program.Functions=append(c.program.Functions,bytecode.Function{
+		Signature: instance,
 		Arity:uint32(len(fn.Parameters)),Captures:c.program.Templates[template.index].Captures,
 		ByName:modes,Template:template.index+1,
 	})

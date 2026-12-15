@@ -21,13 +21,16 @@ func definedPayloadMatches(base *types.Type,value Object)bool{
 	return nonScalarPayloadMatches(base,value)
 }
 
+func (f *Function) CallableSignature() *types.Type { return f.Signature }
+
 func nonScalarPayloadMatches(base *types.Type,value Object)bool{
 	switch v:=value.(type){
 	case *Record:return !v.layout.IsModuleNamespace()&&types.Equal(base,v.layout)
 	case *Enum:return types.Equal(base,v.layout)
 	case *DynamicValue:
 		return base.Kind()==types.Dynamic&&v.Contract().Includes(base.DynamicContract())
-	case *Function:return types.Equal(base,v.Signature)
+	case interface{ CallableSignature() *types.Type }:
+		return types.Equal(base, v.CallableSignature())
 	case *Builtin:return base.Kind()==types.Function
 	default:return structuralPayloadMatches(base,value)
 	}

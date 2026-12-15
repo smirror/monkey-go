@@ -247,7 +247,7 @@ are rejected even when unreachable, rather than assumed safe.
 
 ## HashMap values
 
-HashMap with a single fixed-width integer or Bool key type and supported
+HashMap with a single fixed-width integer, Bool or String key type and supported
 payload type is modeled by an SMT array of explicit Option entries. An
 absent entry differs from a present None payload. All out-of-domain
 integer keys are constrained to absence, and every present payload obeys
@@ -332,28 +332,38 @@ is implied.
 ### Defined values
 
 Closed independent types whose base has a supported SMT representation
-(including integer, Bool, f32/f64 and acyclic composite values) retain
+(including integer, Bool, String, f32/f64 and supported composite values) retain
 their nominal source identity while reusing the base's SMT sort. Explicit
 immediate-base wrapping and unwrapping preserve the checked value; tagged
 and union widening uses the ordinary checked encoding. Defined integer
 and float arithmetic retains nominal results, checked overflow and IEEE
 rounding. Equality requires the same nominal identity and uses the
 payload's semantic equality, including floating signed zeros in arrays.
-Closed integer/Bool-based defined HashMap keys are supported; different
-nominal key types occupy disjoint key domains even when their SMT sorts
-coincide. String, callable wrappers, unsupported composite bases and
-recursive layouts still fail closed.
+Integer, Bool and String keys retain their nominal identity in HashMap.
+Different nominal key types occupy disjoint domains even when their SMT
+sorts coincide. String literals, concatenation and equality use sequences
+of bytes so all UTF-8 characters survive translation. Each literal byte
+counts against the expression expansion budget. Parsing and Unicode string
+methods are outside this encoding.
+
+Callable, Range and Iterator parameters can be compared by identity and
+wrapped or unwrapped. An identity token carries no information about a
+function's result, captured state or effects. A call through an unknown
+parameter still produces an unsupported-call diagnostic.
 
 ### Recursive nominal layout boundary
 
-The typed interpreter supports recursive non-generic nominal types and
-finite recursive generic nominal types. This
-verification backend still registers finite, acyclic SMT layouts only.
-A recursive layout is rejected explicitly when its registration revisits
-an active type identity, rather than unfolding it indefinitely or claiming
-a proof. Bounded recursion of functions over acyclic values is unchanged.
+Direct and mutual recursion through products and sums use a single group
+of SMT datatypes per cycle, including closed generic instances. Recursive
+predicates check the validity and equality of field values at every depth.
+The equality encoding preserves IEEE signed-zero equality. A cycle through
+collection storage (such as `struct Tree { children: Array[Tree] }`) is
+rejected during translation. An array **of** recursive lists is supported
+when the list itself has a direct element and tail. Function recursion
+still requires an explicit bound. A timeout or unknown solver result
+never establishes a proof.
 
-Pure Bool match guards use ordered conditional selection: an unsuccessful pattern skips its guard; a false guard continues; a failing guard on a matched pattern fails safety rather than falling through. Named Struct selectors and immutable destructuring are supported for supported nonrecursive layouts. Effectful guard state changes and control transfers outside the supported expression subset remain diagnostics.
+Pure Bool match guards use ordered conditional selection: an unsuccessful pattern skips its guard; a false guard continues; a failing guard on a matched pattern fails safety rather than falling through. Named Struct selectors and immutable destructuring are available for supported layouts. Effectful guard state changes and control transfers outside the supported expression subset remain diagnostics.
 
 ### Checked local methods
 

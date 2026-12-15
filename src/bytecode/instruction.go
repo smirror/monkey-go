@@ -70,6 +70,7 @@ const (
 	ReadFile
 	WriteFile
 	Complement
+	Matrix
 )
 
 type Instruction struct {
@@ -102,7 +103,7 @@ func Decode(data []byte, pc int) (Instruction, error) {
 
 func (i Instruction) validate() error {
 	switch i.Op {
-	case Constant, Load, Store, Jump, JumpFalse, JumpTrue, Array, HashMap, JumpBack, LoopEnter, LoopReset, LoopLeave, Range, ForEnter, ForNext, Call, Convert, Bind, Reserve, MakeClosure, CallValue, MakeTemplate, Specialize, BuiltinValue, Print, Tuple, Destructure, RecordNew, RecordField, RecordCapture, RecordCommit, CollectionMember, LoadRootMethod, EnumNew, MatchPattern, DynamicPack, DynamicResolve, UpdateBegin, UpdateField, UpdateIndex, UpdateCommit, Input, ModuleImport, ModuleFinish, LoadRootValue:
+	case Constant, Load, Store, Jump, JumpFalse, JumpTrue, Array, Matrix, HashMap, JumpBack, LoopEnter, LoopReset, LoopLeave, Range, ForEnter, ForNext, Call, Convert, Bind, Reserve, MakeClosure, CallValue, MakeTemplate, Specialize, BuiltinValue, Print, Tuple, Destructure, RecordNew, RecordField, RecordCapture, RecordCommit, CollectionMember, LoadRootMethod, EnumNew, MatchPattern, DynamicPack, DynamicResolve, UpdateBegin, UpdateField, UpdateIndex, UpdateCommit, Input, ModuleImport, ModuleFinish, LoadRootValue:
 		return nil
 	case Binary:
 		if _, ok := BinarySymbol(i.Arg); ok {
@@ -117,6 +118,15 @@ func (i Instruction) validate() error {
 	default:
 		return fmt.Errorf("unknown opcode %d", i.Op)
 	}
+}
+
+// Both dimensions fit in 16 bits because a literal fits on the VM stack.
+func MatrixOperand(rows, cols int) uint32 {
+	return uint32(rows)<<16 | uint32(cols)
+}
+
+func MatrixShape(arg uint32) (uint32, uint32) {
+	return arg >> 16, arg & 0xffff
 }
 
 var binarySymbols = [...]string{"+", "-", "*", "/", "%", "==", "!=", "<", ">", "<=", ">=", "&", "|", "^", "<<", ">>"}

@@ -4,6 +4,7 @@ import (
 	"monkey-go/src/bytecode"
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/object"
+	"monkey-go/src/types"
 )
 
 type callFrame struct{
@@ -23,12 +24,14 @@ func(*bindingCell) Type()object.ObjectType{return "VM_BINDING_CELL"}
 func(*bindingCell) Inspect()string{return "<internal binding>"}
 
 type compiledClosure struct{
+	signature *types.Type
 	index uint32
 	captures []*bindingCell
 	template uint32 // 1-based; origin==nil denotes the unspecialized closure
 	origin *compiledClosure
 	specializations map[uint32]*compiledClosure
 }
+func (c *compiledClosure) CallableSignature() *types.Type { return c.signature }
 func(*compiledClosure) Type()object.ObjectType{return object.FUNCTION_OBJ}
 func(*compiledClosure) Inspect()string{return "<compiled function>"}
 func(c *compiledClosure) CallableIdentity()object.Object{if c.origin!=nil{return c.origin};return c}
@@ -43,7 +46,7 @@ func(m *machine) makeClosure(index uint32)*object.Error{
 	if fn.Template!=0{return invalid("specialized function requires template closure")}
 	captures,err:=m.captureSlots(fn.Captures)
 	if err!=nil{return err}
-	closure:=&compiledClosure{index:index,captures:captures}
+	closure := &compiledClosure{index: index, captures: captures, signature: fn.Signature}
 	if fn.Thunk{return m.push(&deferredClosure{closure:closure})}
 	return m.push(closure)
 }
@@ -75,7 +78,7 @@ func(m *machine) specialize(index uint32)*object.Error{
 	origin,ok:=values[0].(*compiledClosure)
 	if !ok||fn.Template==0||origin.template!=fn.Template||origin.origin!=nil{return invalid("generic closure template mismatch")}
 	if ready:=origin.specializations[index];ready!=nil{return m.push(ready)}
-	ready:=&compiledClosure{index:index,captures:origin.captures,template:origin.template,origin:origin}
+	ready := &compiledClosure{index: index, captures: origin.captures, template: origin.template, origin: origin, signature: fn.Signature}
 	if origin.specializations==nil{origin.specializations=make(map[uint32]*compiledClosure)}
 	origin.specializations[index]=ready
 	return m.push(ready)

@@ -124,10 +124,12 @@ representation is an implementation choice, not a public ABI.
 
 Typed execution is required. Defined values are supported in the
 [constant expression subset](constants.md) when their payload belongs to
-that subset. VM execution and SMT translation are not yet supported. A module may export the type and callers may use
+that subset. The VM shares the same conversion and equality rules for its
+supported values. See [verification](verification.md) for the precise SMT
+subset. A module may export the type and callers may use
 `lib.UserId(42)` or a local alias to name it; ordinary method
 export/activation rules apply. Numeric defined types also support the
-recoverable `T.parse(text)` member, including chained numeric bases. See #365 for remaining work.
+recoverable `T.parse(text)` member, including chained numeric bases.
 
 ### Composite and callable bases
 
@@ -161,8 +163,8 @@ An aggregate or function value outside that constructor is not implicitly
 wrapped. Structural equality of two values of the same defined type
 compares their payloads under existing equality rules. Closures retain their identity. Aggregate and union wrappers are not hashable,
 even if a particular union payload is hashable. Conversion does not copy
-the base buffer or closure; all ordinary update and explicit reference
-semantics remain in effect.
+the base buffer or closure. Updates to an unwrapped collection preserve the
+original snapshot. An unwrapped closure still shares its captured bindings.
 
 ## Nominal structs
 
@@ -272,8 +274,9 @@ types into a typed REPL session.
 
 Pattern coverage expands recursive enum domains only when a finite nested
 pattern inspects them. Bindings and wildcards cover the entire remaining
-domain without infinite expansion. The existing VM and SMT backends do not
-yet translate recursive layouts; unsupported verification fails explicitly.
+domain without infinite expansion. The VM retains the checked nominal
+layout. [SMT verification](verification.md#recursive-nominal-layout-boundary)
+supports direct and mutual recursion through product and sum types.
 
 ## Generic nominal types
 
@@ -414,8 +417,9 @@ Type identity contains only the family and arguments, not an infinitely
 expanded structural layout. Layout substitution is lazy and cached for
 each descriptor. Ordinary value semantics apply. Recursive enum coverage expands only the portions
 inspected by a finite pattern. Generic functions and methods specialize
-these layouts through their checked callable signatures. Recursive
-VM and SMT datatype translation remain unsupported.
+these layouts through their checked callable signatures. The same
+[recursive layout boundary](verification.md#recursive-nominal-layout-boundary)
+applies to non-generic and closed generic instances.
 
 ## Record literal spelling
 

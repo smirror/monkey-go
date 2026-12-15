@@ -31,6 +31,15 @@ func assertVMFailure(t *testing.T, program *bytecode.Program, want string) {
 	}
 }
 
+func TestMatrixInstruction(t *testing.T) {
+	code := bytecode.Instruction{Op: bytecode.Matrix, Arg: bytecode.MatrixOperand(1, 1)}
+	halt := bytecode.Instruction{Op: bytecode.Halt}
+	p := programForTest(t, bytecode.Instruction{Op: bytecode.Constant}, code, halt)
+	result := Run(p)
+	if len(result.Diagnostics) != 0 || result.Value.Inspect() != "[1;]" { t.Fatal(result) }
+	assertVMFailure(t, programForTest(t, code, halt), "stack underflow")
+}
+
 func TestVMRejectsMalformedStackPrograms(t *testing.T) {
 	for _, op := range []bytecode.Opcode{bytecode.Pop, bytecode.Store, bytecode.Binary, bytecode.Index, bytecode.Negate, bytecode.Not, bytecode.Complement} {
 		assertVMFailure(t, programForTest(t, bytecode.Instruction{Op: op}, bytecode.Instruction{Op: bytecode.Halt}), "stack underflow")
