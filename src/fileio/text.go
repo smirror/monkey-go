@@ -1,94 +1,97 @@
 package fileio
 
 import (
+	"bytes"
 	"io"
 	"os"
+	"strings"
 	"unicode/utf8"
 )
 
 // ReadText reads UTF-8 text with exact newline bytes and a bounded size.
 func (a Access) ReadText(name string) (string, Failure) {
-	if a.Root == nil || !a.Read {
-		return "", Denied
-	}
-	path, failure := localPath(name)
+	data, failure := a.read(name, MaxTextBytes)
 	if failure != "" {
 		return "", failure
 	}
-	file, err := a.Root.Open(path)
-	if err != nil {
-		return "", failureCode(err)
-	}
-	defer func() { _ = file.Close() }()
-	return readText(file)
-}
-
-func readText(file *os.File) (string, Failure) {
-	if failure := regularFile(file); failure != "" {
-		return "", failure
-	}
-	data, err := io.ReadAll(io.LimitReader(file, MaxTextBytes+1))
-	if err != nil {
-		return "", failureCode(err)
-	}
-	if failure := validateText(data); failure != "" {
-		return "", failure
+	if !utf8.Valid(data) {
+		return "", InvalidUTF8
 	}
 	return string(data), ""
 }
 
-func validateText(data []byte) Failure {
-	if len(data) > MaxTextBytes {
-		return TooLarge
+// ReadBytes returns an independent snapshot without text decoding.
+func (a Access) ReadBytes(name string) ([]byte, Failure) {
+	return a.read(name, MaxBinaryBytes)
+}
+
+func (a Access) read(name string, limit int64) ([]byte, Failure) {
+	path, failure := a.localPath(name, a.Read)
+	if failure != "" {
+		return nil, failure
 	}
-	if !utf8.Valid(data) {
-		return InvalidUTF8
+	file, failure := a.openRegular(path, os.O_RDONLY)
+	if failure != "" {
+		return nil, failure
 	}
-	return ""
+	data, err := io.ReadAll(io.LimitReader(file, limit+1))
+	closeErr := file.Close()
+	if err != nil {
+		return nil, failureCode(err)
+	}
+	if int64(len(data)) > limit {
+		return nil, TooLarge
+	}
+	if closeErr != nil {
+		return nil, failureCode(closeErr)
+	}
+	return data, ""
 }
 
 // WriteText creates or replaces a regular UTF-8 file. Parent directories
 // must exist. It returns bytes written on success, and is not atomic.
 func (a Access) WriteText(name, text string) (int, Failure) {
-	if a.Root == nil || !a.Write {
-		return 0, Denied
-	}
-	path, failure := localPath(name)
+	path, failure := a.localPath(name, a.Write)
 	if failure != "" {
 		return 0, failure
 	}
-	if failure := validateText([]byte(text)); failure != "" {
-		return 0, failure
+	if len(text) > MaxTextBytes {
+		return 0, TooLarge
 	}
-	file, err := a.Root.OpenFile(path, os.O_WRONLY|os.O_CREATE, 0600)
-	if err != nil {
-		return 0, failureCode(err)
+	if !utf8.ValidString(text) {
+		return 0, InvalidUTF8
 	}
-	return writeAndClose(file, text)
+	return a.replace(path, strings.NewReader(text))
 }
 
-func writeAndClose(file *os.File, text string) (int, Failure) {
-	n, failure := writeText(file, text)
-	closeFailure := failureCode(file.Close())
+// WriteBytes uses the same grant and replacement semantics as WriteText.
+func (a Access) WriteBytes(name string, data []byte) (int, Failure) {
+	path, failure := a.localPath(name, a.Write)
 	if failure != "" {
 		return 0, failure
 	}
-	if closeFailure != "" {
-		return 0, closeFailure
+	if len(data) > MaxBinaryBytes {
+		return 0, TooLarge
 	}
-	return n, ""
+	return a.replace(path, bytes.NewReader(data))
 }
 
-func writeText(file *os.File, text string) (int, Failure) {
-	if failure := regularFile(file); failure != "" {
+func (a Access) replace(path string, source io.WriterTo) (int, Failure) {
+	file, failure := a.openRegular(path, os.O_WRONLY|os.O_CREATE)
+	if failure != "" {
 		return 0, failure
 	}
-	if err := file.Truncate(0); err != nil {
-		return 0, failureCode(err)
+	var n int64
+	err := file.Truncate(0)
+	if err == nil {
+		n, err = source.WriteTo(file)
 	}
-	n, err := file.WriteString(text)
+	closeErr := file.Close()
 	if err != nil {
 		return 0, failureCode(err)
 	}
-	return n, ""
+	if closeErr != nil {
+		return 0, failureCode(closeErr)
+	}
+	return int(n), ""
 }
