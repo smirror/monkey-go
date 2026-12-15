@@ -143,3 +143,5 @@ The Performance job measures the previous per-index materialization
 against bulk copy in the same process across all four packed primitive
 widths and boxed chunks at 16, 256 and 4096 elements. The original
 end-to-end fixtures still run; no default policy is enabled.
+
+[Updated nested, host and retained-heap measurements](../conformance/baselines/2026-12-15.md#storage-272) include the decision for the bytecode and Go host boundaries.

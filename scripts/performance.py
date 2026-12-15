@@ -134,6 +134,7 @@ def measure_processes(binary, directory, env, samples):
         ("run_interp_loop", ["run", "--types", "loop.mk"], "499500\n"),
         ("run_vm_loop", ["run", "--engine=vm", "loop.mk"], "499500\n"),
         ("run_typed_data", ["run", "--types", "data.mk"], "6000\n"),
+        ("run_vm_module", ["run", "--engine=vm", "--module-root", ".", "entry.mk"], "42\n"),
         ("run_typed_module", ["run", "--types", "--module-root", ".", "entry.mk"], "42\n"),
     ]
     metrics = {}
