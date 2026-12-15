@@ -31,8 +31,8 @@ let add = fn(a: i64, b: i64) -> i64 { a + b };
   `(x,)` and empty parentheses remain Unit. Destructuring let supports
   nested tuples, wildcards and Unit with irrefutable shape checking. See [tuple types](tuple-types.md).
 - Arrays infer a common element type or a union. HashMap keys/values are
-  inferred separately; keys must be hashable (supported integers, Bool, String and unions
-  of these). Empty collections need an expected type or subsequent type
+  inferred separately; keys must be hashable (integers, Bool, String, their defined
+  types and unions of hashable keys). Empty collections need an expected type or subsequent type
   constraints. Mutable collections are invariant. Non-destructive push may
   return a widened array. No implicit conversion or deep copying is required.
 - Array, String and HashMap direct indexing returns T | None, even for
@@ -106,7 +106,8 @@ Contradictory branches are still checked.
 
 Types include Bool, String, Unit, None, Never, Range, numeric types,
 Array[T], HashMap[K,V], Option[T], Result[T,E], Tuple[T, ...], Matrix[T],
-Tensor[T], function signatures, unions, and declared nominal types. Never
+Tensor[T], Tensor[T,N], Iterator[T], Stream[T], dynamic interfaces,
+function signatures, unions and declared nominal types. Never
 denotes an expression with no normal result. Unions flatten nested unions,
 deduplicate members, and omit Never. Assignability supports identical
 types, widening to a containing union, Never, and None to Option[T].
@@ -114,8 +115,9 @@ Mutable containers are invariant. General overload
 solving and automatic higher-rank inference are not supported; use explicit
 annotations where necessary. See [higher-rank callable types](higher-rank-types.md).
 
-Type aliases are closed, declaration-ordered, top-level compile-time names;
-see [type declarations](type-declarations.md).
+Top-level aliases expand transparently. Generic aliases require explicit
+type arguments. See [type declarations](type-declarations.md) for forward
+references in declaration groups and rejection of alias cycles.
 
 Comma-separated multidimensional subscripts traverse the element types of
 nested collections. A read returns the leaf type or None if any coordinate
@@ -130,8 +132,8 @@ See [failure propagation](failure-propagation.md).
 Shared lexical state is available through closures capturing mutable bindings.
 See [shared state](ref-types.md).
 
-Matrix[T] is a separate invariant structural constructor with runtime
-shape. Its two integer coordinates yield T | None, and its mutable-root
+`Matrix[T]` is another spelling of `Tensor[T, 2]` with an
+invariant element type and runtime shape. Its two integer coordinates yield T | None, and its mutable-root
 element assignments check T. Rectangular literals infer their element type
 or receive a contextual Matrix[T] annotation. See [matrix types](matrix-types.md).
 
@@ -158,15 +160,15 @@ collision is a diagnostic in member expressions. See
 [member access](member-access.md).
 
 User-defined method declarations use ordinary function body checking
-with an inferred nominal receiver type and a closed monomorphic
-signature. There is no implicit receiver update. See
+with a nominal receiver. Generic receivers and method-local type arguments
+are specialized for checked calls. There is no implicit receiver update. See
 [user-defined methods](user-methods.md).
 
 ## Interface constraints
 
 Closed nominal interface contracts may constrain quantified type parameters
-with `T: InterfaceName`. Generic bodies are checked against the contract;
-all inferred or explicit instantiations require an explicit implementation
+with `T: InterfaceName` or `T: Reader + Writer`. Generic bodies are checked against the contract.
+All inferred or explicit instantiations require an explicit implementation
 visible at that site. Bounds remain in effect through higher-order
 specialization. See [interface constraints](interface-constraints.md).
 

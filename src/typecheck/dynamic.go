@@ -10,7 +10,7 @@ type dynamicCoercion struct {
 }
 
 // Only an explicitly dynamic expected type requests existential packing.
-// No implicit conversion of already-built Array/Ref or unrelated contracts.
+// Existing containers and unrelated contracts are not converted implicitly.
 func (c *checker) coerceDynamic(node ast.Expression, actual, expected *types.Type) *types.Type {
 	if expected.Kind()!=types.Dynamic || actual==nil { return actual }
 	actual=c.solver.Resolve(actual)

@@ -6,7 +6,8 @@ use such a name. A free function with the same name does not intercept a method 
 
 | Receiver | Methods |
 | --- | --- |
-| Array | len(), iter(), first(), last(), rest(), push(value), reverse(), filter(fn), sort([less]), toMatrix() |
+| Array | len(), iter(), first(), last(), rest(), push(value), reverse(), filter(fn), sort([less]) |
+| Array of Arrays | toMatrix() |
 | String | get(i), len(), contains(text), startsWith(prefix), endsWith(suffix), split(sep), replace(old, new), trim(), upper(), lower() |
 | Tuple | get(i), len() |
 | HashMap | get(key), len(), keys(), values(), entries() |
@@ -15,7 +16,8 @@ use such a name. A free function with the same name does not intercept a method 
 | [Stream](../design/stream-boundary.md) | map(fn), filter(fn), take(n), next(), collect(), close() |
 | Array, Matrix, Tensor | get(coordinates), shape(), rank(), size(), map(fn), flatten(), reshape(shape), transpose(axes), sliceAxis(axis, start, stop), broadcastTo(shape) |
 | Matrix | transpose(), toArray() |
-| Numeric Array, Matrix, Tensor | sum(axis), min(axis), max(axis), add(other), sub(other), mul(other), div(other) |
+| Numeric Array, Matrix, Tensor | add(other), sub(other), mul(other), div(other) |
+| Numeric Array, Matrix, Tensor with an axis | sum(axis), min(axis), max(axis) |
 | Numeric Array, Matrix, Tensor (nonzero rank) | matmul(other) |
 | Option / None | isSome(), unwrapOr(fallback) |
 | Result | isOk(), errorValue(), unwrapOr(fallback), andThen(fn), orElse(fn) |
@@ -42,8 +44,8 @@ new Array).
 
 Methods are not first-class bound values. To pass an operation
 as a callback, use an explicit function, e.g. fn(x) { x.len() }.
-Record callable fields retain their field values; where a field shares an
-intrinsic name and takes by-name arguments, read it into a binding first.
+A callable field on a record follows its own signature, including lazy
+parameters, even when its name matches an intrinsic.
 User-defined methods on nominal types are described in [user-defined methods](user-methods.md).
 
 The same dot syntax qualifies type members, including Enum variants and numeric conversions;

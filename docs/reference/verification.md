@@ -80,8 +80,8 @@ uses the existing rounded i64-to-f64 promotion. Other mixed-width arithmetic
 remain unsupported without explicit conversion. Numeric and boolean inputs can
 be explicitly converted to supported integers and floats; integer conversion
 truncates toward zero and checks the target range, float conversion uses
-IEEE round-to-nearest ties-to-even and rejects non-finite results. String
-parsing conversions are unsupported.
+IEEE round-to-nearest ties-to-even and rejects non-finite results. Symbolic string parsing is outside this subset. See [concrete generic calls](#concrete-generic-calls)
+for numeric `parse` on literal inputs.
 SMT queries involving floats can be more expensive; unknown and timeout
 remain non-proofs.
 
@@ -183,10 +183,8 @@ Supported operations include record construction and field access, tuple
 literals, constant and dynamic tuple indices, enum construction, and pure
 match arms over enum/tuple patterns (including bindings, wildcards and
 supported scalar literals). Branches, calls and contracts can pass or return
-these closed values. Open type parameters,
-arbitrary methods and escaping references
-are not yet supported. Unsupported syntax fails rather than approximating a
-value. Aggregate queries use ALL; solver unknown/timeouts remain non-proofs.
+these closed values. Method calls need a [known implementation](#checked-methods-and-modules).
+Open type parameters and unsupported syntax produce diagnostics. Aggregate queries use ALL; solver unknown/timeouts remain non-proofs.
 
 ## Array, Matrix, Tensor, Option and direct indexing
 
@@ -271,9 +269,8 @@ body or an unknown callback remains a diagnostic.
 
 Mutable local value updates in bounded loops and statement-level conditionals
 use the explicit loop/state option. Captured mutable state and external I/O
-remain unsupported. Public Ref operations have been removed; the old reference
-effects option is temporarily retained during internal cleanup but has no
-source-level Ref operations to verify.
+remain unsupported. The former public `Ref` operations, their heap model
+and the dedicated verifier flag have been removed. See [shared state](ref-types.md).
 
 ## Result values
 
@@ -303,7 +300,7 @@ absent entry differs from a present None payload. All out-of-domain
 integer keys are constrained to absence, and every present payload obeys
 its recursively checked type constraints. The same-width keys follow
 interpreter hash identity, not a positional index. Symbolic maps use their
-whole finite key domain, not a fixed prefix; the representation may
+whole key domain, not a fixed prefix; the representation may
 include maps larger than practical memory, a conservative overapproximation.
 
 Literals, equality, direct lookup and get, and mutable local value-path
@@ -312,7 +309,7 @@ compound and intermediate updates require existing keys. Old snapshots
 remain unchanged. Literal key/value pairs use sequential stores in source order, including
 last-writer-wins on duplicate (possibly symbolic) keys. The supported
 literal expressions are pure. keys(), values(), entries(), iteration and
-string/union keys remain unsupported. Queries using
+union key types remain unsupported. Queries using
 quantifiers can time out; unknown is never a successful proof.
 
 ## Closed unions
@@ -334,7 +331,8 @@ Array/Map comparisons recursively use semantic equality when payloads
 contain unions. Distinct nominal identities stay distinct. Generic calls
 can specialize to supported closed union descriptors. Union-receiver
 method dispatch, arbitrary open types, widening invariant collection
-representations, string values and unsupported effects remain rejected.
+representations and unsupported effects remain rejected. String equality
+uses the same byte sequences as [defined values](#defined-values).
 
 ## Bounded loop control
 

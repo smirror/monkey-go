@@ -3,7 +3,7 @@ package object
 import "monkey-go/src/types"
 
 // DynamicValue is an immutable existential package. The enclosed nominal
-// value retains ordinary value semantics; Ref payloads retain their identity.
+// value retains ordinary value semantics, including closure identity.
 type DynamicValue struct {
 	contract *types.Interface
 	layout *types.Type
