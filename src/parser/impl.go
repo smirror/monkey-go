@@ -5,6 +5,25 @@ import (
 	"monkey-go/src/token"
 )
 
+// A following colon distinguishes a shorthand type from a subscript,
+// call or record literal on a value named impl.
+func (p *Parser) tryImpl() (ast.Statement, bool) {
+	if p.receiverDeclarationStart() {
+		return p.parseImplDeclaration(), true
+	}
+	switch p.peekToken.Type {
+	case token.LBRACKET, token.LBRACE, token.LPAREN:
+		before := p.checkpoint()
+		p.nextToken()
+		receiver := p.parseTypeAtom()
+		if receiver != nil && p.peekTokenIs(token.COLON) {
+			return p.parseImplBody(&ast.ImplStatement{Token: before.parser.curToken, Receiver: receiver}), true
+		}
+		p.restore(before)
+	}
+	return nil, false
+}
+
 // impl Type { ... } or impl Type: Interface { ... }.
 func (p *Parser) parseImplDeclaration() ast.Statement {
 	node := &ast.ImplStatement{Token: p.curToken}
@@ -17,6 +36,11 @@ func (p *Parser) parseImplDeclaration() ast.Statement {
 	receiver := p.parseTypeAtom()
 	if receiver == nil { return nil }
 	node.Receiver = receiver
+	return p.parseImplBody(node)
+}
+
+func (p *Parser) parseImplBody(node *ast.ImplStatement) ast.Statement {
+	receiver := node.Receiver
 	if p.peekTokenIs(token.LBRACE) {
 		if len(node.ReceiverParameters) != 0 || receiver.Form != ast.NamedType ||
 			receiver.Qualifier.Literal != "" || len(receiver.Arguments) != 0 {

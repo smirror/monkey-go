@@ -10,7 +10,7 @@ func evalDynamicExpression(node *ast.DynamicExpression,env *object.Environment)o
 	value:=eval(node.Value,env)
 	if isEvaluationExit(value){return value}
 	if node.Target.Kind()!=types.Dynamic {return ApplySequence("widen",node.Target,[]object.Object{value})}
-	packed,ok:=object.NewDynamicValue(node.Target.DynamicContract(),value)
+	packed,ok:=object.PackDynamicValue(node.Target.DynamicContract(),node.Source,value)
 	if !ok{return newError("invalid checked dynamic interface value")}
 	return packed
 }
@@ -18,6 +18,9 @@ func evalDynamicExpression(node *ast.DynamicExpression,env *object.Environment)o
 func evalDynamicMethod(node *ast.CallExpression,field *ast.FieldExpression,packed *object.DynamicValue,env *object.Environment)object.Object{
 	required,ok:=packed.Contract().Method(field.Name.Literal)
 	if !ok{return newError("method not in dynamic interface contract")}
+	if types.IntrinsicReceiver(packed.Layout()) {
+		return evalIntrinsicMember(node, field.Name.Literal, packed.Value(), env)
+	}
 	fn,ok:=env.LookupNominalMethod(packed.Value(),field.Name.Literal)
 	if !ok{return newError("checked dynamic method is not available")}
 	signature:=types.BindReceiverOnly(fn.Signature,packed.Layout())

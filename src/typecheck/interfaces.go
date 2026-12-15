@@ -82,7 +82,14 @@ func (c *checker) satisfiesConstraint(actual *types.Type,o constraintObligation)
 		c.errorAt(o.span,"cannot infer a type satisfying interface %s; provide a concrete type or compatible constraint",o.contract.Name())
 		return false
 	}
-	if actual.Kind()!=types.Struct && actual.Kind()!=types.Enum && actual.Kind()!=types.Defined {
+	if types.IntrinsicReceiver(actual) {
+		return c.satisfiesIntrinsic(actual, o)
+	}
+	return c.satisfiesNominal(actual, o)
+}
+
+func (c *checker) satisfiesNominal(actual *types.Type, o constraintObligation) bool {
+	if actual.NominalIdentity() == "" {
 		c.errorAt(o.span,"%s does not satisfy interface %s: requires nominal method implementations",Display(actual),o.contract.Name())
 		return false
 	}
@@ -109,6 +116,18 @@ func (c *checker) satisfiesConstraint(actual *types.Type,o constraintObligation)
 
 	c.errorAt(o.span,"%s does not satisfy interface %s: missing explicit impl",Display(actual),o.contract.Name())
 	return false
+}
+
+func (c *checker) satisfiesIntrinsic(actual *types.Type, o constraintObligation) bool {
+	if _, local := o.impls[implKey{actual.ID(), o.contract.ID()}]; !local {
+		if _, imported := findImportedImpl(o.moduleImports, actual, o.contract.ID()); !imported {
+			c.errorAt(o.span, "%s does not satisfy interface %s: missing explicit impl", Display(actual), o.contract.Name())
+			return false
+		}
+	}
+	c.result.Analysis.ConstraintWitnesses = append(c.result.Analysis.ConstraintWitnesses,
+		semantic.ConstraintWitness{Span:o.span, Argument:actual, Contract:o.contract})
+	return true
 }
 
 func (c *checker) constrainedMethodCall(node *ast.CallExpression,field *ast.FieldExpression,receiver *types.Type,contract *types.Interface,ret *returns) *types.Type {

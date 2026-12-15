@@ -62,7 +62,7 @@ func (c *valueComparison) sameType(left, right Object) (bool, error) {
 		return identityEquality(l.CallableIdentity(),right.(interface{CallableIdentity() Object}).CallableIdentity())
 	case *DynamicValue:
 		r:=right.(*DynamicValue)
-		if !l.contract.Includes(r.contract){return false,nil}
+		if !l.contract.Includes(r.contract) || l.layout.ID()!=r.layout.ID(){return false,nil}
 		return c.equal(l.value,r.value)
 	case *Boolean:
 		return l.Value == right.(*Boolean).Value, nil

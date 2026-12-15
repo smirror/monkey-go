@@ -33,6 +33,7 @@ func specializeCallable(value object.Object,instance,owner *types.Type)object.Ob
 		case *ast.SpecializedExpression:
 			v.Signature=types.Substitute(v.Signature,sub)
 			v.Owner=types.Substitute(v.Owner,sub)
+		case *ast.DynamicExpression:v.Source=types.Substitute(v.Source,sub)
 		case *ast.RecordLiteral:v.Layout=types.Substitute(v.Layout,sub)
 		case *ast.EnumLiteral:v.Layout=types.Substitute(v.Layout,sub)
 		case *ast.Pattern:

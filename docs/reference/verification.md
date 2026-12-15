@@ -435,8 +435,12 @@ and constrained calls, including when the caller supplies the concrete
 witness for a generic defined by a dependency. Calls that would load a
 module inside the target function remain unsupported.
 
+The verifier rejects calls through built-in interface implementations and
+packing a built-in receiver into `dyn`. This restriction leaves the existing
+support for direct collection operations unchanged.
+
 For internal `dyn` values the verifier encodes a tagged choice of concrete
-payloads from checked conformance witnesses. It evaluates the receiver
+payloads from checked nominal conformance witnesses. It evaluates the receiver
 and arguments once and tests the safety obligation of the selected
 method. An external `dyn` parameter, including one nested in a record or
 array, can have implementations beyond the checked program. The verifier

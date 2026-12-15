@@ -94,18 +94,85 @@ registered implementation or the same enclosing rigid contract.
 The implementation must be visible at the instantiation site; subsequent
 declarations cannot retroactively satisfy earlier calls.
 
+## Explicit implementations on builtins
+
+An empty implementation can register a closed built-in type against an
+interface declared in the same source unit. The compiler checks every
+requirement against the following operations, including the exact return type.
+There are no parameters after `self`.
+
+| Receiver | Available requirements |
+| --- | --- |
+| String | `len(self) -> i64`, `iter(self) -> Iterator[String]` |
+| Array[T] | `len(self) -> i64`, `iter(self) -> Iterator[T]` |
+| Range | `iter(self) -> Iterator[i64]` |
+| HashMap[K, V], Tuple | `len(self) -> i64` |
+
+```monkey
+interface Rows { iter(self) -> Iterator[i64] }
+impl [i64]: Rows {}
+impl Range: Rows {}
+
+fn firstTwo[T: Rows](source: T) {
+    source.iter().take(2).collect()
+}
+
+let runtime: dyn Rows = range(4);
+(firstTwo([3, 4, 5]), firstTwo(runtime)) // ([3, 4], [0, 1])
+```
+
+`impl [i64]: Rows {}` and `impl Array[i64]: Rows {}` register the same
+receiver. A second declaration is an error, as is a second spelling through
+an alias. This registration does not cover `Array[String]`. A defined type
+retains its own identity. A built-in impl cannot add a method, replace one
+or bind receiver type parameters. Use a named type for custom behavior.
+
+The module declaring the interface owns the registration. Exporting the
+interface carries its built-in implementations through a direct, immutable
+root import. An importer cannot add implementations on builtins to that
+contract. It can implement the imported interface on its own nominal types.
+Identically shaped interfaces retain distinct identities.
+
+## Choosing a contract
+
+The closed result of `Rows.iter` fixes the element type for generic and
+dynamic calls. When the element type varies, pass an `Iterator[T]`
+directly. The [iterator factory](iterator.md) lets a user-defined collection
+provide one with a normal method.
+
+A two-argument comparison can use the same type parameter for both
+arguments of a comparator. For a named type the second argument can also
+appear explicitly in the contract.
+
+```monkey
+type Score = i64
+interface Rank { less(self, other: Score) -> Bool }
+impl Score: Rank {
+    less(self, other) { i64(self) < i64(other) }
+}
+let scores = [Score(3), Score(1)]
+scores.sort(fn(a, b) { a.less(b) }) // [Score(1), Score(3)]
+```
+
+This keeps the method signature callable after packing a dynamic value.
+An operand of type `Self` would require proof that both hidden types match.
+Use multiple bounds for independent requirements. Shared algorithms can
+live in ordinary generic functions without an inheritance or default-method
+lookup order. Method-local type parameters would require an open set of
+specializations at a dynamic call site. All interface requirements remain
+closed and eager.
+
 ## Execution and limitations
 
 Use `Reader` as a constraint and [`dyn Reader`](dynamic-interface.md) as a value type. Calls invoke
-the receiver's checked nominal method, not a field or a free function.
+the checked nominal method or the explicitly registered intrinsic.
 The receiver and eager arguments are evaluated once in order. Methods
 retain lexical captures and value semantics. In a typed REPL, an
 implementation is registered only when execution reaches the entire block.
 
 Typed execution (`--types`) is required. Automatic constraint inference,
-interface inheritance, generic
-interface methods, associated types, default methods, intrinsic conformance
-and user-defined operators are not supported. The checked VM supports local and imported
+interface inheritance, generic interfaces, generic requirements, associated
+types, default methods and user-defined operators remain unsupported. The checked VM supports local and imported
 witnesses and dynamic dispatch. A [typed module](typed-modules.md)
 activates exported implementations through a direct root import.
 

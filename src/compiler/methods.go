@@ -52,6 +52,9 @@ func(c *compiler) methodCall(node *ast.CallExpression)bool{
 	if site.id==0 && site.contract==nil && site.imported.Signature==nil{return false}
 	if !c.prepareMethodSite(&site){return true}
 	if c.dynamicMethod(site){return true}
+	if site.contract != nil && types.IntrinsicReceiver(c.nodeType(site.field.Left)) {
+		return c.emitCollectionCall(node, site.field.Name.Literal, site.field.Left)
+	}
 	if !c.loadMethod(site){return true}
 	c.emitMethodCall(site)
 	return true

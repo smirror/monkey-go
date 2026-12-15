@@ -94,12 +94,13 @@ separate from dynamic conformance fixtures.
 
 Checked analysis records a required method contract at each constrained
 call and the concrete binding witnesses for discharged instantiation
-obligations. Explicit impl registrations are checked by nominal receiver and
-contract identity, with an immutable declaration-order snapshot. Completion
+obligations. Empty impls on built-ins register supported operations against
+a locally declared contract. All explicit impls use receiver and contract
+identity, with an immutable declaration-order snapshot. Completion
 markers ensure unexecuted impl blocks cannot satisfy later REPL obligations.
 Concrete calls retain their statically selected lexical
-binding. Checked generic bodies execute with erased type parameters:
-the receiver's nominal declaration identity and method name select an
+binding. Built-in calls in a specialized body use the registered operation.
+The receiver's nominal declaration identity and method name select an
 executed method from an append-only, session-local registry. Entries
 retain their lexical closures; unexecuted declarations are not installed.
 Dispatch does not fall back to fields, free functions, or unrelated methods.

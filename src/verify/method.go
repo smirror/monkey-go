@@ -121,6 +121,9 @@ func (r witnessRequest) matches(w semantic.ConstraintWitness) bool {
 // A generic defined by a dependency can be instantiated by its caller.
 // Use only checked conformance evidence and retain the defining unit.
 func (e *encoder) constraintWitness(n *ast.CallExpression, contract *types.Interface, receiver *types.Type) (function, error) {
+	if types.IntrinsicReceiver(receiver) {
+		return function{}, unsupported(n, "builtin interface dispatch is unsupported")
+	}
 	name := e.callField(n).Name.Literal
 	required, ok := contract.Method(name)
 	if !ok {
