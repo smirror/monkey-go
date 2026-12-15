@@ -55,3 +55,14 @@ func TestFieldLookupOnEmptyAndScalarTypes(t *testing.T){
 	if I64.StructName()!=""{t.Fatal("scalar has nominal name")}
 	if I64.Fields()!=nil{t.Fatal("scalar has nominal layout")}
 }
+
+func TestModulePathNeedsNamespaceIdentity(t *testing.T) {
+	layout, err := NewModuleNamespace("nested/名.mk", nil)
+	if err != nil || layout.ModulePath() != "nested/名.mk" {
+		t.Fatal(layout, err)
+	}
+	ordinary, err := NewStruct(layout.StructName(), nil)
+	if err != nil || ordinary.ModulePath() != "" {
+		t.Fatal(ordinary, err)
+	}
+}

@@ -47,7 +47,7 @@ func (c *checker) staticImport(node *ast.CallExpression) *types.Type {
 		c.errorAt(node.Span(), "module loading is disabled; supply a module source")
 		return nil
 	}
-	if cached:=c.precheckedImports[node];cached!=nil{return cached}
+	if cached:=c.result.Imports[node];cached!=nil{return cached}
 	if !c.arity(node,1,1) {return nil}
 	path,ok:=node.Arguments[0].(*ast.StringLiteral)
 	if !ok {
@@ -66,8 +66,8 @@ func (c *checker) staticImport(node *ast.CallExpression) *types.Type {
 	c.note(path,types.Text)
 	c.note(node.Function,functionType([]types.Parameter{{Type:types.Text}},namespace))
 	c.result.CallModes[node]=[]semantic.ArgumentMode{semantic.Eager}
-	if c.precheckedImports==nil{c.precheckedImports=make(map[*ast.CallExpression]*types.Type)}
-	c.precheckedImports[node]=namespace
+	if c.result.Imports==nil{c.result.Imports=make(map[*ast.CallExpression]*types.Type)}
+	c.result.Imports[node]=namespace
 	return namespace
 }
 

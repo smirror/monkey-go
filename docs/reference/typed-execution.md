@@ -10,6 +10,7 @@ unsupported operations in unchecked mode.
 | [`test`](source-tools.md#running-tests) | Run each test in a fresh checked interpreter or, with `--engine=vm`, a checked VM |
 | `check` | Parse and expand macros without running the program |
 | `check --types` | Also resolve names, types and granted literal module dependencies |
+| [`check --modules`](typed-modules.md#inspecting-a-project) | Type check and report the reachable modules, source hashes and exports |
 | `run`, `repl`, no subcommand | Unchecked interpreter, with the REPL when no subcommand is given |
 | `run --types`, `repl --types` | Checked interpreter |
 | `run --engine=vm`, `repl --engine=vm` | Experimental checked bytecode VM |

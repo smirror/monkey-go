@@ -69,6 +69,16 @@ func (t *Type) FieldIndex(name string) (int, *Type, bool) {
 	return 0, nil, false
 }
 
+const modulePrefix = "module "
+
+// ModulePath identifies a checked namespace within its session.
+func (t *Type) ModulePath() string {
+	if !t.IsModuleNamespace() {
+		return ""
+	}
+	return t.structName[len(modulePrefix):]
+}
+
 // NewModuleNamespace uses a closed record layout for heterogeneous exports.
 // The name is diagnostic metadata; identity is per checked module snapshot.
 func NewModuleNamespace(path string, fields []Field) (*Type,error) {
@@ -91,7 +101,7 @@ func NewModuleNamespaceWithTypes(path string,fields []Field, exported map[string
 }
 
 func NewModuleNamespaceWithMembers(path string,fields []Field,exported map[string]ExportedType,members ModuleMembers) (*Type,error) {
-	layout,err:=NewStruct("module "+path,fields)
+	layout,err:=NewStruct(modulePrefix+path,fields)
 	if err!=nil {return nil,err}
 	for name,entry:=range exported {
 		_,_,value:=layout.FieldIndex(name)

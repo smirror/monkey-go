@@ -75,7 +75,12 @@ use [std:fs](docs/reference/standard-library.md#binary-files) with a file grant.
 ./monkey run --fs-root ./data program.mk
 ./monkey run --fs-root ./data --fs-write program.mk
 ./monkey run --module-root . main.mk
+./monkey check --modules --module-root . main.mk
 ```
+
+[Check a project](docs/reference/typed-modules.md#inspecting-a-project) with
+`--modules` to list imports, source hashes and public signatures without
+running module initializers.
 
 `--fs-root` grants program file reads; `--fs-write` additionally allows writes. `--module-root` independently grants module loading. Grants are not a process sandbox; only use trusted, dedicated directories.
 

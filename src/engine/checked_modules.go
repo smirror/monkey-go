@@ -20,6 +20,7 @@ type checkedModule struct {
 	program *ast.Program
 	checked *typecheck.Result
 	layout *types.Type
+	exportNames []string
 	constants map[associatedConstantKey]ast.Expression
 }
 
@@ -92,7 +93,7 @@ func (g *moduleGraph) check(name modulePath) (*checkedModule,[]diagnostic.Diagno
 	if len(reports)!=0 {return nil,reports}
 	executable,err:=typecheck.LowerInterpreter(checked)
 	if err!=nil {return nil,moduleReports(program.Span(),"module lowering: %s",err)}
-	return &checkedModule{program:executable,checked:checked,layout:layout,constants:g.moduleConstants(checked.Next,layout)},nil
+	return &checkedModule{program:executable,checked:checked,layout:layout,exportNames:names,constants:g.moduleConstants(checked.Next,layout)},nil
 }
 
 func moduleLayout(name modulePath,names []string,checked *typecheck.Result) (*types.Type,[]diagnostic.Diagnostic) {
