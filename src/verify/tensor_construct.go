@@ -53,25 +53,21 @@ func (e *encoder) tensorReshape(receiver, shape term, t *types.Type) (term, erro
 	count := e.tensorVolume(shape.value)
 	success := app("=", count, app("seq.len", m.data))
 	out := e.packSequence(t.Arguments()[0], shape.value, m.data)
-	reason, err := e.shapeError(count, "tensor shape mismatch or overflow")
+	reason, err := e.reshapeError(count)
 	if err != nil {
 		return term{}, err
 	}
-	value := e.sequenceResult(t, success, out, reason)
+	layout := e.layouts[t.ID()]
+	value := app("ite", success, layout.construct(0, []string{out}), layout.construct(1, []string{reason}))
 	return e.result(t, value, all(receiver.safe, shape.safe)), nil
 }
 
-func (e *encoder) sequenceResult(t *types.Type, success, value, reason string) string {
-	layout := e.layouts[t.ID()]
-	return app("ite", success, layout.construct(0, []string{value}), layout.construct(1, []string{reason}))
-}
-
-func (e *encoder) shapeError(count, reason string) (string, error) {
+func (e *encoder) reshapeError(count string) (string, error) {
 	invalid, err := e.message("invalid tensor dimension")
 	if err != nil {
 		return "", err
 	}
-	failure, err := e.message(reason)
+	failure, err := e.message("tensor shape mismatch or overflow")
 	if err != nil {
 		return "", err
 	}

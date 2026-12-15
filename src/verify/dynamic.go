@@ -54,6 +54,10 @@ func (e *encoder) packedExpression(node ast.Expression, env bindings) (term, err
 	if target.Kind() != types.Dynamic {
 		return e.widen(node, value, types.Substitute(target, e.substitution))
 	}
+	return e.packDynamic(node, value, target)
+}
+
+func (e *encoder) packDynamic(node ast.Node, value term, target *types.Type) (term, error) {
 	if types.Equal(value.typ, target) {
 		return value, nil
 	}

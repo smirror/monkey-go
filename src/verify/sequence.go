@@ -165,19 +165,9 @@ func (e *encoder) collectionLookup(n ast.Node,receiver term,coords []term,t *typ
 		if len(coords)!=1 {return term{},unsupported(n,"array lookup arity")}
 		p,present:=position(app("seq.len",receiver.value),coords[0].value)
 		return e.lookupValue(n,t,receiver.typ.Arguments()[0],present,app("seq.nth",receiver.value,p),all(receiver.safe,coords[0].safe),eager)
-	case types.Tensor:
+	case types.Tensor, types.Matrix:
 		p := e.tensorAddress(receiver, coords, eager)
 		return e.lookupValue(n, t, receiver.typ.Arguments()[0], p.present, p.item(), p.safe, eager)
-	case types.Matrix:
-		if len(coords)!=2 {return term{},unsupported(n,"matrix lookup arity")}
-		l:=e.layouts[receiver.typ.ID()]
-		rows,cols,data:=l.field(0,0,receiver.value),l.field(0,1,receiver.value),l.field(0,2,receiver.value)
-		row,rowPresent:=position(rows,coords[0].value)
-		col,colPresent:=position(cols,coords[1].value)
-		colSafe:=coords[1].safe
-		if !eager {colSafe=app("=>",rowPresent,colSafe)}
-		index:=app("+",app("*",row,cols),col)
-		return e.lookupValue(n,t,receiver.typ.Arguments()[0],all(rowPresent,colPresent),app("seq.nth",data,index),all(receiver.safe,coords[0].safe,colSafe),eager)
 	default:return term{},unsupported(n,"unsupported collection lookup")
 	}
 }

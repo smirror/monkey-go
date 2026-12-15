@@ -26,7 +26,22 @@ func (e *encoder) declareTensorFunctions() {
 `)
 }
 
-func (e *encoder) validTensor(t *types.Type, value string) (string, error) {
+func (e *encoder) registerDense(t *types.Type) error {
+	values, err := types.Apply(types.Array, t.Arguments()[0])
+	if err != nil {
+		return err
+	}
+	if t.Kind() == types.Matrix {
+		return e.registerFields(t, [][]*types.Type{{types.I64, types.I64, values}})
+	}
+	dims, _ := types.Apply(types.Array, types.I64)
+	return e.registerFields(t, [][]*types.Type{{dims, values}})
+}
+
+func (e *encoder) validDense(t *types.Type, value string) (string, error) {
+	if t.Kind() == types.Matrix {
+		return e.validMatrix(t, value)
+	}
 	e.declareTensorFunctions()
 	m := e.sequenceLayout(term{value, "true", t})
 	valid, err := e.validTensorData(m)
