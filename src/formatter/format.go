@@ -142,7 +142,11 @@ func (f *printer) space(next, compact token.TokenType) bool {
 			return false
 		}
 	}
-	switch prev {
+	return f.spaceAfter(compact)
+}
+
+func (f *printer) spaceAfter(compact token.TokenType) bool {
+	switch f.prev.Type {
 	case "", token.LPAREN, token.LBRACKET, token.INTERP_START, token.INTERP_MIDDLE, token.DOT:
 		return false
 	case token.LBRACE, token.MINUS, token.BANG, token.COMPLEMENT:

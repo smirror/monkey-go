@@ -106,22 +106,27 @@ func TestFormatConcurrentChange(t *testing.T) {
 		if code != ExitOK {
 			t.Fatal(code)
 		}
+		want := "42"
 		if changeMode {
+			want = f.before
 			if err := os.Chmod(a, 0640); err != nil {
 				t.Fatal(err)
 			}
 		} else {
-			putModule(t, dir, "a.mk", "42")
+			putModule(t, dir, "a.mk", want)
 		}
-		if err := f.replace(); err == nil || !strings.Contains(err.Error(), "file changed") {
-			t.Fatal(err)
-		}
-		if !changeMode {
-			assertSource(t, a, "42")
-		}
-		if files, err := os.ReadDir(dir); err != nil || len(files) != 1 {
-			t.Fatal(files, err)
-		}
+		assertRefusedReplacement(t, f, want)
+	}
+}
+
+func assertRefusedReplacement(t *testing.T, f sourceFormat, want string) {
+	t.Helper()
+	if err := f.replace(); err == nil || !strings.Contains(err.Error(), "file changed") {
+		t.Fatal(err)
+	}
+	assertSource(t, f.path, want)
+	if files, err := os.ReadDir(filepath.Dir(f.path)); err != nil || len(files) != 1 {
+		t.Fatal(files, err)
 	}
 }
 

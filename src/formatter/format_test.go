@@ -46,7 +46,10 @@ func checkStable(t *testing.T, in, out string) {
 func TestFormatKeepsBadSource(t *testing.T) {
 	for _, src := range []string{"let = 1", "fn f( {", "1 + /*", `f"{x"`} {
 		got, d := Format("invalid.mk", src)
-		if got != src || len(d) == 0 || d[0].Span.Source.Name != "invalid.mk" {
+		if got != src {
+			t.Fatalf("rewrote invalid input %q as %q", src, got)
+		}
+		if len(d) == 0 || d[0].Span.Source.Name != "invalid.mk" {
 			t.Fatal(src, got, d)
 		}
 	}

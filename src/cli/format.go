@@ -68,7 +68,8 @@ func outputFormat(changes []sourceFormat, mode string, streams Streams) int {
 			return ioFailure(streams.Err, err)
 		}
 	}
-	if (mode == "check" || mode == "diff") && len(changes) > 0 {
+	reportChanges := mode == "check" || mode == "diff"
+	if reportChanges && len(changes) > 0 {
 		return ExitFailure
 	}
 	return ExitOK
