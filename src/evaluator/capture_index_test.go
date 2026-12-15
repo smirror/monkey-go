@@ -13,7 +13,10 @@ func TestCaptureMissingKeyRequiresInsertion(t *testing.T) {
 		t.Fatal("missing key accepted for compound assignment")
 	}
 	old, replace, err := CaptureIndexedUpdate(h, key, true)
-	if err != nil || old != nil || replace == nil {
+	if err != nil {
+		t.Fatal(err)
+	}
+	if old != nil || replace == nil {
 		t.Fatal(old, err)
 	}
 	value := &object.Integer{Value: 42}
