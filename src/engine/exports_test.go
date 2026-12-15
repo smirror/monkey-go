@@ -42,7 +42,7 @@ func checkExportDetails(t *testing.T, got []ModuleExport, lib string) {
 	if !slices.Equal(signatures, want) {
 		t.Fatal(signatures)
 	}
-	for i, line := range []int{9, 9, 9, 9, 9, 9, 7, 9} {
+	for i, line := range []int{1, 2, 3, 6, 4, 5, 7, 9} {
 		site := got[i].Definition
 		if site.Start.Line != line || site.Source.Text != lib {
 			t.Fatal(got[i])

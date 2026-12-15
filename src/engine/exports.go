@@ -9,7 +9,7 @@ import (
 )
 
 // ModuleExport describes a final export-map entry, including type-only names.
-// A direct value binding points to its declaration. Other entries point to
+// A direct value or type binding points to its declaration. Other entries point to
 // the exported expression, which may be a re-export or a computed value.
 type ModuleExport struct {
 	Name       string
@@ -37,6 +37,7 @@ func (plan *checkedModule) describeExports() []ModuleExport {
 	a := plan.checked.Analysis
 	stmts := a.Program.Statements
 	values := stmts[len(stmts)-1].(*ast.ExpressionStatement).Expression.(*ast.TupleLiteral).Elements
+	typeSites := declarationSites(stmts)
 	signatures := plan.checked.Type.Arguments()
 	out := make([]ModuleExport, len(values))
 	for i, name := range plan.exportNames {
@@ -44,13 +45,40 @@ func (plan *checkedModule) describeExports() []ModuleExport {
 		if entry, ok := plan.layout.ExportedType(name); ok {
 			signature = typeSignature(name, entry)
 		}
-		out[i] = ModuleExport{name, signature, exportSite(plan.checked, values[i])}
+		out[i] = ModuleExport{name, signature, exportSite(plan.checked, values[i], typeSites)}
 	}
 	return out
 }
 
-func exportSite(r *typecheck.Result, value ast.Expression) token.Span {
+func declarationSites(stmts []ast.Statement) map[string]token.Span {
+	sites := make(map[string]token.Span)
+	for _, stmt := range stmts {
+		var name token.Token
+		switch n := stmt.(type) {
+		case *ast.TypeAliasStatement:
+			name = n.Name
+		case *ast.InterfaceStatement:
+			name = n.Name
+		case *ast.StructStatement:
+			name = n.Name
+		case *ast.EnumStatement:
+			name = n.Name
+		default:
+			continue
+		}
+		sites[name.Literal] = name.Span
+	}
+	return sites
+}
+
+func exportSite(r *typecheck.Result, value ast.Expression, sites map[string]token.Span) token.Span {
 	if id, ok := value.(*ast.Identifier); ok {
+		if r.Analysis.TypeExports[id] {
+			if site, ok := sites[id.Value]; ok {
+				return site
+			}
+			return id.Span()
+		}
 		binding := r.Analysis.References[id].Binding
 		if site := r.Analysis.Bindings[binding].Span; site.Source != nil {
 			return site
