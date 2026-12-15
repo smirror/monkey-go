@@ -42,8 +42,7 @@ func(c *compiler) declareTemplate(node *ast.LetStatement,fn *ast.FunctionLiteral
 }
 
 func(c *compiler) declareGenericTemplate(node ast.Node,fn *ast.FunctionLiteral,id semantic.BindingID){
-	typ:=c.nodeType(fn)
-	if poly:=c.checked.FunctionTemplate(fn);poly!=nil{typ=types.Substitute(poly,c.substitution)}
+	typ:=types.Substitute(c.checked.FunctionTemplate(fn),c.substitution)
 	frameID:=c.checked.Analysis.Functions[fn]
 	frame:=c.checked.Analysis.Frames[frameID]
 	if frame==nil || !validTemplateType(typ){c.fail(node,"invalid compiled generic template");return}

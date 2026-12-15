@@ -83,6 +83,10 @@ func (r *resolver) resolveCallTarget(expr ast.Expression, ctx context) signature
 		r.expression(expr, ctx)
 		return r.callableSignature(expr)
 	}
+	return r.bracketCallTarget(index,ctx)
+}
+
+func (r *resolver) bracketCallTarget(index *ast.IndexExpression,ctx context)signature{
 	if r.memberBracket(index,ctx) {return signature{}}
 	r.expression(index.Left, ctx)
 	sig := r.callableSignature(index.Left)
@@ -91,7 +95,7 @@ func (r *resolver) resolveCallTarget(expr ast.Expression, ctx context) signature
 		for _,arg:=range index.TypeArguments {r.typeSyntax(arg,ctx)}
 		return sig
 	}
-	if _,ok:=index.Left.(*ast.Identifier);ok && !sig.known && readOnlyCoordinates(index.Indices()) {
+	if !sig.known && ambiguousBindingCall(index){
 		r.bracketAlternatives(index,ctx)
 		return sig
 	}

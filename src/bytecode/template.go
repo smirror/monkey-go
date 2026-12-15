@@ -27,17 +27,31 @@ func (p *Program) validateTemplates() error {
 		if err := p.validateOwner(i, t); err != nil {
 			return err
 		}
-		for key, index := range t.Instances {
-			if err := p.validateInstance(uint32(i), key, index); err != nil {
-				return err
-			}
+		if err := p.validateDispatch(uint32(i), t); err != nil {
+			return err
 		}
 	}
 	return nil
 }
 
+func (p *Program) validateDispatch(template uint32, t Template) error {
+	for key, index := range t.Instances {
+		if err := p.validateInstance(template, key, index); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (t Template) validSignature() bool {
+	if t.Signature == nil {
+		return t.Parent == 0 && len(t.Instances) == 0
+	}
+	return t.Signature.Kind() == types.Quantified && types.Concrete(t.Signature)
+}
+
 func (p *Program) validateOwner(i int, t Template) error {
-	if t.Signature != nil && (t.Signature.Kind() != types.Quantified || !types.Concrete(t.Signature)) {
+	if !t.validSignature() {
 		return fmt.Errorf("invalid template signature")
 	}
 	if t.Parent == 0 {

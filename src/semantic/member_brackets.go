@@ -59,6 +59,11 @@ func(r *resolver) bracketAlternatives(index *ast.IndexExpression,ctx context){
 	r.result.MemberBrackets[index]=alternatives
 }
 
+func ambiguousBindingCall(index *ast.IndexExpression)bool{
+	_,ok:=index.Left.(*ast.Identifier)
+	return ok && readOnlyCoordinates(index.Indices())
+}
+
 func readOnlyCoordinates(coords []ast.Expression) bool {
 	for _,expr:=range coords {
 		switch node:=expr.(type) {

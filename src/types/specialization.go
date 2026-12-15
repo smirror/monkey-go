@@ -16,7 +16,7 @@ func BindMemberSpecialization(poly, instance, owner *Type) (map[ID]*Type, error)
 	if instance.Kind() == Quantified {
 		return bindPartialOwner(poly, instance, owner)
 	}
-	if poly.Kind() != Quantified || instance.Kind() != Function || !Concrete(instance) {
+	if poly.Kind() != Quantified || !concreteCallable(instance) {
 		return nil, fmt.Errorf("generic call requires a checked concrete instantiation")
 	}
 	body := poly.args[0]
@@ -27,6 +27,14 @@ func BindMemberSpecialization(poly, instance, owner *Type) (map[ID]*Type, error)
 	if err := solver.Unify(body, instance); err != nil {
 		return nil, fmt.Errorf("generic signature specialization: %w", err)
 	}
+	return solver.checkedArguments(poly, instance)
+}
+
+func concreteCallable(t *Type) bool {
+	return t.Kind() == Function && Concrete(t)
+}
+
+func (solver *Solver) checkedArguments(poly, instance *Type) (map[ID]*Type, error) {
 	replacements := make(map[ID]*Type, len(poly.bound))
 	for _, v := range poly.bound {
 		t := solver.Resolve(v)
@@ -35,17 +43,19 @@ func BindMemberSpecialization(poly, instance, owner *Type) (map[ID]*Type, error)
 		}
 		replacements[v.ID()] = t
 	}
-	if !Equal(Substitute(body, replacements), instance) {
+	if !Equal(Substitute(poly.args[0], replacements), instance) {
 		return nil, fmt.Errorf("generic specialization does not reproduce checked signature")
 	}
 	return replacements, nil
 }
 
+func concreteFamily(owner *Type) bool { return Concrete(owner) && owner.nominal != nil }
+
 func (s *Solver) bindOwner(poly, owner *Type) error {
 	if !poly.RequiresOwner() {
 		return nil
 	}
-	if !Concrete(owner) || owner.nominal == nil || len(owner.args) != poly.ownerArity {
+	if !concreteFamily(owner) || len(owner.args) != poly.ownerArity {
 		return fmt.Errorf("associated function requires explicit owner type arguments")
 	}
 	for i, arg := range owner.args {
@@ -66,11 +76,11 @@ func SpecializationKey(instance, owner *Type) ID {
 
 // A first-class member can retain its own binders after the owner is fixed.
 func bindPartialOwner(poly, instance, owner *Type) (map[ID]*Type, error) {
-	if !Concrete(owner) || owner.nominal == nil || poly.Kind() != Quantified {
+	if !concreteFamily(owner) || poly.Kind() != Quantified {
 		return nil, fmt.Errorf("invalid generic member owner")
 	}
 	n := len(owner.args)
-	if n >= len(poly.bound) || n != len(poly.bound)-len(instance.bound) {
+	if n != len(poly.bound)-len(instance.bound) {
 		return nil, fmt.Errorf("invalid generic member arity")
 	}
 	sub := make(map[ID]*Type, n)

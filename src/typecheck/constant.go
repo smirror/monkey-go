@@ -52,7 +52,7 @@ func (c *checker) constantDeclaration(node *ast.LetStatement, ret *returns) *typ
 	if len(c.result.Diagnostics) != before || actual == nil {
 		return nil
 	}
-	if !types.Concrete(actual) && (node.AssociatedType == nil || !c.inferredGenericSignatureIsClosed(actual)) {
+	if !c.resolvedConstant(node,actual) {
 		c.errorAt(node.Span(), "cannot infer const type; provide an annotation")
 		return nil
 	}
@@ -64,6 +64,11 @@ func (c *checker) constantDeclaration(node *ast.LetStatement, ret *returns) *typ
 	c.bind(node.Name, actual)
 	c.constants[c.binding(node.Name)] = folded
 	return actual
+}
+
+func(c *checker)resolvedConstant(node *ast.LetStatement,actual *types.Type)bool{
+	if node.AssociatedType!=nil{return c.inferredGenericSignatureIsClosed(actual)}
+	return types.Concrete(actual)
 }
 
 // ConstantInitializer returns a private copy of the checked, already folded

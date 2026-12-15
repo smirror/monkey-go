@@ -1,32 +1,24 @@
 package types
 
-// Count expanded descriptor occurrences without expanding nominal layouts.
-// The latter already have independent recursive-type validation. Simultaneous
-// substitution must not recursively substitute a caller's argument again.
+// WithinExpansionBudget counts descriptor occurrences without expanding
+// nominal layouts. Simultaneous substitution visits each replacement as-is.
 func WithinExpansionBudget(target *Type, replacements map[ID]*Type) bool {
 	budget := 4096
-	var visit func(*Type, int, bool) bool
-	visit = func(t *Type, depth int, substitute bool) bool {
+	var exceeds func(*Type, int, map[ID]*Type) bool
+	exceeds = func(t *Type, depth int, sub map[ID]*Type) bool {
 		budget--
-		if t == nil || budget < 0 || depth > 128 {
-			return false
+		if t == nil {
+			return true
 		}
-		if substitute && t.Kind() == Variable {
-			if arg := replacements[t.ID()]; arg != nil {
-				return visit(arg, depth+1, false)
+		if budget < 0 || depth > 128 {
+			return true
+		}
+		if t.Kind() == Variable {
+			if arg := sub[t.ID()]; arg != nil {
+				return exceeds(arg, depth+1, nil)
 			}
 		}
-		for _, arg := range t.Arguments() {
-			if !visit(arg, depth+1, substitute) {
-				return false
-			}
-		}
-		for _, param := range t.Parameters() {
-			if !visit(param.Type, depth+1, substitute) {
-				return false
-			}
-		}
-		return true
+		return t.anyChild(func(child *Type) bool { return exceeds(child, depth+1, sub) })
 	}
-	return visit(target, 0, true)
+	return !exceeds(target, 0, replacements)
 }

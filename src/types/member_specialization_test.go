@@ -20,7 +20,21 @@ func TestOwnerSpecialization(t *testing.T) {
 	}
 	partial, _ := Quantify([]*Type{u}, fn)
 	instance, _ := Callable([]Parameter{{Type: Bool}}, Bool)
-	for _, typ := range []*Type{partial, instance} {
+	checkOwnerCalls(t, poly, number, text, partial, instance)
+	if _, err := BindMemberSpecialization(partial, partial, text); err == nil {
+		t.Fatal("wrong residual arity")
+	}
+	badBody, _ := Callable([]Parameter{{Type: u}}, Text)
+	bad, _ := Quantify([]*Type{u}, badBody)
+	if _, err := BindMemberSpecialization(poly, bad, text); err == nil {
+		t.Fatal("wrong residual body")
+	}
+}
+
+func checkOwnerCalls(t *testing.T, poly, number, text *Type, signatures ...*Type) {
+	t.Helper()
+	x := poly.BoundVariables()[0]
+	for _, typ := range signatures {
 		sub, err := BindMemberSpecialization(poly, typ, number)
 		if err != nil || !Equal(sub[x.ID()], I64) {
 			t.Fatal(sub, err)
@@ -35,14 +49,7 @@ func TestOwnerSpecialization(t *testing.T) {
 			t.Fatal("ordinary cache changed")
 		}
 	}
-	if _, err := BindMemberSpecialization(partial, partial, text); err == nil {
-		t.Fatal("wrong residual arity")
-	}
-	badBody, _ := Callable([]Parameter{{Type: u}}, Text)
-	bad, _ := Quantify([]*Type{u}, badBody)
-	if _, err := BindMemberSpecialization(poly, bad, text); err == nil {
-		t.Fatal("wrong residual body")
-	}
+
 }
 
 func TestOwnerConstantExports(t *testing.T) {

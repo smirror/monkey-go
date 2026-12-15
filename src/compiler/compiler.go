@@ -103,3 +103,14 @@ func (c *compiler) fail(node ast.Node, format string, args ...any) {
 		c.failure = &diagnostic.Diagnostic{Kind: DiagnosticKind, Message: fmt.Sprintf(format, args...), Span: node.Span()}
 	}
 }
+
+func (c *compiler) typeTarget(target *types.Type) uint32 {
+	for i, t := range c.program.TypeTargets {
+		if types.Equal(t, target) {
+			return uint32(i)
+		}
+	}
+	i := uint32(len(c.program.TypeTargets))
+	c.program.TypeTargets = append(c.program.TypeTargets, target)
+	return i
+}

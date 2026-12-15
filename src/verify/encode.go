@@ -159,8 +159,8 @@ func (e *encoder) expressionValue(node ast.Expression, env bindings) (term, erro
 		return term{"true","true",typ},nil
 	case *ast.Identifier:
 		ref := e.analysis.References[n]
+		if decl:=e.constants[ref.Binding];decl!=nil {return e.checkedConstant(decl,typ)}
 		t, ok := env[ref.Binding]
-		if decl:=e.constants[ref.Binding];!ok && decl!=nil {return e.checkedConstant(decl,typ)}
 		if !ok || ref.Use != semantic.Read {
 			return term{}, unsupported(n, "nonlocal or unsupported binding")
 		}

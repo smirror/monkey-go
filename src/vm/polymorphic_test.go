@@ -25,6 +25,11 @@ func TestGenericMemberDispatch(t *testing.T) {
 	if got.Value.Inspect() != "(true, 42, 42, true, Ok(42))" {
 		t.Fatal(got.Value)
 	}
+	checkMalformedGenericDispatch(t, p)
+}
+
+func checkMalformedGenericDispatch(t *testing.T, p *bytecode.Program) {
+	t.Helper()
 	m := machine{program: p}
 	if m.resolveGeneric(0) == nil {
 		t.Fatal("missing template")

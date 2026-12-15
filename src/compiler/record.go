@@ -66,6 +66,10 @@ func (c *compiler) recordField(node *ast.FieldExpression) {
 		if !c.moduleField(node,layout,c.nodeType(node)){c.fail(node,"compiled module member is unavailable")}
 		return
 	}
+	c.projectField(node,layout)
+}
+
+func (c *compiler) projectField(node *ast.FieldExpression,layout *types.Type){
 	index, ok := c.recordPlan(node, layout, []string{node.Name.Literal})
 	if !ok {
 		return

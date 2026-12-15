@@ -22,7 +22,10 @@ func TestMemberClosureCache(t *testing.T) {
 		t.Fatal("owner cache")
 	}
 	first := specializeCallable(partial, sig, nil).(*object.Function)
-	if first != specializeCallable(partial, sig, nil) || first.GenericOrigin != fn || first.Env != fn.Env {
+	if first != specializeCallable(partial, sig, nil) {
+		t.Fatal("lost specialized body")
+	}
+	if first.GenericOrigin != fn || first.Env != fn.Env {
 		t.Fatal("closure identity")
 	}
 	if _, ok := specializeCallable(fn, sig, nil).(*object.Error); !ok {
