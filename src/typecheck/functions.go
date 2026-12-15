@@ -57,6 +57,9 @@ func (c *checker) parameterType(param *ast.Identifier, expected *types.Type) *ty
 	if expected != nil {
 		return expected
 	}
+	if input := c.inferredParameter(param); input != nil {
+		return input
+	}
 	return types.FreshVariable()
 }
 

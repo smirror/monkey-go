@@ -19,6 +19,7 @@ func (c *checker) memberCall(node *ast.CallExpression, field *ast.FieldExpressio
 		hint = methodReceiverHint(op, expected)
 	}
 	receiver := c.expression(field.Left, hint, ret)
+	c.needShape(receiver)
 	if receiver.Kind() == types.Never {
 		return receiver
 	}
@@ -93,7 +94,11 @@ func (c *checker) intrinsicMethodCall(node *ast.CallExpression, field *ast.Field
 	args := make([]*types.Type, len(synthetic.Arguments))
 	args[0] = receiver
 	call := &builtinInvocation{name: op, node: &synthetic, expected: expected, ret: ret, args: args, receiverChecked: true}
+	before := len(c.result.Diagnostics)
 	result := c.checkBuiltin(call)
+	if len(c.result.Diagnostics) != before {
+		c.needElements(receiver)
+	}
 	params := make([]types.Parameter, len(node.Arguments))
 	for i := range params {
 		params[i].Type = c.solver.Resolve(call.args[i+1])

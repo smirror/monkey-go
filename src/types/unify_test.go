@@ -61,3 +61,30 @@ func TestFunctionEvaluationModeMismatch(t *testing.T) {
 		t.Fatal("incompatible callable types accepted")
 	}
 }
+func TestUnionConstraintsUseIndependentParameterEvidence(t *testing.T) {
+	for _, result := range []*Type{I64, Text} {
+		x := FreshVariable()
+		var solver Solver
+		template := callable(t, []Parameter{{Type: applied(t, Array, x)}}, joined(t, x, I64))
+		concrete := callable(t, []Parameter{{Type: applied(t, Array, result)}}, joined(t, result, I64))
+		if err := solver.Unify(template, concrete); err != nil {
+			t.Fatal(err)
+		}
+		if !Equal(solver.Resolve(template), concrete) {
+			t.Fatal("failed to resolve function")
+		}
+	}
+}
+
+func TestUnionConstraintFailureRollsBack(t *testing.T) {
+	var solver Solver
+	x := FreshVariable()
+	left := applied(t, Tuple, joined(t, x, NoneType), x)
+	right := applied(t, Tuple, joined(t, Text, NoneType), Bool)
+	if solver.Unify(left, right) == nil {
+		t.Fatal("different unions accepted")
+	}
+	if !Equal(solver.Resolve(x), x) {
+		t.Fatal("leaked failed binding")
+	}
+}

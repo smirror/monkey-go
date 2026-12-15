@@ -56,6 +56,16 @@ let add = fn(a: i64, b: i64) -> i64 { a + b };
   annotated higher-rank boundaries. Mutable cells are not implicitly generalized.
   Higher-order callbacks use input types as contextual parameter types.
   By-name arguments check their deferred result, including local returns.
+- When a receiver, iterable, match subject or callable needs more context,
+  a later call in the same submission can supply its type. For example,
+  `fn size(xs){xs.len()}; size([1,2]); size(["a"])` only requires an array
+  constructor. Sorting without a comparator also needs the element type.
+  `fn apply(f){f(1)}; apply(fn(x){x})` uses the supplied callable's arity
+  and evaluation modes. The checker rechecks the original submission before
+  committing any bindings, using up to four passes including argument-mode
+  resolution. Annotate parameters for ambiguous receivers, conflicting
+  calls, or definitions that need to stand alone in a REPL submission.
+  Explicit generic binders stay rigid.
 - Builtin signatures are checked without executing callbacks or I/O. Computed
   import paths, general overloaded builtin values/aliases (except contextual unary int/float/string conversions), broad overload solving
   and full definite-return analysis are not supported.

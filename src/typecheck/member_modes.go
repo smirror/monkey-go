@@ -6,6 +6,7 @@ import (
 	"monkey-go/src/ast"
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/semantic"
+	"monkey-go/src/types"
 )
 
 // Member call modes must agree with both the checked callable and the
@@ -17,18 +18,22 @@ func checkWithImports(program *ast.Program, previous *State, dependencies Module
 	if len(reports) != 0 {
 		return &Result{Diagnostics: reports}
 	}
-	reconcile := memberModeReconciliation{hints: make(map[*ast.CallExpression][]semantic.ArgumentMode)}
+	reconcile := memberModeReconciliation{
+		hints:  make(map[*ast.CallExpression][]semantic.ArgumentMode),
+		inputs: make(map[inputKey]*types.Type),
+	}
 	const maxPasses = 4
 	for pass := 1; ; pass++ {
-		result := checkMemberPass(program, previous, dependencies, moduleDefinition, reconcile.hints)
-		if !reconcile.retry(result) {
+		known := len(reconcile.inputs)
+		result := checkMemberPass(program, previous, dependencies, moduleDefinition, &reconcile)
+		if !reconcile.retry(result) && len(reconcile.inputs) == known {
 			return reconcile.verify(result)
 		}
 		if pass == maxPasses {
 			result.Next = nil
 			result.Diagnostics = append(result.Diagnostics, diagnostic.Diagnostic{
 				Kind: DiagnosticKind, Span: program.Span(),
-				Message: "member argument evaluation modes did not stabilize; bind the callable explicitly",
+				Message: "argument evaluation modes or input types did not stabilize; annotate the callable explicitly",
 			})
 			return result
 		}
@@ -36,7 +41,8 @@ func checkWithImports(program *ast.Program, previous *State, dependencies Module
 }
 
 type memberModeReconciliation struct {
-	hints map[*ast.CallExpression][]semantic.ArgumentMode
+	hints  map[*ast.CallExpression][]semantic.ArgumentMode
+	inputs map[inputKey]*types.Type
 }
 
 func (r *memberModeReconciliation) retry(result *Result) bool {

@@ -103,6 +103,8 @@ type checker struct {
 	order              []ast.Node
 	solver             types.Solver
 	pendingOperators   []pendingOperator
+	inputShapes        map[inputKey]*types.Type
+	requiredShapes     map[types.ID]bool
 	generalized        map[types.ID]bool
 	flow               flowFacts
 	constants          map[semantic.BindingID]ast.Expression
@@ -145,11 +147,11 @@ func CheckModuleWithDependencies(program *ast.Program, previous *State, dependen
 	return checkWithImports(program,previous,dependencies,true)
 }
 
-func checkMemberPass(program *ast.Program, previous *State, dependencies ModuleDependencies,moduleDefinition bool,modes map[*ast.CallExpression][]semantic.ArgumentMode) *Result {
+func checkMemberPass(program *ast.Program, previous *State, dependencies ModuleDependencies,moduleDefinition bool,context *memberModeReconciliation) *Result {
 	if previous == nil || previous.names == nil {
 		previous = NewState(semantic.Options{})
 	}
-	analysis := semantic.ResolveWithCallModes(program, previous.names, modes)
+	analysis := semantic.ResolveWithCallModes(program, previous.names, context.hints)
 	result := &Result{
 		Analysis: analysis, Diagnostics: slices.Clone(analysis.Diagnostics),
 		Operations: make(map[*ast.InfixExpression]types.Operation),
@@ -172,6 +174,7 @@ func checkMemberPass(program *ast.Program, previous *State, dependencies ModuleD
 		return result
 	}
 	c := &checker{
+		inputShapes: context.inputs,
 		imports: dependencies.Import, importedConstant:dependencies.AssociatedConstant, moduleDefinition:moduleDefinition,
 		ownedNominals:cloneOrMake(previous.ownedNominals),
 		moduleImports:cloneOrMake(previous.moduleImports),
@@ -196,6 +199,8 @@ func checkMemberPass(program *ast.Program, previous *State, dependencies ModuleD
 	c.finish()
 	if len(result.Diagnostics) == 0 {
 		c.commit()
+	} else {
+		c.learnShapes()
 	}
 	return result
 }

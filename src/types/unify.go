@@ -11,6 +11,7 @@ import (
 type Solver struct {
 	bindings map[ID]*Type
 	rigid    map[ID]bool
+	unions   [][2]*Type // equality obligations local to one Unify trial
 }
 
 func (s *Solver) Unify(left, right *Type) error {
@@ -23,6 +24,12 @@ func (s *Solver) Unify(left, right *Type) error {
 	}
 	if err := trial.unify(left, right); err != nil {
 		return err
+	}
+	for _, pair := range trial.unions {
+		a, b := trial.Resolve(pair[0]), trial.Resolve(pair[1])
+		if !Equal(a, b) {
+			return mismatch(a, b)
+		}
 	}
 	s.bindings = trial.bindings
 	return nil
@@ -43,7 +50,7 @@ func (s *Solver) unify(left, right *Type) error {
 		return s.unifyQuantified(left,right)
 	}
 	if !sameShape(left, right) {
-		return mismatch(left, right)
+		return s.unmatched(left, right)
 	}
 	if err := s.unifyArguments(left.args, right.args); err != nil {
 		return err
@@ -51,9 +58,16 @@ func (s *Solver) unify(left, right *Type) error {
 	return s.unifyParameters(left.params, right.params)
 }
 
-// A union is unordered; pairing sorted members containing variables is
-// unsound. Until union-specific constraint solving is implemented, only
-// identical resolved unions unify (or bind a whole type variable).
+// A union is unordered. Other positions (e.g. a parameter of fn(T)->T|None)
+// may settle its variables. Compare after substitution, never pair members.
+func (s *Solver) unmatched(left, right *Type) error {
+	if left.Kind() == Union || right.Kind() == Union {
+		s.unions = append(s.unions, [2]*Type{left, right})
+		return nil
+	}
+	return mismatch(left, right)
+}
+
 func sameShape(left, right *Type) bool {
 	switch left.Kind() {
 	case Struct, Enum:

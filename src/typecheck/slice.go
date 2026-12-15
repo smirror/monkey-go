@@ -16,6 +16,7 @@ func (c *checker) sliceExpression(node *ast.SliceExpression, expected *types.Typ
 	case types.Array, types.String:
 		return c.sliceBounds(node, receiver, ret)
 	default:
+		c.needShape(receiver)
 		c.errorAt(node.Left.Span(), "cannot slice %s; expected Array or String", Display(receiver))
 		return nil
 	}
