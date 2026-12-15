@@ -11,6 +11,7 @@ func TestReferenceExamples(t *testing.T) {
 		page, heading, want string
 	}{
 		{"intrinsic-methods", "# Intrinsic receiver methods", "([(a, 1), (b, 2)], [3, 4], Some(6))"},
+		{"standard-library", "### String predicates", "[src/main.mk]"},
 		{"pattern-matching", "## Match guards", "42"},
 	} {
 		t.Run(example.page, func(t *testing.T) {

@@ -79,6 +79,22 @@ UTF-8 decoding units, and `"".split("")` returns an empty array.
 mapping; they do not implement locale-specific or
 multi-code-point case mappings. No normalization is performed.
 
+### String predicates
+
+```monkey
+let files = ["src/main.mk", "src/test.txt", "docs/main.mk"];
+files.filter(fn(path) {
+    path.startsWith("src/") && path.endsWith(".mk") && path.contains("main")
+}) // [src/main.mk]
+```
+
+Each predicate takes one String and returns Bool. The interpreter evaluates
+the receiver and then the argument once. Matching uses exact, case-sensitive
+bytes without Unicode normalization. An empty search string always matches.
+Prefix and suffix checks compare at most the argument length in bytes.
+Substring search scans the original string without building a split array.
+Wrong argument types and arity produce diagnostics.
+
 ## Collection functions
 
 ```monkey
