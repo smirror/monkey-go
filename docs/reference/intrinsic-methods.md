@@ -16,7 +16,7 @@ use such a name. A free function with the same name does not intercept a method 
 | Array, Matrix, Tensor | get(coordinates), shape(), rank(), size(), map(fn), flatten(), reshape(shape), transpose(axes), sliceAxis(axis, start, stop), broadcastTo(shape) |
 | Matrix | transpose(), toArray() |
 | Numeric Array, Matrix, Tensor | sum(axis), min(axis), max(axis), add(other), sub(other), mul(other), div(other) |
-| Numeric Matrix and Tensor (rank two) | matmul(other) |
+| Numeric Array, Matrix, Tensor (nonzero rank) | matmul(other) |
 | Option / None | isSome(), unwrapOr(fallback) |
 | Result | isOk(), errorValue(), unwrapOr(fallback), andThen(fn), orElse(fn) |
 

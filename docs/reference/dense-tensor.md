@@ -154,7 +154,7 @@ broadcasting operations and Result/diagnostic distinctions. The
 exact all-elements reduction overload (for example sum()) and final
 conversion method names require an API-level migration review;
 axis-based reductions retain the rank-removal contract. Batch/vector
-matmul remains a separate extension.
+products follow the explicit shape rules below.
 
 ### Implementation and acceptance
 
@@ -277,10 +277,31 @@ if there are no output lanes, the result is an empty Tensor. Invalid
 axes or oversized reduction outputs are diagnostics. Accumulate in
 increasing logical axis order; no reassociation or implicit widening.
 
-Matrix.matmul(Matrix) and Tensor.matmul(Tensor) require two compatible
-rank-two shapes, return Result of the same collection type, and compute
-each dot product in increasing inner-axis order. A zero inner dimension
-produces typed zero. Batch/vector matmul is not yet supported.
+Matmul contracts the last axis on the left with the penultimate axis
+on the right (the only axis for a right vector). All batch axes must
+match exactly. Use broadcastTo explicitly to repeat a matrix over batches.
+An unequal batch or inner shape, an oversized output or a dynamic scalar
+operand returns Err. A known rank-zero operand is a type error.
+
+| Left | Right | Shape inside Ok |
+| --- | --- | --- |
+| [k] | [k] | [] (rank-zero Tensor) |
+| [m,k] | [k] | [m] (Array) |
+| [k] | [k,n] | [n] (Array) |
+| [...batch,m,k] | [...batch,k,n] | [...batch,m,n] |
+
+A dynamic operand gives a dynamic Tensor result. A known output rank of
+two gives a Matrix. Dot products follow increasing inner-axis order.
+A zero inner dimension produces typed zero. A zero output dimension
+preserves the entire empty shape.
+
+```monkey
+[1, 2].matmul([3, 4]) // Ok(Tensor(shape=[], values=[11]))
+[1, 2; 3, 4].matmul([5, 6]) // Ok([17, 39])
+let a = Tensor.zeros[i64]([2, 3, 4])
+let b = Tensor.zeros[i64]([2, 4, 5])
+a.matmul(b).isOk() // true
+```
 
 Array, Matrix and Tensor add/sub/mul/div perform elementwise arithmetic
 on equal shapes. To broadcast, call broadcastTo explicitly before arithmetic.

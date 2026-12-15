@@ -30,6 +30,7 @@ func finishDenseReduction(op string,lanes *object.AxisReduction,element *types.T
 }
 
 func reduceLane(op string,lanes *object.AxisReduction,lane int,element *types.Type)object.Object{
+	if op=="dense_sum" && types.Equal(element,types.I64){return sumI64(lanes,lane)}
 	var acc object.Object
 	if op=="dense_sum"{acc=numericZero(element)}
 	for j:=0;j<lanes.Width();j++{
@@ -53,3 +54,15 @@ func reduceValue(op string,acc,value object.Object)object.Object{
 }
 
 func hasEmptyLane(lanes *object.AxisReduction)bool{return lanes.Width()==0&&lanes.Len()!=0}
+func sumI64(lanes *object.AxisReduction,lane int)object.Object{
+	var sum int64
+	for i:=0;i<lanes.Width();i++{
+		value,_:=lanes.At(lane,i)
+		n,ok:=value.(*object.Integer)
+		if !ok{return newError("dense operands require the same primitive numeric type")}
+		next,ok:=checkedAdd(sum,n.Value)
+		if !ok{return integerOverflow("+",sum,n.Value)}
+		sum=next
+	}
+	return &object.Integer{Value:sum}
+}

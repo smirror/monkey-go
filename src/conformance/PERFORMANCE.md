@@ -146,3 +146,27 @@ measured environment, all observed medians/ranges, artifact and initial
 bottleneck hypotheses. Use a stable-machine rerun for optimization decisions.
 
 [Interpreter, VM, storage and integer experiments (2026-12-15)](baselines/2026-12-15.md) cover the expanded fixtures and adoption decisions.
+### Ordered dense arithmetic (#373)
+
+On an Apple M4 Pro, darwin/arm64, Go 1.27.5, the medians below compare
+the checked interpreter at f1eea68 with the i64 accumulator change.
+The timed loop includes input construction. Both existing fixtures use
+zero-filled i64 tensors. They measure the kernel plus runtime overhead.
+The vector fixture uses repeated nonzero elements.
+
+| Fixture | Before ns/op | After ns/op | Before B/op | After B/op | Before allocs/op | After allocs/op |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| sum 64×64, axis 0 | 170364 | 24839 | 104424 | 71656 | 4215 | 119 |
+| matmul 16×16 | 329211 | 38484 | 89864 | 24368 | 8517 | 328 |
+| 4 transposed 8×8 products | — | 24724 | — | 19336 | — | 327 |
+| vector product, 64 entries | — | 4757 | — | 9984 | — | 117 |
+
+```sh
+go test ./src/conformance -run '^$' -bench 'BenchmarkRuntimeArrayStorageDenseNumeric' -benchmem -count=5 -cpu=1 -benchtime=200ms
+```
+
+The specialized path keeps the running i64 value unboxed, preserving
+the scalar multiply and add checks separately. Other element types keep
+their ordered scalar operations. All storage modes use the same logical
+indexing, including for transposed and broadcast views. These figures
+support local specialization only. Storage defaults remain unchanged.

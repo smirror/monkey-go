@@ -17,5 +17,5 @@ func TestDenseRankCheckedLowering(t *testing.T){
 		if len(r.Diagnostics)!=0{t.Fatal(r.Diagnostics)}
 	}
 	reject(t,"[1,2].add(1)","numeric sequences")
-	reject(t,"[1,2;].matmul([1,2])","rank-two")
+	checkType(t,"[1,2;].matmul([1,2])","Result[Array[i64],String]")
 }

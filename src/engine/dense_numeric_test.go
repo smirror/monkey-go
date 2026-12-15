@@ -25,7 +25,7 @@ func TestTypedDenseEmptyNumericIdentity(t *testing.T){
 }
 func TestTypedDenseRankAndShapeErrors(t *testing.T){
 	s:=NewSession(Options{Typed:true})
-	typedFailureWant(t,s,"Tensor.zeros[i64]([1,2,3]).matmul(Tensor.zeros[i64]([1,2,3]))","rank-two")
+	executeTypedWant(t,s,"Tensor.zeros[i64]([1,2,3]).matmul(Tensor.zeros[i64]([1,2,3])).isOk()","false")
 	executeTypedWant(t,s,"Tensor.zeros[i64]([1024,1]).matmul(Tensor.zeros[i64]([1,2048])).isOk()","false")
 	executeTypedWant(t,s,"Tensor.zeros[i64]([2,1,3]).add(Tensor.zeros[i64]([2,4])).isOk()","false")
 	typedFailureWant(t,s,"Tensor.zeros[i64]([]).sum(0)","invalid reduction axis")

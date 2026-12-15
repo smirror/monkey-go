@@ -27,7 +27,7 @@ func(r *AxisReduction)At(lane,index int)(Object,bool){
 	if lane<0||lane>=r.size{return nil,false}
 	if index<0||index>=r.Width(){return nil,false}
 	offset:=r.laneOffset(lane)+index*r.source.strides[r.axis]
-	return r.source.data[offset],true
+	return r.source.backingAt(offset),true
 }
 func(r *AxisReduction)laneOffset(lane int)int{
 	p:=r.source.offset
