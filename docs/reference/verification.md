@@ -424,8 +424,14 @@ Pure Bool match guards use ordered conditional selection: an unsuccessful patter
 [Embedded modules](standard-library.md#embedded-monkey-modules) need no
 file grant. The `std:bytes` byte-order functions use ordinary Monkey
 arithmetic. The verifier can prove `b.readU32LE(b.u32LE(x)) == some(x)`
-for every `u32` and likewise for big-endian order. Private Go primitives
-for math, text encoding, checksums and data formats have no SMT model.
+for every `u32` and likewise for big-endian order.
+
+The [time module](standard-library.md#dates-and-times) implements arithmetic
+in Monkey. The verifier checks whether adding a signed duration stays in
+range for all pairs of `i64` inputs. It also proves that adding the
+difference between any two valid instants to the first recovers the second.
+Private Go primitives for calendar conversion, regular expressions, math,
+text encoding, checksums and data formats have no SMT model.
 
 A direct call to a local nominal method (including a method defined in an
 explicit impl) may be verified using its exact checked binding. Generic

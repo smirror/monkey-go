@@ -54,7 +54,6 @@ func TestVerifyModuleMembers(t *testing.T) {
 }
 
 func TestVerifyStandardByteOrder(t *testing.T) {
-	s := engine.NewTypeSession()
 	const source = `let b=import("std:bytes")
 fn f(x:u32){
     let le=b.u32LE(x)
@@ -65,15 +64,46 @@ fn f(x:u32){
     let actual = (be.get(0), be.get(1), be.get(2), be.get(3))
     size && decoded == (some(x), some(x)) && expected == actual
 }`
-	checked := s.Analyze("bytes.mk", source)
+	proveStandard(t, source, "f")
+}
+
+func TestVerifyTimeArithmetic(t *testing.T) {
+	const source = `let t = import("std:time")
+fn valid(n: i64) { n >= -62135596800 && n <= 253402300799 }
+fn roundtrip(a: i64, b: i64) {
+    let start = t.Instant { unixSeconds: a }
+    let end = t.Instant { unixSeconds: b }
+    match t.between(start, end) {
+        Ok(duration) => valid(a) && valid(b) && t.add(start, duration) == ok(end),
+        Err(_) => !valid(a) || !valid(b)
+    }
+}
+fn add(n: i64, seconds: i64) {
+    let a = t.Instant { unixSeconds: n }
+    let d = t.Duration { seconds: seconds }
+    let fits = valid(n) && seconds >= -62135596800 - n && seconds <= 253402300799 - n
+    match t.add(a, d) {
+        Ok(b) => fits && b.unixSeconds == n + seconds,
+        Err(_) => !fits
+    }
+}`
+	proveStandard(t, source, "roundtrip", "add")
+}
+
+func proveStandard(t *testing.T, source string, functions ...string) {
+	t.Helper()
+	s := engine.NewTypeSession()
+	checked := s.Analyze("standard.mk", source)
 	if len(checked.Diagnostics) != 0 {
 		t.Fatal(checked.Diagnostics)
 	}
-	q, err := verify.BuildWithModules(checked, verify.Options{Function: "f", Prove: true}, s.CheckedModules())
-	if err != nil {
-		t.Fatal(err)
+	for _, name := range functions {
+		q, err := verify.BuildWithModules(checked, verify.Options{Function: name, Prove: true}, s.CheckedModules())
+		if err != nil {
+			t.Fatal(name, err)
+		}
+		checkQuery(t, q, verify.Verified)
 	}
-	checkQuery(t, q, verify.Verified)
 }
 
 func TestVerifyStandardPrimitivesAreUnsupported(t *testing.T) {
@@ -83,6 +113,7 @@ func TestVerifyStandardPrimitivesAreUnsupported(t *testing.T) {
 		`let c=import("std:csv");fn f(x:String){c.decode(x).isOk()}`,
 		`let j=import("std:json");fn f(x:String){j.decode(x).isOk()}`,
 		`let r=import("std:regex");fn f(x:String){r.isMatch("a",x).isOk()}`,
+		`let t=import("std:time");fn f(x:String){t.parseInstant(x).isOk()}`,
 		`let fs=import("std:fs");fn f(x:String){fs.readBytes(x).isOk()}`,
 	} {
 		s := engine.NewTypeSession()

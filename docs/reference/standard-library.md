@@ -41,15 +41,16 @@ array. Option composition adds a single tag check. These bounds exclude work
 and allocations inside callbacks and the source iterator.
 
 The embedded modules in `src/engine/stdlib` implement sequence, option,
-test and byte-order operations in Monkey. They call private Go primitives for
-numeric functions, UTF-8, checksums, data formats, regular expressions and
+test, byte-order and time arithmetic operations in Monkey. They call private
+Go primitives for calendar conversion, numeric functions, UTF-8, checksums,
+data formats, regular expressions and
 [binary files](#binary-files). The public API
 consists of the names in each module's final export map. Importing a module adds
 no global function or receiver method. The sources are compiled into the
 same release as the executable or Go host. Changing them requires a rebuild.
 
 The names `std:seq`, `std:option`, `std:math`, `std:bytes`, `std:csv`,
-`std:json`, `std:regex`, `std:test` and `std:fs` are exact and independent
+`std:json`, `std:regex`, `std:time`, `std:test` and `std:fs` are exact and independent
 of the importer's location. An unknown `std:`
 name fails during checking and is
 never sent to a host loader. Ordinary paths such as `seq.mk` still require
@@ -252,6 +253,52 @@ Count one unit per Go syntax tree node plus one per literal code point.
 For counted repetition multiply the whole subtree cost by the larger of
 the upper bound (if present) and the lower bound plus one. Each call
 compiles its pattern independently.
+
+### Dates and times
+
+`std:time` distinguishes four record types. Supply the current instant
+as data when needed. No operation reads a system clock, local timezone or
+timezone database.
+
+| Type | Meaning |
+| --- | --- |
+| `Date { year: i64, month: i64, day: i64 }` | Calendar day in the proleptic Gregorian calendar, years 1 through 9999 |
+| `Instant { unixSeconds: i64 }` | Whole seconds from 1970-01-01T00:00:00Z, from -62135596800 through 253402300799 |
+| `Duration { seconds: i64 }` | Signed elapsed seconds |
+| `Timezone { minutes: i64 }` | Fixed offset east of UTC, from -1439 through 1439 minutes. `utc` is zero |
+
+```monkey
+let t = import("std:time")
+fn delivery(text: String) -> Result[(String, String), String] {
+    let start = t.parseInstant(text)?
+    let day = t.dateAt(start, t.utc)?
+    let finish = t.add(start, t.Duration { seconds: 60 })?
+    let local = t.Timezone { minutes: 540 }
+    ok((t.formatDate(day)?, t.formatInstant(finish, local)?))
+}
+delivery("2024-03-01T00:00:00+09:00")
+// Ok((2024-02-29, 2024-03-01T00:01:00+09:00))
+```
+
+Each operation returns `Result[T, String]`. Constructing a record sets its
+fields directly. Operations check the fields they consume.
+
+| Operation | Success type | Contract |
+| --- | --- | --- |
+| `parseDate(String)`, `formatDate(Date)` | `Date`, `String` | Exact `YYYY-MM-DD` with zero padding. Invalid days give `Err(invalid_date)` |
+| `parseInstant(String)` | `Instant` | RFC 3339 whole seconds, uppercase `T`, mandatory `Z` or `±HH:MM`. Accept `+00:00`. Reject unknown offset `-00:00`, leap seconds, fractions and invalid fields with `Err(invalid_time)` |
+| `formatInstant(Instant, Timezone)` | `String` | Use the supplied offset, emitting `Z` at zero. The original offset is not stored |
+| `dateAt(Instant, Timezone)` | `Date` | Calendar day after applying the offset |
+| `add(Instant, Duration)` | `Instant` | Check the result before performing the addition |
+| `between(start: Instant, finish: Instant)` | `Duration` | Subtract start from finish, allowing negative durations |
+
+Both UTC and the requested local year must stay in range. Out-of-range
+instants and arithmetic return `Err(overflow)`. An invalid `Timezone`
+argument gives `Err(invalid_offset)`. Both parsers reject inputs above
+1 MiB with `Err(too_large)` and invalid UTF-8 with `Err(invalid_utf8)`.
+There are no daylight-saving adjustments. See the
+[offline HTTP example and host boundary](../design/stream-boundary.md#clock-and-http-decisions)
+for decoding a captured release timestamp.
 
 ## Type inspection and explicit conversions
 
