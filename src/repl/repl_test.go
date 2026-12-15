@@ -61,7 +61,7 @@ func TestInvalidBlockRemainsOneSubmission(t *testing.T) {
 	for _, line := range []string{
 		"@", `"\q"`, `f"{1} bad } more"`, `f"{1:{bad}"`, `f"outer {f"{2}\q"}"`,
 		`f"{1:{"}"}"`, `f"{1:bad { "}" }"`, `f"bad } {"}"}"`, `f"\q{"}"}"`, `f"{1} \q{ "}" }"`,
-		`f"bad } {if true { "}" } else { "}" }}"`,
+		`f"bad } {if true { "}" } else { "}" }}"`, `f"bad } { {"}": 1}.len() }"`,
 	} {
 		input := "if true {\n" + line + "\nprint(7331)\n}\n42\nexit\n"
 		var out, errors bytes.Buffer
