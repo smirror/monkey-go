@@ -41,7 +41,7 @@ func TestDefinedUnsupportedPayloadFailsClosed(t *testing.T){
 	for _,source:=range []string{
 		`type Name=String;fn f(x:Name){i64(String(x))==1}`,
 		`alias Raw=fn(i64)->i64;type Job=Raw;fn f(x:Job){Raw(x)(0)==0}`,
-		`enum List{Nil,Cons(i64,List)};type Wrapped=List;fn f(x:Wrapped){x==x}`,
+		`struct Tree{children:Array[Tree]};type Wrapped=Tree;fn f(x:Wrapped){x==x}`,
 	}{
 		checked:=engine.AnalyzeTypes("unsupported.mk",source)
 		if len(checked.Diagnostics)!=0{t.Fatal(checked.Diagnostics)}

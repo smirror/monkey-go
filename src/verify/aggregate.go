@@ -4,12 +4,12 @@ import (
 	"fmt"
 	"monkey-go/src/ast"
 	"monkey-go/src/types"
-	"strings"
 )
 
 type layout struct {
 	name string
 	variants [][]*types.Type
+	recursive bool
 }
 
 func (l layout) ctor(v int) string { return fmt.Sprintf("%sc%d",l.name,v) }
@@ -35,18 +35,19 @@ func (e *encoder) charge() error {
 	return nil
 }
 
-// Register children before parents. Recursive datatype translation is
-// not implemented; detect a cycle before expanding or emitting a layout.
 func (e *encoder) register(t *types.Type) error {
-	if t.Kind()==types.Defined{return e.register(t.DefinedBase())}
-	if types.Equal(t,types.UnitType) {return nil}
-	if _, ok := e.layouts[t.ID()]; ok { return nil }
-	if e.registerAtomic(t) { return nil }
-	if e.registering[t.ID()]{return fmt.Errorf("recursive nominal layouts are unsupported in verification: %s",t)}
-	if e.registering==nil{e.registering=make(map[types.ID]bool)}
-	e.registering[t.ID()]=true
-	defer delete(e.registering,t.ID())
+	if t.Kind()==types.Defined {return e.register(t.DefinedBase())}
+	if types.Equal(t,types.UnitType) || t.Kind()==types.Never {return nil}
+	if i, pending := e.registering[t.ID()]; pending {return e.joinLayouts(i)}
+	if _, ok := e.layouts[t.ID()]; ok {return nil}
+	if e.registerAtomic(t) {return nil}
 	if err:=e.charge();err!=nil {return err}
+	index:=e.beginLayout(t)
+	if err:=e.registerComposite(t);err!=nil {return err}
+	return e.endLayout(index)
+}
+
+func (e *encoder) registerComposite(t *types.Type) error {
 	var variants [][]*types.Type
 	switch t.Kind() {
 	case types.Struct:
@@ -67,8 +68,6 @@ func (e *encoder) register(t *types.Type) error {
 	case types.Result:
 		args:=t.Arguments()
 		variants=[][]*types.Type{{args[0]},{args[1]}}
-	case types.Never:
-		return nil
 	case types.Union:
 		for _,member:=range t.Arguments(){
 			if member.Kind()==types.None{
@@ -95,17 +94,7 @@ func (e *encoder) register(t *types.Type) error {
 		for _,field:=range fields {if err:=e.register(field);err!=nil {return err}}
 	}
 	if e.layouts==nil {e.layouts=make(map[types.ID]layout)}
-	l:=layout{fmt.Sprintf("d%d",len(e.layouts)),variants}
-	e.layouts[t.ID()]=l
-	var constructors []string
-	for v,fields:=range variants {
-		var selectors []string
-		for f,field:=range fields {
-			selectors=append(selectors,app(l.selector(v,f),e.sort(field)))
-		}
-		if len(selectors)==0 {constructors=append(constructors,"("+l.ctor(v)+")")} else {constructors=append(constructors,app(l.ctor(v),selectors...))}
-	}
-	fmt.Fprintf(&e.out,"(declare-datatype %s (%s))\n",l.name,strings.Join(constructors," "))
+	e.layouts[t.ID()]=layout{name:fmt.Sprintf("d%d",len(e.layouts)),variants:variants}
 	return nil
 }
 
@@ -142,6 +131,11 @@ func (e *encoder) valid(t *types.Type,value string) (string,error) {
 	case types.Matrix: return e.validMatrix(t,value)
 	}
 	l:=e.layouts[t.ID()]
+	if l.recursive {return app("ok"+l.name,value),nil}
+	return e.validFields(l,value)
+}
+
+func(e *encoder) validFields(l layout,value string)(string,error){
 	var cases []string
 	for v,fields:=range l.variants {
 		var constraints []string
@@ -165,6 +159,15 @@ func (e *encoder) equalValue(t *types.Type,a,b string) (string,error) {
 	if t.Kind()==types.HashMap {return e.equalMap(t,a,b)}
 	if t.Kind()==types.Array {return e.equalSequence(t,a,b)}
 	l:=e.layouts[t.ID()]
+	if l.recursive {
+		// Equality of identical SMT terms is sufficient for all valid values.
+		// The recursive branch also equates e.g. -0.0 and 0.0.
+		return app("or", app("=",a,b), app("eq"+l.name,a,b)),nil
+	}
+	return e.equalFields(l,a,b)
+}
+
+func(e *encoder) equalFields(l layout,a,b string)(string,error){
 	var cases []string
 	for v,fields:=range l.variants {
 		constraints:=[]string{l.test(v,b)}

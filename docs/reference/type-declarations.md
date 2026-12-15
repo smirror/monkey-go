@@ -274,8 +274,9 @@ types into a typed REPL session.
 
 Pattern coverage expands recursive enum domains only when a finite nested
 pattern inspects them. Bindings and wildcards cover the entire remaining
-domain without infinite expansion. The existing VM and SMT backends do not
-yet translate recursive layouts; unsupported verification fails explicitly.
+domain without infinite expansion. The VM retains the checked nominal
+layout. [SMT verification](verification.md#recursive-nominal-layout-boundary)
+supports direct and mutual recursion through product and sum types.
 
 ## Generic nominal types
 
@@ -416,8 +417,9 @@ Type identity contains only the family and arguments, not an infinitely
 expanded structural layout. Layout substitution is lazy and cached for
 each descriptor. Ordinary value semantics apply. Recursive enum coverage expands only the portions
 inspected by a finite pattern. Generic functions and methods specialize
-these layouts through their checked callable signatures. Recursive
-VM and SMT datatype translation remain unsupported.
+these layouts through their checked callable signatures. The same
+[recursive layout boundary](verification.md#recursive-nominal-layout-boundary)
+applies to non-generic and closed generic instances.
 
 ## Record literal spelling
 
