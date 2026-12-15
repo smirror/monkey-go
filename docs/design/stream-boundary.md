@@ -128,6 +128,45 @@ output. Other operations need separate contracts before introduction.
 | Incremental file reads | For now the host can supply owned line input with cancellation. A file-backed cursor would need its own lease per open file, plus limits on open handles and total bytes. Aliases, short reads and cleanup would follow the scoped input rules. |
 | Incremental writes | Keep synchronous replacement for small outputs. A future writer must define flushing, partial progress, cancellation and which error is returned at close. |
 
+## Clock and HTTP decisions
+
+The [time module](../reference/standard-library.md#dates-and-times) works on
+values. A caller can pass an explicit `Instant` to evaluate the age of a
+record, including during replay. The current clock would require a separate
+host grant with a test implementation. Calendar conversion needs no such
+grant. There is no `now()` function or HTTP client.
+
+The test in `src/engine/stdlib/response_test.mk` reads a release's
+`published_at` from an in-memory response. Run it with
+`monkey test --engine=vm src/engine/stdlib/response_test.mk` or select
+`interp`. The consumer receives a function from a logical resource key to
+`Result[Reply, String]`. It handles the status before decoding UTF-8, JSON
+and the timestamp. A redirect and an invalid response body can therefore
+be tested independently. The fixture also injects transport failures. It
+does not invoke a network stack or measure real cancellation latency.
+
+Captured responses suffice for this use case. A live consumer would
+need a host transport with the following contract before adding an API.
+
+- Each session starts without network access. A grant would bind a
+  specific key to a fixed HTTPS GET endpoint chosen by the host. No
+  caller-supplied URL, ambient credentials, inherited proxy settings,
+  redirects or automatic retries. Other grants cannot enable requests.
+- The host would set a finite deadline and request budget. The deadline
+  covers connection setup through the final body read. Cancellation
+  interrupts blocked reads and closes the owned response once. Limit
+  headers separately and count actual body bytes, including after any
+  decompression. Bound both wire and decoded body at 1 MiB each, even
+  without a declared length. A larger response fails without a prefix.
+- A completed HTTP exchange, including a 3xx or 4xx, would return a
+  status and byte array inside `Ok`. Permission, timeout, cancellation,
+  size, transport and close failures return `Err` without host details.
+  Close before returning. Preserve the first failure if close also fails.
+- A buffered response has no open handle. If a real workload requires
+  streaming, reuse the [same ownership rules](#ownership-and-termination)
+  for a leased body, including cleanup on early exit, diagnostics and
+  session teardown. Async syntax is unnecessary for this decision.
+
 ## Measurement
 
 Apple M4 Pro, darwin/arm64, Go 1.27.5. Median of five samples with the same
