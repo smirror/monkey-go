@@ -1,7 +1,6 @@
 package evaluator
 
 import (
-	"monkey-go/src/ast"
 	"monkey-go/src/builtin"
 	"monkey-go/src/object"
 	"monkey-go/src/types"
@@ -9,9 +8,8 @@ import (
 
 // Restore the canonical physical value matching a checked sequence result.
 // Keep Err and evaluator errors intact; unchecked calls retain compatibility.
-func normalizeSequenceCallResult(node *ast.CallExpression,value object.Object)object.Object{
-	if node.CheckedSignature.Kind()!=types.Function||isEvaluationExit(value){return value}
-	target:=node.CheckedSignature.Arguments()[0]
+func normalizeSequenceResult(target *types.Type,value object.Object)object.Object{
+	if target==nil||isEvaluationExit(value){return value}
 	if target.Kind()==types.Result{
 		r,ok:=value.(*object.Result)
 		if !ok{return value}

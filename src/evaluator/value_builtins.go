@@ -21,7 +21,8 @@ func LookupValueBuiltin(name string)(*object.Builtin,bool){
 // Callback execution is supplied separately by each backend.
 func LookupCollectionBuiltin(name string)(*object.Builtin,bool){
 	switch name {
-	case "iter","take","collect","next","close","entries","keys","values","len","get","push","isSome","unwrapOr","isOk","errorValue":
+	case "iter","take","collect","next","close","entries","keys","values","len","get","push","isSome","unwrapOr","isOk","errorValue",
+		"shape","rank","size","transpose","sliceAxis","flatten","toArray","toMatrix":
 		op,_:=methods.Operation(name)
 		fn,ok:=builtins[op]
 		return fn,ok

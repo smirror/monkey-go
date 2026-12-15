@@ -95,7 +95,7 @@ func(c *compiler) compileQueued(){
 func(c *compiler) callValue(n *ast.CallExpression){
 	if c.constructorCall(n) {return}
 	if c.methodCall(n) {return}
-	if c.collectionMember(n) || c.directBuiltinCall(n) {return}
+	if c.sequenceCall(n) || c.collectionMember(n) || c.directBuiltinCall(n) {return}
 	c.callCheckedValue(n)
 }
 

@@ -75,6 +75,11 @@ const (
 	BindOwner
 	ResolveGeneric
 	InputStream
+	Sequence
+	IndexStart
+	IndexGuard
+	IndexAdvance
+	UpdateDense
 )
 
 type Instruction struct {
@@ -107,14 +112,14 @@ func Decode(data []byte, pc int) (Instruction, error) {
 
 func (i Instruction) validate() error {
 	switch i.Op {
-	case Constant, Load, Store, Jump, JumpFalse, JumpTrue, Array, Matrix, HashMap, JumpBack, LoopEnter, LoopReset, LoopLeave, Range, ForEnter, ForNext, Call, Convert, Bind, Reserve, MakeClosure, CallValue, MakeTemplate, Specialize, BuiltinValue, Print, Tuple, Destructure, RecordNew, RecordField, RecordCapture, RecordCommit, CollectionMember, LoadRootMethod, EnumNew, MatchPattern, DynamicPack, DynamicResolve, UpdateBegin, UpdateField, UpdateIndex, UpdateCommit, Input, ModuleImport, ModuleFinish, LoadRootValue, NumericParser, BindOwner, ResolveGeneric:
+	case Constant, Load, Store, Jump, JumpFalse, JumpTrue, Array, Matrix, HashMap, JumpBack, LoopEnter, LoopReset, LoopLeave, Range, ForEnter, ForNext, Call, Convert, Bind, Reserve, MakeClosure, CallValue, MakeTemplate, Specialize, BuiltinValue, Print, Tuple, Destructure, RecordNew, RecordField, RecordCapture, RecordCommit, CollectionMember, LoadRootMethod, EnumNew, MatchPattern, DynamicPack, DynamicResolve, UpdateBegin, UpdateField, UpdateIndex, UpdateCommit, Input, ModuleImport, ModuleFinish, LoadRootValue, NumericParser, BindOwner, ResolveGeneric, Sequence, IndexStart, IndexGuard, UpdateDense:
 		return nil
 	case Binary:
 		if _, ok := BinarySymbol(i.Arg); ok {
 			return nil
 		}
 		return fmt.Errorf("unknown binary operator %d", i.Arg)
-	case Pop, Negate, Not, Index, Halt, Return, CheckHashKey, Arguments, MatchFail, ReadFile, WriteFile, Complement, InputStream:
+	case Pop, Negate, Not, Index, Halt, Return, CheckHashKey, Arguments, MatchFail, ReadFile, WriteFile, Complement, InputStream, IndexAdvance:
 		if i.Arg == 0 {
 			return nil
 		}

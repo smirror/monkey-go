@@ -37,7 +37,7 @@ func evalMemberCall(node *ast.CallExpression, field *ast.FieldExpression, env *o
 }
 
 func evalIntrinsicMember(node *ast.CallExpression,op string,receiver object.Object,env *object.Environment)object.Object{
-	if methods.DenseNumeric(op){return evalDenseNumericMember(node,op,receiver,env)}
+	if methods.TypedSequence(op){return evalSequenceMember(node,op,receiver,env)}
 	function, ok := builtins[op]
 	if !ok {
 		return newError("unimplemented method %s", op)
@@ -46,7 +46,5 @@ func evalIntrinsicMember(node *ast.CallExpression,op string,receiver object.Obje
 	if len(args) == 1 && isEvaluationExit(args[0]) {
 		return args[0]
 	}
-	value:=function.Fn(append([]object.Object{receiver}, args...)...)
-	if op=="reshape"||op=="broadcast_to"{return normalizeSequenceCallResult(node,value)}
-	return value
+	return function.Fn(append([]object.Object{receiver}, args...)...)
 }

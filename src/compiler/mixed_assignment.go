@@ -4,6 +4,7 @@ import(
 	"monkey-go/src/ast"
 	"monkey-go/src/bytecode"
 	"monkey-go/src/types"
+	"monkey-go/src/token"
 )
 
 func indexedPath(path ast.AssignmentPath)bool{
@@ -19,14 +20,14 @@ func(c *compiler) mixedAssignment(node *ast.InfixExpression,path ast.AssignmentP
 	layout:=c.nodeType(path.Root)
 	for i,step:=range path.Steps{
 		insert:=node.Operator=="=" && i==len(path.Steps)-1
-		if !c.mixedStep(step,layout,insert){return}
+		if !c.mixedStep(step,layout,insert,node.Token.Span){return}
 		layout=c.nodeType(step)
 	}
 	c.recordAssignmentValue(node)
 	c.emit(bytecode.UpdateCommit,slot,node.Token.Span)
 }
 
-func(c *compiler) mixedStep(step ast.Expression,layout *types.Type,insert bool)bool{
+func(c *compiler) mixedStep(step ast.Expression,layout *types.Type,insert bool,span token.Span)bool{
 	switch n:=step.(type){
 	case *ast.FieldExpression:
 		index,ok:=c.recordPlan(n,layout,[]string{n.Name.Literal})
@@ -34,16 +35,20 @@ func(c *compiler) mixedStep(step ast.Expression,layout *types.Type,insert bool)b
 		c.emit(bytecode.UpdateField,index,n.Name.Span)
 		return true
 	case *ast.IndexExpression:
-		return c.mixedIndices(n,layout,insert)
+		return c.mixedIndices(n,layout,insert,span)
 	default:
 		c.fail(step,"invalid compiled assignment path")
 		return false
 	}
 }
 
-func(c *compiler) mixedIndices(node *ast.IndexExpression,layout *types.Type,insert bool)bool{
+func(c *compiler) mixedIndices(node *ast.IndexExpression,layout *types.Type,insert bool,span token.Span)bool{
 	indices:=node.Indices()
 	for i,coordinate:=range indices{
+		if layout.Kind()==types.Matrix||layout.Kind()==types.Tensor{
+			c.updateCoordinates(indices[i:],span)
+			return true
+		}
 		element:=indexedElement(layout)
 		if element==nil{c.fail(node,"compiled indexed update requires Array or HashMap");return false}
 		c.expression(coordinate)

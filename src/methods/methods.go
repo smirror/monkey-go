@@ -79,3 +79,10 @@ func DenseNumeric(op string)bool{
 	default:return false
 	}
 }
+// TypedSequence operations restore the physical representation of the checked result.
+func TypedSequence(op string)bool{
+	switch op{
+	case "reshape","broadcast_to":return true
+	default:return DenseNumeric(op)
+	}
+}

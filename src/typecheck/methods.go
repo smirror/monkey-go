@@ -99,11 +99,7 @@ func (c *checker) intrinsicMethodCall(node *ast.CallExpression, field *ast.Field
 		params[i].Type = c.solver.Resolve(call.args[i+1])
 	}
 	c.note(field, functionType(params, result))
-	if sequenceResultMethod(op){c.result.callSignatures[node]=functionType(append([]types.Parameter{{Type:receiver}},params...),result)}
+	if methods.TypedSequence(op){c.result.callSignatures[node]=functionType(append([]types.Parameter{{Type:receiver}},params...),result)}
 	c.result.CallModes[node] = make([]semantic.ArgumentMode, len(params))
 	return result
-}
-
-func sequenceResultMethod(op string)bool{
-	return methods.DenseNumeric(op)||op=="reshape"||op=="broadcast_to"
 }
