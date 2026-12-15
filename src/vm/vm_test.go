@@ -1,6 +1,7 @@
 package vm
 
 import (
+	"bytes"
 	"monkey-go/src/bytecode"
 	"monkey-go/src/token"
 	"monkey-go/src/types"
@@ -65,4 +66,50 @@ func TestVMStackLimitAndValidation(t *testing.T) {
 	assertVMFailure(t, programForTest(t, instructions...), "overflow")
 	assertVMFailure(t, programForTest(t, bytecode.Instruction{Op: bytecode.Constant}, bytecode.Instruction{Op: bytecode.Constant}, bytecode.Instruction{Op: bytecode.Halt}), "unbalanced")
 	assertVMFailure(t, nil, "version")
+}
+
+func TestDirectCallFrame(t *testing.T) {
+	p := programForTest(t,
+		bytecode.Instruction{Op: bytecode.Constant},
+		bytecode.Instruction{Op: bytecode.Call},
+		bytecode.Instruction{Op: bytecode.Jump, Arg: 5},
+		bytecode.Instruction{Op: bytecode.Load},
+		bytecode.Instruction{Op: bytecode.Return},
+		bytecode.Instruction{Op: bytecode.Halt})
+	p.Functions = []bytecode.Function{{Entry: 3, End: 5, Slots: 1, Arity: 1}}
+	got := Run(p)
+	if len(got.Diagnostics) != 0 || got.Value.Inspect() != "1" {
+		t.Fatal(got)
+	}
+	p.Functions[0].ByName = []bool{true}
+	assertVMFailure(t, p, "direct call requires")
+	p.Functions[0] = bytecode.Function{Entry: 3, End: 5, Slots: 2, Arity: 1, Captures: []uint32{0}}
+	assertVMFailure(t, p, "direct call requires")
+}
+
+func TestRejectInvalidTailBeforeOutput(t *testing.T) {
+	p := programForTest(t, bytecode.Instruction{Op: bytecode.Constant}, bytecode.Instruction{Op: bytecode.Print, Arg: 1}, bytecode.Instruction{Op: bytecode.Halt})
+	var out bytes.Buffer
+	opts := Options{Stdout: &out}
+	s := NewSession(opts)
+	bad := *p
+	bad.Code = bytes.Clone(p.Code)
+	bad.Code[len(bad.Code)-bytecode.InstructionWidth] = 0
+	if got := RunWithOptions(&bad, opts); len(got.Diagnostics) != 1 {
+		t.Fatal(got, out.String())
+	}
+	rejected, accepted := s.Append(&bad)
+	if accepted || len(rejected.Diagnostics) != 1 {
+		t.Fatal(rejected)
+	}
+	if out.Len() != 0 {
+		t.Fatalf("output from rejected image: %q", out.String())
+	}
+	got, accepted := s.Append(p)
+	if !accepted || len(got.Diagnostics) != 0 {
+		t.Fatal(got)
+	}
+	if out.String() != "1\n" {
+		t.Fatal(out.String())
+	}
 }

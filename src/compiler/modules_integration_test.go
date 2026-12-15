@@ -1,6 +1,7 @@
 package compiler_test
 
 import (
+	"reflect"
 	"testing"
 
 	"monkey-go/src/compiler"
@@ -54,13 +55,22 @@ func TestModuleLinkingAcrossUnits(t *testing.T) {
 			if len(p.Modules) != len(analysis.CheckedModules()) {
 				t.Fatal("duplicate module plan")
 			}
-			got := vm.Run(p)
-			if len(got.Diagnostics) != 0 {
-				t.Fatal(got.Diagnostics)
+			var replay compiler.Session
+			again, diagnostics := replay.CompileWithModules(checked, units)
+			if !reflect.DeepEqual(p, again) {
+				t.Fatalf("same checked modules produced different bytecode: %v", diagnostics)
 			}
-			if got.Value.Inspect() != "42" {
-				t.Fatal(got.Value.Inspect())
-			}
+			assertModuleAnswer(t, vm.Run(p))
 		})
+	}
+}
+
+func assertModuleAnswer(t *testing.T, got vm.Result) {
+	t.Helper()
+	if len(got.Diagnostics) != 0 {
+		t.Fatal(got.Diagnostics)
+	}
+	if got.Value.Inspect() != "42" {
+		t.Fatal(got.Value.Inspect())
 	}
 }

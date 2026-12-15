@@ -61,6 +61,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - directory: src/bytecode
+            target: FuzzInstructionCodec
           - directory: src/lexer
             target: FuzzLexer
           - directory: src/parser

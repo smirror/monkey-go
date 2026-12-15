@@ -15,3 +15,29 @@ func TestVMREPLFailureRecovery(t *testing.T){
 	if code!=ExitOK || !strings.Contains(out,">> 2\n"){t.Fatal(code,out,errOut)}
 	if !strings.Contains(errOut,"division by zero") || !strings.Contains(errOut,"identifier not found"){t.Fatal(errOut)}
 }
+
+func TestCheckedREPLParityAfterFailure(t *testing.T) {
+	const input = `let mut n=38
+fn next(){n+=1;n}
+macro twice(x) quote {unquote(x)+unquote(x)}
+next()
+input()
+exit
+print(next());1/0
+print(next());let bad:i64=true
+twice(next())
+n
+exit
+`
+	code, out, diag := invoke([]string{"repl", "--types"}, input)
+	if code != ExitOK || !strings.Contains(out, ">> Ok(Some(exit))\n>> 40\n>> >> 83\n>> 42\n") {
+		t.Fatal(code, out, diag)
+	}
+	if !strings.Contains(diag, "<repl:6>:1:16: runtime error") || !strings.Contains(diag, "<repl:7>:1:27: type error") {
+		t.Fatal(diag)
+	}
+	got, stdout, stderr := invoke([]string{"repl", "--engine=vm"}, input)
+	if got != code || stdout != out || stderr != diag {
+		t.Fatalf("VM: %d %q %q, checked interpreter: %d %q %q", got, stdout, stderr, code, out, diag)
+	}
+}
