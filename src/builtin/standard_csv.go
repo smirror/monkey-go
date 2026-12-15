@@ -43,12 +43,19 @@ func csvFields(table *object.Array, index, width, remaining int) ([]string, obje
 	if !ok {
 		return nil, runtimeError("expected Array[String]")
 	}
-	if row.Len() == 0 || (index > 0 && row.Len() != width) {
+	if index == 0 {
+		width = row.Len()
+	}
+	if width == 0 || row.Len() != width {
 		return nil, dataError("row_width")
 	}
 	if row.Len() > maxDataItems/table.Len() {
 		return nil, dataError("too_large")
 	}
+	return csvStrings(row, remaining)
+}
+
+func csvStrings(row *object.Array, remaining int) ([]string, object.Object) {
 	fields := make([]string, row.Len())
 	for i := range fields {
 		v, _ := row.At(int64(i))

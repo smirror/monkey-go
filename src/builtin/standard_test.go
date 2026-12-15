@@ -86,6 +86,9 @@ func TestStandardByteLimits(t *testing.T) {
 			t.Fatal(result)
 		}
 	}
+}
+
+func TestInvalidUTF8(t *testing.T) {
 	bad := &object.String{Value: "\xff"}
 	for _, result := range []object.Object{encodeUTF8(bad), decodeCSV(bad), encodeCSV(&object.Array{Elements: []object.Object{stringArray([]string{bad.Value})}})} {
 		if result.Inspect() != "Err(invalid_utf8)" {

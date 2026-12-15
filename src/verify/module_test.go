@@ -59,10 +59,11 @@ func TestVerifyStandardByteOrder(t *testing.T) {
 fn f(x:u32){
     let le=b.u32LE(x)
     let be=b.u32BE(x)
-    le.len()==4 && be.len()==4 &&
-    b.readU32LE(le)==some(x) && b.readU32BE(be)==some(x) &&
-    le.get(0)==be.get(3) && le.get(1)==be.get(2) &&
-    le.get(2)==be.get(1) && le.get(3)==be.get(0)
+    let size = (le.len(), be.len()) == (4, 4)
+    let decoded = (b.readU32LE(le), b.readU32BE(be))
+    let expected = (le.get(3), le.get(2), le.get(1), le.get(0))
+    let actual = (be.get(0), be.get(1), be.get(2), be.get(3))
+    size && decoded == (some(x), some(x)) && expected == actual
 }`
 	checked := s.Analyze("bytes.mk", source)
 	if len(checked.Diagnostics) != 0 {
