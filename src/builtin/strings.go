@@ -69,3 +69,21 @@ func applyStrings(name string, arity int, args []object.Object, operation func([
 func stringArgumentError(name string, position int, value object.Object) object.Object {
 	return runtimeError("argument %d to `%s` must be STRING, got %s", position, name, value.Type())
 }
+
+func Contains(args ...object.Object) object.Object {
+	return stringPredicate("contains", args, strings.Contains)
+}
+
+func StartsWith(args ...object.Object) object.Object {
+	return stringPredicate("startsWith", args, strings.HasPrefix)
+}
+
+func EndsWith(args ...object.Object) object.Object {
+	return stringPredicate("endsWith", args, strings.HasSuffix)
+}
+
+func stringPredicate(name string, args []object.Object, test func(string, string) bool) object.Object {
+	return applyStrings(name, 2, args, func(values []string) object.Object {
+		return &object.Boolean{Value: test(values[0], values[1])}
+	})
+}

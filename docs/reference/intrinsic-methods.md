@@ -7,7 +7,7 @@ use such a name. A free function with the same name does not intercept a method 
 | Receiver | Methods |
 | --- | --- |
 | Array | len(), iter(), first(), last(), rest(), push(value), reverse(), filter(fn), sort([less]), toMatrix() |
-| String | get(i), len(), split(sep), replace(old, new), trim(), upper(), lower() |
+| String | get(i), len(), contains(text), startsWith(prefix), endsWith(suffix), split(sep), replace(old, new), trim(), upper(), lower() |
 | Tuple | get(i), len() |
 | HashMap | get(key), len(), keys(), values(), entries() |
 | Range | iter() |
