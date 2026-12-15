@@ -4,6 +4,7 @@ import (
 	"monkey-go/src/engine"
 	"monkey-go/src/fileio"
 	"monkey-go/src/verify"
+	"strings"
 	"testing"
 )
 
@@ -49,6 +50,45 @@ func TestVerifyModuleMembers(t *testing.T) {
 		`fn f(x:i64){lib.id(x)+1>x}`:                                                       verify.Failed,
 	} {
 		t.Run(source, func(t *testing.T) { moduleProof(t, source, want) })
+	}
+}
+
+func TestVerifyStandardByteOrder(t *testing.T) {
+	s := engine.NewTypeSession()
+	const source = `let b=import("std:bytes")
+fn f(x:u32){
+    let le=b.u32LE(x)
+    let be=b.u32BE(x)
+    le.len()==4 && be.len()==4 &&
+    b.readU32LE(le)==some(x) && b.readU32BE(be)==some(x) &&
+    le.get(0)==be.get(3) && le.get(1)==be.get(2) &&
+    le.get(2)==be.get(1) && le.get(3)==be.get(0)
+}`
+	checked := s.Analyze("bytes.mk", source)
+	if len(checked.Diagnostics) != 0 {
+		t.Fatal(checked.Diagnostics)
+	}
+	q, err := verify.BuildWithModules(checked, verify.Options{Function: "f", Prove: true}, s.CheckedModules())
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkQuery(t, q, verify.Verified)
+}
+
+func TestVerifyStandardPrimitivesAreUnsupported(t *testing.T) {
+	for _, source := range []string{
+		`let m=import("std:math");fn f(x:f64){m.sqrt(x).isOk()}`,
+		`let b=import("std:bytes");fn f(x:String){b.encodeUTF8(x).isOk()}`,
+		`let c=import("std:csv");fn f(x:String){c.decode(x).isOk()}`,
+	} {
+		s := engine.NewTypeSession()
+		checked := s.Analyze("entry.mk", source)
+		if len(checked.Diagnostics) != 0 {
+			t.Fatal(checked.Diagnostics)
+		}
+		if _, err := verify.BuildWithModules(checked, verify.Options{Function: "f"}, s.CheckedModules()); err == nil || !strings.Contains(err.Error(), "verification unsupported") {
+			t.Fatal(source, err)
+		}
 	}
 }
 

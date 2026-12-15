@@ -6,7 +6,7 @@ See [receiver methods](intrinsic-methods.md) for the available methods and
 
 ## Embedded Monkey modules
 
-The checked interpreter and VM include two modules written in Monkey.
+The checked interpreter and VM include the standard modules listed below.
 Use `--types` or `--engine=vm`. No module root or data-file grant is needed.
 
 ```monkey
@@ -39,18 +39,105 @@ step reads at most two array positions and does not build an intermediate
 array. Option composition adds a single tag check. These bounds exclude work
 and allocations inside callbacks and the source iterator.
 
-The runtime supplies indexing, iteration and tagged values. The modules
-implement the algorithms in `src/engine/stdlib/*.mk` and
-expose only the names in their final export maps. Importing a module adds
+The modules in `src/engine/stdlib/*.mk` implement sequence, option and
+byte-order operations in Monkey. They call private Go primitives for
+numeric functions, UTF-8, checksums and data formats. The public API
+consists of the names in each module's final export map. Importing a module adds
 no global function or receiver method. The sources are compiled into the
 same release as the executable or Go host. Changing them requires a rebuild.
 
-The names `std:seq` and `std:option` are exact and independent of the
-importer's location. An unknown `std:` name fails during checking and is
+The names `std:seq`, `std:option`, `std:math`, `std:bytes` and `std:csv`
+are exact and independent of the importer's location. An unknown `std:`
+name fails during checking and is
 never sent to a host loader. Ordinary paths such as `seq.mk` still require
 a separate source grant. Type checking loads only referenced modules.
 Each session caches the checked source and initializes a module on first
 execution. See [typed modules](typed-modules.md) for cache and export rules.
+
+### Math
+
+Import `std:math` for `sqrt`, `log` (natural logarithm), `sin`, `cos`,
+`tan` (radians) and `pow(base, exponent)`. These functions take `f64`
+arguments and return `Result[f64, String]`.
+
+```monkey
+let math = import("std:math")
+let roots = [0.0, 4.0, 9.0].map(math.sqrt);
+(roots, math.sqrt(-1.0)) // ([Ok(0.0), Ok(2.0), Ok(3.0)], Err(domain))
+```
+
+The functions use Go's binary64 math operations. A typed integer or
+`f32` needs an explicit `f64(x)`. Widening a finite `f32` preserves its
+stored value. Converting a large integer can round it, including
+`9007199254740993` to `9007199254740992`. An explicit `f32` conversion of
+a successful result rounds again to binary32 and rejects non-finite results.
+Do not rely on identical last bits for transcendental functions across hosts.
+
+Negative square roots, nonpositive logarithms, zero raised to a negative
+power and negative bases with non-integral exponents give `Err(domain)`.
+`pow(0.0, 0.0)` returns `Ok(1.0)`. Overflow gives `Err(overflow)`, and
+underflow can produce a subnormal or zero. A non-finite host argument
+gives `Err(non_finite)`. Errors in the argument expression itself, such as
+division by zero, occur before the call.
+
+### Bytes and checksums
+
+`std:bytes` uses ordinary `[u8]` arrays. Conversions preserve byte order
+and produce independent values. `encodeUTF8(String)` and
+`decodeUTF8([u8])` return a Result with a byte array and a String,
+respectively. They preserve NUL bytes and Unicode spelling. Malformed
+text gives `Err(invalid_utf8)` without substituting replacement characters.
+`sha256([u8])` returns a Result containing 64 lowercase hex digits computed
+with Go's `crypto/sha256`. Each of these three functions accepts at most
+1 MiB of input and returns `Err(too_large)` above it. Error payloads are
+strings.
+
+```monkey
+let bytes = import("std:bytes")
+fn checksum(text: String) -> Result[String, String] {
+    bytes.sha256(bytes.encodeUTF8(text)?)
+}
+checksum("abc") // Ok(ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad)
+```
+
+`u32LE` and `u32BE` encode one `u32` into four bytes, least or most
+significant byte first. `readU32LE` and `readU32BE` accept exactly four
+bytes and return `Option[u32]`. A shorter or longer array gives `None`.
+
+```monkey
+let bytes = import("std:bytes")
+let data = bytes.u32BE(305419896);
+(data, bytes.readU32BE(data), bytes.readU32LE([1])) // ([18, 52, 86, 120], Some(305419896), None)
+```
+
+### CSV
+
+`std:csv` reads and writes comma-separated Unicode text. `decode(String)`
+returns `Result[[[String]], String]` and `encode([[String]])` returns
+`Result[String, String]`. A header is an ordinary row. The codec preserves
+spaces and leading zeros, with no type inference.
+
+```monkey
+let csv = import("std:csv")
+let rows = [["id", "name"], ["01", "Lima, Perú"]]
+fn roundTrip(table: [[String]]) -> Result[[[String]], String] {
+    csv.decode(csv.encode(table)?)
+}
+roundTrip(rows) // Ok([[id, name], [01, Lima, Perú]])
+```
+
+- Double quotes surround fields containing commas, quotes or newlines.
+  A pair of quotes represents one quote inside a quoted field. The writer
+  terminates each record with LF and quotes a single empty field as `""`.
+  The reader ignores blank lines and normalizes CRLF to LF even inside
+  quoted fields, following Go's `encoding/csv`.
+- An empty table encodes as an empty string. Rows must have the same
+  positive field count. Invalid widths give `Err(row_width)`, malformed
+  quoting gives `Err(invalid_csv)`, and malformed UTF-8 gives
+  `Err(invalid_utf8)`.
+- The text and encoded output are each limited to 1 MiB. A table can have
+  at most 65,536 fields in total. Exceeding a limit gives `Err(too_large)`.
+  These functions perform no file operations.
 
 ## Type inspection and explicit conversions
 

@@ -1,6 +1,9 @@
 package conformance
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 const mathModule = `let math=import("std:math");`
 const bytesModule = `let b=import("std:bytes");`
@@ -11,6 +14,15 @@ func TestStandardMath(t *testing.T) {
 	checkValue(t, mathModule+`(math.pow(2.0,8.0),math.sin(0.0),math.cos(0.0),math.tan(0.0),math.log(1.0))`, "(Ok(256.0), Ok(0.0), Ok(1.0), Ok(0.0), Ok(0.0))")
 	checkValue(t, mathModule+`(math.sqrt(-1.0),math.log(0.0),math.pow(-2.0,0.5),math.pow(0.0,-1.0),math.pow(1e308,2.0))`, "(Err(domain), Err(domain), Err(domain), Err(domain), Err(overflow))")
 	checkValue(t, mathModule+`let n:f32=9.0;let mathSqrt=fn(x){x};(mathSqrt(42),math.sqrt(f64(n)))`, "(42, Ok(3.0))")
+}
+
+func TestStandardMathEdges(t *testing.T) {
+	checkValue(t, mathModule+`(math.pow(0.0,0.0),math.pow(1e-308,2.0),math.sqrt(-0.0),math.pow(-2.0,3.0))`, "(Ok(1.0), Ok(0.0), Ok(-0.0), Ok(-8.0))")
+	checkValue(t, mathModule+`let v:u64=9007199254740993;math.pow(f64(v),1.0)`, "Ok(9.007199254740992e+15)")
+	got := compareChecked(t, mathModule+`math.sqrt(1e308*1e308)`)
+	if len(got.Diagnostics) != 1 || !strings.Contains(got.Diagnostics[0].Message, "non-finite float value") {
+		t.Fatal(got)
+	}
 }
 
 func TestStandardBytes(t *testing.T) {

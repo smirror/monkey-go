@@ -569,7 +569,8 @@ print(math["add"](20, 22)); // 42
 ```
 
 The `import(path)` builtin accepts the exact [embedded module names](standard-library.md#embedded-monkey-modules)
-`std:seq` and `std:option` in checked code. The reserved `std:` prefix
+`std:seq`, `std:option`, `std:math`, `std:bytes` and `std:csv` in checked code.
+The reserved `std:` prefix
 never resolves to a host file. Loading a file module requires an explicit
 host-owned module-source capability, independent of file-I/O grants.
 Source loading is rooted, relative, UTF-8, regular-file text limited to

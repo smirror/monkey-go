@@ -2,12 +2,12 @@ package bytecode
 
 import "monkey-go/src/builtin"
 
-// Stable in-memory operands for capability-free prelude values. File,
-// import, input, output and callback execution require separate support.
+// Stable in-memory operands for capability-free functions only.
+// File, import, input, output and callbacks use separate support.
 var valueBuiltinNames = func() []string {
-	names := []string{"int","float","string","type","range","some","none","ok","err"}
+	names := []string{"int", "float", "string", "type", "range", "some", "none", "ok", "err"}
 	for fn := range builtin.StandardFunctions() {
-		names = append(names,fn.Name)
+		names = append(names, fn.Name)
 	}
 	return names
 }()

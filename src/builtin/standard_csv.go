@@ -37,7 +37,18 @@ func decodeCSV(args ...object.Object) object.Object {
 	return Ok(&object.Array{Elements: rows})
 }
 
-func csvFields(row *object.Array, remaining int) ([]string, object.Object) {
+func csvFields(table *object.Array, index, width, remaining int) ([]string, object.Object) {
+	item, _ := table.At(int64(index))
+	row, ok := item.(*object.Array)
+	if !ok {
+		return nil, runtimeError("expected Array[String]")
+	}
+	if row.Len() == 0 || (index > 0 && row.Len() != width) {
+		return nil, dataError("row_width")
+	}
+	if row.Len() > maxDataItems/table.Len() {
+		return nil, dataError("too_large")
+	}
 	fields := make([]string, row.Len())
 	for i := range fields {
 		v, _ := row.At(int64(i))
@@ -63,24 +74,11 @@ func encodeCSV(args ...object.Object) object.Object {
 	writer := csv.NewWriter(&out)
 	width := 0
 	for i := range table.Len() {
-		item, _ := table.At(int64(i))
-		row, ok := item.(*object.Array)
-		if !ok {
-			return runtimeError("expected Array[String]")
-		}
-		if i == 0 {
-			width = row.Len()
-		}
-		if width == 0 || row.Len() != width {
-			return dataError("row_width")
-		}
-		if width > maxDataItems/table.Len() {
-			return dataError("too_large")
-		}
-		fields, failure := csvFields(row, maxDataBytes-out.Len())
+		fields, failure := csvFields(table, i, width, maxDataBytes-out.Len())
 		if failure != nil {
 			return failure
 		}
+		width = len(fields)
 		if err := writeCSVRow(writer, &out, fields); err != nil {
 			return dataError("invalid_csv")
 		}

@@ -60,6 +60,9 @@ func BenchmarkStandardModules(b *testing.B) {
 func benchmarkStandardSubmissions(b *testing.B, newSession Factory) {
 	for _, tc := range []struct{ name, source string }{
 		{"plain", "42"},
+		{"sqrt", `match import("std:math").sqrt(1764.0){Ok(v)=>i64(v),Err(_)=>0}`},
+		{"bytes", `let b=import("std:bytes");match b.readU32BE(b.u32BE(42)){Some(v)=>i64(v),None=>0}`},
+		{"csv", `match import("std:csv").decode("a,b\n1,2\n"){Ok(rows)=>40+rows.len(),Err(_)=>0}`},
 		{"import", `import("std:seq");42`},
 		{"fold", `import("std:seq").fold(range(7).iter(),21,fn(a,n){a+n})`},
 	} {
