@@ -5,6 +5,7 @@ let math = import("std:math")
 let bytes = import("std:bytes")
 let csv = import("std:csv")
 let json = import("std:json")
+let regex = import("std:regex")
 
 fn test_fold() -> Bool {
     seq.fold(range(7).iter(), 0, fn(a, n) { a + 2 * n }) == 42
@@ -34,4 +35,11 @@ fn test_csv() -> Result[Unit, String] {
 fn test_json() -> Result[Unit, String] {
     let text = "[null,9007199254740993,-0.00E+2]"
     test.equal(json.encode(json.decode(text)?)?, text)
+}
+
+fn test_regex() -> Result[Unit, String] {
+    test.assert(regex.isMatch("^\\p{Han}+$", "言語")?, "expected Han text")?
+    let groups: [String?] = [some("x"), none(), some("")]
+    test.equal(regex.captures("(a)?x()", "x")?, some(groups))?
+    test.equal(regex.replaceFirst("x", "xx", "$1")?, "$1x")
 }

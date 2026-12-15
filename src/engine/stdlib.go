@@ -33,6 +33,9 @@ var jsonSource string
 //go:embed stdlib/math.mk
 var mathSource string
 
+//go:embed stdlib/regex.mk
+var regexSource string
+
 //go:embed stdlib/test.mk
 var testSource string
 
@@ -53,6 +56,7 @@ var standardSources = map[modulePath]string{
 	"std:json":   jsonSource,
 	"std:math":   mathSource,
 	"std:option": optionSource,
+	"std:regex":  regexSource,
 	"std:seq":    sequenceSource,
 	"std:test":   testSource,
 }
