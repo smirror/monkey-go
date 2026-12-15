@@ -32,6 +32,10 @@ func TestInputBalanceIgnoresStringsAndComments(t *testing.T) {
 		input string
 		want  bool
 	}{
+		{`f"line {1 +`, true},
+		{`f"outer {f"inner {1}"`, true},
+		{`f"{{{1}}}"`, false},
+		{`f"{1} bad } text"`, false},
 		{"for i in range(3) {\n", true},
 		{"for i in range(3) {\n i;\n}\n", false},
 		{"for i in [\n1, 2] { }\n", false},

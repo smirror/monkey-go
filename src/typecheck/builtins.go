@@ -13,7 +13,7 @@ type builtinRule struct {
 
 var builtinArities = map[string]builtinRule{
 	"type": {1, 1}, "int": {1, 1}, "float": {1, 1}, "string": {1, 1},
-	"contains": {2, 2}, "startsWith": {2, 2}, "endsWith": {2, 2},
+	"format": {2, 2}, "contains": {2, 2}, "startsWith": {2, 2}, "endsWith": {2, 2},
 	"split": {2, 2}, "replace": {3, 3}, "trim": {1, 1}, "upper": {1, 1}, "lower": {1, 1},
 	"some": {1, 1}, "none": {0, 0}, "is_some": {1, 1}, "unwrap_or": {2, 2},
 	"ok": {1, 1}, "err": {1, 1}, "is_ok": {1, 1}, "error_value": {1, 1},
@@ -71,11 +71,27 @@ func (c *checker) builtinArg(call *builtinInvocation, index int, expected *types
 }
 
 func (c *checker) checkBuiltin(call *builtinInvocation) *types.Type {
+	if call.name == "format" {
+		return c.formatScalar(call)
+	}
 	if call.name == "Iterator.unfold" {
 		return c.unfoldIterator(call)
 	}
 	if methods.DenseNumeric(call.name){return c.denseNumericBuiltin(call)}
 	return c.checkNonNumericBuiltin(call)
+}
+
+func (c *checker) formatScalar(call *builtinInvocation) *types.Type {
+	receiver := c.builtinArg(call, 0, nil)
+	c.builtinArg(call, 1, types.Text)
+	arg := call.node.Arguments[1]
+	spec, ok := arg.(*ast.StringLiteral)
+	if !ok {
+		c.errorAt(arg.Span(), "format requires a string literal")
+	} else if err := methods.CheckFormat(c.solver.Resolve(receiver), spec.Value); err != nil {
+		c.errorAt(arg.Span(), "%s", err)
+	}
+	return types.Text
 }
 
 func(c *checker)checkNonNumericBuiltin(call *builtinInvocation)*types.Type{

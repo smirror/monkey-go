@@ -105,6 +105,55 @@ functions and Unit are not silently stringified.
 These explicit conversions do not change implicit arithmetic, equality,
 truthiness, hash-key or range rules. See [fixed-width numbers](fixed-numeric.md) for additional numeric widths and conversions.
 
+## Scalar formatting
+
+`value.format(spec)` returns a String. An empty specifier uses `string(value)`
+on primitive integers, floats, Bool and String. This is the only built-in
+format for Bool. A nonempty specifier ends with one of the following letters.
+
+| Receiver | Letter | Result |
+| --- | --- | --- |
+| Integer of any supported width | `b`, `o`, `d`, `x`, `X` | Binary, octal, decimal or hexadecimal digits without a prefix. Negative values keep their minus sign. `X` uses uppercase letters. |
+| f32, f64 | `f` | Fixed decimal with six fractional digits by default. `.2f` rounds to two digits, with ties to even. |
+| String | `s` | The original text, optionally padded. |
+
+A decimal minimum width (1–4096) comes before the optional precision
+(a dot and one to three digits, 0–100, only for `f`). Values are right
+aligned with spaces and never truncated. Width counts UTF-8 decoding units,
+so a combining mark counts separately and a wide character counts once.
+Prefix a numeric width with `0` to pad with zeros after the sign.
+Formatting uses ASCII digits, a decimal point and no locale-specific grouping.
+
+```monkey
+let cost = 3.125;
+let id = 42;
+let label = "猫".format("3s");
+print(f"{label} id={id:04x} cost={cost:.2f}") // "  猫 id=002a cost=3.12"
+id.format("b") // "101010"
+```
+
+Checked primitive calls require a string literal. Invalid specifications and
+incompatible types are diagnostics before execution. The unchecked interpreter
+accepts a computed String and checks it at the call. Runtime failures are
+diagnostics. No Result is returned. The SMT verifier does not model primitive
+formatting.
+
+[Interpolation](language-spec.md#1-source-tokens-and-syntax) uses ordinary
+method dispatch. A user-defined type can interpret its own specification
+with a method taking one String and returning String. An explicit interface
+can carry the same signature through a generic bound or `dyn`. The method
+owns the meaning of unsupported specifiers. It does not enable `string(value)`.
+
+```monkey
+struct Point { x: i64, y: i64 }
+method Point.format(self, spec: String) -> String {
+    if spec == "csv" { f"{self.x},{self.y}" }
+    else { f"({self.x}, {self.y})" }
+}
+let p = Point{x: 2, y: 5};
+f"{p} as CSV: {p:csv}" // "(2, 5) as CSV: 2,5"
+```
+
 ## String functions
 
 ```monkey
