@@ -13,6 +13,7 @@ type Lexer struct {
 	r            rune
 	current      token.Position
 	next         token.Position
+	field        interpolation
 }
 
 func New(input string) *Lexer {
@@ -88,7 +89,13 @@ func (l *Lexer) NextToken() token.Token {
 		return *invalid
 	}
 	start := l.current
-	tok := l.readToken()
+	var tok token.Token
+	if l.field.outer != nil {
+		tok = l.fieldBoundary()
+	}
+	if tok.Type == "" {
+		tok = l.readToken()
+	}
 	tok.Span = token.Span{Source: l.source, Start: start, End: l.current}
 	return tok
 }
@@ -132,8 +139,7 @@ func (l *Lexer) readToken() token.Token {
 		return l.readString()
 	}
 	if isLetter(l.r) {
-		literal := l.readIdentifier()
-		return token.Token{Type: token.LookupIdent(literal), Literal: literal}
+		return l.readIdentifier()
 	}
 	if isDigit(l.r) {
 		return l.readNumber()
@@ -159,12 +165,16 @@ func (l *Lexer) skipWhitespace() {
 	}
 }
 
-func (l *Lexer) readIdentifier() string {
+func (l *Lexer) readIdentifier() token.Token {
 	position := l.position
 	for isLetter(l.r) || isDigit(l.r) {
 		l.readRune()
 	}
-	return l.input[position:l.position]
+	literal := l.input[position:l.position]
+	if literal == "f" && l.r == '"' {
+		return l.interpolatedPart(true)
+	}
+	return token.Token{Type: token.LookupIdent(literal), Literal: literal}
 }
 
 func isLetter(r rune) bool {

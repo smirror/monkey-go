@@ -46,8 +46,8 @@ func needsMoreInput(source string) bool {
 	l := lexer.New(source)
 	var balance inputBalance
 	for tok := l.NextToken(); tok.Type != token.EOF; tok = l.NextToken() {
-		if tok.Incomplete {
-			return true
+		if tok.Type == token.ILLEGAL {
+			return tok.Incomplete
 		}
 		balance.trackDelimiter(tok.Type)
 	}
@@ -66,9 +66,9 @@ func (b inputBalance) needsMore() bool {
 
 func (b *inputBalance) trackDelimiter(kind token.TokenType) {
 	switch kind {
-	case token.LBRACE:
+	case token.LBRACE, token.INTERP_START:
 		b.braces++
-	case token.RBRACE:
+	case token.RBRACE, token.INTERP_END:
 		b.braces--
 	case token.LPAREN:
 		b.parens++

@@ -43,6 +43,7 @@ func TestRejectUnsupportedVerification(t *testing.T) {
 		{"fn f(x:i64){let mut n=x; n+=1; n}",verify.Options{Function:"f"}},
 		{"fn f(x:i64){Iterator.unfold(x,fn(n){some((n,n+1))})}",verify.Options{Function:"f"}},
 		{"fn f(x:String){x.iter()}",verify.Options{Function:"f"}},
+		{`fn f(x:i64){f"value={x}"}`,verify.Options{Function:"f"}},
 		{"fn f(){input_stream().next()}",verify.Options{Function:"f"}},
 		{"fn f(x:Stream[String]){x.close()}",verify.Options{Function:"f"}},
 		{"fn f(x:i64){print(x); x}",verify.Options{Function:"f"}},

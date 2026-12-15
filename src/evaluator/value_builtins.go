@@ -22,7 +22,7 @@ func LookupValueBuiltin(name string)(*object.Builtin,bool){
 func LookupCollectionBuiltin(name string)(*object.Builtin,bool){
 	switch name {
 	case "iter","take","collect","next","close","entries","keys","values","len","get","push","isSome","unwrapOr","isOk","errorValue",
-		"first","last","rest","reverse","contains","startsWith","endsWith","split","replace","trim","upper","lower",
+		"first","last","rest","reverse","format","contains","startsWith","endsWith","split","replace","trim","upper","lower",
 		"shape","rank","size","transpose","sliceAxis","flatten","toArray","toMatrix":
 		op,_:=methods.Operation(name)
 		fn,ok:=builtins[op]

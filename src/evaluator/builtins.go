@@ -12,6 +12,7 @@ var builtins = map[string]*object.Builtin{
 	"int":         {Fn: builtin.Int},
 	"float":       {Fn: builtin.Float},
 	"string":      {Fn: builtin.String},
+	"format":      {Fn: builtin.Format},
 	"contains":    {Fn: builtin.Contains},
 	"startsWith":  {Fn: builtin.StartsWith},
 	"endsWith":    {Fn: builtin.EndsWith},

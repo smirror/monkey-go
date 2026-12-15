@@ -62,6 +62,7 @@ var collectionReceivers=map[string][]types.Kind{
 	"sort":{types.Array},
 	"andThen":{types.Result},
 	"orElse":{types.Result},
+	"format":{types.Integer,types.Float,types.Boolean,types.String},
 	"contains":{types.String},
 	"startsWith":{types.String},
 	"endsWith":{types.String},

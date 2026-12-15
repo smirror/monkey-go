@@ -29,6 +29,18 @@ func TestTokenSpansUseByteOffsetsAndRuneColumns(t *testing.T) {
 	checkLocatedTokens(t, input, want)
 }
 
+func TestInterpolationSpans(t *testing.T) {
+	checkLocatedTokens(t, `f"雪{x:04x}{y}"`, []locatedToken{
+		{token.INTERP_START, "雪", pos(0, 1, 1), pos(6, 1, 5)},
+		{token.IDENT, "x", pos(6, 1, 5), pos(7, 1, 6)},
+		{token.FORMAT_SPEC, "04x", pos(7, 1, 6), pos(11, 1, 10)},
+		{token.INTERP_MIDDLE, "", pos(11, 1, 10), pos(13, 1, 12)},
+		{token.IDENT, "y", pos(13, 1, 12), pos(14, 1, 13)},
+		{token.INTERP_END, "", pos(14, 1, 13), pos(16, 1, 15)},
+		{token.EOF, "", pos(16, 1, 15), pos(16, 1, 15)},
+	})
+}
+
 func TestSkippedCommentsAndMultilineStringsKeepPositions(t *testing.T) {
 	tests := []struct {
 		input string

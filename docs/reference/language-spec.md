@@ -33,6 +33,31 @@ syntax inside a block comment has no effect. Double-quoted strings decode
 backslash-n, backslash-t, backslash-r, escaped backslash and escaped double
 quote. Unknown escapes are syntax errors. Raw newlines are accepted.
 
+An `f` immediately followed by a double quote starts an interpolated string.
+Use a separator if an identifier `f` and a string begin consecutive statements.
+Ordinary strings keep literal braces. In an interpolated string, `{{` and `}}`
+produce one literal brace each. A single `{` starts a nonempty expression.
+The matching `}` ends it. Nested expressions can contain records, comments,
+slices, strings and other interpolations. A top-level colon in a field starts
+a literal format specifier. It ends at `}` and cannot contain a brace,
+double quote or line break. There is no second round of escape processing.
+
+```monkey
+let id = 42;
+let owner = "猫";
+f"{{{owner}}} id={id:04x}" // "{猫} id=002a"
+```
+
+The parser lowers each field to `expression.format("spec")` and joins the
+parts with String addition, starting with a String even for a lone field.
+Omitting the specifier passes `""`. The resulting program evaluates each
+field and its method once in source order. A failure stops later fields.
+Lowering happens before macro expansion. Each expression keeps its original
+source span, and a format diagnostic can point to the colon and specifier.
+There is no lookup of a global `format` or `string`. See
+[scalar formatting](standard-library.md#scalar-formatting) for supported
+formats and user methods.
+
 Integer tokens use ASCII digits and the radix-specific syntax below. Ordinary integer literals default to i64;
 leading-zero forms use octal (010 is 8, 08 is invalid). `int("010")`
 instead parses decimal 10.

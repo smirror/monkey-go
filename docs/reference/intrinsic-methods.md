@@ -8,6 +8,7 @@ use such a name. A free function with the same name does not intercept a method 
 | --- | --- |
 | Array | len(), iter(), first(), last(), rest(), push(value), reverse(), filter(fn), sort([less]) |
 | Array of Arrays | toMatrix() |
+| [Primitive integers, floats, Bool, String](standard-library.md#scalar-formatting) | format(spec) |
 | String | get(i), len(), iter(), contains(text), startsWith(prefix), endsWith(suffix), split(sep), replace(old, new), trim(), upper(), lower() |
 | Tuple | get(i), len() |
 | HashMap | get(key), len(), keys(), values(), entries() |

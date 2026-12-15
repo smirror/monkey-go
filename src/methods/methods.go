@@ -41,6 +41,7 @@ var operations = map[string]string{
 	"sub": "dense_sub",
 	"mul": "dense_mul",
 	"div": "dense_div",
+	"format": "format",
 	"contains": "contains",
 	"startsWith": "startsWith",
 	"endsWith": "endsWith",
