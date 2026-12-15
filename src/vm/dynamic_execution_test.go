@@ -11,6 +11,7 @@ import(
 
 func TestDynamicExecutionInMachine(t *testing.T){
 	for _,tc:=range []struct{source,want string}{
+		{`interface Size{len(self)->i64};impl String:Size{};let s:dyn Size="雪";s.len()`, "1"},
 		{`let r:dyn R=P{x:42};r.read()`,"42"},
 		{`let a:Array[dyn R]=[P{x:20},Q{x:11}];a.map(fn(r){r.read()})`,"[20, 22]"},
 		{`fn read[T:R](r:T)->i64{r.read()};let r:dyn R=P{x:42};(read(r),read(Q{x:21}))`,"(42, 42)"},

@@ -26,6 +26,20 @@ func TestVerifyAssociatedMembers(t *testing.T) {
 	}
 }
 
+func TestRejectIntrinsicWitnessProofs(t *testing.T) {
+	const header = `interface Sized{len(self)->i64};impl [i64]:Sized{};`
+	for source, reason := range map[string]string{
+		`fn size[T:Sized](v:T){v.len()};fn f(){size([1])}`: "builtin interface dispatch",
+		`fn f(){let v:dyn Sized=[1];v.len()}`: "builtin dynamic packing",
+	} {
+		checked := engine.AnalyzeTypes("witness.mk", header+source)
+		if len(checked.Diagnostics) != 0 {t.Fatal(checked.Diagnostics)}
+		if _, err := verify.Build(checked, verify.Options{Function:"f"}); err == nil || !strings.Contains(err.Error(), reason) {
+			t.Errorf("%s: expected %q, got %v", source, reason, err)
+		}
+	}
+}
+
 func TestSymbolicParseRejected(t *testing.T) {
 	checked := engine.AnalyzeTypes("associated.mk", `fn f(s:String){i64.parse(s)}`)
 	if _, err := verify.Build(checked, verify.Options{Function: "f"}); err == nil || !strings.Contains(err.Error(), "symbolic numeric parse") {

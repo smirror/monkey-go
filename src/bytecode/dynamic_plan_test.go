@@ -16,6 +16,17 @@ func dynamicDescriptorFixture(t *testing.T)(*types.Type,*types.Interface){
 	return layout,contract
 }
 
+func TestDynamicIntrinsicPlan(t *testing.T) {
+	sig, _ := types.Callable(nil, types.I64)
+	sized, _ := types.NewInterface("Sized", []types.Requirement{{Name:"len", Signature:sig}})
+	plan := DynamicPackPlan{Layout:types.Text, Contract:sized}
+	if !plan.Valid() || len(plan.WitnessMethods()) != 0 {t.Fatal("expected an intrinsic operation")}
+	plan.Layout = types.IntRange
+	if plan.Valid() {t.Fatal("invalid range.len pack accepted")}
+	plan.Layout, plan.Contract = dynamicDescriptorFixture(t)
+	if len(plan.WitnessMethods()) != 1 {t.Fatal("missing nominal closure")}
+}
+
 func TestDynamicDescriptorValidation(t *testing.T){
 	layout,contract:=dynamicDescriptorFixture(t)
 	p:=Program{DynamicPacks:[]DynamicPackPlan{{Layout:layout,Contract:contract}},DynamicCalls:[]DynamicCallPlan{{Contract:contract,Name:"read"}}}

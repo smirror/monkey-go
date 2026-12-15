@@ -46,12 +46,22 @@ type checkedMethodSite struct {
 	signature *types.Type
 }
 
+func (s checkedMethodSite) resolved() bool {
+	if s.contract != nil {
+		return true
+	}
+	return s.id != 0 || s.imported.Signature != nil
+}
+
 func(c *compiler) methodCall(node *ast.CallExpression)bool{
 	analysis:=c.checked.Analysis
 	site:=checkedMethodSite{node:node,id:analysis.MethodCalls[node],contract:analysis.ConstraintCalls[node],imported:analysis.ImportedMethodCalls[node]}
-	if site.id==0 && site.contract==nil && site.imported.Signature==nil{return false}
+	if !site.resolved(){return false}
 	if !c.prepareMethodSite(&site){return true}
 	if c.dynamicMethod(site){return true}
+	if site.contract != nil && types.IntrinsicReceiver(c.nodeType(site.field.Left)) {
+		return c.emitCollectionCall(node, site.field.Name.Literal, site.field.Left)
+	}
 	if !c.loadMethod(site){return true}
 	c.emitMethodCall(site)
 	return true

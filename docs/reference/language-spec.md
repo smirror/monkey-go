@@ -731,7 +731,9 @@ exact comparisons, and constant expressions.
 that contract, and each type argument must provide the required methods.
 A Struct, Enum or defined type satisfies the contract through an explicit
 `impl Type: Interface { ... }` block. Within the contract and implementation
-block, the enclosing declaration supplies the method owner. Matching methods alone do not establish conformance. A bare interface name
+block, the enclosing declaration supplies the method owner. Matching methods alone do not establish conformance.
+An [empty impl on a built-in type](interface-constraints.md#explicit-implementations-on-builtins)
+can register a matching `len` or `iter` operation in the contract's own module. A bare interface name
 is a bound. An explicit [dynamic interface](dynamic-interface.md) such as
 `dyn Reader` packages a value with its checked implementation. Use
 `T: Reader + Writer` for multiple [constraints](interface-constraints.md).

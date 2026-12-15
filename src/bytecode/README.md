@@ -171,8 +171,12 @@ compile failures do not commit. Runtime failure retains executed root cells
 and reconciles visible bindings, while type/macro declaration rules follow
 the shared checked session.
 
-DynamicPack uses the checked nominal source and target contract plus one
-compiled method closure per required member. DynamicResolve selects an
+For an explicitly registered built-in type, DynamicPack takes only the
+payload. Its plan retains the checked type even for an empty Array.
+DynamicResolve loads the corresponding len or iter operation.
+
+For a nominal type, DynamicPack uses the checked source and target contract
+plus one compiled method closure per required member. DynamicResolve selects an
 installed witness by nominal layout and contract identity, then supplies
 the original receiver and compiled closure to CallValue. Registration is
 local to the VM session and survives incremental REPL compilation. There

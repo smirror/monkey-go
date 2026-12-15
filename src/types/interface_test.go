@@ -2,6 +2,40 @@ package types
 
 import "testing"
 
+func TestIntrinsicImplSignatures(t *testing.T) {
+	array, _ := Apply(Array, I64)
+	iter, _ := Apply(Iterator, I64)
+	rows, _ := NewInterface("Rows", []Requirement{{"iter", callable(t, nil, iter)}})
+	sized, _ := NewInterface("Sized", []Requirement{{"len", callable(t, nil, I64)}})
+	wrong, _ := NewInterface("Wrong", []Requirement{{"len", callable(t, []Parameter{{Type: I64}}, I64)}})
+	for _, tc := range []struct{ receiver *Type; contract *Interface; want bool }{
+		{array, rows, true}, {IntRange, rows, true}, {Text, rows, false},
+		{array, sized, true}, {Text, sized, true}, {IntRange, sized, false},
+		{Text, wrong, false}, {I64, sized, false}, {Bool, rows, false}, {Text, nil, false},
+	} {
+		if got := ValidIntrinsicImpl(tc.receiver, tc.contract); got != tc.want {
+			t.Errorf("unexpected conformance for %v and %v", tc.receiver, tc.contract)
+		}
+	}
+}
+
+func TestModuleIntrinsicImplRequiresPublicContract(t *testing.T) {
+	contract, _ := NewInterface("Sized", []Requirement{{"len", callable(t, nil, I64)}})
+	exports := map[string]ExportedType{"Count": {Contract: contract}}
+	member := ModuleImpl{Receiver: Text, Contract: contract}
+	members := ModuleMembers{Impls: []ModuleImpl{member}}
+	if _, err := NewModuleNamespaceWithMembers("public", nil, exports, members); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewModuleNamespaceWithMembers("private", nil, nil, members); err == nil {
+		t.Fatal("private contract escaped")
+	}
+	members.Impls = append(members.Impls, member)
+	if _, err := NewModuleNamespaceWithMembers("duplicate", nil, exports, members); err == nil {
+		t.Fatal("duplicate builtin impl accepted")
+	}
+}
+
 func TestInterfaceIdentityAndQuantification(t *testing.T) {
 	read:=callable(t,nil,I64)
 	scale:=callable(t,[]Parameter{{Type:I64}},I64)

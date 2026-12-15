@@ -2,6 +2,23 @@ package typecheck_test
 
 import "testing"
 
+func TestIntrinsicImplContracts(t *testing.T) {
+	const sized = "interface Sized{len(self)->i64};"
+	const size = "fn size[T:Sized](x:T){x.len()};"
+	checkType(t, sized+size+`impl String:Sized{};size("abc")`, "i64")
+	checkType(t, sized+`impl [i64]:Sized{};let r:dyn Sized=[1];r`, "dyn Sized")
+	reject(t, sized+size+`size("abc")`, "missing explicit impl")
+	reject(t, sized+`impl String:Sized{len(self){0}}`, "empty body")
+	reject(t, sized+`impl Range:Sized{}`, "no matching intrinsic")
+	reject(t, sized+`impl[T] Array[T]:Sized{}`, "concrete receiver")
+	reject(t, sized+`alias Text=String;impl String:Sized{};impl Text:Sized{}`, "duplicate impl")
+	reject(t, sized+`impl [i64]:Sized{};impl Tensor[i64,1]:Sized{}`, "duplicate impl")
+	reject(t, `interface R{iter(self)->Iterator[String]};impl [i64]:R{}`, "no matching intrinsic")
+	reject(t, `interface R{len(self)->Bool};impl String:R{}`, "no matching intrinsic")
+	reject(t, `impl String:Unknown{}`, "unknown interface")
+	reject(t, `method String.len(self){0}`, "method receiver requires")
+}
+
 func TestExplicitImplContracts(t *testing.T) {
 	for _, tc:=range []struct{source,want string}{
 		{readable+genericRead+"struct P{x:i64}; method P.read(self){self.x}; impl P: Reader {}; read(P{x:42})","i64"},

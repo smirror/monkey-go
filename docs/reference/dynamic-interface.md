@@ -10,20 +10,23 @@ fn read[T:Reader](x:T)->i64 { x.read() }
 read(r) // 42, specialized at dyn Reader
 ```
 
-Only an explicit dynamic type context packs a nominal value. Each packing
+An explicit dynamic type context can pack a nominal value or an
+[explicitly registered builtin](interface-constraints.md#explicit-implementations-on-builtins). Each packing
 requires a visible explicit implementation and all its receiver constraints.
 An already-built container is not implicitly converted to a container of
-dynamic values. The package retains the actual nominal value, interface
+dynamic values. The package retains the concrete value, its type, interface
 identity, and the checked method contract. Only that contract's methods are
 accessible; known concrete receivers keep the existing direct call path.
 Assignment, argument passing, and annotated collection literals
-follow ordinary value semantics. Equality of packages uses the same contract
-and structural equality of their nominal payloads. A dynamic package cannot
+follow ordinary value semantics. Equality of packages requires the same contract,
+the same concrete type and equal payloads. Empty arrays of different
+element types remain distinct. A dynamic package cannot
 be downcast implicitly. Interfaces currently have closed eager method
 signatures; no generic/self-returning interface methods or vtable layout ABI
 are introduced. The checked VM dispatches through compiled method
-witnesses, including those imported from modules. The [verifier](verification.md#checked-methods-and-modules)
-can analyze internal dynamic choices with known implementations. It
+witnesses, including those imported from modules. Built-in implementations
+use the registered intrinsic directly. The [verifier](verification.md#checked-methods-and-modules)
+can analyze internal dynamic choices with known nominal implementations. It
 rejects open-ended external dynamic inputs.
 
 ## Module and value boundaries

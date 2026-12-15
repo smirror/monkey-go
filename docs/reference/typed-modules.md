@@ -168,8 +168,13 @@ concrete applications. The methods of an unexported receiver are private.
 Successfully initialized imports remain active across REPL submissions
 and shadowing; a failed initialization does not activate them.
 
-Dependency modules may define methods and impls only for nominal types
-they declare themselves, including concrete applications of their own
+For [built-in receivers](interface-constraints.md#explicit-implementations-on-builtins),
+an empty impl belongs to the module that declares the contract. A public
+contract carries these registrations with it. They install no executable
+methods in the importing module.
+
+Dependency modules may define nominal methods and implementations only on
+types they declare themselves, including concrete applications of their own
 generic families. This prevents competing cross-module method definitions.
 The entry program may extend types from an explicitly imported defining
 module (not just a re-export), with the same duplicate-method and impl

@@ -15,7 +15,7 @@ type ModuleMethod struct {
 	Signature *Type
 }
 
-// ModuleImpl records the explicitly checked nominal conformance.
+// ModuleImpl records an explicitly checked conformance.
 type ModuleImpl struct {
 	Receiver *Type
 	Contract *Interface
@@ -66,6 +66,23 @@ func ExportsNominal(exported map[string]ExportedType,receiver *Type) bool {
 	if (receiver.Kind()!=Struct && receiver.Kind()!=Enum && receiver.Kind()!=Defined) || receiver.IsModuleNamespace() {return false}
 	for _,entry:=range exported {
 		if Equal(entry.Closed,receiver) || entry.Generic!=nil && entry.Generic.Matches(receiver) {return true}
+	}
+	return false
+}
+
+// Intrinsic implementations travel with their exported contract. They do
+// not add any method or carry any executable code across modules.
+func ExportsImpl(exported map[string]ExportedType, impl ModuleImpl) bool {
+	if ExportsNominal(exported, impl.Receiver) {
+		return true
+	}
+	if !ValidIntrinsicImpl(impl.Receiver, impl.Contract) {
+		return false
+	}
+	for _, entry := range exported {
+		if entry.Contract == impl.Contract {
+			return true
+		}
 	}
 	return false
 }
@@ -144,19 +161,24 @@ func (t *Type) validateModuleMembers(members ModuleMembers) error {
 		}
 		methods[key]=m
 	}
+	return t.validateModuleImpls(members)
+}
+
+func (t *Type) validateModuleImpls(members ModuleMembers) error {
 	type implKey struct {receiver,contract ID}
 	seen:=make(map[implKey]ModuleImpl)
 	for _,impl:=range members.Impls {
-		if impl.Contract==nil||!t.ExposesNominal(impl.Receiver){return fmt.Errorf("invalid public implementation")}
+		if impl.Contract==nil||!ExportsImpl(t.moduleTypes, impl){return fmt.Errorf("invalid public implementation")}
 		key:=implKey{MethodReceiverKey(impl.Receiver),impl.Contract.ID()}
 		if seen[key].Contract!=nil{return fmt.Errorf("duplicate public implementation")}
 		for _,old:=range seen{
 			if old.Contract.ID()==impl.Contract.ID()&&ReceiverTemplatesOverlap(old.Receiver,impl.Receiver){return fmt.Errorf("overlapping public implementation")}
 		}
 		seen[key]=impl
+		if IntrinsicReceiver(impl.Receiver) {continue}
 		for _,required:=range impl.Contract.Methods(){
 			var method ModuleMethod
-			for _,candidate:=range methods{
+			for _,candidate:=range members.Methods{
 				if candidate.Name!=required.Name{continue}
 				if _,matches:=ReceiverArguments(candidate.Receiver,impl.Receiver);matches{method=candidate;break}
 			}

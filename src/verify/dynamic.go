@@ -61,6 +61,9 @@ func (e *encoder) packDynamic(node ast.Node, value term, target *types.Type) (te
 	if types.Equal(value.typ, target) {
 		return value, nil
 	}
+	if types.IntrinsicReceiver(value.typ) {
+		return term{}, unsupported(node, "builtin dynamic packing is unsupported")
+	}
 	if err := e.register(target); err != nil {
 		return term{}, unsupported(node, err.Error())
 	}

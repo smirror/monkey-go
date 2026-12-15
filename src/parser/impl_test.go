@@ -6,6 +6,23 @@ import (
 	"testing"
 )
 
+func TestShorthandImplReceivers(t *testing.T) {
+	for _, source := range []string{"[i64]", "[[i64]]", "(i64, String)", "{String:i64}"} {
+		program := parseLocatedProgram(t, "impl "+source+": Sized {}")
+		decl := program.Statements[0].(*ast.ImplStatement)
+		if len(decl.ReceiverParameters) != 0 || decl.Contract.String() != "Sized" {
+			t.Fatal(decl)
+		}
+		checkSpanText(t, decl.Receiver.Span(), source)
+	}
+	for _, source := range []string{"impl[0]", "impl[i64](1)", "impl(x)", "impl{x:1}"} {
+		p := parseLocatedProgram(t, source)
+		if _, ok := p.Statements[0].(*ast.ExpressionStatement); !ok {
+			t.Fatal(source)
+		}
+	}
+}
+
 func TestImplDeclarationSyntax(t *testing.T) {
 	source := "impl Number: Reader { read(self) { self.value }; scale(mut self, n) { self.value * n } };"
 	program := parseLocatedProgram(t, source+" let x=1;")

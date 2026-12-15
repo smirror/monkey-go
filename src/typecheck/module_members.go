@@ -110,7 +110,7 @@ func (s *State) PublicModuleMembers(exported map[string]types.ExportedType) type
 			if types.ExportsNominal(exported,m.Receiver) {methods[methodKey{types.MethodReceiverKey(m.Receiver),m.Name}]=m}
 		}
 		for _,impl:=range members.Impls {
-			if types.ExportsNominal(exported,impl.Receiver) {impls[implKey{types.MethodReceiverKey(impl.Receiver),impl.Contract.ID()}]=impl}
+			if types.ExportsImpl(exported,impl) {impls[implKey{types.MethodReceiverKey(impl.Receiver),impl.Contract.ID()}]=impl}
 		}
 	}
 	for key,id:=range s.methods {
@@ -124,8 +124,9 @@ func (s *State) PublicModuleMembers(exported map[string]types.ExportedType) type
 		}
 	}
 	for key,impl:=range s.impls {
-		if types.ExportsNominal(exported,impl.receiver) {
-			impls[key]=types.ModuleImpl{Receiver:impl.receiver,Contract:impl.contract}
+		member := types.ModuleImpl{Receiver:impl.receiver, Contract:impl.contract}
+		if types.ExportsImpl(exported, member) {
+			impls[key] = member
 		}
 	}
 	for key,id:=range s.associated{

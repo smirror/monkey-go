@@ -20,7 +20,7 @@ func(c *compiler) packDynamic(node ast.Expression)bool{
 	if !plan.Valid(){c.fail(node,"invalid compiled dynamic pack");return true}
 	if len(c.program.DynamicPacks)>=bytecode.MaxSlots{c.fail(node,"dynamic pack table limit exceeded");return true}
 	c.unpackedExpression(node,source)
-	for _,method:=range contract.Methods(){
+	for _,method:=range plan.WitnessMethods(){
 		if !c.loadDynamicWitness(node,plan,method){return true}
 	}
 	index:=uint32(len(c.program.DynamicPacks))

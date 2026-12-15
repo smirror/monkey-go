@@ -42,7 +42,7 @@ func (l interpreterLowering) node(node ast.Node) (ast.Node, bool) {
 			inner:=l
 			inner.skipDynamic=node
 			value:=ast.Rewrite(node,inner.node).(ast.Expression)
-			out:=&ast.DynamicExpression{Value:value,Target:packed.target}
+			out:=&ast.DynamicExpression{Value:value,Source:packed.source,Target:packed.target}
 			ast.SetSpan(out,node.Span())
 			return out,false
 		}

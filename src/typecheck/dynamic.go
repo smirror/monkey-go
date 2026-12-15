@@ -14,14 +14,23 @@ type dynamicCoercion struct {
 func (c *checker) coerceDynamic(node ast.Expression, actual, expected *types.Type) *types.Type {
 	if expected.Kind()!=types.Dynamic || actual==nil { return actual }
 	actual=c.solver.Resolve(actual)
-	switch actual.Kind() {
-	case types.Struct,types.Enum,types.Defined,types.Variable:
-		c.obligations=append(c.obligations,constraintObligation{argument:actual,contract:expected.DynamicContract(),span:node.Span(),impls:c.impls,moduleImports:c.moduleImports})
-		c.result.dynamicCoercions[node]=dynamicCoercion{actual,expected}
-		return expected
-	default:
+	if !dynamicSource(actual) {
 		return actual
 	}
+	c.obligations = append(c.obligations, constraintObligation{
+		argument: actual, contract: expected.DynamicContract(), span: node.Span(),
+		impls: c.impls, moduleImports: c.moduleImports,
+	})
+	c.result.dynamicCoercions[node] = dynamicCoercion{actual, expected}
+	return expected
+}
+
+func dynamicSource(source *types.Type) bool {
+	switch source.Kind() {
+	case types.Struct, types.Enum, types.Defined, types.Variable:
+		return true
+	}
+	return types.IntrinsicReceiver(source)
 }
 
 // DynamicCoercion exposes checked existential packing, excluding sequence
