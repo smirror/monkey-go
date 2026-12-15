@@ -46,7 +46,7 @@ type integerFuzzOperation struct {
 }
 
 func checkIntegerArithmetic(t *testing.T, left, right int64) {
-	checkDivisionCandidates(t, left, right)
+	divisionPair{left, right}.check(t)
 	operations := []integerFuzzOperation{
 		{"+", evalIntegerAdd, (*big.Int).Add, ""},
 		{"-", evalIntegerSubtract, (*big.Int).Sub, ""},

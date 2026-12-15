@@ -8,45 +8,45 @@ import (
 
 const exactLimit int64 = 1<<53 - 1
 
-func exactOperands(x, y int64) bool {
-	return x >= -exactLimit && x <= exactLimit && y >= -exactLimit && y <= exactLimit
+type divisionPair struct{ x, y int64 }
+
+func (p divisionPair) exact() bool {
+	return p.x >= -exactLimit && p.x <= exactLimit && p.y >= -exactLimit && p.y <= exactLimit
 }
 
 // These candidates run only after the normal Monkey fault checks.
-func fpQuotient(x, y int64) int64 { return int64(float64(x) / float64(y)) }
-func guardedQuotient(x, y int64) int64 {
-	if exactOperands(x, y) {
-		return fpQuotient(x, y)
+func (p divisionPair) fpQuotient() int64 { return int64(float64(p.x) / float64(p.y)) }
+func (p divisionPair) guardedQuotient() int64 {
+	if p.exact() {
+		return p.fpQuotient()
 	}
-	return x / y
+	return p.x / p.y
 }
-func fpRemainder(x, y int64) int64 { return x - fpQuotient(x, y)*y }
-func fmaRemainder(x, y int64) int64 {
-	return int64(-math.FMA(float64(fpQuotient(x, y)), float64(y), -float64(x)))
+func (p divisionPair) fpRemainder() int64 { return p.x - p.fpQuotient()*p.y }
+func (p divisionPair) fmaRemainder() int64 {
+	return int64(-math.FMA(float64(p.fpQuotient()), float64(p.y), -float64(p.x)))
 }
-func guardedRemainder(x, y int64) int64 {
-	if exactOperands(x, y) {
-		return fpRemainder(x, y)
+func (p divisionPair) guardedRemainder() int64 {
+	if p.exact() {
+		return p.fpRemainder()
 	}
-	return x % y
-}
-
-func checkDivisionCandidates(t *testing.T, x, y int64) {
-	if y == 0 {
-		return
-	}
-	if x == math.MinInt64 && y == -1 {
-		return
-	}
-	if guardedQuotient(x, y) != x/y || guardedRemainder(x, y) != x%y {
-		t.Fatalf("guarded division mismatch for %d and %d", x, y)
-	}
-	if exactOperands(x, y) && fmaRemainder(x, y) != x%y {
-		t.Fatalf("FMA remainder mismatch for %d and %d", x, y)
-	}
+	return p.x % p.y
 }
 
-type divisionPair struct{ x, y int64 }
+func (p divisionPair) check(t *testing.T) {
+	if p.y == 0 {
+		return
+	}
+	if p.x == math.MinInt64 && p.y == -1 {
+		return
+	}
+	if p.guardedQuotient() != p.x/p.y || p.guardedRemainder() != p.x%p.y {
+		t.Fatalf("guarded division mismatch: %v", p)
+	}
+	if p.exact() && p.fmaRemainder() != p.x%p.y {
+		t.Fatalf("FMA remainder mismatch: %v", p)
+	}
+}
 
 func divisionPairFor(rng *rand.Rand, distribution string, i int) divisionPair {
 	x := rng.Int64N(2*exactLimit+1) - exactLimit
@@ -82,16 +82,16 @@ func BenchmarkIntegerDivision(b *testing.B) {
 		pairs := divisionInputs(dist)
 		for _, op := range []struct {
 			name      string
-			run       func(int64, int64) int64
+			run       func(divisionPair) int64
 			exactOnly bool
 		}{
-			{"native", func(x, y int64) int64 { return x / y }, false},
-			{"fp", fpQuotient, true},
-			{"guarded", guardedQuotient, false},
-			{"rem-native", func(x, y int64) int64 { return x % y }, false},
-			{"rem-fp", fpRemainder, true},
-			{"rem-fma", fmaRemainder, true},
-			{"rem-guarded", guardedRemainder, false},
+			{"native", func(p divisionPair) int64 { return p.x / p.y }, false},
+			{"fp", divisionPair.fpQuotient, true},
+			{"guarded", divisionPair.guardedQuotient, false},
+			{"rem-native", func(p divisionPair) int64 { return p.x % p.y }, false},
+			{"rem-fp", divisionPair.fpRemainder, true},
+			{"rem-fma", divisionPair.fmaRemainder, true},
+			{"rem-guarded", divisionPair.guardedRemainder, false},
 		} {
 			if dist == "mixed" && op.exactOnly {
 				continue
@@ -100,7 +100,7 @@ func BenchmarkIntegerDivision(b *testing.B) {
 				i := 0
 				for b.Loop() {
 					pair := pairs[i&4095]
-					op.run(pair.x, pair.y)
+					op.run(pair)
 					i++
 				}
 			})
