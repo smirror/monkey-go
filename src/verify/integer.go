@@ -7,11 +7,6 @@ import (
 	"monkey-go/src/types"
 )
 
-func checkedNumeral(node ast.Expression,typ *types.Type,value *big.Int)(term,error) {
-	if !types.IntegerFitsBig(typ, value) { return term{}, unsupported(node, "integer literal out of range") }
-	return term{numeral(value), "true", typ}, nil
-}
-
 func numeral(n *big.Int) string {
 	if n.Sign() < 0 { return "(- " + new(big.Int).Abs(n).String() + ")" }
 	return n.String()
