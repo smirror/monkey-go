@@ -63,7 +63,7 @@ func (c *checker) indexType(collection, index *types.Type, span token.Span, opti
 	case types.Never:
 		return collection
 	default:
-		c.errorAt(span, "cannot index %s", Display(collection))
+		c.errorAt(span, "cannot index %s%s", Display(collection), indexHint(collection))
 		return nil
 	}
 	if optional {

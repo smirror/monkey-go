@@ -65,7 +65,7 @@ func TestScalarBuiltinSignatures(t *testing.T) {
 		t.Run(tc.source, func(t *testing.T) { checkType(t, tc.source, tc.want) })
 	}
 	reject(t, "int([])", "cannot convert")
-	reject(t, "import(\"x.mk\")", "no static signature")
+	reject(t, "import(\"x.mk\")", "module loading is disabled")
 }
 
 func TestOneShotStreams(t *testing.T) {

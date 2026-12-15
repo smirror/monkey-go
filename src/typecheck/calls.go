@@ -16,7 +16,7 @@ func (c *checker) call(node *ast.CallExpression, expected *types.Type, ret *retu
 		return c.memberCall(node, field, expected, ret)
 	}
 	if name := c.builtinName(node.Function); name != "" {
-		if name=="import" && c.imports!=nil {
+		if name == "import" {
 			return c.staticImport(node)
 		}
 		return c.builtinCall(name, node, expected, ret)
@@ -47,12 +47,12 @@ func (c *checker) callFunction(node *ast.CallExpression, fn *types.Type, ret *re
 		fn = c.instantiate(fn,node.Span())
 		c.note(node.Function, fn)
 	}
-	if fn.Kind() == types.Never {
+	if fn.Kind() == types.Never || fn == nil {
 		return fn
 	}
 	if fn.Kind() != types.Function {
 		c.needShape(fn)
-		c.errorAt(node.Function.Span(), "cannot call %s; annotate callable parameters", Display(fn))
+		c.errorAt(node.Function.Span(), "cannot call %s%s", Display(fn), callHint(fn))
 		return nil
 	}
 	params := fn.Parameters()

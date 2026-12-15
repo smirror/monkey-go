@@ -57,3 +57,12 @@ func TestCheckedCollectionErrorOrder(t *testing.T) {
 		})
 	}
 }
+func TestCheckedUnionMembers(t *testing.T) {
+	for source, want := range map[string]string{
+		`let r=if true{ok(1)}else{err("bad")};(r.isOk(),r.errorValue(),r.unwrapOr(0))`: "(true, None, 1)",
+		`let v=if false{some(1)}else{none()};(v.isSome(),v.unwrapOr(42))`:              "(false, 42)",
+		`let v=if true{some("yes")}else{err("bad")};v.unwrapOr("no")`:                  "yes",
+	} {
+		t.Run(source, func(t *testing.T) { checkValue(t, source, want) })
+	}
+}

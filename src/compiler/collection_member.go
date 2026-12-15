@@ -1,6 +1,8 @@
 package compiler
 
 import (
+	"slices"
+
 	"monkey-go/src/ast"
 	"monkey-go/src/bytecode"
 	"monkey-go/src/types"
@@ -10,9 +12,9 @@ func (c *compiler) collectionMember(node *ast.CallExpression)bool{
 	field,ok:=node.Function.(*ast.FieldExpression)
 	if !ok {return false}
 	if !c.intrinsicCollectionSite(node,field) {return false}
-	kind:=c.nodeType(field.Left).Kind()
+	receiver := c.nodeType(field.Left)
 	name:=field.Name.Literal
-	if !collectionReceiver(name,kind){return false}
+	if !collectionReceiver(name, receiver) { return false }
 	operand,ok:=bytecode.MemberCallOperand(name,uint32(len(node.Arguments))+1)
 	if !ok {
 		c.fail(node,"invalid compiled collection member arity")
@@ -73,7 +75,16 @@ var collectionReceivers=map[string][]types.Kind{
 	"toMatrix":{types.Array},
 }
 
-func collectionReceiver(name string,kind types.Kind)bool{
-	for _,allowed:=range collectionReceivers[name]{if kind==allowed{return true}}
-	return false
+func collectionReceiver(name string, receiver *types.Type) bool {
+	allowed := collectionReceivers[name]
+	if receiver.Kind() != types.Union {
+		return slices.Contains(allowed, receiver.Kind())
+	}
+	// The checker normalizes unions. Every alternative must implement this intrinsic.
+	for _, member := range receiver.Arguments() {
+		if !slices.Contains(allowed, member.Kind()) {
+			return false
+		}
+	}
+	return true
 }

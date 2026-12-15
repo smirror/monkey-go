@@ -7,6 +7,13 @@ import (
 )
 
 func TestVMFileAndModuleRootsAreIndependent(t *testing.T) {
+	for _, flag := range []string{"--types", "--engine=vm"} {
+		t.Run(flag, func(t *testing.T) { checkSeparateRoots(t, flag) })
+	}
+}
+
+func checkSeparateRoots(t *testing.T, flag string) {
+	t.Helper()
 	modules, entry := writeModuleCLIInputs(t)
 	data := t.TempDir()
 	if err := os.WriteFile(filepath.Join(data, "math.mk"), []byte("data"), 0600); err != nil {
@@ -16,7 +23,7 @@ func TestVMFileAndModuleRootsAreIndependent(t *testing.T) {
 	if err := os.WriteFile(entry, []byte(source), 0600); err != nil {
 		t.Fatal(err)
 	}
-	args := []string{"run", "--engine=vm", "--module-root", modules}
+	args := []string{"run", flag, "--module-root", modules}
 	checkFileCommand(t, append(args, entry), "42\nErr(permission_denied)\nErr(permission_denied)\n")
 	args = append(args, "--fs-root", data)
 	checkFileCommand(t, append(args, entry), "42\nOk(data)\nErr(permission_denied)\n")
