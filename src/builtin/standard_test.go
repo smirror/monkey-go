@@ -11,24 +11,32 @@ import (
 func TestStandardFunctionBoundary(t *testing.T) {
 	seen := make(map[string]bool)
 	for fn := range StandardFunctions() {
-		if seen[fn.Name] || fn.Value == nil || fn.Signature == nil {
-			t.Fatal(fn.Name)
+		if seen[fn.Name] {
+			t.Fatal("duplicate standard function", fn.Name)
 		}
 		seen[fn.Name] = true
-		if _, ok := fn.Value.Fn().(*object.Error); !ok {
-			t.Fatal(fn.Name, "accepted missing arguments")
-		}
-		signature := fn.Signature
-		if signature.Kind() == types.Quantified {
-			signature = signature.Arguments()[0]
-		}
-		args := make([]object.Object, len(signature.Parameters()))
-		for i := range args {
-			args[i] = &object.Integer{Value: 42}
-		}
-		if _, ok := fn.Value.Fn(args...).(*object.Error); !ok {
-			t.Fatal(fn.Name, "accepted wrong runtime types")
-		}
+		checkPrimitiveArguments(t, fn)
+	}
+}
+
+func checkPrimitiveArguments(t *testing.T, fn StandardFunction) {
+	t.Helper()
+	if fn.Value == nil || fn.Signature == nil {
+		t.Fatal("incomplete standard function", fn.Name)
+	}
+	if _, ok := fn.Value.Fn().(*object.Error); !ok {
+		t.Fatal(fn.Name, "accepted missing arguments")
+	}
+	signature := fn.Signature
+	if signature.Kind() == types.Quantified {
+		signature = signature.Arguments()[0]
+	}
+	args := make([]object.Object, len(signature.Parameters()))
+	for i := range args {
+		args[i] = &object.Integer{Value: 42}
+	}
+	if _, ok := fn.Value.Fn(args...).(*object.Error); !ok {
+		t.Fatal(fn.Name, "accepted wrong runtime types")
 	}
 }
 
