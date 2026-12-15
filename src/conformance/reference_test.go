@@ -2,8 +2,10 @@ package conformance
 
 import (
 	"fmt"
+	"monkey-go/src/formatter"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"testing"
 )
@@ -37,7 +39,15 @@ func testReferencePage(t *testing.T, page string) {
 			continue
 		}
 		t.Run(fmt.Sprintf("block%d", i+1), func(t *testing.T) {
-			runReferenceProgram(t, filepath.Base(page), source, modules)
+			name := filepath.Base(page)
+			want := runReferenceProgram(t, name, source, modules)
+			for path, module := range modules {
+				modules[path] = formatted(t, path, module)
+			}
+			got := runReferenceProgram(t, name, formatted(t, name, source), modules)
+			if !reflect.DeepEqual(got, want) {
+				t.Fatal(outcomeMismatch(name, i, got, want))
+			}
 		})
 		modules = make(map[string]string)
 	}
@@ -46,7 +56,19 @@ func testReferencePage(t *testing.T, page string) {
 	}
 }
 
-func runReferenceProgram(t *testing.T, page, source string, modules map[string]string) {
+func formatted(t *testing.T, name, source string) string {
+	t.Helper()
+	out, reports := formatter.Format(name, source)
+	if len(reports) > 0 {
+		t.Fatalf("%s: %v", source, reports)
+	}
+	if again, d := formatter.Format(name, out); again != out || len(d) != 0 {
+		t.Fatalf("unstable formatting: %q -> %q: %v", out, again, d)
+	}
+	return out
+}
+
+func runReferenceProgram(t *testing.T, page, source string, modules map[string]string) Outcome {
 	in := "Monkey\n"
 	c := Case{Name: t.Name(), Stdin: &in}
 	step := Step{File: "main.mk", Source: source}
@@ -62,11 +84,23 @@ func runReferenceProgram(t *testing.T, page, source string, modules map[string]s
 		if err := c.Run(interpreter); err != nil {
 			t.Fatal(err)
 		}
-		return
+		return step.Want
 	}
 	got := checkedPair(t, c)(step)
 	if len(got.Diagnostics) > 0 {
 		t.Fatalf("%s\n%+v", source, got.Diagnostics)
+	}
+	return got
+}
+
+func TestFormatExecution(t *testing.T) {
+	for _, source := range []string{
+		`let twice=macro(x){x+x};twice( 21 )`,
+		`fn id[T](x:T)->T{x}; /*one*/ if let Some(v)=some(id(42)){v}else{0}`,
+		"let mut n=0;while let Some(x)=[42].first(){\nn+=x;break\nn+=1\n};n",
+	} {
+		checkValue(t, source, "42")
+		checkValue(t, formatted(t, "checked.mk", source), "42")
 	}
 }
 

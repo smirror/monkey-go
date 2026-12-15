@@ -20,7 +20,7 @@ const (
 	ExitUsage   = 2
 )
 
-const usage = "Usage: monkey [repl [--engine=interp|vm] [--types] [--module-root DIR] | run [--engine=interp|vm] [--types] [--module-root DIR] [--fs-root DIR] [--fs-write] <file> [args...] | check [--types] [--module-root DIR] <file> | verify --function NAME [options] <file> | help]\n"
+const usage = "Usage: monkey [repl [--engine=interp|vm] [--types] [--module-root DIR] | run [--engine=interp|vm] [--types] [--module-root DIR] [--fs-root DIR] [--fs-write] <file> [args...] | check [--types] [--module-root DIR] <file> | verify --function NAME [options] <file> | fmt [--check|--diff|--write] <file>... | help]\n"
 
 // Streams separates the process boundary from the command implementation.
 // Callers supply non-nil readers and writers.
@@ -41,6 +41,8 @@ func Run(args []string, streams Streams) int {
 		return runFile(args[1:], streams)
 	case "check":
 		return runCheck(args[1:], streams)
+	case "fmt":
+		return runFormat(args[1:], streams)
 	case "verify":
 		return runVerify(args[1:], streams)
 	case "help", "-h", "--help":

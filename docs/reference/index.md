@@ -11,6 +11,7 @@ Use the following topic references for more detailed examples and rules.
 
 - [Language specification](./language-spec.md)
 - [Typed execution](./typed-execution.md)
+- [Source tools](./source-tools.md)
 - [Static type checking](./type-checking.md)
 - [SMT verification](./verification.md)
 - [Typed modules](./typed-modules.md)

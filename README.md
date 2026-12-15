@@ -54,6 +54,13 @@ print(message);
 
 The interpreter remains the default for `run` and `repl`. Use `--types` to enable static checking or `--engine=vm` to select the experimental VM, which always checks. Plain `check` parses and expands macros. Neither check mode runs the program. Running without a subcommand starts the REPL. See [typed execution and migration](docs/reference/typed-execution.md) for current defaults, diagnostics and the planned transition.
 
+### Formatting
+
+Use `./monkey fmt program.mk` to preview, `./monkey fmt --diff program.mk`
+to see changed lines, and `./monkey fmt --write program.mk` to apply them.
+For CI, `./monkey fmt --check src/engine/stdlib/*.mk` lists files that need
+[formatting](docs/reference/source-tools.md#formatting).
+
 ### Runtime permissions and arguments
 
 Checked code can use [embedded Monkey modules](docs/reference/standard-library.md#embedded-monkey-modules)

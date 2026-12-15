@@ -29,6 +29,9 @@ jobs:
       - name: Build
         run: go build -v ./...
 
+      - name: Check Monkey library formatting
+        run: go run . fmt --check src/engine/stdlib/*.mk
+
       - name: Run coverage
         run: go test -race -coverprofile=coverage.out -covermode=atomic ./...
 
@@ -57,6 +60,8 @@ jobs:
             target: FuzzLexer
           - directory: src/parser
             target: FuzzParser
+          - directory: src/formatter
+            target: FuzzFormat
           - directory: src/evaluator
             target: FuzzIntegerArithmetic
           - directory: src/builtin
