@@ -52,6 +52,9 @@ func iteratorCollect(args ...object.Object)object.Object{
 	if !ok{return newError("collect requires Iterator")}
 	var values []object.Object
 	cursor:=plan.Iterator()
+	if n := object.IteratorCapacity(cursor); n > 0 {
+		values = make([]object.Object, 0, n)
+	}
 	for{
 		value,more:=cursor.Next()
 		if !more{return &object.Array{Elements:values}}

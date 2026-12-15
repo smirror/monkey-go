@@ -85,3 +85,34 @@ func (it *arrayIterator) Next() (Object, bool) {
 	it.index++
 	return value, true
 }
+
+// IteratorCapacity is a reservation hint for a built-in cursor. A
+// transform may drop elements or stop early, so do not size from its source.
+func IteratorCapacity(iter Iterator) int {
+	// At most 1 MiB of interface slots on 64-bit hosts, even for huge ranges.
+	var limit uint64 = 1 << 16
+	for {
+		switch it := iter.(type) {
+		case *takeCursor:
+			if it.remaining <= 0 {
+				return 0
+			}
+			limit = min(limit, uint64(it.remaining))
+			iter = it.input
+		case *arrayIterator:
+			return int(min(limit, uint64(it.array.Len()-it.index)))
+		case *rangeIterator:
+			if !it.inBounds() {
+				return 0
+			}
+			d, step := uint64(it.stop)-uint64(it.current), uint64(it.step)
+			if it.step < 0 {
+				d, step = -d, -step
+			}
+			// The unsigned distance also covers ranges crossing both signed extremes.
+			return int(min(limit, (d-1)/step+1))
+		default:
+			return 0
+		}
+	}
+}
