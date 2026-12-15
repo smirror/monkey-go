@@ -549,6 +549,8 @@ storage and stops immediately on a callback diagnostic.
 
 HashMap.len() returns the number of distinct keys in constant time, without
 sorting or materializing a key array.
+Use [contains, remove and merge](hashmap-order.md#membership-removal-and-merging)
+to test a key, drop a key or combine two tables.
 `entries()` returns an array of (key, value) tuples in one traversal after
 sorting the keys. Use `for (key, value) in table.entries() { print(key, value) }`
 to process both together. All three projections use the same deterministic order: Boolean (false then true),

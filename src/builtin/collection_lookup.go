@@ -28,11 +28,11 @@ func sequenceAt(elements []object.Object, index int64) object.Object {
 
 // HashIndex uses actual key equality/lookup semantics, not positional indexing.
 func HashIndex(hash *object.HashMap, index object.Object) object.Object {
-	key, ok := index.(object.Hashable)
-	if !ok {
-		return runtimeError("unusable as hash key: %s", index.Type())
+	key, err := hashKey(index)
+	if err != nil {
+		return err
 	}
-	pair, found := hash.Pairs[key.HashKey()]
+	pair, found := hash.Pairs[key]
 	if !found {
 		return &object.Option{}
 	}

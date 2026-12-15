@@ -33,7 +33,8 @@ func TestIntrinsicMethodsAreNotFreeFunctions(t *testing.T) {
 			{"get([1],0)", "get"}, {"len([1])", "len"},
 			{"map([1],fn(x){x})", "map"}, {"to_array([1;])", "to_array"},
 			{"write_ref(1,2)", "write_ref"}, {"is_some(none())", "is_some"},
-			{"let f=get;", "get"},
+			{"let f=get;", "get"}, {"let f=contains;", "contains"},
+			{"let f=remove;", "remove"}, {"let f=merge;", "merge"},
 		} {
 			typedFailureWant(t, s, tc.source, "identifier not found: "+tc.name)
 		}

@@ -92,3 +92,38 @@ func (e *encoder) mapLookup(n ast.Node,receiver term,coords []term,t *types.Type
 	}
 	return e.lookupValue(n,t,args[1],l.test(1,entry),l.field(1,0,entry),safe,false)
 }
+
+func (e *encoder) mapMethod(n *ast.CallExpression, receiver term, args []term, t *types.Type) (term, error) {
+	name := e.callField(n).Name.Literal
+	if name == "get" {
+		return e.mapLookup(n, receiver, args, t, true)
+	}
+	if len(args) != 1 {
+		return term{}, unsupported(n, "unsupported collection method "+name)
+	}
+	arg := args[0]
+	safe := all(receiver.safe, arg.safe)
+	if name == "merge" && types.Equal(arg.typ, receiver.typ) {
+		return e.result(t, e.mergeMaps(receiver, arg), safe), nil
+	}
+	if !types.Equal(arg.typ, receiver.typ.Arguments()[0]) {
+		return term{}, unsupported(n, "HashMap key type mismatch")
+	}
+	l := e.mapOption(receiver.typ)
+	switch name {
+	case "contains":
+		return e.result(t, l.test(1, app("select", receiver.value, arg.value)), safe), nil
+	case "remove":
+		return e.result(t, app("store", receiver.value, arg.value, l.ctor(0)), safe), nil
+	}
+	return term{}, unsupported(n, "unsupported collection method "+name)
+}
+
+// Check the outer presence tag even when the stored value is itself None.
+func (e *encoder) mergeMaps(left, right term) string {
+	e.next++
+	key := "mk" + strconv.Itoa(e.next)
+	r := app("select", right.value, key)
+	entry := app("ite", e.mapOption(left.typ).test(1, r), r, app("select", left.value, key))
+	return "(lambda ((" + key + " " + e.sort(left.typ.Arguments()[0]) + ")) " + entry + ")"
+}

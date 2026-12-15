@@ -308,8 +308,11 @@ interpreter hash identity, not a positional index. Symbolic maps use their
 whole key domain, not a fixed prefix; the representation may
 include maps larger than practical memory, a conservative overapproximation.
 
-Literals, equality, direct lookup and get, and mutable local value-path
-updates are supported. A final plain assignment can insert a missing key;
+Literals, equality, direct lookup, `get`, `contains`, `remove`, `merge`
+and mutable local value-path updates are supported. Membership tests the
+outer tag. Removal stores absence at the selected key. A merge selects
+the right entry wherever it is present, including a stored `None`.
+A final plain assignment can insert a missing key;
 compound and intermediate updates require existing keys. Old snapshots
 remain unchanged. Literal key/value pairs use sequential stores in source order, including
 last-writer-wins on duplicate (possibly symbolic) keys. The supported

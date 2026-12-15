@@ -6,8 +6,13 @@ func (c *checker) collectionBuiltin(call *builtinInvocation) *types.Type {
 	switch call.name {
 	case "get":
 		return c.collectionGet(call)
-	case "keys", "values", "entries":
-		return c.hashProjection(call)
+	case "contains":
+		if call.args[0].Kind() != types.HashMap {
+			return c.textBuiltin(call)
+		}
+		return c.hashMethod(call)
+	case "keys", "values", "entries", "remove", "merge":
+		return c.hashMethod(call)
 	case "len":
 		value := c.builtinArg(call, 0, nil)
 		if !supportsLength(value) {
@@ -58,20 +63,32 @@ func (c *checker) push(call *builtinInvocation) *types.Type {
 	return construct(types.Array, c.join(element, value))
 }
 
-func (c *checker) hashProjection(call *builtinInvocation) *types.Type {
+func (c *checker) hashMethod(call *builtinInvocation) *types.Type {
 	hash := c.builtinArg(call, 0, nil)
 	if hash.Kind() != types.HashMap {
 		c.errorAt(call.node.Span(), "%s requires HashMap", call.name)
 		return nil
 	}
-if call.name=="entries"{return construct(types.Array,construct(types.Tuple,hash.Arguments()...))}
-	index := 0
-	if call.name == "values" {
-		index = 1
+	args := hash.Arguments()
+	switch call.name {
+	case "merge":
+		c.builtinArg(call, 1, hash)
+		return hash
+	case "remove", "contains":
+		key := c.builtinArg(call, 1, c.hashKeyHint(hash, call.node.Arguments[1]))
+		c.require(key, args[0], call.node.Span())
+		if call.name == "contains" {
+			return types.Bool
+		}
+		return hash
+	case "entries":
+		return construct(types.Array, construct(types.Tuple, args...))
+	case "keys":
+		return construct(types.Array, args[0])
+	default:
+		return construct(types.Array, args[1])
 	}
-	return construct(types.Array, hash.Arguments()[index])
 }
-
 
 func supportsLength(value *types.Type) bool {
 	switch value.Kind() {

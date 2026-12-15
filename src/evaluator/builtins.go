@@ -50,6 +50,8 @@ var builtins = map[string]*object.Builtin{
 	"reverse":     {Fn: builtin.Reverse},
 	"keys":        {Fn: builtin.Keys},
 	"entries": {Fn: builtin.Entries},
+	"remove": {Fn: builtin.Remove},
+	"merge": {Fn: builtin.Merge},
 	"values":      {Fn: builtin.Values},
 	"range": {Fn: builtin.Range},
 	"len": {
