@@ -32,14 +32,9 @@ func (p *Parser) parseMacroTemplate(open token.Token) ast.Expression {
 // local or free variable therefore cannot shadow or implicitly splice a parameter.
 func (p *Parser) lowerQuote(params []*ast.Identifier, body *ast.BlockStatement) *ast.BlockStatement {
 	context := ast.NewSyntaxContext()
-	names := make(map[string]bool, len(params))
-	for _, param := range params {
-		if param.IdentifierParameter {
-			p.addError("quote accepts expression parameters only", param.Token)
-			return body
-		}
-		param.Context = context
-		names[param.Value] = true
+	names := p.quoteParameters(params, context)
+	if names == nil {
+		return body
 	}
 	return ast.Rewrite(body, func(n ast.Node) (ast.Node, bool) {
 		switch v := n.(type) {
@@ -54,6 +49,19 @@ func (p *Parser) lowerQuote(params []*ast.Identifier, body *ast.BlockStatement) 
 		}
 		return n, true
 	}).(*ast.BlockStatement)
+}
+
+func (p *Parser) quoteParameters(params []*ast.Identifier, context *ast.SyntaxContext) map[string]bool {
+	names := make(map[string]bool, len(params))
+	for _, param := range params {
+		if param.IdentifierParameter {
+			p.addError("quote accepts expression parameters only", param.Token)
+			return nil
+		}
+		param.Context = context
+		names[param.Value] = true
+	}
+	return names
 }
 
 func (p *Parser) spliceParameter(call *ast.CallExpression, names map[string]bool, context *ast.SyntaxContext) ast.Expression {
