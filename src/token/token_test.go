@@ -2,6 +2,19 @@ package token
 
 import "testing"
 
+func TestStrictEvaluation(t *testing.T) {
+	for _, op := range []string{"&", ">>", "+", "=="} {
+		if !IsStrictBinary(op) {
+			t.Fatal(op)
+		}
+	}
+	for _, op := range []string{"=", "|=", "<<=", "%=", "||", "&&"} {
+		if IsStrictBinary(op) {
+			t.Fatal(op)
+		}
+	}
+}
+
 func TestOperatorFamilies(t *testing.T) {
 	for _, op := range []string{"&", "|", "^", "<<", ">>"} {
 		if !IsBitwise(op) || IsAssignment(op) {

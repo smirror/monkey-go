@@ -130,6 +130,9 @@ func IsAssignment(op string) bool { return op == ASSIGN || CompoundOperator(op) 
 
 func IsLogical(op string) bool { return op == AND || op == OR }
 
+// IsStrictBinary reports whether an infix expression evaluates both sides as values.
+func IsStrictBinary(op string) bool { return !IsLogical(op) && !IsAssignment(op) }
+
 func IsBitwise(op string) bool {
 	switch op {
 	case BIT_AND, PIPE, BIT_XOR, SHL, SHR:
