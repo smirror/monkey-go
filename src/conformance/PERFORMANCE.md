@@ -146,6 +146,9 @@ measured environment, all observed medians/ranges, artifact and initial
 bottleneck hypotheses. Use a stable-machine rerun for optimization decisions.
 
 [Interpreter, VM, storage and integer experiments (2026-12-15)](baselines/2026-12-15.md) cover the expanded fixtures and adoption decisions.
+
+[Closure lifetime and checked sessions (2026-12-16)](baselines/2026-12-16.md) compares live heap with allocation traffic.
+
 ### Ordered dense arithmetic (#373)
 
 On an Apple M4 Pro, darwin/arm64, Go 1.27.5, the medians below compare
