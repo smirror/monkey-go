@@ -5,6 +5,7 @@ package engine
 import (
 	"io"
 	"monkey-go/src/ast"
+	"monkey-go/src/builtin"
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/evaluator"
 	"monkey-go/src/fileio"
@@ -23,6 +24,8 @@ type Options struct {
 	Args   []string
 	// Files is a host-owned, rooted filesystem grant. Zero denies access.
 	Files fileio.Access
+	// CallI64 grants checked std:host calls to this session and its imports.
+	CallI64 builtin.I64Host
 	// Stdin is the optional shared program input stream. Nil denies input().
 	Stdin *programio.Lines
 	// Modules grants module source loading independently of file I/O.
@@ -62,6 +65,7 @@ func NewSession(options Options) *Session {
 		ExperimentalArrayStorage: options.ExperimentalArrayStorage,
 	}
 	loader := newModuleLoader(options.Modules, runtime)
+	loader.host = options.CallI64
 	if options.Typed {loader.checked=newModuleGraph(options.Modules)}
 	session := &Session{
 		modules: loader,

@@ -219,7 +219,7 @@ func (m *machine) nominalOperation(inst bytecode.Instruction)*object.Error{
 	if inst.Op==bytecode.LoadRootMethod{return m.loadRootMethod(inst.Arg)}
 	if inst.Op==bytecode.InputStream{return m.push(builtin.InputStream(m.stdin)())}
 	if inst.Op==bytecode.Input{return m.readInput(inst.Arg)}
-	return m.fileOrModuleOperation(inst)
+	return m.hostOrModuleOperation(inst)
 }
 
 func(m *machine) readInput(count uint32)*object.Error{

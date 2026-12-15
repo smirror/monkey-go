@@ -37,6 +37,8 @@ func sessionOperation(name string, count int) (bytecode.Opcode, uint32, bool) {
 		return bytecode.ReadFile, 0, count == 1
 	case "write_file":
 		return bytecode.WriteFile, 0, count == 2
+	case "hostCallI64":
+		return bytecode.HostCallI64, 0, count == 2
 	case "fsReadBytes":
 		return bytecode.ReadBytes, 0, count == 1
 	case "fsWriteBytes":

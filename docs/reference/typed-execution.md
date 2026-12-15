@@ -133,6 +133,27 @@ options. A host owns its file root and grants read and write independently.
 For external modules, pass `engine.ModuleOptions` through `engine.Options.Modules`,
 `engine.NewTypeSessionWithModules` or `vmrepl.NewSessionWithModules`.
 
+To grant [integer callbacks](standard-library.md#host-callbacks) to a
+checked session, set `CallI64` on `engine.Options` or `vm.Options`.
+Only expose names that every imported module may call. Keep the dispatcher
+alive for the session and avoid reentering the same session. The host
+implements its own arithmetic and error checks.
+
+```go
+// Import math in addition to the packages above.
+next := func(name string, n int64) (int64, bool) {
+    if name != "next" || n == math.MaxInt64 {
+        return 0, false
+    }
+    return n + 1, true
+}
+session := vmrepl.NewSession(vm.Options{CallI64: next})
+result := session.Execute("host.mk", `import("std:host").callI64("next",41)`)
+if len(result.Diagnostics) == 0 {
+    fmt.Println(result.Value.Inspect()) // Ok(42)
+}
+```
+
 ## Migration tests
 
 Run `go test ./src/conformance ./src/cli ./src/engine ./src/vmrepl` from

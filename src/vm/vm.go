@@ -28,6 +28,8 @@ type Options struct {
 	Args []string
 	Stdin *programio.Lines
 	Files fileio.Access
+	// CallI64 grants std:host calls to this session and its imports.
+	CallI64 builtin.I64Host
 }
 
 type machine struct {
@@ -36,6 +38,7 @@ type machine struct {
 	input object.BuiltinFunction
 	stdin *programio.Lines
 	files fileio.Access
+	host builtin.I64Host
 	program *bytecode.Program
 	globals []object.Object
 	stack []object.Object
@@ -55,8 +58,18 @@ func RunWithOptions(program *bytecode.Program, options Options) Result {
 	if err := program.Validate(); err != nil {
 		return failureResult(invalid(err.Error()))
 	}
-	m := machine{program: program, globals: make([]object.Object, program.Slots), stdout: options.Stdout, arguments: evaluator.ProgramArgsBuiltin(options.Args),input:sessionInput(options),stdin:options.Stdin, files:options.Files}
+	m := newMachine(options)
+	m.program = program
+	m.globals = make([]object.Object, program.Slots)
 	return m.run()
+}
+
+func newMachine(options Options) *machine {
+	return &machine{
+		stdout: options.Stdout, arguments: evaluator.ProgramArgsBuiltin(options.Args),
+		input: sessionInput(options), stdin: options.Stdin, files: options.Files,
+		host: options.CallI64,
+	}
 }
 
 func (m *machine) run() Result {

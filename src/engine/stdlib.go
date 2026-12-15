@@ -30,6 +30,9 @@ var csvSource string
 //go:embed stdlib/fs.mk
 var fsSource string
 
+//go:embed stdlib/host.mk
+var hostSource string
+
 //go:embed stdlib/json.mk
 var jsonSource string
 
@@ -62,6 +65,7 @@ var standardSources = map[modulePath]string{
 	"std:bytes":  bytesSource,
 	"std:csv":    csvSource,
 	"std:fs":     fsSource,
+	"std:host":   hostSource,
 	"std:json":   jsonSource,
 	"std:math":   mathSource,
 	"std:option": optionSource,

@@ -115,6 +115,7 @@ func TestVerifyStandardPrimitivesAreUnsupported(t *testing.T) {
 		`let r=import("std:regex");fn f(x:String){r.isMatch("a",x).isOk()}`,
 		`let t=import("std:time");fn f(x:String){t.parseInstant(x).isOk()}`,
 		`let fs=import("std:fs");fn f(x:String){fs.readBytes(x).isOk()}`,
+		`let h=import("std:host");fn f(x:i64){h.callI64("foo",x).isOk()}`,
 	} {
 		s := engine.NewTypeSession()
 		checked := s.Analyze("entry.mk", source)

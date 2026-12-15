@@ -7,6 +7,11 @@ let csv = import("std:csv")
 let json = import("std:json")
 let regex = import("std:regex")
 let time = import("std:time")
+let host = import("std:host")
+
+fn test_host_denied() -> Result[Unit, String] {
+    test.equal(host.callI64("next", 41).errorValue(), some("permission_denied"))
+}
 
 fn test_fold() -> Bool {
     seq.fold(range(7).iter(), 0, fn(a, n) { a + 2 * n }) == 42

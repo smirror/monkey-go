@@ -5,7 +5,6 @@ import(
 	"reflect"
 	"slices"
 	"monkey-go/src/bytecode"
-	"monkey-go/src/evaluator"
 	"monkey-go/src/object"
 )
 
@@ -15,7 +14,7 @@ import(
 type Session struct{machine *machine}
 
 func NewSession(options Options)*Session{
-	return &Session{machine:&machine{stdout:options.Stdout,arguments:evaluator.ProgramArgsBuiltin(options.Args),input:sessionInput(options),stdin:options.Stdin, files:options.Files}}
+	return &Session{machine: newMachine(options)}
 }
 
 // Append executes only the newly appended root region. False means the
