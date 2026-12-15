@@ -53,11 +53,6 @@ func (e *encoder) strictPropagation(n ast.Expression)error{
 	return problem
 }
 
-func (e *encoder) guardedSubscript(x *ast.IndexExpression) bool {
-	if e.analysis.TypeApplications[x] {return false}
-	return len(x.Indices())!=1 || e.nodeType(x.Left).Kind()==types.Tensor
-}
-
 func (e *encoder) propagationStatement(stmt ast.Statement)error{
 	var expression ast.Expression
 	switch n:=stmt.(type){

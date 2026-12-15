@@ -53,3 +53,11 @@ func (e *encoder) tensorVectorGet(n ast.Node, r, vector term, t *types.Type) (te
 	offset := e.define("Int", app("ite", arity, app("coordinate", m.shape, vector.value, m.rank), "(- 1)"))
 	return e.lookupValue(n, t, r.typ.Arguments()[0], app(">=", offset, "0"), app("seq.nth", m.data, offset), all(r.safe, vector.safe), true)
 }
+
+// A dynamic rank mismatch can suppress even the first coordinate.
+func (e *encoder) guardedSubscript(x *ast.IndexExpression) bool {
+	if e.analysis.TypeApplications[x] {
+		return false
+	}
+	return len(x.Indices()) != 1 || e.nodeType(x.Left).Kind() == types.Tensor
+}
