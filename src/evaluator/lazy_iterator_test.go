@@ -34,8 +34,8 @@ func TestIteratorRuntimeErrors(t *testing.T){
 		{"[1].iter().filter(fn(x){x}).collect()","filter callback must return Bool"},
 		{"[1].iter().take(-1)","take requires a nonnegative i64"},
 		{"[1].iter().take(true)","take requires a nonnegative i64"},
-		{"[1].collect()","collect requires Iterator"},
-		{"[1].take(1)","take requires Iterator"},
+		{"[1].collect()","collect requires Iterator or Stream"},
+		{"[1].take(1)","take requires Iterator or Stream"},
 		{"[1].iter().map(fn(x){x/0}).filter(fn(x){true}).collect()","division by zero"},
 		{"for x in [1].iter().map(fn(x){x/0}) {}","division by zero"},
 	}{

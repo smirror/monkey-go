@@ -40,7 +40,7 @@ var structuralPayloadKinds=map[ObjectType]types.Kind{
 	ARRAY_OBJ:types.Array,HASHMAP_OBJ:types.HashMap,TUPLE_OBJ:types.Tuple,
 	MATRIX_OBJ:types.Matrix,TENSOR_OBJ:types.Tensor,
 	RANGE_OBJ:types.Range,RESULT_OBJ:types.Result,OPTION_OBJ:types.Option,
-	UNIT_OBJ:types.Unit,"ITERATOR":types.Iterator,
+	UNIT_OBJ:types.Unit,"ITERATOR":types.Iterator,"STREAM":types.Stream,
 }
 
 func structuralPayloadMatches(base *types.Type,value Object)bool{

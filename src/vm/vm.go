@@ -34,6 +34,7 @@ type machine struct {
 	stdout io.Writer
 	arguments *object.Builtin
 	input object.BuiltinFunction
+	stdin *programio.Lines
 	files fileio.Access
 	program *bytecode.Program
 	globals []object.Object
@@ -54,7 +55,7 @@ func RunWithOptions(program *bytecode.Program, options Options) Result {
 	if err := program.Validate(); err != nil {
 		return failureResult(invalid(err.Error()))
 	}
-	m := machine{program: program, globals: make([]object.Object, program.Slots), stdout: options.Stdout, arguments: evaluator.ProgramArgsBuiltin(options.Args),input:sessionInput(options), files:options.Files}
+	m := machine{program: program, globals: make([]object.Object, program.Slots), stdout: options.Stdout, arguments: evaluator.ProgramArgsBuiltin(options.Args),input:sessionInput(options),stdin:options.Stdin, files:options.Files}
 	return m.run()
 }
 

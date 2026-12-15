@@ -74,6 +74,7 @@ const (
 	NumericParser
 	BindOwner
 	ResolveGeneric
+	InputStream
 )
 
 type Instruction struct {
@@ -113,7 +114,7 @@ func (i Instruction) validate() error {
 			return nil
 		}
 		return fmt.Errorf("unknown binary operator %d", i.Arg)
-	case Pop, Negate, Not, Index, Halt, Return, CheckHashKey, Arguments, MatchFail, ReadFile, WriteFile, Complement:
+	case Pop, Negate, Not, Index, Halt, Return, CheckHashKey, Arguments, MatchFail, ReadFile, WriteFile, Complement, InputStream:
 		if i.Arg == 0 {
 			return nil
 		}

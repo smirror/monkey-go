@@ -13,6 +13,8 @@ type elementTransform func(original, result object.Object) (object.Object, bool,
 func Map(resolve ResolveCallback, args ...object.Object) object.Object {
 	if len(args)==2 {
 		switch receiver:=args[0].(type){
+		case *Stream:
+			return receiver.transform(resolve,args[1],mapResult)
 		case *object.Tensor:
 			return mapTensorCallback(resolve,receiver,args[1])
 		case *object.Matrix:
@@ -43,6 +45,9 @@ func mapMatrix(matrix *object.Matrix,call Callback)object.Object{
 }
 
 func Filter(resolve ResolveCallback, args ...object.Object) object.Object {
+	if len(args)==2 {
+		if s,ok:=args[0].(*Stream);ok{return s.transform(resolve,args[1],filterResult)}
+	}
 	return withArrayCallback("filter", resolve, args, filterResult)
 }
 

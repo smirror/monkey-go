@@ -3,33 +3,61 @@ package typecheck
 import "monkey-go/src/types"
 
 func (c *checker) iteratorBuiltin(call *builtinInvocation) *types.Type {
-	receiver:=c.builtinArg(call,0,nil)
-	if call.name=="iter" {
-		switch receiver.Kind(){
-		case types.Array:return construct(types.Iterator,receiver.Arguments()[0])
-		case types.Range:return construct(types.Iterator,types.I64)
-		default:c.errorAt(call.node.Span(),"iter requires Array or Range");return nil
-		}
+	receiver := c.builtinArg(call, 0, nil)
+	if call.name == "iter" {
+		return c.startIterator(call, receiver)
 	}
-	if receiver.Kind()!=types.Iterator {
-		c.errorAt(call.node.Span(),"%s requires Iterator",call.name)
+	if receiver.Kind() == types.Stream {
+		return c.streamBuiltin(call, receiver)
+	}
+	if call.name == "next" || call.name == "close" {
+		c.errorAt(call.node.Span(), "unknown method %s on %s: requires Stream", call.name, Display(receiver))
 		return nil
 	}
-	if call.name=="take" {
-		c.builtinArg(call,1,types.I64)
+	if receiver.Kind() != types.Iterator {
+		c.errorAt(call.node.Span(), "%s requires Iterator or Stream", call.name)
+		return nil
+	}
+	if call.name == "take" {
+		c.builtinArg(call, 1, types.I64)
 		return receiver
 	}
-	return construct(types.Array,receiver.Arguments()[0])
+	return construct(types.Array, receiver.Arguments()[0])
 }
 
-func(c *checker) filterCollection(call *builtinInvocation)*types.Type{
-	value:=c.builtinArg(call,0,nil)
-	switch value.Kind(){
-	case types.Array,types.Iterator:
-		c.callbackResult(call,[]*types.Type{value.Arguments()[0]},types.Bool)
+func (c *checker) filterCollection(call *builtinInvocation) *types.Type {
+	value := c.builtinArg(call, 0, nil)
+	switch value.Kind() {
+	case types.Array, types.Iterator, types.Stream:
+		c.callbackResult(call, []*types.Type{value.Arguments()[0]}, types.Bool)
 		return value
 	default:
-		c.errorAt(call.node.Span(),"filter requires Array or Iterator")
+		c.errorAt(call.node.Span(), "filter requires Array, Iterator or Stream")
+		return nil
+	}
+}
+func (c *checker) streamBuiltin(call *builtinInvocation, receiver *types.Type) *types.Type {
+	element := receiver.Arguments()[0]
+	result := types.UnitType
+	switch call.name {
+	case "take":
+		c.builtinArg(call, 1, types.I64)
+		return receiver
+	case "next":
+		result = construct(types.Option, element)
+	case "collect":
+		result = construct(types.Array, element)
+	}
+	return construct(types.Result, result, types.Text)
+}
+func (c *checker) startIterator(call *builtinInvocation, receiver *types.Type) *types.Type {
+	switch receiver.Kind() {
+	case types.Array:
+		return construct(types.Iterator, receiver.Arguments()[0])
+	case types.Range:
+		return construct(types.Iterator, types.I64)
+	default:
+		c.errorAt(call.node.Span(), "iter requires Array or Range")
 		return nil
 	}
 }

@@ -502,6 +502,10 @@ Prompt output has no added newline. A nil input capability denies input.
 REPL source and program input consume the same stream sequentially, but
 only the source collector interprets commands or multiline syntax.
 
+[input_stream()](../design/stream-boundary.md) returns a one-shot Stream[String].
+Aliases share progress. A terminal operation releases the lease on EOF,
+a take limit or failure. Explicit close ends incremental consumption early.
+
 ## 8. Module loading
 
 ```monkey

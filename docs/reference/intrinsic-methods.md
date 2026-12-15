@@ -12,6 +12,7 @@ use such a name. A free function with the same name does not intercept a method 
 | HashMap | get(key), len(), keys(), values(), entries() |
 | Range | iter() |
 | Iterator | map(fn), filter(fn), take(n), collect() |
+| [Stream](../design/stream-boundary.md) | map(fn), filter(fn), take(n), next(), collect(), close() |
 | Array, Matrix, Tensor | get(coordinates), shape(), rank(), size(), map(fn), flatten(), reshape(shape), transpose(axes), sliceAxis(axis, start, stop), broadcastTo(shape) |
 | Matrix | transpose(), toArray() |
 | Numeric Array, Matrix, Tensor | sum(axis), min(axis), max(axis), add(other), sub(other), mul(other), div(other) |

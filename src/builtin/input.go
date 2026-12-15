@@ -1,6 +1,8 @@
 package builtin
 
 import (
+	"context"
+	"errors"
 	"io"
 	"monkey-go/src/object"
 	"monkey-go/src/programio"
@@ -17,6 +19,9 @@ func Input(lines *programio.Lines, out io.Writer) object.BuiltinFunction {
 		}
 		if lines == nil {
 			return inputFailure("input_unavailable")
+		}
+		if lines.Busy() {
+			return inputFailure("stream_busy")
 		}
 		return readInput(lines, out, prompt)
 	}
@@ -41,19 +46,30 @@ func readInput(lines *programio.Lines, out io.Writer, prompt string) object.Obje
 	if !writePrompt(out, prompt) {
 		return inputFailure("io_error")
 	}
-	line, present, err := lines.Next()
-	if err != nil {
-		return inputFailure("io_error")
+	line, present, failure := readLine(lines)
+	if failure != nil {
+		return failure
 	}
 	return lineResult(line, present)
+}
+
+func readLine(lines *programio.Lines) (string, bool, object.Object) {
+	line, present, err := lines.Next()
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return "", false, inputFailure("cancelled")
+	}
+	if err != nil {
+		return "", false, inputFailure("io_error")
+	}
+	if !utf8.ValidString(line) {
+		return "", false, inputFailure("invalid_utf8")
+	}
+	return line, present, nil
 }
 
 func lineResult(line string, present bool) object.Object {
 	if !present {
 		return Ok(None())
-	}
-	if !utf8.ValidString(line) {
-		return inputFailure("invalid_utf8")
 	}
 	return Ok(Some(&object.String{Value: line}))
 }

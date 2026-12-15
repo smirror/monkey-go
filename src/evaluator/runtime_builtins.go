@@ -43,6 +43,7 @@ func NewRuntimeEnvironmentWithOptions(options RuntimeOptions) *object.Environmen
 		"args":       newArgsBuiltin(options.Args),
 		"read_file":  {Fn: builtin.ReadFile(options.Files)},
 		"write_file": {Fn: builtin.WriteFile(options.Files)},
+		"input_stream": {Fn: builtin.InputStream(options.Stdin)},
 		"input":      {Fn: builtin.Input(options.Stdin, options.Out)},
 		"import":     {Fn: builtin.Import(options.Import), TraceCall: true},
 	})
