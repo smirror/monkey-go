@@ -7,6 +7,7 @@ import (
 	"monkey-go/src/evaluator"
 	"monkey-go/src/builtin"
 	"monkey-go/src/programio"
+	"monkey-go/src/fileio"
 	"monkey-go/src/bytecode"
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/object"
@@ -20,18 +21,20 @@ type Result struct {
 	Diagnostics []diagnostic.Diagnostic
 }
 
-// Options grants only explicit session output and program arguments.
+// Options defines per-session capabilities. A zero Files grant denies all file I/O.
 // A nil Stdout does not grant output. Run retains the no-output default.
 type Options struct {
 	Stdout io.Writer
 	Args []string
 	Stdin *programio.Lines
+	Files fileio.Access
 }
 
 type machine struct {
 	stdout io.Writer
 	arguments *object.Builtin
 	input object.BuiltinFunction
+	files fileio.Access
 	program *bytecode.Program
 	globals []object.Object
 	stack []object.Object
@@ -51,7 +54,7 @@ func RunWithOptions(program *bytecode.Program, options Options) Result {
 	if err := program.Validate(); err != nil {
 		return failureResult(invalid(err.Error()))
 	}
-	m := machine{program: program, globals: make([]object.Object, program.Slots), stdout: options.Stdout, arguments: evaluator.ProgramArgsBuiltin(options.Args),input:sessionInput(options)}
+	m := machine{program: program, globals: make([]object.Object, program.Slots), stdout: options.Stdout, arguments: evaluator.ProgramArgsBuiltin(options.Args),input:sessionInput(options), files:options.Files}
 	return m.run()
 }
 

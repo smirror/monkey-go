@@ -186,3 +186,16 @@ unfinished slots; completed dependency modules remain cached. REPL sessions
 reconcile actual initialized namespace identities and preserve earlier
 closures without executing module initialization twice. The CLI supports
 explicit --module-root for run and repl; general file I/O remains separate.
+
+### File capabilities
+
+Direct calls to `read_file(path)` and `write_file(path, text)` emit ReadFile
+and WriteFile. They consume one and two stack values respectively, take no
+instruction operand, and return the same Result as the interpreter. Bytecode
+contains no filesystem grant. RunWithOptions and NewSession use the host's
+`vm.Options.Files` for the lifetime of that execution or session.
+
+`monkey run --engine=vm --fs-root data main.mk` grants reads under data.
+Adding `--fs-write` enables writes under that same root. Without a grant
+both operations return `Err(permission_denied)`. A module root only allows
+source resolution. CLI REPL sessions do not grant general file access.
