@@ -85,4 +85,4 @@ equality, passing and returning tuple values, and folded tuple constants.
 Tuple destructuring declarations and tuple/wildcard/Unit for-in patterns over
 VM-supported iterables are supported, with fresh leaf bindings on each
 iteration. Checked struct patterns use the same VM mechanism. HashMap.entries() and Iterator loops are supported, as are tuple len/get.
-Other tuple methods still require the interpreter. The native JIT subset does not support tuples.
+The native JIT subset does not support tuples.

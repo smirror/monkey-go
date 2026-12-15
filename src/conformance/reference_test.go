@@ -69,3 +69,36 @@ func runReferenceProgram(t *testing.T, page, source string, modules map[string]s
 		t.Fatalf("%s\n%+v", source, got.Diagnostics)
 	}
 }
+
+func TestRemovedReferenceSurface(t *testing.T) {
+	for _, source := range []string{
+		"ref(1)", "let a:Ref[i64]=1", "read_ref(1)", "write_ref(1,2)",
+		"(1).read()", "(1).write(2)", "let make=macro(){ref(1)}; make()",
+	} {
+		got := compareChecked(t, "print(0);"+source)
+		if len(got.Diagnostics) == 0 || got.Stdout != "" {
+			t.Errorf("unexpected execution of %s: %+v", source, got)
+		}
+	}
+
+	// Only the intrinsic names were removed. Exercise module exports,
+	// ordinary methods and closure state in the same persistent session.
+	run := checkedPair(t, Case{Name: t.Name(), Entry: "main.mk", Modules: map[string]string{
+		"state.mk": `struct Ref{n:i64}
+			method Ref.read(self){self.n}
+			method Ref.write(mut self,x:i64)->Ref{self.n=x;self}
+			fn ref(x:i64){Ref{n:x}}
+			fn counter(){let mut n=0; fn(){n+=1;n}}
+			{"Ref":Ref,"ref":ref,"counter":counter}`,
+	}})
+	for _, step := range []struct{ source, want string }{
+		{`let lib=import("state.mk"); let a=lib.ref(1); let b=a.write(42); (a.read(),b.read())`, "(1, 42)"},
+		{`let next=lib.counter();let shared=next;let other=lib.counter();(next(),shared(),other())`, "(1, 2, 1)"},
+		{`(shared(),other(),a.read())`, "(3, 2, 1)"},
+	} {
+		got := run(Step{File: "main.mk", Source: step.source})
+		if len(got.Diagnostics) != 0 || got.Value == nil || got.Value.Inspect != step.want {
+			t.Fatalf("%s: %+v", step.source, got)
+		}
+	}
+}

@@ -141,6 +141,8 @@ let numbers = import("numbers.mk")
 let n = numbers.Number { value: 21 }
 print(n.read())       // 21
 print(api.double(n))  // 42
+let reader: dyn api.Reader = n
+print(reader.read())  // 21
 
 struct Local { value: i64 }
 impl Local: api.Reader {

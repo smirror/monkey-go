@@ -2,8 +2,7 @@ package object
 
 import "monkey-go/src/types"
 
-// DefinedValue retains the immediate base and nominal identity. Wrapping
-// does not copy a base value or implicitly dereference a Ref.
+// DefinedValue wraps the immediate base without copying it and retains the nominal identity.
 type DefinedValue interface{
 	Object
 	DefinedType() *types.Type

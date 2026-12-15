@@ -108,7 +108,8 @@ a.reverse()                       // [2, 1, 3]
 a                                // [3, 1, 2]
 {"b": 2, "a": 1}.keys()           // [a, b]
 {"b": 2, "a": 1}.values()         // [1, 2]
-{"b": 2, "a": 1}.len()            // 2
+{"b": 2, "a": 1}.len();           // 2
+{"b": 2, "a": 1}.entries()        // [(a, 1), (b, 2)]
 ```
 
 `map`, `filter`, `sort`, `reverse`, `keys`, `values` and `entries` return fresh
@@ -143,7 +144,9 @@ sorting or materializing a key array.
 sorting the keys. Use `for (key, value) in table.entries() { print(key, value) }`
 to process both together. All three projections use the same deterministic order: Boolean (false then true),
 Integer (exact mathematical ascending order across signed and unsigned widths,
-including 128-bit keys), String (lexicographic). This is canonical order,
+including 128-bit keys), String (lexicographic). Within each kind, primitive
+keys precede nominal keys, which are grouped by [declaration identity](hashmap-order.md).
+This is canonical order,
 not insertion order; it does not change hash literal evaluation or the
 existing hash display. The same unmodified hash produces corresponding key
 and value arrays.

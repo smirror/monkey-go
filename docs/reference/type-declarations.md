@@ -321,8 +321,9 @@ wrap("text").value; // text
 
 Concrete and family-wide receivers may have methods and explicit interface
 implementations. Generic receiver binders are separate from method binders;
-see [user-defined methods](user-methods.md). Bounded nominal parameters,
-partial receiver specialization and growing recursive applications are not supported. A non-generic recursive type can refer through an already
+[User-defined methods](user-methods.md) may specialize disjoint receiver
+patterns. Bounded nominal parameters and growing recursive applications
+are not supported. A non-generic recursive type can refer through an already
 declared generic family.
 
 ## Field updates
@@ -363,7 +364,7 @@ construction. A local alias `alias Point = lib.Point` preserves nominal
 identity. See [typed modules](typed-modules.md) for visibility and the
 static-only export contract.
 
-### Recursive generic declarations
+## Recursive generic declarations
 
 ```monkey
 enum List[T] { Nil, Cons(T, List[T]) }

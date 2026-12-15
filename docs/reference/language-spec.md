@@ -1,8 +1,8 @@
 # Language specification
 
 This reference describes the current Monkey language and its observable behavior.
-Examples use the interpreter; typed-only features require `--types` (see
-[typed execution](typed-execution.md)).
+Run checked examples with `run --types` or `run --engine=vm`. The default
+interpreter skips static checking. See [typed execution](typed-execution.md).
 
 ## 1. Source, tokens and syntax
 
@@ -21,7 +21,7 @@ diagnostics, and a submission with any syntax diagnostics MUST NOT evaluate.
 
 Identifiers start with an ASCII letter or underscore; subsequent characters may
 also be ASCII digits.
-Reserved words are fn, macro, let, true, false, if, else, return, for, in, while,
+Reserved words are fn, macro, let, const, true, false, if, else, return, for, in, while,
 break, continue and match. lazy, ident and mut are contextual modifiers/annotations, not
 reserved globally. null is an ordinary identifier, not a literal. The
 empty parenthesized expression () is the Unit literal, including whitespace
@@ -33,7 +33,7 @@ syntax inside a block comment has no effect. Double-quoted strings decode
 backslash-n, backslash-t, backslash-r, escaped backslash and escaped double
 quote. Unknown escapes are syntax errors. Raw newlines are accepted.
 
-Integer tokens contain ASCII digits. Ordinary integer literals default to i64;
+Integer tokens use ASCII digits and the radix-specific syntax below. Ordinary integer literals default to i64;
 leading-zero forms use octal (010 is 8, 08 is invalid). `int("010")`
 instead parses decimal 10.
 Explicit `0x`, `0b` and `0o` prefixes and `_` digit separators are accepted
@@ -76,12 +76,15 @@ a function may specify its result after ->. The separate type grammar is:
 type       = atom { "|" atom }
 atom       = primary { "?" }
 primary    = [ module "." ] name [ "[" type { "," type } "]" ]
+           | "Tensor" "[" type "," rankLiteral "]"
+           | "dyn" contract
            | "[" type [ ";" ] "]"
            | "{" type ":" type "}"
            | "(" [ type [ "," [ type { "," type } [ "," ] ] ] ] ")"
            | "fn" [ "[" typeParameter { "," typeParameter } "]" ] "(" [ parameter { "," parameter } ] ")" "->" type
 parameter  = [ "lazy" ] type
-typeParameter = name [ ":" name ]
+typeParameter = name [ ":" contract { "+" contract } ]
+contract   = [ module "." ] name
 ```
 
 Examples: i64, [i64?], {String: [i64?]}, (i64, Bool), i64 | None,
@@ -124,8 +127,9 @@ See [static type checking](type-checking.md).
 
 A match evaluates its subject once and tries comma-separated arms in source
 order. Each arm is pattern => expression or pattern => { statements }.
-Patterns are Option.Some(p), Option.None, Result.Ok(p), Result.Err(p), _, or an immutable identifier
-binding. Tag patterns can nest. Every arm has its own lexical scope.
+Tag patterns include `Option.Some(p)`, `Option.None`, `Result.Ok(p)`,
+`Result.Err(p)` and user-defined Enum variants. They can nest and can use
+`_` to ignore a value or an identifier to bind it immutably. Every arm has its own lexical scope.
 A matching arm contributes its normal value to the match expression;
 return, loop control and diagnostics propagate. The unchecked interpreter
 reports an unmatched subject as a runtime diagnostic. Static analysis
@@ -200,9 +204,11 @@ Booleans and Strings compare contents; no normalization or case folding;
 different nonnumeric types compare unequal. Arrays and tuples compare elements in order, within the same value kind;
 HashMaps compare the same key set and recursively equal associated values,
 regardless of insertion or iteration order. Options and Results compare tags
-and recursively equal payloads. Functions, builtins and Range retain identity;
-closure state is not traversed. != negates ==. No implicit unwrapping of
-Option or Result. Hashability is unchanged (Integer, Boolean, String only).
+and recursively equal payloads. Equality of matrices and tensors includes
+their shapes. Functions, builtins, Range, Iterator and Stream retain identity.
+Closure state is not traversed. != negates ==. No implicit unwrapping of
+Option or Result. Hashable keys are integers, Booleans, Strings and
+[defined types](type-declarations.md) based on these kinds.
 Host-injected cyclic containers are compared by visited object pairs; they do
 not cause unbounded traversal. Host objects must be valid and not mutated
 concurrently during equality. Non-finite numeric payload comparisons diagnose
@@ -259,6 +265,9 @@ Tuple and struct patterns follow the same irrefutability, duplicate-name and
 shape rules as let; decomposition is atomic and failure is not a filter.
 For example, `for (key, value) in table.entries() { ... }` binds both
 components. Both the interpreter and VM support product bindings.
+An [Iterator](iterator.md) starts a fresh cursor for each traversal. A
+[Stream](../design/stream-boundary.md) is consumed explicitly and cannot
+be passed to `for-in`.
 Bounded SMT supports immutable Array iteration with product patterns.
 Each while condition executes in the outer scope; its body also creates a fresh
 child scope per iteration. Assignments to mutable outer bindings remain
@@ -396,8 +405,8 @@ String length/indexing count UTF-8 decoding units, not grapheme clusters.
 Negative Integer indices count from the end (-1 is last). Indexing returns a
 one-unit String directly, preserving its bytes. Array indices use the same
 negative-index convention and return the actual element. HashMap subscripting
-uses hashable Boolean, Integer and String keys; negative integer keys are
-ordinary keys. Floats and other values cannot be keys. For all three,
+uses the key's hash identity. Negative integers are ordinary keys. Defined
+keys retain their nominal identity. Floats cannot be keys. For all three,
 absence returns None, and index type misuse produces a diagnostic.
 Stored Options/Results are returned as-is, not automatically unwrapped.
 collection.get(index) returns Some(value) or None, distinguishing a present
@@ -417,10 +426,10 @@ values are passed even to by-name callback parameters. Known user-function
 arity is validated even for empty input. Sort is stable, requires all finite
 numbers or all Strings without a comparator, and otherwise accepts a
 two-argument Boolean strict-weak-order comparator. Mixed numeric sort uses
-exact numeric comparison. String sort is lexicographic byte order. keys
-and values share canonical ordering: Boolean (false first), signed Integer,
-String (byte lexicographic), in that type order. Hash display/pair evaluation
-order is not specified.
+exact numeric comparison. String sort is lexicographic byte order. `keys()`,
+`values()` and `entries()` enumerate the same [canonical key order](hashmap-order.md).
+Hash literals evaluate pairs in source order, even when keys repeat.
+The printed representation does not specify an enumeration order.
 
 ## 6. Explicit absence, recoverable failure and diagnostics
 
@@ -571,10 +580,11 @@ portable program guarantees.
 
 ### Type alias declarations
 
-`alias Name = Type` introduces a top-level transparent type alias in checked
-source. `type Name = Base` introduces a distinct numeric nominal type in the
-current implementation. Migrate old aliases from type to alias; see
-[type declarations](type-declarations.md) for the supported base types,
+`alias Name = Type` introduces a transparent alias in checked source.
+Generic aliases such as `alias Rows[T] = [[T]]` require explicit arguments.
+`type Name = Base` introduces a distinct nominal identity, including for
+closed composite and callable bases. Migrate old aliases from `type` to
+`alias`. See [type declarations](type-declarations.md) for supported bases,
 operations and conversion rules.
 Nominal types and contracts use their own declaration keywords:
 `struct Name { ... }`, `enum Name { ... }` and `interface Name { ... }`.
@@ -654,7 +664,7 @@ Each row must have the same nonzero width. `[1, 2;]` is a one-row Matrix;
 
 Receiver operations use method syntax exclusively; the former free-function
 names are not registered as language builtins. For example, `xs.get(i)`,
-`xs.map(f)`, `m.toArray()`, `r.read()`, and `option.unwrapOr(fallback)`.
+`xs.map(f)`, `m.toArray()`, `table.entries()` and `option.unwrapOr(fallback)`.
 The receiver and eager arguments are evaluated once, left to right.
 A user-defined function with a matching name does not intercept a method.
 See [intrinsic methods](intrinsic-methods.md).
@@ -693,10 +703,17 @@ rather than silently choosing one. See [member access](member-access.md).
 ### User-defined methods
 
 `method Point.distance(self, other: Point) -> f64 { ... }` declares a
-method on an existing nominal Struct, Enum or defined numeric type, called exclusively with
+method on an existing Struct, Enum or defined type, called exclusively with
 `point.distance(other)`. The explicit receiver is a value parameter.
 `mut self` changes only the local value; callers replace their value
 explicitly if desired. See [user-defined methods](user-methods.md).
+
+### Type members
+
+An inherent `impl Type { ... }` block can declare associated functions
+and constants. Access them through the type, for example `Point.origin()`
+or `Point.DEFAULT_X`. An associated function can be passed as a value. See
+[member access](member-access.md) for generic owners and module exports.
 
 ### Fixed-width numeric values
 
@@ -712,10 +729,12 @@ exact comparisons, and constant expressions.
 `interface Reader { read(self) -> i64; }` declares a method contract.
 `fn[T: Reader](x: T) -> i64 { x.read() }` checks the generic body against
 that contract, and each type argument must provide the required methods.
-A Struct, Enum or defined numeric type satisfies the contract through an explicit
+A Struct, Enum or defined type satisfies the contract through an explicit
 `impl Type: Interface { ... }` block. Within the contract and implementation
-block, the enclosing declaration supplies the method owner. Matching methods alone are not conformance. Interface names are bounds,
-not first-class runtime types. See [interface constraints](interface-constraints.md).
+block, the enclosing declaration supplies the method owner. Matching methods alone do not establish conformance. A bare interface name
+is a bound. An explicit [dynamic interface](dynamic-interface.md) such as
+`dyn Reader` packages a value with its checked implementation. Use
+`T: Reader + Writer` for multiple [constraints](interface-constraints.md).
 
 Generic nominal types use square brackets: `struct Box[T] { value: T }` and
 `enum Choice[T] { Empty, Value(T) }`. See [named types](type-declarations.md)
