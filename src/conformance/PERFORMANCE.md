@@ -147,6 +147,9 @@ bottleneck hypotheses. Use a stable-machine rerun for optimization decisions.
 
 [Interpreter, VM, storage and integer experiments (2026-12-15)](baselines/2026-12-15.md) cover the expanded fixtures and adoption decisions.
 
+[Paired local measurements with fast-anything](baselines/2026-12-15-fast-anything.md)
+cover interpreter, VM, front end, storage, JIT and SMT, with paired intervals.
+
 ## Paired investigation
 
 Start with a clean revision and a representative slow command. Choose an
@@ -176,6 +179,8 @@ python3 scripts/performance_pairs.py "$WORK/before" "$WORK/after" "$RESULTS"
 ```
 
 Check both revisions for fixture compatibility before overlaying tests.
+The standard JSON comparison requires matching harness fingerprints.
+Rebuild both inputs when the benchmark or measurement script changes.
 Record the two commit IDs, tool versions, host and any local patch with
 the report. Run the two CLIs and test binaries only from trusted builds.
 The runner saves binary SHA-256s, raw output, samples and pairs.csv.
@@ -213,6 +218,18 @@ exclude the LLVM and Z3 child heaps. Install lli and z3 on PATH for
 these optional rows and set MONKEY_REQUIRE_LLI=1 and MONKEY_REQUIRE_Z3=1
 for the corresponding correctness tests. Missing executables skip the
 external benchmarks. Confirm both rows are present before reporting them.
+
+For retained heap, keep this separate from the timed comparison. Run the
+same 12-pair order. This existing fixture holds eight independent roots
+across a forced GC and reports a signed heap delta per root. Interpret
+small values with care. Use a fresh process for each shape as a cross-check.
+
+```bash
+"$WORK/before.test" -test.run='^$' -test.cpu=1 -test.benchtime=1x \
+  -test.bench='^BenchmarkRuntimeArrayStorageRetainedViews$/^filled$'
+"$WORK/after.test" -test.run='^$' -test.cpu=1 -test.benchtime=1x \
+  -test.bench='^BenchmarkRuntimeArrayStorageRetainedViews$/^filled$'
+```
 
 ## Optional fast-anything CLI
 
@@ -257,3 +274,32 @@ go run includes launch overhead. Use the paired prebuilt binaries for
 phase-level decisions. Try competing designs in separate copies and keep
 only measured changes. Rerun conformance, engine parity, property and fuzz
 tests before acceptance. Profile the next largest remaining cost afresh.
+
+To exclude Go builds from the CLI comparison, put this `fast.toml` next
+to `loop.mk` in another disposable source copy with the same profiling
+entry point. The separate profile command lets the Go adapter instrument
+the source. Use the same prepare and verify steps as above.
+
+```toml
+[[workload]]
+name = "loop"
+run = ["./probe.exe", "run", "--types", "loop.mk"]
+warmup = 1
+timeout = "30s"
+
+[checks]
+build = ["go", "build", "-trimpath", "-buildvcs=false", "-o", "probe.exe", "."]
+test = ["go", "test", "-count=1", "./src/object", "./src/evaluator", "./src/conformance"]
+
+[proof]
+runs = 9
+```
+
+```bash
+"$fast" scan --json --workload loop --profile-command '["go","run",".","run","--types","loop.mk"]'
+```
+
+Check that the verification result lists both checks and exact stdout.
+The unconstrained `go run` experiment had no build or test checks. Neither
+run instruments arbitrary state or file writes in Go. Keep the CLI
+optional and avoid inputs with side effects.
