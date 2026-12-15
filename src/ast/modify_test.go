@@ -231,3 +231,12 @@ func TestSliceExpressionTokenAndOmittedBounds(t *testing.T) {
 		t.Fatal("slice token or representation changed")
 	}
 }
+
+func TestModifyCopiesLocalCaptures(t *testing.T) {
+	fn := &ast.FunctionLiteral{Body: &ast.BlockStatement{}, LocalCaptures: []ast.Symbol{{Name: "x"}}}
+	copyFn := ast.Modify(fn, func(n ast.Node) ast.Node { return n }).(*ast.FunctionLiteral)
+	copyFn.LocalCaptures[0].Name = "shadow"
+	if fn.LocalCaptures[0].Name != "x" {
+		t.Fatal("capture selection mutated")
+	}
+}

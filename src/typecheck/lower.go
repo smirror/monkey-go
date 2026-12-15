@@ -102,6 +102,7 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 	switch n := node.(type) {
 	case *ast.FunctionLiteral:
 		out:=eraseFunctionAnnotations(n)
+		out.LocalCaptures = l.localCaptures(n)
 		out.CheckedSignature=l.result.functionTemplates[n]
 		if out.CheckedSignature==nil {out.CheckedSignature=l.result.Analysis.Types[n]}
 		return out, true

@@ -1,6 +1,9 @@
 package ast
 
-import "maps"
+import (
+	"maps"
+	"slices"
+)
 
 // Modifier transforms AST nodes. Modify traverses children before their parents
 // and copies nodes so reusable macro definitions are not mutated.
@@ -199,6 +202,7 @@ func modifyLiteralChildren(node Expression, visit Modifier) Expression {
 			copyNode.TypeParameters = modifyNodes(n.TypeParameters, visit)
 		}
 		copyNode.Parameters = copyIdentifiers(n.Parameters, visit)
+		copyNode.LocalCaptures = slices.Clone(n.LocalCaptures)
 		copyNode.ReturnType = modifyType(n.ReturnType, visit)
 		copyNode.Body = modifyBlock(n.Body, visit)
 		return &copyNode

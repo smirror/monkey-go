@@ -103,7 +103,7 @@ func evalCompositeExpression(node ast.Expression, env *object.Environment) objec
 		if err := unsupportedFunctionAnnotation(node); err != nil {
 			return err
 		}
-		return &object.Function{Parameters: node.Parameters, Env: env.Capture(), Body: node.Body, Signature:node.CheckedSignature}
+		return &object.Function{Parameters: node.Parameters, Env: env.CaptureFunction(node.LocalCaptures), Body: node.Body, Signature:node.CheckedSignature}
 	case *ast.MacroLiteral:
 		return newError("macro literals are only supported in top-level declarations")
 	default:
@@ -183,7 +183,7 @@ func declareFunction(node *ast.LetStatement, literal *ast.FunctionLiteral, env *
 	}
 	fn := &object.Function{Parameters: literal.Parameters, Body: literal.Body, Signature:literal.CheckedSignature}
 	env.DeclareResolvedSymbol(node.Name.Symbol(), fn, node.Mutable, node.ResolvedBinding)
-	fn.Env = env.Capture()
+	fn.Env = env.CaptureFunction(literal.LocalCaptures)
 	return fn
 }
 

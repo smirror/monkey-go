@@ -42,11 +42,11 @@ type retentionFixture struct{
 // after retaining independent roots; report a signed delta per root. Noise
 // from the Go runtime may dominate tiny/empty roots, so do not make an
 // absolute byte-count assertion. No global fixture holds a base alive.
-func liveHeapPerRoot(create func()retentionRoot, count int)float64{
+func liveHeapPerRoot[T any](create func()T, count int)float64{
 	var before,after runtime.MemStats
 	runtime.GC()
 	runtime.ReadMemStats(&before)
-	roots:=make([]retentionRoot,count)
+	roots:=make([]T,count)
 	for i:=range roots{roots[i]=create()}
 	runtime.GC()
 	runtime.ReadMemStats(&after)

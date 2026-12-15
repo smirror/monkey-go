@@ -370,6 +370,7 @@ type FunctionLiteral struct {
 	ReturnType     *TypeExpression
 	Body           *BlockStatement
 	CheckedSignature *types.Type // lowered callable template; nil in unchecked syntax
+	LocalCaptures []Symbol // immutable selection on a checked function; nil keeps dynamic lookup
 }
 
 func (fl *FunctionLiteral) expressionNode()      {}
