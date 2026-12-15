@@ -70,6 +70,7 @@ func storageWorkloads() []performanceWorkload {
 	return append(performanceWorkloads(),[]performanceWorkload{
 		{"large_append_4096",`let mut a:Array[i64]=[]; for i in range(4096){a=a.push(i)}; a.len()`,"INTEGER","4096",false},
 		{"large_literal_scan_1024",`let a=`+large+`; let mut sum=0; for n in a{sum+=n}; sum`,"INTEGER","523776",false},
+		{"record_hash_path",`struct P{rows:HashMap[String,Array[i64]]};let base=P{rows:{"row":`+large+`}};let mut h=base;for i in range(128){h.rows["row",511]=i}; (base.rows["row",511],h.rows["row",511])`,"TUPLE","(511, 127)",false},
 		{"large_snapshot_updates_128",`let base=`+large+`; let mut a=base; for i in range(128){a[511]=i}; (base[511],a[511])`,"TUPLE","(511, 127)",false},
 		{"large_single_update",`let a=`+large+`; let mut b=a; b[511]=7; (a[511],b[511])`,"TUPLE","(511, 7)",false},
 		{"array_argument_updates",`fn updated(xs:Array[i64])->Array[i64]{let mut a=xs; a[511]=7; a}; let base=`+large+`; let mut a=base; for i in range(64){a=updated(a)}; (base[511],a[511])`,"TUPLE","(511, 7)",false},

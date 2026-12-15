@@ -38,26 +38,31 @@ uploads these files as an artifact.
 
 | Workload | Fixed operation | Scope |
 | --- | --- | --- |
-| vm_iterator_128 | filter and take a mapped range | typed interpreter, VM |
-| vm_mixed_update_128 | update a record in an array | typed interpreter, VM |
-| vm_enum_match_128 | construct and match tagged values | typed interpreter, VM |
-| vm_dynamic_128 | call through an interface | typed interpreter, VM |
 | short | scalar branch and result 42 | typed interpreter, existing VM |
 | array_literal_256 | construct 256 integers and read final element | typed interpreter, existing VM |
-| arithmetic_1000 | sum 0 through 999 | typed interpreter, VM |
+| arithmetic_1000 | sum 0 through 999 | both |
+| divrem_1000 | sum i/7 + i%7 for 0 through 999 | both |
+| vm_iterator_128 | lazy filter and collect | both |
+| vm_mixed_update_128 | nested record updates | both |
+| vm_enum_match_128 | enum matching | both |
+| vm_dynamic_128 | dynamic dispatch | both |
 | strings_200 | trim/split/length 200 times | typed interpreter |
 | array_build_scan_256 | value-preserving repeated push, then sum | typed interpreter |
 | array_u8_build_scan_128 | fixed-width array build and widening scan | typed interpreter |
-| array_mixed_scan_200 | union-valued array and equality | typed interpreter |
+| array_mixed_scan_200 | union-valued array and equality | both |
 | nested_updates_200 | repeated path updates, verify original unchanged | typed interpreter |
-| closure_lazy_200 | captured function, skipped failing lazy argument | typed interpreter, VM |
-| macro | hygienic expansion and arithmetic | typed interpreter |
+| closure_lazy_200 | captured function, skipped failing lazy argument | both |
+| macro | hygienic expansion and arithmetic | both |
 | data_rows_300 | split rows, safe lookup, conversion, aggregate | typed interpreter |
 | repl_repeat | repeat a call in one prepared typed session | typed interpreter |
 | module_first_import | fresh session, check and initialize module | typed interpreter |
 | module_cached_import | same checked/initialized module in one session | typed interpreter |
+| REPLBatch | setup and 32 calls | both |
+| ModuleBatch | setup and 1 or 32 imports, exactly one source read | both |
 
-For the source fixtures above, the phases are
+The finite batches include session setup and check each return value. The
+single-session benchmarks above them retain their original timing boundary.
+For standalone sources the phases are
 
 - fresh_typed: new engine session, parse, macro expansion, checking,
   lowering, interpreter execution and executed-state reconciliation.
@@ -68,7 +73,7 @@ For the source fixtures above, the phases are
 - lower: checked interpreter AST lowering.
 - interp_execute: fresh runtime environment plus evaluation of the
   previously lowered program. No REPL state reconciliation.
-- vm_compile (fixtures marked vm): lower the same checked program to
+- vm_compile (supported cases): lower the same checked program to
   bytecode including validation.
 - vm_execute: validate and execute the previously compiled bytecode with
   fresh VM state.
@@ -83,7 +88,7 @@ Each benchmark operation is one entire fixed workload, not one primitive
 instruction; ns/op, B/op and allocs/op must be interpreted accordingly.
 The phase results are independent microbenchmarks, not a literal sum
 whose parts exactly reproduce total latency. B/op counts total allocations
-per operation, not live heap or RSS. For the VM cases the exact
+per operation, not live heap or RSS. For VM cases the exact
 result and type are checked on both paths before timing.
 
 ## Interpretation and regression policy
@@ -131,13 +136,16 @@ go tool pprof -top -alloc_space /tmp/monkey-memory.pprof
 These profiles identify allocation/copy and CPU hotspots before considering
 contiguous arrays, representation changes or arithmetic specialization.
 Keep semantics unchanged: no mandatory user-visible manual copies or
-ownership syntax. Consult the vm flag in performance_workloads_test.go for the measured subset.
+ownership syntax. Keep an interpreter-only workload when the VM cannot compile its complete
+source. A checked compile error never counts as a timing sample.
 
 ## Recorded baseline
 
 [Initial CI measurements (2026-12-07)](baselines/2026-12-07.md) preserve the
 measured environment, all observed medians/ranges, artifact and initial
 bottleneck hypotheses. Use a stable-machine rerun for optimization decisions.
+
+[Interpreter, VM, storage and integer experiments (2026-12-15)](baselines/2026-12-15.md) cover the expanded fixtures and adoption decisions.
 
 ## Paired investigation
 

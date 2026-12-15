@@ -19,7 +19,17 @@ func addIntegerArithmeticSeeds(f *testing.F) {
 	// Keep the overflow and division boundaries in the ordinary go test run too.
 	boundaries := []int64{
 		math.MinInt64, math.MinInt64 + 1, -3037000500, -5, -1, 0,
-		1, 3, 3037000499, 3037000500, math.MaxInt64 - 1, math.MaxInt64,
+		1, 3, -exactLimit - 2, -exactLimit - 1, -exactLimit, exactLimit - 1, exactLimit, exactLimit + 1, exactLimit + 2,
+		3037000499, 3037000500, math.MaxInt64 - 1, math.MaxInt64,
+	}
+	for _, d := range []int64{2, 3, 7, 99991, 1<<26 + 1, 1<<32 - 1} {
+		n := exactLimit / d * d
+		for _, x := range []int64{n - 1, n, n + 1} {
+			f.Add(x, d)
+			f.Add(-x, d)
+			f.Add(x, -d)
+			f.Add(-x, -d)
+		}
 	}
 	for _, left := range boundaries {
 		for _, right := range boundaries {
@@ -36,6 +46,7 @@ type integerFuzzOperation struct {
 }
 
 func checkIntegerArithmetic(t *testing.T, left, right int64) {
+	divisionPair{left, right}.check(t)
 	operations := []integerFuzzOperation{
 		{"+", evalIntegerAdd, (*big.Int).Add, ""},
 		{"-", evalIntegerSubtract, (*big.Int).Sub, ""},
