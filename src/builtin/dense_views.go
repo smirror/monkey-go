@@ -3,9 +3,10 @@ package builtin
 import (
 	"math"
 	"monkey-go/src/object"
+	"monkey-go/src/sequence"
 )
 
-const denseLogicalLimit = 1<<20
+const denseLogicalLimit = sequence.MaxDenseElements
 
 func DenseRank(args ...object.Object)object.Object{
 	return unary("rank",args,func(value object.Object)object.Object{

@@ -11,7 +11,7 @@ import (
 func (e *encoder) widen(n ast.Node,value term,target *types.Type)(term,error){
 	if types.Equal(value.typ,target){return value,nil}
 	if err:=e.register(target);err!=nil{return term{},unsupported(n,err.Error())}
-	if !types.Assignable(value.typ,target){return term{},unsupported(n,"unsupported type widening")}
+	if !types.Assignable(value.typ,target){return e.widenTensor(n,value,target)}
 	if value.typ.Kind()==types.Never{return term{e.placeholder(target),"false",target},nil}
 	if value.typ.Kind()==types.Union{return e.convertUnion(n,value,target,false)}
 	if target.Kind()==types.Union{return e.intoUnion(n,value,target,false)}
@@ -165,16 +165,9 @@ func (e *encoder) collectionLookup(n ast.Node,receiver term,coords []term,t *typ
 		if len(coords)!=1 {return term{},unsupported(n,"array lookup arity")}
 		p,present:=position(app("seq.len",receiver.value),coords[0].value)
 		return e.lookupValue(n,t,receiver.typ.Arguments()[0],present,app("seq.nth",receiver.value,p),all(receiver.safe,coords[0].safe),eager)
-	case types.Matrix:
-		if len(coords)!=2 {return term{},unsupported(n,"matrix lookup arity")}
-		l:=e.layouts[receiver.typ.ID()]
-		rows,cols,data:=l.field(0,0,receiver.value),l.field(0,1,receiver.value),l.field(0,2,receiver.value)
-		row,rowPresent:=position(rows,coords[0].value)
-		col,colPresent:=position(cols,coords[1].value)
-		colSafe:=coords[1].safe
-		if !eager {colSafe=app("=>",rowPresent,colSafe)}
-		index:=app("+",app("*",row,cols),col)
-		return e.lookupValue(n,t,receiver.typ.Arguments()[0],all(rowPresent,colPresent),app("seq.nth",data,index),all(receiver.safe,coords[0].safe,colSafe),eager)
+	case types.Tensor, types.Matrix:
+		p := e.tensorAddress(receiver, coords, eager)
+		return e.lookupValue(n, t, receiver.typ.Arguments()[0], p.present, p.item(), p.safe, eager)
 	default:return term{},unsupported(n,"unsupported collection lookup")
 	}
 }
@@ -189,12 +182,8 @@ func (e *encoder) collectionMethod(n *ast.CallExpression,field *ast.FieldExpress
 	switch receiver.typ.Kind(){
 	case types.HashMap:
 		if field.Name.Literal=="get" {return e.collectionLookup(n,receiver,args,t,true)}
-	case types.Array:
-		if field.Name.Literal=="get" {return e.sequenceGetMethod(n,receiver,args,t)}
-		return e.arrayMethod(n,field.Name.Literal,receiver,args,t)
-	case types.Matrix:
-		if field.Name.Literal=="get" {return e.sequenceGetMethod(n,receiver,args,t)}
-		return e.sequenceMetadata(n,field.Name.Literal,receiver,t)
+	case types.Array, types.Matrix, types.Tensor:
+		return e.sequenceMethod(n, receiver, args, t)
 	case types.Tuple:
 		if field.Name.Literal=="get" && len(args)==1 {
 			return e.tupleLookup(n,receiver,n.Arguments[0],args[0],t,true)

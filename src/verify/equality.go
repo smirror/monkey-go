@@ -50,6 +50,11 @@ func (e *encoder) equalAcross(a *types.Type,av string,b *types.Type,bv string)(s
 		return all(equal...),nil
 	case types.Array:
 		return e.equalArraysAcross(a,av,b,bv)
+	case types.Tensor:
+		left,right:=e.sequenceLayout(term{av,"true",a}),e.sequenceLayout(term{bv,"true",b})
+		eq,err:=e.equalArraysAcross(left.dataType,left.data,right.dataType,right.data)
+		if err!=nil{return "",err}
+		return all(app("=",left.shape,right.shape),eq),nil
 	case types.Matrix:
 		al,bl:=e.layouts[a.ID()],e.layouts[b.ID()]
 		equal,err:=e.equalArraysAcross(al.variants[0][2],al.field(0,2,av),bl.variants[0][2],bl.field(0,2,bv));if err!=nil{return "",err}

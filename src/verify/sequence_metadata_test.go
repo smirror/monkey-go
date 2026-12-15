@@ -2,11 +2,9 @@ package verify_test
 
 import(
 	"context"
-	"monkey-go/src/engine"
 	"monkey-go/src/verify"
 	"os"
 	"os/exec"
-	"strings"
 	"testing"
 	"time"
 )
@@ -41,21 +39,5 @@ func TestSequenceMetadataZ3(t *testing.T){
 			got,err:=verify.Solve(ctx,q)
 			if err!=nil||got.Status!=tc.want{t.Fatalf("got %v %v want %s",got,err,tc.want)}
 		})
-	}
-}
-
-func TestTensorVerificationRejectsUnsupportedRank(t *testing.T){
-	for _,source:=range []string{
-		"fn f(x:Tensor[i64]){x.rank()==1}",
-		"fn f(x:Tensor[i64,3]){x.rank()==3}",
-		"fn f(x:Tensor[i64,0]){x.size()==1}",
-		"fn f(){let x:Tensor[i64]=[42]; x.rank()==1}",
-	}{
-		checked:=engine.AnalyzeTypes("rank.mk",source)
-		if len(checked.Diagnostics)!=0{t.Fatal(checked.Diagnostics)}
-		_,err:=verify.Build(checked,verify.Options{Function:"f",Prove:true})
-		if err==nil||!strings.Contains(err.Error(),"unsupported verification type Tensor"){
-			t.Fatalf("unexpected verification result: %v",err)
-		}
 	}
 }

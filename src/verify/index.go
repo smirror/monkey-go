@@ -92,11 +92,10 @@ func(e *encoder) index(n *ast.IndexExpression,t *types.Type,env bindings)(term,e
 func(e *encoder) readCoordinates(n ast.Node,r term,indices []ast.Expression,t *types.Type,env bindings)(term,error){
 	if len(indices)==0{return term{},unsupported(n,"missing subscript coordinate")}
 	if err:=e.charge();err!=nil{return term{},err}
-	if r.typ.Kind()==types.Matrix{
-		if len(indices)!=2{return term{},unsupported(n,"matrix requires two final coordinates")}
-		row,err:=e.expression(indices[0],env);if err!=nil{return term{},err}
-		col,err:=e.expression(indices[1],env);if err!=nil{return term{},err}
-		return e.collectionLookup(n,r,[]term{row,col},t,false)
+	if r.typ.Kind()==types.Tensor || r.typ.Kind()==types.Matrix {
+		coords,err:=e.tensorCoordinates(indices,env)
+		if err!=nil{return term{},err}
+		return e.collectionLookup(n,r,coords,t,false)
 	}
 	index,err:=e.expression(indices[0],env);if err!=nil{return term{},err}
 	if len(indices)==1 {

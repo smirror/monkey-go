@@ -216,9 +216,10 @@ support indexed updates with snapshot semantics. Rank zero uses get([]).
 The checked VM supports the same constructors, rank conversions, view
 operations, compiled map callbacks, numeric methods and coordinate paths,
 including in imported modules and across REPL submissions. Higher-rank
-values use zeros or reshape. SMT supports the existing
-Array/Matrix layouts, including rank, size, shape, get and flatten; general
-Tensor rank is explicitly unsupported. Immutable Array backing can be shared by dense Tensor views;
+values use zeros or reshape. [SMT verification](verification.md#array-matrix-tensor-option-and-direct-indexing)
+covers fixed and dynamic rank, metadata, checked rank conversion, zeros,
+reshape, coordinate reads and bounded snapshot updates.
+Immutable Array backing can be shared by dense Tensor views;
 public host boxed slots are copied at the boundary.
 
 ## Axis operations and explicit broadcasting
