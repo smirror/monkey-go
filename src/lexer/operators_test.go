@@ -30,8 +30,7 @@ func TestComparisonTokensUseLongestMatch(t *testing.T) {
 		{token.ASSIGN, "=", pos(12, 1, 13), pos(13, 1, 14)},
 		{token.GTE, ">=", pos(14, 1, 15), pos(16, 1, 17)},
 		{token.ASSIGN, "=", pos(16, 1, 17), pos(17, 1, 18)},
-		{token.MODULO, "%", pos(18, 1, 19), pos(19, 1, 20)},
-		{token.ASSIGN, "=", pos(19, 1, 20), pos(20, 1, 21)},
+		{token.MODULO_ASSIGN, "%=", pos(18, 1, 19), pos(20, 1, 21)},
 		{token.EOF, "", pos(20, 1, 21), pos(20, 1, 21)},
 	})
 }

@@ -229,7 +229,7 @@ returns the stored value. Compound assignment additionally captures the old
 value once and applies the corresponding binary operator. A later shadowing
 declaration cannot redirect the store. Failure or a control-flow exit
 prevents the store but does not roll back earlier side effects. The %= operator
-is not supported.
+uses the integer remainder rules of %, including the zero-divisor error.
 
 if selects only one branch; a branch block executes in the surrounding scope
 (not an implicit new lexical scope). With else, it returns the selected

@@ -38,7 +38,7 @@ func TestMalformedComparisonAndModuloDiagnostics(t *testing.T) {
 		{"1 < = 2", "no prefix parse function for = found", position(4, 1, 5), position(5, 1, 6)},
 		{"1 > = 2", "no prefix parse function for = found", position(4, 1, 5), position(5, 1, 6)},
 		{"1 %% 2", "no prefix parse function for % found", position(3, 1, 4), position(4, 1, 5)},
-		{"1 %= 2", "no prefix parse function for = found", position(3, 1, 4), position(4, 1, 5)},
+		{"1 % = 2", "no prefix parse function for = found", position(4, 1, 5), position(5, 1, 6)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) { checkDiagnostic(t, tt) })
