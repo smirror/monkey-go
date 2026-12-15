@@ -123,6 +123,9 @@ func TestGoExecutionModes(t *testing.T) {
 			t.Fatal(result.Value)
 		}
 	}
+}
+
+func TestGoUncheckedDefault(t *testing.T) {
 	unchecked := engine.NewSession(engine.Options{})
 	legacy := unchecked.Execute("legacy.mk", `let mut a=1;a="x";a`)
 	if legacy.Value == nil || legacy.Value.Inspect() != "x" {
