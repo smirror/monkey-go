@@ -141,7 +141,7 @@ func processSource(args []string, source string, streams Streams, mode fileExecu
 		return reportDiagnostics(streams.Err, engine.Check(args[0], source))
 	}
 	if mode.vm {
-		return executeVM(args, source, streams)
+		return executeVM(args, source, streams,mode.modules)
 	}
 	session := engine.NewSession(engine.Options{
 		Stdout: streams.Out, Args: args[1:], Files: mode.files,
@@ -179,6 +179,6 @@ func ioFailure(out io.Writer, err error) int {
 }
 
 func runREPLBackend(streams Streams,mode replExecution)bool{
-	if mode.vm{return repl.RunWithVM(streams.In,streams.Out,streams.Err)}
+	if mode.vm{return repl.RunWithVMModules(streams.In,streams.Out,streams.Err,mode.modules)}
 	return repl.RunWithOptions(streams.In,streams.Out,streams.Err,engine.Options{Modules:mode.modules,Typed:mode.typed})
 }

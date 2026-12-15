@@ -37,19 +37,12 @@ func(c *compiler) unpackedExpression(node ast.Expression,source *types.Type){
 }
 
 func(c *compiler) loadDynamicWitness(node ast.Node,plan bytecode.DynamicPackPlan,method types.Requirement)bool{
-	id:=c.witnessMethod(plan.Layout,plan.Contract,method.Name)
-	slot,ok:=c.methodSlots[id]
-	if !ok{c.fail(node,"dynamic pack requires a local checked witness");return false}
-	c.emit(bytecode.LoadRootMethod,slot,node.Span())
-	if template,ok:=c.genericTemplates[id];ok{
-		params:=append([]types.Parameter{{Type:plan.Layout}},method.Signature.Parameters()...)
-		sig,err:=types.Callable(params,method.Signature.Arguments()[0])
-		if err!=nil{c.fail(node,"invalid dynamic witness signature");return false}
-		index,ok:=c.specialization(template,sig,node)
-		if !ok{return false}
-		c.emit(bytecode.Specialize,index,node.Span())
-	}
-	return true
+	target,ok:=c.witnessTarget(plan.Layout,plan.Contract,method.Name)
+	if !ok{c.fail(node,"dynamic pack requires a checked witness");return false}
+	params:=append([]types.Parameter{{Type:plan.Layout}},method.Signature.Parameters()...)
+	sig,err:=types.Callable(params,method.Signature.Arguments()[0])
+	if err!=nil{c.fail(node,"invalid dynamic witness signature");return false}
+	return c.emitCallableTarget(target,sig,node)
 }
 
 func(c *compiler) dynamicMethod(site checkedMethodSite)bool{

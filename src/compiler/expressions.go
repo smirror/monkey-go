@@ -92,18 +92,7 @@ func (c *compiler) collection(node ast.Expression) {
 	case *ast.SliceExpression:
 		c.fail(n, "unsupported compiled expression: value slice")
 	case *ast.IndexExpression:
-		if c.checked.Analysis.TypeApplications[n]{
-			name,ok:=n.Left.(*ast.Identifier)
-			if !ok{c.fail(n,"compiled explicit specialization requires a named function");return}
-			c.loadIdentifier(name,c.nodeType(n));return
-		}
-		if len(n.AdditionalIndices) != 0 {
-			c.fail(n, "unsupported compiled expression: multidimensional subscript")
-			return
-		}
-		c.expression(n.Left)
-		c.expression(n.Index)
-		c.emit(bytecode.Index, 0, n.Span())
+		c.indexExpression(n)
 	default:
 		c.recordExpression(node)
 	}
@@ -176,8 +165,33 @@ func (c *compiler) sequenceLiteral(elements []ast.Expression, op bytecode.Opcode
 
 func (c *compiler) tupleLiteral(node *ast.TupleLiteral) {
 	if node.ModuleExports {
-		c.fail(node, "module export tuple requires interpreter")
+		c.moduleExportTuple(node)
 		return
 	}
 	c.sequenceLiteral(node.Elements, bytecode.Tuple, node.Span())
+}
+
+func(c *compiler) indexExpression(n *ast.IndexExpression){
+	if c.checked.Analysis.TypeApplications[n]{
+		c.explicitSpecialization(n)
+		return
+	}
+	if len(n.AdditionalIndices)!=0{
+		c.fail(n,"unsupported compiled expression: multidimensional subscript")
+		return
+	}
+	c.expression(n.Left)
+	c.expression(n.Index)
+	c.emit(bytecode.Index,0,n.Span())
+}
+
+func(c *compiler) explicitSpecialization(n *ast.IndexExpression){
+	switch target:=n.Left.(type){
+	case *ast.Identifier:
+		c.loadIdentifier(target,c.nodeType(n))
+	case *ast.FieldExpression:
+		c.fieldWithType(target,c.nodeType(n))
+	default:
+		c.fail(n,"compiled explicit specialization requires a named function")
+	}
 }

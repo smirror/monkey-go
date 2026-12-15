@@ -51,12 +51,17 @@ func (c *compiler) recordLiteral(node *ast.RecordLiteral) {
 }
 
 func (c *compiler) recordField(node *ast.FieldExpression) {
+	if c.associatedField(node,c.nodeType(node)){return}
 	if c.checked.Analysis.TypeMembers[node] {
 		if c.constructor(node,nil,node.Span()){return}
 		c.fail(node, "compiled type member requires interpreter")
 		return
 	}
 	layout := c.nodeType(node.Left)
+	if layout.IsModuleNamespace(){
+		if !c.moduleField(node,layout,c.nodeType(node)){c.fail(node,"compiled module member is unavailable")}
+		return
+	}
 	index, ok := c.recordPlan(node, layout, []string{node.Name.Literal})
 	if !ok {
 		return

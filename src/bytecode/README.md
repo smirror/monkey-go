@@ -173,3 +173,16 @@ existing value-only line reader. The VM receives an optional Stdin grant;
 nil returns Err(input_unavailable). CLI and REPL share one buffered line
 stream with source/program input, preserving EOF, CRLF, UTF-8 and prompt
 failure semantics. Module grants are independent and remain unsupported.
+
+Checked module snapshots are linked into separate root initialization regions
+in the same validated bytecode image. ModuleImport is tied to a checked
+namespace identity; no runtime filesystem path is evaluated. Initialization
+is lazy, cached only after ModuleFinish, and shares the caller's output/input
+grants and call-depth limit. Distinct source units have independent binding
+IDs and globally unique root slot addresses. Exported values, closures,
+named generic templates, imported method witnesses and associated members
+are resolved from the checked descriptors. Failed initialization clears its
+unfinished slots; completed dependency modules remain cached. REPL sessions
+reconcile actual initialized namespace identities and preserve earlier
+closures without executing module initialization twice. The CLI supports
+explicit --module-root for run and repl; general file I/O remains separate.

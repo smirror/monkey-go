@@ -12,6 +12,7 @@ type callFrame struct{
 	stack []object.Object
 	loops []loopFrame
 	trace *diagnostic.Frame
+	module uint32 // one-based module initializer, zero for an ordinary call
 }
 
 // Slots remain unboxed until captured. A declaration/iteration replaces

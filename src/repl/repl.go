@@ -48,8 +48,12 @@ func RunWithOptions(in io.Reader, out, errOut io.Writer, options engine.Options)
 // RunWithVM selects the checked persistent bytecode backend. The same
 // multiline input and diagnostic loop is shared with the interpreter.
 func RunWithVM(in io.Reader,out,errOut io.Writer)bool{
+	return RunWithVMModules(in,out,errOut,engine.ModuleOptions{})
+}
+
+func RunWithVMModules(in io.Reader,out,errOut io.Writer,modules engine.ModuleOptions)bool{
 	lines:=programio.NewLines(in)
-	session:=vmrepl.NewSession(vm.Options{Stdout:out,Stdin:lines})
+	session:=vmrepl.NewSessionWithModules(vm.Options{Stdout:out,Stdin:lines},modules)
 	return runWithExecution(lines,replSession{execution:session,out:out,errOut:errOut})
 }
 

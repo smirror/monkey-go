@@ -42,13 +42,14 @@ type checkedMethodSite struct {
 	field *ast.FieldExpression
 	id semantic.BindingID
 	contract *types.Interface
+	imported types.ModuleMethod
 	signature *types.Type
 }
 
 func(c *compiler) methodCall(node *ast.CallExpression)bool{
 	analysis:=c.checked.Analysis
-	site:=checkedMethodSite{node:node,id:analysis.MethodCalls[node],contract:analysis.ConstraintCalls[node]}
-	if site.id==0 && site.contract==nil{return false}
+	site:=checkedMethodSite{node:node,id:analysis.MethodCalls[node],contract:analysis.ConstraintCalls[node],imported:analysis.ImportedMethodCalls[node]}
+	if site.id==0 && site.contract==nil && site.imported.Signature==nil{return false}
 	if !c.prepareMethodSite(&site){return true}
 	if c.dynamicMethod(site){return true}
 	if !c.loadMethod(site){return true}
@@ -87,43 +88,71 @@ func methodField(node *ast.CallExpression)*ast.FieldExpression{
 }
 
 func(c *compiler) loadMethod(site checkedMethodSite)bool{
-	id,slot,op,ok:=c.methodSlot(site)
-	if !ok{return false}
-	c.emit(op,slot,site.node.Span())
-	if template,ok:=c.genericTemplates[id];ok{
-		index,ok:=c.specialization(template,site.signature,site.node)
-		if !ok{return false}
-		c.emit(bytecode.Specialize,index,site.node.Span())
+	target,ok:=c.methodTarget(site)
+	if !ok{c.fail(site.node,"checked method binding is not available");return false}
+	return c.emitCallableTarget(target,site.signature,site.node)
+}
+
+func(c *compiler) methodTarget(site checkedMethodSite)(callableTarget,bool){
+	if site.contract!=nil{
+		return c.witnessTarget(c.nodeType(site.field.Left),site.contract,site.field.Name.Literal)
 	}
+	if site.imported.Signature!=nil{return c.importedMethodTarget(site.imported)}
+	slot,ok:=c.slots[site.id]
+	template:=c.genericTemplates[site.id]
+	return callableTarget{slot:slot,op:bytecode.Load,template:template},ok
+}
+
+type callableTarget struct{
+	slot uint32
+	op bytecode.Opcode
+	template genericTemplate
+}
+
+func(c *compiler) emitCallableTarget(target callableTarget,sig *types.Type,site ast.Node)bool{
+	c.emit(target.op,target.slot,site.Span())
+	return c.emitTemplateSpecialization(target.template,sig,site)
+}
+
+func(c *compiler) emitTemplateSpecialization(template genericTemplate,sig *types.Type,site ast.Node)bool{
+	if template.fn==nil{return true}
+	index,ok:=c.specialization(template,sig,site)
+	if !ok{return false}
+	c.emit(bytecode.Specialize,index,site.Span())
 	return true
 }
 
-func(c *compiler) methodSlot(site checkedMethodSite)(semantic.BindingID,uint32,bytecode.Opcode,bool){
-	id:=site.id
-	if site.contract!=nil{
-		id=c.constraintMethod(site.field,site.contract)
-		if id==0{return 0,0,0,false}
-		slot,ok:=c.methodSlots[id]
-		if !ok{c.fail(site.node,"checked interface method is not available")}
-		return id,slot,bytecode.LoadRootMethod,ok
-	}
-	slot,ok:=c.slots[id]
-	if !ok{c.fail(site.node,"checked method binding is not available")}
-	return id,slot,bytecode.Load,ok
-}
-
-func(c *compiler) constraintMethod(field *ast.FieldExpression,contract *types.Interface)semantic.BindingID{
-	receiver:=c.nodeType(field.Left)
-	if id:=c.witnessMethod(receiver,contract,field.Name.Literal);id!=0{return id}
-	c.fail(field,"compiled interface dispatch requires a local concrete witness")
-	return 0
-}
-
-func(c *compiler) witnessMethod(receiver *types.Type,contract *types.Interface,name string)semantic.BindingID{
+func(c *compiler) witnessTarget(receiver *types.Type,contract *types.Interface,name string)(callableTarget,bool){
 	for _,w:=range c.witnesses{
-		if !types.Equal(w.Argument,receiver){continue}
-		if !contract.Includes(w.Contract){continue}
-		if id:=w.Methods[name];id!=0{return id}
+		if !matchesWitness(w,receiver,contract){continue}
+		if target,ok:=c.witnessBinding(w,name,"");ok{return target,true}
 	}
-	return 0
+	for _,w:=range c.moduleWitnesses{
+		if !matchesWitness(w.witness,receiver,contract){continue}
+		if target,ok:=c.witnessBinding(w.witness,name,w.unit);ok{return target,true}
+	}
+	return callableTarget{},false
+}
+
+func matchesWitness(w semantic.ConstraintWitness,receiver *types.Type,contract *types.Interface)bool{
+	return types.Equal(w.Argument,receiver) && contract.Includes(w.Contract)
+}
+
+func(c *compiler) witnessBinding(w semantic.ConstraintWitness,name string,unit types.ID)(callableTarget,bool){
+	if id:=w.Methods[name];id!=0{
+		return c.rootMethodTarget(unit,id)
+	}
+	if method:=w.ImportedMethods[name];method.Signature!=nil{return c.importedMethodTarget(method)}
+	return callableTarget{},false
+}
+
+func(c *compiler) rootMethodTarget(unit types.ID,id semantic.BindingID)(callableTarget,bool){
+	methods,templates:=c.methodSlots,c.genericTemplates
+	if module:=c.modules[unit];module!=nil{
+		methods,templates=module.methods,module.templates
+	}else if c.moduleID!=""{
+		methods,templates=c.entryMethods,c.entryTemplates
+	}
+	slot,ok:=methods[id]
+	return callableTarget{slot:slot,op:bytecode.LoadRootMethod,template:templates[id]},ok
 }

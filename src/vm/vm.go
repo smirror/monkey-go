@@ -39,6 +39,8 @@ type machine struct {
 	loops []loopFrame
 	calls []callFrame
 	dynamicMethods map[dynamicKey]*compiledClosure
+	moduleCache map[uint32]*object.Record
+	loadingModules map[uint32]bool
 }
 
 func Run(program *bytecode.Program) Result {

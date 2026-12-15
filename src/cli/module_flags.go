@@ -24,10 +24,7 @@ func runREPL(args []string, streams Streams) int {
 		return usageError(streams.Err, "repl takes no positional arguments")
 	}
 	switch *backend{
-	case "vm":
-		if *path!=""{return usageError(streams.Err,"VM module grants are not supported")}
-		return startREPL(streams,replExecution{typed:true,vm:true})
-	case "interp":
+	case "vm","interp":
 	default:
 		return usageError(streams.Err,"unknown execution engine: "+*backend)
 	}
@@ -36,7 +33,7 @@ func runREPL(args []string, streams Streams) int {
 		return ioFailure(streams.Err, err)
 	}
 	defer closeRoot(root)
-	return startREPL(streams,replExecution{modules:modules,typed:*typed})
+	return startREPL(streams,replExecution{modules:modules,typed:*typed||*backend=="vm",vm:*backend=="vm"})
 }
 
 // moduleGrant does not grant read_file/write_file access. The root is

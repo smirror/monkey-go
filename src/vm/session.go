@@ -36,6 +36,7 @@ func(s *Session) Append(program *bytecode.Program)(Result,bool){
 
 func(m *machine) restoreRoot(){
 	if len(m.calls)!=0{m.globals=m.calls[0].slots}
+	m.discardIncompleteModules()
 	m.calls=nil
 	m.loops=nil
 	m.stack=nil
@@ -64,6 +65,7 @@ func sameProgramTables(old,next *bytecode.Program)bool{
 		samePrefix(old.Records,next.Records),samePrefix(old.RecordPaths,next.RecordPaths),
 		samePrefix(old.Enums,next.Enums),samePrefix(old.Matches,next.Matches),
 		samePrefix(old.DynamicPacks,next.DynamicPacks),samePrefix(old.DynamicCalls,next.DynamicCalls),
+		samePrefix(old.Modules,next.Modules),
 	}
 	return !slices.Contains(checks,false)
 }

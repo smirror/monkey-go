@@ -118,7 +118,7 @@ func(c *compiler) validSlotBinding(id semantic.BindingID,binding semantic.Bindin
 
 func compiledBindingKind(kind semantic.BindingKind)bool{
 	switch kind{
-	case semantic.GlobalBinding,semantic.LocalBinding,semantic.IterationBinding,semantic.ParameterBinding,semantic.PatternBinding:return true
+	case semantic.GlobalBinding,semantic.LocalBinding,semantic.IterationBinding,semantic.ParameterBinding,semantic.PatternBinding,semantic.ModuleBinding:return true
 	default:return false
 	}
 }

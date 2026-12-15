@@ -334,3 +334,16 @@ func (r *Result) CallSignature(node *ast.CallExpression) *types.Type {
 	if !canLower(r) {return nil}
 	return r.callSignatures[node]
 }
+
+// AssociatedReference exposes exact checked identities without resolving a
+// name again at runtime. A nonempty owner denotes an imported member.
+func(r *Result) AssociatedReference(field *ast.FieldExpression)(semantic.BindingID,types.ID){
+	if !canLower(r){return 0,""}
+	return r.associatedValues[field],r.importedAssociated[field]
+}
+
+// AssociatedBinding reports the local lexical declaration of a public
+// member in a checked defining unit.
+func(s *State) AssociatedBinding(owner types.ID,name string)semantic.BindingID{
+	return s.associated[methodKey{owner,name}]
+}

@@ -8,7 +8,7 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 		if uint64(inst.Arg) >= uint64(len(p.Constants)) {
 			return fmt.Errorf("constant index out of bounds")
 		}
-	case LoadRootMethod:
+	case LoadRootMethod,LoadRootValue:
 		if inst.Arg>=p.Slots{return fmt.Errorf("root method slot out of bounds")}
 	case Load, Store, Bind, Reserve:
 		if inst.Arg >= p.slotLimit(pc) {
@@ -50,8 +50,8 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 		}
 	case CallValue:
 		if inst.Arg>=MaxStack{return fmt.Errorf("call arity exceeds stack limit")}
-	case Halt:
-		if p.functionAt(pc)>=0{return fmt.Errorf("halt inside function")}
+	case Halt,Return:
+		return p.validateExit(inst.Op,pc)
 	case Range:
 		if inst.Arg<1||inst.Arg>3{return fmt.Errorf("invalid range argument count")}
 	case HashMap:
@@ -95,5 +95,12 @@ func(p *Program) validateSessionInstruction(inst Instruction,pc int)error{
 		if inst.Arg>1{return fmt.Errorf("invalid input arity")}
 		return nil
 	}
+	if handled,err:=p.validateModuleInstruction(inst,pc);handled{return err}
 	return p.validateExtendedUpdate(inst,pc)
+}
+
+func(p *Program) validateExit(op Opcode,pc int)error{
+	if op==Halt && p.functionAt(pc)>=0{return fmt.Errorf("halt inside function")}
+	if p.moduleAt(pc)>=0{return fmt.Errorf("halt or return inside module initializer")}
+	return nil
 }
