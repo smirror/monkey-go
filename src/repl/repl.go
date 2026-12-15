@@ -7,6 +7,8 @@ import (
 	"monkey-go/src/engine"
 	"monkey-go/src/object"
 	"monkey-go/src/programio"
+	"monkey-go/src/vm"
+	"monkey-go/src/vmrepl"
 	"strings"
 )
 
@@ -40,11 +42,19 @@ func RunWithModules(in io.Reader, out, errOut io.Writer, modules engine.ModuleOp
 func RunWithOptions(in io.Reader, out, errOut io.Writer, options engine.Options) bool {
 	lines := programio.NewLines(in)
 	options.Stdout, options.Stdin = out, lines
-	session := replSession{
-		execution: engine.NewSession(options),
-		out:       out,
-		errOut:    errOut,
-	}
+	return runWithExecution(lines,replSession{execution:engine.NewSession(options),out:out,errOut:errOut})
+}
+
+// RunWithVM selects the checked persistent bytecode backend. The same
+// multiline input and diagnostic loop is shared with the interpreter.
+func RunWithVM(in io.Reader,out,errOut io.Writer)bool{
+	lines:=programio.NewLines(in)
+	session:=vmrepl.NewSession(vm.Options{Stdout:out})
+	return runWithExecution(lines,replSession{execution:session,out:out,errOut:errOut})
+}
+
+func runWithExecution(lines *programio.Lines,session replSession)bool{
+	out:=session.out
 	var input strings.Builder
 	for {
 		source, done, err := nextREPLSource(lines, out, &input)
@@ -62,7 +72,7 @@ func RunWithOptions(in io.Reader, out, errOut io.Writer, options engine.Options)
 }
 
 type replSession struct {
-	execution   *engine.Session
+	execution   interface{Execute(string,string)engine.Result}
 	out, errOut io.Writer
 	submission  int
 }

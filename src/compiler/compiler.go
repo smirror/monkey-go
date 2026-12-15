@@ -24,6 +24,8 @@ type compiler struct {
 	nextLoop uint32
 	frame semantic.FrameID
 	queued []queuedFunction
+	queuedStart int
+	witnesses []semantic.ConstraintWitness
 	substitution map[types.ID]*types.Type
 	genericTemplates map[semantic.BindingID]genericTemplate
 	methodSlots map[semantic.BindingID]uint32
@@ -35,11 +37,15 @@ func Compile(checked *typecheck.Result) (*bytecode.Program, []diagnostic.Diagnos
 	if !acceptedAnalysis(checked) {
 		return nil, []diagnostic.Diagnostic{{Kind: DiagnosticKind, Message: "compilation requires successful type analysis"}}
 	}
-	c := compiler{checked: checked, slots: make(map[semantic.BindingID]uint32)}
+	c := compiler{checked: checked, slots: make(map[semantic.BindingID]uint32), witnesses: checked.Analysis.ConstraintWitnesses}
 	c.program.Version = bytecode.Version
-	c.statements(checked.Analysis.Program.Statements)
+	return c.compileSubmission()
+}
+
+func(c *compiler) compileSubmission()(*bytecode.Program,[]diagnostic.Diagnostic){
+	c.statements(c.checked.Analysis.Program.Statements)
 	c.compileQueued()
-	c.emit(bytecode.Halt, 0, checked.Analysis.Program.Span())
+	c.emit(bytecode.Halt, 0, c.checked.Analysis.Program.Span())
 	if c.failure != nil {
 		return nil, []diagnostic.Diagnostic{*c.failure}
 	}

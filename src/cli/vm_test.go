@@ -50,7 +50,7 @@ func TestVMEngineGrantBoundary(t *testing.T) {
 		code,out,errOut:=invoke(args,"")
 		if code!=ExitUsage||out!=""||!strings.Contains(errOut,usage){t.Fatalf("%v: %d %q %q",args,code,out,errOut)}
 	}
-	code,out,errOut:=invoke([]string{"repl","--engine=vm"},"")
+	code,out,errOut:=invoke([]string{"repl","--engine=vm","--module-root",t.TempDir()},"")
 	if code!=ExitUsage||out!=""||!strings.Contains(errOut,usage){t.Fatalf("repl: %d %q %q",code,out,errOut)}
 }
 
@@ -65,3 +65,4 @@ func TestVMPrintShadowingAndEvaluationOrder(t *testing.T) {
 	code,out,errOut:=invoke([]string{"run","--engine=vm",path},"")
 	if code!=ExitFailure||out!="1\n2\n"||!strings.Contains(errOut,"division by zero"){t.Fatalf("%d %q %q",code,out,errOut)}
 }
+

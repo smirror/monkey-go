@@ -69,3 +69,20 @@ func analyzeSubmissionWithImports(filename,source string,state *typecheck.State,
 	}
 	return typecheck.CheckWithDependencies(program.(*ast.Program), state, dependencies), staged
 }
+
+// Fork stages analysis and macro changes without changing the original
+// session. Analyze replaces the immutable snapshots on success.
+func(s *TypeSession) Fork()*TypeSession{
+	copy:=*s
+	return &copy
+}
+
+// ReconcileExecuted applies the same runtime-root binding contract used by
+// the interpreter after partial execution. This is for execution backends
+// without module initialization; analysis-only clients do not call it.
+func(s *TypeSession) ReconcileExecuted(visible map[ast.Symbol]uint64)error{
+	next,err:=s.state.WithExecutedBindings(visible)
+	if err!=nil{return err}
+	s.state=next
+	return nil
+}

@@ -117,7 +117,7 @@ func(c *compiler) constraintMethod(field *ast.FieldExpression,contract *types.In
 		c.fail(field,"compiled dynamic interface dispatch requires interpreter")
 		return 0
 	}
-	for _,w:=range c.checked.Analysis.ConstraintWitnesses{
+	for _,w:=range c.witnesses{
 		if !types.Equal(w.Argument,receiver){continue}
 		if !contract.Includes(w.Contract){continue}
 		if id:=w.Methods[field.Name.Literal];id!=0{return id}

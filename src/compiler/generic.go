@@ -5,11 +5,13 @@ import (
 	"monkey-go/src/ast"
 	"monkey-go/src/bytecode"
 	"monkey-go/src/semantic"
+	"monkey-go/src/typecheck"
 	"monkey-go/src/types"
 	"slices"
 )
 
 type genericTemplate struct{
+	checked *typecheck.Result
 	index uint32
 	fn *ast.FunctionLiteral
 	typ *types.Type
@@ -59,7 +61,7 @@ func(c *compiler) declareGenericTemplate(node ast.Node,fn *ast.FunctionLiteral,i
 	index:=uint32(len(c.program.Templates))
 	c.program.Templates=append(c.program.Templates,bytecode.Template{Captures:sources})
 	if c.genericTemplates==nil{c.genericTemplates=make(map[semantic.BindingID]genericTemplate)}
-	c.genericTemplates[id]=genericTemplate{index:index,fn:fn,typ:typ,frame:frameID,captures:captures}
+	c.genericTemplates[id]=genericTemplate{checked:c.checked,index:index,fn:fn,typ:typ,frame:frameID,captures:captures}
 	c.emit(bytecode.MakeTemplate,index,node.Span())
 }
 
@@ -97,7 +99,7 @@ func(c *compiler) specialization(template genericTemplate,instance *types.Type,s
 	// recursion reuses this region instead of expanding indefinitely.
 	c.instances[key]=index
 	fn:=template.fn
-	q:=queuedFunction{node:fn,frame:template.frame,params:fn.Parameters,captures:template.captures,body:fn.Body,substitution:sub}
+	q:=queuedFunction{checked:template.checked,node:fn,frame:template.frame,params:fn.Parameters,captures:template.captures,body:fn.Body,substitution:sub}
 	c.queued=append(c.queued,q)
 	var modes []bool
 	for _,p:=range fn.Parameters{if p.ByName{modes=make([]bool,len(fn.Parameters));break}}
