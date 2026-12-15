@@ -152,6 +152,10 @@ if len(result.Diagnostics) == 0 {
 
 Import `monkey-go/src/engine` and `os` (and `fmt` for this example). Sessions retain their bindings across calls and must be accessed serially. Host integrations can explicitly grant file, module, or standard-input capabilities through engine options; access is denied by default where applicable. For static checking, set `Typed: true`. See [Go embedding options](docs/reference/typed-execution.md#embedding-in-go) for checked interpreter and VM sessions and the [engine package documentation](src/engine/README.md) for analysis-only sessions.
 
+## Embedding in C and C++
+
+The optional [C API](src/embedding/README.md) runs the checked interpreter or VM in a persistent session. The [C sample](src/embedding/testdata/host.c) registers a callback and calls a Monkey function. The [C++ sample](src/embedding/testdata/host.cpp) covers lifetime, threads and exceptions. Neither engine requires LLVM.
+
 ## Testing
 
 Run the [Monkey tests](docs/reference/source-tools.md#running-tests)

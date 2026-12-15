@@ -63,3 +63,20 @@ jobs:
           echo '[42]' > rejected.mk
           if ./emit rejected.mk > rejected.ll; then exit 1; fi
           test ! -s rejected.ll
+
+  embedding:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Build the CLI without cgo
+        run: CGO_ENABLED=0 go build -o "$RUNNER_TEMP/monkey" .
+      - name: Check session races and run both native hosts with cgo pointer checks
+        env:
+          GOEXPERIMENT: cgocheck2
+        run: |
+          go test -race -count=5 ./src/embedding
+          bash src/embedding/testdata/check.sh
