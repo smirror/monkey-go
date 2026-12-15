@@ -137,6 +137,8 @@ func (e *encoder) expressionValue(node ast.Expression, env bindings) (term, erro
 	switch n := node.(type) {
 	case *ast.PropagateExpression:
 		return e.propagate(n,typ,env)
+	case *ast.StringLiteral:
+		return e.textLiteral(n, typ)
 	case *ast.Boolean:
 		return term{strconv.FormatBool(n.Value), "true", typ}, nil
 	case *ast.UnitLiteral:

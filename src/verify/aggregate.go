@@ -40,11 +40,8 @@ func (e *encoder) charge() error {
 func (e *encoder) register(t *types.Type) error {
 	if t.Kind()==types.Defined{return e.register(t.DefinedBase())}
 	if types.Equal(t,types.UnitType) {return nil}
-	if scalar(t) {
-		if t.Kind()==types.Float {e.usesFloat=true}
-		return nil
-	}
-	if _,ok:=e.layouts[t.ID()];ok {return nil}
+	if _, ok := e.layouts[t.ID()]; ok { return nil }
+	if e.registerAtomic(t) { return nil }
 	if e.registering[t.ID()]{return fmt.Errorf("recursive nominal layouts are unsupported in verification: %s",t)}
 	if e.registering==nil{e.registering=make(map[types.ID]bool)}
 	e.registering[t.ID()]=true
@@ -163,6 +160,7 @@ func (e *encoder) equalValue(t *types.Type,a,b string) (string,error) {
 	if t.Kind()==types.Defined{return e.equalValue(t.DefinedBase(),a,b)}
 	if t.Kind()==types.Float {return app("fp.eq",a,b),nil}
 	if scalar(t) {return app("=",a,b),nil}
+	if identityOnly(t) || t.Kind() == types.String {return app("=",a,b),nil}
 	if t.Kind()==types.Union {return e.equalAcross(t,a,t,b)}
 	if t.Kind()==types.HashMap {return e.equalMap(t,a,b)}
 	if t.Kind()==types.Array {return e.equalSequence(t,a,b)}

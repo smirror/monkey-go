@@ -19,8 +19,11 @@ func (e *encoder) mapOption(t *types.Type)layout{
 func (e *encoder) registerMap(t *types.Type)error{
 	args:=t.Arguments()
 	key:=types.ScalarBase(args[0])
-	if !types.Concrete(t) || (key.Kind()!=types.Integer && key.Kind()!=types.Boolean){
-		return fmt.Errorf("HashMap requires a closed integer or Bool key type")
+	if !types.Concrete(t) { return fmt.Errorf("open HashMap type") }
+	switch key.Kind() {
+	case types.Integer, types.Boolean, types.String:
+	default:
+		return fmt.Errorf("HashMap requires a closed integer, String or Bool key type")
 	}
 	if err:=e.register(args[0]);err!=nil{return err}
 	opt:=e.mapOptionType(t)
@@ -46,7 +49,7 @@ func (e *encoder) validMap(t *types.Type,value string)(string,error){
 	return e.quantifyMapKey(t,func(k string)(string,error){
 		entry:=app("select",value,k)
 		valid,err:=e.valid(opt,entry);if err!=nil{return "",err}
-		if key.Kind()==types.Boolean{return valid,nil}
+		if key.Kind()!=types.Integer{return valid,nil}
 		return app("ite",inRange(k,key),valid,l.test(0,entry)),nil
 	})
 }
