@@ -13,6 +13,9 @@ func TestEnumPayloadIdentityAndEquality(t *testing.T) {
 	value,ok:=NewEnum(layout,"Pair",values)
 	if !ok || value.Type()!=ENUM_OBJ || value.Inspect()!="Event.Pair(42, hi)" {t.Fatal("enum construction failed")}
 	values[0]=&Integer{Value:0}
+	owner,tag,parts:=value.Parts()
+	if owner!=layout || tag!="Pair" || len(parts)!=2 {t.Fatal("incorrect enum parts")}
+	parts[0]=&Integer{Value:0}
 	payload,ok:=value.Match(layout,"Pair")
 	if !ok || payload[0].Inspect()!="42" {t.Fatal("payload alias")}
 	payload[0]=&Integer{Value:99}

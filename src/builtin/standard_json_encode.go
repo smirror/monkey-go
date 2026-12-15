@@ -48,6 +48,10 @@ func (w *jsonWriter) write(v object.Object) error {
 	if w.remaining < 0 || w.OutputOffset() > maxDataBytes {
 		return errJSONSize
 	}
+	return w.variant(tag, payload)
+}
+
+func (w *jsonWriter) variant(tag string, payload []object.Object) error {
 	if tag == "Null" {
 		return w.WriteToken(jsontext.Null)
 	}
@@ -111,18 +115,25 @@ func (w *jsonWriter) collection(value object.Object, pairs bool) error {
 	for i := range items.Len() {
 		item, _ := items.At(int64(i))
 		if pairs {
-			pair, ok := item.(*object.Tuple)
-			if !ok || len(pair.Elements) != 2 {
-				return errJSONValue
-			}
-			if err := w.text(pair.Elements[0], false); err != nil {
+			if err := w.member(item); err != nil {
 				return err
 			}
-			item = pair.Elements[1]
+			continue
 		}
 		if err := w.write(item); err != nil {
 			return err
 		}
 	}
 	return w.WriteToken(end)
+}
+
+func (w *jsonWriter) member(item object.Object) error {
+	pair, ok := item.(*object.Tuple)
+	if !ok || len(pair.Elements) != 2 {
+		return errJSONValue
+	}
+	if err := w.text(pair.Elements[0], false); err != nil {
+		return err
+	}
+	return w.write(pair.Elements[1])
 }
