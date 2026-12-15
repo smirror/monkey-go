@@ -39,6 +39,9 @@ func (e *encoder) dynamicVariants(contract *types.Interface) [][]*types.Type {
 func (e *encoder) packedExpression(node ast.Expression, env bindings) (term, error) {
 	source, target := e.checked.DynamicCoercion(node)
 	if source == nil {
+		source, target = e.checked.SequenceCoercion(node)
+	}
+	if source == nil {
 		return e.expressionValue(node, env)
 	}
 	outer, previous := e.unpacked, e.payloadType
@@ -47,6 +50,9 @@ func (e *encoder) packedExpression(node ast.Expression, env bindings) (term, err
 	value, err := e.expressionValue(node, env)
 	if err != nil {
 		return term{}, err
+	}
+	if target.Kind() != types.Dynamic {
+		return e.widen(node, value, types.Substitute(target, e.substitution))
 	}
 	if types.Equal(value.typ, target) {
 		return value, nil

@@ -82,6 +82,10 @@ func (e *encoder) registerComposite(t *types.Type) error {
 		return e.registerMap(t)
 	case types.Array:
 		return e.registerArray(t)
+	case types.Tensor:
+		dims,_:=types.Apply(types.Array,types.I64)
+		values,err:=types.Apply(types.Array,t.Arguments()[0]);if err!=nil{return err}
+		variants=[][]*types.Type{{dims,values}}
 	case types.Matrix:
 		array,err:=types.Apply(types.Array,t.Arguments()[0]);if err!=nil {return err}
 		variants=[][]*types.Type{{types.I64,types.I64,array}}
@@ -140,6 +144,7 @@ func (e *encoder) valid(t *types.Type,value string) (string,error) {
 	case types.HashMap: return e.validMap(t,value)
 	case types.Array: return e.validSequence(t,value)
 	case types.Matrix: return e.validMatrix(t,value)
+	case types.Tensor:return e.validTensor(t,value)
 	}
 	l:=e.layouts[t.ID()]
 	if l.recursive {return app("ok"+l.name,value),nil}

@@ -10,7 +10,7 @@ import (
 
 // Bound constructor allocation explicitly, rather than allowing a valid
 // int-sized product to exhaust the interpreter process.
-const maxTensorZeroElements=1<<20
+const maxTensorZeroElements=sequence.MaxDenseElements
 
 func evalTensorZeros(node *ast.CallExpression,env *object.Environment)object.Object{
 	if len(node.Arguments)!=1{return newError("Tensor.zeros requires one shape")}

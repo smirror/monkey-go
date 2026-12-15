@@ -31,6 +31,10 @@ func (s valueSlot) replace(e *encoder,v term)term {
 		return term{e.define(e.sort(p.typ),value),"true",p.typ}
 	case types.Array:
 		return term{e.define(e.sort(p.typ),sequenceReplace(p.value,s.position,v.value)),"true",p.typ}
+	case types.Tensor:
+		m:=e.sequenceLayout(p)
+		data:=sequenceReplace(m.data,s.position,v.value)
+		return e.result(p.typ,e.packSequence(p.typ,m.shape,data),"true")
 	case types.Matrix:
 		l:=e.layouts[p.typ.ID()]
 		value:=l.construct(0,[]string{s.rows,s.cols,sequenceReplace(s.data,s.position,v.value)})
@@ -60,6 +64,14 @@ func (e *encoder) captureValuePath(path ast.AssignmentPath,root term,env binding
 			indices:=n.Indices()
 			for i:=0;i<len(indices);i++{
 				if err:=e.charge();err!=nil{return term{},nil,err}
+				if current.typ.Kind()==types.Tensor {
+					coords,err:=e.tensorCoordinates(indices[i:],env)
+					if err!=nil{return term{},nil,err}
+					p:=e.tensorAddress(current,coords,false)
+					slots=append(slots,valueSlot{parent:current,position:p.offset})
+					current=term{p.item(),all(p.safe,p.present),current.typ.Arguments()[0]}
+					break
+				}
 				if current.typ.Kind()==types.Matrix{
 					if len(indices)-i!=2{return term{},nil,unsupported(n,"matrix update requires two coordinates")}
 					a,err:=e.expression(indices[i],env);if err!=nil{return term{},nil,err}

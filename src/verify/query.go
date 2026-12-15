@@ -55,6 +55,7 @@ type encoder struct {
 	out strings.Builder
 	next, budget int
 	usesFloat, usesBits bool
+	tensorFunctions bool
 	layouts map[types.ID]layout
 	registering map[types.ID]int
 	pending []pendingLayout

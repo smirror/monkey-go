@@ -2,6 +2,9 @@ package sequence
 
 import "slices"
 
+// MaxDenseElements bounds construction, broadcasting and numeric outputs.
+const MaxDenseElements = 1 << 20
+
 // Matmul describes two row-major logical inputs. A vector contributes
 // only the contracted dimension. Batch shapes must match exactly.
 type Matmul struct {

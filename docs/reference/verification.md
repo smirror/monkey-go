@@ -139,7 +139,7 @@ resolved builtin with one to three i64 arguments. Range arguments are
 computed once; signed steps and runtime zero-step errors are modeled.
 Local `let mut` value bindings and assignment statements (`=`,
 integer `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=`, `<<=`, `>>=`) are enabled in the function and loop bodies.
-Array, Matrix and Struct paths rebuild their containers inside-out, retaining
+Array, Matrix, Tensor and Struct paths rebuild their containers inside-out, retaining
 copied values, with bounds and integer-overflow safety checks. Array iteration
 captures a snapshot of the iterable, with the same cutoff obligation as range.
 Only existing local value cells may be updated. Nested loops consume the
@@ -188,12 +188,12 @@ arbitrary methods and escaping references
 are not yet supported. Unsupported syntax fails rather than approximating a
 value. Aggregate queries use ALL; solver unknown/timeouts remain non-proofs.
 
-## Array, Matrix, Option and direct indexing
+## Array, Matrix, Tensor, Option and direct indexing
 
 Arrays use SMT sequences with their actual length, rather than a finite
 prefix of the input. Symbolic input lengths are constrained to i64 range
 and every in-bounds payload is constrained recursively (quantified SMT).
-Matrix layouts carry positive row/column dimensions and row-major sequence
+Matrix layouts carry nonnegative row/column dimensions and row-major sequence
 data with length equal to their product. No input length cap is assumed.
 Solver unknown/timeout is not a proof.
 
@@ -203,9 +203,25 @@ count from the end. Direct reads produce the checked T | None; get returns
 Option[T] and eagerly evaluates both Matrix coordinates, whereas a direct
 Matrix read skips the column on an absent row. Some/None construction,
 matching, isSome and unwrapOr preserve present vs absent tags. Closed unions and stored Option values are supported by the tagged
-encoding below. Callbacks and shape conversions remain unsupported. HashMap support is described below. Equality of floating payload
+encoding below. HashMap support is described below. Equality of floating payload
 sequences uses element-wise fp.eq (signed zero); other arrays use exact
 sequence equality.
+
+Tensor layouts store the shape and logical row-major data as two sequences.
+Rank is the shape length. A fixed rank adds an equality constraint. A
+recursive volume function checks all dimensions and the exact product
+in mathematical integers, including zero axes and scalar shape [] with
+volume one. The element validity predicate checks the entire data sequence.
+A solver timeout or unknown result leaves the property unresolved.
+
+Rank, size, shape, flatten, zeros, narrow, checked rank widening (including
+tagged payloads), reshape, get and direct reads support dynamic rank.
+Zeros enforces the runtime allocation limit. Reshape keeps element order
+and returns the exact error payload for invalid dimensions or size.
+A direct read checks rank before evaluating coordinates and skips the
+remaining coordinates on the first miss. Get evaluates every argument.
+The existing bounded stateful verification mode also models snapshot
+updates and includes rank and bounds failures in its safety obligations.
 
 ## Concrete generic calls
 
@@ -314,7 +330,8 @@ select a runtime field and widen to the checked union, with negative
 positions and out-of-range None. Tuple get keeps an explicit outer Option.
 Multi-coordinate reads over supported Array, Tuple and HashMap values
 unwrap only the lookup's outer Option before proceeding; a nested Matrix
-consumes its final two coordinates. Absent intermediate slots skip all
+consumes its final two coordinates. A nested Tensor consumes its remaining
+coordinates according to runtime rank. Absent intermediate slots skip all
 later coordinates, including their runtime error obligations. A statically
 absent tuple position skips coordinates the checker has not annotated.
 Stored Option payloads are not implicitly unwrapped. Unsupported receiver

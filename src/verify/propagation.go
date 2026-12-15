@@ -46,7 +46,8 @@ func (e *encoder) strictPropagation(n ast.Expression)error{
 				problem = unsupported(node, "propagation in short-circuit or assignment expression")
 			}
 		case *ast.IndexExpression:
-			if !e.analysis.TypeApplications[x] && len(x.Indices())!=1 {problem=unsupported(node,"propagation in a multi-coordinate expression")}
+			if e.analysis.TypeApplications[x]{break}
+			if len(x.Indices())!=1 || e.nodeType(x.Left).Kind()==types.Tensor {problem=unsupported(node,"propagation in a multi-coordinate expression")}
 		}
 		return node,problem==nil
 	})

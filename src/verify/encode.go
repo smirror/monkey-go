@@ -265,6 +265,7 @@ func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings) (te
 		if typ.Kind()==types.Defined || (len(n.Arguments)==1 && e.nodeType(n.Arguments[0]).Kind()==types.Defined){return e.definedConversion(n,typ,env)}
 		return e.numericConversion(n,typ,env)
 	}
+	if op,target:=e.checked.TensorConstructor(n);target!=nil{return e.tensorConstructor(n,op,env)}
 	if field:=e.callField(n);field!=nil{return e.fieldCall(n,field,env)}
 	name, ok := n.Function.(*ast.Identifier)
 	if index,explicit:=n.Function.(*ast.IndexExpression);explicit && e.analysis.TypeApplications[index] {

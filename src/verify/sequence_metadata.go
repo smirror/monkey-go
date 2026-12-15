@@ -17,6 +17,10 @@ func(e *encoder) sequenceLayout(receiver term)sequenceMetadata{
 		return sequenceMetadata{"1",app("seq.unit",app("seq.len",receiver.value)),receiver.value,receiver.typ}
 	}
 	l:=e.layouts[receiver.typ.ID()]
+	if receiver.typ.Kind() == types.Tensor {
+		shape := l.field(0, 0, receiver.value)
+		return sequenceMetadata{app("seq.len", shape), shape, l.field(0, 1, receiver.value), l.variants[0][1]}
+	}
 	rows,cols:=l.field(0,0,receiver.value),l.field(0,1,receiver.value)
 	return sequenceMetadata{"2",app("seq.++",app("seq.unit",rows),app("seq.unit",cols)),l.field(0,2,receiver.value),l.variants[0][2]}
 }
@@ -42,4 +46,18 @@ func(l sequenceMetadata)method(name string,receiver *types.Type)(string,*types.T
 	case "flatten":return l.data,l.dataType
 	default:return "",nil
 	}
+}
+
+func (e *encoder) sequenceMethod(n *ast.CallExpression, receiver term, args []term, t *types.Type) (term, error) {
+	name := e.callField(n).Name.Literal
+	switch name {
+	case "get":
+		return e.sequenceGetMethod(n, receiver, args, t)
+	case "reshape":
+		return e.tensorReshape(receiver, args[0], t)
+	}
+	if receiver.typ.Kind() == types.Array {
+		return e.arrayMethod(n, name, receiver, args, t)
+	}
+	return e.sequenceMetadata(n, name, receiver, t)
 }
