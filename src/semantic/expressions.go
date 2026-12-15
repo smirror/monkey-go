@@ -77,7 +77,7 @@ func (r *resolver) infix(node *ast.InfixExpression, ctx context) {
 	switch node.Operator {
 	case token.ASSIGN:
 		r.assignment(node, Write, ctx)
-	case token.PLUS_ASSIGN, token.MINUS_ASSIGN, token.ASTERISK_ASSIGN, token.SLASH_ASSIGN:
+	case token.PLUS_ASSIGN, token.MINUS_ASSIGN, token.ASTERISK_ASSIGN, token.SLASH_ASSIGN, token.MODULO_ASSIGN:
 		r.assignment(node, ReadWrite, ctx)
 	case token.AND, token.OR:
 		r.shortCircuit(node, ctx)

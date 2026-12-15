@@ -263,7 +263,7 @@ func evalInfixExpressionNode(node *ast.InfixExpression, env *object.Environment)
 	switch node.Operator {
 	case token.ASSIGN:
 		return evalAssignmentExpression(node, env)
-	case token.PLUS_ASSIGN, token.MINUS_ASSIGN, token.ASTERISK_ASSIGN, token.SLASH_ASSIGN:
+	case token.PLUS_ASSIGN, token.MINUS_ASSIGN, token.ASTERISK_ASSIGN, token.SLASH_ASSIGN, token.MODULO_ASSIGN:
 		return evalCompoundAssignment(node, env)
 	case token.AND, token.OR:
 		return evalLogicalExpression(node.Operator, node.Left, node.Right, env)

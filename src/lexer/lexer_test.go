@@ -155,7 +155,7 @@ if (5<10){
 }
 
 func TestCompoundAssignmentTokens(t *testing.T) {
-	checkLocatedTokens(t, "+= -= *= /= + - * /", []locatedToken{
+	checkLocatedTokens(t, "+= -= *= /= + - * / %= %", []locatedToken{
 		{token.PLUS_ASSIGN, "+=", pos(0, 1, 1), pos(2, 1, 3)},
 		{token.MINUS_ASSIGN, "-=", pos(3, 1, 4), pos(5, 1, 6)},
 		{token.ASTERISK_ASSIGN, "*=", pos(6, 1, 7), pos(8, 1, 9)},
@@ -164,7 +164,9 @@ func TestCompoundAssignmentTokens(t *testing.T) {
 		{token.MINUS, "-", pos(14, 1, 15), pos(15, 1, 16)},
 		{token.ASTERISK, "*", pos(16, 1, 17), pos(17, 1, 18)},
 		{token.SLASH, "/", pos(18, 1, 19), pos(19, 1, 20)},
-		{token.EOF, "", pos(19, 1, 20), pos(19, 1, 20)},
+		{token.MODULO_ASSIGN, "%=", pos(20, 1, 21), pos(22, 1, 23)},
+		{token.MODULO, "%", pos(23, 1, 24), pos(24, 1, 25)},
+		{token.EOF, "", pos(24, 1, 25), pos(24, 1, 25)},
 	})
 }
 

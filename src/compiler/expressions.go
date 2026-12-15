@@ -125,7 +125,7 @@ func (c *compiler) infix(node *ast.InfixExpression) {
 	switch node.Operator {
 	case "&&", "||":
 		c.logical(node)
-	case "=", "+=", "-=", "*=", "/=":
+	case "=", "+=", "-=", "*=", "/=", "%=":
 		c.assignment(node)
 	default:
 		c.binary(node)

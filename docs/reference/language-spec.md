@@ -169,7 +169,7 @@ Precedence, highest first:
 | Equality | ==, != | Left |
 | Logical AND | && | Left |
 | Logical OR | logical OR (two vertical bars) | Left |
-| Assignment | =, +=, -=, *=, /= | Right |
+| Assignment | =, +=, -=, *=, /=, %= | Right |
 
 Parentheses override grouping. Ordered comparisons are binary, not mathematical
 comparison chains. && and logical OR return Boolean results and do not evaluate
@@ -230,7 +230,7 @@ returns the stored value. Compound assignment additionally captures the old
 value once and applies the corresponding binary operator. A later shadowing
 declaration cannot redirect the store. Failure or a control-flow exit
 prevents the store but does not roll back earlier side effects. The %= operator
-is not supported.
+uses the integer remainder rules of %, including the zero-divisor error.
 
 if selects only one branch; a branch block executes in the surrounding scope
 (not an implicit new lexical scope). With else, it returns the selected

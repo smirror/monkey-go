@@ -33,6 +33,7 @@ const (
 	MINUS_ASSIGN    = "-="
 	ASTERISK_ASSIGN = "*="
 	SLASH_ASSIGN    = "/="
+	MODULO_ASSIGN   = "%="
 
 	LT  = "<"
 	GT  = ">"

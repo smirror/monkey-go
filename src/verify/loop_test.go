@@ -51,6 +51,8 @@ func TestBoundedLoopsZ3(t *testing.T) {
 		{"while cutoff",boundedWhile,verify.Options{Function:"f",Requires:"allowed",Ensures:"post",MaxLoopIterations:2},verify.Failed},
 		{"range",boundedRange,verify.Options{Function:"f",Requires:"allowed",Ensures:"post",MaxLoopIterations:4},verify.Verified},
 		{"range cutoff",boundedRange,verify.Options{Function:"f",Requires:"allowed",Ensures:"post",MaxLoopIterations:3},verify.Failed},
+		{"signed remainder assignment","fn f()->Bool{let mut x=-17; x%=5; x == -2}",verify.Options{Function:"f",Prove:true,MaxLoopIterations:1},verify.Verified},
+		{"unsafe remainder assignment","fn f(d:i64)->Bool{let mut x=17; x%=d; true}",verify.Options{Function:"f",Prove:true,MaxLoopIterations:1},verify.Failed},
 		{"descending","fn f()->Bool{let mut s=0; for i in range(3,0,-1){s+=i;} s==6}",verify.Options{Function:"f",Prove:true,MaxLoopIterations:3},verify.Verified},
 		{"zero step","fn f(step:i64){for i in range(0,0,step){} true}",verify.Options{Function:"f",Prove:true,MaxLoopIterations:1},verify.Failed},
 		{"empty range","fn f()->Bool{let mut s=0; for i in range(0){s=1/0;} s==0}",verify.Options{Function:"f",Prove:true,MaxLoopIterations:1},verify.Verified},

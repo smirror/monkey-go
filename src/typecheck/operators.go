@@ -8,7 +8,7 @@ import (
 
 func (c *checker) infix(node *ast.InfixExpression, ret *returns) *types.Type {
 	switch node.Operator {
-	case token.ASSIGN, token.PLUS_ASSIGN, token.MINUS_ASSIGN, token.ASTERISK_ASSIGN, token.SLASH_ASSIGN:
+	case token.ASSIGN, token.PLUS_ASSIGN, token.MINUS_ASSIGN, token.ASTERISK_ASSIGN, token.SLASH_ASSIGN, token.MODULO_ASSIGN:
 		return c.assignment(node, ret)
 	case token.AND, token.OR:
 		return c.logicalOperands(node, ret)

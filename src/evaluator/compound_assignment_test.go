@@ -12,6 +12,7 @@ func TestCompoundAssignmentValues(t *testing.T) {
 	}{
 		{"let mut x = 1; x += 2; x", 3},
 		{"let mut x = 8; x -= 2; x *= 3; x /= 4; x", 4},
+		{"let mut x = -5; x %= 3", -2},
 		{"let mut x = -5; x /= 2", -2},
 		{"let mut x = 1; let mut y = 2; x += y *= 3; x * 10 + y", 76},
 		{"let mut x = 10; x += (x = 20); x", 30},
@@ -30,6 +31,7 @@ func TestCompoundAssignmentValues(t *testing.T) {
 
 func TestCompoundAssignmentFailureDoesNotStoreResult(t *testing.T) {
 	for _, tc := range []struct{ input, message string }{
+		{"x %= 0", "modulo by zero"},
 		{"x /= 0", "division by zero"},
 		{"x += true", "type mismatch: INTEGER + BOOLEAN"},
 		{"x *= 9223372036854775807", "integer overflow: 2 * 9223372036854775807"},
