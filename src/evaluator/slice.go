@@ -24,6 +24,11 @@ func evalSliceExpression(node *ast.SliceExpression, env *object.Environment) obj
 	if failure != nil {
 		return failure
 	}
+	return ApplySlice(receiver,start,stop)
+}
+
+// ApplySlice clips already evaluated endpoints in elements or Unicode code points.
+func ApplySlice(receiver object.Object, start, stop int64) object.Object {
 	switch value := receiver.(type) {
 	case *object.Array:
 		return value.Slice(start, stop)

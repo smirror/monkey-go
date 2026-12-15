@@ -20,11 +20,15 @@ func (m *machine) collectionMember(operand uint32)*object.Error{
 func (m *machine) collectionResult(name string,args []object.Object)object.Object{
 	switch name {
 	case "map","filter":
-		if plan,ok:=args[0].(*object.IteratorPlan);ok {
-			return m.transformIterator(name,plan,args[1])
-		}
-		if name=="map" {return builtin.Map(m.resolveCallback,args...)}
-		return builtin.Filter(m.resolveCallback,args...)
+		return m.transformCollection(name,args)
+	case "sort":
+		return builtin.Sort(m.resolveCallback,args...)
+	case "andThen":
+		return builtin.AndThen(m.resolveCallback,args...)
+	case "orElse":
+		return builtin.OrElse(m.resolveCallback,args...)
+	case "slice":
+		return sliceValue(args)
 	default:
 		fn,ok:=evaluator.LookupCollectionBuiltin(name)
 		if !ok {return invalid("compiled collection member unavailable")}
@@ -43,4 +47,23 @@ func (m *machine) transformIterator(name string,plan *object.IteratorPlan,fn obj
 		if !ok {return invalid("filter callback must return Bool"),true}
 		return value,flag.Value
 	})
+}
+
+func sliceValue(args []object.Object) object.Object {
+	start, a := args[1].(*object.Integer)
+	stop, b := args[2].(*object.Integer)
+	if !a || !b {
+		return invalid("slice endpoint must be i64")
+	}
+	return evaluator.ApplySlice(args[0], start.Value, stop.Value)
+}
+
+func (m *machine) transformCollection(name string, args []object.Object) object.Object {
+	if plan, ok := args[0].(*object.IteratorPlan); ok {
+		return m.transformIterator(name, plan, args[1])
+	}
+	if name == "map" {
+		return builtin.Map(m.resolveCallback, args...)
+	}
+	return builtin.Filter(m.resolveCallback, args...)
 }

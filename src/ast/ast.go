@@ -370,6 +370,16 @@ type FunctionLiteral struct {
 
 func (fl *FunctionLiteral) expressionNode()      {}
 func (fl *FunctionLiteral) TokenLiteral() string { return fl.Token.Literal }
+// FunctionDisplay is the runtime representation shared by both engines.
+
+func FunctionDisplay(parameters []*Identifier, body *BlockStatement) string {
+	params := make([]string, len(parameters))
+	for i, p := range parameters {
+		params[i] = p.ParameterString()
+	}
+	return "fn(" + strings.Join(params, ",") + "){\n" + body.String() + "\n}"
+}
+
 func (fl *FunctionLiteral) String() string {
 	var out bytes.Buffer
 

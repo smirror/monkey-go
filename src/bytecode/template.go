@@ -9,6 +9,7 @@ import (
 // Instances maps checked use-site signatures to precompiled functions.
 // An owner-bound member keeps the original template's captures and identity.
 type Template struct {
+	Display string
 	Captures  []uint32
 	Signature *types.Type
 	Parent    uint32 // one-based

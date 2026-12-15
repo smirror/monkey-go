@@ -106,7 +106,7 @@ func benchmarkPerformanceWorkload(b *testing.B,w performanceWorkload) {
 		for b.Loop() {value=evalPerformance(program)}
 		requirePerformanceValue(b,value,w.kind,w.want)
 	})
-	if w.vm {benchmarkPerformanceVM(b,w,checked)}
+	benchmarkPerformanceVM(b,w,checked)
 }
 
 func benchmarkPerformanceVM(b *testing.B,w performanceWorkload,checked *typecheck.Result) {

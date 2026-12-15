@@ -14,6 +14,10 @@ func TestLowerInterpreterKeepsCheckedSource(t *testing.T) {
 		t.Fatal(checked.Diagnostics)
 	}
 	before := checked.Analysis.Program.String()
+	fn := checked.Analysis.Program.Statements[0].(*ast.LetStatement).Value.(*ast.FunctionLiteral)
+	if got := checked.FunctionDisplay(fn); got != "fn(lazy x){\nx\n}" {
+		t.Fatal(got)
+	}
 	program, err := typecheck.LowerInterpreter(checked)
 	if err != nil {
 		t.Fatal(err)

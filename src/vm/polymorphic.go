@@ -44,7 +44,7 @@ func (m *machine) bindOwner(index uint32) *object.Error {
 	if parent.template != t.Parent {
 		return invalid("generic owner template mismatch")
 	}
-	m.stack[len(m.stack)-1] = &compiledClosure{template: index + 1, identity: parent, captures: parent.captures, signature: t.Signature}
+	m.stack[len(m.stack)-1] = &compiledClosure{template: index + 1, identity: parent, captures: parent.captures, signature: t.Signature,display:parent.display}
 	return nil
 }
 

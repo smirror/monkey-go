@@ -55,7 +55,7 @@ func(c *compiler) declareGenericTemplate(node ast.Node,fn *ast.FunctionLiteral,i
 		sources=append(sources,slot)
 	}
 	index:=uint32(len(c.program.Templates))
-	c.program.Templates=append(c.program.Templates,bytecode.Template{Captures:sources,Signature:typ})
+	c.program.Templates=append(c.program.Templates,bytecode.Template{Captures:sources,Signature:typ,Display:c.checked.FunctionDisplay(fn)})
 	template:=genericTemplate{checked:c.checked,moduleID:c.moduleID,index:index,fn:fn,typ:typ,frame:frameID,captures:captures,enclosing:c.substitution}
 	c.emit(bytecode.MakeTemplate,index,node.Span())
 	if id==0{

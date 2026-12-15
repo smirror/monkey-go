@@ -15,27 +15,26 @@ import (
 // changed fixture is a different benchmark and invalidates its baseline.
 type performanceWorkload struct {
 	name, source, kind, want string
-	vm bool // explicitly supported by checked bytecode v1
 }
 
 func performanceWorkloads() []performanceWorkload {
 	return []performanceWorkload{
-		{"vm_iterator_128",`range(1000).iter().map(fn(x){x+1}).filter(fn(x){x>10}).take(128).collect().len()`,"INTEGER","128",true},
-		{"vm_mixed_update_128",`struct P{x:i64};let mut a=[P{x:0}];for i in range(127){a[0].x+=1};a[0].x+=1`,"INTEGER","128",true},
-		{"vm_enum_match_128",`enum E{A,B(i64)};let mut sum=0;for i in range(128){sum+=match E.B(i){E.A=>0,E.B(x)=>x}};sum`,"INTEGER","8128",true},
-		{"vm_dynamic_128",`interface Reader{read(self)->i64};struct P{x:i64};impl P:Reader{read(self){self.x}};let r:dyn Reader=P{x:1};let mut sum=0;for i in range(128){sum+=r.read()};sum`,"INTEGER","128",true},
-		{"short",`let x=40; if x>0 {x+2} else {0}`,"INTEGER","42",true},
-		{"array_literal_256","let xs=["+integerList(256)+"]; xs[255]","INTEGER","255",true},
-		{"divrem_1000",`let mut sum=0;for i in range(1000){sum+=i/7+i%7};sum`,"INTEGER","73926",true},
-		{"arithmetic_1000",`let mut sum=0; for i in range(1000) {sum+=i}; sum`,"INTEGER","499500",true},
-		{"strings_200",`let mut count=0; for i in range(200) {count+=" alpha,beta,gamma ".trim().split(",").len()}; count`,"INTEGER","600",false},
-		{"array_build_scan_256",`let mut xs:Array[i64]=[]; for i in range(256){xs=xs.push(i)}; let mut sum=0; for n in xs{sum+=n}; sum`,"INTEGER","32640",false},
-		{"array_u8_build_scan_128",`let mut xs:Array[u8]=[]; for i in range(128){xs=xs.push(u8(i))}; let mut sum=0; for n in xs{sum+=int(n)}; sum`,"INTEGER","8128",false},
-		{"array_mixed_scan_200",`let xs=[1,"x",2,"y"]; let mut count=0; for i in range(200){for n in xs{if n=="x"{count+=1}}}; count`,"INTEGER","200",true},
-		{"nested_updates_200",`let base=[[1,2],[3,4]]; let mut copy=base; for i in range(200){copy[0,0]=i}; (base[0,0],copy[0,0])`,"TUPLE","(1, 199)",true},
-		{"closure_lazy_200",`fn make(n:i64)->fn(i64)->i64{fn(x:i64){n+x}}; let add=make(2); fn choose(lazy x:i64,y:i64){y}; let mut sum=0; for i in range(200){sum+=choose(1/0,add(i))}; sum`,"INTEGER","20300",true},
-		{"macro",`macro twice(x){x+x}; let x=20; twice(x)+2`,"INTEGER","42",true},
-		{"data_rows_300",`let rows=["alpha,10","beta,20","gamma,30"]; let mut total=0; for i in range(100){for row in rows{let parts=row.split(","); total+=int(parts.get(1).unwrapOr("0"))}}; total`,"INTEGER","6000",false},
+		{"vm_iterator_128",`range(1000).iter().map(fn(x){x+1}).filter(fn(x){x>10}).take(128).collect().len()`,"INTEGER","128"},
+		{"vm_mixed_update_128",`struct P{x:i64};let mut a=[P{x:0}];for i in range(127){a[0].x+=1};a[0].x+=1`,"INTEGER","128"},
+		{"vm_enum_match_128",`enum E{A,B(i64)};let mut sum=0;for i in range(128){sum+=match E.B(i){E.A=>0,E.B(x)=>x}};sum`,"INTEGER","8128"},
+		{"vm_dynamic_128",`interface Reader{read(self)->i64};struct P{x:i64};impl P:Reader{read(self){self.x}};let r:dyn Reader=P{x:1};let mut sum=0;for i in range(128){sum+=r.read()};sum`,"INTEGER","128"},
+		{"short",`let x=40; if x>0 {x+2} else {0}`,"INTEGER","42"},
+		{"array_literal_256","let xs=["+integerList(256)+"]; xs[255]","INTEGER","255"},
+		{"divrem_1000",`let mut sum=0;for i in range(1000){sum+=i/7+i%7};sum`,"INTEGER","73926"},
+		{"arithmetic_1000",`let mut sum=0; for i in range(1000) {sum+=i}; sum`,"INTEGER","499500"},
+		{"strings_200",`let mut count=0; for i in range(200) {count+=" alpha,beta,gamma ".trim().split(",").len()}; count`,"INTEGER","600"},
+		{"array_build_scan_256",`let mut xs:Array[i64]=[]; for i in range(256){xs=xs.push(i)}; let mut sum=0; for n in xs{sum+=n}; sum`,"INTEGER","32640"},
+		{"array_u8_build_scan_128",`let mut xs:Array[u8]=[]; for i in range(128){xs=xs.push(u8(i))}; let mut sum=0; for n in xs{sum+=int(n)}; sum`,"INTEGER","8128"},
+		{"array_mixed_scan_200",`let xs=[1,"x",2,"y"]; let mut count=0; for i in range(200){for n in xs{if n=="x"{count+=1}}}; count`,"INTEGER","200"},
+		{"nested_updates_200",`let base=[[1,2],[3,4]]; let mut copy=base; for i in range(200){copy[0,0]=i}; (base[0,0],copy[0,0])`,"TUPLE","(1, 199)"},
+		{"closure_lazy_200",`fn make(n:i64)->fn(i64)->i64{fn(x:i64){n+x}}; let add=make(2); fn choose(lazy x:i64,y:i64){y}; let mut sum=0; for i in range(200){sum+=choose(1/0,add(i))}; sum`,"INTEGER","20300"},
+		{"macro",`macro twice(x){x+x}; let x=20; twice(x)+2`,"INTEGER","42"},
+		{"data_rows_300",`let rows=["alpha,10","beta,20","gamma,30"]; let mut total=0; for i in range(100){for row in rows{let parts=row.split(","); total+=int(parts.get(1).unwrapOr("0"))}}; total`,"INTEGER","6000"},
 	}
 }
 
@@ -88,9 +87,7 @@ func TestPerformanceWorkloadCorrectness(t *testing.T) {
 			checked:=checkPerformance(t,expandPerformance(t,parsePerformance(t,w.source)))
 			program:=lowerPerformance(t,checked)
 			requirePerformanceValue(t,evalPerformance(program),w.kind,w.want)
-			if w.vm {
-				requirePerformanceValue(t,runPerformanceVM(t,compilePerformance(t,checked)),w.kind,w.want)
-			}
+			requirePerformanceValue(t,runPerformanceVM(t,compilePerformance(t,checked)),w.kind,w.want)
 		})
 	}
 }

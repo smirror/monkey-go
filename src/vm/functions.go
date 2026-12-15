@@ -24,6 +24,7 @@ func(*bindingCell) Type()object.ObjectType{return "VM_BINDING_CELL"}
 func(*bindingCell) Inspect()string{return "<internal binding>"}
 
 type compiledClosure struct{
+	display string
 	signature *types.Type
 	index uint32
 	captures []*bindingCell
@@ -34,7 +35,13 @@ type compiledClosure struct{
 }
 func (c *compiledClosure) CallableSignature() *types.Type { return c.signature }
 func(*compiledClosure) Type()object.ObjectType{return object.FUNCTION_OBJ}
-func(*compiledClosure) Inspect()string{return "<compiled function>"}
+
+func (c *compiledClosure) Inspect() string {
+	if c.display == "" {
+		return "<compiled function>"
+	}
+	return c.display
+}
 func(c *compiledClosure) CallableIdentity()object.Object{if c.identity!=nil{return c.identity};if c.origin!=nil{return c.origin};return c}
 
 type deferredClosure struct{closure *compiledClosure}
@@ -47,7 +54,7 @@ func(m *machine) makeClosure(index uint32)*object.Error{
 	if fn.Template!=0{return invalid("specialized function requires template closure")}
 	captures,err:=m.captureSlots(fn.Captures)
 	if err!=nil{return err}
-	closure := &compiledClosure{index: index, captures: captures, signature: fn.Signature}
+	closure := &compiledClosure{index: index, captures: captures, signature: fn.Signature,display:fn.Display}
 	if fn.Thunk{return m.push(&deferredClosure{closure:closure})}
 	return m.push(closure)
 }
@@ -69,7 +76,7 @@ func(m *machine) makeTemplate(index uint32)*object.Error{
 	if uint64(index)>=uint64(len(m.program.Templates)){return invalid("template index out of bounds")}
 	captures,err:=m.captureSlots(m.program.Templates[index].Captures)
 	if err!=nil{return err}
-	return m.push(&compiledClosure{template:index+1,captures:captures,signature:m.program.Templates[index].Signature})
+	return m.push(&compiledClosure{template:index+1,captures:captures,signature:m.program.Templates[index].Signature,display:m.program.Templates[index].Display})
 }
 
 func(m *machine) specialize(index uint32)*object.Error{
@@ -79,7 +86,7 @@ func(m *machine) specialize(index uint32)*object.Error{
 	origin,ok:=values[0].(*compiledClosure)
 	if !ok||fn.Template==0||origin.template!=fn.Template||origin.origin!=nil{return invalid("generic closure template mismatch")}
 	if ready:=origin.specializations[index];ready!=nil{return m.push(ready)}
-	ready := &compiledClosure{index: index, captures: origin.captures, template: origin.template, origin: origin, identity: origin.identity, signature: fn.Signature}
+	ready := &compiledClosure{index: index, captures: origin.captures, template: origin.template, origin: origin, identity: origin.identity, signature: fn.Signature,display:origin.display}
 	if origin.specializations==nil{origin.specializations=make(map[uint32]*compiledClosure)}
 	origin.specializations[index]=ready
 	return m.push(ready)

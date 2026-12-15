@@ -50,7 +50,7 @@ func displayVariable(t *types.Type) string {
 	if name := t.VariableName(); name != "" {
 		return name
 	}
-	return t.String()
+	return "<unresolved>"
 }
 
 func displayFunction(t *types.Type, names map[types.ID]string) string {

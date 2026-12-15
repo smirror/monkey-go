@@ -23,3 +23,12 @@ func TestFunctionRegionValidation(t *testing.T){
 	badCode:=append([]Instruction(nil),code...);badCode[1]=Instruction{Jump,3}
 	if err:=build(badCode,fn).Validate();err==nil{t.Fatal("accepted cross-region jump")}
 }
+func TestPropagationBoundaries(t *testing.T){
+ if _,err:=Encode([]Instruction{{Propagate,1}});err==nil{t.Fatal("operand accepted")}
+ program:=&Program{Functions:[]Function{{Entry:1,End:3}}}
+ inst:=Instruction{Op:Propagate}
+ if err:=program.validateOperand(inst,0,4);err==nil{t.Fatal("root propagation accepted")}
+ if err:=program.validateOperand(inst,1,4);err!=nil{t.Fatal(err)}
+ program.Functions[0].Thunk=true
+ if err:=program.validateOperand(inst,1,4);err==nil{t.Fatal("thunk propagation accepted")}
+}
