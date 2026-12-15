@@ -320,6 +320,7 @@ type WhileStatement struct {
 	SourceLocation
 	Token     token.Token // while
 	Label     LoopLabel
+	Pattern   *Pattern // optional while let, tested against Condition
 	Condition Expression
 	Body      *BlockStatement
 }
@@ -329,6 +330,9 @@ func (ws *WhileStatement) TokenLiteral() string { return ws.Token.Literal }
 func (ws *WhileStatement) String() string {
 	var out bytes.Buffer
 	out.WriteString(ws.Label.prefix() + "while ")
+	if ws.Pattern != nil {
+		out.WriteString("let " + ws.Pattern.String() + " = ")
+	}
 	if ws.Condition != nil {
 		out.WriteString(ws.Condition.String())
 	}

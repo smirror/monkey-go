@@ -2,15 +2,17 @@ package typecheck
 
 import (
 	"monkey-go/src/ast"
+	"monkey-go/src/token"
 	"monkey-go/src/types"
 )
 
 type matchContext struct {
-	subject  ast.Expression
-	expected *types.Type
-	ret      *returns
-	base     flowFacts
-	guarded bool
+	subject    ast.Expression
+	expected   *types.Type
+	ret        *returns
+	base       flowFacts
+	guarded    bool
+	refutable  *ast.Pattern // the explicit pattern in if let or while let
 }
 
 type matchCheck struct {
@@ -30,6 +32,9 @@ func (c *checker) matchExpression(node *ast.MatchExpression, expected *types.Typ
 		return types.NeverType
 	}
 	ctx := matchContext{subject: node.Subject, expected: expected, ret: ret, base: c.flow}
+	if node.Token.Type == token.IF {
+		ctx.refutable = node.Arms[0].Pattern
+	}
 	ctx.guarded = hasMatchGuard(node.Arms)
 	if ctx.guarded { ctx.base = c.withoutMutableFacts(ctx.base) }
 	before := len(c.result.Diagnostics)
@@ -57,6 +62,11 @@ func (c *checker) checkMatchArms(arms []ast.MatchArm, regions []matchRegion, ctx
 		if len(matched) == 0 {
 			c.errorAt(arm.Pattern.Span(), "unreachable or incompatible match pattern: %s", arm.Pattern.String())
 			continue
+		}
+		if arm.Pattern == ctx.refutable && len(rest) == 0 {
+			c.errorAt(arm.Pattern.Span(), "conditional let requires a pattern that can fail")
+			result.remaining = nil
+			break
 		}
 		if arm.Guard == nil { result.remaining = rest }
 		branch := c.checkMatchArm(arm, matched, ctx)

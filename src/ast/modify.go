@@ -72,15 +72,14 @@ func modifyStatementChildren(node Statement, visit Modifier) Statement {
 		if n.Variable != nil {
 			copyNode.Variable = copyIdentifier(n.Variable, visit)
 		}
-		if n.Pattern != nil {
-			copyNode.Pattern = visit(n.Pattern).(*Pattern)
-		}
+		copyNode.Pattern = copyPattern(n.Pattern, visit)
 		copyNode.ResolvedBindings = maps.Clone(n.ResolvedBindings)
 		copyNode.Iterable = modifyExpression(n.Iterable, visit)
 		copyNode.Body = modifyBlock(n.Body, visit)
 		return &copyNode
 	case *WhileStatement:
 		copyNode := *n
+		copyNode.Pattern = copyPattern(n.Pattern, visit)
 		copyNode.Condition = modifyExpression(n.Condition, visit)
 		copyNode.Body = modifyBlock(n.Body, visit)
 		return &copyNode

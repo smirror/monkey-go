@@ -134,8 +134,13 @@ ignored. Contract calls are subject to the same bound.
 ## Bounded loops and local state
 
 Use `--max-loop-iterations N` (1–32 per loop invocation) to enable
-`while` with a pure Bool condition, and `for ... in range(...)` over the
-resolved builtin with one to three i64 arguments. Range arguments are
+`while` with a pure Bool condition, `while let` with a pure subject and
+a supported match pattern, and `for ... in range(...)` over the resolved
+builtin with one to three i64 arguments. A successful `while let` test
+at the cutoff fails the proof. A mismatch skips body obligations while
+retaining the subject's safety obligation. [Conditional binding](pattern-matching.md#conditional-binding)
+with `if let` inherits the expression match restrictions, including the
+restriction on state updates inside match arms. Range arguments are
 computed once; signed steps and runtime zero-step errors are modeled.
 Local `let mut` value bindings and assignment statements (`=`,
 integer `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=`, `<<=`, `>>=`) are enabled in the function and loop bodies.

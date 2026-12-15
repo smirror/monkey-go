@@ -77,10 +77,9 @@ are decimal. Overflowing or invalid literals are syntax diagnostics.
 
 The for syntax is '[label:] for [mut] binding in expression { statements }'.
 A binding is an identifier or an irrefutable tuple/struct pattern. A
-while loop may also have a label. while takes an
-ordinary expression, optionally parenthesized. if also takes an ordinary expression,
-with a block and optional else block. Parentheses are ordinary grouping
-and are not required for either condition. Function parameters are
+while loop may also have a label. Both if and while accept an ordinary
+expression or `let pattern = expression` before the block. Parentheses
+are optional expression grouping. Only if accepts an optional else block. Function parameters are
 comma-separated identifiers, optionally prefixed with lazy, mut, or lazy mut
 (in that order for a mutable by-name parameter). Function and macro
 bodies use braces. A named function declaration uses `fn name(parameters) { ... }`;
@@ -171,7 +170,11 @@ Named Struct patterns select fields by name. An optional Bool guard
 (`pattern if condition => expression`) runs after binding the pattern.
 A false guard continues to the next arm. Guarded arms do not count
 toward exhaustive coverage.
-See [pattern matching](pattern-matching.md).
+A [conditional binding](pattern-matching.md#conditional-binding) uses
+one refutable pattern. `if let` has match-arm scopes and an implicit
+wildcard fallback. Omitting else discards the successful branch's value.
+`while let` creates a fresh set of bindings for each successful test and
+stops on mismatch. Neither form takes a guard.
 
 ## 2. Evaluation and operators
 
@@ -275,14 +278,14 @@ declaration cannot redirect the store. Failure or a control-flow exit
 prevents the store but does not roll back earlier side effects. The %= operator
 uses the integer remainder rules of %, including the zero-divisor error.
 
-if selects only one branch; a branch block executes in the surrounding scope
+An ordinary if selects only one branch. Its block executes in the surrounding scope
 (not an implicit new lexical scope). With else, it returns the selected
 branch's last evaluated statement. Without else, it discards ordinary body
 results and returns Unit on either condition; all control-flow exits still
 propagate. false and Unit are falsey; all other ordinary values are truthy,
 including zero, empty strings, empty collections, None and Err. Tests of
 presence/success use explicit predicates rather than truthiness. The opt-in
-static analysis requires Bool for if/while conditions, ! and logical operands;
+static analysis requires Bool for ordinary if/while conditions, ! and logical operands;
 the compatibility-mode runtime retains existing truthiness.
 
 for evaluates its iterable once in the outer scope, then iterates Array,

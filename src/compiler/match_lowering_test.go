@@ -8,6 +8,8 @@ import (
 
 func TestMatchLoweringPlans(t *testing.T){
  for _,source:=range []string{
+  `while let (true,Some(x))=(true,some(42)){break}`,
+  `if let Some(x)=some(1){x}`,
   `enum E{A,B(i64)};match E.B(42){E.A=>0,E.B(x)=>x}`,
   `let v:Option[i64]=Option.Some(42);match v{None=>0,Some(x)=>x}`,
   `let v:Result[i64,String]=Result.Err("no");match v{Ok(x)=>x,Err(_)=>42}`,

@@ -459,10 +459,8 @@ func (p *Parser) parseGroupedExpression() ast.Expression {
 func (p *Parser) parseIfExpression() ast.Expression {
 	expression := &ast.IfExpression{Token: p.curToken}
 
-	// Parentheses, when present, are ordinary expression grouping, just
-	// as in while/match. No separate parenthesized condition grammar.
-	p.nextToken()
-	expression.Condition = p.parseBlockHeader()
+	pattern, condition := p.parseConditionalHeader()
+	expression.Condition = condition
 	if expression.Condition == nil { return nil }
 
 	if !p.expectPeek(token.LBRACE) {
@@ -481,8 +479,10 @@ func (p *Parser) parseIfExpression() ast.Expression {
 		expression.Alternative = p.parseBlockStatement()
 	}
 
+	if pattern != nil {
+		return conditionalMatch(expression, pattern, p.curToken)
+	}
 	return expression
-
 }
 
 func (p *Parser) parseBlockStatement() *ast.BlockStatement {

@@ -74,10 +74,19 @@ func evalWhileStatement(stmt *ast.WhileStatement, outer *object.Environment) obj
 		if isEvaluationExit(condition) {
 			return condition
 		}
-		if !isTruthy(condition) {
+		if stmt.Pattern == nil && !isTruthy(condition) {
 			return UNIT
 		}
 		env := object.NewEnclosedEnvironment(outer)
+		if stmt.Pattern != nil {
+			matched, failure := matchArmValue(stmt.Pattern, condition, env)
+			if failure != nil {
+				return failure
+			}
+			if !matched {
+				return UNIT
+			}
+		}
 		if result, exit := evalLoopBody(stmt.Body, env, stmt.Label); exit {
 			return result
 		}

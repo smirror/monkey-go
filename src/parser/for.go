@@ -58,11 +58,9 @@ func (p *Parser) parseForInStatement(forToken token.Token, label ast.LoopLabel) 
 	}
 }
 
-// A while condition is an ordinary expression; parentheses are optional.
 func (p *Parser) parseWhileStatement(label ast.LoopLabel) ast.Statement {
 	stmt := &ast.WhileStatement{Token: p.curToken, Label: label}
-	p.nextToken()
-	stmt.Condition = p.parseBlockHeader()
+	stmt.Pattern, stmt.Condition = p.parseConditionalHeader()
 	if stmt.Condition == nil || !p.expectPeek(token.LBRACE) {
 		return nil
 	}

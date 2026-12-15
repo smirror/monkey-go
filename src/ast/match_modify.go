@@ -2,6 +2,13 @@ package ast
 
 import "slices"
 
+func copyPattern(node *Pattern, visit Modifier) *Pattern {
+	if node == nil {
+		return nil
+	}
+	return visit(node).(*Pattern)
+}
+
 func modifyPattern(node *Pattern, visit Modifier) *Pattern {
 	out := *node
 	out.Name = copyIdentifier(node.Name, visit)
@@ -12,9 +19,7 @@ func modifyPattern(node *Pattern, visit Modifier) *Pattern {
 	if node.Elements != nil {
 		out.Elements = modifyNodes(node.Elements, visit)
 	}
-	if node.Payload != nil {
-		out.Payload = visit(node.Payload).(*Pattern)
-	}
+	out.Payload = copyPattern(node.Payload, visit)
 	return &out
 }
 

@@ -25,11 +25,9 @@ func(c *compiler) matchExpression(node *ast.MatchExpression){
 }
 
 func(c *compiler) matchArm(arm ast.MatchArm,subject uint32)int{
-	index,literals,ok:=c.matchPlan(arm.Pattern)
-	if !ok{return 0}
 	c.emit(bytecode.Load,subject,arm.Pattern.Span())
-	for _,literal:=range literals{c.expression(literal)}
-	c.emit(bytecode.MatchPattern,index,arm.Pattern.Span())
+	c.patternTest(arm.Pattern)
+	if c.failure!=nil{return 0}
 	skip:=c.emit(bytecode.JumpFalse,0,arm.Pattern.Span())
 	guardSkip:=-1
 	if arm.Guard!=nil{
@@ -48,17 +46,22 @@ type matchBuilder struct{
 	literals []ast.Expression
 }
 
-func(c *compiler) matchPlan(pattern *ast.Pattern)(uint32,[]ast.Expression,bool){
-	if len(c.program.Matches)>=bytecode.MaxSlots{
-		c.fail(pattern,"match plan limit exceeded")
-		return 0,nil,false
+func (c *compiler) patternTest(pattern *ast.Pattern) {
+	if len(c.program.Matches) >= bytecode.MaxSlots {
+		c.fail(pattern, "match plan limit exceeded")
+		return
 	}
 	var b matchBuilder
-	c.matchSteps(pattern,&b)
-	if c.failure!=nil{return 0,nil,false}
-	index:=uint32(len(c.program.Matches))
-	c.program.Matches=append(c.program.Matches,bytecode.MatchPlan{Steps:b.steps,Literals:uint32(len(b.literals))})
-	return index,b.literals,true
+	c.matchSteps(pattern, &b)
+	if c.failure != nil {
+		return
+	}
+	index := uint32(len(c.program.Matches))
+	c.program.Matches = append(c.program.Matches, bytecode.MatchPlan{Steps: b.steps, Literals: uint32(len(b.literals))})
+	for _, literal := range b.literals {
+		c.expression(literal)
+	}
+	c.emit(bytecode.MatchPattern, index, pattern.Span())
 }
 
 func(c *compiler) matchSteps(pattern *ast.Pattern,b *matchBuilder){
