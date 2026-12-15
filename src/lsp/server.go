@@ -35,25 +35,22 @@ func Serve(in io.Reader, out io.Writer, root *os.Root) error {
 
 func (s *server) handle(body jsontext.Value) (bool, error) {
 	var m message
-	if err := json.Unmarshal(body, &m); err != nil {
+	if err := json.Unmarshal(body, &m); err != nil || !m.valid() {
 		if !body.IsValid() {
 			return false, s.reject(nil, -32700, "Parse error")
 		}
 		return false, s.reject(nil, -32600, "Invalid request")
 	}
-	if !m.valid() {
-		return false, s.reject(nil, -32600, "Invalid request")
-	}
 	if m.ID != nil {
 		return false, s.request(m)
 	}
-	if m.Method == "exit" {
-		if !s.shutdown {
-			return true, errors.New("exit before shutdown")
-		}
-		return true, nil
+	if m.Method != "exit" {
+		return false, s.notify(m)
 	}
-	return false, s.notify(m)
+	if !s.shutdown {
+		return true, errors.New("exit before shutdown")
+	}
+	return true, nil
 }
 
 func capabilities() fields {
@@ -110,7 +107,7 @@ func (s *server) query(m message) error {
 	if d == nil {
 		return s.reject(m.ID, -32602, "Document is not open")
 	}
-	n, ok := p.Position.offset(d.text)
+	n, ok := p.Position.offset(buffer(d.text))
 	if !ok {
 		return s.reject(m.ID, -32602, "Invalid position")
 	}
@@ -205,7 +202,7 @@ func update(d *document, p params) bool {
 	if *v <= d.version || len(p.Changes) == 0 {
 		return false
 	}
-	text, ok := applyChanges(d.text, p.Changes)
+	text, ok := buffer(d.text).apply(p.Changes)
 	if !ok {
 		return false
 	}

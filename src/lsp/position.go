@@ -8,6 +8,9 @@ import (
 	"unicode/utf16"
 )
 
+// Each edit resolves both ends against the same immutable buffer.
+type buffer string
+
 type position struct {
 	Line      int `json:"line"`
 	Character int `json:"character"`
@@ -24,11 +27,11 @@ type inputPosition struct {
 	Character *int32 `json:"character"`
 }
 
-func (p inputPosition) offset(text string) (int, bool) {
+func (p inputPosition) offset(text buffer) (int, bool) {
 	if p.Line == nil || p.Character == nil {
 		return 0, false
 	}
-	return offset(text, position{int(*p.Line), int(*p.Character)})
+	return text.offset(position{int(*p.Line), int(*p.Character)})
 }
 
 type editRange struct {
@@ -42,11 +45,12 @@ type change struct {
 }
 
 func coordinates(span token.Span) extent {
-	return extent{at(span.Source.Text, span.Start), at(span.Source.Text, span.End)}
+	text := buffer(span.Source.Text)
+	return extent{text.at(span.Start), text.at(span.End)}
 }
 
-func at(text string, p token.Position) position {
-	line := text[:p.Offset]
+func (text buffer) at(p token.Position) position {
+	line := string(text[:p.Offset])
 	line = line[strings.LastIndexAny(line, "\r\n")+1:]
 	column := 0
 	for _, r := range line {
@@ -55,7 +59,8 @@ func at(text string, p token.Position) position {
 	return position{p.Line - 1, column}
 }
 
-func lineStart(text string, line int) (int, bool) {
+func (b buffer) lineStart(line int) (int, bool) {
+	text := string(b)
 	start := 0
 	for range line {
 		n := strings.IndexAny(text[start:], "\r\n")
@@ -71,13 +76,13 @@ func lineStart(text string, line int) (int, bool) {
 }
 
 // LSP clamps a column past the line end. Never split a surrogate pair.
-func offset(text string, p position) (int, bool) {
-	start, ok := lineStart(text, p.Line)
+func (text buffer) offset(p position) (int, bool) {
+	start, ok := text.lineStart(p.Line)
 	if !ok || p.Character < 0 {
 		return 0, false
 	}
 	column := p.Character
-	line := text[start:]
+	line := string(text[start:])
 	if n := strings.IndexAny(line, "\r\n"); n >= 0 {
 		line = line[:n]
 	}
@@ -93,26 +98,31 @@ func offset(text string, p position) (int, bool) {
 	return start + len(line), true
 }
 
-func applyChanges(text string, edits []change) (string, bool) {
+func (text buffer) apply(edits []change) (string, bool) {
 	for _, e := range edits {
-		if e.Text == nil || len(*e.Text) > fileio.MaxTextBytes {
+		next, ok := text.edit(e)
+		if !ok {
 			return "", false
 		}
-		if e.Range == nil {
-			text = *e.Text
-		} else {
-			a, b, ok := bounds(text, *e.Range)
-			if !ok || len(text)-(b-a)+len(*e.Text) > fileio.MaxTextBytes {
-				return "", false
-			}
-			text = text[:a] + *e.Text + text[b:]
-		}
+		text = next
 	}
-	return text, len(text) <= fileio.MaxTextBytes
+	return string(text), true
 }
 
-func bounds(text string, r editRange) (int, int, bool) {
-	a, left := r.Start.offset(text)
-	b, right := r.End.offset(text)
-	return a, b, left && right && a <= b
+func (text buffer) edit(e change) (buffer, bool) {
+	if e.Text == nil || len(*e.Text) > fileio.MaxTextBytes {
+		return "", false
+	}
+	if e.Range == nil {
+		return buffer(*e.Text), true
+	}
+	a, left := e.Range.Start.offset(text)
+	b, right := e.Range.End.offset(text)
+	if !left || !right {
+		return "", false
+	}
+	if a > b || len(text)-(b-a)+len(*e.Text) > fileio.MaxTextBytes {
+		return "", false
+	}
+	return text[:a] + buffer(*e.Text) + text[b:], true
 }

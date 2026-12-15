@@ -17,22 +17,22 @@ func TestUTF16Positions(t *testing.T) {
 		{position{0, 5}, 8}, {position{1, 0}, 10}, {position{1, 1}, 13},
 		{position{2, 0}, 14}, {position{2, 1}, 15}, {position{3, 0}, 16},
 	} {
-		i, ok := offset(text, tc.p)
+		i, ok := buffer(text).offset(tc.p)
 		if !ok || i != tc.offset {
 			t.Fatal(tc, i, ok)
 		}
-		if got := at(text, token.Position{Line: tc.p.Line + 1, Offset: i}); got != tc.p {
+		if got := buffer(text).at(token.Position{Line: tc.p.Line + 1, Offset: i}); got != tc.p {
 			t.Fatal(tc, got)
 		}
 	}
-	if got, ok := offset(text, position{1, 999}); !ok || got != 13 {
+	if got, ok := buffer(text).offset(position{1, 999}); !ok || got != 13 {
 		t.Fatal(got, ok)
 	}
 }
 
 func TestInvalidPositions(t *testing.T) {
 	for _, p := range []position{{0, 1}, {-1, 1}, {0, -1}, {2, 0}} {
-		if _, ok := offset("🐒\n", p); ok {
+		if _, ok := buffer("🐒\n").offset(p); ok {
 			t.Fatal(p)
 		}
 	}
@@ -74,7 +74,7 @@ func TestInvalidEdits(t *testing.T) {
 		{}, {Text: new("bad"), Range: spanFrom(position{0, 2}, position{0, 1})},
 		{Text: new("bad"), Range: spanFrom(position{0, 2}, position{1, 1})},
 	} {
-		if _, ok := applyChanges("ab", []change{edit}); ok {
+		if _, ok := buffer("ab").apply([]change{edit}); ok {
 			t.Fatal(edit)
 		}
 	}
@@ -96,8 +96,8 @@ func FuzzPosition(f *testing.F) {
 		}
 		before := strings.ReplaceAll(text[:n], "\r\n", "\n")
 		line := 1 + strings.Count(before, "\n") + strings.Count(before, "\r")
-		p := at(text, token.Position{Line: line, Offset: n})
-		if got, ok := offset(text, p); !ok || got != n {
+		p := buffer(text).at(token.Position{Line: line, Offset: n})
+		if got, ok := buffer(text).offset(p); !ok || got != n {
 			t.Fatal(n, got, p)
 		}
 	})

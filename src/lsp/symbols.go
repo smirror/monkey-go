@@ -54,6 +54,10 @@ func (d *document) memberAt(a *semantic.Analysis, n int) symbol {
 			return d.member(field.Name, a.Types[field.Left], t)
 		}
 	}
+	return d.qualifierAt(a, n)
+}
+
+func (d *document) qualifierAt(a *semantic.Analysis, n int) symbol {
 	for expr, binding := range a.TypeQualifiers {
 		if contains(expr.Token.Span, n) {
 			return d.member(expr.Token, a.BindingTypes[binding], nil)

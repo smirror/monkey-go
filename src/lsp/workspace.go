@@ -81,22 +81,25 @@ func (d *document) affected(changed string) bool {
 	return changed == "" || changed == d.name || d.reads[changed]
 }
 
-// Keep module semantics until close. An incomplete edit in the importer
-// may temporarily hide its imports, without changing the library's role.
-func (w *workspace) refresh(changed string) []*document {
-	names := slices.Sorted(maps.Keys(w.open))
+func (w *workspace) recheck(changed string) (map[string]bool, map[string]bool) {
 	dirty := map[string]bool{}
 	modules := map[string]bool{}
-	for _, name := range names {
-		d := w.open[name]
+	for name, d := range w.open {
 		if d.affected(changed) {
 			w.analyze(d, d.module)
 			dirty[name] = true
 		}
 		maps.Copy(modules, d.reads)
 	}
+	return dirty, modules
+}
+
+// Keep module semantics until close. An incomplete edit in the importer
+// may temporarily hide its imports, without changing the library's role.
+func (w *workspace) refresh(changed string) []*document {
+	dirty, modules := w.recheck(changed)
 	var out []*document
-	for _, name := range names {
+	for _, name := range slices.Sorted(maps.Keys(w.open)) {
 		d := w.open[name]
 		if modules[name] && !d.module {
 			w.analyze(d, true)

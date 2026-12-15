@@ -98,7 +98,10 @@ func TestCompletionAfterFullReplacement(t *testing.T) {
 		t.Fatal(out)
 	}
 	items := out[3]["result"].([]any)
-	if len(items) != 2 || items[0].(fields)["label"] != "assert" || items[1].(fields)["label"] != "equal" {
+	if len(items) != 2 {
+		t.Fatal(items)
+	}
+	if items[0].(fields)["label"] != "assert" || items[1].(fields)["label"] != "equal" {
 		t.Fatal(items)
 	}
 }
