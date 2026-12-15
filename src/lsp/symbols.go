@@ -67,17 +67,20 @@ func (d *document) qualifierAt(a *semantic.Analysis, n int) symbol {
 }
 
 func bindingAt(a *semantic.Analysis, n int) (*ast.Identifier, semantic.BindingID) {
-	for id, ref := range a.References {
+	if id := identifierAt(a.References, n); id != nil {
+		return id, a.References[id].Binding
+	}
+	id := identifierAt(a.Declarations, n)
+	return id, a.Declarations[id]
+}
+
+func identifierAt[T any](nodes map[*ast.Identifier]T, n int) *ast.Identifier {
+	for id := range nodes {
 		if id.Context == nil && contains(id.Token.Span, n) {
-			return id, ref.Binding
+			return id
 		}
 	}
-	for id, b := range a.Declarations {
-		if id.Context == nil && contains(id.Token.Span, n) {
-			return id, b
-		}
-	}
-	return nil, 0
+	return nil
 }
 
 func contains(s token.Span, n int) bool {
