@@ -550,6 +550,8 @@ only the source collector interprets commands or multiline syntax.
 [input_stream()](../design/stream-boundary.md) returns a one-shot Stream[String].
 Aliases share progress. A terminal operation releases the lease on EOF,
 a take limit or failure. Explicit close ends incremental consumption early.
+Use `stream.use(fn(lines) { lines.next() })` to release the input when
+the callback exits, including on a diagnostic.
 
 ## 8. Module loading
 

@@ -406,7 +406,20 @@ and value arrays.
 ## Standard input
 
 Use [input_stream()](../design/stream-boundary.md) for a one-shot pipeline.
-An active stream reserves input until termination or explicit close.
+For incremental reads, `Stream[T].use` takes a callback of type
+`fn(Stream[T]) -> Result[U, String]`. It releases the input when the
+callback finishes, even on early return or an error. A callback failure
+takes priority over a close failure. See [scoped reads](../design/stream-boundary.md#scoped-reads).
+
+```monkey
+let size = input_stream().use(fn(lines) {
+    let first = lines.next()?
+    ok(first.unwrapOr("").len())
+});
+(size, input()) // (Ok(6), Ok(None)) with a single line "Monkey"
+```
+
+A stream opened with `next()` alone reserves input until termination or explicit close.
 Competing reads return Err(stream_busy) before writing a prompt. Cancelling
 a host-owned reader returns Err(cancelled).
 
