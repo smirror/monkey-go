@@ -95,7 +95,7 @@ declarations cannot retroactively satisfy earlier calls.
 
 ## Execution and limitations
 
-Interface names are constraints, not first-class value types. Calls invoke
+Use `Reader` as a constraint and [`dyn Reader`](dynamic-interface.md) as a value type. Calls invoke
 the receiver's checked nominal method, not a field or a free function.
 The receiver and eager arguments are evaluated once in order. Methods
 retain lexical captures and value semantics. In a typed REPL, an
@@ -104,8 +104,8 @@ implementation is registered only when execution reaches the entire block.
 Typed execution (`--types`) is required. Automatic constraint inference,
 interface inheritance, generic
 interface methods, associated types, default methods, intrinsic conformance
-and user-defined operators are not supported. The compiler/VM does not
-execute this subset.
+and user-defined operators are not supported. The checked VM supports local concrete
+witnesses and dynamic dispatch. Imported witnesses require module support.
 
 A concrete application can implement a contract, for example
 `impl Box[i64]: Reader { read(self) { self.value } }`.

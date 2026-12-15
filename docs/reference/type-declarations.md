@@ -78,7 +78,7 @@ i64(a) // 1
 Each `type` declaration creates a distinct closed identity. Supported bases
 are implemented primitive integer and float types, String, Bool, aliases of
 these, and previously declared independent types. Closed aggregate, tagged,
-union, nominal, callable, Ref, Range, Iterator and dynamic interface bases
+union, nominal, callable, Range, Iterator and dynamic interface bases
 are also supported. Unit, None, Never, open types and module namespace
 values cannot be direct bases. An alias preserves the target identity.
 
@@ -150,7 +150,7 @@ subtype of its base. Use an explicit type-name conversion to construct
 or unwrap it. Name structural bases with a transparent alias when a
 conversion target is needed. Wrap values assignable to the immediate
 base (including ordinary Option/Result and union widening); unwrapping
-returns exactly the immediate base. Array, HashMap and Ref remain invariant.
+returns exactly the immediate base. Array and HashMap remain invariant.
 No base-to-base aggregate cast, implicit unwrap, automatic inheritance of
 base methods, or direct field/index/call syntax on a wrapped base is
 introduced. An independent type may declare its own methods and impls.
@@ -159,8 +159,7 @@ Matching Array, Matrix, Tuple, HashMap, record and function literal syntax
 inside the explicit constructor receives the immediate base as context.
 An aggregate or function value outside that constructor is not implicitly
 wrapped. Structural equality of two values of the same defined type
-compares their payloads under existing equality rules. Ref and closure
-identity are preserved. Aggregate and union wrappers are not hashable,
+compares their payloads under existing equality rules. Closures retain their identity. Aggregate and union wrappers are not hashable,
 even if a particular union payload is hashable. Conversion does not copy
 the base buffer or closure; all ordinary update and explicit reference
 semantics remain in effect.
@@ -248,15 +247,14 @@ fn sum(xs: List) -> i64 {
 sum(List.Cons(20, List.Cons(22, List.Nil))) // 42
 ```
 
-A recursive aggregate has value semantics, not an implicit shared Ref.
+A recursive aggregate has value semantics.
 The runtime already represents records and enum payloads as boxed values,
 so it need not expose a pointer or Box type. Constructors only store finite
 values. The checker computes a least fixed point of finite-value
 constructibility across the group: a struct needs every field, an enum
 needs at least one constructible variant, and a tuple needs every position.
 None, an empty Array/HashMap and a terminal variant can terminate recursion.
-A Ref requires an existing payload; empty Matrix and Tensor shapes can
-terminate recursion.
+Empty Matrix and Tensor shapes can also terminate recursion.
 
 ```monkey
 struct Tree { value: i64, children: Array[Tree] }
@@ -269,9 +267,7 @@ let x = A { b: B { a: none() } }
 
 A mandatory recursive cycle without a finite construction is a static
 error, including `struct Bad { next: Bad }`, mutual mandatory products,
-and `enum Bad { Again(Bad) }`. Recursion through a Ref alone is not a
-base case. Shared cycles can be constructed through an initially finite
-value and an explicit Ref write. Rejected groups do not publish partial
+and `enum Bad { Again(Bad) }`. Rejected groups do not publish partial
 types into a typed REPL session.
 
 Pattern coverage expands recursive enum domains only when a finite nested
@@ -338,7 +334,7 @@ A field assignment requires a mutable root binding. Field and index steps
 may be mixed; e.g. `items[0].position.x = 42` and `p.values[0] += 1`.
 The declared field type is invariant. Only the changed path is rebuilt;
 the original record and existing aliases remain unchanged. No new fields,
-implicit Ref dereference, mutation of a temporary receiver or implicit
+mutation of a temporary receiver or implicit
 row assignment are introduced. See [value updates](value-updates.md).
 
 ## Nominal enums
@@ -411,13 +407,12 @@ This changes nominal layouts, not the separate same-instantiation
 restriction for recursive function and method calls.
 The finite-value check treats generic parameters as inhabited abstract
 types. Mandatory cycles with no finite construction are rejected, even
-when hidden inside tuples, Ref, or another generic family. Explicit
+when hidden inside tuples or another generic family. Explicit
 Never applications can still denote empty types.
 
 Type identity contains only the family and arguments, not an infinitely
 expanded structural layout. Layout substitution is lazy and cached for
-each descriptor; ordinary value semantics and explicit Ref identity
-remain unchanged. Recursive enum coverage expands only the portions
+each descriptor. Ordinary value semantics apply. Recursive enum coverage expands only the portions
 inspected by a finite pattern. Generic functions and methods specialize
 these layouts through their checked callable signatures. Recursive
 VM and SMT datatype translation remain unsupported.

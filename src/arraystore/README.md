@@ -32,9 +32,8 @@ GOMAXPROCS=1 GOGC=100 GOMEMLIMIT=off go test ./src/arraystore \
 
 The tests verify snapshot independence, negative and out-of-range indices,
 multiple block boundaries, exact numeric representation (including
-float signed zero and subnormal bits), and identity of embedded Ref
-cells. The GC owns all slices. Shallow sharing of immutable values or
-explicit Ref identities is intentional; no host-visible slice aliases
+float signed zero and subnormal bits), and identity of embedded closures. The GC owns all slices. Shallow sharing of immutable values or
+closure identities is intentional; no host-visible slice aliases
 are created by the storage API.
 
 ## Integration gate
@@ -59,7 +58,7 @@ raw measurements link and the integration decision.
 
 The production boxed Array now exposes Len, At (signed indices), Push, With,
 Tail and CopyElements. The latter produces independent shallow boxed storage
-for host and bulk operations; explicit reference identity is retained. Core
+for host and bulk operations; closure identity is retained. Core
 lookup, iteration, equality, append, nested updates and collection builtins
 use these boundaries. The public Elements field still works for existing
 Go hosts, and the runtime representation remains boxed. Do not switch it to
@@ -76,7 +75,7 @@ the logical contents through Len, At, Iterator and CopyElements; Elements may be
 nil and must not be read or written. This is an explicitly opt-in host
 contract, not a silent migration of existing callers. Scalar host object
 pointer identity is not preserved when packing; exact value/type/bits and
-explicit Ref identity are preserved. No CLI or VM mode has been changed.
+closure identity are preserved. No CLI or VM mode has been changed.
 
 Both experimental policies retain small flat stores and switch to
 64-element immutable chunks when length exceeds 64. Packed mode additionally
@@ -106,7 +105,7 @@ mutable profile, unsafe pointers, source syntax, or default policy change.
 Experimental callers must use the accessors regardless of whether
 `Elements` is currently present: it can disappear after promotion.
 Use `CopyElements` at the host boundary. Promotion can change scalar
-box identity; explicit Ref identity is preserved. The default boxed
+box identity; closure identity is preserved. The default boxed
 host contract is unchanged.
 
 The Performance job now compares all four modes, retaining the #336
@@ -133,7 +132,7 @@ materialization now constructs batches of fresh scalar boxes (at most 64
 per slab) and one independent interface slice, rather than allocating a
 new box separately at every index. Slab elements have distinct addresses;
 packed values are still snapshots and host writes cannot change the source
-or another materialization. Boxed and explicit Ref payloads retain their
+or another materialization. Boxed payloads retain their
 original shallow identities. Retaining one scalar box can retain a slab,
 not the entire array; this is a deliberate allocation/retention tradeoff.
 Slice views also materialize only their selected range in bounded scalar

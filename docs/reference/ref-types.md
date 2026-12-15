@@ -15,9 +15,9 @@ fn counter() {
     }
 }
 let next = counter()
-let alias = next
-let other = counter()
-(next(), alias(), other()) // (1, 2, 1)
+let shared = next
+let other = counter();
+(next(), shared(), other()) // (1, 2, 1)
 ```
 
 The cells are internal implementation details, not ordinary language values.

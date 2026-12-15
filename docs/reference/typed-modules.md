@@ -36,7 +36,7 @@ print(math.name)             // math
 - A checked module ends with a literal export map (possibly empty). Keys
   must be unique string literals containing valid identifier names. Export
   values can be different types, including inferred or explicitly generic
-  functions, constants, closures, Ref cells, and already constructed records.
+  functions, constants, closures, and already constructed records.
   Only the explicitly named entries are exposed. The final map in this
   context is lowered to a closed immutable namespace, not a homogeneous
   HashMap. Export expressions are evaluated once in source order.
@@ -48,7 +48,7 @@ print(math.name)             // math
 - Use dot access for fields and calls. Missing/private fields and wrong
   argument types are static errors. Namespace fields cannot be assigned,
   even through a mutable alias. A copied ordinary export has its existing
-  value semantics; an exported Ref explicitly retains shared identity.
+  value semantics. Exported closures retain their captured bindings.
 - Return inside functions is supported; an early return from module
   initialization is rejected. Module-local macro and lexical definitions
   are isolated. The same name in another module is not the same declaration.
@@ -148,7 +148,8 @@ fn read[T: api.Reader](x: T) { x.read() }
 print(api.double(Local { value: 21 })) // 42
 ```
 
-Qualified interface names are constraints, not value types. The same
+Use `api.Reader` as a constraint and [`dyn api.Reader`](dynamic-interface.md)
+as a value type for runtime dispatch. The same
 nominal contract is used by `impl Type: api.Reader` and
 `T: api.Reader`. Identically shaped contracts from different modules
 are distinct. Interface aliases are not introduced by this feature.

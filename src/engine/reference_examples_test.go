@@ -10,6 +10,8 @@ func TestReferenceExamples(t *testing.T) {
 	for _, example := range []struct {
 		page, heading, want string
 	}{
+		{"dense-tensor", "### Choosing a union member", "true"},
+		{"ref-types", "# Shared state and value semantics", "(1, 2, 1)"},
 		{"intrinsic-methods", "# Intrinsic receiver methods", "([(a, 1), (b, 2)], [3, 4], Some(6))"},
 		{"standard-library", "### String predicates", "[src/main.mk]"},
 		{"pattern-matching", "## Match guards", "42"},

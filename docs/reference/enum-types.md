@@ -58,8 +58,7 @@ before pattern matching.
 
 The value owns an immutable payload and nominal layout; assignment of
 another variant to a mutable binding of the same enum type is allowed.
-Equality compares nominal layout, tag and payloads structurally, preserving
-explicit Ref identity. Enum values are not hash keys. `type(value)` reports
+Equality compares nominal layout, tag and payloads structurally. Enum values are not hash keys. `type(value)` reports
 ENUM. Payloads are accessed by patterns, not fields or positional indexing.
 Existing Option and Result syntax and runtime objects are unchanged.
 
