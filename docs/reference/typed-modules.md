@@ -33,6 +33,60 @@ print(math.name)             // math
 ./monkey repl --engine=vm --module-root .
 ```
 
+## Inspecting a project
+
+```sh
+./monkey check --modules --module-root . main.mk
+```
+
+`--modules` implies `--types`. It reports the entry and every checked
+dependency, including embedded modules, on standard output. A failed
+check reports diagnostics on standard error and produces no list. No
+initializer runs and the checker has no program I/O grants. Without a
+module root the checker can still inspect embedded imports. Entry names
+are relative to the module root or use the basename when there is no root.
+
+- Each `entry` or `module` line names a source and gives the SHA-256 of
+  the bytes analyzed, including comments and line endings. Modules appear
+  once, dependencies before importers.
+- Indented `import` lines list direct dependencies by normalized logical
+  path, sorted and deduplicated per source. A repeated import, an import
+  inside a function or one introduced by macro expansion uses the same
+  resolution rules as a checked run. Shadowing the builtin with a local
+  function introduces no dependency.
+- Indented `export` lines describe the final export map in source order,
+  including type-only entries. For example the math module above exports
+  `add: fn(i64)->i64`, `identity: fn[T](T)->T` and `name: String`. A
+  parenthesized type after a public type name describes its target. This
+  is a signature index. It omits initializer values and member bodies.
+
+### Local dependencies and reproducibility
+
+For a small project, keep dependencies in the same reviewed tree. For
+example, `app/bill.mk` can import `../vendor/unit-v1/scale.mk` and
+`../vendor/unit-v2/scale.mk` using different immutable names. The distinct
+paths select the versions. Loading the same normalized path twice shares
+one namespace. The directory name alone does not authenticate the code.
+
+Use the entry and explicit import paths as the manifest. For each entry,
+review a report and commit it alongside the pinned Monkey version.
+Generate another file on a clean checkout and compare the two in CI.
+
+```sh
+./monkey check --modules --module-root . app/main.mk > current.modules &&
+    diff -u app.modules current.modules
+```
+
+Keep the approved `app.modules` separate from generated output. A change
+to a private implementation or an embedded source also changes the hash.
+Repeat the check for test entries with their own dependencies. Only the
+reachable sources are covered. Keep the tree unchanged between checking
+and running. This comparison does not verify the executable or lock files
+at runtime. The CLI never installs dependencies or reads a manifest
+implicitly. A separate package file and lock resolver would be useful
+if independent projects need version selection, aliases shared across
+roots or distribution. There is no registry or network lookup.
+
 ## Export and import contract
 
 - A checked module ends with a literal export map (possibly empty). Keys
