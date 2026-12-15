@@ -64,7 +64,9 @@ For CI, `./monkey fmt --check src/engine/stdlib/*.mk` lists files that need
 ### Runtime permissions and arguments
 
 Checked code can use [embedded Monkey modules](docs/reference/standard-library.md#embedded-monkey-modules)
-for sequences, options, assertions, math, byte conversion, checksums, CSV, JSON,
+for sequences, [search](docs/reference/standard-library.md#searching-iterators),
+[Option and Result](docs/reference/standard-library.md#option-and-result-transformations),
+assertions, math, byte conversion, checksums, CSV, JSON,
 [regular expressions](docs/reference/standard-library.md#regular-expressions)
 and [dates and times](docs/reference/standard-library.md#dates-and-times).
 For example, `import("std:math").sqrt(4.0)` returns `Ok(2.0)`. External
