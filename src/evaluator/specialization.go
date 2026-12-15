@@ -15,8 +15,7 @@ const maxSpecializationsPerClosure=1024
 func specializeCallable(value object.Object,instance,owner *types.Type)object.Object{
 	fn,ok:=value.(*object.Function)
 	if !ok||fn.Signature.Kind()!=types.Quantified{return value}
-	if instance==nil{return value}
-	if instance.Kind()==types.Quantified && owner==nil {return value}
+	if !selectedInstance(instance,owner){return value}
 	key:=types.SpecializationKey(instance,owner)
 	if ready:=fn.Specializations[key];ready!=nil{return ready}
 	sub,err:=types.BindMemberSpecialization(fn.Signature,instance,owner)
@@ -48,4 +47,8 @@ func specializeCallable(value object.Object,instance,owner *types.Type)object.Ob
 	if fn.Specializations==nil{fn.Specializations=make(map[types.ID]*object.Function)}
 	fn.Specializations[key]=ready
 	return ready
+}
+func selectedInstance(instance,owner *types.Type)bool{
+	if instance==nil{return false}
+	return instance.Kind()!=types.Quantified || owner!=nil
 }

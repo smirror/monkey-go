@@ -140,6 +140,14 @@ func checkedLiteral(node ast.Expression, typ *types.Type) (term, bool, error) {
 	return term{numeral(value), "true", typ}, true, nil
 }
 
+func (e *encoder) identifier(n *ast.Identifier,typ *types.Type,env bindings)(term,error){
+	ref:=e.analysis.References[n]
+	if decl:=e.constants[ref.Binding];decl!=nil{return e.checkedConstant(decl,typ)}
+	t,ok:=env[ref.Binding]
+	if !ok||ref.Use!=semantic.Read{return term{},unsupported(n,"nonlocal or unsupported binding")}
+	return e.refine(n,t,typ)
+}
+
 func (e *encoder) expressionValue(node ast.Expression, env bindings) (term, error) {
 	e.budget--
 	if e.budget < 0 { return term{}, unsupported(node, "expression expansion limit exceeded") }
@@ -158,13 +166,7 @@ func (e *encoder) expressionValue(node ast.Expression, env bindings) (term, erro
 	case *ast.UnitLiteral:
 		return term{"true","true",typ},nil
 	case *ast.Identifier:
-		ref := e.analysis.References[n]
-		if decl:=e.constants[ref.Binding];decl!=nil {return e.checkedConstant(decl,typ)}
-		t, ok := env[ref.Binding]
-		if !ok || ref.Use != semantic.Read {
-			return term{}, unsupported(n, "nonlocal or unsupported binding")
-		}
-		return e.refine(n,t,typ)
+		return e.identifier(n,typ,env)
 	case *ast.PrefixExpression:
 		return e.prefix(n, typ, env)
 	case *ast.InfixExpression:
