@@ -44,7 +44,9 @@ print(math.name)             // math
   HashMap. Export expressions are evaluated once in source order.
 - An import must call the resolved builtin with exactly one string literal
   path. A shadowing user function named import is an ordinary function.
-  Paths are relative to the defining source's logical location, never the
+  [Embedded modules](standard-library.md#embedded-monkey-modules) use fixed
+  `std:` names and the same checked export, snapshot and cache rules.
+  File paths are relative to the defining source's logical location, never the
   diagnostic filename or process working directory. The existing rooted
   module-source capability, UTF-8 and size checks, and depth bound apply.
 - Use dot access for fields and calls. Missing/private fields and wrong

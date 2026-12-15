@@ -93,7 +93,8 @@ exposes arguments after the source path through `args()`.
 - For `run`, `--fs-root DIR` permits data reads and `--fs-write` also
   permits writes. A module grant alone gives no data access. The CLI REPL
   has no data-file grant flags.
-- Both engines deny file and module access by default. See the
+- Both engines deny external file and module access by default.
+  [Embedded modules](standard-library.md#embedded-monkey-modules) need no grant. See the
   [standard library](standard-library.md) for recoverable I/O failures.
 
 ## Embedding in Go
@@ -126,7 +127,7 @@ and serialize calls to it. An empty input can have a nil value.
 
 Pass `Stdout`, `Stdin`, `Args` and `Files` explicitly in each engine's
 options. A host owns its file root and grants read and write independently.
-For modules, pass `engine.ModuleOptions` through `engine.Options.Modules`,
+For external modules, pass `engine.ModuleOptions` through `engine.Options.Modules`,
 `engine.NewTypeSessionWithModules` or `vmrepl.NewSessionWithModules`.
 
 ## Migration tests

@@ -532,8 +532,10 @@ let math = import("math.mk");
 print(math["add"](20, 22)); // 42
 ```
 
-import(path) is an ordinary runtime builtin, not a keyword. It requires an
-explicit host-owned module-source capability, independent of file-I/O grants.
+The `import(path)` builtin accepts the exact [embedded module names](standard-library.md#embedded-monkey-modules)
+`std:seq` and `std:option` in checked code. The reserved `std:` prefix
+never resolves to a host file. Loading a file module requires an explicit
+host-owned module-source capability, independent of file-I/O grants.
 Source loading is rooted, relative, UTF-8, regular-file text limited to
 16 MiB for the filesystem adapter. Relative .mk paths are normalized from
 the importing module's logical directory; the result MUST stay within the

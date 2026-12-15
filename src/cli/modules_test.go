@@ -19,6 +19,25 @@ func putModule(t *testing.T, dir, name, source string) string {
 	return path
 }
 
+func TestStandardLibraryWithoutFileGrants(t *testing.T) {
+	const source=`let s=import("std:seq");print(s.fold(range(4).iter(),0,fn(a,n){a+n}));print(read_file("seq.mk"))`
+	main := putModule(t,t.TempDir(),"main.mk",source)
+	checkFileCommand(t, []string{"check","--types",main}, "")
+	for _, flag := range []string{"--types","--engine=vm"} {
+		checkFileCommand(t, []string{"run",flag,main}, "6\nErr(permission_denied)\n")
+		input:=`let opt=import("std:option")
+opt.andThen(some(21),fn(x){some(x*2)})
+opt==import("std:option")
+exit
+`
+		out, reports := assertTypedCommand(t, []string{"repl",flag}, input, ExitOK)
+		if reports!="" || !strings.Contains(out,">> Some(42)\n>> true\n") {
+			t.Fatalf("%s: %s %s",flag,out,reports)
+		}
+	}
+	checkModuleFailure(t, []string{"run",main}, "standard modules require static checking")
+}
+
 func TestRunModuleProject(t *testing.T) {
 	dir := t.TempDir()
 	putModule(t, dir, "common.mk", "let n = 40; {\"n\": n}")

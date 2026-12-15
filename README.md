@@ -56,7 +56,9 @@ The interpreter remains the default for `run` and `repl`. Use `--types` to enabl
 
 ### Runtime permissions and arguments
 
-File and module access are disabled by default. Explicitly grant directories as needed:
+Checked code can use [embedded Monkey modules](docs/reference/standard-library.md#embedded-monkey-modules)
+with `import("std:seq")` and `import("std:option")`. External file and module
+access requires an explicit directory grant.
 
 ```sh
 ./monkey run --fs-root ./data program.mk

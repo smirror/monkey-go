@@ -5,8 +5,15 @@ and checks types without evaluating the program. Existing `monkey check`
 remains syntax/macro-only. Static semantic/type errors use the existing
 source-located diagnostic format and failure exit code; syntax/macro errors
 retain their usage exit code. No program output, input or data-file operations are performed. By default
-only the entry source is read; `--types --module-root DIR` additionally
-grants dependency source reads without executing modules.
+only the entry source is read from disk. `--types --module-root DIR`
+additionally grants dependency source reads without executing modules.
+
+Checked sessions include the Monkey sources for `std:seq` and `std:option`.
+A literal import selects an embedded source without calling `ModuleSource`.
+Compilation uses the same per-session snapshots as file modules. For the
+lower-level VM API, pass `TypeSession.CheckedModules()` to
+`compiler.Session.CompileWithModules`. See the [standard library](../../docs/reference/standard-library.md#embedded-monkey-modules)
+for the exported signatures.
 
 Go hosts can use `engine.AnalyzeTypes(filename, source)` for one source unit,
 or `engine.NewTypeSession()` to analyze multiple submissions:
