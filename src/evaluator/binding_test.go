@@ -91,3 +91,20 @@ func TestBuiltinNamesAreIndependent(t *testing.T) {
 		t.Fatal("host mutation changed the registered builtin names")
 	}
 }
+
+func TestLookupBuiltinVisibility(t *testing.T) {
+	env := object.NewEnvironment()
+	for _, name := range BuiltinNames() {
+		if lookupBuiltin(name, env) != builtins[name] {
+			t.Fatalf("missing builtin %q", name)
+		}
+	}
+	if _, ok := lookupBuiltin("split", env).(*object.Error); !ok {
+		t.Fatal("receiver method available as a free function")
+	}
+	local := &object.Builtin{}
+	env = object.NewEnvironmentWithBuiltins(map[string]*object.Builtin{"float": local})
+	if lookupBuiltin("float", env) != local {
+		t.Fatal("missing session override")
+	}
+}

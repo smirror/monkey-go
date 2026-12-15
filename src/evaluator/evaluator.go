@@ -5,10 +5,10 @@ import (
 	"monkey-go/src/ast"
 	"monkey-go/src/builtin"
 	"monkey-go/src/diagnostic"
-	"monkey-go/src/methods"
 	"monkey-go/src/object"
 	"monkey-go/src/types"
 	"monkey-go/src/token"
+	"slices"
 )
 
 var (
@@ -391,7 +391,7 @@ func lookupBuiltin(name string, env *object.Environment) object.Object {
 	if builtin, ok := env.LookupBuiltin(name); ok {
 		return builtin
 	}
-	if !methods.IsIntrinsicOperation(name) {
+	if _, ok := slices.BinarySearch(registeredNames(), name); ok {
 		if builtin, ok := builtins[name]; ok {
 			return builtin
 		}
