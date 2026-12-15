@@ -25,7 +25,7 @@ func (c *compiler) sessionBuiltinCall(n *ast.CallExpression, name string) {
 	}
 	op, count, ok := sessionOperation(name, len(n.Arguments))
 	if !ok {
-		c.fail(n, "invalid "+name+" arity")
+		c.fail(n, "invalid %s arity", name)
 		return
 	}
 	c.emit(op, count, n.Span())

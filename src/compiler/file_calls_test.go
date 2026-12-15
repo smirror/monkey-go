@@ -13,6 +13,17 @@ func TestFileCallsHaveFixedStackArity(t *testing.T) {
 	if len(reports) != 0 {
 		t.Fatal(reports)
 	}
+	ops := fileInstructions(t, p)
+	if len(ops) != 2 {
+		t.Fatal(ops)
+	}
+	if ops[0] != bytecode.WriteFile || ops[1] != bytecode.ReadFile {
+		t.Fatal(ops)
+	}
+}
+
+func fileInstructions(t *testing.T, p *bytecode.Program) []bytecode.Opcode {
+	t.Helper()
 	var ops []bytecode.Opcode
 	for pc := 0; pc < len(p.Code)/bytecode.InstructionWidth; pc++ {
 		inst, err := bytecode.Decode(p.Code, pc)
@@ -23,10 +34,5 @@ func TestFileCallsHaveFixedStackArity(t *testing.T) {
 			ops = append(ops, inst.Op)
 		}
 	}
-	if len(ops) != 2 {
-		t.Fatal(ops)
-	}
-	if ops[0] != bytecode.WriteFile || ops[1] != bytecode.ReadFile {
-		t.Fatal(ops)
-	}
+	return ops
 }

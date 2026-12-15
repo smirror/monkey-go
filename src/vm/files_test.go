@@ -20,7 +20,11 @@ func TestFileGrantsBelongToRuntime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer root.Close()
+	t.Cleanup(func() {
+		if err := root.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	for _, tc := range []struct {
 		files fileio.Access
 		want  string
