@@ -1,0 +1,109 @@
+package conformance
+
+import (
+	"context"
+	"monkey-go/src/engine"
+	"monkey-go/src/jit"
+	"monkey-go/src/lexer"
+	"monkey-go/src/token"
+	"monkey-go/src/verify"
+	"os/exec"
+	"testing"
+	"time"
+)
+
+func BenchmarkPipelineLexer(b *testing.B) {
+	for _, w := range performanceWorkloads() {
+		b.Run(w.name, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				l := lexer.NewWithFilename("bench.mk", w.source)
+				for tok := l.NextToken(); tok.Type != token.EOF; tok = l.NextToken() {
+					if tok.Type == token.ILLEGAL {
+						b.Fatal(tok)
+					}
+				}
+			}
+		})
+	}
+}
+
+func BenchmarkPipelineMatrix(b *testing.B) {
+	for _, tc := range []struct{ name, source, want string }{
+		{"transpose_matmul", "[1,2;3,4].transpose().matmul([5;6])", "Ok([23; 34])"},
+		{"signed_sum", "[1,-2,3;4,5,-6].sum(-1)", "[2, 3]"},
+		{"float_sum", "[1.0,2.0;3.0,4.0].sum(0)", "[4.0, 6.0]"},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			program := lowerPerformance(b, checkPerformance(b, expandPerformance(b, parsePerformance(b, tc.source))))
+			result := evalPerformance(program)
+			b.ReportAllocs()
+			for b.Loop() {
+				result = evalPerformance(program)
+			}
+			if result == nil || result.Inspect() != tc.want {
+				b.Fatalf("got %v, want %s", result, tc.want)
+			}
+		})
+	}
+}
+
+func BenchmarkPipelineJIT(b *testing.B) {
+	checked := engine.AnalyzeTypes("jit.mk", "if true { (10-3)*6 } else { 1/0 }")
+	b.Run("lower", func(b *testing.B) {
+		for b.Loop() {
+			if ir, err := jit.Lower(checked); err != nil || ir == "" {
+				b.Fatal(err)
+			}
+		}
+	})
+	b.Run("orc_process", func(b *testing.B) {
+		lli, err := exec.LookPath("lli")
+		if err != nil {
+			b.Skip(err)
+		}
+		for b.Loop() {
+			ctx, cancel := context.WithTimeout(b.Context(), 10*time.Second)
+			value, err := jit.Run(ctx, lli, checked)
+			cancel()
+			if err != nil {
+				b.Fatal(err)
+			}
+			requirePerformanceValue(b, value, "INTEGER", "42")
+		}
+	})
+}
+
+func BenchmarkPipelineSMT(b *testing.B) {
+	checked := engine.AnalyzeTypes("proof.mk", "fn f(x:i64){x==0 || x/x==1}")
+	opts := verify.Options{Function: "f", Prove: true}
+	q, err := verify.Build(checked, opts)
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.Run("build", func(b *testing.B) {
+		for b.Loop() {
+			if _, err := verify.Build(checked, opts); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+	b.Run("script", func(b *testing.B) {
+		for b.Loop() {
+			q.Script()
+		}
+	})
+	b.Run("z3_process", func(b *testing.B) {
+		if _, err := exec.LookPath("z3"); err != nil {
+			b.Skip(err)
+		}
+		for b.Loop() {
+			ctx, cancel := context.WithTimeout(b.Context(), 10*time.Second)
+			result, err := verify.Solve(ctx, q)
+			cancel()
+			if err != nil || result.Status != verify.Verified {
+				b.Fatal(result, err)
+			}
+		}
+	})
+}

@@ -13,7 +13,7 @@ func BenchmarkRuntimeArrayStorageDenseBroadcast(b *testing.B){
 	if !ok{b.Fatal("fixture")}
 	shape:=[]int{64,64}
 	for _,tc:=range []struct{name string;create func()(*object.Tensor,bool)}{
-		{"materialized",func()(*object.Tensor,bool){return object.NewFilledTensor(shape,value,4096)}},
+		{"filled",func()(*object.Tensor,bool){return object.NewFilledTensor(shape,value,4096)}},
 		{"shared",func()(*object.Tensor,bool){return base.BroadcastTo(shape,4096)}},
 	}{
 		b.Run(tc.name+"/construct",func(b *testing.B){

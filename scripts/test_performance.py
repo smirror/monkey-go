@@ -1,9 +1,24 @@
 import unittest
 
-from performance import compare, parse_benchmarks
+from performance_pairs import paired_summary
+
+from performance import compare, parse_benchmarks, peak_kib
 
 
 class PerformanceReportTests(unittest.TestCase):
+    def test_paired_interval_preserves_order(self):
+        before = list(reversed(range(12)))
+        after = [x + i for i, x in enumerate(before)]
+        self.assertEqual(paired_summary(before, after)[4:], (5.5, 2, 9))
+        with self.assertRaises(ValueError):
+            paired_summary(before, after[:-1])
+
+    def test_peak_rss_units(self):
+        self.assertEqual(peak_kib("5200\n", False), 5200)
+        self.assertEqual(peak_kib("  0.1 real\n  5324800  maximum resident set size\n", True), 5200)
+        with self.assertRaises(ValueError):
+            peak_kib("  0.1 real\n", True)
+
     def test_parse_repeated_results(self):
         text = "\n".join(
             f"BenchmarkPerformanceWorkloads/short/parse-1 100 {n} ns/op 20 B/op 2 allocs/op"

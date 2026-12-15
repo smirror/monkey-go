@@ -127,7 +127,8 @@ func(m *machine) enterClosure(closure *compiledClosure,args []object.Object,trac
 	m.calls=append(m.calls,caller)
 	m.pc=int(fn.Entry)
 	m.globals=locals
-	m.stack=nil
+	// Arguments have been copied. Only the unused tail may be overwritten by the callee.
+	m.stack = m.stack[len(m.stack):len(m.stack)]
 	m.loops=nil
 	return nil
 }

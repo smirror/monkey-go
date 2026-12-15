@@ -6,13 +6,21 @@ import (
 )
 
 type Environment struct {
-	store        map[ast.Symbol]*bindingCell
-	shared       bool
+	// Most loop and call scopes fit here. Captures copy slots but share cells.
+	local [2]*localBinding
+	store map[ast.Symbol]*bindingCell
+
 	builtins     map[string]*Builtin
 	outer        *Environment
 	macroContext *ast.SyntaxContext
 	arrayStorage ArrayStorageMode
-	methods *nominalMethodRegistry // shared session registry for checked nominal calls
+	shared       bool
+	methods      *nominalMethodRegistry // shared session registry for checked nominal calls
+}
+
+type localBinding struct {
+	symbol ast.Symbol
+	cell   bindingCell
 }
 
 type bindingCell struct {
@@ -22,16 +30,14 @@ type bindingCell struct {
 }
 
 func NewEnclosedEnvironment(outer *Environment) *Environment {
-	env := NewEnvironment()
-	env.outer = outer
-	env.builtins = outer.builtins
-	env.methods = outer.methods
-	env.arrayStorage = outer.arrayStorage
-	return env
+	return &Environment{
+		outer: outer, builtins: outer.builtins,
+		methods: outer.methods, arrayStorage: outer.arrayStorage,
+	}
 }
 
 func NewEnvironment() *Environment {
-	return &Environment{store: make(map[ast.Symbol]*bindingCell),methods:newNominalMethodRegistry()}
+	return &Environment{methods: newNominalMethodRegistry()}
 }
 
 // NewEnvironmentWithBuiltins creates a root environment with session-local
@@ -134,11 +140,22 @@ func (e *Environment) DeclareSymbol(symbol ast.Symbol, val Object, mutable bool)
 // actual cell. Dynamic execution and host-created bindings use zero.
 func (e *Environment) DeclareResolvedSymbol(symbol ast.Symbol, val Object, mutable bool, id uint64) Object {
 	owner := e.declarationOwner(symbol)
-	if owner.shared {
-		owner.store = maps.Clone(owner.store)
-		owner.shared = false
+	cell := bindingCell{value: val, mutable: mutable, resolvedID: id}
+	if owner.outer != nil {
+		for i, slot := range owner.local {
+			if slot == nil || slot.symbol == symbol {
+				owner.local[i] = &localBinding{symbol, cell}
+				return val
+			}
+		}
 	}
-	owner.store[symbol] = &bindingCell{value: val, mutable: mutable, resolvedID: id}
+	if owner.store == nil {
+		owner.store = make(map[ast.Symbol]*bindingCell)
+	} else if owner.shared {
+		owner.store = maps.Clone(owner.store)
+	}
+	owner.shared = false
+	owner.store[symbol] = new(cell)
 	return val
 }
 
@@ -174,6 +191,11 @@ func (e *Environment) resolve(symbol ast.Symbol) *bindingCell {
 
 func (e *Environment) findBinding(symbol ast.Symbol) *bindingCell {
 	for env := e; env != nil; env = env.outer {
+		for _, slot := range env.local {
+			if slot != nil && slot.symbol == symbol {
+				return &slot.cell
+			}
+		}
 		if cell := env.store[symbol]; cell != nil {
 			return cell
 		}
