@@ -25,7 +25,7 @@ func checkWithImports(program *ast.Program, previous *State, dependencies Module
 	const maxPasses = 4
 	for pass := 1; ; pass++ {
 		known := len(reconcile.inputs)
-		result := checkMemberPass(program, previous, dependencies, moduleDefinition, &reconcile)
+		result := reconcile.checkPass(program, previous, dependencies, moduleDefinition)
 		if !reconcile.retry(result) && len(reconcile.inputs) == known {
 			return reconcile.verify(result)
 		}

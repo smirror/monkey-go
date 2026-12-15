@@ -147,11 +147,11 @@ func CheckModuleWithDependencies(program *ast.Program, previous *State, dependen
 	return checkWithImports(program,previous,dependencies,true)
 }
 
-func checkMemberPass(program *ast.Program, previous *State, dependencies ModuleDependencies,moduleDefinition bool,context *memberModeReconciliation) *Result {
+func (r *memberModeReconciliation) checkPass(program *ast.Program, previous *State, dependencies ModuleDependencies, moduleDefinition bool) *Result {
 	if previous == nil || previous.names == nil {
 		previous = NewState(semantic.Options{})
 	}
-	analysis := semantic.ResolveWithCallModes(program, previous.names, context.hints)
+	analysis := semantic.ResolveWithCallModes(program, previous.names, r.hints)
 	result := &Result{
 		Analysis: analysis, Diagnostics: slices.Clone(analysis.Diagnostics),
 		Operations: make(map[*ast.InfixExpression]types.Operation),
@@ -174,7 +174,7 @@ func checkMemberPass(program *ast.Program, previous *State, dependencies ModuleD
 		return result
 	}
 	c := &checker{
-		inputShapes: context.inputs,
+		inputShapes: r.inputs,
 		imports: dependencies.Import, importedConstant:dependencies.AssociatedConstant, moduleDefinition:moduleDefinition,
 		ownedNominals:cloneOrMake(previous.ownedNominals),
 		moduleImports:cloneOrMake(previous.moduleImports),
