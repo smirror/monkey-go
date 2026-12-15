@@ -15,3 +15,10 @@ func TestTensorWideningInvariant(t *testing.T){
 	reject(t,"let a=[1,2]; let t:Tensor[f64]=a; t","cannot assign")
 	reject(t,"let t:Tensor[i64]=[1]; let a:Array[i64]=t; a","cannot assign")
 }
+
+func TestAmbiguousTensorResultNeedsAnnotation(t *testing.T) {
+	reject(t, `let r = ok([1]); let x: Result[Tensor[i64], Bool] | Result[Tensor[i64], String] = r`, "ambiguous Tensor widening")
+	checkType(t, `let r = ok([1]); let x: Result[Tensor[i64], String] = r; x`, "Result[Tensor[i64],String]")
+	reject(t, `let x = if true { [1] } else { [false;] }; let t: Tensor[i64] = x`, "cannot assign")
+	reject(t, `let x = 1; let t: Tensor[i64] = x`, "cannot assign")
+}
