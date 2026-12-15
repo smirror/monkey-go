@@ -77,15 +77,7 @@ func BuildWithModules(checked *typecheck.Result, options Options, snapshots []ty
 	if !acceptedUnit(checked){
 		return Query{}, fmt.Errorf("verification requires successful static analysis")
 	}
-	if options.Function == "" {
-		return Query{}, fmt.Errorf("a verification function is required")
-	}
-	if options.MaxRecursionDepth < 0 || options.MaxRecursionDepth > 32 {
-		return Query{}, fmt.Errorf("max recursion depth must be between 0 and 32")
-	}
-	if options.MaxLoopIterations < 0 || options.MaxLoopIterations > 32 {
-		return Query{}, fmt.Errorf("max loop iterations must be between 0 and 32")
-	}
+	if err:=options.validate();err!=nil{return Query{},err}
 	e := encoder{
 		proofUnit:newProofUnit(checked),
 		active: make(map[*ast.FunctionLiteral]int), budget: 4096,
@@ -93,6 +85,23 @@ func BuildWithModules(checked *typecheck.Result, options Options, snapshots []ty
 		maxLoopIterations: options.MaxLoopIterations,
 	}
 	if err:=e.linkModules(snapshots);err!=nil{return Query{},err}
+	return e.build(options)
+}
+
+func(options Options)validate()error{
+	if options.Function == "" {
+		return fmt.Errorf("a verification function is required")
+	}
+	if options.MaxRecursionDepth < 0 || options.MaxRecursionDepth > 32 {
+		return fmt.Errorf("max recursion depth must be between 0 and 32")
+	}
+	if options.MaxLoopIterations < 0 || options.MaxLoopIterations > 32 {
+		return fmt.Errorf("max loop iterations must be between 0 and 32")
+	}
+	return nil
+}
+
+func(e *encoder)build(options Options)(Query,error){
 	target, err := e.lookup(options.Function)
 	if err != nil { return Query{}, err }
 	args, inputs, err := e.declareInputs(target)

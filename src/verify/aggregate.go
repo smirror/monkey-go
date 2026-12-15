@@ -88,6 +88,10 @@ func (e *encoder) registerComposite(t *types.Type) error {
 	default:
 		return fmt.Errorf("unsupported verification type %s",t)
 	}
+	return e.registerFields(t,variants)
+}
+
+func(e *encoder)registerFields(t *types.Type,variants [][]*types.Type)error{
 	if !types.Concrete(t) || len(variants)==0 {return fmt.Errorf("open or invalid layout %s",t)}
 	for _,fields:=range variants {
 		for _,field:=range fields {if err:=e.register(field);err!=nil {return err}}

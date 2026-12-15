@@ -58,12 +58,16 @@ func (e *encoder) linkModules(snapshots []typecheck.ModuleSnapshot) error {
 		}
 		e.units = append(e.units, unit)
 	}
+	e.collectWitnesses()
+	return nil
+}
+
+func (e *encoder) collectWitnesses() {
 	for _, u := range e.units {
 		for _, w := range u.analysis.ConstraintWitnesses {
 			e.witnesses = append(e.witnesses, checkedWitness{w, u})
 		}
 	}
-	return nil
 }
 
 func (u *proofUnit) linkExports(layout *types.Type) error {

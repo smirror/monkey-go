@@ -41,6 +41,11 @@ func TestRepeatedReceiverOverlap(t *testing.T){
 	}{
 		if ReceiverTemplatesOverlap(tc.a,tc.b)!=tc.want||ReceiverTemplatesOverlap(tc.b,tc.a)!=tc.want{t.Fatal(tc)}
 	}
+	checkRepeatedMatches(t,same,p,x,y)
+}
+
+func checkRepeatedMatches(t *testing.T,same *Type,p func(*Type,*Type)*Type,x,y *Type){
+	t.Helper()
 	for _,tc:=range []struct{actual *Type;want bool}{{p(x,x),true},{p(x,y),false},{p(I64,Bool),false},{p(Bool,Bool),true}}{
 		if _,ok:=ReceiverArguments(same,tc.actual);ok!=tc.want{t.Fatal(tc)}
 	}
