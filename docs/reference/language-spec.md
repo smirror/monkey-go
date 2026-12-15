@@ -98,9 +98,7 @@ consumes a full type expression, so `fn()->T?` returns Option while
 `(fn()->T)?` is an optional callable. In value expressions `?` is still
 propagation. Type shorthand in explicit type arguments retains the existing
 value-index alternative whenever the bracket contents are also an expression.
-`Tensor[T, 1]` and `Tensor[T, 2]` normalize to Array and Matrix in
-this migration stage. Other fixed ranks remain unsupported; `Tensor[T]`
-is unchanged. `rank()` and `size()` are available for Array, Matrix and
+`Tensor[T, 1]` and `Tensor[T, 2]` normalize to Array and Matrix respectively. Fixed ranks range from 0 through 64. `Tensor[T]` has runtime rank. `rank()` and `size()` are available for Array, Matrix and
 Tensor. The latter counts logical elements, including broadcast repetitions.
 Square brackets introduce
 type arguments in annotation contexts and distinct type parameter names after
@@ -134,7 +132,10 @@ rejects non-exhaustive and unreachable/incompatible tagged arms before
 execution. Scalar literal patterns use existing exact equality. Bool and Unit
 have finite coverage; open numeric and string domains need a wildcard or
 binding for the remaining values. Tuple patterns have fixed arity and recursively match positional elements.
-Guards are not supported.
+Named Struct patterns select fields by name. An optional Bool guard
+(`pattern if condition => expression`) runs after binding the pattern.
+A false guard continues to the next arm. Guarded arms do not count
+toward exhaustive coverage.
 See [pattern matching](pattern-matching.md).
 
 ## 2. Evaluation and operators
@@ -595,7 +596,7 @@ nested views. Strings materialize their selected code points. Array storage
 policy defaults are unchanged.
 
 Bracket slice syntax covers Array and String in the typed and compatibility
-interpreters. Matrix/Tensor expose sliceAxis(axis,start,stop). Step syntax, slice assignment, multi-axis bracket slicing,
+interpreters. Array, Matrix and Tensor expose sliceAxis(axis,start,stop). Step syntax, slice assignment, multi-axis bracket slicing,
 constant folding, VM and SMT slicing are not yet supported.
 
 ### Subscripts and indexed value updates

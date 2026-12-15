@@ -95,7 +95,8 @@ a                                // [3, 1, 2]
 {"b": 2, "a": 1}.len()            // 2
 ```
 
-These six methods return fresh arrays, including empty results. They do not
+`map`, `filter`, `sort`, `reverse`, `keys`, `values` and `entries` return fresh
+arrays for the Array and HashMap receivers above, including empty results. They do not
 mutate the input container or deep-copy its elements. Map and filter call
 their callback once per element, in input order. In typed execution the
 builtin conversion callbacks int, float and string use the known element
@@ -122,7 +123,9 @@ storage and stops immediately on a callback diagnostic.
 
 HashMap.len() returns the number of distinct keys in constant time, without
 sorting or materializing a key array.
-Keys and values use the same deterministic order: Boolean (false then true),
+`entries()` returns an array of (key, value) tuples in one traversal after
+sorting the keys. Use `for (key, value) in table.entries() { print(key, value) }`
+to process both together. All three projections use the same deterministic order: Boolean (false then true),
 Integer (exact mathematical ascending order across signed and unsigned widths,
 including 128-bit keys), String (lexicographic). This is canonical order,
 not insertion order; it does not change hash literal evaluation or the

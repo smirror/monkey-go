@@ -1840,7 +1840,7 @@
           "diagnostics": [
             {
               "kind": "runtime",
-              "message": "type annotations require static checking (not yet implemented)",
+              "message": "type annotations require static checking (use --types)",
               "file": "case.mk",
               "line": 1,
               "column": 8
@@ -1860,7 +1860,7 @@
           "diagnostics": [
             {
               "kind": "runtime",
-              "message": "type annotations require static checking (not yet implemented)",
+              "message": "type annotations require static checking (use --types)",
               "file": "case.mk",
               "line": 1,
               "column": 17
@@ -1880,7 +1880,7 @@
           "diagnostics": [
             {
               "kind": "runtime",
-              "message": "type annotations require static checking (not yet implemented)",
+              "message": "type annotations require static checking (use --types)",
               "file": "case.mk",
               "line": 1,
               "column": 9

@@ -23,7 +23,7 @@ func TestMacroCopiesGenericTypeNames(t *testing.T) {
 }
 
 func TestUncheckedGenericFunctionRejected(t *testing.T) {
-	checkOperatorError(t, "fn[T](x) { x }", "type annotations require static checking (not yet implemented)")
+	checkOperatorError(t, "fn[T](x) { x }", "type annotations require static checking (use --types)")
 }
 
 func assertGenericTypeNames(t *testing.T, fn *ast.FunctionLiteral) {

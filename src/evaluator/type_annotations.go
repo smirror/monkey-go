@@ -5,11 +5,10 @@ import (
 	"monkey-go/src/object"
 )
 
-// The syntax front-end is intentionally separate from the future checker.
 // Do not silently erase annotations while executing through the unchecked
 // interpreter. Unannotated source keeps its existing semantics.
 func unsupportedAnnotation(node *ast.TypeExpression) object.Object {
-	return withErrorSpan(newError("type annotations require static checking (not yet implemented)"), node.Span())
+	return withErrorSpan(newError("type annotations require static checking (use --types)"), node.Span())
 }
 
 func unsupportedFunctionAnnotation(fn *ast.FunctionLiteral) object.Object {
