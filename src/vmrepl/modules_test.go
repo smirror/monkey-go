@@ -24,6 +24,14 @@ func newModuleFixture(files map[string]string,out *bytes.Buffer)(*Session,*modul
 	return NewSessionWithModules(vm.Options{Stdout:out},engine.ModuleOptions{Source:f}),f
 }
 
+func TestVMImportedParser(t *testing.T) {
+	s, _ := newModuleFixture(map[string]string{
+		"ids.mk": `type Id=u8;{"Id":Id}`,
+	}, &bytes.Buffer{})
+	want(t,s,`let ids=import("ids.mk");let parse=ids.Id.parse;ids.Id.parse("42")`,"Ok(Id(42))")
+	want(t,s,`(parse("0xFF"),parse("256"),parse("255"))`,"(Err(invalid_syntax), Err(overflow), Ok(Id(255)))")
+}
+
 func TestVMImportedDefinedCollection(t *testing.T) {
 	var out bytes.Buffer
 	s, files := newModuleFixture(map[string]string{

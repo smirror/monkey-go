@@ -148,7 +148,7 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 			return &out,false
 		}
 		if out:=l.lowerTensorMember(n);out!=nil{return out,false}
-		if target:=l.result.numericParseTargets[n];target!=nil{
+		if target:=l.result.NumericParser(field);target!=nil{
 			out:=*n
 			out.NumericParseTarget=target
 			// A type qualifier is not a value expression. Only lower the

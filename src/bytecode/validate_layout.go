@@ -59,3 +59,13 @@ func validateCollectionSize(inst Instruction) error {
 }
 
 func validLiteralCount(n uint32) bool { return n != 0 && n <= MaxStack }
+
+func (p *Program) validateTypeTarget(inst Instruction) error {
+	if uint64(inst.Arg) >= uint64(len(p.TypeTargets)) {
+		return fmt.Errorf("conversion target index out of bounds")
+	}
+	if inst.Op == NumericParser && !types.RuntimeNumeric(types.ScalarBase(p.TypeTargets[inst.Arg])) {
+		return fmt.Errorf("parse requires a numeric target")
+	}
+	return nil
+}

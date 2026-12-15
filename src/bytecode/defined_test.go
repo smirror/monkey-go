@@ -32,6 +32,18 @@ func TestConversionAndMatrixValidation(t *testing.T) {
 	}
 }
 
+func TestNumericParserTarget(t *testing.T) {
+	p := Program{TypeTargets: []*types.Type{types.I64, types.Text}}
+	if err := p.validateTypeTarget(Instruction{Op: NumericParser}); err != nil {
+		t.Fatal(err)
+	}
+	for _, arg := range []uint32{1, 2} {
+		if err := p.validateTypeTarget(Instruction{Op: NumericParser, Arg: arg}); err == nil {
+			t.Fatal(arg)
+		}
+	}
+}
+
 func TestSignatureModes(t *testing.T) {
 	sig, err := types.Callable([]types.Parameter{{Type: types.I64, ByName: true}}, types.Bool)
 	if err != nil {

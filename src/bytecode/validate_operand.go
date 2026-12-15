@@ -32,8 +32,8 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 		if _,ok:=CollectionMemberSpec(inst.Arg); !ok { return fmt.Errorf("unknown collection member") }
 	case Destructure:
 		return p.validatePatternOperand(inst.Arg, p.slotLimit(pc))
-	case Convert:
-		if uint64(inst.Arg)>=uint64(len(p.TypeTargets)){return fmt.Errorf("conversion target index out of bounds")}
+	case Convert, NumericParser:
+		return p.validateTypeTarget(inst)
 	case BuiltinValue:
 		if _,ok:=BuiltinName(inst.Arg);!ok{return fmt.Errorf("unknown compiled builtin")}
 	case MakeTemplate:

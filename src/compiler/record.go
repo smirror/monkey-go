@@ -51,6 +51,10 @@ func (c *compiler) recordLiteral(node *ast.RecordLiteral) {
 }
 
 func (c *compiler) recordField(node *ast.FieldExpression) {
+	if target := c.checked.NumericParser(node); target != nil {
+		c.emit(bytecode.NumericParser, c.typeTarget(target), node.Span())
+		return
+	}
 	if c.associatedField(node,c.nodeType(node)){return}
 	if c.checked.Analysis.TypeMembers[node] {
 		if c.constructor(node,nil,node.Span()){return}

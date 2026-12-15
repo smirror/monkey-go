@@ -20,7 +20,7 @@ func(c *checker) typeMemberCall(node *ast.CallExpression,field *ast.FieldExpress
 		actual:=c.expression(node.Arguments[0],types.Text,ret)
 		result:=construct(types.Result,target,types.Text)
 		c.note(field,functionType([]types.Parameter{{Type:types.Text}},result))
-		c.result.numericParseTargets[node]=target
+		c.result.numericParseValues[field]=target
 		if actual.Kind()==types.Never{return actual}
 		return result
 	}
@@ -38,6 +38,11 @@ func(c *checker) typeMemberValue(field *ast.FieldExpression,qualifier *ast.TypeE
 	if c.scalarMemberError(field,false){return nil}
 	if ast.IsTaggedQualifier(field){return c.taggedMember(field,nil,expected,ret)}
 	return c.enumMemberForType(field,qualifier,nil,expected,ret)
+}
+
+// NumericParser is the checked target for a direct or first-class T.parse.
+func (r *Result) NumericParser(field *ast.FieldExpression) *types.Type {
+	return r.numericParseValues[field]
 }
 
 // Primitive and defined numeric identities (including transparent aliases)

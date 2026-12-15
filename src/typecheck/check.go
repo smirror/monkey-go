@@ -71,7 +71,6 @@ type Result struct {
 	functionTemplates map[*ast.FunctionLiteral]*types.Type
 	specializedValues map[ast.Expression]*types.Type
 	callSignatures map[*ast.CallExpression]*types.Type
-	numericParseTargets map[*ast.CallExpression]*types.Type
 	numericParseValues map[*ast.FieldExpression]*types.Type
 	associatedValues map[*ast.FieldExpression]semantic.BindingID
 	importedAssociated map[*ast.FieldExpression]types.ID
@@ -156,7 +155,6 @@ func checkMemberPass(program *ast.Program, previous *State, dependencies ModuleD
 		functionTemplates:make(map[*ast.FunctionLiteral]*types.Type),
 		specializedValues:make(map[ast.Expression]*types.Type),
 		callSignatures:make(map[*ast.CallExpression]*types.Type),
-		numericParseTargets:make(map[*ast.CallExpression]*types.Type),
 		numericParseValues:make(map[*ast.FieldExpression]*types.Type),
 		associatedValues:make(map[*ast.FieldExpression]semantic.BindingID),
 		importedAssociated:make(map[*ast.FieldExpression]types.ID),
