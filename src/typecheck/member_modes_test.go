@@ -13,6 +13,8 @@ func TestReceiverCheckedArgumentFrames(t *testing.T) {
 		name, source string
 		mode semantic.ArgumentMode
 	}{
+		{"bound method", "struct P{x:i64}; method P.add(self,x:i64){self.x+x}; let f=P{x:40}.add; let mut n=1; f(n+=1)", semantic.Eager},
+		{"stored lazy field", "struct Q{get:fn(lazy i64)->i64}; let f=Q{get:fn(lazy x:i64){x}}.get; let mut n=0; f(n+=1)", semantic.ByName},
 		{"local collision", "struct P{x:i64}; method P.f(self,x:i64){x}; struct Q{f:fn(lazy i64)->i64}; let q=Q{f:fn(lazy x:i64){x}}; let mut n=0; q.f(n+=1)", semantic.ByName},
 		{"intrinsic collision", "struct Q{get:fn(lazy i64)->i64}; let q=Q{get:fn(lazy x:i64){x}}; let mut n=0; q.get(n+=1)", semantic.ByName},
 		{"unknown lazy field", "struct Q{f:fn(lazy i64)->i64}; let q=Q{f:fn(lazy x:i64){x}}; let mut n=0; q.f(n+=1)", semantic.ByName},

@@ -40,6 +40,14 @@ func TestMethodPersistenceAndRejectedDeclarations(t *testing.T) {
 	typedFailureWant(t,NewSession(Options{Typed:true}),"p.value()","identifier not found")
 }
 
+func TestBoundMethodPersistence(t *testing.T) {
+	s := NewSession(Options{Typed:true})
+	executeTypedWant(t,s,"struct P{x:i64};method P.value(self){self.x};let mut p=P{x:42};let f=p.value;()","()")
+	executeTypedWant(t,s,"p.x=0; (f(),p.value())","(42, 0)")
+	typedFailureWant(t,s,"let f=p.unknown","unknown field unknown")
+	executeTypedWant(t,s,"f()","42")
+}
+
 func TestMethodMacroAndTypeOnlySession(t *testing.T) {
 	s:=NewSession(Options{Typed:true})
 	executeTypedWant(t,s,"let twice=macro(x){x+x}; struct P{x:i64}; method P.double(self){twice(self.x)}; let p=P{x:21}; p.double()","42")

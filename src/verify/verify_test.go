@@ -36,6 +36,15 @@ func TestBuildContractQuery(t *testing.T) {
 	}
 }
 
+func TestBoundMethodVerificationBoundary(t *testing.T) {
+	checked := engine.AnalyzeTypes("bound.mk", "struct P{x:i64};method P.value(self){self.x};fn f(p:P){let read=p.value;read()==p.x}")
+	if len(checked.Diagnostics) != 0 { t.Fatal(checked.Diagnostics) }
+	_, err := verify.Build(checked, verify.Options{Function:"f", Prove:true})
+	if err == nil || !strings.Contains(err.Error(), "bound method values") {
+		t.Fatalf("expected explicit bound method diagnostic, got %v", err)
+	}
+}
+
 func TestRejectUnsupportedVerification(t *testing.T) {
 	for _, tc := range []struct{source string; options verify.Options}{
 		{"fn f(x:String){i64(x)}",verify.Options{Function:"f"}},

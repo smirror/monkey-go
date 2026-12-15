@@ -191,6 +191,8 @@ func (e *encoder) expressionValue(node ast.Expression, env bindings) (term, erro
 		return e.matrixLiteral(n,typ,env)
 	case *ast.MatchExpression:
 		return e.match(n, typ, env)
+	case *ast.FunctionLiteral:
+		return term{}, unsupported(n, "first-class closures and bound method values")
 	default:
 		return term{}, unsupported(node, fmt.Sprintf("expression %T", node))
 	}

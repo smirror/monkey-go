@@ -85,10 +85,17 @@ func (c *checker) recordField(node *ast.FieldExpression, expected *types.Type, r
 	if receiver == nil {
 		return nil
 	}
-	_, typ, ok := receiver.FieldIndex(node.Name.Literal)
-	if !ok {
-		c.needShape(receiver)
-		c.errorAt(node.Name.Span, "unknown field %s on %s", node.Name.Literal, Display(receiver))
+	if _, typ, ok := receiver.FieldIndex(node.Name.Literal); ok {
+		return typ
 	}
-	return typ
+	if fn := c.methodValue(node, receiver); fn != nil {
+		if c.result.methodValues == nil {
+			c.result.methodValues = make(map[*ast.FieldExpression]int)
+		}
+		c.result.methodValues[node] = len(fn.Parameters())
+		return fn
+	}
+	c.needShape(receiver)
+	c.errorAt(node.Name.Span, "unknown field %s on %s", node.Name.Literal, Display(receiver))
+	return nil
 }

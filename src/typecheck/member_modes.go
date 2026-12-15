@@ -9,7 +9,7 @@ import (
 	"monkey-go/src/types"
 )
 
-// Member call modes must agree with both the checked callable and the
+// Calls through members or stored values must agree with the checked callable and
 // lexical analysis. Rebuild from the original state instead of trying to
 // move declarations and captures between already resolved frames. The
 // ordinary path remains one pass when all modes already agree.
@@ -18,6 +18,17 @@ func checkWithImports(program *ast.Program, previous *State, dependencies Module
 	if len(reports) != 0 {
 		return &Result{Diagnostics: reports}
 	}
+	result := checkMemberModes(program, previous, dependencies, moduleDefinition)
+	if result.Next == nil || len(result.methodValues) == 0 {
+		return result
+	}
+	// Only receiver typing distinguishes a method from an ordinary field.
+	// Resolve the generated closures from the same pre-submission state.
+	expanded := ast.Rewrite(program, result.expandMethodValue).(*ast.Program)
+	return checkMemberModes(expanded, previous, dependencies, moduleDefinition)
+}
+
+func checkMemberModes(program *ast.Program, previous *State, dependencies ModuleDependencies, moduleDefinition bool) *Result {
 	reconcile := memberModeReconciliation{
 		hints:  make(map[*ast.CallExpression][]semantic.ArgumentMode),
 		inputs: make(map[inputKey]*types.Type),
@@ -101,7 +112,7 @@ func provisionalEagerModes(info semantic.Call, failed map[semantic.FrameID]bool)
 
 func memberModeTarget(call *ast.CallExpression) bool {
 	switch target := call.Function.(type) {
-	case *ast.FieldExpression:
+	case *ast.FieldExpression, *ast.Identifier:
 		return true
 	case *ast.IndexExpression:
 		_, ok := target.Left.(*ast.FieldExpression)

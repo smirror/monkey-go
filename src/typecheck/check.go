@@ -72,6 +72,7 @@ type Result struct {
 	specializedValues map[ast.Expression]*types.Type
 	polymorphicSources map[ast.Expression]*types.Type
 	callSignatures map[*ast.CallExpression]*types.Type
+	methodValues map[*ast.FieldExpression]int // checked arity, excluding the receiver
 	numericParseValues map[*ast.FieldExpression]*types.Type
 	associatedLayouts map[*ast.FieldExpression]*types.Type
 	associatedValues map[*ast.FieldExpression]semantic.BindingID

@@ -42,8 +42,13 @@ func withCallFrame(value object.Object, node *ast.CallExpression) object.Object 
 		return value
 	}
 	name := "<anonymous>"
-	if identifier, ok := node.Function.(*ast.Identifier); ok {
-		name = identifier.Value
+	switch callee := node.Function.(type) {
+	case *ast.Identifier:
+		name = callee.Value
+	case *ast.FieldExpression:
+		if node.ResolvedMethod != "" || node.ConstrainedMethod {
+			name = callee.Name.Literal
+		}
 	}
 	traced := *err
 	traced.Stack = append([]diagnostic.Frame(nil), err.Stack...)

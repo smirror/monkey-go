@@ -98,7 +98,7 @@ func(c *checker) genericMethodDeclaration(node *ast.MethodStatement,contract *ty
 	return types.UnitType
 }
 
-func(c *checker) methodInstance(poly,receiver *types.Type,index *ast.IndexExpression,id semantic.BindingID,node *ast.CallExpression)*types.Type{
+func(c *checker) methodInstance(poly,receiver *types.Type,index *ast.IndexExpression,id semantic.BindingID,node ast.Node)*types.Type{
 	body:=poly.Arguments()[0]
 	sub,ok:=types.ReceiverArguments(types.MethodReceiver(poly),receiver)
 	if !ok{c.errorAt(node.Span(),"generic method receiver mismatch");return nil}
