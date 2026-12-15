@@ -31,13 +31,20 @@ func (m *machine) collectionResult(name string,args []object.Object)object.Objec
 		return builtin.AndThen(m.resolveCallback,args...)
 	case "orElse":
 		return builtin.OrElse(m.resolveCallback,args...)
-	case "slice":
-		return sliceValue(args)
 	default:
-		fn,ok:=evaluator.LookupCollectionBuiltin(name)
-		if !ok {return invalid("compiled collection member unavailable")}
-		return fn.Fn(args...)
+		return collectionValue(name,args)
 	}
+}
+
+func collectionValue(name string, args []object.Object) object.Object {
+	if name == "slice" {
+		return sliceValue(args)
+	}
+	fn, ok := evaluator.LookupCollectionBuiltin(name)
+	if !ok {
+		return invalid("compiled collection member unavailable")
+	}
+	return fn.Fn(args...)
 }
 
 func (m *machine) transformIterator(name string,plan *object.IteratorPlan,fn object.Object)object.Object{

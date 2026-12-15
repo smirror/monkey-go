@@ -55,19 +55,26 @@ func TestScopedStreamDiagnostic(t *testing.T) {
 }
 
 func TestScopedStreamHostLimits(t *testing.T) {
-	for _, makeSession := range []Factory{checkedInterpreter, checkedVM} {
-		cancelled, cancel := context.WithCancel(t.Context())
-		cancel()
-		checkScopedInput(t, makeSession, cancelled, "private", "Err(cancelled)")
-		checkScopedInput(t, makeSession, t.Context(), strings.Repeat("a", programio.MaxLineBytes), "Err(io_error)")
-		checkScopedInput(t, makeSession, t.Context(), "\xff", "Err(invalid_utf8)")
-		checkScopedInput(t, makeSession, t.Context(), "", "Ok(None)")
+	cancelled, cancel := context.WithCancel(t.Context())
+	cancel()
+	for _, tc := range []struct {
+		ctx       context.Context
+		src, want string
+	}{
+		{cancelled, "private", "Err(cancelled)"},
+		{t.Context(), strings.Repeat("a", programio.MaxLineBytes), "Err(io_error)"},
+		{t.Context(), "\xff", "Err(invalid_utf8)"},
+		{t.Context(), "", "Ok(None)"},
+	} {
+		for _, makeSession := range []Factory{checkedInterpreter, checkedVM} {
+			lines := programio.NewOwnedLines(tc.ctx, io.NopCloser(strings.NewReader(tc.src)))
+			checkScopedInput(t, makeSession, lines, tc.want)
+		}
 	}
 }
 
-func checkScopedInput(t *testing.T, factory Factory, ctx context.Context, src, want string) {
+func checkScopedInput(t *testing.T, factory Factory, lines *programio.Lines, want string) {
 	t.Helper()
-	lines := programio.NewOwnedLines(ctx, io.NopCloser(strings.NewReader(src)))
 	session := factory(engine.Options{Stdin: lines})
 	got := session.Execute("limits.mk", `input_stream().use(fn(x){x.next()})`)
 	if got.Value == nil || got.Value.Inspect() != want {
