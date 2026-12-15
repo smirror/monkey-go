@@ -74,5 +74,7 @@ func cloneProgram(p bytecode.Program)bytecode.Program{
 	p.RecordPaths=slices.Clone(p.RecordPaths)
 	p.Enums=slices.Clone(p.Enums)
 	p.Matches=slices.Clone(p.Matches)
+	p.DynamicPacks=slices.Clone(p.DynamicPacks)
+	p.DynamicCalls=slices.Clone(p.DynamicCalls)
 	return p
 }

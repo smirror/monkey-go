@@ -17,6 +17,8 @@ const DiagnosticKind diagnostic.Kind = "compile"
 
 type compiler struct {
 	checked *typecheck.Result
+	unpacked ast.Expression
+	unpackedType *types.Type
 	instructions []bytecode.Instruction
 	program bytecode.Program
 	slots map[semantic.BindingID]uint32

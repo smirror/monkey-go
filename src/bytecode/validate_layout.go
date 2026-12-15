@@ -28,6 +28,7 @@ func (p *Program) validateLayout() error {
 	if err := p.validateRecords(); err != nil { return err }
 	if len(p.RecordPaths)>MaxSlots { return fmt.Errorf("record path table limit exceeded") }
 	if err:=p.validateMatchTables();err!=nil{return err}
+	if err:=p.validateDynamicTables();err!=nil{return err}
 	return p.validateConstants()
 }
 

@@ -151,3 +151,11 @@ compile failures do not commit. Runtime failure retains executed root cells
 and reconciles visible bindings, while type/macro declaration rules follow
 the shared checked session. VM module and program input grants remain
 unsupported and are not silently passed to the interpreter.
+
+DynamicPack uses the checked nominal source and target contract plus one
+compiled method closure per required member. DynamicResolve selects an
+installed witness by nominal layout and contract identity, then supplies
+the original receiver and compiled closure to CallValue. Registration is
+local to the VM session and survives incremental REPL compilation. There
+is no interpreter method lookup or structural name fallback. Imported
+witnesses require separate compiled module support.

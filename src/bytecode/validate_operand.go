@@ -78,7 +78,7 @@ func(p *Program) validateMatchInstruction(inst Instruction,pc int)error{
 	switch inst.Op{
 	case EnumNew:return p.validateEnumOperand(inst.Arg)
 	case MatchPattern:return p.validateMatchOperand(inst.Arg,p.slotLimit(pc))
-	default:return nil
+	default:return p.validateDynamicInstruction(inst)
 	}
 }
 

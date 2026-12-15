@@ -24,6 +24,7 @@ type genericInstance struct{
 }
 
 func(c *compiler) nodeType(n ast.Node)*types.Type{
+	if n==c.unpacked{return c.unpackedType}
 	t:=c.checked.Analysis.Types[n]
 	if len(c.substitution)==0{return t}
 	return types.Substitute(t,c.substitution)
