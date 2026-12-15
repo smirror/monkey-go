@@ -80,7 +80,9 @@ func TestRemovedReferenceSurface(t *testing.T) {
 			t.Errorf("unexpected execution of %s: %+v", source, got)
 		}
 	}
+}
 
+func TestUserReferenceNamesAcrossSubmissions(t *testing.T) {
 	// Only the intrinsic names were removed. Exercise module exports,
 	// ordinary methods and closure state in the same persistent session.
 	run := checkedPair(t, Case{Name: t.Name(), Entry: "main.mk", Modules: map[string]string{
@@ -97,8 +99,11 @@ func TestRemovedReferenceSurface(t *testing.T) {
 		{`(shared(),other(),a.read())`, "(3, 2, 1)"},
 	} {
 		got := run(Step{File: "main.mk", Source: step.source})
-		if len(got.Diagnostics) != 0 || got.Value == nil || got.Value.Inspect != step.want {
-			t.Fatalf("%s: %+v", step.source, got)
+		if len(got.Diagnostics) != 0 {
+			t.Fatalf("%s: %v", step.source, got.Diagnostics)
+		}
+		if got.Value == nil || got.Value.Inspect != step.want {
+			t.Fatalf("%s: got %+v, want %s", step.source, got.Value, step.want)
 		}
 	}
 }
