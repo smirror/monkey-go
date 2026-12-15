@@ -37,7 +37,7 @@ func testFile(path string, mode fileExecution, streams Streams) int {
 	if len(tests) == 0 {
 		return s.report("setup", token.Span{}, testFailure(token.Span{}, "no test_ functions found"))
 	}
-	return s.run(tests, checked)
+	return s.runChecked(tests, checked)
 }
 
 func discoverTests(checked *typecheck.Result) []semantic.Binding {
@@ -54,7 +54,7 @@ func discoverTests(checked *typecheck.Result) []semantic.Binding {
 	return tests
 }
 
-func (s suite) run(tests []semantic.Binding, checked *typecheck.Result) int {
+func (s suite) runChecked(tests []semantic.Binding, checked *typecheck.Result) int {
 	seen := make(map[string]bool)
 	for _, b := range tests {
 		name := b.Symbol.Name
@@ -66,6 +66,10 @@ func (s suite) run(tests []semantic.Binding, checked *typecheck.Result) int {
 			return s.report(name, b.Span, testFailure(b.Span, "expected an immutable test_name of type fn() -> Bool or fn() -> Result[Unit, String]"))
 		}
 	}
+	return s.run(tests)
+}
+
+func (s suite) run(tests []semantic.Binding) int {
 	status := ExitOK
 	for _, b := range tests {
 		if s.report(b.Symbol.Name, b.Span, s.execute(b)) != ExitOK {
