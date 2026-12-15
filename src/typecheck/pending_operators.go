@@ -85,9 +85,7 @@ func (c *checker) resolveUnary(p pendingOperator, right *types.Type) bool {
 	if c.openOperand(right) {
 		return false
 	}
-	if _, err := types.Unary(p.op, right); err != nil {
-		c.errorAt(p.node.Span(), "operator %s is not defined for %s", p.op, Display(right))
-	}
+	c.valueUnary(p.node.(*ast.PrefixExpression), right)
 	return true
 }
 

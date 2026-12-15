@@ -29,7 +29,10 @@ func TestOperatorErrorsBeforeEffects(t *testing.T) {
 		`fn inc(x){x+1};inc(1);inc("s")`, "fn inc(x){x+256};inc(u8(1))",
 	} {
 		got := compareChecked(t, `print("early");`+source)
-		if got.Stdout != "" || len(got.Diagnostics) == 0 || got.Diagnostics[0].Kind != "type" {
+		if got.Stdout != "" {
+			t.Errorf("%s ran before the type error: %q", source, got.Stdout)
+		}
+		if len(got.Diagnostics) == 0 || got.Diagnostics[0].Kind != "type" {
 			t.Errorf("%s: %+v", source, got)
 		}
 	}
