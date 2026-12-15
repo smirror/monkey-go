@@ -2,6 +2,7 @@ package typecheck
 
 import (
 	"maps"
+	"slices"
 	"monkey-go/src/ast"
 	"monkey-go/src/semantic"
 	"monkey-go/src/types"
@@ -99,21 +100,16 @@ func(c *checker) genericMethodDeclaration(node *ast.MethodStatement,contract *ty
 }
 
 func methodLocals(poly *types.Type, receiverArgs map[types.ID]*types.Type) []*types.Type {
-	var locals []*types.Type
-	for _, variable := range poly.BoundVariables() {
-		if receiverArgs[variable.ID()] == nil {
-			locals = append(locals, variable)
-		}
-	}
-	return locals
+	return slices.DeleteFunc(poly.BoundVariables(), func(v *types.Type) bool {
+		return receiverArgs[v.ID()] != nil
+	})
 }
 
 func(c *checker) methodInstance(poly,receiver *types.Type,index *ast.IndexExpression,id semantic.BindingID,node *ast.CallExpression)*types.Type{
 	body:=poly.Arguments()[0]
 	sub,ok:=types.ReceiverArguments(types.MethodReceiver(poly),receiver)
 	if !ok{c.errorAt(node.Span(),"generic method receiver mismatch");return nil}
-	recursive:=false
-	if id!=0{_,recursive=c.activeGenericCalls[id]}
+	_, recursive := c.activeGenericCalls[id]
 	locals := methodLocals(poly, sub)
 	if index!=nil{
 		if len(index.TypeArguments)!=len(locals)||len(locals)==0{

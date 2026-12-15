@@ -2,6 +2,7 @@ package typecheck
 
 import (
 	"monkey-go/src/ast"
+	"monkey-go/src/semantic"
 	"monkey-go/src/token"
 	"monkey-go/src/types"
 	"strconv"
@@ -17,10 +18,37 @@ func (c *checker) methodContract(receiver *types.Type) *types.Interface {
 	return nil
 }
 
+// Imported and interface methods already omit self. Quantified methods
+// still need their receiver arguments before self can be removed.
+func (c *checker) selectedSignature(receiver *types.Type, name string) (semantic.BindingID, *types.Type) {
+	if contract := c.methodContract(receiver); contract != nil {
+		fn, _ := contract.Method(name)
+		return 0, fn
+	}
+	id, imported := c.lookupMethod(receiver, name)
+	if id == 0 {
+		return 0, imported.Signature
+	}
+	fn := c.solver.Resolve(c.bindings[id])
+	if fn.Kind() == types.Quantified {
+		return id, fn
+	}
+	return id, boundMethodSignature(fn)
+}
+
 func (c *checker) selectMethod(field *ast.FieldExpression, receiver *types.Type) *types.Type {
-	fn := c.methodValue(field, receiver)
+	id, fn := c.selectedSignature(receiver, field.Name.Literal)
 	if fn == nil {
+		c.needShape(receiver)
+		c.errorAt(field.Name.Span, "unknown field %s on %s", field.Name.Literal, Display(receiver))
 		return nil
+	}
+	if _, active := c.activeGenericCalls[id]; active {
+		c.errorAt(field.Span(), "recursive generic methods must be called directly")
+		return nil
+	}
+	if fn.Kind() == types.Quantified {
+		fn = c.bindMethodReceiver(field, fn, receiver)
 	}
 	if c.result.methodValues == nil {
 		c.result.methodValues = make(map[*ast.FieldExpression]*types.Type)
@@ -29,42 +57,12 @@ func (c *checker) selectMethod(field *ast.FieldExpression, receiver *types.Type)
 	return fn
 }
 
-func (c *checker) methodValue(field *ast.FieldExpression, receiver *types.Type) *types.Type {
-	name := field.Name.Literal
-	if contract := c.methodContract(receiver); contract != nil {
-		fn, ok := contract.Method(name)
-		if !ok {
-			c.errorAt(field.Name.Span, "unknown field %s on %s", name, Display(receiver))
-		}
-		return fn
-	}
-	id, imported := c.lookupMethod(receiver, name)
-	fn := imported.Signature
-	if id != 0 {
-		fn = c.solver.Resolve(c.bindings[id])
-	} else if fn == nil {
-		c.needShape(receiver)
-		c.errorAt(field.Name.Span, "unknown field %s on %s", name, Display(receiver))
-		return nil
-	} else if fn.Kind() != types.Quantified {
-		// Closed exports already omit self.
-		return fn
-	}
-	if fn.Kind() != types.Quantified {
-		return boundMethodSignature(fn)
-	}
-	if _, active := c.activeGenericCalls[id]; active {
-		c.errorAt(field.Span(), "recursive generic methods must be called directly")
-		return nil
-	}
-	return c.bindMethodReceiver(field, fn, receiver)
-}
-
 // Only owner arguments are fixed at selection. Calls instantiate the remaining
 // binders independently, just as for a generic associated function.
 func (c *checker) bindMethodReceiver(field *ast.FieldExpression, fn, receiver *types.Type) *types.Type {
 	sub, ok := types.ReceiverArguments(types.MethodReceiver(fn), receiver)
 	if !ok {
+		c.errorAt(field.Span(), "generic method receiver mismatch")
 		return nil
 	}
 	body := fn.Arguments()[0]
@@ -95,11 +93,7 @@ type methodBound struct {
 
 func (b methodBound) resolve(c *checker) *types.Interface {
 	receiver := c.read(b.target.Left.(*ast.Identifier))
-	id, imported := c.lookupMethod(receiver, b.target.Name.Literal)
-	fn := imported.Signature
-	if id != 0 {
-		fn = c.solver.Resolve(c.bindings[id])
-	}
+	_, fn := c.selectedSignature(receiver, b.target.Name.Literal)
 	if fn.Kind() == types.Quantified {
 		vars := fn.BoundVariables()
 		if len(vars) >= b.fromEnd {
