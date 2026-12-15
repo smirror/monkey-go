@@ -21,6 +21,7 @@ ordinary value indexing.
 ## Higher-rank callable types
 
 ```monkey
+fn identity[T](x: T) -> T { x }
 fn use(f: fn[T](T) -> T) -> String {
     f(42);
     f("text")
