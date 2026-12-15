@@ -12,6 +12,9 @@ import (
 	"monkey-go/src/types"
 )
 
+//go:embed stdlib/search.mk
+var searchSource string
+
 //go:embed stdlib/seq.mk
 var sequenceSource string
 
@@ -35,6 +38,9 @@ var mathSource string
 
 //go:embed stdlib/regex.mk
 var regexSource string
+
+//go:embed stdlib/result.mk
+var resultSource string
 
 //go:embed stdlib/test.mk
 var testSource string
@@ -60,6 +66,8 @@ var standardSources = map[modulePath]string{
 	"std:math":   mathSource,
 	"std:option": optionSource,
 	"std:regex":  regexSource,
+	"std:result": resultSource,
+	"std:search": searchSource,
 	"std:seq":    sequenceSource,
 	"std:test":   testSource,
 	"std:time":   timeSource,

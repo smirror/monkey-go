@@ -40,8 +40,8 @@ step reads at most two array positions and does not build an intermediate
 array. Option composition adds a single tag check. These bounds exclude work
 and allocations inside callbacks and the source iterator.
 
-The embedded modules in `src/engine/stdlib` implement sequence, option,
-test, byte-order and time arithmetic operations in Monkey. They call private
+The embedded modules in `src/engine/stdlib` implement sequence, search,
+Option, Result, test, byte-order and time arithmetic operations in Monkey. They call private
 Go primitives for calendar conversion, numeric functions, UTF-8, checksums,
 data formats, regular expressions and
 [binary files](#binary-files). The public API
@@ -49,14 +49,78 @@ consists of the names in each module's final export map. Importing a module adds
 no global function or receiver method. The sources are compiled into the
 same release as the executable or Go host. Changing them requires a rebuild.
 
-The names `std:seq`, `std:option`, `std:math`, `std:bytes`, `std:csv`,
-`std:json`, `std:regex`, `std:time`, `std:test` and `std:fs` are exact and independent
+The names `std:seq`, `std:search`, `std:option`, `std:result`, `std:math`,
+`std:bytes`, `std:csv`, `std:json`, `std:regex`, `std:time`, `std:test` and `std:fs` are exact and independent
 of the importer's location. An unknown `std:`
 name fails during checking and is
 never sent to a host loader. Ordinary paths such as `seq.mk` still require
 a separate source grant. Type checking loads only referenced modules.
 Each session caches the checked source and initializes a module on first
 execution. See [typed modules](typed-modules.md) for cache and export rules.
+
+### Searching iterators
+
+Pass `std:search` an `Iterator[T]` and a predicate of type `fn(T) -> Bool`.
+For an array, range or string, call `.iter()`. Each operation starts a new
+traversal and tests items in order.
+
+| Operation | When it stops | If it reaches the end |
+| --- | --- | --- |
+| `find(items, test) -> T?` | `Some(item)` at the first match | `None` |
+| `any(items, test) -> Bool` | `true` at the first match | `false` |
+| `all(items, test) -> Bool` | `false` at the first mismatch | `true` |
+
+```monkey
+let search = import("std:search")
+let items = [12, 0, 9].iter()
+let first = search.find(items, fn(n) { n < 10 })
+let anyMissing = search.any(items, fn(n) { n == 0 })
+let allAvailable = search.all(items, fn(n) { n > 0 });
+(first, anyMissing, allAvailable) // (Some(0), true, false)
+```
+
+The tests run at most once per visited item. No subsequent item is
+requested after the answer or a diagnostic. A found `None` is
+`Some(None)`. Search uses constant extra space beyond the source cursor
+and callbacks. An infinite source can run forever if no item decides the
+answer. Use [take](iterator.md) to bound the search.
+
+### Option and Result transformations
+
+`std:option.map` transforms a present value and wraps the result in
+`Some`. Use `andThen` when the callback already returns the desired Option.
+`orElse` accepts a zero-argument function so an expensive fallback can be
+computed only on absence.
+
+```monkey
+let opt = import("std:option")
+let names = {"default": "anonymous"}
+let user = opt.orElse(names.get("user"), fn() { names.get("default") })
+opt.map(user, fn(s) { s.upper() }) // Some(ANONYMOUS)
+```
+
+`std:result` transforms either the success or the error payload. The other
+branch passes through unchanged. Use the existing Result methods
+`andThen` and `orElse` for callbacks that themselves return a Result.
+
+```monkey
+let result = import("std:result")
+let units = result.map(i64.parse("21"), fn(n) { n * 2 })
+let bad = result.mapErr(i64.parse("x"), fn(e) { "line 2: " + e });
+(units, bad) // (Ok(42), Err(line 2: invalid_syntax))
+```
+
+| Module | Signature | Callback runs once on |
+| --- | --- | --- |
+| `std:option` | `map[T, U](T?, fn(T) -> U) -> U?` | Some |
+| `std:option` | `orElse[T](T?, fn() -> T?) -> T?` | None |
+| `std:result` | `map[T, U, E](Result[T, E], fn(T) -> U) -> Result[U, E]` | Ok |
+| `std:result` | `mapErr[T, E, F](Result[T, E], fn(E) -> F) -> Result[T, F]` | Err |
+
+Each operation checks one tag. Arguments, including the callback expression,
+are evaluated once from left to right. Only the selected callback body runs.
+A diagnostic inside it stops evaluation. Supply the full input type when
+one branch cannot be inferred, e.g. `let x: Result[i64, String] = ok(21)`.
 
 ### Assertions
 

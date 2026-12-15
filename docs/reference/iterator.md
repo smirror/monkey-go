@@ -18,8 +18,9 @@ let second = it.collect();
 (first == second, calls) // (true, 6)
 ```
 
-A separate example demonstrates short-circuiting: only three matching values
-are requested from the lazy range.
+For first-match queries or predicate checks, use
+[`std:search`](standard-library.md#searching-iterators). To request the
+first three matches, combine `filter` and `take`.
 
 ```monkey
 range(1000000).iter().filter(fn(x) { x > 10 }).take(3).collect()

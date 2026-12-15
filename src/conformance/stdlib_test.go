@@ -9,6 +9,8 @@ import (
 
 const seqImport = `let seq=import("std:seq");`
 const optionImport = `let opt=import("std:option");`
+const searchImport = `let search=import("std:search");`
+const resultImport = `let res=import("std:result");`
 
 func TestStandardSequence(t *testing.T) {
 	checkValue(t, seqImport+`seq.fold([1,2,3].iter(),"",fn(t,n){t+string(n)})`, "123")
@@ -29,11 +31,79 @@ func TestStandardOption(t *testing.T) {
 	checkValue(t, optionImport+seqImport+`opt.andThen(seq.zip([42],["a"]).collect().first(),fn(p){some(p[0])})`, "Some(42)")
 }
 
+func TestSequenceSearch(t *testing.T) {
+	checkValue(t, searchImport+`let mut pulls=0
+		let items=Iterator.unfold(0,fn(n){pulls+=1;some((n,n+1))})
+		let found=search.find(items,fn(n){n==3})
+		let first=search.any(items,fn(n){n==0})
+		let prefix=search.all(items,fn(n){n<5});
+		(found,first,prefix,pulls)`, "(Some(3), true, false, 11)")
+	checkValue(t, searchImport+`let empty=range(0).iter()
+		fn fail(n:i64){n/0==1}
+		(search.find(empty,fail),search.any(empty,fail),search.all(empty,fail))`, "(None, false, true)")
+	checkValue(t, searchImport+`let items:[i64?]=[none(),some(1)];search.find(items.iter(),fn(x){!x.isSome()})`, "Some(None)")
+	checkValue(t, searchImport+`let items="日本語".iter();
+		(search.find(items,fn(c){c=="本"}),search.any(items,fn(c){c=="a"}),search.all(items,fn(c){c.len()==1}))`, "(Some(本), false, true)")
+}
+
+func TestStandardTransforms(t *testing.T) {
+	checkValue(t, optionImport+`let mut calls=0
+		fn backup()->i64?{ calls+=1;some(7) }
+		let x=opt.orElse(some(1),backup)
+		let y=opt.orElse([0].get(1),backup)
+		let z=opt.map([0].get(2),fn(n){n/0});
+		(x,y,z,calls,opt.map(x,fn(n){some(n*2)}))`, "(Some(1), Some(7), None, 1, Some(Some(2)))")
+	checkValue(t, resultImport+`let a:Result[i64,String]=ok(42)
+		let b:Result[i64,String]=err("bad");
+		(res.map(a,fn(n){n>0}),res.map(b,fn(n){n/0}),
+		res.mapErr(a,fn(e){e.len()/0}),res.mapErr(b,fn(e){e.len()}))`, "(Ok(true), Err(bad), Ok(42), Err(3))")
+	checkValue(t, resultImport+`res.mapErr(i64.parse("!"),fn(e){"line 2: "+e})`, "Err(line 2: invalid_syntax)")
+}
+
+func TestOptionEvaluatesArgumentsInOrder(t *testing.T) {
+	checkValue(t, optionImport+`let mut log=""
+		fn initial()->i64?{log+="v";some(42)}
+		fn fallback()->fn()->i64?{log+="f";fn(){log+="b";some(7)}}
+		let chosen=opt.orElse(initial(),fallback());
+		(chosen,log)`, "(Some(42), vf)")
+}
+
+func TestSearchStopsOnCallbackError(t *testing.T) {
+	got := compareChecked(t, searchImport+`search.find(range(5).iter(),fn(n){print(n);10/(n-2)==10})`)
+	if len(got.Diagnostics) != 1 || got.Stdout != "0\n1\n2\n" {
+		t.Fatal(got)
+	}
+	if !strings.Contains(got.Diagnostics[0].Message, "division by zero") {
+		t.Fatal(got)
+	}
+}
+
+func TestTransformDiagnostics(t *testing.T) {
+	for _, source := range []string{
+		optionImport + `opt.map(some(1),fn(n){n/0})`,
+		optionImport + `opt.orElse([1].get(3),fn(){some(1/0)})`,
+		resultImport + `res.map(i64.parse("21"),fn(n){n/0})`,
+		resultImport + `res.mapErr(i64.parse("!"),fn(msg){msg.len()/0})`,
+	} {
+		got := compareChecked(t, source)
+		if len(got.Diagnostics) != 1 || !strings.Contains(got.Diagnostics[0].Message, "division by zero") {
+			t.Fatal(source, got)
+		}
+	}
+}
+
 func TestStandardModuleDiagnostics(t *testing.T) {
 	for _, source := range []string{
 		seqImport + `seq.fold([1],0,fn(a,n){a+n})`,
 		seqImport + `seq.zip([1],true)`,
 		optionImport + `opt.andThen(some(1),fn(n){n+1})`,
+		searchImport + `search.find([1],fn(n){true})`,
+		searchImport + `search.any([1].iter(),fn(n){n})`,
+		searchImport + `search.all("x".iter(),fn(n:i64){true})`,
+		optionImport + `opt.map(some(1),fn(n:String){n})`,
+		optionImport + `opt.orElse(some(1),fn(){some("a")})`,
+		resultImport + `res.map(i64.parse("1"),fn(n:String){n})`,
+		resultImport + `res.mapErr(i64.parse("1"),fn(e:Bool){e})`,
 		`import("std:missing")`, `import("std:seq.mk")`, `import("std:http")`, `import("seq.mk")`,
 	} {
 		got := compareChecked(t, "print(0);"+source)
@@ -68,6 +138,10 @@ func benchmarkStandardSubmissions(b *testing.B, newSession Factory) {
 		{"time", `match import("std:time").parseInstant("1970-01-01T00:00:42Z"){Ok(v)=>v.unixSeconds,_=>0}`},
 		{"import", `import("std:seq");42`},
 		{"fold", `import("std:seq").fold(range(7).iter(),21,fn(a,n){a+n})`},
+		{"find", `import("std:search").find(range(1000).iter(),fn(n){n>41}).unwrapOr(0)`},
+		{"pipeline", `range(1000).iter().filter(fn(n){n>41}).take(1).collect().first().unwrapOr(0)`},
+		{"option", `import("std:option").map(some(21),fn(n){n*2}).unwrapOr(0)`},
+		{"result", `import("std:result").map(i64.parse("21"),fn(n){n*2}).unwrapOr(0)`},
 	} {
 		b.Run(tc.name+"/fresh", func(b *testing.B) {
 			b.ReportAllocs()

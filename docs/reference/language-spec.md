@@ -493,7 +493,9 @@ Err unchanged. result.orElse(fn) calls one only on Err, preserving Ok.
 Arguments are eager, callback bodies conditional; callable type and known
 arity are checked even on inactive branches. Callback diagnostics propagate
 unchanged. In typed functions, postfix `?` can propagate Option/Result failure.
-See [failure propagation](failure-propagation.md). There is no try/catch.
+See [failure propagation](failure-propagation.md) and the checked
+[Option and Result transformations](standard-library.md#option-and-result-transformations).
+There is no try/catch.
 
 Runtime diagnostics stop the current submission and propagate through
 functions, loops, operators, macros and builtin callbacks. They carry
