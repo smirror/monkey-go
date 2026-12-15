@@ -65,7 +65,7 @@ func TestTypeSyntaxRejectsMalformedAnnotations(t *testing.T) {
 		"let x: Array[i64 = 1", "let x: Array<i64> = 1", "let x: i64| = 1", "let x: fn(i64) = 1",
 		"let x: (i64,, Bool) = 1", "fn(x:) {}", "fn() -> {}",
 		"fn(x: i64,) {}", "macro(x: i64) {}", "macro() -> i64 {}",
-		"1 | 2", "1 -> 2",
+		"1 |", "1 -> 2",
 	} {
 		t.Run(source, func(t *testing.T) {
 			p := New(lexer.New(source))

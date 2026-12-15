@@ -25,7 +25,7 @@ the initializer is checked.
 The allowed subset is scalar literals (including fixed-width numeric and
 contextually fitted independent scalar types),
 earlier constants (including statically qualified local and imported associated constants), checked unary and binary arithmetic/comparison,
-short-circuit logical operators, single-expression if/else branches,
+integer bit operations and checked shifts, short-circuit logical operators, single-expression if/else branches,
 and Array, Tuple and Matrix literals of constant values. Pure macro
 expansions with one expression are accepted after expansion. Statically
 resolved type-name conversions to/from independent values are accepted

@@ -103,6 +103,8 @@ func (c *compiler) prefix(node *ast.PrefixExpression) {
 	switch node.Operator {
 	case "-":
 		c.emit(bytecode.Negate, 0, node.Token.Span)
+	case "~":
+		c.emit(bytecode.Complement, 0, node.Token.Span)
 	case "!":
 		c.emit(bytecode.Not, 0, node.Token.Span)
 	default:
@@ -111,10 +113,10 @@ func (c *compiler) prefix(node *ast.PrefixExpression) {
 }
 
 func (c *compiler) infix(node *ast.InfixExpression) {
-	switch node.Operator {
-	case "&&", "||":
+	switch {
+	case node.Operator == "&&" || node.Operator == "||":
 		c.logical(node)
-	case "=", "+=", "-=", "*=", "/=", "%=":
+	case token.IsAssignment(node.Operator):
 		c.assignment(node)
 	default:
 		c.binary(node)
@@ -132,7 +134,7 @@ func (c *compiler) assignment(node *ast.InfixExpression) {
 		return
 	}
 	if node.Operator!="="{
-		operand,valid:=bytecode.BinaryOperand(node.Operator[:1])
+		operand,valid:=bytecode.BinaryOperand(token.CompoundOperator(node.Operator))
 		if _,checked:=c.checked.Operations[node];!valid||!checked{c.fail(node,"missing checked compound operator");return}
 		c.expression(name)
 		c.expression(node.Right)

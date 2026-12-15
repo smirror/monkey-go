@@ -138,10 +138,12 @@ func evalBlockStatement(block *ast.BlockStatement, env *object.Environment) obje
 
 func evalPrefixExpression(operator string, right object.Object) object.Object {
 	if value,ok:=right.(object.DefinedValue);ok {
-		if operator!="-" {return newError("unknown operator: %s%s",operator,value.DefinedType().DefinedName())}
+		if operator!="-" && operator!="~" {return newError("unknown operator: %s%s",operator,value.DefinedType().DefinedName())}
 		return wrapDefinedResult(value,evalPrefixExpression(operator,value.BaseValue()))
 	}
 	switch operator {
+	case "~":
+		return complement(right)
 	case "!":
 		return evalBangOperatorExpression(right)
 	case "-":
@@ -174,6 +176,7 @@ func evalInfixExpression(operator string, left, right object.Object) object.Obje
 		return wrapDefinedResult(l,evalInfixExpression(operator,l.BaseValue(),r.BaseValue()))
 	}
 	if _,ok:=right.(object.DefinedValue);ok{return newError("defined scalar operands require the same type")}
+	if token.IsBitwise(operator) {return bitwise(operator,left,right)}
 	if fixedOperand(left) || fixedOperand(right) {
 		return evalFixedBinary(operator,left,right)
 	}
@@ -260,12 +263,12 @@ func evalIfWithoutElse(body *ast.BlockStatement, condition object.Object, env *o
 }
 
 func evalInfixExpressionNode(node *ast.InfixExpression, env *object.Environment) object.Object {
-	switch node.Operator {
-	case token.ASSIGN:
+	switch {
+	case node.Operator == token.ASSIGN:
 		return evalAssignmentExpression(node, env)
-	case token.PLUS_ASSIGN, token.MINUS_ASSIGN, token.ASTERISK_ASSIGN, token.SLASH_ASSIGN, token.MODULO_ASSIGN:
+	case token.CompoundOperator(node.Operator) != "":
 		return evalCompoundAssignment(node, env)
-	case token.AND, token.OR:
+	case node.Operator == token.AND || node.Operator == token.OR:
 		return evalLogicalExpression(node.Operator, node.Left, node.Right, env)
 	default:
 		return evalBinaryOperands(node, env)

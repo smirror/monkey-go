@@ -22,7 +22,7 @@ func evalPathAssignment(node *ast.InfixExpression, path ast.AssignmentPath, env 
 		return value
 	}
 	if node.Operator != token.ASSIGN {
-		value = evalInfixExpression(compoundOperators[node.Operator], target.old, value)
+		value = evalInfixExpression(token.CompoundOperator(node.Operator), target.old, value)
 		if isEvaluationExit(value) {
 			return value
 		}

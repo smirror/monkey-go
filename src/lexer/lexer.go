@@ -69,22 +69,18 @@ var singleCharacterTokens = map[rune]token.TokenType{
 	'[': token.LBRACKET, ']': token.RBRACKET,
 }
 
-var twoCharacterTokens = map[rune]struct {
-	second   rune
-	matched  token.TokenType
-	fallback token.TokenType
-}{
-	'+': {'=', token.PLUS_ASSIGN, token.PLUS},
-	'-': {'=', token.MINUS_ASSIGN, token.MINUS},
-	'*': {'=', token.ASTERISK_ASSIGN, token.ASTERISK},
-	'%': {'=', token.MODULO_ASSIGN, token.MODULO},
-	'/': {'=', token.SLASH_ASSIGN, token.SLASH},
-	'=': {'=', token.EQ, token.ASSIGN},
-	'!': {'=', token.NOT_EQ, token.BANG},
-	'&': {'&', token.AND, token.ILLEGAL},
-	'|': {'|', token.OR, token.PIPE},
-	'<': {'=', token.LTE, token.LT},
-	'>': {'=', token.GTE, token.GT},
+var operatorStart = map[rune]token.TokenType{
+	'+': token.PLUS, '-': token.MINUS, '*': token.ASTERISK, '/': token.SLASH, '%': token.MODULO,
+	'=': token.ASSIGN, '!': token.BANG, '<': token.LT, '>': token.GT,
+	'&': token.BIT_AND, '|': token.PIPE, '^': token.BIT_XOR, '~': token.COMPLEMENT,
+}
+
+var operatorPair = map[string]token.TokenType{
+	"+=": token.PLUS_ASSIGN, "-=": token.MINUS_ASSIGN, "*=": token.ASTERISK_ASSIGN,
+	"/=": token.SLASH_ASSIGN, "%=": token.MODULO_ASSIGN, "=>": token.FAT_ARROW, "->": token.ARROW,
+	"==": token.EQ, "!=": token.NOT_EQ, "<=": token.LTE, ">=": token.GTE,
+	"&&": token.AND, "||": token.OR, "&=": token.BIT_AND_ASSIGN, "|=": token.BIT_OR_ASSIGN,
+	"^=": token.BIT_XOR_ASSIGN, "<<": token.SHL, ">>": token.SHR,
 }
 
 func (l *Lexer) NextToken() token.Token {
@@ -228,16 +224,6 @@ func newToken(tokenType token.TokenType, r rune) token.Token {
 	return token.Token{Type: tokenType, Literal: string(r)}
 }
 
-// makeTwoCharToken は2文字演算子を処理するヘルパー関数
-func (l *Lexer) makeTwoCharToken(expected rune, twoCharType, oneCharType token.TokenType) token.Token {
-	if l.peekRune() == expected {
-		r := l.r
-		l.readRune()
-		return token.Token{Type: twoCharType, Literal: string(r) + string(l.r)}
-	}
-	return newToken(oneCharType, l.r)
-}
-
 func (l *Lexer) peekRune() rune {
 	if l.readPosition >= len(l.input) {
 		return 0
@@ -247,21 +233,20 @@ func (l *Lexer) peekRune() rune {
 }
 
 func (l *Lexer) readOperator() (token.Token, bool) {
-	if l.r == '=' && l.peekRune() == '>' {
-		tok := l.makeTwoCharToken('>', token.FAT_ARROW, token.ASSIGN)
-		l.readRune()
-		return tok, true
-	}
-	if l.r == '-' && l.peekRune() == '>' {
-		tok := l.makeTwoCharToken('>', token.ARROW, token.MINUS)
-		l.readRune()
-		return tok, true
-	}
-	operator, ok := twoCharacterTokens[l.r]
+	kind, ok := operatorStart[l.r]
 	if !ok {
 		return token.Token{}, false
 	}
-	tok := l.makeTwoCharToken(operator.second, operator.matched, operator.fallback)
+	start := l.position
 	l.readRune()
-	return tok, true
+	if pair, ok := operatorPair[l.input[start:l.readPosition]]; ok {
+		kind = pair
+		l.readRune()
+		shift := kind == token.SHL || kind == token.SHR
+		if shift && l.r == '=' {
+			l.readRune()
+			kind = token.TokenType(l.input[start:l.position])
+		}
+	}
+	return token.Token{Type: kind, Literal: l.input[start:l.position]}, true
 }

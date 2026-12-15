@@ -180,22 +180,22 @@ func (e *encoder) expressionValue(node ast.Expression, env bindings) (term, erro
 func (e *encoder) prefix(n *ast.PrefixExpression, typ *types.Type, env bindings) (term, error) {
 	x, err := e.expression(n.Right, env)
 	if err != nil { return term{}, err }
-	if definedScalar(typ) && types.Equal(x.typ,typ) && n.Operator=="-" {
-		base:=types.ScalarBase(typ)
-		if base.Kind()==types.Float{return e.result(typ,app("fp.neg",x.value),x.safe),nil}
-		if base.Kind()==types.Integer && base.Signed(){
-			v:=e.define("Int",app("-",x.value))
-			return e.result(typ,v,all(x.safe,inRange(v,base))),nil
-		}
+	if !types.Equal(x.typ, typ) {
+		return term{}, unsupported(n, "prefix operand type")
 	}
+	base := types.ScalarBase(typ)
 	switch {
-	case n.Operator == "!" && types.Equal(x.typ, types.Bool) && types.Equal(typ, types.Bool):
+	case n.Operator == "!" && types.Equal(typ, types.Bool):
 		return e.result(typ, app("not", x.value), x.safe), nil
-	case n.Operator=="-" && x.typ.Kind()==types.Float && types.Equal(x.typ,typ):
-		return e.result(typ,app("fp.neg",x.value),x.safe),nil
-	case n.Operator == "-" && x.typ.Kind() == types.Integer && x.typ.Signed() && types.Equal(x.typ, typ):
+	case n.Operator == "~" && base.Kind() == types.Integer:
+		out := e.bitwise("~", base, x, term{safe: "true"})
+		out.typ = typ
+		return out, nil
+	case n.Operator == "-" && base.Kind() == types.Float:
+		return e.result(typ, app("fp.neg", x.value), x.safe), nil
+	case n.Operator == "-" && base.Kind() == types.Integer && base.Signed():
 		v := e.define("Int", app("-", x.value))
-		return e.result(typ, v, app("and", x.safe, inRange(v, typ))), nil
+		return e.result(typ, v, all(x.safe, inRange(v, base))), nil
 	default:
 		return term{}, unsupported(n, "prefix operation")
 	}

@@ -6,11 +6,14 @@ import (
 	"monkey-go/src/types"
 )
 
-func (c *checker) infix(node *ast.InfixExpression, ret *returns) *types.Type {
-	switch node.Operator {
-	case token.ASSIGN, token.PLUS_ASSIGN, token.MINUS_ASSIGN, token.ASTERISK_ASSIGN, token.SLASH_ASSIGN, token.MODULO_ASSIGN:
+func (c *checker) infix(node *ast.InfixExpression, expected *types.Type, ret *returns) *types.Type {
+	switch {
+	case token.IsBitwise(node.Operator):
+		left, right := c.bitwiseOperands(node, expected, ret)
+		return c.binary(node, node.Operator, left, right)
+	case token.IsAssignment(node.Operator):
 		return c.assignment(node, ret)
-	case token.AND, token.OR:
+	case node.Operator == token.AND || node.Operator == token.OR:
 		return c.logicalOperands(node, ret)
 	default:
 		left,right := c.binaryOperands(node,ret)
@@ -85,8 +88,13 @@ func (c *checker) assignValue(node *ast.InfixExpression, read, target *types.Typ
 		}
 		return target
 	}
-	right := c.expression(node.Right, numericOperandHint(node.Right,read), ret)
-	value := c.binary(node, node.Operator[:1], read, right)
+	operator := token.CompoundOperator(node.Operator)
+	hint := numericOperandHint(node.Right, read)
+	if token.IsBitwise(operator) {
+		hint = bitHint(node.Right, read)
+	}
+	right := c.expression(node.Right, hint, ret)
+	value := c.binary(node, operator, read, right)
 	c.require(value, target, node.Span())
 	if value.Kind() == types.Never {
 		return value

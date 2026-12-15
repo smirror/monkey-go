@@ -85,10 +85,11 @@ func (v *validator) expression(expr ast.Expression, depth int) *Failure {
 	case *ast.CallExpression:
 		return v.conversionExpression(n,depth)
 	case *ast.PrefixExpression:
-		if n.Operator != "-" && n.Operator != "!" {
-			return fail(n, "operator %s is not allowed in a constant expression", n.Operator)
+		switch n.Operator {
+		case "-", "!", "~":
+			return v.expression(n.Right, depth+1)
 		}
-		return v.expression(n.Right, depth+1)
+		return fail(n, "operator %s is not allowed in a constant expression", n.Operator)
 	case *ast.InfixExpression:
 		if !allowedInfix(n.Operator) {
 			return fail(n, "operator %s is not allowed in a constant expression", n.Operator)
@@ -150,7 +151,7 @@ func (v *validator) block(owner ast.Node, block *ast.BlockStatement, depth int) 
 
 func allowedInfix(operator string) bool {
 	switch operator {
-	case "+", "-", "*", "/", "%", "==", "!=", "<", ">", "<=", ">=", "&&", "||":
+	case "+", "-", "*", "/", "%", "&", "|", "^", "<<", ">>", "==", "!=", "<", ">", "<=", ">=", "&&", "||":
 		return true
 	default:
 		return false

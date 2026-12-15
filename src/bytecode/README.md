@@ -28,7 +28,8 @@ metadata are in-memory Go structures; there is no persisted bytecode
 file or loader ABI yet.
 
 Supported: scalar literals, checked numeric literal fitting, root let
-and direct assignment, unary/binary arithmetic and comparison, short
+and direct assignment, unary/binary arithmetic and comparison,
+integer complement (Complement), bitwise and checked shifts (Binary), short
 circuit, if/else, top-level return, arrays, tuples, hash map literals and indexing. Arithmetic,
 equality and index semantics reuse the existing value-level operations.
 Hash map pairs are evaluated in source order, key before value. `CheckHashKey`

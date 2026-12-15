@@ -206,16 +206,16 @@ true || false;`
 	}
 }
 
-func TestInvalidLogicalOperators(t *testing.T) {
+func TestBitwiseAndLogicalOperators(t *testing.T) {
 	tests := []struct {
 		input string
 		want  []token.Token
 	}{
-		{"&", []token.Token{{Type: token.ILLEGAL, Literal: "&"}, {Type: token.EOF, Literal: ""}}},
+		{"&", []token.Token{{Type: token.BIT_AND, Literal: "&"}, {Type: token.EOF, Literal: ""}}},
 		{"|", []token.Token{{Type: token.PIPE, Literal: "|"}, {Type: token.EOF, Literal: ""}}},
-		{"&Ħ", []token.Token{{Type: token.ILLEGAL, Literal: "&"}, {Type: token.ILLEGAL, Literal: "Ħ"}, {Type: token.EOF, Literal: ""}}},
+		{"&Ħ", []token.Token{{Type: token.BIT_AND, Literal: "&"}, {Type: token.ILLEGAL, Literal: "Ħ"}, {Type: token.EOF, Literal: ""}}},
 		{"|ż", []token.Token{{Type: token.PIPE, Literal: "|"}, {Type: token.ILLEGAL, Literal: "ż"}, {Type: token.EOF, Literal: ""}}},
-		{"&Ħ&&", []token.Token{{Type: token.ILLEGAL, Literal: "&"}, {Type: token.ILLEGAL, Literal: "Ħ"}, {Type: token.AND, Literal: "&&"}, {Type: token.EOF, Literal: ""}}},
+		{"&Ħ&&", []token.Token{{Type: token.BIT_AND, Literal: "&"}, {Type: token.ILLEGAL, Literal: "Ħ"}, {Type: token.AND, Literal: "&&"}, {Type: token.EOF, Literal: ""}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
@@ -321,5 +321,26 @@ func TestFloatAndIntegerTokenBoundaries(t *testing.T) {
 		if got.Type != expected.Type || got.Literal != expected.Literal {
 			t.Fatalf("got %+v, want %+v", got, expected)
 		}
+	}
+}
+
+func TestBitwiseLongestMatch(t *testing.T) {
+	input := "&=|=^=<<=>>=<<>>~^&&||<=>= & = | ="
+	l := New(input)
+	for _, kind := range []token.TokenType{
+		token.BIT_AND_ASSIGN, token.BIT_OR_ASSIGN, token.BIT_XOR_ASSIGN, token.SHL_ASSIGN, token.SHR_ASSIGN,
+		token.SHL, token.SHR, token.COMPLEMENT, token.BIT_XOR, token.AND, token.OR, token.LTE, token.GTE,
+		token.BIT_AND, token.ASSIGN, token.PIPE, token.ASSIGN,
+	} {
+		got := l.NextToken()
+		if got.Type != kind || got.Literal != string(kind) {
+			t.Fatalf("got %v, expected %s", got, kind)
+		}
+		if input[got.Span.Start.Offset:got.Span.End.Offset] != got.Literal {
+			t.Fatal(got.Span)
+		}
+	}
+	if got := l.NextToken(); got.Type != token.EOF {
+		t.Fatal(got)
 	}
 }

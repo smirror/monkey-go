@@ -111,7 +111,7 @@ func (m *machine) operation(inst bytecode.Instruction, span token.Span) *object.
 	switch inst.Op {
 	case bytecode.Binary, bytecode.Index:
 		return m.binary(inst, span)
-	case bytecode.Negate, bytecode.Not:
+	case bytecode.Negate, bytecode.Not, bytecode.Complement:
 		return m.unary(inst.Op, span)
 	case bytecode.LoopEnter:
 		return m.enterLoop(inst.Arg,nil)
@@ -171,6 +171,9 @@ func (m *machine) unary(op bytecode.Opcode, span token.Span) *object.Error {
 	values, failure := m.take(1)
 	if failure != nil {
 		return failure
+	}
+	if op == bytecode.Complement {
+		return m.push(evaluator.ApplyUnary("~", values[0], span))
 	}
 	if op == bytecode.Not {
 		if _, ok := values[0].(*object.Boolean); !ok {

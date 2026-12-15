@@ -11,6 +11,10 @@ import (
 func TestFixedNumericInference(t *testing.T) {
 	for _,tc:=range []struct{source,want string}{
 		{"let a:i32=-2147483648; a","i32"},
+		{"let mask:u32=0xff00; mask >> 8","u32"},
+		{"~0 & (1 << 5) | u16(1)","u16"},
+		{"let mut a:u128=1<<127; a >>= 1; a|=~0; a","u128"},
+		{"type Flags=u8;const m:Flags=1<<2;let mut a:Flags=1;a|=m;~a","Flags"},
 		{"let a:u8=255; a","u8"},
 		{"let a:u32=4294967295; a","u32"},
 		{"let a:f32=0.1; a","f32"},
@@ -47,6 +51,10 @@ func TestFixedNumericRejections(t *testing.T) {
 		{"let a:i32=-2147483649","integer literal out of range for i32"},
 		{"let a:u8=-1","integer literal out of range for u8"},
 		{"let a:u8=256","integer literal out of range for u8"},
+		{"let a:u8=1; a << 256","integer literal out of range for u8"},
+		{"let a:u8=1; let b=2; a | b","operator | is not defined"},
+		{"let a:u8=1; a & (1+2)","operator & is not defined"},
+		{"let a:u8=1; a ^ i8(1)","operator ^ is not defined"},
 		{"let a:u32=4294967296","integer literal out of range for u32"},
 		{"let a:f32=3.5e38","float literal out of range for f32"},
 		{"let a:f32=16777217","not exactly representable as f32"},

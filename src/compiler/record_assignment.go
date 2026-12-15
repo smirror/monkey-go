@@ -3,6 +3,7 @@ package compiler
 import (
 	"monkey-go/src/ast"
 	"monkey-go/src/bytecode"
+	"monkey-go/src/token"
 )
 
 func (c *compiler) recordAssignment(node *ast.InfixExpression) {
@@ -57,7 +58,7 @@ func (c *compiler) recordAssignmentValue(node *ast.InfixExpression){
 		c.expression(node.Right)
 		return
 	}
-	operand,valid:=bytecode.BinaryOperand(node.Operator[:1])
+	operand,valid:=bytecode.BinaryOperand(token.CompoundOperator(node.Operator))
 	if _,checked:=c.checked.Operations[node];!valid || !checked {
 		c.fail(node,"missing checked compound operator")
 		return

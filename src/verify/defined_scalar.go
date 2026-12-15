@@ -75,7 +75,7 @@ func(e *encoder) definedBinary(n *ast.InfixExpression,typ *types.Type,a,b term)(
 	switch n.Operator{
 	case "==","!=","<","<=",">",">=":
 		return e.compare(n,typ,a,b)
-	case "+","-","*","/","%":
+	case "+","-","*","/","%","&","|","^","<<",">>":
 		if base.Kind()!=types.Integer||!types.Equal(typ,nominal){return term{},unsupported(n,"defined arithmetic result")}
 		out:=e.arithmetic(n.Operator,base,a,b)
 		out.typ=typ

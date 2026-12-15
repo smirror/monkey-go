@@ -69,6 +69,7 @@ const (
 	LoadRootValue
 	ReadFile
 	WriteFile
+	Complement
 )
 
 type Instruction struct {
@@ -108,7 +109,7 @@ func (i Instruction) validate() error {
 			return nil
 		}
 		return fmt.Errorf("unknown binary operator %d", i.Arg)
-	case Pop, Negate, Not, Index, Halt, Return, CheckHashKey, Arguments, MatchFail, ReadFile, WriteFile:
+	case Pop, Negate, Not, Index, Halt, Return, CheckHashKey, Arguments, MatchFail, ReadFile, WriteFile, Complement:
 		if i.Arg == 0 {
 			return nil
 		}
@@ -118,7 +119,7 @@ func (i Instruction) validate() error {
 	}
 }
 
-var binarySymbols = [...]string{"+", "-", "*", "/", "%", "==", "!=", "<", ">", "<=", ">="}
+var binarySymbols = [...]string{"+", "-", "*", "/", "%", "==", "!=", "<", ">", "<=", ">=", "&", "|", "^", "<<", ">>"}
 
 func BinaryOperand(symbol string) (uint32, bool) {
 	for i, candidate := range binarySymbols {

@@ -20,6 +20,16 @@ func literalSource(expr ast.Expression) (ast.Expression,bool) {
 	return expr,false
 }
 
+func IntegerLiteral(expr ast.Expression) bool {
+	source, _ := literalSource(expr)
+	switch source.(type) {
+	case *ast.IntegerLiteral, *ast.WideIntegerLiteral:
+		return true
+	default:
+		return false
+	}
+}
+
 func NumericLiteral(expr ast.Expression) bool {
 	source,_:=literalSource(expr)
 	switch source.(type) {

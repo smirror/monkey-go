@@ -36,6 +36,7 @@ func assertSameValue(t *testing.T, actual, expected object.Object) {
 func TestCheckedBytecodeMatchesInterpreter(t *testing.T) {
 	for _, source := range []string{
 		"", "42", "()", "true", "\"text\"", "1.5", "let x: f64 = 42; x",
+		"let mut x:u8=~0; x &= 3; x <<= 2; x |= 1; x ^= 2; x >>= 1; x",
 		"let mut x = 17; x %= 5; x", "let mut x: i32 = -17; x %= 5; x",
 		"let mut x = 1; x = 2; x", "let x = 1; let x = \"s\"; x",
 		"1 + 2 * 3", "-42", "!(1 == 2)", "1.5 + 2", "9007199254740993 > 9007199254740992.0",

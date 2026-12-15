@@ -7,6 +7,9 @@ func TestComparisonAndModuloPrecedence(t *testing.T) {
 		input string
 		want  string
 	}{
+		{"a | b ^ c & d << e + f == g", "((a | (b ^ (c & (d << (e + f))))) == g)"},
+		{"~x >> 1 << 2", "(((~x) >> 1) << 2)"},
+		{"a <<= b >>= c", "(a <<= (b >>= c))"},
 		{"a + b <= c % d", "((a + b) <= (c % d))"},
 		{"a >= b == c < d", "((a >= b) == (c < d))"},
 		{"a % b * c / d", "(((a % b) * c) / d)"},

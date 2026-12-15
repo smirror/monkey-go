@@ -3,6 +3,7 @@ package verify
 import (
 	"math/big"
 	"monkey-go/src/ast"
+	"monkey-go/src/token"
 	"monkey-go/src/types"
 )
 
@@ -63,7 +64,7 @@ func (e *encoder) binary(n *ast.InfixExpression, typ *types.Type, env bindings) 
 			app("and", a.safe, app("ite", a.value, "true", b.safe))), nil
 	case "==", "!=", "<", "<=", ">", ">=":
 		return e.compare(n, typ, a, b)
-	case "+", "-", "*", "/", "%":
+	case "+", "-", "*", "/", "%", "&", "|", "^", "<<", ">>":
 		if a.typ.Kind() != types.Integer || !types.Equal(a.typ, b.typ) || !types.Equal(typ, a.typ) {
 			return term{}, unsupported(n, "integer arithmetic requires matching widths")
 		}
@@ -87,6 +88,9 @@ func (e *encoder) compare(n *ast.InfixExpression, typ *types.Type, a, b term) (t
 }
 
 func (e *encoder) arithmetic(op string, typ *types.Type, a, b term) term {
+	if token.IsBitwise(op) {
+		return e.bitwise(op, typ, a, b)
+	}
 	safe := app("and", a.safe, b.safe)
 	var value string
 	switch op {
