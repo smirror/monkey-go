@@ -5,6 +5,18 @@ import (
 	"testing"
 )
 
+func TestEnumPartsKeepPayloadPrivate(t *testing.T) {
+	layout, err := types.NewEnum("Size", []types.Variant{{Name: "Known", Payload: []*types.Type{types.I64}}})
+	if err != nil {t.Fatal(err)}
+	value, ok := NewEnum(layout, "Known", []Object{&Integer{Value: 42}})
+	if !ok {t.Fatal("enum construction failed")}
+	owner, tag, payload := value.Parts()
+	if owner != layout || tag != "Known" {t.Fatal("incorrect enum identity")}
+	if len(payload) != 1 {t.Fatal("incorrect enum payload")}
+	payload[0] = &Integer{}
+	if value.Inspect() != "Size.Known(42)" {t.Fatal("parts exposed the payload")}
+}
+
 func TestEnumPayloadIdentityAndEquality(t *testing.T) {
 	variants:=[]types.Variant{{Name:"None"},{Name:"Pair",Payload:[]*types.Type{types.I64,types.Text}}}
 	layout,_:=types.NewEnum("Event",variants)
@@ -13,10 +25,6 @@ func TestEnumPayloadIdentityAndEquality(t *testing.T) {
 	value,ok:=NewEnum(layout,"Pair",values)
 	if !ok || value.Type()!=ENUM_OBJ || value.Inspect()!="Event.Pair(42, hi)" {t.Fatal("enum construction failed")}
 	values[0]=&Integer{Value:0}
-	owner,tag,parts:=value.Parts()
-	if owner!=layout || tag!="Pair" {t.Fatal("incorrect enum identity")}
-	if len(parts)!=2 {t.Fatal("incorrect enum payload")}
-	parts[0]=&Integer{Value:0}
 	payload,ok:=value.Match(layout,"Pair")
 	if !ok || payload[0].Inspect()!="42" {t.Fatal("payload alias")}
 	payload[0]=&Integer{Value:99}

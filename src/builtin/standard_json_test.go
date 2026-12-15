@@ -88,13 +88,17 @@ func TestJSONHostBoundary(t *testing.T) {
 			t.Fatal(s, got)
 		}
 	}
-	for _, s := range []string{"{\"k\":null,\"k\":true}", `{"k":{},"\u006b":"v"}`} {
-		if got := decodeJSON(str(s), null); got.Inspect() != "Err(duplicate_key)" {
-			t.Fatal(s, got)
-		}
-	}
 	if got := decodeJSON(str("0"), value("Number", str("0"))); got.Type() != object.ERROR_OBJ {
 		t.Fatal(got)
+	}
+}
+
+func TestJSONDuplicateNames(t *testing.T) {
+	null := jsonNull(t)
+	for _, s := range []string{`{"k":null,"k":true}`, `{"k":{},"\u006b":"v"}`} {
+		if got := decodeJSON(&object.String{Value: s}, null); got.Inspect() != "Err(duplicate_key)" {
+			t.Fatal(s, got)
+		}
 	}
 }
 
