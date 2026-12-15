@@ -34,11 +34,11 @@ func TestFileGrantsBelongToRuntime(t *testing.T) {
 		{fileio.Access{}, "(Err(permission_denied), Err(permission_denied))"},
 	} {
 		opts := Options{Files: tc.files}
-		assertFileExecution(t, p, opts, tc.want)
+		assertHostExecution(t, p, opts, tc.want)
 	}
 }
 
-func assertFileExecution(t *testing.T, p *bytecode.Program, opts Options, want string) {
+func assertHostExecution(t *testing.T, p *bytecode.Program, opts Options, want string) {
 	t.Helper()
 	sessionResult, accepted := NewSession(opts).Append(p)
 	if !accepted {
@@ -54,8 +54,8 @@ func assertFileExecution(t *testing.T, p *bytecode.Program, opts Options, want s
 	}
 }
 
-func TestFileOperationsRejectMissingOperands(t *testing.T) {
-	for _, op := range []bytecode.Opcode{bytecode.ReadFile, bytecode.WriteFile, bytecode.ReadBytes, bytecode.WriteBytes} {
+func TestHostOperationsRejectMissingOperands(t *testing.T) {
+	for _, op := range []bytecode.Opcode{bytecode.ReadFile, bytecode.WriteFile, bytecode.ReadBytes, bytecode.WriteBytes, bytecode.HostCallI64} {
 		p := programForTest(t, bytecode.Instruction{Op: op}, bytecode.Instruction{Op: bytecode.Halt})
 		assertVMFailure(t, p, "stack underflow")
 	}
@@ -68,7 +68,17 @@ func TestVMByteFileAuthority(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = root.Close() }()
-	assertFileExecution(t, program, Options{Files: fileio.Access{Root: root, Write: true}}, "(Ok(2), Err(permission_denied))")
-	assertFileExecution(t, program, Options{Files: fileio.Access{Root: root, Read: true}}, "(Err(permission_denied), Ok([255, 0]))")
-	assertFileExecution(t, program, Options{}, "(Err(permission_denied), Err(permission_denied))")
+	assertHostExecution(t, program, Options{Files: fileio.Access{Root: root, Write: true}}, "(Ok(2), Err(permission_denied))")
+	assertHostExecution(t, program, Options{Files: fileio.Access{Root: root, Read: true}}, "(Err(permission_denied), Ok([255, 0]))")
+	assertHostExecution(t, program, Options{}, "(Err(permission_denied), Err(permission_denied))")
+}
+
+func TestVMHostGrantBelongsToExecution(t *testing.T) {
+	program := compileVMModuleFixture(t, `import("std:host").callI64("twice",21)`, nil)
+	opts := Options{CallI64: func(name string, n int64) (int64, bool) { return 2 * n, name == "twice" }}
+	assertHostExecution(t, program, opts, "Ok(42)")
+	assertHostExecution(t, program, Options{}, "Err(permission_denied)")
+	if _, ok := bytecode.BuiltinOperand("hostCallI64"); ok {
+		t.Fatal("host callback leaked into value operands")
+	}
 }

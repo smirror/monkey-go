@@ -96,3 +96,12 @@ func TestStandardFileAccessIsSeparate(t *testing.T) {
 	}
 	typedFailureWant(t, s, `fs.writeBytes("data",[256])`, "u8")
 }
+
+func TestStandardHostCall(t *testing.T) {
+	s := NewSession(Options{Typed: true, CallI64: func(name string, n int64) (int64, bool) { return 2 * n, name == "twice" }})
+	executeTypedWant(t, s, `let host=import("std:host");host.callI64("twice",21)`, "Ok(42)")
+	executeTypedWant(t, s, `host.callI64("missing",4)`, "Err(callback_failed)")
+	typedFailureWant(t, s, `hostCallI64("twice",21)`, "identifier not found")
+	denied := NewSession(Options{Typed: true})
+	executeTypedWant(t, denied, `import("std:host").callI64("twice",21)`, "Err(permission_denied)")
+}

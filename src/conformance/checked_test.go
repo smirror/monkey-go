@@ -16,7 +16,7 @@ func checkedInterpreter(options engine.Options) Session {
 }
 
 func checkedVM(o engine.Options) Session {
-	return vmrepl.NewSessionWithModules(vm.Options{Stdout: o.Stdout, Stdin: o.Stdin, Args: o.Args, Files: o.Files}, o.Modules)
+	return vmrepl.NewSessionWithModules(vm.Options{Stdout: o.Stdout, Stdin: o.Stdin, Args: o.Args, Files: o.Files, CallI64: o.CallI64}, o.Modules)
 }
 
 // Each side owns its own input cursor, output and session. Also compare the

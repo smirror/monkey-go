@@ -231,6 +231,13 @@ reconcile actual initialized namespace identities and preserve earlier
 closures without executing module initialization twice. The CLI supports
 explicit --module-root for run and repl; general file I/O remains separate.
 
+### Host callbacks
+
+The zero-operand HostCallI64 instruction consumes a String and an i64,
+then pushes a Result. The machine uses the current session's dispatcher.
+No host function pointers enter the constant pool, value builtin table
+or module source. See [the grant contract](../../docs/reference/standard-library.md#host-callbacks).
+
 ### File capabilities
 
 Direct calls to `read_file(path)` and `write_file(path, text)` emit ReadFile

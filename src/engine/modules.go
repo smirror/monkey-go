@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"monkey-go/src/builtin"
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/evaluator"
 	"monkey-go/src/fileio"
@@ -32,6 +33,7 @@ const maxModuleDepth = 64
 type moduleLoader struct {
 	options ModuleOptions
 	runtime evaluator.RuntimeOptions
+	host builtin.I64Host
 	ready   map[modulePath]object.Object
 	loading map[modulePath]bool
 	checked *moduleGraph // non-nil only in typed sessions

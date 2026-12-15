@@ -23,8 +23,17 @@ func StandardFunctions() iter.Seq[StandardFunction] {
 }
 
 // ModuleFunctions binds private host calls only in the declaring module.
-// Checking passes a zero grant. File operations use dedicated VM instructions.
 func ModuleFunctions(module string, files fileio.Access) iter.Seq[StandardFunction] {
+	return ModuleFunctionsWithHost(module, files, nil)
+}
+
+// ModuleFunctionsWithHost binds session capabilities after checking.
+func ModuleFunctionsWithHost(module string, files fileio.Access, host I64Host) iter.Seq[StandardFunction] {
+	if module == "std:host" {
+		return slices.Values([]StandardFunction{
+			primitive(module, "hostCallI64", CallI64(host), resultOf(types.I64), types.Text, types.I64),
+		})
+	}
 	if module == "std:fs" {
 		return slices.Values([]StandardFunction{
 			primitive(module, "fsReadBytes", ReadBytes(files), resultOf(byteArrayType), types.Text),

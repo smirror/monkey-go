@@ -50,7 +50,7 @@ no global function or receiver method. The sources are compiled into the
 same release as the executable or Go host. Changing them requires a rebuild.
 
 The names `std:seq`, `std:search`, `std:option`, `std:result`, `std:math`,
-`std:bytes`, `std:csv`, `std:json`, `std:regex`, `std:time`, `std:test` and `std:fs` are exact and independent
+`std:bytes`, `std:csv`, `std:json`, `std:regex`, `std:time`, `std:test`, `std:host` and `std:fs` are exact and independent
 of the importer's location. An unknown `std:`
 name fails during checking and is
 never sent to a host loader. Ordinary paths such as `seq.mk` still require
@@ -611,6 +611,25 @@ CLI scripts receive standard input. REPL source collection and program
 input consume the same buffered line stream sequentially: while a program
 calls input, the next line is data, even if it spells exit. Only the REPL
 source collector recognizes exit and multiline syntax.
+
+## Host callbacks
+
+Checked programs can call a function supplied by the embedding application.
+`std:host.callI64(name: String, value: i64) -> Result[i64, String]`
+evaluates its arguments once in order and calls the host synchronously.
+
+```monkey
+let host = import("std:host")
+host.callI64("next", 41) // Err(permission_denied) in the CLI
+```
+
+The [Go host](typed-execution.md#embedding-in-go) supplies the dispatcher
+for one execution session. All modules in that session can use it. Without
+a dispatcher the result is `Err(permission_denied)`. A missing name or a
+failed call returns `Err(callback_failed)`. Monkey never loads a native
+library or looks up symbols by itself. Type checking, compilation and SMT
+verification never invoke the dispatcher. Arbitrary host behavior cannot
+be verified by the SMT backend.
 
 ## File access
 

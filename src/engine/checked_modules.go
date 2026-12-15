@@ -130,7 +130,7 @@ func (l *moduleLoader) evaluateChecked(name modulePath) object.Object {
 	plan:=l.checked.plans[name]
 	if plan==nil {return moduleError("typed import has no checked source snapshot: %s",name)}
 	env:=l.environment(name)
-	for fn := range builtin.ModuleFunctions(string(name), l.runtime.Files) {
+	for fn := range builtin.ModuleFunctionsWithHost(string(name), l.runtime.Files, l.host) {
 		env.Set(fn.Name, fn.Value)
 	}
 	finish:=env.BeginNominalMethodTransaction()
