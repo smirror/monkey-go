@@ -133,17 +133,23 @@ func (w *workspace) complete(d *document, n int) []completion {
 		return nil
 	}
 	a := d.result.Analysis
-	_, binding := bindingAt(a, receiver)
-	layout := a.BindingTypes[binding]
+	id, binding := bindingAt(a, receiver)
+	if id == nil {
+		return nil
+	}
+	return d.members(a.BindingTypes[binding])
+}
+
+func (d *document) members(layout *types.Type) []completion {
 	var out []completion
 	if layout.IsModuleNamespace() {
 		for _, x := range d.session.ModuleExports(layout) {
 			out = append(out, completion{x.Name, x.Signature})
 		}
-	} else {
-		for _, x := range layout.Fields() {
-			out = append(out, completion{x.Name, typecheck.Display(x.Type)})
-		}
+		return out
+	}
+	for _, x := range layout.Fields() {
+		out = append(out, completion{x.Name, typecheck.Display(x.Type)})
 	}
 	return out
 }
