@@ -38,7 +38,10 @@ func TestMacroTraceAcrossSubmissions(t *testing.T) {
 		t.Fatal(got)
 	}
 	stack := got.Diagnostics[0].Stack
-	if len(stack) != 2 || stack[0].File != "use.mk" || stack[1].File != "call.mk" {
+	if len(stack) != 2 {
+		t.Fatal(stack)
+	}
+	if stack[0].File != "use.mk" || stack[1].File != "call.mk" {
 		t.Fatal(stack)
 	}
 	next := run(Step{File: "ok.mk", Source: `f(1)`})
