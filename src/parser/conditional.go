@@ -12,11 +12,14 @@ func (p *Parser) parseConditionalHeader() (*ast.Pattern, ast.Expression) {
 	}
 	p.nextToken()
 	pattern := p.parsePattern()
-	if pattern == nil || !p.uniquePatternBinders(pattern) || !p.expectPeek(token.ASSIGN) {
+	if pattern == nil || !p.uniquePatternBinders(pattern) {
 		return nil, nil
 	}
 	if pattern.Kind == ast.BindingPattern || pattern.Kind == ast.WildcardPattern {
 		p.addError("conditional let requires a pattern that can fail", pattern.Token)
+		return nil, nil
+	}
+	if !p.expectPeek(token.ASSIGN) {
 		return nil, nil
 	}
 	p.nextToken()
