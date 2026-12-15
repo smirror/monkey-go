@@ -123,12 +123,16 @@ def measure_processes(binary, directory, env, samples):
     (directory / "entry.mk").write_text(
         'let lib=import("lib.mk"); print(lib.add(2))\n'
     )
+    (directory / "loop.mk").write_text("let mut sum=0;for i in range(1000){sum+=i};print(sum)\n")
     cases = [
         ("help", ["help"], None),
         ("check_short", ["check", "short.mk"], ""),
         ("check_typed_short", ["check", "--types", "short.mk"], ""),
         ("run_short", ["run", "short.mk"], "42\n"),
         ("run_typed_short", ["run", "--types", "short.mk"], "42\n"),
+        ("run_vm_short", ["run", "--engine=vm", "short.mk"], "42\n"),
+        ("run_interp_loop", ["run", "--types", "loop.mk"], "499500\n"),
+        ("run_vm_loop", ["run", "--engine=vm", "loop.mk"], "499500\n"),
         ("run_typed_data", ["run", "--types", "data.mk"], "6000\n"),
         ("run_typed_module", ["run", "--types", "--module-root", ".", "entry.mk"], "42\n"),
     ]
