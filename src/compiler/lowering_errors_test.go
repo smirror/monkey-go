@@ -121,10 +121,13 @@ func TestIndexedAssignmentLowering(t *testing.T) {
 	if c.instructions[len(c.instructions)-1].Op!=bytecode.UpdateCommit{t.Fatal("missing path commit")}
 }
 
-func TestValueSliceRequiresInterpreter(t *testing.T) {
+func TestValueSliceUsesClippedBounds(t *testing.T) {
 	c := testCompiler(t, "[1,2][:1]")
 	c.statements(c.checked.Analysis.Program.Statements)
-	assertLoweringFailure(t, c, "unsupported compiled expression: value slice")
+	if c.failure!=nil{t.Fatal(c.failure)}
+	last:=c.instructions[len(c.instructions)-1]
+	member,ok:=bytecode.CollectionMemberSpec(last.Arg)
+	if last.Op!=bytecode.CollectionMember || !ok || member.Name!="slice" || member.Arity!=3 {t.Fatal(last)}
 }
 
 func TestInvalidStructPatternLayout(t *testing.T) {

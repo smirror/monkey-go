@@ -1,6 +1,7 @@
 package compiler
 
 import (
+	"math"
 	"monkey-go/src/ast"
 	"monkey-go/src/bytecode"
 	"monkey-go/src/literalfit"
@@ -95,7 +96,7 @@ func (c *compiler) collection(node ast.Expression) {
 		}
 		c.emit(bytecode.HashMap, uint32(len(n.Pairs)), n.Span())
 	case *ast.SliceExpression:
-		c.fail(n, "unsupported compiled expression: value slice")
+		c.sliceExpression(n)
 	case *ast.IndexExpression:
 		c.indexExpression(n)
 	default:
@@ -212,4 +213,21 @@ func(c *compiler) explicitSpecialization(n *ast.IndexExpression){
 	default:
 		c.fail(n,"compiled explicit specialization requires a named function")
 	}
+}
+
+func (c *compiler) sliceExpression(n *ast.SliceExpression) {
+	c.expression(n.Left)
+	c.sliceBound(n.Start, 0, n.Span())
+	// Both Array and String clip positive bounds to the logical length.
+	c.sliceBound(n.Stop, math.MaxInt64, n.Span())
+	op, _ := bytecode.MemberCallOperand("slice", 3)
+	c.emit(bytecode.CollectionMember, op, n.Span())
+}
+
+func (c *compiler) sliceBound(bound ast.Expression, fallback int64, span token.Span) {
+	if bound == nil {
+		c.constant(bytecode.Literal{Kind: types.Integer, Integer: fallback}, span)
+		return
+	}
+	c.expression(bound)
 }

@@ -12,7 +12,7 @@ func TestPersistentMachineReusesClosures(t *testing.T){
  runtime:=NewSession(Options{})
  for _,tc:=range []struct{source,want string}{
   {"let mut x=40","40"},
-  {"fn read()->i64{x}","<compiled function>"},
+  {"fn read()->i64{x}","fn(){\nx\n}"},
   {"x+=2","42"},
   {"read()","42"},
  }{

@@ -9,6 +9,7 @@ import (
 // Function is a statically addressed, immutable code region. End is exclusive.
 // Parameters occupy slots [0, Arity); each invocation gets independent slots.
 type Function struct {
+	Display string
 	Signature *types.Type // checked closure type for nominal wrapping
 	Entry uint32
 	End uint32

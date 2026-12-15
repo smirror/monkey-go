@@ -26,6 +26,13 @@ func TestCollectionRuntimePipelines(t *testing.T){
 		{`let a={"x":[[1],[2]]};(a["x",1,0],a["y",1/0,0])`,"(2, None)"},
 		{`let t:Tensor[i64]=[1,2];t[1/0,1/0]`,"None"},
 		{`[1].iter().map(fn(x){1/0}).take(0).collect()`,"[]"},
+		{`[3,1,2].sort().reverse()[1:]`,"[2, 1]"},
+		{`" 日本🙂 ".trim()[-2:]`,"本🙂"},
+		{`ok(21).andThen(fn(x){ok(x*2)})`,"Ok(42)"},
+		{`err("oops").orElse(fn(e){ok(e.len())})`,"Ok(4)"},
+		{`fn f(o:Option[i64])->Option[i64]{some(o?+1)};(f(none()),f(some(41)))`,"(None, Some(42))"},
+		{`fn f()->Result[i64,String]{ok(err("bad")?)};f()`,"Err(bad)"},
+		{`fn id[T](x:T)->T{x};let f:fn(i64)->i64=id;f`,"fn(x){\nx\n}"},
 	}{
 		t.Run(tc.source,func(t *testing.T){
 			p,reports:=compiler.Compile(engine.AnalyzeTypes("iterator.mk",tc.source))
@@ -67,4 +74,13 @@ func TestCallbackRuntimeError(t *testing.T){
 	p,reports:=compiler.Compile(engine.AnalyzeTypes("iterator.mk",`[1].iter().map(fn(x){x/0}).collect()`))
 	if len(reports)!=0{t.Fatal(reports)}
 	assertVMFailure(t,p,"division by zero")
+}
+func TestMalformedSliceAndPropagation(t *testing.T){
+ if _,ok:=sliceValue([]object.Object{&object.Array{},&object.String{},&object.Integer{}}).(*object.Error);!ok{t.Fatal("bad slice bound accepted")}
+ m:=machine{}
+ if m.propagate()==nil{t.Fatal("no function")}
+ m.calls=[]callFrame{{}}
+ if m.propagate()==nil{t.Fatal("no operand")}
+ m.stack=[]object.Object{&object.Integer{}}
+ if m.propagate()==nil{t.Fatal("non-tagged operand")}
 }

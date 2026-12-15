@@ -75,6 +75,10 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 
 func(p *Program) validateMatchInstruction(inst Instruction,pc int)error{
 	switch inst.Op{
+	case Propagate:
+		i:=p.functionAt(pc)
+		if i<0 || p.Functions[i].Thunk {return fmt.Errorf("propagation requires a function boundary")}
+		return nil
 	case EnumNew:return p.validateEnumOperand(inst.Arg)
 	case MatchPattern:return p.validateMatchOperand(inst.Arg,p.slotLimit(pc))
 	default:return p.validateSessionInstruction(inst,pc)

@@ -2,6 +2,7 @@ package compiler
 
 import(
  "bytes"
+ "strings"
  "testing"
  "monkey-go/src/engine"
  "monkey-go/src/bytecode"
@@ -32,7 +33,7 @@ func TestCompilerSessionRejectsWithoutCommit(t *testing.T){
  first:=compileSessionSource(t,&s,analysis,"let n=42")
  if _,reports:=s.Compile(nil);len(reports)==0{t.Fatal("nil analysis accepted")}
  staged:=analysis.Fork()
- if _,reports:=s.Compile(staged.Analyze("repl.mk","[1,2][:1]"));len(reports)==0{t.Fatal("unsupported source accepted")}
+ if _,reports:=s.Compile(staged.Analyze("repl.mk","["+strings.Repeat("1,",bytecode.MaxStack)+"1;]"));len(reports)==0{t.Fatal("unsupported source accepted")}
  second:=compileSessionSource(t,&s,analysis,"n")
  if !bytes.HasPrefix(second.Code,first.Code){t.Fatal("rejected source mutated image")}
  bindings:=s.ExecutedBindings(func(slot uint32)bool{return slot==0})

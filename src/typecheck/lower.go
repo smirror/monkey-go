@@ -216,3 +216,11 @@ func eraseFunctionAnnotations(node *ast.FunctionLiteral) *ast.FunctionLiteral {
 	}
 	return &out
 }
+// FunctionDisplay erases annotations and renders the checked body before
+// compilation. Bytecode only retains the printable text.
+
+func (r *Result) FunctionDisplay(fn *ast.FunctionLiteral) string {
+	lower := interpreterLowering{result: r}
+	body := ast.Rewrite(fn.Body, lower.node).(*ast.BlockStatement)
+	return ast.FunctionDisplay(eraseFunctionAnnotations(fn).Parameters, body)
+}

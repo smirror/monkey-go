@@ -24,6 +24,9 @@ func (c *compiler) recordExpression(node ast.Expression) {
 	switch n := node.(type) {
 	case *ast.MacroExpansion:
 		c.block(n.Body)
+	case *ast.PropagateExpression:
+		c.expression(n.Operand)
+		c.emit(bytecode.Propagate,0,n.Span())
 	case *ast.MatchExpression:
 		c.matchExpression(n)
 	case *ast.RecordLiteral:

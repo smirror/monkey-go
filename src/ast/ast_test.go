@@ -37,3 +37,9 @@ func TestFloatLiteralSyntax(t *testing.T) {
 		t.Fatalf("string = %q", got)
 	}
 }
+func TestFunctionDisplay(t *testing.T) {
+	params := []*Identifier{{Value: "x", ByName: true}, {Value: "y", Mutable: true}}
+	if got := FunctionDisplay(params, &BlockStatement{}); got != "fn(lazy x,mut y){\n\n}" {
+		t.Fatal(got)
+	}
+}

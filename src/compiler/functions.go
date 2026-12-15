@@ -54,10 +54,18 @@ func (c *compiler) queueFunction(q queuedFunction, signature *types.Type) {
 	index:=uint32(len(c.queued))
 	c.queued=append(c.queued,q)
 	c.program.Functions=append(c.program.Functions,bytecode.Function{
-		Signature: signature,
+		Signature: signature,Display:c.functionDisplay(q),
 		Arity:uint32(len(q.params)),Captures:sources,ByName:modes,Thunk:q.expr!=nil,
 	})
 	c.emit(bytecode.MakeClosure,index,q.node.Span())
+}
+
+func (c *compiler) functionDisplay(q queuedFunction) string {
+	fn, ok := q.node.(*ast.FunctionLiteral)
+	if !ok || q.expr != nil {
+		return ""
+	}
+	return c.checked.FunctionDisplay(fn)
 }
 
 // Queue bodies instead of embedding nested regions. All function regions

@@ -103,10 +103,10 @@ func TestVMModuleFailureDoesNotPublishNamespace(t *testing.T){
 func TestVMModuleRejectsBeforeEffects(t *testing.T){
 	var out bytes.Buffer
 	s,_:=newModuleFixture(map[string]string{
-		"bad.mk":`print("must not run");{"x":[1,2][:1]}`,
+		"bad.mk":`print("must not run");{"x":`+oversizedMatrix()+`}`,
 		"cycle.mk":`let self=import("cycle.mk");{"self":self}`,
 	},&out)
-	fail(t,s,`print("entry");import("bad.mk")`,"unsupported")
+	fail(t,s,`print("entry");import("bad.mk")`,"oversized matrix")
 	fail(t,s,`import("cycle.mk")`,"cyclic")
 	if out.Len()!=0{t.Fatal(out.String())}
 }
