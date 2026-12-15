@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"maps"
 	"slices"
 	"testing"
 )
@@ -11,27 +12,21 @@ func TestStandardModuleCache(t *testing.T) {
 		"app/seq.mk": `let lib=import("std:seq");{"n":lib.fold(range(4).iter(),0,fn(total,x){total+x})}`,
 	}}
 	s := NewTypeSessionWithModules(ModuleOptions{Source: host, Entry: "app/main.mk"})
-	analyze := func(source string) {
-		t.Helper()
-		if r := s.Analyze("main.mk", source); len(r.Diagnostics) != 0 {
-			t.Fatal(r.Diagnostics)
-		}
-	}
-	analyze("42")
+	analyzeForkFixture(t, s, "42")
 	if len(s.CheckedModules()) != 0 {
 		t.Fatal("eager standard module load")
 	}
-	analyze(`let seq=import("std:seq");seq.zip([1],["a"])`)
+	analyzeForkFixture(t, s, `let seq=import("std:seq");seq.zip([1],["a"])`)
 	first := s.CheckedModules()
 	if len(first) != 1 || len(host.reads) != 0 {
 		t.Fatal("unexpected module source", host.reads)
 	}
-	analyze(`import("std:seq").zip([true],[42])`)
+	analyzeForkFixture(t, s, `import("std:seq").zip([true],[42])`)
 	if !slices.Equal(first, s.CheckedModules()) {
 		t.Fatal("changed snapshot")
 	}
-	analyze(`let user=import("seq.mk");user.n`)
-	if len(host.reads) != 1 || host.reads["app/seq.mk"] != 1 {
+	analyzeForkFixture(t, s, `let user=import("seq.mk");user.n`)
+	if !maps.Equal(host.reads, map[string]int{"app/seq.mk": 1}) {
 		t.Fatal(host.reads)
 	}
 	if len(s.CheckedModules()) != 2 {
