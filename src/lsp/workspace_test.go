@@ -148,7 +148,7 @@ func TestLexicalBindings(t *testing.T) {
 
 func TestMemberCompletionBoundaries(t *testing.T) {
 	w := project(t)
-	for _, text := range []string{"", "missing.", "let x=1;x.", "let m=;", `"m."`, "m // x.", "42."} {
+	for _, text := range []string{"", "missing.", "let x=1;x.", "let m=;", `struct C{x:i64};let c=C{x:42};c.x.`, `"m."`, "m // x.", "42."} {
 		d := w.add("entry.mk", text)
 		if got := w.complete(d, len(text)); len(got) != 0 {
 			t.Fatal(text, got)
