@@ -5,6 +5,7 @@ import (
 	"monkey-go/src/engine"
 	"monkey-go/src/jit"
 	"monkey-go/src/lexer"
+	"monkey-go/src/object"
 	"monkey-go/src/token"
 	"monkey-go/src/verify"
 	"os/exec"
@@ -106,4 +107,20 @@ func BenchmarkPipelineSMT(b *testing.B) {
 			}
 		}
 	})
+}
+
+func BenchmarkPipelineFilledReshape(b *testing.B) {
+	base, ok := object.NewFilledTensor([]int{128, 64}, &object.Integer{Value: 3}, 8192)
+	if !ok {
+		b.Fatal("invalid fill")
+	}
+	var flat *object.Tensor
+	for b.Loop() {
+		flat, ok = base.Reshape([]int{8192})
+	}
+	if !ok || flat.Len() != 8192 {
+		b.Fatal("invalid reshape")
+	}
+	value, _ := flat.At(-1)
+	requirePerformanceValue(b, value, "INTEGER", "3")
 }

@@ -9,8 +9,8 @@ the baseline. No performance claim follows from adding a type or a VM opcode.
 ## Reproduce
 
 Use the Go version in go.mod. The in-process benchmarks work on supported
-Go platforms; fresh-process peak RSS collection currently requires Linux,
-Python 3 and GNU /usr/bin/time. No additional Python package is required.
+Go platforms; fresh-process peak RSS collection requires Python 3.9+ and
+/usr/bin/time on Linux (GNU) or macOS (BSD). No additional Python package is required.
 
 ```sh
 go test ./src/conformance -run '^TestPerformance'
@@ -26,7 +26,7 @@ python3 scripts/performance.py --output /tmp/monkey-perf-after \
 
 The script builds a standalone CLI (build time is excluded), checks exact
 process exit status/output, records wall-clock fresh-process time and
-samples maximum resident set size with GNU time separately. Each process
+samples maximum resident set size with /usr/bin/time separately. Each process
 is new; OS executable/file caches are deliberately warm. It is not a
 cold-disk or machine-boot benchmark. No network or external datasets are
 used. The output includes all samples, Go benchmark output, environment,
@@ -38,22 +38,26 @@ uploads these files as an artifact.
 
 | Workload | Fixed operation | Scope |
 | --- | --- | --- |
+| vm_iterator_128 | filter and take a mapped range | typed interpreter, VM |
+| vm_mixed_update_128 | update a record in an array | typed interpreter, VM |
+| vm_enum_match_128 | construct and match tagged values | typed interpreter, VM |
+| vm_dynamic_128 | call through an interface | typed interpreter, VM |
 | short | scalar branch and result 42 | typed interpreter, existing VM |
 | array_literal_256 | construct 256 integers and read final element | typed interpreter, existing VM |
-| arithmetic_1000 | sum 0 through 999 | typed interpreter |
+| arithmetic_1000 | sum 0 through 999 | typed interpreter, VM |
 | strings_200 | trim/split/length 200 times | typed interpreter |
 | array_build_scan_256 | value-preserving repeated push, then sum | typed interpreter |
 | array_u8_build_scan_128 | fixed-width array build and widening scan | typed interpreter |
 | array_mixed_scan_200 | union-valued array and equality | typed interpreter |
 | nested_updates_200 | repeated path updates, verify original unchanged | typed interpreter |
-| closure_lazy_200 | captured function, skipped failing lazy argument | typed interpreter |
+| closure_lazy_200 | captured function, skipped failing lazy argument | typed interpreter, VM |
 | macro | hygienic expansion and arithmetic | typed interpreter |
 | data_rows_300 | split rows, safe lookup, conversion, aggregate | typed interpreter |
 | repl_repeat | repeat a call in one prepared typed session | typed interpreter |
 | module_first_import | fresh session, check and initialize module | typed interpreter |
 | module_cached_import | same checked/initialized module in one session | typed interpreter |
 
-For the first eleven sources, the phases are:
+For the source fixtures above, the phases are
 
 - fresh_typed: new engine session, parse, macro expansion, checking,
   lowering, interpreter execution and executed-state reconciliation.
@@ -64,7 +68,7 @@ For the first eleven sources, the phases are:
 - lower: checked interpreter AST lowering.
 - interp_execute: fresh runtime environment plus evaluation of the
   previously lowered program. No REPL state reconciliation.
-- vm_compile (two supported cases): lower the same checked program to
+- vm_compile (fixtures marked vm): lower the same checked program to
   bytecode including validation.
 - vm_execute: validate and execute the previously compiled bytecode with
   fresh VM state.
@@ -79,7 +83,7 @@ Each benchmark operation is one entire fixed workload, not one primitive
 instruction; ns/op, B/op and allocs/op must be interpreted accordingly.
 The phase results are independent microbenchmarks, not a literal sum
 whose parts exactly reproduce total latency. B/op counts total allocations
-per operation, not live heap or RSS. For the two VM cases the exact
+per operation, not live heap or RSS. For the VM cases the exact
 result and type are checked on both paths before timing.
 
 ## Interpretation and regression policy
@@ -127,12 +131,111 @@ go tool pprof -top -alloc_space /tmp/monkey-memory.pprof
 These profiles identify allocation/copy and CPU hotspots before considering
 contiguous arrays, representation changes or arithmetic specialization.
 Keep semantics unchanged: no mandatory user-visible manual copies or
-ownership syntax. The interpreter baseline is independent of further VM
-work; comparisons for modules, loops, closures and typed narrow-width
-values must wait until the VM actually supports them.
+ownership syntax. Consult the vm flag in performance_workloads_test.go for the measured subset.
 
 ## Recorded baseline
 
 [Initial CI measurements (2026-12-07)](baselines/2026-12-07.md) preserve the
 measured environment, all observed medians/ranges, artifact and initial
 bottleneck hypotheses. Use a stable-machine rerun for optimization decisions.
+
+## Paired investigation
+
+Start with a clean revision and a representative slow command. Choose an
+unused experiment directory in WORK and a new report path in RESULTS.
+Keep Go caches and temporary output on the experiment volume. Run from
+the repository root with Bash. Set BASE to a trusted commit and use the
+same toolchain and flags for both builds. The example overlays the new
+benchmark files on both copies so older revisions run identical fixtures.
+
+```bash
+set -eu -o pipefail
+mkdir -p "$WORK/tmp"
+export TMPDIR="$WORK/tmp" GOCACHE="$WORK/cache" GOPATH="$WORK/go"
+export GOMAXPROCS=1 GOGC=100 GOMEMLIMIT=off GODEBUG=
+for side in before after; do
+  rev="$BASE"
+  if [ "$side" = after ]; then rev=HEAD; fi
+  mkdir "$WORK/$side"
+  git archive "$rev" | tar -x -C "$WORK/$side"
+  cp src/conformance/*benchmark*_test.go src/conformance/performance_workloads_test.go "$WORK/$side/src/conformance/"
+  (cd "$WORK/$side"
+   go test -count=1 ./...
+   go test -trimpath -c -o "$WORK/$side.test" ./src/conformance
+   go build -trimpath -buildvcs=false -o "$WORK/$side.cli" .)
+done
+python3 scripts/performance_pairs.py "$WORK/before" "$WORK/after" "$RESULTS"
+```
+
+Check both revisions for fixture compatibility before overlaying tests.
+Record the two commit IDs, tool versions, host and any local patch with
+the report. Run the two CLIs and test binaries only from trusted builds.
+The runner saves binary SHA-256s, raw output, samples and pairs.csv.
+It alternates AB and BA over 12 pairs. Each Go cell runs for a target
+75 ms per sample. CLI time and peak RSS use separate warm-cache launches.
+The large CLI rows cover a 100,000-step loop, an iterator taking 4,096
+elements and a 512×512 tensor reduction.
+
+The CSV gives each side's median and sample variance, followed by the
+median and third and tenth order statistics of the paired differences
+(after minus before, in the row's units). Under independent pairs this
+is a distribution-free 96.14% interval for the median difference. Treat
+intervals containing zero as inconclusive. This is a per-row interval.
+Recheck outliers and suspected regressions separately when surveying
+many rows. Never promote a noisy timing solely on a point estimate.
+
+The expanded suite includes lexing, checked matrix expressions, filled
+tensor reshaping, dense numeric kernels, iterator and storage controls.
+The filled construction row was previously called materialized.
+The JIT lower row includes bytecode compilation and IR generation.
+orc_process also launches lli for every operation. This backend has no
+persistent native execution phase. SMT separates query generation, script
+serialization and a Z3 invocation including serialization. Go heap metrics
+exclude the LLVM and Z3 child heaps. Install lli and z3 on PATH for
+these optional rows and set MONKEY_REQUIRE_LLI=1 and MONKEY_REQUIRE_Z3=1
+for the corresponding correctness tests. Missing executables skip the
+external benchmarks. Confirm both rows are present before reporting them.
+
+## Optional fast-anything CLI
+
+Version 3.0.0 uses Node 24.14+ and a platform worker. Review package
+scripts, dependencies and project commands before installation. The
+worker can run commands with your permissions and stores private copies,
+profiles and output. Use disposable source and inputs. No credentials,
+live services, MCP registration, editor or global npm installation are
+needed. Keep FAST_ANYTHING_HOME outside the profiled directory.
+
+```bash
+export FAST_ANYTHING_HOME="$WORK/fast-home" npm_config_cache="$WORK/npm"
+npm install --prefix "$WORK/tools" --no-audit --no-fund --ignore-scripts @el4cteo/fast-anything@3.0.0
+fast="$WORK/tools/node_modules/.bin/fast-anything"
+mkdir "$WORK/probe"
+git archive "$BASE" | tar -x -C "$WORK/probe"
+cd "$WORK/probe"
+echo 'let mut sum=0; for i in range(500000) {sum+=i}; print(sum)' >loop.mk
+"$fast" scan --json -- go run . run --types loop.mk
+```
+
+The Go hook defers profile flushing until main returns. The production
+CLI calls os.Exit even on success, so the first scan may return
+workload evidence with an empty profile. In the disposable copy only,
+replace main's exit call with the following body and repeat the scan.
+
+```go
+if status := cli.Run(os.Args[1:], cli.Streams{
+    In: os.Stdin, Out: os.Stdout, Err: os.Stderr,
+}); status != 0 {
+    os.Exit(status)
+}
+```
+
+Check scan.level and scan.notes. The Go adapter profiles functions and
+verifies observable workload results. It cannot replay arbitrary Go calls.
+Use Go CPU and alloc_space profiles to choose a bottleneck. For example,
+run `"$fast" prepare --native --focus src/object/environment.go --json`,
+edit that file in the returned workspace and run
+`"$fast" verify --attempt a1 --runs 9 --json` using the actual attempt ID.
+go run includes launch overhead. Use the paired prebuilt binaries for
+phase-level decisions. Try competing designs in separate copies and keep
+only measured changes. Rerun conformance, engine parity, property and fuzz
+tests before acceptance. Profile the next largest remaining cost afresh.
