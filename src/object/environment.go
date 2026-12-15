@@ -26,6 +26,7 @@ type localBinding struct {
 type bindingCell struct {
 	value      Object
 	mutable    bool
+	reusable   bool
 	resolvedID uint64
 }
 
@@ -34,6 +35,27 @@ func NewEnclosedEnvironment(outer *Environment) *Environment {
 		outer: outer, builtins: outer.builtins,
 		methods: outer.methods, arrayStorage: outer.arrayStorage,
 	}
+}
+
+// IterationScope owns one loop frame. Only captures and resolved bindings
+// may outlive Next. Both pin their cells before exposing them.
+type IterationScope struct{ env *Environment }
+
+func (s *IterationScope) Next(outer *Environment, variable *ast.Identifier, value Object) *Environment {
+	if s.env == nil {
+		s.env = new(Environment)
+	}
+	slot := s.env.local[0]
+	*s.env = *NewEnclosedEnvironment(outer)
+	if variable != nil {
+		if slot == nil || !slot.cell.reusable {
+			slot = new(localBinding)
+		}
+		slot.symbol = variable.Symbol()
+		slot.cell = bindingCell{value: value, mutable: variable.Mutable, reusable: true}
+		s.env.local[0] = slot
+	}
+	return s.env
 }
 
 func NewEnvironment() *Environment {
@@ -57,6 +79,9 @@ func (e *Environment) Capture() *Environment {
 		return nil
 	}
 	e.shared = true
+	if slot := e.local[0]; slot != nil && slot.cell.reusable {
+		slot.cell.reusable = false
+	}
 	snapshot := *e
 	snapshot.outer = e.outer.Capture()
 	return &snapshot
@@ -114,6 +139,9 @@ func (b Binding) Set(value Object) Object {
 
 func (e *Environment) ResolveBinding(symbol ast.Symbol) (Binding, bool) {
 	cell := e.resolve(symbol)
+	if cell != nil && cell.reusable {
+		cell.reusable = false
+	}
 	return Binding{cell: cell}, cell != nil
 }
 

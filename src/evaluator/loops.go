@@ -44,21 +44,19 @@ func evalForInStatement(stmt *ast.ForInStatement, outer *object.Environment) obj
 	}
 
 	iter := iterable.Iterator()
-	var env *object.Environment
+	var scope object.IterationScope
 	for {
 		element, more := iter.Next()
 		if !more {
 			return UNIT
 		}
 		if isEvaluationExit(element){return element}
-		env = nextIteration(env, outer)
+		env := scope.Next(outer, stmt.Variable, element)
 		if stmt.Pattern != nil {
 			bound := bindDestructuredValue(stmt.Pattern, element, env, stmt.PatternMutable, stmt.ResolvedBindings)
 			if isEvaluationExit(bound) {
 				return withErrorSpan(bound, stmt.Pattern.Span())
 			}
-		} else {
-			env.DeclareSymbol(stmt.Variable.Symbol(), element, stmt.Variable.Mutable)
 		}
 		result, exit := evalLoopBody(stmt.Body, env, stmt.Label)
 		if exit {
@@ -70,7 +68,7 @@ func evalForInStatement(stmt *ast.ForInStatement, outer *object.Environment) obj
 // Each condition uses the outer scope. Each iteration has fresh local
 // bindings, matching for-in, so captured loop locals cannot change retroactively.
 func evalWhileStatement(stmt *ast.WhileStatement, outer *object.Environment) object.Object {
-	var env *object.Environment
+	var scope object.IterationScope
 	for {
 		condition := eval(stmt.Condition, outer)
 		if isEvaluationExit(condition) {
@@ -79,21 +77,11 @@ func evalWhileStatement(stmt *ast.WhileStatement, outer *object.Environment) obj
 		if !isTruthy(condition) {
 			return UNIT
 		}
-		env = nextIteration(env, outer)
+		env := scope.Next(outer, nil, nil)
 		if result, exit := evalLoopBody(stmt.Body, env, stmt.Label); exit {
 			return result
 		}
 	}
-}
-
-// Capture copies the environment. Each iteration still needs fresh binding
-// cells because closures and lazy arguments can retain the previous ones.
-func nextIteration(env, outer *object.Environment) *object.Environment {
-	if env == nil {
-		env = new(object.Environment)
-	}
-	*env = *object.NewEnclosedEnvironment(outer)
-	return env
 }
 
 // A continue finishes the current body; a break finishes this loop. A return

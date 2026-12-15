@@ -34,6 +34,17 @@ func(m *machine) nextFor(slot uint32)*object.Error{
 		if value==nil{return invalid("iterator produced nil")}
 		m.globals[slot]=value
 	}
+	// The compiler consumes this flag immediately. Other bytecode may
+	// observe the Bool itself. Preserve the normal push and overflow then.
+	if len(m.stack) < bytecode.MaxStack {
+		if next, err := bytecode.Decode(m.program.Code, m.pc); err == nil && next.Op == bytecode.JumpFalse {
+			m.pc++
+			if !more {
+				m.pc = int(next.Arg)
+			}
+			return nil
+		}
+	}
 	return m.push(&object.Boolean{Value:more})
 }
 

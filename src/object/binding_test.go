@@ -88,3 +88,26 @@ func TestCapturedLocalsAndOverflowMap(t *testing.T) {
 	captured.Set("d", one)
 	assertEnvironmentMissing(t, env, ast.Symbol{Name: "d"})
 }
+
+func TestIterationRetainsExposedCells(t *testing.T) {
+	root := NewEnvironment()
+	name := &ast.Identifier{Value: "i", Mutable: true}
+	one, two, three := &Integer{Value: 1}, &Integer{Value: 2}, &Integer{Value: 3}
+	var scope IterationScope
+	env := scope.Next(root, name, one)
+	snapshot := NewEnclosedEnvironment(env).Capture()
+	env.Set("a", one)
+	env.Set("b", one)
+	env = scope.Next(root, name, two)
+	handle, ok := NewEnclosedEnvironment(env).ResolveBinding(name.Symbol())
+	if !ok {
+		t.Fatal("missing loop binding")
+	}
+	env = scope.Next(root, name, three)
+	assertEnvironmentBinding(t, snapshot, name.Symbol(), one)
+	assertEnvironmentMissing(t, env, ast.Symbol{Name: "a"})
+	if handle.Value() != two || handle.Set(one) != one {
+		t.Fatal("lost earlier mutable binding")
+	}
+	assertEnvironmentBinding(t, env, name.Symbol(), three)
+}
