@@ -141,6 +141,14 @@ Import `monkey-go/src/engine` and `os` (and `fmt` for this example). Sessions re
 
 ## Testing
 
+Run the [Monkey tests](docs/reference/source-tools.md#running-tests)
+for the embedded standard library in either checked engine.
+
+```sh
+./monkey test src/engine/stdlib
+./monkey test --engine=vm src/engine/stdlib
+```
+
 Run the Go test suite:
 
 ```sh

@@ -39,20 +39,30 @@ step reads at most two array positions and does not build an intermediate
 array. Option composition adds a single tag check. These bounds exclude work
 and allocations inside callbacks and the source iterator.
 
-The modules in `src/engine/stdlib/*.mk` implement sequence, option and
-byte-order operations in Monkey. They call private Go primitives for
+The embedded modules in `src/engine/stdlib` implement sequence, option,
+test and byte-order operations in Monkey. They call private Go primitives for
 numeric functions, UTF-8, checksums and data formats. The public API
 consists of the names in each module's final export map. Importing a module adds
 no global function or receiver method. The sources are compiled into the
 same release as the executable or Go host. Changing them requires a rebuild.
 
-The names `std:seq`, `std:option`, `std:math`, `std:bytes`, `std:csv` and `std:json`
-are exact and independent of the importer's location. An unknown `std:`
+The names `std:seq`, `std:option`, `std:math`, `std:bytes`, `std:csv`,
+`std:json` and `std:test` are exact and independent of the importer's location. An unknown `std:`
 name fails during checking and is
 never sent to a host loader. Ordinary paths such as `seq.mk` still require
 a separate source grant. Type checking loads only referenced modules.
 Each session caches the checked source and initializes a module on first
 execution. See [typed modules](typed-modules.md) for cache and export rules.
+
+### Assertions
+
+Use `import("std:test")` in ordinary checked code or with
+[`monkey test`](source-tools.md#running-tests).
+`assert(condition: Bool, message: String)` and
+`equal[T](actual: T, expected: T)` both return `Result[Unit, String]`.
+Success is `Ok(())`. Failure is `Err(message)` for an assertion or
+`Err("values differ")` for unequal values. Equality uses Monkey's `==`
+on two values of the same type. Each argument is evaluated once.
 
 ### Math
 
