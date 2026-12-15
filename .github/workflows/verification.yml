@@ -45,7 +45,21 @@ jobs:
           go-version-file: go.mod
       - name: Install LLVM
         run: sudo apt-get update && sudo apt-get install -y llvm
-      - name: Compare ORC with interpreter and VM
+      - name: Compare ORC and linked executables with interpreter and VM
         env:
           MONKEY_REQUIRE_LLI: '1'
+          MONKEY_TEST_AOT: '1'
         run: go test ./src/jit -count=1
+      - name: Link the standalone scalar example
+        run: |
+          set -euo pipefail
+          go build -o "$RUNNER_TEMP/emit" ./src/jit/testdata/emit.go
+          cd "$RUNNER_TEMP"
+          echo 'fn twice(n:i64) { n*2 }; twice(21)' > answer.mk
+          ./emit answer.mk > answer.ll
+          llc -O2 -filetype=obj -relocation-model=pic answer.ll -o answer.o
+          cc answer.o -o answer
+          test "$(./answer)" = 'i64:42'
+          echo '[42]' > rejected.mk
+          if ./emit rejected.mk > rejected.ll; then exit 1; fi
+          test ! -s rejected.ll
