@@ -194,10 +194,18 @@ many rows. Never promote a noisy timing solely on a point estimate.
 
 The expanded suite includes lexing, checked matrix expressions, filled
 tensor reshaping, dense numeric kernels, iterator and storage controls.
+Loop scope cases cover zero, one and 1,000 iterations of both for and while.
 The filled construction row was previously called materialized.
 The JIT lower row includes bytecode compilation and IR generation.
-orc_process also launches lli for every operation. This backend has no
-persistent native execution phase. SMT separates query generation, script
+orc_process also launches lli for every operation. For the separate loop
+workload and native reuse, follow [the ORC measurement](../jit/README.md#measurement).
+Run BenchmarkORC on both revisions with the same pair order. Check that
+the generated loop IR matches before using the same repeat driver to
+measure initialization, parsing, compilation with the first call and
+100,000 calls to the compiled function. The driver excludes the Go process
+boundary. jit.Run still launches one child per invocation.
+
+SMT separates query generation, script
 serialization and a Z3 invocation including serialization. Go heap metrics
 exclude the LLVM and Z3 child heaps. Install lli and z3 on PATH for
 these optional rows and set MONKEY_REQUIRE_LLI=1 and MONKEY_REQUIRE_Z3=1

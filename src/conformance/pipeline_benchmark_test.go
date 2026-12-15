@@ -2,6 +2,7 @@ package conformance
 
 import (
 	"context"
+	"fmt"
 	"monkey-go/src/engine"
 	"monkey-go/src/jit"
 	"monkey-go/src/lexer"
@@ -123,4 +124,23 @@ func BenchmarkPipelineFilledReshape(b *testing.B) {
 	}
 	value, _ := flat.At(-1)
 	requirePerformanceValue(b, value, "INTEGER", "3")
+}
+
+func BenchmarkPipelineLoopScopes(b *testing.B) {
+	for _, count := range []int{0, 1, 1000} {
+		for _, tc := range []struct{ name, code string }{
+			{"while", "let mut n=0;while n<%d{n+=1};n"},
+			{"for", "let mut n=0;for i in range(%d){n+=1};n"},
+		} {
+			b.Run(fmt.Sprintf("%s/%d", tc.name, count), func(b *testing.B) {
+				source := fmt.Sprintf(tc.code, count)
+				program := lowerPerformance(b, checkPerformance(b, expandPerformance(b, parsePerformance(b, source))))
+				var result object.Object
+				for b.Loop() {
+					result = evalPerformance(program)
+				}
+				requirePerformanceValue(b, result, "INTEGER", fmt.Sprint(count))
+			})
+		}
+	}
 }

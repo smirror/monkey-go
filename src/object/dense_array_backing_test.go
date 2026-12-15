@@ -85,3 +85,24 @@ func TestReductionReadsArrayBacking(t *testing.T) {
 		})
 	}
 }
+
+func TestChunkedTensorValidatesOnlySelectedRange(t *testing.T) {
+	values := make([]Object, 128)
+	for i := range values {
+		values[i] = &Integer{int64(i)}
+	}
+	values[0], values[127] = nil, &Null{}
+	a := NewArrayWithStorage(values, ChunkedArrays)
+	for _, invalid := range []*Array{a, a.Slice(1, 128)} {
+		if _, ok := invalid.ToTensor(); ok {
+			t.Fatal("invalid element was accepted")
+		}
+	}
+	valid, ok := a.Slice(1, 127).ToTensor()
+	if !ok || valid.Len() != 126 {
+		t.Fatal("valid inner slice was rejected")
+	}
+	if v, ok := valid.At(0); !ok || v.(*Integer).Value != 1 {
+		t.Fatal("lost slice offset", v)
+	}
+}

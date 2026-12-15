@@ -50,19 +50,20 @@ type State struct {
 }
 
 func NewState(options Options) *State {
+	names := slices.Clone(options.Builtins)
+	slices.Sort(names)
+	names = slices.Compact(names)
 	s := &State{
 		names:      make(map[ast.Symbol]BindingID),
-		builtins:   make(map[string]BindingID),
-		bindings:   make(map[BindingID]Binding),
-		signatures: make(map[BindingID]signature),
+		builtins:   make(map[string]BindingID, len(names)),
+		bindings:   make(map[BindingID]Binding, len(names)+len(options.Externals)),
+		signatures: make(map[BindingID]signature, len(names)),
 		typeShapes: make(map[string]annotationShape),
 		genericAliasShapes: make(map[string]*ast.TypeAliasStatement),
 		interfaceMethods:make(map[string]bool),
 		ids:        counters{frame: rootFrameID, scope: rootScopeID},
 	}
-	names := slices.Clone(options.Builtins)
-	slices.Sort(names)
-	for _, name := range slices.Compact(names) {
+	for _, name := range names {
 		s.addBuiltin(name)
 	}
 	for _, external := range options.Externals {
@@ -98,7 +99,6 @@ func (s *State) addExternal(external External) {
 func (s *State) copy() *State {
 	out := *s
 	out.names = maps.Clone(s.names)
-	out.bindings = maps.Clone(s.bindings)
 	out.signatures = maps.Clone(s.signatures)
 	out.typeShapes = maps.Clone(s.typeShapes)
 	out.genericAliasShapes = maps.Clone(s.genericAliasShapes)
