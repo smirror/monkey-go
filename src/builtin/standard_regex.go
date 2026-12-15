@@ -40,8 +40,10 @@ func compileRegex(pattern string, bytes int) (*regexp.Regexp, object.Object) {
 	if err != nil {
 		return nil, dataError("invalid_regex")
 	}
-	size := regexSize(tree)
-	if tree.MaxCap() > maxRegexGroups || size > maxRegexSize || size > maxRegexWork/(bytes+1) {
+	if tree.MaxCap() > maxRegexGroups {
+		return nil, dataError("too_complex")
+	}
+	if regexSize(tree) > min(maxRegexSize, maxRegexWork/(bytes+1)) {
 		return nil, dataError("too_complex")
 	}
 	re, err := regexp.Compile(pattern)

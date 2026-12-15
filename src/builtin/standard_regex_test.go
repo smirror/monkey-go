@@ -77,17 +77,7 @@ func FuzzRegex(f *testing.F) {
 			return
 		}
 		re := regexp.MustCompile(pattern)
-		captures, success := regexCaptures(args[:2]...).(*object.Result).Get()
-		if !success {
-			t.Fatal("capture disagrees with replacement")
-		}
-		groups, present := captures.(*object.Option).Get()
-		if present != re.MatchString(text) {
-			t.Fatal("inconsistent match")
-		}
-		if present && groups.(*object.Array).Len() != 1+re.NumSubexp() {
-			t.Fatal("incorrect group count")
-		}
+		checkRegexCaptures(t, re, text, args[:2])
 		want := text
 		if match := re.FindStringIndex(text); match != nil {
 			want = text[:match[0]] + literal + text[match[1]:]
@@ -96,4 +86,19 @@ func FuzzRegex(f *testing.F) {
 			t.Fatal("incorrect literal replacement")
 		}
 	})
+}
+
+func checkRegexCaptures(t *testing.T, re *regexp.Regexp, text string, args []object.Object) {
+	t.Helper()
+	captures, success := regexCaptures(args...).(*object.Result).Get()
+	if !success {
+		t.Fatal("capture disagrees with replacement")
+	}
+	groups, present := captures.(*object.Option).Get()
+	if present != re.MatchString(text) {
+		t.Fatal("inconsistent match")
+	}
+	if present && groups.(*object.Array).Len() != 1+re.NumSubexp() {
+		t.Fatal("incorrect group count")
+	}
 }
