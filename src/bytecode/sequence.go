@@ -44,15 +44,19 @@ func validSequenceTarget(op string, target *types.Type) bool {
 	case "zeros", "dense_sum":
 		return isSequence(target) && types.RuntimeNumeric(target.Arguments()[0])
 	default:
-		if target.Kind() != types.Result {
-			return false
-		}
-		args := target.Arguments()
-		if !types.Equal(args[1], types.Text) || !isSequence(args[0]) {
-			return false
-		}
-		return !methods.DenseNumeric(op) || types.RuntimeNumeric(args[0].Arguments()[0])
+		return validSequenceResult(op, target)
 	}
+}
+
+func validSequenceResult(op string, target *types.Type) bool {
+	if target.Kind() != types.Result {
+		return false
+	}
+	args := target.Arguments()
+	if !types.Equal(args[1], types.Text) || !isSequence(args[0]) {
+		return false
+	}
+	return !methods.DenseNumeric(op) || types.RuntimeNumeric(args[0].Arguments()[0])
 }
 
 func containsDynamicTensor(t *types.Type) bool {

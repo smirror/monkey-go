@@ -12,12 +12,9 @@ func TestSequenceOperands(t *testing.T) {
 	result, _ := types.Apply(types.Result, array, types.Text)
 	p := Program{TypeTargets: []*types.Type{array, option, result, types.I64}}
 	for _, name := range sequenceOps {
-		idx := uint32(2)
-		switch name {
-		case "zeros", "dense_sum", "narrow":
-			idx = 0
-		case "widen":
-			idx = 1
+		idx, specific := map[string]uint32{"zeros": 0, "dense_sum": 0, "narrow": 0, "widen": 1}[name]
+		if !specific {
+			idx = 2
 		}
 		op, ok := SequenceOperand(name, idx)
 		if !ok {
