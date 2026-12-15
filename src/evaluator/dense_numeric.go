@@ -12,16 +12,16 @@ import (
 // to Err or ignored by an empty/failed operation.
 type denseOperand struct{
 	tensor *object.Tensor
-	matrix bool
+	fixed bool
 }
 
 func denseValue(v object.Object)(denseOperand,bool){
 	switch x:=v.(type){
 	case *object.Array:
 		t,ok:=x.ToTensor()
-		return denseOperand{tensor:t},ok
+		return denseOperand{tensor:t,fixed:true},ok
 	case *object.Tensor:return denseOperand{tensor:x},true
-	case *object.Matrix:return denseOperand{tensor:x.ToTensor(),matrix:true},true
+	case *object.Matrix:return denseOperand{tensor:x.ToTensor(),fixed:true},true
 	default:return denseOperand{},false
 	}
 }
@@ -65,8 +65,14 @@ func denseNumericElement(checked *types.Type,operands ...*object.Tensor)*types.T
 func validDenseNumber(v object.Object,element *types.Type)bool{
 	return types.Equal(object.NumberDescriptor(v),element)&&object.FiniteNumber(v)
 }
-func denseResult(t *object.Tensor,matrix bool)object.Object{
-	if matrix{
+func denseResult(t *object.Tensor,fixed bool)object.Object{
+	if !fixed{return builtin.Ok(t)}
+	switch len(t.Shape()) {
+	case 1:
+		a,ok:=t.AsArray()
+		if !ok{return newError("invalid rank-one result")}
+		return builtin.Ok(a)
+	case 2:
 		m,ok:=t.AsMatrix()
 		if !ok{return newError("invalid rank-two result")}
 		return builtin.Ok(m)
