@@ -112,7 +112,16 @@ func(m *machine) enterClosure(closure *compiledClosure,args []object.Object,trac
 		delayed:=isDeferredArgument(arg)
 		if delayed!=(len(fn.ByName)!=0&&fn.ByName[i]){return invalid("argument evaluation mode mismatch")}
 	}
-	locals:=make([]object.Object,fn.Slots)
+	// An inactive frame may hold a cleared slice from a sibling call.
+	var locals []object.Object
+	if i := len(m.calls); i < cap(m.calls) {
+		locals = m.calls[:i+1][i].slots
+	}
+	if cap(locals) < int(fn.Slots) {
+		locals = make([]object.Object, fn.Slots)
+	} else {
+		locals = locals[:fn.Slots]
+	}
 	copy(locals,args)
 	for i,cell:=range closure.captures{locals[int(fn.Arity)+i]=cell}
 	clear(args)
@@ -139,7 +148,16 @@ func(m *machine) returnFromCall()*object.Error{
 	value:=values[0]
 	i:=len(m.calls)-1
 	caller:=m.calls[i]
-	m.calls[i]=callFrame{}
+	m.calls[i] = callFrame{}
+	if caller.module == 0 {
+		// Captures own cells. Module initializers borrow the root itself.
+		clear(m.globals)
+		m.calls[i].slots = m.globals
+	}
+	// Keep only one free buffer, even after deep recursion.
+	if i+1 < cap(m.calls) {
+		m.calls[:i+2][i+1].slots = nil
+	}
 	m.calls=m.calls[:i]
 	m.pc=caller.pc
 	m.globals=caller.slots
