@@ -23,7 +23,7 @@ func (c *compiler) recordPlan(site ast.Node, layout *types.Type, fields []string
 func (c *compiler) recordExpression(node ast.Expression) {
 	switch n := node.(type) {
 	case *ast.MacroExpansion:
-		c.block(n.Body)
+		c.macroExpansion(n)
 	case *ast.PropagateExpression:
 		c.expression(n.Operand)
 		c.emit(bytecode.Propagate,0,n.Span())

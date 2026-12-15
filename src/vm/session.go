@@ -54,7 +54,7 @@ func extendsProgram(old,next *bytecode.Program)bool{
 	if old==nil{return true}
 	if len(next.Code)<=len(old.Code) || next.Slots<old.Slots{return false}
 	if !bytes.HasPrefix(next.Code,old.Code){return false}
-	return sameProgramTables(old,next) && sameCallNames(old,next)
+	return sameProgramTables(old,next) && sameCallNames(old,next) && extendsMacroSites(old,next)
 }
 
 func sameProgramTables(old,next *bytecode.Program)bool{
@@ -73,6 +73,14 @@ func sameProgramTables(old,next *bytecode.Program)bool{
 func samePrefix[T any](old,next []T)bool{
 	if len(old)==0{return true}
 	return len(next)>=len(old) && reflect.DeepEqual(old,next[:len(old)])
+}
+
+func extendsMacroSites(old, next *bytecode.Program) bool {
+	if !samePrefix(old.MacroSites, next.MacroSites) {
+		return false
+	}
+	n := len(old.MacroSites)
+	return len(next.MacroSites) == n || next.MacroSites[n].Start >= len(old.Spans)
 }
 
 func sameCallNames(old,next *bytecode.Program)bool{

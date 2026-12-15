@@ -75,6 +75,7 @@ func cloneProgram(p bytecode.Program)bytecode.Program{
 	p.Constants=slices.Clone(p.Constants)
 	p.Spans=slices.Clone(p.Spans)
 	p.CallNames=maps.Clone(p.CallNames)
+	p.MacroSites=slices.Clone(p.MacroSites)
 	p.Functions=slices.Clone(p.Functions)
 	p.Templates=slices.Clone(p.Templates)
 	for i:=range p.Templates{p.Templates[i].Instances=maps.Clone(p.Templates[i].Instances)}
