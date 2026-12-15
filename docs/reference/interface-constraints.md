@@ -68,6 +68,7 @@ bounds are available, but conflicting signatures for one name are rejected. The 
 rules apply. Call-site type arguments are inferred or given explicitly.
 
 ```monkey
+interface Reader { read(self) -> i64 }
 fn double[T: Reader](value: T) { value.read() * 2 }
 fn compare[A: Reader, B: Reader](a: A, b: B) { a.read() == b.read() }
 fn same[T: Reader](a: T, b: T) { a.read() == b.read() }
@@ -104,8 +105,9 @@ implementation is registered only when execution reaches the entire block.
 Typed execution (`--types`) is required. Automatic constraint inference,
 interface inheritance, generic
 interface methods, associated types, default methods, intrinsic conformance
-and user-defined operators are not supported. The checked VM supports local concrete
-witnesses and dynamic dispatch. Imported witnesses require module support.
+and user-defined operators are not supported. The checked VM supports local and imported
+witnesses and dynamic dispatch. A [typed module](typed-modules.md)
+activates exported implementations through a direct root import.
 
 A concrete application can implement a contract, for example
 `impl Box[i64]: Reader { read(self) { self.value } }`.

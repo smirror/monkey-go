@@ -258,10 +258,9 @@ bindings (immutable by default; for mut makes every bound leaf mutable).
 Tuple and struct patterns follow the same irrefutability, duplicate-name and
 shape rules as let; decomposition is atomic and failure is not a filter.
 For example, `for (key, value) in table.entries() { ... }` binds both
-components. The interpreter supports product bindings; bounded SMT supports
-immutable Array iteration with product patterns, and the VM rejects
-product binding until its aggregate support is implemented. Each
-while condition executes in the outer scope; its body also creates a fresh
+components. Both the interpreter and VM support product bindings.
+Bounded SMT supports immutable Array iteration with product patterns.
+Each while condition executes in the outer scope; its body also creates a fresh
 child scope per iteration. Assignments to mutable outer bindings remain
 visible. Body-local names do not persist into the next iteration. Both loops discard
 body results and return Unit on normal completion or break.
@@ -476,7 +475,8 @@ independent; the host serializes calls to the same session. Empty or
 comment-only input has no language value (host nil is distinct from Unit).
 Source parsing and macro expansion precede evaluation. Plain check performs
 only parsing and expansion, and check --types also checks types. Neither
-executes user expressions. run --types and repl --types check before execution.
+executes user expressions. Both `run --types` and `repl --types` check before execution.
+Selecting `--engine=vm` always checks. See [execution modes and migration](typed-execution.md).
 CLI run emits explicit print output, not the last expression; REPL displays
 the last value, and reports diagnostics separately. args returns a fresh
 array of program arguments, excluding the source filename. print uses the
@@ -508,6 +508,9 @@ a take limit or failure. Explicit close ends incremental consumption early.
 
 ## 8. Module loading
 
+This example uses the unchecked interpreter. For checked execution use
+[typed module exports](typed-modules.md) and dot access.
+
 ```monkey
 // math.mk
 let add = fn(a, b) { a + b };
@@ -532,7 +535,7 @@ resolve relative to the root.
 
 Modules evaluate with independent runtime and macro environments, but the
 same explicitly granted I/O capabilities and original program arguments.
-Their returned HashMap is the public namespace, containing only String
+In unchecked mode the returned HashMap is the public namespace, containing only String
 keys and non-null ordinary values. Other bindings are private. Exported
 closures retain module scope and resolve imports relative to their defining
 module, even when called later in another source unit. Missing members
@@ -554,10 +557,10 @@ are source dependencies rather than general file-read Results. A syntax
 or macro failure in an imported module retains its first diagnostic and
 source location; runtime failures retain their original source and stack.
 Direct import call sites add frames; callback-invoked imports use the
-ordinary callback diagnostic contract. check only parses/expands the supplied
-source and does not load imports. There is no package registry, reload mechanism, static dependency
-resolution or cross-module macro export. Checked execution supports literal-path imports with a statically checked,
-immutable export namespace and dot access. See [typed modules](typed-modules.md).
+ordinary callback diagnostic contract. Plain `check` only parses and
+expands the supplied source. With `--types` the checker resolves granted
+literal-path imports and checks an immutable export namespace. Checked
+code uses dot access. See [typed modules](typed-modules.md).
 The ordinary unchecked HashMap module rules above remain unchanged.
 
 ## 9. Additional language features
@@ -606,9 +609,11 @@ covering at least half the original base, copies small ranges, and flattens
 nested views. Strings materialize their selected code points. Array storage
 policy defaults are unchanged.
 
-Bracket slice syntax covers Array and String in the typed and compatibility
-interpreters. Array, Matrix and Tensor expose sliceAxis(axis,start,stop). Step syntax, slice assignment, multi-axis bracket slicing,
-constant folding, VM and SMT slicing are not yet supported.
+The interpreter in both modes and the checked VM support Array and String bracket slices.
+Array, Matrix and Tensor also expose `sliceAxis(axis,start,stop)`.
+Step syntax, slice assignment, multi-axis bracket slicing and constant
+folding of bracket slices are unsupported. For the verifier's separate
+`sliceAxis` subset see [SMT verification](verification.md).
 
 ### Subscripts and indexed value updates
 

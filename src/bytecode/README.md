@@ -123,14 +123,16 @@ the captured cells, closure identity, nominal hash keys and immutable
 storage of the wrapped value. Function signatures carry the checked type
 through specialization. Type declarations produce Unit at runtime.
 
-The file CLI supplies its output stream and program arguments through
-`vm.RunWithOptions`. The plain Go API `vm.Run` grants no output and supplies
+The file CLI supplies its stream, arguments and grants through
+`vmrepl.NewSessionWithModules`. Go hosts can run a compiled program
+with `vm.RunWithOptions`. The plain Go API `vm.Run` grants no output and supplies
 an empty argument list. Print consumes its eager operands in source order,
 produces Unit, and reports writer failures. Arguments returns a fresh Array.
 The BuiltinValue allowlist excludes capabilities. Dedicated instructions
 use host grants for files, modules and input.
 
 CollectionMember uses a closed table of receiver operations and operand counts.
+For a union, each alternative must support the same checked operation.
 Iterator iter/map/filter/take/collect and HashMap entries/keys/values reuse
 value-level implementations. Lazy transformations call compiled closures
 only on demand, retaining lexical cells and fresh cursors on replay.

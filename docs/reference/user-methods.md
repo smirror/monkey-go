@@ -51,6 +51,12 @@ binding. It does not modify the caller's binding, even when the caller
 uses let mut. Return the updated value and assign it explicitly:
 
 ```monkey
+struct Point { x: i64, y: i64 }
+method Point.move(mut self, dx: i64, dy: i64) -> Point {
+    self.x += dx;
+    self.y += dy;
+    self
+}
 let mut p = Point { x: 1, y: 2 };
 p = p.move(3, 4);
 ```
@@ -97,7 +103,8 @@ Receiver templates can bind distinct parameters, including inside supported
 nested nominal and structural constructors, and fix other arguments, e.g. `method[T] Pair[String,T].get(self)->T { self.second }`.
 Binders may occur in a different argument order or inside a nested type,
 for example `method[T] Box[Array[T]].count(self)->i64 { self.value.len() }`.
-Each declared binder must occur exactly once. Open union and callable
+Each declared binder must occur in the receiver. Repeated occurrences
+require the same type, as in `Pair[T,T]`. Open union and callable
 patterns remain unsupported. Multiple templates of the same member may coexist when a receiver argument
 position fixes different closed types or distinct constructors. Any potentially intersecting patterns
 are rejected, including when their bounds differ. No specificity precedence
@@ -111,4 +118,6 @@ first-class bound values.
 The same template can be exported by a typed module exporting the nominal
 family. Module imports retain the existing explicit activation and
 coherence rules. The interpreter caches concrete bodies on the original
-method closure. This is not generic VM or SMT method compilation.
+method closure. The VM precompiles concrete instances from the checked
+receiver and method arguments. See [SMT verification](verification.md#checked-methods-and-modules)
+for the subset of calls with statically determined implementations.

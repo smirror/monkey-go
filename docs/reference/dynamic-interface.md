@@ -21,12 +21,24 @@ follow ordinary value semantics. Equality of packages uses the same contract
 and structural equality of their nominal payloads. A dynamic package cannot
 be downcast implicitly. Interfaces currently have closed eager method
 signatures; no generic/self-returning interface methods or vtable layout ABI
-are introduced. VM/SMT dynamic dispatch is not implemented in this slice.
+are introduced. The checked VM dispatches through compiled method
+witnesses, including those imported from modules. The [verifier](verification.md#checked-methods-and-modules)
+can analyze internal dynamic choices with known implementations. It
+rejects open-ended external dynamic inputs.
 
 ## Module and value boundaries
 
 ```monkey
-// lib exports the Reader interface and a concrete Number that implements it.
+// lib.mk
+interface Reader { read(self) -> i64 }
+struct Number { value:i64 }
+impl Number:Reader { read(self) { self.value } }
+fn make() { Number { value:42 } }
+{"Reader":Reader, "Number":Number, "make":make}
+```
+
+```monkey
+// main.mk
 let lib = import("lib.mk");
 let mut current: dyn lib.Reader = lib.make();
 let snapshot = current;

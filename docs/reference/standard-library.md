@@ -99,7 +99,7 @@ Wrong argument types and arity produce diagnostics.
 
 ```monkey
 let a = [3, 1, 2];
-a.map(fn(x) { x * 2 })          // [6, 2, 4]
+a.map(fn(x) { x * 2 });         // [6, 2, 4]
 ["10", "20"].map(int)            // [10, 20]
 a.filter(fn(x) { x > 1 })       // [3, 2]
 a.sort()                          // [1, 2, 3]

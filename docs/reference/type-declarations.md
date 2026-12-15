@@ -108,6 +108,8 @@ primitive operand. Ordinary aggregate equality still uses structural
 comparison and distinct identities compare unequal inside aggregates.
 
 ```monkey
+type UserId = i64
+type OrderId = i64
 method UserId.next(self) -> UserId { self + 1 }
 let h = {1: "integer", UserId(1): "user", OrderId(1): "order"}
 h.len() // 3
@@ -311,6 +313,7 @@ callable signatures instantiate concrete layouts before execution; no
 runtime inference from payload values is needed.
 
 ```monkey
+struct Box[T] { value: T }
 fn wrap[T](x: T) -> Box[T] { Box[T] { value: x } }
 wrap(42).value; // 42
 wrap("text").value; // text
@@ -386,9 +389,9 @@ generic applications keep the ordinary type argument rules. The same
 forward declaration group boundaries described above apply.
 
 ```monkey
-enum Alternating[A, B] {
-    End(A),
-    Next(A, Alternating[B, A])
+enum Alternating[X, Y] {
+    End(X),
+    Next(X, Alternating[Y, X])
 }
 struct Fixed[T] { value: T, next: Option[Fixed[i64]] }
 struct A[T] { next: Option[B[Array[T]]] }

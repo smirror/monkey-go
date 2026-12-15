@@ -28,7 +28,9 @@ print(math.name)             // math
 ```sh
 ./monkey check --types --module-root . main.mk
 ./monkey run --types --module-root . main.mk
+./monkey run --engine=vm --module-root . main.mk
 ./monkey repl --types --module-root .
+./monkey repl --engine=vm --module-root .
 ```
 
 ## Export and import contract
@@ -186,9 +188,10 @@ and import call chain. A failed check discards newly staged dependency
 plans and does not execute any part of the entry program.
 
 A successful submission pins each normalized dependency's checked source
-and namespace identity for that session. The interpreter initializes the
-exact checked executable on first runtime import, with the same explicit
-host capabilities as the entry program. Successful initialization happens
+and namespace identity for that session. The interpreter lowers the
+snapshot and the VM compiles its initialization code. Both initialize
+it on first runtime import with the same explicit host capabilities as
+the entry program. Successful initialization happens
 once per logical path. A failed initialization is not cached as a value;
 it may be retried using the pinned checked executable. Files edited after
 a successful check are not silently re-read; start a new session for a
@@ -200,7 +203,7 @@ The default ungranted analysis API still rejects typed imports.
 
 Unchecked modules continue to return ordinary HashMaps and use
 `lib["member"]` access, preserving the existing dynamic-mode behavior.
-Compiler/VM support for modules is a later backend task.
+The VM uses the checked namespace and reports unsupported code at compilation.
 
 An exported scalar type (including a defined scalar or transparent alias)
 can be used directly as a conversion target, for example `lib.UserId(42)`.
@@ -220,6 +223,7 @@ alias Pair[T] = (T,T)
 ```
 
 ```monkey
+// main.mk
 let lib = import("lib.mk")
 let pair: lib.Pair[i64] = (20,22)
 pair[0] + pair[1] // 42

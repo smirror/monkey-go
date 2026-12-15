@@ -42,6 +42,7 @@ Run or check a `.mk` source file:
 ./monkey run --types program.mk
 ./monkey run --engine=vm program.mk
 ./monkey repl --types
+./monkey repl --engine=vm
 ```
 
 For example, save the following as `program.mk`:
@@ -51,7 +52,7 @@ let message = "Hello, Monkey!";
 print(message);
 ```
 
-`run` executes the file; `check` parses and expands macros without evaluating it. The optional `--types` flag enables static checking (and typed execution for `run` and `repl`). `run --engine=vm` explicitly selects the experimental checked VM file backend; the interpreter remains the default. Running without a subcommand starts the REPL. See [typed execution](docs/reference/typed-execution.md) for details.
+The interpreter remains the default for `run` and `repl`. Use `--types` to enable static checking or `--engine=vm` to select the experimental VM, which always checks. Plain `check` parses and expands macros. Neither check mode runs the program. Running without a subcommand starts the REPL. See [typed execution and migration](docs/reference/typed-execution.md) for current defaults, diagnostics and the planned transition.
 
 ### Runtime permissions and arguments
 
@@ -126,7 +127,7 @@ if len(result.Diagnostics) == 0 {
 }
 ```
 
-Import `monkey-go/src/engine` and `os` (and `fmt` for this example). Sessions retain their bindings across calls and must be accessed serially. Host integrations can explicitly grant file, module, or standard-input capabilities through engine options; access is denied by default where applicable. See the [engine package documentation](src/engine/README.md) for related semantics.
+Import `monkey-go/src/engine` and `os` (and `fmt` for this example). Sessions retain their bindings across calls and must be accessed serially. Host integrations can explicitly grant file, module, or standard-input capabilities through engine options; access is denied by default where applicable. For static checking, set `Typed: true`. See [Go embedding options](docs/reference/typed-execution.md#embedding-in-go) for checked interpreter and VM sessions and the [engine package documentation](src/engine/README.md) for analysis-only sessions.
 
 ## Testing
 

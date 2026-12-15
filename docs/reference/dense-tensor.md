@@ -268,7 +268,7 @@ silently evaluated once per backing slot.
 let t:Tensor[i64] = [1, 2, 3; 4, 5, 6];
 t.sum(0) // Tensor(shape=[3], values=[5, 7, 9])
 t.min(-1) // Ok(Tensor(shape=[2], values=[1, 4]))
-t.max(1) // Ok(Tensor(shape=[2], values=[3, 6]))
+t.max(1); // Ok(Tensor(shape=[2], values=[3, 6]))
 [1, 2; 3, 4].matmul([5, 6; 7, 8]) // Ok([19, 22; 43, 50])
 let row = [10, 20, 30;].broadcastTo([2, 3])
 match row { Ok(x) => t.add(x), Err(e) => err(e) } // Ok(Tensor(shape=[2 3], values=[11, 22, 33, 14, 25, 36]))
@@ -301,7 +301,7 @@ A zero inner dimension produces typed zero. A zero output dimension
 preserves the entire empty shape.
 
 ```monkey
-[1, 2].matmul([3, 4]) // Ok(Tensor(shape=[], values=[11]))
+[1, 2].matmul([3, 4]); // Ok(Tensor(shape=[], values=[11]))
 [1, 2; 3, 4].matmul([5, 6]) // Ok([17, 39])
 let a = Tensor.zeros[i64]([2, 3, 4])
 let b = Tensor.zeros[i64]([2, 4, 5])
