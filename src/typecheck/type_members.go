@@ -21,19 +21,27 @@ func(c *checker) typeMemberCall(node *ast.CallExpression,field *ast.FieldExpress
 		return c.builtinCall("Iterator.unfold", node, expected, ret)
 	}
 	if fn,ok:=c.associatedMember(field,qualifier);ok{c.note(field,fn);return c.callFunction(node,fn,ret)}
-	if target,chosen:=c.numericParseMember(field,qualifier);chosen{
-		if target==nil||!c.arity(node,1,1){return nil}
-		actual:=c.expression(node.Arguments[0],types.Text,ret)
-		result:=construct(types.Result,target,types.Text)
-		c.note(field,functionType([]types.Parameter{{Type:types.Text}},result))
-		c.result.numericParseValues[field]=target
-		if actual.Kind()==types.Never{return actual}
-		return result
+	if target, chosen := c.numericParseMember(field, qualifier); chosen {
+		return c.numericParseCall(node, field, target, ret)
 	}
 	if c.scalarMemberError(field,true){return nil}
 	if ast.IsTaggedQualifier(field){return c.taggedMember(field,node.Arguments,expected,ret)}
 	return c.enumMemberForType(field,qualifier,node.Arguments,expected,ret)
 }
+func (c *checker) numericParseCall(node *ast.CallExpression, field *ast.FieldExpression, target *types.Type, ret *returns) *types.Type {
+	if target == nil || !c.arity(node, 1, 1) {
+		return nil
+	}
+	actual := c.expression(node.Arguments[0], types.Text, ret)
+	result := construct(types.Result, target, types.Text)
+	c.note(field, functionType([]types.Parameter{{Type: types.Text}}, result))
+	c.result.numericParseValues[field] = target
+	if actual.Kind() == types.Never {
+		return actual
+	}
+	return result
+}
+
 func(c *checker) typeMemberValue(field *ast.FieldExpression,qualifier *ast.TypeExpression,expected *types.Type,ret *returns)*types.Type{
 	if ast.BuiltinConstructor(field) == "Iterator.unfold" {
 		c.errorAt(field.Span(), "Iterator.unfold requires a seed and a step function")

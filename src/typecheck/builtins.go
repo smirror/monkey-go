@@ -71,6 +71,9 @@ func (c *checker) builtinArg(call *builtinInvocation, index int, expected *types
 }
 
 func (c *checker) checkBuiltin(call *builtinInvocation) *types.Type {
+	if call.name == "Iterator.unfold" {
+		return c.unfoldIterator(call)
+	}
 	if methods.DenseNumeric(call.name){return c.denseNumericBuiltin(call)}
 	return c.checkNonNumericBuiltin(call)
 }
@@ -81,8 +84,6 @@ func(c *checker)checkNonNumericBuiltin(call *builtinInvocation)*types.Type{
 		return c.taggedBuiltin(call)
 	case "get", "first", "last", "rest", "reverse", "keys", "values", "entries", "push", "len":
 		return c.collectionBuiltin(call)
-	case "Iterator.unfold":
-		return c.unfoldIterator(call)
 	case "iter", "collect", "take", "close", "next":
 		return c.iteratorBuiltin(call)
 	case "map", "filter", "sort", "and_then", "or_else":

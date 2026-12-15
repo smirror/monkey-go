@@ -17,8 +17,8 @@ func visibleValue(name *ast.Identifier, env *object.Environment) bool {
 // In unchecked execution, only bare builtin constructor qualifiers are available.
 // A visible value retains ordinary member resolution.
 func uncheckedConstructor(field *ast.FieldExpression, env *object.Environment) string {
-	name, args := ast.MemberTypeQualifier(field)
-	if name == nil || len(args) != 0 || visibleValue(name, env) {
+	name, ok := field.Left.(*ast.Identifier)
+	if !ok || visibleValue(name, env) {
 		return ""
 	}
 	return ast.BuiltinConstructor(field)
