@@ -55,10 +55,8 @@ let mut p = Point { x: 1, y: 2 };
 p = p.move(3, 4);
 ```
 
-Explicit Ref values inside the receiver retain their shared identity;
-calling write() on such a Ref is an intentional shared effect, not an
-implicit receiver update. No automatic reference receiver, write-back,
-inheritance, overload search or new ownership model is introduced.
+A closure stored in a field retains its captured bindings when the receiver
+is copied. See [shared state](ref-types.md) for an example.
 
 A declaration evaluates to Unit. A failed static check installs no methods.
 In the typed REPL, a method becomes available when execution reaches its

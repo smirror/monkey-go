@@ -45,7 +45,7 @@ point.x;
   runtime value access is not pattern syntax. The qualifier and tag must
   resolve to the nominal declaration. Payload patterns are checked normally.
 - Type members are not writable storage. Instance updates retain existing
-  mutable-root and value semantics. No implicit Ref dereference.
+  mutable-root and value semantics.
 
 For example, `enum E { A }; let E = [1]; E.A` and `E.len()` are
 ambiguous expressions in that scope, whereas `E` alone is the value

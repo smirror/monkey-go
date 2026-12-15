@@ -15,3 +15,18 @@ func TestUnionTensorWidening(t *testing.T){
 	executeTypedWant(t,s,`let x=if true {[1,2]}else{[1;2]}; let d:Tensor[i64]=x; d.shape()`,"[2]")
 	typedFailureWant(t,s,`let x=if true {[1,2]}else{[true;]}; let d:Tensor[i64]=x; d`,"cannot assign")
 }
+
+func TestTensorUnionSelection(t *testing.T) {
+	s := NewSession(Options{Typed: true})
+	executeTypedWant(t, s, `let a = [1,2]; let r = ok(a); a.len()`, "2")
+	for _, target := range []string{
+		"Result[Tensor[i64],String] | Result[Tensor[i64],Bool]",
+		"Result[Tensor[i64],Bool] | Result[Tensor[i64],String]",
+	} {
+		typedFailureWant(t, s, "let ambiguous: "+target+" = r", "ambiguous Tensor widening")
+	}
+	typedFailureWant(t, s, `let wrong: Tensor[f64] | Bool = a`, "cannot assign")
+	typedFailureWant(t, s, `let wide: Tensor[i64 | Bool] | String = a`, "cannot assign")
+	executeTypedWant(t, s, `let exact: Array[i64] | Tensor[i64] = a; type(exact)`, "ARRAY")
+	executeTypedWant(t, s, `let unique: Tensor[i64] | Tensor[f64] = a; type(unique)`, "TENSOR")
+}

@@ -623,7 +623,7 @@ In a checked function with a known Option or Result return type, postfix
 It cannot cross a deferred argument boundary or propagate runtime
 diagnostics. See [failure propagation](failure-propagation.md).
 
-### Explicit shared references
+### Shared state and closures
 
 Mutable lexical bindings can be captured by closures. No public Ref type or
 factory is provided. See [shared state](ref-types.md).

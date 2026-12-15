@@ -25,7 +25,11 @@ func(c *checker)coerceSequence(node ast.Expression,actual,expected *types.Type)*
 	// Unify is transactional; use an independent solver value so a failed
 	// alternative cannot leak partial element constraints.
 	trial:=c.solver
-	target:=sequenceWidenTarget(&trial,actual,expected)
+	target, ambiguous := sequenceWidenTarget(&trial, actual, expected)
+	if ambiguous {
+		c.errorAt(node.Span(), "cannot assign %s to %s: ambiguous Tensor widening, specify one union member with a type annotation", Display(actual), Display(expected))
+		return nil
+	}
 	if target==nil{return actual}
 	c.solver=trial
 	target=c.solver.Resolve(target)
@@ -37,24 +41,31 @@ func(c *checker)coerceSequence(node ast.Expression,actual,expected *types.Type)*
 // Prefer an existing assignable alternative, and never choose arbitrarily
 // between two conversions. The selected target is lowered before the
 // ordinary union assignment, so no runtime union dispatch is required.
-func sequenceWidenTarget(solver *types.Solver,actual,expected *types.Type)*types.Type {
-	if expected.Kind()==types.Union{return unionSequenceTarget(solver,actual,expected)}
-	if sequenceWidenCompatible(solver,actual,expected){return expected}
-	return nil
-}
-
-func unionSequenceTarget(solver *types.Solver,actual,expected *types.Type)*types.Type {
-	if types.AssignableAbstract(actual,expected){return nil}
-	var target *types.Type
-	var selected types.Solver
-	for _,member:=range expected.Arguments(){
-		trial:=*solver
-		if !sequenceWidenCompatible(&trial,actual,member){continue}
-		if target!=nil{return nil}
-		target,selected=member,trial
+func sequenceWidenTarget(solver *types.Solver, actual, expected *types.Type) (target *types.Type, ambiguous bool) {
+	if expected.Kind() != types.Union {
+		if sequenceWidenCompatible(solver, actual, expected) {
+			return expected, false
+		}
+		return nil, false
 	}
-	if target!=nil{*solver=selected}
-	return target
+	if types.AssignableAbstract(actual, expected) {
+		return nil, false
+	}
+	var selected types.Solver
+	for _, member := range expected.Arguments() {
+		trial := *solver
+		if !sequenceWidenCompatible(&trial, actual, member) {
+			continue
+		}
+		if target != nil {
+			return nil, true
+		}
+		target, selected = member, trial
+	}
+	if target != nil {
+		*solver = selected
+	}
+	return target, false
 }
 
 func sequenceWidenCompatible(solver *types.Solver,actual,expected *types.Type)bool {

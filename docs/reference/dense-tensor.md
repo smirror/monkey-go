@@ -52,10 +52,21 @@ narrows only through an explicit checked conversion (Option, None on failure).
 A union context may widen to one uniquely matching alternative; an already
 assignable alternative takes precedence. Mixed unions requiring per-member
 representation changes are not implicitly converted. Distinct fixed ranks
-cannot be assigned to each other. Preserve the
-existing element-type invariance and numeric conversion rules. The
-checked conversion spelling is an implementation detail to settle before
-publishing the API.
+cannot be assigned to each other. Widening preserves the element type.
+Use `Tensor.narrow[Tensor[i64,2]](t)` to check for a matrix.
+
+### Choosing a union member
+
+An `ok([1, 2])` binding has no error payload to distinguish the two
+Result alternatives below. Select the intended error type before assigning
+to the union. Assigning `raw` directly to `choice` is ambiguous.
+
+```monkey
+let raw = ok([1, 2]);
+let selected: Result[Tensor[i64], String] = raw;
+let choice: Result[Tensor[i64], String] | Result[Tensor[i64], Bool] = selected;
+selected.isOk()
+```
 
 ### Common API (Q5 A, Q6 A, Q7 C, Q8 B)
 

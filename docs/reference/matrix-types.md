@@ -28,7 +28,7 @@ Rows and columns are immutable runtime metadata. Elements evaluate once
 in row-major source order. As with Array, heterogeneous values infer a
 Union, and an explicit Matrix[T] annotation checks each element (including
 contextual exact numeric literal fitting). Nested arrays remain available;
-a Matrix can itself be stored in an Array, HashMap, tuple, record or Ref.
+a Matrix can itself be stored in an Array, HashMap, tuple or record.
 
 A Matrix requires two integer coordinates. Negative indices count from
 the end of their axis. A read returns T | None; a missing row skips column
@@ -41,13 +41,13 @@ field step can follow a record-valued Matrix cell.
 Assignments and compound assignments require a mutable root. They rebuild
 the updated Matrix and outer value containers without mutating aliases;
 a write outside the shape is a diagnostic. Matrix equality compares shape
-and elements structurally. Explicit Ref elements retain their identity.
+and elements structurally.
 
 - `m.shape()`: Array[i64] containing `[rows, columns]`. This replaces the former tuple result; use `get(0)` and `get(1)` for optional axis lookup.
 - `m.map(fn)`: Matrix[U], using a callback from T to U. Preserves shape,
   runs the callback exactly once per element in row-major order, and
   returns a new matrix without converting to nested arrays. Callback
-  errors stop immediately; completed effects and Ref identities remain.
+  errors stop immediately; earlier callback effects remain visible.
   Option/Result/Unit are ordinary mapped payloads, not implicit failure.
 - `m.toArray()`: Array[Array[T]], an explicit shape-erasing conversion.
 - `m.flatten()`: Array[T] in logical row-major order; transpose changes that order.

@@ -32,7 +32,7 @@ resolved type-name conversions to/from independent values are accepted
 when the payload belongs to the constant subset.
 Other calls (including methods, primitive-only conversions and tagged
 constructors), assignments,
-loops, general blocks, function/Ref/record/hash construction, indexing
+loops, general blocks, function/record/hash construction, indexing
 and other expressions are not supported in constant expressions. Both
 selected and skipped branches are validated for purity; only the selected
 branch is evaluated. Forward and self references are rejected by name
