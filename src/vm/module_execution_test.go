@@ -21,10 +21,8 @@ func compileVMModuleFixture(t *testing.T,source string,modules vmModuleSource)*b
 	analysis:=engine.NewTypeSessionWithModules(engine.ModuleOptions{Source:modules})
 	checked:=analysis.Analyze("entry.mk",source)
 	if len(checked.Diagnostics)!=0{t.Fatal(checked.Diagnostics)}
-	var snapshots []compiler.ModuleSource
-	for _,snap:=range analysis.CheckedModules(){snapshots=append(snapshots,compiler.ModuleSource{Layout:snap.Layout,Checked:snap.Checked})}
 	var c compiler.Session
-	program,reports:=c.CompileWithModules(checked,snapshots)
+	program,reports:=c.CompileWithModules(checked,analysis.CheckedModules())
 	if len(reports)!=0{t.Fatal(reports)}
 	return program
 }
