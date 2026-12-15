@@ -234,8 +234,8 @@ func (c *checker) read(name *ast.Identifier) *types.Type {
 	if narrowed := c.flow[id]; narrowed != nil {
 		return narrowed
 	}
-	typ := c.bindings[id]
-	if typ == nil {
+	typ, known := c.bindings[id]
+	if !known {
 		c.errorAt(name.Span(), "no static type for %s", name.Value)
 	}
 	return c.solver.Resolve(typ)
@@ -251,7 +251,7 @@ func (c *checker) finish() {
 	for _, node := range c.order {
 		resolved := c.solver.Resolve(c.nodes[node])
 		if c.hasUnbound(resolved) {
-			c.errorAt(node.Span(), "cannot infer type; provide an annotation")
+			c.errorAt(node.Span(), "cannot infer type; %s", inferenceHint(resolved))
 			return
 		}
 		if !validHashKeys(resolved) {

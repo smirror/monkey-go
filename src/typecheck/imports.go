@@ -30,6 +30,10 @@ type ModuleDependencies struct {
 }
 
 func (c *checker) staticImport(node *ast.CallExpression) *types.Type {
+	if c.imports == nil {
+		c.errorAt(node.Span(), "module loading is disabled; supply a module source")
+		return nil
+	}
 	if cached:=c.precheckedImports[node];cached!=nil{return cached}
 	if !c.arity(node,1,1) {return nil}
 	path,ok:=node.Arguments[0].(*ast.StringLiteral)

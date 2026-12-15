@@ -76,9 +76,7 @@ func TestTypedRecordUpdateConformance(t *testing.T) {
 	} {
 		t.Run(tc.name,func(t *testing.T){
 			c := Case{Name:tc.name, Steps:[]Step{{File:"case.mk",Source:tc.source,Want:Outcome{Value:&Value{Type:tc.kind,Inspect:tc.inspect}}}}}
-			if err := c.Run(func(options engine.Options) Session { options.Typed=true; return interpreter(options) }); err!=nil {
-				t.Fatal(err)
-			}
+			runCheckedCase(t, c)
 		})
 	}
 }
@@ -91,7 +89,7 @@ func TestTypedConstantConformance(t *testing.T) {
 	} {
 		t.Run(tc.name,func(t *testing.T){
 			c:=Case{Name:tc.name,Steps:[]Step{{File:"case.mk",Source:tc.source,Want:Outcome{Value:&Value{Type:tc.kind,Inspect:tc.inspect}}}}}
-			if err:=c.Run(func(options engine.Options)Session{options.Typed=true;return interpreter(options)});err!=nil{t.Fatal(err)}
+			runCheckedCase(t, c)
 		})
 	}
 }
@@ -105,7 +103,7 @@ func TestTypedEnumConformance(t *testing.T) {
 	}{
 		t.Run(tc.name,func(t *testing.T){
 			c:=Case{Name:tc.name,Steps:[]Step{{File:"case.mk",Source:tc.source,Want:Outcome{Value:&Value{Type:tc.kind,Inspect:tc.inspect}}}}}
-			if err:=c.Run(func(options engine.Options)Session{options.Typed=true;return interpreter(options)});err!=nil{t.Fatal(err)}
+			runCheckedCase(t, c)
 		})
 	}
 }
@@ -117,7 +115,7 @@ func TestTypedUserMethodConformance(t *testing.T) {
 	}{
 		t.Run(tc.name,func(t *testing.T){
 			c:=Case{Name:tc.name,Steps:[]Step{{File:"case.mk",Source:tc.source,Want:Outcome{Value:&Value{Type:tc.kind,Inspect:tc.inspect}}}}}
-			if err:=c.Run(func(options engine.Options)Session{options.Typed=true;return interpreter(options)});err!=nil{t.Fatal(err)}
+			runCheckedCase(t, c)
 		})
 	}
 }
@@ -131,7 +129,7 @@ func TestFixedNumericConformance(t *testing.T) {
 	}{
 		t.Run(tc.name,func(t *testing.T){
 			c:=Case{Name:tc.name,Steps:[]Step{{File:"case.mk",Source:tc.source,Want:Outcome{Value:&Value{Type:tc.kind,Inspect:tc.inspect}}}}}
-			if err:=c.Run(func(options engine.Options)Session{options.Typed=true;return interpreter(options)});err!=nil{t.Fatal(err)}
+			runCheckedCase(t, c)
 		})
 	}
 }
@@ -147,7 +145,7 @@ func TestAllIntegerWidthsConformance(t *testing.T) {
 	}{
 		t.Run(tc.name,func(t *testing.T){
 			c:=Case{Name:tc.name,Steps:[]Step{{File:"case.mk",Source:tc.source,Want:Outcome{Value:&Value{Type:tc.kind,Inspect:tc.inspect}}}}}
-			if err:=c.Run(func(options engine.Options)Session{options.Typed=true;return interpreter(options)});err!=nil{t.Fatal(err)}
+			runCheckedCase(t, c)
 		})
 	}
 }
@@ -159,7 +157,7 @@ func TestInterfaceConstraintConformance(t *testing.T) {
 	}{
 		t.Run(tc.name,func(t *testing.T){
 			c:=Case{Name:tc.name,Steps:[]Step{{File:"case.mk",Source:tc.source,Want:Outcome{Value:&Value{Type:tc.kind,Inspect:tc.inspect}}}}}
-			if err:=c.Run(func(options engine.Options)Session{options.Typed=true;return interpreter(options)});err!=nil{t.Fatal(err)}
+			runCheckedCase(t, c)
 		})
 	}
 }

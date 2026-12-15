@@ -16,6 +16,7 @@ func TestCollectionMemberLowering(t *testing.T){
 		`{2:20,1:22}.values()`,
 		`(42,true).len()`,
 		`[42].get(0)`,
+		`let x = if true {some(42)} else {none()}; x.isSome()`,
 		`let mut total=0;for (k,v) in {1:42}.entries(){total+=v};total`,
 	}{
 		t.Run(source,func(t *testing.T){
@@ -46,11 +47,17 @@ func TestCollectionMemberEligibility(t *testing.T){
 }
 
 func TestCollectionMemberReceiverMismatch(t *testing.T){
-	if collectionReceiver("iter",types.Boolean){t.Fatal("invalid receiver")}
-	if collectionReceiver("missing",types.Iterator){t.Fatal("unknown member")}
+	if collectionReceiver("iter",types.Bool){t.Fatal("invalid receiver")}
+	if collectionReceiver("missing",types.Text){t.Fatal("unknown member")}
 	c:=testCompiler(t,`[1].len()`)
 	call:=c.checked.Analysis.Program.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.CallExpression)
 	call.Arguments=[]ast.Expression{&ast.IntegerLiteral{Value:1}}
 	if !c.collectionMember(call){t.Fatal("missing intrinsic")}
 	assertLoweringFailure(t,c,"arity")
+}
+func TestUnionMemberRequiresAllAlternatives(t *testing.T) {
+	mixed, _ := types.Join(types.NoneType, types.I64)
+	if collectionReceiver("isSome", mixed) {
+		t.Fatal("integer admitted as an Option")
+	}
 }
