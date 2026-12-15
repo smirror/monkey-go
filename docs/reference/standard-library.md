@@ -150,6 +150,11 @@ and value arrays.
 
 ## Standard input
 
+Use [input_stream()](../design/stream-boundary.md) for a one-shot pipeline.
+An active stream reserves input until termination or explicit close.
+Competing reads return Err(stream_busy) before writing a prompt. Cancelling
+a host-owned reader returns Err(cancelled).
+
 `input()` and `input("prompt")` read one line from the session's input.
 The optional prompt is written without a newline to the same output as
 `print`, before reading. The return value is a Result containing an Option:

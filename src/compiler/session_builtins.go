@@ -37,6 +37,8 @@ func sessionOperation(name string, count int) (bytecode.Opcode, uint32, bool) {
 		return bytecode.ReadFile, 0, count == 1
 	case "write_file":
 		return bytecode.WriteFile, 0, count == 2
+	case "input_stream":
+		return bytecode.InputStream, 0, count == 0
 	case "input":
 		return bytecode.Input, uint32(count), count <= 1
 	default:

@@ -11,7 +11,7 @@ var sourcePrimitives = map[string]*Type{
 }
 
 var sourceConstructors = map[string]Kind{
-	"Array": Array, "HashMap": HashMap, "Iterator": Iterator,
+	"Array": Array, "HashMap": HashMap, "Iterator": Iterator, "Stream": Stream,
 	"Option": Option, "Result": Result, "Tuple": Tuple, "Matrix": Matrix, "Tensor": Tensor,
 }
 

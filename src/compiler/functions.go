@@ -108,7 +108,7 @@ func(c *compiler) directBuiltinCall(n *ast.CallExpression)bool{
 				c.moduleImport(n);return true
 			case "range":
 				c.rangeCall(n); return true
-			case "print", "args", "input", "read_file", "write_file":
+			case "print", "args", "input", "input_stream", "read_file", "write_file":
 				c.sessionBuiltinCall(n,b.Symbol.Name); return true
 			}
 		}

@@ -67,3 +67,19 @@ func TestScalarBuiltinSignatures(t *testing.T) {
 	reject(t, "int([])", "cannot convert")
 	reject(t, "import(\"x.mk\")", "no static signature")
 }
+
+func TestOneShotStreams(t *testing.T) {
+	checkType(t, "input_stream().collect().unwrapOr([])", "Array[String]")
+	checkType(t, "input_stream().collect().unwrapOr([1])", "Union[Array[String],Array[i64]]")
+	checkType(t, "input_stream()", "Stream[String]")
+	checkType(t, "input_stream().map(fn(x){x.len()}).next()", "Result[Option[i64],String]")
+	checkType(t, "input_stream().filter(fn(x){true}).take(2).collect()", "Result[Array[String],String]")
+	checkType(t, "input_stream().close()", "Result[Unit,String]")
+	checkType(t, "fn id[T](s:Stream[T])->Stream[T]{s}; id(input_stream())", "Stream[String]")
+	reject(t, "for x in input_stream() {}", "cannot iterate Stream")
+	reject(t, "input_stream().iter()", "Array or Range")
+	reject(t, "[].iter().next()", "requires Stream")
+	reject(t, "input_stream().filter(fn(s){s})", "Bool")
+	reject(t, "let a:Stream[i64]=input_stream()", "cannot assign")
+	reject(t, "input_stream().take(true)", "i64")
+}

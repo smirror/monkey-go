@@ -39,6 +39,7 @@ const (
 	Iterator
 	Dynamic
 	Tensor
+	Stream
 )
 
 type ID string
@@ -208,6 +209,8 @@ func constructor(kind Kind) (string, int) {
 	switch kind {
 	case Array:
 		return "Array", 1
+	case Stream:
+		return "Stream", 1
 	case Iterator:
 		return "Iterator", 1
 	case Matrix:

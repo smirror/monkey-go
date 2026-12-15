@@ -22,7 +22,7 @@ func TestInstructionRoundTrip(t *testing.T) {
 }
 
 func TestInvalidInstructions(t *testing.T) {
-	for _, inst := range []Instruction{{0, 0}, {Binary, 999}, {Halt, 1}, {CheckHashKey, 1}} {
+	for _, inst := range []Instruction{{0, 0}, {Binary, 999}, {Halt, 1}, {CheckHashKey, 1}, {InputStream, 1}} {
 		if _, err := Encode([]Instruction{inst}); err == nil {
 			t.Fatal("accepted invalid instruction")
 		}

@@ -32,7 +32,7 @@ func ReceiverPatternVariables(receiver *Type)([]*Type,bool){
 func receiverPatternConstructor(t *Type)bool{
 	switch t.Kind(){
 	case Struct,Enum:return t.NominalIdentity()!=""&&!t.IsModuleNamespace()&&len(t.args)>0
-	case Array,Iterator,Matrix,Tensor,HashMap,Option,Result,Tuple:return true
+	case Array,Iterator,Stream,Matrix,Tensor,HashMap,Option,Result,Tuple:return true
 	default:return false
 	}
 }

@@ -15,7 +15,7 @@ import(
 type Session struct{machine *machine}
 
 func NewSession(options Options)*Session{
-	return &Session{machine:&machine{stdout:options.Stdout,arguments:evaluator.ProgramArgsBuiltin(options.Args),input:sessionInput(options), files:options.Files}}
+	return &Session{machine:&machine{stdout:options.Stdout,arguments:evaluator.ProgramArgsBuiltin(options.Args),input:sessionInput(options),stdin:options.Stdin, files:options.Files}}
 }
 
 // Append executes only the newly appended root region. False means the

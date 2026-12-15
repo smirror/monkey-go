@@ -34,3 +34,11 @@ func TestVMInvalidInputInstruction(t *testing.T){
  p=programForTest(t,bytecode.Instruction{Op:bytecode.Input,Arg:1},bytecode.Instruction{Op:bytecode.Halt})
  assertVMFailure(t,p,"stack underflow")
 }
+func TestVMStream(t *testing.T){
+ p,reports:=compiler.Compile(engine.AnalyzeTypes("stream.mk",`let s=input_stream().map(fn(x){x.len()}).take(1); (s.next(),s.close(),input())`))
+ if len(reports)!=0{t.Fatal(reports)}
+ result:=RunWithOptions(p,Options{Stdin:programio.NewLines(strings.NewReader("abc\nnext"))})
+ if len(result.Diagnostics)!=0{t.Fatal(result.Diagnostics)}
+ if result.Value.Inspect()!="(Ok(Some(3)), Ok(()), Ok(Some(next)))"{t.Fatal(result.Value)}
+
+}

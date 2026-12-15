@@ -24,7 +24,7 @@ func (c *checker) mapCollection(call *builtinInvocation) *types.Type {
 	value:=c.builtinArg(call,0,nil)
 	kind:=value.Kind()
 	if !supportsMapCollection(kind){
-		c.errorAt(call.node.Arguments[0].Span(),"map requires Array, Matrix, Tensor or Iterator")
+		c.errorAt(call.node.Arguments[0].Span(),"map requires Array, Matrix, Tensor, Iterator or Stream")
 		return nil
 	}
 	element:=value.Arguments()[0]
@@ -157,7 +157,7 @@ func (c *checker) checkCallback(call *builtinInvocation, fn *types.Type, input [
 
 func supportsMapCollection(kind types.Kind)bool{
 	switch kind{
-	case types.Array,types.Matrix,types.Tensor,types.Iterator:return true
+	case types.Array,types.Matrix,types.Tensor,types.Iterator,types.Stream:return true
 	default:return false
 	}
 }

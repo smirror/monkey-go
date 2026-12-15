@@ -35,8 +35,9 @@ Captures follow existing closure semantics, so repeated traversal may
 observe updated captured cells. The source value is an immutable snapshot.
 Runtime diagnostics terminate a traversal immediately. Assignment does not
 share a cursor. Iterator values have identity equality, like function values.
-Stream, external I/O traversal, additional sources, VM and SMT support
-remain separate. No global aliases are introduced.
+The interpreter and VM both run these plans. SMT models Iterator identity
+only. See [one-shot Stream](../design/stream-boundary.md) for fallible
+external input and comparative measurements.
 
 An Iterator yielding tuple or struct elements can use the same irrefutable
 binding pattern as an Array, e.g. `for (a, b) in pairs.iter() { ... }`.

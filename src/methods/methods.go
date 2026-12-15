@@ -18,6 +18,8 @@ var operations = map[string]string{
 	"map": "map",
 	"iter": "iter",
 	"collect": "collect",
+	"next": "next",
+	"close": "close",
 	"take": "take",
 	"filter": "filter",
 	"sort": "sort",

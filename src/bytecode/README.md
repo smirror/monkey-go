@@ -208,3 +208,6 @@ contains no filesystem grant. RunWithOptions and NewSession use the host's
 Adding `--fs-write` enables writes under that same root. Without a grant
 both operations return `Err(permission_denied)`. A module root only allows
 source resolution. CLI REPL sessions do not grant general file access.
+InputStream is a zero-operand instruction that captures the current input
+grant without reading. CollectionMember dispatches lazy stream transforms,
+next, collect and close. See [one-shot streams](../../docs/design/stream-boundary.md).
