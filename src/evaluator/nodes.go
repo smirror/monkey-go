@@ -195,7 +195,7 @@ func evalCallExpression(node *ast.CallExpression, env *object.Environment) objec
 		return evalFixedConversion(node,env)
 	}
 	if node.BuiltinTarget!="" {
-		return evalTagConstructor(node.BuiltinTarget,node.Arguments,env)
+		return evalBuiltinConstructor(node.BuiltinTarget,node.Arguments,env)
 	}
 	if name,ok:=node.Function.(*ast.Identifier);ok {
 		if target,ok:=types.SourcePrimitive(name.Value);ok && types.ScalarConversionTarget(target) && !visibleValue(name,env) {

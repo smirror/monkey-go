@@ -454,7 +454,7 @@ type CallExpression struct {
 	TensorZerosTarget *types.Type // checked numeric Tensor.zeros[T], no runtime receiver
 	TensorRankResult *types.Type // inferred constructor result
 	TensorNarrowTarget *types.Type // checked explicit Tensor rank conversion
-	BuiltinTarget string // checked Option/Result tag, independent of lexical value bindings
+	BuiltinTarget string // checked builtin constructor, independent of lexical value bindings
 	CheckedSignature *types.Type // checked callable instance, including receiver for methods
 }
 

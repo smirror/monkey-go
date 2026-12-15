@@ -34,7 +34,7 @@ func evalRecordField(node *ast.FieldExpression, env *object.Environment) object.
 	if node.AssociatedOwner!=""{return evalAssociated(node,env)}
 	if node.NumericParseTarget!=nil{return builtin.NumericParser(node.NumericParseTarget)}
 	if target:=uncheckedNumericParse(node,env);target!=nil{return builtin.NumericParser(target)}
-	if tag:=uncheckedTaggedMember(node,env);tag!="" {return evalTagConstructor(tag,nil,env)}
+	if tag:=uncheckedConstructor(node,env);tag!="" {return evalBuiltinConstructor(tag,nil,env)}
 	value := eval(node.Left, env)
 	if isEvaluationExit(value) {
 		return value

@@ -77,7 +77,7 @@ func TestOneShotStreams(t *testing.T) {
 	checkType(t, "input_stream().close()", "Result[Unit,String]")
 	checkType(t, "fn id[T](s:Stream[T])->Stream[T]{s}; id(input_stream())", "Stream[String]")
 	reject(t, "for x in input_stream() {}", "cannot iterate Stream")
-	reject(t, "input_stream().iter()", "Array or Range")
+	reject(t, "input_stream().iter()", "iter requires Array, Range or String")
 	reject(t, "[].iter().next()", "requires Stream")
 	reject(t, "input_stream().filter(fn(s){s})", "Bool")
 	reject(t, "let a:Stream[i64]=input_stream()", "cannot assign")

@@ -8,21 +8,41 @@ import (
 	"monkey-go/src/types"
 )
 
-func (c *compiler) collectionMember(node *ast.CallExpression)bool{
-	field,ok:=node.Function.(*ast.FieldExpression)
-	if !ok {return false}
-	if !c.intrinsicCollectionSite(node,field) {return false}
-	receiver := c.nodeType(field.Left)
-	name:=field.Name.Literal
-	if !collectionReceiver(name, receiver) { return false }
-	operand,ok:=bytecode.MemberCallOperand(name,uint32(len(node.Arguments))+1)
+func (c *compiler) collectionMember(node *ast.CallExpression) bool {
+	field, ok := node.Function.(*ast.FieldExpression)
 	if !ok {
-		c.fail(node,"invalid compiled collection member arity")
+		return false
+	}
+	if c.checked.Analysis.TypeMembers[field] && ast.BuiltinConstructor(field) == "Iterator.unfold" {
+		return c.emitCollectionCall(node, "Iterator.unfold", nil)
+	}
+	if !c.intrinsicCollectionSite(node, field) {
+		return false
+	}
+	name := field.Name.Literal
+	if !collectionReceiver(name, c.nodeType(field.Left)) {
+		return false
+	}
+	return c.emitCollectionCall(node, name, field.Left)
+}
+
+func (c *compiler) emitCollectionCall(node *ast.CallExpression, name string, receiver ast.Expression) bool {
+	arity := uint32(len(node.Arguments))
+	if receiver != nil {
+		arity++
+	}
+	operand, ok := bytecode.MemberCallOperand(name, arity)
+	if !ok {
+		c.fail(node, "invalid compiled collection member arity")
 		return true
 	}
-	c.expression(field.Left)
-	for _,arg:=range node.Arguments {c.expression(arg)}
-	c.emit(bytecode.CollectionMember,operand,node.Span())
+	if receiver != nil {
+		c.expression(receiver)
+	}
+	for _, arg := range node.Arguments {
+		c.expression(arg)
+	}
+	c.emit(bytecode.CollectionMember, operand, node.Span())
 	return true
 }
 
@@ -33,7 +53,7 @@ func (c *compiler) intrinsicCollectionSite(node *ast.CallExpression,field *ast.F
 }
 
 var collectionReceivers=map[string][]types.Kind{
-	"iter":{types.Array,types.Range},
+	"iter":{types.Array,types.Range,types.String},
 	"push":{types.Array},
 	"first":{types.Array},
 	"last":{types.Array},

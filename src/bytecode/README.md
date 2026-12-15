@@ -131,7 +131,9 @@ produces Unit, and reports writer failures. Arguments returns a fresh Array.
 The BuiltinValue allowlist excludes capabilities. Dedicated instructions
 use host grants for files, modules and input.
 
-CollectionMember uses a closed table of receiver operations and operand counts.
+CollectionMember uses a closed table of operations and operand counts.
+`Iterator.unfold` consumes a seed and a compiled callback without a receiver.
+String `iter()` advances by UTF-8 decoding units, preserving invalid bytes.
 For a union, each alternative must support the same checked operation.
 Iterator iter/map/filter/take/collect and HashMap entries/keys/values reuse
 value-level implementations. Lazy transformations call compiled closures

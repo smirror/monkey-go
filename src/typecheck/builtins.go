@@ -24,7 +24,7 @@ var builtinArities = map[string]builtinRule{
 	"dense_sum": {2,2}, "dense_min": {2,2}, "dense_max": {2,2},
 	"dense_matmul": {2,2}, "dense_add": {2,2}, "dense_sub": {2,2}, "dense_mul": {2,2}, "dense_div": {2,2},
 	"input_stream": {0,0}, "next": {1,1}, "close": {1,1},
-	"iter": {1,1}, "collect": {1,1}, "take": {2,2},
+	"iter": {1,1}, "collect": {1,1}, "take": {2,2}, "Iterator.unfold": {2,2},
 	"map": {2, 2}, "filter": {2, 2}, "sort": {1, 2}, "and_then": {2, 2}, "or_else": {2, 2},
 }
 
@@ -71,6 +71,9 @@ func (c *checker) builtinArg(call *builtinInvocation, index int, expected *types
 }
 
 func (c *checker) checkBuiltin(call *builtinInvocation) *types.Type {
+	if call.name == "Iterator.unfold" {
+		return c.unfoldIterator(call)
+	}
 	if methods.DenseNumeric(call.name){return c.denseNumericBuiltin(call)}
 	return c.checkNonNumericBuiltin(call)
 }
