@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"monkey-go/src/compiler"
+	"monkey-go/src/diagnostic"
 	"monkey-go/src/engine"
 	"monkey-go/src/object"
 	"monkey-go/src/vm"
@@ -72,14 +73,7 @@ func TestORCInterpreterVMParity(t *testing.T) {
 			if len(stack.Diagnostics)+len(interpreted.Diagnostics) != 0 {
 				t.Fatal(err, stack.Diagnostics, interpreted.Diagnostics)
 			}
-			for _, other := range []object.Object{stack.Value, interpreted.Value} {
-				if native == nil || other == nil {
-					t.Fatal("missing scalar result")
-				}
-				if native.Type() != other.Type() || native.Inspect() != other.Inspect() {
-					t.Fatalf("JIT %v interpreter or VM %v", native, other)
-				}
-			}
+			compareNative(t, native, stack.Value, interpreted.Value)
 		})
 	}
 }
@@ -114,12 +108,8 @@ func TestORCArithmeticFaults(t *testing.T) {
 		}
 		stack := vm.Run(p)
 		interp := engine.NewSession(engine.Options{Typed: true}).Execute("jit.mk", tc.source)
-		if len(stack.Diagnostics) != 1 || len(interp.Diagnostics) != 1 {
-			t.Fatal(stack.Diagnostics, interp.Diagnostics)
-		}
-		if !strings.Contains(stack.Diagnostics[0].Message, tc.message) || !strings.Contains(interp.Diagnostics[0].Message, tc.message) {
-			t.Fatalf("%s: %v %v", tc.source, stack.Diagnostics, interp.Diagnostics)
-		}
+		checkFault(t, stack.Diagnostics, tc.message)
+		checkFault(t, interp.Diagnostics, tc.message)
 	}
 }
 
@@ -150,5 +140,24 @@ func TestORCDeadlineAndLocation(t *testing.T) {
 	_, err = Run(ctx, lli, engine.AnalyzeTypes("loop.mk", "while true{()}"))
 	if !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
+	}
+}
+
+func compareNative(t *testing.T, native object.Object, others ...object.Object) {
+	t.Helper()
+	for _, other := range others {
+		if native == nil || other == nil {
+			t.Fatal("missing scalar result")
+		}
+		if native.Type() != other.Type() || native.Inspect() != other.Inspect() {
+			t.Fatalf("JIT %v interpreter or VM %v", native, other)
+		}
+	}
+}
+
+func checkFault(t *testing.T, reports []diagnostic.Diagnostic, want string) {
+	t.Helper()
+	if len(reports) != 1 || !strings.Contains(reports[0].Message, want) {
+		t.Fatal(want, reports)
 	}
 }

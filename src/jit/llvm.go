@@ -163,8 +163,8 @@ func (e arithmetic) checkedArithmetic() {
 	e.line("  %%pair%d = call {i64, i1} @llvm.%s.with.overflow.i64(i64 %s, i64 %s)", pc, op, left, right)
 	e.line("  %%res%d = extractvalue {i64, i1} %%pair%d, 0", pc, pc)
 	e.line("  %%ov%d = extractvalue {i64, i1} %%pair%d, 1", pc, pc)
-	e.guard("ov", "ok", 101)
-	e.line("ok%d:", pc)
+	e.guard("ov", 101)
+
 	e.store(slot, fmt.Sprintf("%%res%d", pc))
 	e.next()
 }
@@ -178,14 +178,14 @@ func (e arithmetic) division() {
 	if op == "%" {
 		zero = 103
 	}
-	e.guard("zero", "nonzero", zero)
-	e.line("nonzero%d:", pc)
+	e.guard("zero", zero)
+
 	e.line("  %%min%d = icmp eq i64 %s, -9223372036854775808", pc, left)
 	e.line("  %%minus%d = icmp eq i64 %s, -1", pc, right)
 	e.line("  %%special%d = and i1 %%min%d, %%minus%d", pc, pc, pc)
 	if op == "/" {
-		e.guard("special", "divok", 101)
-		e.line("divok%d:", pc)
+		e.guard("special", 101)
+
 		e.line("  %%quot%d = sdiv i64 %s, %s", pc, left, right)
 	} else {
 		e.line("  %%safe%d = select i1 %%special%d, i64 1, i64 %s", pc, pc, right)
@@ -195,12 +195,13 @@ func (e arithmetic) division() {
 	e.next()
 }
 
-func (e *instruction) guard(flag, ok string, code int) {
+func (e *instruction) guard(flag string, code int) {
 	pc := e.pc
-	e.line("  br i1 %%%s%d, label %%fault%s%d, label %%%s%d", flag, pc, flag, pc, ok, pc)
+	e.line("  br i1 %%%s%d, label %%fault%s%d, label %%after%s%d", flag, pc, flag, pc, flag, pc)
 	e.line("fault%s%d:", flag, pc)
 	e.line("  call void @fault(i32 %d, i64 %d)", code, pc)
 	e.line("  unreachable")
+	e.line("after%s%d:", flag, pc)
 }
 
 func (e *instruction) local() {
