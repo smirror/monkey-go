@@ -32,8 +32,11 @@ func checkPrimitiveArguments(t *testing.T, fn StandardFunction) {
 		signature = signature.Arguments()[0]
 	}
 	args := make([]object.Object, len(signature.Parameters()))
-	for i := range args {
+	for i, p := range signature.Parameters() {
 		args[i] = &object.Integer{Value: 42}
+		if p.Type == types.I64 {
+			args[i] = &object.String{Value: "42"}
+		}
 	}
 	if _, ok := fn.Value.Fn(args...).(*object.Error); !ok {
 		t.Fatal(fn.Name, "accepted wrong runtime types")

@@ -34,7 +34,7 @@ func TestStandardModuleDiagnostics(t *testing.T) {
 		seqImport + `seq.fold([1],0,fn(a,n){a+n})`,
 		seqImport + `seq.zip([1],true)`,
 		optionImport + `opt.andThen(some(1),fn(n){n+1})`,
-		`import("std:missing")`, `import("std:seq.mk")`, `import("seq.mk")`,
+		`import("std:missing")`, `import("std:seq.mk")`, `import("std:http")`, `import("seq.mk")`,
 	} {
 		got := compareChecked(t, "print(0);"+source)
 		if len(got.Diagnostics) == 0 || got.Stdout != "" {
@@ -65,6 +65,7 @@ func benchmarkStandardSubmissions(b *testing.B, newSession Factory) {
 		{"csv", `match import("std:csv").decode("a,b\n1,2\n"){Ok(rows)=>40+rows.len(),Err(_)=>0}`},
 		{"json", `let j=import("std:json");match j.decode("[42,null]"){Ok(j.Value.List(xs))=>40+xs.len(),_=>0}`},
 		{"regex", `match import("std:regex").isMatch("^[0-9]+$","42"){Ok(true)=>42,_=>0}`},
+		{"time", `match import("std:time").parseInstant("1970-01-01T00:00:42Z"){Ok(v)=>v.unixSeconds,_=>0}`},
 		{"import", `import("std:seq");42`},
 		{"fold", `import("std:seq").fold(range(7).iter(),21,fn(a,n){a+n})`},
 	} {

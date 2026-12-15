@@ -116,4 +116,7 @@ var standardFunctions = []StandardFunction{
 	primitive("std:regex", "regexIsMatch", regexIsMatch, resultOf(types.Bool), types.Text, types.Text),
 	primitive("std:regex", "regexCaptures", regexCaptures, resultOf(regexCaptureType), types.Text, types.Text),
 	primitive("std:regex", "regexReplaceFirst", regexReplaceFirst, resultOf(types.Text), types.Text, types.Text, types.Text),
+	primitive("std:time", "timeParseDate", timeParseDate, resultOf(dataType(types.Tuple, types.I64, types.I64, types.I64)), types.Text),
+	primitive("std:time", "timeParseInstant", timeParseInstant, resultOf(types.I64), types.Text),
+	primitive("std:time", "timeFormatInstant", timeFormatInstant, resultOf(types.Text), types.I64, types.I64),
 }

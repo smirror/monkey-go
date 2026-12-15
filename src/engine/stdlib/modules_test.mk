@@ -6,6 +6,7 @@ let bytes = import("std:bytes")
 let csv = import("std:csv")
 let json = import("std:json")
 let regex = import("std:regex")
+let time = import("std:time")
 
 fn test_fold() -> Bool {
     seq.fold(range(7).iter(), 0, fn(a, n) { a + 2 * n }) == 42
@@ -42,4 +43,13 @@ fn test_regex() -> Result[Unit, String] {
     let groups: [String?] = [some("x"), none(), some("")]
     test.equal(regex.captures("(a)?x()", "x")?, some(groups))?
     test.equal(regex.replaceFirst("x", "xx", "$1")?, "$1x")
+}
+
+fn test_time() -> Result[Unit, String] {
+    let start = time.parseInstant("2024-03-01T00:00:00+09:00")?
+    let later = time.add(start, time.Duration { seconds: 60 })?
+    test.equal(time.between(start, later)?.seconds, 60)?
+    let day = time.dateAt(start, time.utc)?
+    test.equal(day, time.parseDate("2024-02-29")?)?
+    test.equal(time.formatDate(day)?, "2024-02-29")
 }

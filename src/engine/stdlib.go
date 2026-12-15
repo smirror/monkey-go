@@ -39,6 +39,9 @@ var regexSource string
 //go:embed stdlib/test.mk
 var testSource string
 
+//go:embed stdlib/time.mk
+var timeSource string
+
 func moduleTypeState(name modulePath) *typecheck.State {
 	signatures := make(map[string]*types.Type)
 	for fn := range builtin.ModuleFunctions(string(name), fileio.Access{}) {
@@ -59,6 +62,7 @@ var standardSources = map[modulePath]string{
 	"std:regex":  regexSource,
 	"std:seq":    sequenceSource,
 	"std:test":   testSource,
+	"std:time":   timeSource,
 }
 
 func (o ModuleOptions) resolve(importer modulePath, name string) (modulePath, error) {
