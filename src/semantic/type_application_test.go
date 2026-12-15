@@ -40,7 +40,10 @@ func TestOptionalBracketDefersPropagationBoundary(t *testing.T) {
 	frame := result.Calls[call].Arguments[0].Frame
 	index := call.Arguments[0].(*ast.CallExpression).Function.(*ast.IndexExpression)
 	choice := result.MemberBrackets[index]
-	if choice == nil || len(choice.TypeDiagnostics) != 0 || result.CandidateBoundaryErrors[frame] {
+	if choice == nil || len(choice.TypeDiagnostics) != 0 {
+		t.Fatalf("expected valid type argument: %+v", choice)
+	}
+	if result.CandidateBoundaryErrors[frame] {
 		t.Fatalf("type argument inherited value propagation: %+v", choice)
 	}
 	if reports := choice.SelectValue(result); len(reports) != 1 || !result.CandidateBoundaryErrors[frame] {

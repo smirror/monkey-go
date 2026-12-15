@@ -52,7 +52,10 @@ func TestRankShorthandAndUnionSelection(t *testing.T) {
 		`let a:Tensor[i64]=[1];Tensor.narrow[[Bool]](a)`:                             "cannot assign",
 	} {
 		got := compareChecked(t, "print(0);"+source)
-		if got.Stdout != "" || len(got.Diagnostics) != 1 || !strings.Contains(got.Diagnostics[0].Message, message) {
+		if got.Stdout != "" {
+			t.Errorf("ran before checking %s: %q", source, got.Stdout)
+		}
+		if len(got.Diagnostics) != 1 || !strings.Contains(got.Diagnostics[0].Message, message) {
 			t.Errorf("%s: %+v", source, got)
 		}
 	}
