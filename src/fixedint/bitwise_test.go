@@ -15,8 +15,7 @@ func TestBitwiseDifferential(t *testing.T) {
 	}
 }
 
-func checkBits(t *testing.T, r *rand.Rand, width int, signed bool) {
-	t.Helper()
+func bitOperands(r *rand.Rand, width int, signed bool) ([]*big.Int, *big.Int) {
 	limit := new(big.Int).Lsh(big.NewInt(1), uint(width))
 	mask := new(big.Int).Sub(limit, big.NewInt(1))
 	offset := new(big.Int)
@@ -29,6 +28,12 @@ func checkBits(t *testing.T, r *rand.Rand, width int, signed bool) {
 		x := new(big.Int).Rand(r, limit)
 		values = append(values, x.Sub(x, offset))
 	}
+	return values, mask
+}
+
+func checkBits(t *testing.T, r *rand.Rand, width int, signed bool) {
+	t.Helper()
+	values, mask := bitOperands(r, width, signed)
 	for i, x := range values {
 		y := values[(i+1)%len(values)]
 		a, _ := FromBig(x)

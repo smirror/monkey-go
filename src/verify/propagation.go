@@ -42,7 +42,8 @@ func (e *encoder) strictPropagation(n ast.Expression)error{
 		case *ast.IfExpression,*ast.MatchExpression,*ast.FunctionLiteral,*ast.MacroExpansion,*ast.MacroLiteral,*ast.HashMapLiteral:
 			problem=unsupported(node,"propagation requires a strict expression")
 		case *ast.InfixExpression:
-			if logical := x.Operator == "&&" || x.Operator == "||"; logical || token.IsAssignment(x.Operator) {
+			logical := x.Operator == "&&" || x.Operator == "||"
+			if logical || token.IsAssignment(x.Operator) {
 				problem = unsupported(node, "propagation in short-circuit or assignment expression")
 			}
 		case *ast.IndexExpression:

@@ -4,10 +4,16 @@ import "testing"
 
 func TestOperatorFamilies(t *testing.T) {
 	for _, op := range []string{"&", "|", "^", "<<", ">>"} {
-		if !IsBitwise(op) || IsAssignment(op) || CompoundOperator(op+"=") != op || !IsAssignment(op+"=") {
+		if !IsBitwise(op) || IsAssignment(op) {
+			t.Fatal(op)
+		}
+		if CompoundOperator(op+"=") != op || !IsAssignment(op+"=") {
 			t.Fatal(op)
 		}
 	}
+}
+
+func TestNonAssignmentOperators(t *testing.T) {
 	for _, op := range []string{"<=", ">=", "!=", "==", "||", "&&", "~", ""} {
 		if IsAssignment(op) || IsBitwise(op) {
 			t.Fatal(op)
