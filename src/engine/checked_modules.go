@@ -87,14 +87,16 @@ func (g *moduleGraph) check(name modulePath) (*checkedModule,[]diagnostic.Diagno
 	if len(reports)!=0 {return nil,reports}
 	checked:=typecheck.CheckModuleWithDependencies(program,newTypeState(),g.dependencies(name))
 	if len(checked.Diagnostics)!=0 {return nil,checked.Diagnostics}
-	layout,reports:=moduleLayout(name,names,checked,program)
+	layout,reports:=moduleLayout(name,names,checked)
 	if len(reports)!=0 {return nil,reports}
 	executable,err:=typecheck.LowerInterpreter(checked)
 	if err!=nil {return nil,moduleReports(program.Span(),"module lowering: %s",err)}
 	return &checkedModule{program:executable,checked:checked,layout:layout,constants:g.moduleConstants(checked.Next,layout)},nil
 }
 
-func moduleLayout(name modulePath,names []string,checked *typecheck.Result,program *ast.Program) (*types.Type,[]diagnostic.Diagnostic) {
+func moduleLayout(name modulePath,names []string,checked *typecheck.Result) (*types.Type,[]diagnostic.Diagnostic) {
+	// Export identities belong to the checked tree after expression expansion.
+	program := checked.Analysis.Program
 	typ,site:=checked.Type,program.Span()
 	if len(names)==0 && !types.Equal(typ,types.UnitType) ||
 		len(names)!=0 && typ.Kind()!=types.Tuple {

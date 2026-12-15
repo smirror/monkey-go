@@ -43,8 +43,9 @@ one length, including `[0]` for an empty array; nested arrays are not flattened.
 Value-returning operations do not mutate the receiver (e.g. push returns a
 new Array).
 
-Methods are not first-class bound values. To pass an operation
-as a callback, use an explicit function, e.g. fn(x) { x.len() }.
+Direct intrinsic operations do not create bound method values. To pass an
+operation as a callback, use an explicit function, e.g. `fn(x) { x.len() }`.
+A method selected through an explicit interface contract can be bound.
 A callable field on a record follows its own signature, including lazy
 parameters, even when its name matches an intrinsic.
 User-defined methods on nominal types are described in [user-defined methods](user-methods.md).

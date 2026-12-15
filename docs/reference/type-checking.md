@@ -62,8 +62,11 @@ let add = fn(a: i64, b: i64) -> i64 { a + b };
   constructor. Sorting without a comparator also needs the element type.
   `fn apply(f){f(1)}; apply(fn(x){x})` uses the supplied callable's arity
   and evaluation modes. The checker rechecks the original submission before
-  committing any bindings, using up to four passes including argument-mode
-  resolution. Annotate parameters for ambiguous receivers, conflicting
+  committing any bindings, using up to four passes per tree including
+  argument-mode resolution. When type information identifies
+  [bound methods](user-methods.md#bound-method-values), the checker expands
+  them to closures and checks the expanded tree from the same initial state.
+  Neither phase executes user code. Annotate parameters for ambiguous receivers, conflicting
   calls, or definitions that need to stand alone in a REPL submission.
   Explicit generic binders stay rigid.
 - Builtin signatures are checked without executing callbacks or I/O. Computed

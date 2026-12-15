@@ -119,6 +119,12 @@ func (e *encoder) expression(node ast.Expression, env bindings) (term, error) {
 }
 
 func checkedLiteral(node ast.Expression, typ *types.Type) (term, bool, error) {
+	switch n := node.(type) {
+	case *ast.Boolean:
+		return term{strconv.FormatBool(n.Value), "true", typ}, true, nil
+	case *ast.UnitLiteral:
+		return term{"true", "true", typ}, true, nil
+	}
 	if definedScalar(typ) {
 		value, ok := definedLiteral(node, typ)
 		return value, ok, nil
@@ -161,10 +167,6 @@ func (e *encoder) expressionValue(node ast.Expression, env bindings) (term, erro
 		return e.propagate(n,typ,env)
 	case *ast.StringLiteral:
 		return e.textLiteral(n, typ)
-	case *ast.Boolean:
-		return term{strconv.FormatBool(n.Value), "true", typ}, nil
-	case *ast.UnitLiteral:
-		return term{"true","true",typ},nil
 	case *ast.Identifier:
 		return e.identifier(n,typ,env)
 	case *ast.PrefixExpression:
@@ -191,6 +193,8 @@ func (e *encoder) expressionValue(node ast.Expression, env bindings) (term, erro
 		return e.matrixLiteral(n,typ,env)
 	case *ast.MatchExpression:
 		return e.match(n, typ, env)
+	case *ast.FunctionLiteral:
+		return term{}, unsupported(n, "first-class closures and bound method values")
 	default:
 		return term{}, unsupported(node, fmt.Sprintf("expression %T", node))
 	}

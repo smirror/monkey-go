@@ -9,8 +9,8 @@ import (
 	"monkey-go/src/types"
 )
 
-// Member call modes must agree with both the checked callable and the
-// lexical analysis. Rebuild from the original state instead of trying to
+// Checked call modes must agree with lexical analysis, including for
+// methods stored in values. Rebuild from the original state instead of trying to
 // move declarations and captures between already resolved frames. The
 // ordinary path remains one pass when all modes already agree.
 func checkWithImports(program *ast.Program, previous *State, dependencies ModuleDependencies, moduleDefinition bool) *Result {
@@ -18,10 +18,21 @@ func checkWithImports(program *ast.Program, previous *State, dependencies Module
 	if len(reports) != 0 {
 		return &Result{Diagnostics: reports}
 	}
-	reconcile := memberModeReconciliation{
-		hints:  make(map[*ast.CallExpression][]semantic.ArgumentMode),
-		inputs: make(map[inputKey]*types.Type),
+	result := (memberModeReconciliation{}).check(program, previous, dependencies, moduleDefinition)
+	if result.Next == nil || len(result.methodValues) == 0 {
+		return result
 	}
+	// Only receiver typing distinguishes a method from an ordinary field.
+	// Resolve the generated closures from the same pre-submission state.
+	expansion := methodExpansion{values: result.methodValues, bounds: make(map[*ast.TypeExpression]methodBound)}
+	expanded := ast.Rewrite(program, expansion.rewrite).(*ast.Program)
+	recheck := memberModeReconciliation{methodBounds: expansion.bounds}
+	return recheck.check(expanded, previous, dependencies, moduleDefinition)
+}
+
+func (reconcile memberModeReconciliation) check(program *ast.Program, previous *State, dependencies ModuleDependencies, moduleDefinition bool) *Result {
+	reconcile.hints = make(map[*ast.CallExpression][]semantic.ArgumentMode)
+	reconcile.inputs = make(map[inputKey]*types.Type)
 	const maxPasses = 4
 	for pass := 1; ; pass++ {
 		known := len(reconcile.inputs)
@@ -41,8 +52,9 @@ func checkWithImports(program *ast.Program, previous *State, dependencies Module
 }
 
 type memberModeReconciliation struct {
-	hints  map[*ast.CallExpression][]semantic.ArgumentMode
-	inputs map[inputKey]*types.Type
+	methodBounds map[*ast.TypeExpression]methodBound
+	hints        map[*ast.CallExpression][]semantic.ArgumentMode
+	inputs       map[inputKey]*types.Type
 }
 
 func (r *memberModeReconciliation) retry(result *Result) bool {
@@ -55,7 +67,7 @@ func (r *memberModeReconciliation) retry(result *Result) bool {
 func (r *memberModeReconciliation) learnCheckedModes(result *Result) bool {
 	changed := false
 	for call, modes := range result.CallModes {
-		if memberModeTarget(call) && differentModes(result.Analysis.Calls[call], modes) {
+		if differentModes(result.Analysis.Calls[call], modes) {
 			r.hints[call] = slices.Clone(modes)
 			changed = true
 		}
@@ -63,8 +75,8 @@ func (r *memberModeReconciliation) learnCheckedModes(result *Result) bool {
 	return changed
 }
 
-// An unresolved member's candidate frame can reject a return,
-// propagation or declaration before the checker sees its receiver.
+// An unresolved call's candidate frame can reject a return,
+// propagation or declaration before the checker sees its signature.
 // Try the eager lexical interpretation only for those failed frames.
 func (r *memberModeReconciliation) tryEagerCandidates(analysis *semantic.Analysis) bool {
 	if len(analysis.CandidateBoundaryErrors) == 0 {
@@ -72,9 +84,6 @@ func (r *memberModeReconciliation) tryEagerCandidates(analysis *semantic.Analysi
 	}
 	changed := false
 	for call, info := range analysis.Calls {
-		if !memberModeTarget(call) {
-			continue
-		}
 		if modes := provisionalEagerModes(info, analysis.CandidateBoundaryErrors); modes != nil {
 			r.hints[call] = modes
 			changed = true
@@ -97,18 +106,6 @@ func provisionalEagerModes(info semantic.Call, failed map[semantic.FrameID]bool)
 		return nil
 	}
 	return modes
-}
-
-func memberModeTarget(call *ast.CallExpression) bool {
-	switch target := call.Function.(type) {
-	case *ast.FieldExpression:
-		return true
-	case *ast.IndexExpression:
-		_, ok := target.Left.(*ast.FieldExpression)
-		return ok
-	default:
-		return false
-	}
 }
 
 func differentModes(info semantic.Call, modes []semantic.ArgumentMode) bool {
@@ -134,7 +131,7 @@ func (r *memberModeReconciliation) verify(result *Result) *Result {
 			result.Next = nil
 			result.Diagnostics = append(result.Diagnostics, diagnostic.Diagnostic{
 				Kind: DiagnosticKind, Span: call.Span(),
-				Message: "member argument evaluation mode could not be verified",
+				Message: "argument evaluation mode could not be verified",
 			})
 			break
 		}

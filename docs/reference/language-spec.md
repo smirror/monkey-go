@@ -369,9 +369,12 @@ REPL submissions, cannot change their identity or introduce previously
 unbound names into that capture. Named functions and direct let/let mut function-literal
 declarations support self-recursion; general forward references and mutual
 recursion without prior mutable bindings are not provided at this stage.
-Each call creates a child scope with exact-arity parameters. Parameters are
-immutable unless prefixed with mut. Normal arguments are evaluated before
-the body; by-name arguments capture the caller's expression and visible
+Each user-defined function takes a fixed number of positional arguments.
+Parameter names and local mutability do not affect function type identity.
+The ordered parameter types, by-name modes and result type do. Each call
+creates a child scope. Parameters are immutable unless prefixed with mut.
+Normal arguments evaluate once, left to right, before the body.
+By-name arguments capture the caller's expression and visible
 cells at their argument position, evaluate on every read, never memoize,
 and do not execute when unused. Declarations during a deferred evaluation
 remain in that deferred environment; updates to captured mutable cells are
@@ -738,8 +741,10 @@ rather than silently choosing one. See [member access](member-access.md).
 ### User-defined methods
 
 `method Point.distance(self, other: Point) -> f64 { ... }` declares a
-method on an existing Struct, Enum or defined type, called exclusively with
-`point.distance(other)`. The explicit receiver is a value parameter.
+method on an existing Struct, Enum or defined type. Use `point.distance(other)`
+to call it or `point.distance` to capture the receiver once in a fresh
+[bound method value](user-methods.md#bound-method-values). Its signature
+omits the receiver and retains method-local type parameters.
 `mut self` changes only the local value; callers replace their value
 explicitly if desired. See [user-defined methods](user-methods.md).
 
