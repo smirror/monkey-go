@@ -3,6 +3,7 @@ package builtin
 import (
 	"context"
 	"errors"
+	"io"
 	"monkey-go/src/object"
 	"monkey-go/src/programio"
 	"strings"
@@ -81,4 +82,15 @@ func TestStreamUseReadFailure(t *testing.T) {
 	if src.closes != 1 {
 		t.Fatal(src.closes)
 	}
+}
+
+func TestStreamUseRejectsReentry(t *testing.T) {
+	lines := programio.NewLines(strings.NewReader("a\nb"))
+	s := InputStream(lines)().(*Stream)
+	got := s.use(func(...object.Object) object.Object {
+		assertValue(t, s.use(nil), object.RESULT_OBJ, "Err(stream_busy)")
+		return StreamNext(s)
+	})
+	assertValue(t, got, object.RESULT_OBJ, "Ok(Some(a))")
+	assertValue(t, Input(lines, io.Discard)(), object.RESULT_OBJ, "Ok(Some(b))")
 }

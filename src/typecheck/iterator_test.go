@@ -19,3 +19,11 @@ func TestIteratorTypes(t *testing.T){
 	reject(t,"[1].iter().filter(fn(x){x})","cannot assign i64 to Bool")
 	reject(t,"[1].collect()","collect requires Iterator")
 }
+
+func TestStreamUseInference(t *testing.T) {
+	checkType(t, `input_stream().use(fn(s){s.next()})`, "Result[Option[String],String]")
+	checkType(t, `let x:Result[i64,String]=input_stream().use(fn(s){err("bad")});x`, "Result[i64,String]")
+	checkType(t, `input_stream().map(fn(s){s.len()}).use(fn(lines){lines.collect()})`, "Result[Array[i64],String]")
+	reject(t, `[1].iter().use(fn(x){ok(1)})`, "use requires Stream")
+	reject(t, `input_stream().use(fn(s){err(42)})`, "cannot assign i64 to String")
+}
