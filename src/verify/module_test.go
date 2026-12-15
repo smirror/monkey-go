@@ -82,6 +82,7 @@ func TestVerifyStandardPrimitivesAreUnsupported(t *testing.T) {
 		`let b=import("std:bytes");fn f(x:String){b.encodeUTF8(x).isOk()}`,
 		`let c=import("std:csv");fn f(x:String){c.decode(x).isOk()}`,
 		`let j=import("std:json");fn f(x:String){j.decode(x).isOk()}`,
+		`let r=import("std:regex");fn f(x:String){r.isMatch("a",x).isOk()}`,
 		`let fs=import("std:fs");fn f(x:String){fs.readBytes(x).isOk()}`,
 	} {
 		s := engine.NewTypeSession()

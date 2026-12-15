@@ -97,6 +97,8 @@ var byteArrayType = dataType(types.Array, types.U8)
 
 var jsonValueType = types.FreshVariable()
 
+var regexCaptureType = dataType(types.Option, dataType(types.Array, dataType(types.Option, types.Text)))
+
 var standardFunctions = []StandardFunction{
 	unaryMath("mathSqrt", math.Sqrt),
 	unaryMath("mathLog", naturalLog),
@@ -111,4 +113,7 @@ var standardFunctions = []StandardFunction{
 	primitive("std:csv", "csvEncode", encodeCSV, resultOf(types.Text), csvTableType),
 	jsonPrimitive("jsonDecode", decodeJSON, jsonValueType, types.Text, jsonValueType),
 	jsonPrimitive("jsonEncode", encodeJSON, types.Text, jsonValueType),
+	primitive("std:regex", "regexIsMatch", regexIsMatch, resultOf(types.Bool), types.Text, types.Text),
+	primitive("std:regex", "regexCaptures", regexCaptures, resultOf(regexCaptureType), types.Text, types.Text),
+	primitive("std:regex", "regexReplaceFirst", regexReplaceFirst, resultOf(types.Text), types.Text, types.Text, types.Text),
 }

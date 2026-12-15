@@ -7,7 +7,8 @@ See [receiver methods](intrinsic-methods.md) for the available methods and
 ## Embedded Monkey modules
 
 The checked interpreter and VM include the standard modules listed below.
-Use `--types` or `--engine=vm`. No module root or data-file grant is needed.
+Use `--types` or `--engine=vm`. Importing one requires no module root or data-file grant. File operations still
+require the corresponding [file grant](#file-access).
 
 ```monkey
 let seq = import("std:seq")
@@ -41,13 +42,15 @@ and allocations inside callbacks and the source iterator.
 
 The embedded modules in `src/engine/stdlib` implement sequence, option,
 test and byte-order operations in Monkey. They call private Go primitives for
-numeric functions, UTF-8, checksums, data formats and [binary files](#binary-files). The public API
+numeric functions, UTF-8, checksums, data formats, regular expressions and
+[binary files](#binary-files). The public API
 consists of the names in each module's final export map. Importing a module adds
 no global function or receiver method. The sources are compiled into the
 same release as the executable or Go host. Changing them requires a rebuild.
 
 The names `std:seq`, `std:option`, `std:math`, `std:bytes`, `std:csv`,
-`std:json`, `std:test` and `std:fs` are exact and independent of the importer's location. An unknown `std:`
+`std:json`, `std:regex`, `std:test` and `std:fs` are exact and independent
+of the importer's location. An unknown `std:`
 name fails during checking and is
 never sent to a host loader. Ordinary paths such as `seq.mk` still require
 a separate source grant. Type checking loads only referenced modules.
@@ -206,6 +209,49 @@ the root and containers, excluding member names. More than 65,536 values
 or more than 1 MiB of input or output text gives `Err(too_large)`.
 Invalid UTF-8 in the input text gives `Err(invalid_utf8)`. Convert to
 application types explicitly by matching the relevant variants.
+
+### Regular expressions
+
+`std:regex` searches for the first leftmost match using Go's `regexp`
+syntax and alternative order. The pattern, text and replacement are
+`String` values. Use `^` and `$` to anchor a pattern to the whole text.
+
+| Call | Success value inside `Result[_, String]` |
+| --- | --- |
+| `isMatch(pattern, text)` | `Bool` indicating whether a match exists |
+| `captures(pattern, text)` | `[String?]?` with the full match followed by numbered groups, or `None` if there is no match |
+| `replaceFirst(pattern, text, literal)` | `String` with one literal substitution, unchanged if there is no match |
+
+```monkey
+let re = import("std:regex")
+let kanji = re.isMatch("^\\p{Han}+$", "言語")
+let fields = re.captures("([0-9]+)(%)?()", "score=42")
+let text = re.replaceFirst("[0-9]+", "42 and 7", "$1");
+(kanji, fields, text)
+// (Ok(true), Ok(Some([Some(42), Some(42), None, Some()])), Ok($1 and 7))
+```
+
+A group that did not participate is `None`. A group that matched zero
+characters holds an empty string. A repeated group holds its last match.
+A dollar sign in the replacement has no special meaning. Replacing the
+first match requires a single search, even if many possible starts would
+require scanning to the end of the text.
+
+Matching uses Unicode code points without normalization. A dot matches
+one code point except newline by default. `\w` and `\d` use ASCII classes.
+Use a doubled backslash in a Monkey string for Unicode properties such
+as `\\p{L}`. Malformed patterns, backreferences and lookaround produce
+`Err(invalid_regex)`. Invalid UTF-8 produces `Err(invalid_utf8)`.
+
+Patterns are limited to 2,048 bytes. Text, literal replacement and replaced text
+are each limited to 1 MiB (`Err(too_large)`). Matching is linear in text
+length for a fixed pattern. To bound compilation and matching work,
+more than 16 capture groups, a pattern size above 2,048 units or a size
+times (text bytes + 1) above 33,554,432 gives `Err(too_complex)`.
+Count one unit per Go syntax tree node plus one per literal code point.
+For counted repetition multiply the whole subtree cost by the larger of
+the upper bound (if present) and the lower bound plus one. Each call
+compiles its pattern independently.
 
 ## Type inspection and explicit conversions
 

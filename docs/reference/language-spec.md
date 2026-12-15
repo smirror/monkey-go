@@ -572,8 +572,9 @@ let math = import("math.mk");
 print(math["add"](20, 22)); // 42
 ```
 
-The `import(path)` builtin accepts the exact [embedded module names](standard-library.md#embedded-monkey-modules)
-`std:seq`, `std:option`, `std:math`, `std:bytes`, `std:csv` and `std:json` in checked code.
+In checked code, `import(path)` accepts exactly the
+[embedded module names](standard-library.md#embedded-monkey-modules)
+listed in the standard library reference.
 The reserved `std:` prefix
 never resolves to a host file. Loading a file module requires an explicit
 host-owned module-source capability, independent of file-I/O grants.
