@@ -27,7 +27,7 @@ const (
 	INDEX   // array[index]
 )
 
-var precedencs = map[token.TokenType]int{
+var precedences = map[token.TokenType]int{
 	token.ASSIGN:          ASSIGN_PREC, // =
 	token.PLUS_ASSIGN:     ASSIGN_PREC, // +=
 	token.MINUS_ASSIGN:    ASSIGN_PREC, // -=
@@ -63,11 +63,6 @@ var precedencs = map[token.TokenType]int{
 	token.QUESTION:        INDEX,       // ?
 }
 
-type (
-	prefixParseFn func() ast.Expression
-	infixParseFn  func(ast.Expression) ast.Expression
-)
-
 type Parser struct {
 	l *lexer.Lexer
 
@@ -79,17 +74,38 @@ type Parser struct {
 
 	curToken  token.Token
 	peekToken token.Token
-
-	prefixParseFns map[token.TokenType]prefixParseFn
-	infixParseFns  map[token.TokenType]infixParseFn
 }
 
-func (p *Parser) registerPrefix(tokenType token.TokenType, fn prefixParseFn) {
-	p.prefixParseFns[tokenType] = fn
-}
-
-func (p *Parser) registerInfix(tokenType token.TokenType, fn infixParseFn) {
-	p.infixParseFns[tokenType] = fn
+func prefixParseFn(t token.TokenType) func(*Parser) ast.Expression {
+	switch t {
+	case token.IDENT:
+		return (*Parser).parseIdentifier
+	case token.INT:
+		return (*Parser).parserIntegerLiteral
+	case token.FLOAT:
+		return (*Parser).parseFloatLiteral
+	case token.STRING:
+		return (*Parser).parseStringLiteral
+	case token.COMPLEMENT, token.BANG, token.MINUS:
+		return (*Parser).parsePrefixExpression
+	case token.TRUE, token.FALSE:
+		return (*Parser).parseBoolean
+	case token.LPAREN:
+		return (*Parser).parseGroupedExpression
+	case token.IF:
+		return (*Parser).parseIfExpression
+	case token.MATCH:
+		return (*Parser).parseMatchExpression
+	case token.FUNCTION:
+		return (*Parser).parseFunctionExpression
+	case token.MACRO:
+		return (*Parser).parseMacroLiteral
+	case token.LBRACKET:
+		return (*Parser).parseArrayLiteral
+	case token.LBRACE:
+		return (*Parser).parseHashMapLiteral
+	}
+	return nil
 }
 
 func New(l *lexer.Lexer) *Parser {
@@ -97,37 +113,6 @@ func New(l *lexer.Lexer) *Parser {
 		l:      l,
 		errors: []string{},
 	}
-
-	p.prefixParseFns = make(map[token.TokenType]prefixParseFn)
-	p.registerPrefix(token.IDENT, p.parseIdentifier)
-	p.registerPrefix(token.INT, p.parserIntegerLiteral)
-	p.registerPrefix(token.FLOAT, p.parseFloatLiteral)
-	p.registerPrefix(token.STRING, p.parseStringLiteral)
-	p.registerPrefix(token.COMPLEMENT, p.parsePrefixExpression)
-	p.registerPrefix(token.BANG, p.parsePrefixExpression)
-	p.registerPrefix(token.MINUS, p.parsePrefixExpression)
-	p.registerPrefix(token.TRUE, p.parseBoolean)
-	p.registerPrefix(token.FALSE, p.parseBoolean)
-	p.registerPrefix(token.LPAREN, p.parseGroupedExpression)
-	p.registerPrefix(token.IF, p.parseIfExpression)
-	p.registerPrefix(token.MATCH, p.parseMatchExpression)
-	p.registerPrefix(token.FUNCTION, p.parseFunctionExpression)
-	p.registerPrefix(token.MACRO, p.parseMacroLiteral)
-	p.registerPrefix(token.LBRACKET, p.parseArrayLiteral)
-	p.registerPrefix(token.LBRACE, p.parseHashMapLiteral)
-
-	p.infixParseFns = make(map[token.TokenType]infixParseFn)
-	for op, precedence := range precedencs {
-		if precedence == ASSIGN_PREC {
-			p.registerInfix(op, p.parseAssignExpression)
-		} else {
-			p.registerInfix(op, p.parseInfixExpression)
-		}
-	}
-	p.registerInfix(token.LPAREN, p.parseCallExpression)
-	p.registerInfix(token.LBRACKET, p.parseIndexExpression)
-	p.registerInfix(token.DOT, p.parseFieldExpression)
-	p.registerInfix(token.QUESTION, p.parsePropagation)
 
 	//2つトークンに読み込む。curTokenとpeekTokenの両方がセットされる。
 	p.nextToken()
@@ -319,33 +304,43 @@ func (p *Parser) noPrefixParseFnError(t token.TokenType) {
 
 func (p *Parser) parseExpression(precedence int) ast.Expression {
 	start := p.curToken.Span
-	prefix := p.prefixParseFns[p.curToken.Type]
+	prefix := prefixParseFn(p.curToken.Type)
 	if prefix == nil {
 		p.noPrefixParseFnError(p.curToken.Type)
 		return nil
 	}
-	leftExp := prefix()
+	leftExp := prefix(p)
 	if leftExp == nil {
 		return nil
 	}
 	p.locate(leftExp, start)
 
-	for !p.peekTokenIs(token.SEMICOLON) && precedence < p.peekPrecedence() {
-		infix := p.infixParseFns[p.peekToken.Type]
-		if infix == nil {
+	for {
+		next, ok := precedences[p.peekToken.Type]
+		if !ok || next <= precedence {
 			return leftExp
 		}
-
 		p.nextToken()
-
-		leftExp = infix(leftExp)
+		switch p.curToken.Type {
+		case token.LPAREN:
+			leftExp = p.parseCallExpression(leftExp)
+		case token.LBRACKET:
+			leftExp = p.parseIndexExpression(leftExp)
+		case token.DOT:
+			leftExp = p.parseFieldExpression(leftExp)
+		case token.QUESTION:
+			leftExp = p.parsePropagation(leftExp)
+		default:
+			if next == ASSIGN_PREC {
+				next-- // Assignment associates to the right.
+			}
+			leftExp = p.parseInfixExpressionWithPrecedence(leftExp, next)
+		}
 		if leftExp == nil {
 			return nil
 		}
 		p.locate(leftExp, start)
 	}
-
-	return leftExp
 }
 
 func (p *Parser) parseFloatLiteral() ast.Expression {
@@ -386,14 +381,6 @@ func (p *Parser) parsePrefixExpression() ast.Expression {
 	}
 }
 
-func (p *Parser) parseInfixExpression(left ast.Expression) ast.Expression {
-	return p.parseInfixExpressionWithPrecedence(left, p.curPrecedence())
-}
-
-func (p *Parser) parseAssignExpression(left ast.Expression) ast.Expression {
-	return p.parseInfixExpressionWithPrecedence(left, p.curPrecedence()-1)
-}
-
 func (p *Parser) parseInfixExpressionWithPrecedence(left ast.Expression, precedence int) ast.Expression {
 	operator := p.curToken
 	right := p.parseRightOperand(precedence)
@@ -411,20 +398,6 @@ func (p *Parser) parseInfixExpressionWithPrecedence(left ast.Expression, precede
 func (p *Parser) parseRightOperand(precedence int) ast.Expression {
 	p.nextToken()
 	return p.parseExpression(precedence)
-}
-
-func (p *Parser) peekPrecedence() int {
-	if p, ok := precedencs[p.peekToken.Type]; ok {
-		return p
-	}
-	return LOWEST
-}
-
-func (p *Parser) curPrecedence() int {
-	if p, ok := precedencs[p.curToken.Type]; ok {
-		return p
-	}
-	return LOWEST
 }
 
 func (p *Parser) parseBoolean() ast.Expression {

@@ -40,3 +40,34 @@ func TestDenseShapeOverflow(t *testing.T){
 	view,ok:=empty.Reshape([]int{0,3})
 	if !ok||!slices.Equal(view.Shape(),[]int{0,3}){t.Fatal("empty reshape")}
 }
+
+func TestFilledTensorViewsAndFirstWrite(t *testing.T) {
+	shape := []int{2, 3}
+	base, ok := NewFilledTensor(shape, &Integer{42}, 6)
+	if !ok {
+		t.Fatal("fill failed")
+	}
+	shape[0] = 0
+	flat, ok := base.Reshape([]int{6})
+	if !ok || flat.storage.backingLen() != 1 {
+		t.Fatal("reshape did not preserve the repeated scalar")
+	}
+	view, ok := base.SliceAxis(1, 1, 3)
+	if !ok {
+		t.Fatal("slice failed")
+	}
+	changed, ok := view.With(&Integer{7}, -1, -1)
+	if !ok || changed.Inspect() != "Tensor(shape=[2 2], values=[42, 42, 42, 7])" {
+		t.Fatal("unexpected write", changed)
+	}
+	for _, original := range []*Tensor{base, flat, view} {
+		for i := range original.Len() {
+			if v, ok := original.FlatAt(i); !ok || v.Inspect() != "42" {
+				t.Fatal("mutated source", i)
+			}
+		}
+	}
+	if _, ok := NewFilledTensor([]int{2, 3}, &Integer{1}, 5); ok {
+		t.Fatal("ignored limit")
+	}
+}

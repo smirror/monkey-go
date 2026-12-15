@@ -12,13 +12,21 @@ func integerOverflow(operator string, left, right int64) object.Object {
 }
 
 func evalIntegerAdd(left, right int64) object.Object {
-	if right > 0 && left > math.MaxInt64-right {
+	result, ok := checkedAdd(left, right)
+	if !ok {
 		return integerOverflow("+", left, right)
+	}
+	return &object.Integer{Value: result}
+}
+
+func checkedAdd(left, right int64) (int64, bool) {
+	if right > 0 && left > math.MaxInt64-right {
+		return 0, false
 	}
 	if right < 0 && left < math.MinInt64-right {
-		return integerOverflow("+", left, right)
+		return 0, false
 	}
-	return &object.Integer{Value: left + right}
+	return left + right, true
 }
 
 func evalIntegerSubtract(left, right int64) object.Object {
@@ -32,17 +40,25 @@ func evalIntegerSubtract(left, right int64) object.Object {
 }
 
 func evalIntegerMultiply(left, right int64) object.Object {
-	if left == math.MinInt64 && right == -1 {
-		return integerOverflow("*", left, right)
-	}
-	if right == math.MinInt64 && left == -1 {
-		return integerOverflow("*", left, right)
-	}
-	result := left * right
-	if right != 0 && result/right != left {
+	result, ok := checkedMultiply(left, right)
+	if !ok {
 		return integerOverflow("*", left, right)
 	}
 	return &object.Integer{Value: result}
+}
+
+func checkedMultiply(left, right int64) (int64, bool) {
+	if left == math.MinInt64 && right == -1 {
+		return 0, false
+	}
+	if right == math.MinInt64 && left == -1 {
+		return 0, false
+	}
+	result := left * right
+	if right != 0 && result/right != left {
+		return 0, false
+	}
+	return result, true
 }
 
 func evalIntegerDivide(left, right int64) object.Object {

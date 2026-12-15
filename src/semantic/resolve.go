@@ -82,8 +82,12 @@ func newAnalysis(program *ast.Program, state *State) *Analysis {
 func (r *resolver) nextState(root *scope) *State {
 	next := r.state
 	next.names = maps.Clone(root.names)
-	next.rootSlots = r.result.Frames[rootFrameID].Slots
-	r.retainGlobalBindings()
+	// Only new root slots can add bindings to an earlier immutable snapshot.
+	if slots := r.result.Frames[rootFrameID].Slots; slots != next.rootSlots {
+		next.rootSlots = slots
+		next.bindings = maps.Clone(next.bindings)
+		r.retainGlobalBindings()
+	}
 	maps.DeleteFunc(next.signatures, func(id BindingID, _ signature) bool {
 		_, ok := next.bindings[id]
 		return !ok

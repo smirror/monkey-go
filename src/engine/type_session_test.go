@@ -80,3 +80,15 @@ func TestTypeSessionGenericStateAndNoEvaluation(t *testing.T) {
 	rejectTypeSession(t, NewTypeSession(), "id(1)", "identifier not found")
 	rejectTypeSession(t, NewTypeSession(), "value", "identifier not found")
 }
+
+func TestConcurrentPreludeIsolation(t *testing.T) {
+	for range 8 {
+		t.Run("session", func(t *testing.T) {
+			t.Parallel()
+			s := NewTypeSession()
+			rejectTypeSession(t, s, "privateValue", "identifier not found")
+			assertTypeSession(t, s, "let privateValue=42; privateValue", types.I64)
+			rejectTypeSession(t, NewTypeSession(), "privateValue", "identifier not found")
+		})
+	}
+}

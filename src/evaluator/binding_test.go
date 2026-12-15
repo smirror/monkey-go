@@ -18,6 +18,7 @@ func TestBindingAndCaptureSemantics(t *testing.T) {
 		{"let mut x = 1; let old = fn() { x }; x = if (true) { let x = 9; 2 } else { 0 }; old() * 10 + x", 29},
 		{"let mut fs = []; for i in [1, 2, 3] { fs = fs.push(fn() { i }); } fs[0]() * 100 + fs[1]() * 10 + fs[2]()", 123},
 		{"let mut n = 0; let mut fs = []; while n < 3 { let value = n; fs = fs.push(fn() { value }); n += 1; } fs[0]() * 100 + fs[1]() * 10 + fs[2]()", 12},
+		{"let mut fs = []; let delay = fn(lazy x) { fn(){x} }; for i in range(3) { let a=i+1; let b=a+2; fs=fs.push(delay(i*10+b)) }; fs[0]()+fs[1]()+fs[2]()", 42},
 		{"let outer = 9; fn(mut x) { x += 1; x }(outer) * 10 + outer", 109},
 		{"let mut total = 0; for mut i in [1, 2] { i += 10; total += i; } total", 23},
 		{"let mut n = 0; fn(lazy mut x) { x += 2; x }(n += 1) * 10 + n", 31},
@@ -79,5 +80,14 @@ func TestMacroPreservesMutableBinder(t *testing.T) {
 	err := runtimeError(t, Eval(program, object.NewEnvironment()))
 	if err.Message != "cannot assign to immutable binding: x" {
 		t.Fatalf("unexpected macro assignment diagnostic: %s", err.Message)
+	}
+}
+
+func TestBuiltinNamesAreIndependent(t *testing.T) {
+	names := BuiltinNames()
+	first := names[0]
+	names[0] = "overwritten"
+	if BuiltinNames()[0] != first {
+		t.Fatal("host mutation changed the registered builtin names")
 	}
 }

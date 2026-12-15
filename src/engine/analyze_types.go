@@ -6,6 +6,7 @@ import (
 	"monkey-go/src/object"
 	"monkey-go/src/semantic"
 	"monkey-go/src/typecheck"
+	"sync"
 )
 
 // TypeSession is a persistent analysis-only session. It has no runtime
@@ -54,9 +55,10 @@ func AnalyzeTypes(filename, source string) *typecheck.Result {
 	return NewTypeSession().Analyze(filename, source)
 }
 
-func newTypeState() *typecheck.State {
+// Checks copy the immutable prelude before adding session declarations.
+var newTypeState = sync.OnceValue(func() *typecheck.State {
 	return typecheck.NewState(semantic.Options{Builtins: evaluator.BuiltinNames()})
-}
+})
 
 // Analyze a tentative source submission using the same boundary for
 // analysis-only clients and checked execution. Neither the lexical nor

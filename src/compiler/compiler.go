@@ -47,6 +47,10 @@ func Compile(checked *typecheck.Result) (*bytecode.Program, []diagnostic.Diagnos
 	}
 	c := compiler{checked: checked, slots: make(map[semantic.BindingID]uint32), witnesses: checked.Analysis.ConstraintWitnesses}
 	c.program.Version = bytecode.Version
+	// Avoid the first slice growths without reserving a full span for every type-only node.
+	n := min(len(checked.Analysis.Types)+1, 8)
+	c.instructions = make([]bytecode.Instruction, 0, n)
+	c.program.Spans = make([]token.Span, 0, n)
 	return c.compileSubmission()
 }
 

@@ -68,15 +68,45 @@ func denseMatmul(left,right denseOperand,element *types.Type)object.Object{
 	if isEvaluationExit(out){return out}
 	return denseResult(out.(*object.Tensor),left.matrix)
 }
-func(p matmulPlan)dot(row,column int,element *types.Type)object.Object{
-	acc:=numericZero(element)
-	for k:=0;k<p.inner;k++{
-		a,_:=p.left.At(int64(row),int64(k))
-		b,_:=p.right.At(int64(k),int64(column))
-		product:=checkedDenseScalar("*",a,b,element)
-		if isEvaluationExit(product){return product}
-		acc=evalInfixExpression("+",acc,product)
-		if isEvaluationExit(acc){return acc}
+func (p matmulPlan) dot(row, column int, element *types.Type) object.Object {
+	if element == types.I64 {
+		return p.dotI64(row, column)
+	}
+	acc := numericZero(element)
+	for k := 0; k < p.inner; k++ {
+		a, _ := p.left.At(int64(row), int64(k))
+		b, _ := p.right.At(int64(k), int64(column))
+		product := checkedDenseScalar("*", a, b, element)
+		if isEvaluationExit(product) {
+			return product
+		}
+		acc = evalInfixExpression("+", acc, product)
+		if isEvaluationExit(acc) {
+			return acc
+		}
 	}
 	return acc
+}
+
+func (p matmulPlan) dotI64(row, column int) object.Object {
+	var sum int64
+	for k := 0; k < p.inner; k++ {
+		a, _ := p.left.At(int64(row), int64(k))
+		b, _ := p.right.At(int64(k), int64(column))
+		x, xok := a.(*object.Integer)
+		y, yok := b.(*object.Integer)
+		if !xok || !yok {
+			return newError("dense operands require the same primitive numeric type")
+		}
+		product, ok := checkedMultiply(x.Value, y.Value)
+		if !ok {
+			return integerOverflow("*", x.Value, y.Value)
+		}
+		next, ok := checkedAdd(sum, product)
+		if !ok {
+			return integerOverflow("+", sum, product)
+		}
+		sum = next
+	}
+	return &object.Integer{Value: sum}
 }

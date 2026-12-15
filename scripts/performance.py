@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reproducible interpreter/VM benchmark and fresh-process measurements (Linux)."""
+"""Reproducible interpreter/VM benchmark and fresh-process measurements (Linux and macOS)."""
 
 import argparse
 import hashlib
@@ -47,6 +47,8 @@ def fingerprint():
 
 
 def cpu_name():
+    if platform.system() == "Darwin":
+        return subprocess.check_output(["sysctl", "-n", "machdep.cpu.brand_string"], text=True).strip()
     for line in Path("/proc/cpuinfo").read_text().splitlines():
         if line.startswith("model name"):
             return line.split(":", 1)[1].strip()
@@ -76,11 +78,11 @@ def metadata(env, args):
     }
 
 
-def parse_benchmarks(output, repeats):
+def parse_benchmarks(output, repeats, prefix="BenchmarkPerformance"):
     metrics = {}
     for line in output.splitlines():
         fields = line.split()
-        if not fields or not fields[0].startswith("BenchmarkPerformance"):
+        if not fields or not fields[0].startswith(prefix):
             continue
         if len(fields) < 8 or not fields[1].isdigit():
             raise ValueError(f"invalid benchmark row: {line}")
@@ -110,6 +112,16 @@ def checked_process(argv, env, expected, cwd):
         )
 
 
+def peak_kib(output, darwin):
+    if not darwin:
+        return int(output.strip())
+    # BSD time reports bytes. GNU time's %M already reports KiB.
+    for line in output.splitlines():
+        if line.endswith("maximum resident set size"):
+            return int(line.split()[0]) // 1024
+    raise ValueError("missing maximum resident set size")
+
+
 def measure_processes(binary, directory, env, samples):
     (directory / "short.mk").write_text("print(40+2)\n")
     (directory / "data.mk").write_text(
@@ -137,7 +149,13 @@ def measure_processes(binary, directory, env, samples):
         ("run_vm_module", ["run", "--engine=vm", "--module-root", ".", "entry.mk"], "42\n"),
         ("run_typed_module", ["run", "--types", "--module-root", ".", "entry.mk"], "42\n"),
     ]
+    return measure_cases(binary, directory, env, samples, cases)
+
+
+def measure_cases(binary, directory, env, samples, cases):
     metrics = {}
+    darwin = platform.system() == "Darwin"
+    flags_time = ["-l"] if darwin else ["-f", "%M"]
     rss_file = directory / "rss.txt"
     for name, flags, want in cases:
         argv = [str(binary), *flags]
@@ -151,10 +169,10 @@ def measure_processes(binary, directory, env, samples):
             # process from the wall-time measurement.
             rss_file.unlink(missing_ok=True)
             checked_process(
-                ["/usr/bin/time", "-f", "%M", "-o", str(rss_file), *argv],
+                ["/usr/bin/time", *flags_time, "-o", str(rss_file), *argv],
                 env, want, directory,
             )
-            rss.append(int(rss_file.read_text().strip()))
+            rss.append(peak_kib(rss_file.read_text(), darwin))
         metrics[f"CLI/{name} ms/process"] = elapsed
         metrics[f"CLI/{name} KiB/peak-RSS"] = rss
     return metrics
@@ -237,8 +255,8 @@ def main():
     args = parser.parse_args()
     if args.repeats < 3 or args.process_samples < 3:
         parser.error("at least three samples are required")
-    if platform.system() != "Linux" or not Path("/usr/bin/time").is_file():
-        parser.error("process RSS measurement requires Linux and GNU /usr/bin/time")
+    if platform.system() not in ("Linux", "Darwin") or not Path("/usr/bin/time").is_file():
+        parser.error("process RSS measurement requires Linux or macOS with /usr/bin/time")
     env = dict(os.environ, **ENV_OVERRIDES)
     meta = metadata(env, args)
     output = args.output.resolve()
