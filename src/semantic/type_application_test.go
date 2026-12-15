@@ -55,3 +55,31 @@ func TestResolveTypeOnlyBracketWithoutValueFallback(t *testing.T) {
 		t.Fatal("type-only bracket was treated as a value index")
 	}
 }
+
+func TestMemberShorthandKeepsValueCapturesSeparate(t *testing.T) {
+	for _, arg := range []string{"[i]", "[i;]", "(i,i?)", "{i:[i]}", "i[i]", "i.T"} {
+		t.Run(arg, func(t *testing.T) {
+			result := accepted(t, "let mut i=0; let box=0; let f=fn(){box.values["+arg+"]()}", nil)
+			fn := functionAt(result, 2)
+			frame := result.Frames[result.Functions[fn]]
+			i := declarationAt(t, result, 0)
+			call := fn.Body.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.CallExpression)
+			index := call.Function.(*ast.IndexExpression)
+			alt := result.MemberBrackets[index]
+			if _, captured := frame.Captures[i.ID]; alt == nil || captured {
+				t.Fatalf("missing alternative or premature capture for %s", arg)
+			}
+			if reports := alt.SelectValue(result); len(reports) != 0 {
+				t.Fatal(reports)
+			}
+			assertCapture(t, frame, semantic.Capture{Binding: i.ID, ByCell: true})
+		})
+	}
+}
+
+func TestMacroCoordinatesWithCallsKeepValueSemantics(t *testing.T) {
+	result := accepted(t, `let box=0; let f=fn(){42}; let at=macro(x){box.values[{x:x}]()}; at(f())`, nil)
+	if len(result.MemberBrackets) != 0 {
+		t.Fatal("call in coordinate treated as type syntax")
+	}
+}
