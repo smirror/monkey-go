@@ -88,6 +88,22 @@ func (c *compiler) emit(op bytecode.Opcode, arg uint32, span token.Span) int {
 	return index
 }
 
+// Only the inline block runs inside this expansion. Function and thunk
+// bodies are compiled later and carry their own call sites.
+func (c *compiler) macroExpansion(n *ast.MacroExpansion) {
+	if n.Call == nil || n.Call.Function == nil {
+		c.fail(n, "missing macro call site")
+		return
+	}
+	index := len(c.program.MacroSites)
+	c.program.MacroSites = append(c.program.MacroSites, bytecode.MacroSite{
+		Start: len(c.instructions),
+		Frame: diagnostic.Frame{Name: n.Call.Function.String(), Span: n.Call.Span()},
+	})
+	c.block(n.Body)
+	c.program.MacroSites[index].End = len(c.instructions)
+}
+
 func (c *compiler) patch(index int) {
 	c.instructions[index].Arg = uint32(len(c.instructions))
 }

@@ -27,6 +27,13 @@ abandoning pending expression operands. Pools, source maps and version
 metadata are in-memory Go structures; there is no persisted bytecode
 file or loader ABI yet.
 
+Each inlined macro has a call-site frame and a half-open instruction
+range in `Program.MacroSites`. Ranges are nested or disjoint, in source
+emission order with parents before children. A diagnostic walks the
+matching ranges inside out at the failing instruction and at each caller.
+Creating a closure inside a macro does not attach that call site to later
+invocations. Appending a REPL submission preserves all prior ranges.
+
 Supported: scalar literals, checked numeric literal fitting, root let
 and direct assignment, unary/binary arithmetic and comparison,
 integer complement (Complement), bitwise and checked shifts (Binary), short
