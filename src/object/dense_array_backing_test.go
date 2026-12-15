@@ -66,3 +66,22 @@ func TestBoxedHostSlotsAreNotShared(t *testing.T) {
 		if _,ok:=invalid.ToTensor();ok {t.Fatal("legacy null accepted")}
 	}
 }
+
+func TestReductionReadsArrayBacking(t *testing.T) {
+	for _, mode := range []ArrayStorageMode{BoxedArrays, ChunkedArrays, PackedArrays, AdaptiveArrays} {
+		t.Run(modeName(mode), func(t *testing.T) {
+			array := NewArrayWithStorage([]Object{&Integer{1}, &Integer{2}}, mode)
+			tensor, ok := array.ToTensor()
+			if !ok {
+				t.Fatal("conversion failed")
+			}
+			lanes, ok := tensor.Reduction(0, 2)
+			if !ok {
+				t.Fatal("reduction failed")
+			}
+			if value, ok := lanes.At(0, 1); !ok || value.Inspect() != "2" {
+				t.Fatal(value)
+			}
+		})
+	}
+}
