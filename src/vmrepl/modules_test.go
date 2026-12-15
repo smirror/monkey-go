@@ -128,3 +128,10 @@ func TestVMPolymorphicModuleValues(t *testing.T){
 	want(t,s,`let g=lib.get;(g[i64](1),f(2),g==f)`,"(42, 23, false)")
 	want(t,s,`fn newer[T](x:T)->i64{77};(use(newer),use(f))`,"(77, 23)")
 }
+func TestRepeatedReceiverModules(t *testing.T){
+	s,_:=newModuleFixture(map[string]string{
+		"p.mk":`interface R{read(self)->i64};struct Pair[A,B]{a:A,b:B};impl[T] Pair[T,T]:R{read(self){42}};impl Pair[i64,Bool]:R{read(self){23}};method[T] Pair[T,T].pick(self)->T{self.a};{"R":R,"Pair":Pair}`,
+	},&bytes.Buffer{})
+	want(t,s,`let lib=import("p.mk");fn get[T:lib.R](x:T)->i64{x.read()};let p=lib.Pair{a:1,b:2};(get(p),p.pick())`,"(42, 1)")
+	want(t,s,`let q=lib.Pair{a:1,b:true};let r:dyn lib.R=q;(get(q),r.read())`,"(23, 23)")
+}

@@ -128,8 +128,12 @@ box.read() // 42
 ```
 
 A family-wide implementation must satisfy every requirement
-for every receiver application satisfying its declared receiver bounds. Its receiver parameters are distinct binders, optionally nested under
-nominal or structural constructors; other positions may be closed types. It may reuse a previously declared
+for every receiver application satisfying its declared receiver bounds. Receiver parameters can appear under nominal or structural constructors.
+A repeated parameter such as `Pair[T,T]` requires the same static type at
+both positions. `Pair[i64,Bool]` is disjoint from that pattern, while
+`Pair[i64,U]` overlaps at `U=i64`. The checker tests for a finite common
+instance and rejects overlaps without choosing a priority. Bounds alone
+do not make two patterns disjoint. It may reuse a previously declared
 family-wide method if its specialized bound signature exactly matches
 the closed interface requirement. Overlapping concrete/family-wide impls
 are rejected. Conditional implementations such as `impl[T:Reader]` are supported.

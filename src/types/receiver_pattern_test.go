@@ -25,3 +25,23 @@ func TestNestedReceiverPatternMatching(t *testing.T){
 	if _,ok:=ReceiverArguments(array,rigid);ok{t.Fatal("assumed constructor for a rigid variable")}
 	if !ReceiverTemplatesOverlap(array,rigid){t.Fatal("wildcard should overlap nested pattern")}
 }
+func TestRepeatedReceiverOverlap(t *testing.T){
+	x,y:=FreshVariable(),FreshVariable()
+	pair,err:=NewGenericStruct("Pair",[]*Type{x,y},[]Field{{Name:"a",Type:x},{Name:"b",Type:y}})
+	if err!=nil{t.Fatal(err)}
+	p:=func(a,b *Type)*Type{v,err:=pair.Apply(a,b);if err!=nil{t.Fatal(err)};return v}
+	array,_:=Apply(Array,x)
+	option,_:=Apply(Option,y)
+	same:=p(x,x)
+	if MethodReceiverKey(same)!=MethodReceiverKey(p(y,y))||MethodReceiverKey(same)==MethodReceiverKey(p(x,y)){t.Fatal("binder equality was lost")}
+	for _,tc:=range []struct{a,b *Type;want bool}{
+		{same,p(I64,Bool),false},{same,p(I64,I64),true},{same,p(x,array),false},
+		{p(x,array),p(option,y),false},{p(x,array),p(array,y),true},
+		{same,p(x,y),true},{p(x,array),p(x,array),true},
+	}{
+		if ReceiverTemplatesOverlap(tc.a,tc.b)!=tc.want||ReceiverTemplatesOverlap(tc.b,tc.a)!=tc.want{t.Fatal(tc)}
+	}
+	for _,tc:=range []struct{actual *Type;want bool}{{p(x,x),true},{p(x,y),false},{p(I64,Bool),false},{p(Bool,Bool),true}}{
+		if _,ok:=ReceiverArguments(same,tc.actual);ok!=tc.want{t.Fatal(tc)}
+	}
+}
