@@ -14,24 +14,26 @@ func (e *Environment) CaptureFunction(names []ast.Symbol) *Environment {
 	}
 	local := *root
 	local.outer = root
-	local.store, local.shared = e.captureStore(names)
-	return &local
-}
-
-func (e *Environment) captureStore(names []ast.Symbol) (map[ast.Symbol]*bindingCell, bool) {
 	for scope := e; scope.outer != nil; scope = scope.outer {
 		if e.canShare(scope.store, names) {
 			scope.shared = true
-			return scope.store, true
+			local.store = scope.store
+			return &local
 		}
 	}
+	local.shared = false
+	local.store = e.selectedBindings(names)
+	return &local
+}
+
+func (e *Environment) selectedBindings(names []ast.Symbol) map[ast.Symbol]*bindingCell {
 	store := make(map[ast.Symbol]*bindingCell, len(names))
 	for _, name := range names {
 		if b, ok := e.ResolveBinding(name); ok {
 			store[name] = b.cell
 		}
 	}
-	return store, false
+	return store
 }
 
 // A whole scope is reusable only if no nearer declaration shadows a cell.
