@@ -25,7 +25,7 @@ func TestDestructureRuntime(t *testing.T) {
 func TestDestructureRuntimeFailures(t *testing.T) {
 	checkOperatorError(t, "let (x,y) = (1,);", "tuple destructuring pattern does not match value")
 	checkOperatorError(t, "let (x,y) = (1,1/0);", "division by zero")
-	checkOperatorError(t, "let (x,y): Tuple[i64,i64] = (1,2);", "type annotations require static checking (not yet implemented)")
+	checkOperatorError(t, "let (x,y): Tuple[i64,i64] = (1,2);", "type annotations require static checking (use --types)")
 	checkOperatorError(t, "let (x,y) = (1,2); x=3", "cannot assign to immutable binding: x")
 }
 

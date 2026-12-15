@@ -6,26 +6,29 @@ use such a name. A free function with the same name does not intercept a method 
 
 | Receiver | Methods |
 | --- | --- |
-| Array | get(i), get([i]), len(), shape(), rank(), size(), first(), last(), rest(), push(value), reverse(), map(fn), filter(fn), sort([less]), toMatrix(), flatten() |
+| Array | len(), iter(), first(), last(), rest(), push(value), reverse(), filter(fn), sort([less]), toMatrix() |
 | String | get(i), len(), split(sep), replace(old, new), trim(), upper(), lower() |
 | Tuple | get(i), len() |
-| HashMap | get(key), len(), keys(), values() |
-| Matrix | get(row, column), get([row, column]), shape(), rank(), size(), map(fn), toArray(), flatten() |
+| HashMap | get(key), len(), keys(), values(), entries() |
+| Range | iter() |
+| Iterator | map(fn), filter(fn), take(n), collect() |
+| Array, Matrix, Tensor | get(coordinates), shape(), rank(), size(), map(fn), flatten(), reshape(shape), transpose(axes), sliceAxis(axis, start, stop), broadcastTo(shape) |
+| Matrix | transpose(), toArray() |
+| Numeric Array, Matrix, Tensor | sum(axis), min(axis), max(axis), add(other), sub(other), mul(other), div(other) |
+| Numeric Matrix and Tensor (rank two) | matmul(other) |
 | Option / None | isSome(), unwrapOr(fallback) |
 | Result | isOk(), errorValue(), unwrapOr(fallback), andThen(fn), orElse(fn) |
 
 ```monkey
-let xs = [3, 1, 2];
-let result = xs.map(fn(x) { x * 2 }).filter(fn(x) { x > 2 }).sort();
-let m = [1, 2; 3, 4];
-m.get(0, 1).unwrapOr(0);
-let a = m.toArray();
-cell.read();
+let pairs = {"b": 2, "a": 1}.entries();
+let first = range(10).iter().filter(fn(x) { x > 2 }).take(2).collect();
+let m = [1, 2; 3, 4].map(fn(x) { x * 2 });
+(pairs, first, m.get(1, 0))
 ```
 
-Factories and cross-type/global operations remain functions: ref, some,
-none, ok, err, range, int, float, string, type, print, args, input,
-read_file, write_file and import. User functions and macros are unchanged.
+Pass coordinates separately or as one integer array, e.g. `m.get(1, 0)`
+or `m.get([1, 0])`. See [dense tensors](dense-tensor.md) for rank and
+shape requirements and [iterators](iterator.md) for lazy evaluation.
 
 A call evaluates the receiver once before its eager arguments. Intrinsic
 typing uses the existing operation rules, including contextual callbacks,
