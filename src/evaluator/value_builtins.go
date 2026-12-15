@@ -2,19 +2,25 @@ package evaluator
 
 import(
 	"monkey-go/src/object"
+	"monkey-go/src/builtin"
 	"monkey-go/src/methods"
 )
 
-// LookupValueBuiltin exposes only context-independent prelude objects to
-// other execution backends. Returning the existing object preserves
+// LookupValueBuiltin exposes only context-independent prelude and standard
+// module functions to other backends. Returning the existing object preserves
 // identity and error semantics without invoking the interpreter.
 func LookupValueBuiltin(name string)(*object.Builtin,bool){
 	switch name{
 	case "int","float","string","type","range","some","none","ok","err":
 		fn,ok:=builtins[name]
 		return fn,ok
-	default:return nil,false
 	}
+	for fn := range builtin.StandardFunctions() {
+		if fn.Name == name {
+			return fn.Value, true
+		}
+	}
+	return nil, false
 }
 
 // LookupCollectionBuiltin exposes only callback-free collection operations.

@@ -12,7 +12,10 @@ func Split(args ...object.Object) object.Object {
 }
 
 func splitText(values []string) object.Object {
-	parts := strings.Split(values[0], values[1])
+	return stringArray(strings.Split(values[0], values[1]))
+}
+
+func stringArray(parts []string) *object.Array {
 	elements := make([]object.Object, len(parts))
 	for i, part := range parts {
 		elements[i] = &object.String{Value: part}

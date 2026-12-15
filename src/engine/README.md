@@ -8,7 +8,10 @@ retain their usage exit code. No program output, input or data-file operations a
 only the entry source is read from disk. `--types --module-root DIR`
 additionally grants dependency source reads without executing modules.
 
-Checked sessions include the Monkey sources for `std:seq` and `std:option`.
+Checked sessions include [standard modules](../../docs/reference/standard-library.md#embedded-monkey-modules).
+Only the defining module sees its private primitives. Static analysis
+receives their signatures and the VM uses the same capability-free
+builtin objects as the interpreter.
 A literal import selects an embedded source without calling `ModuleSource`.
 Compilation uses the same per-session snapshots as file modules. For the
 lower-level VM API, pass `TypeSession.CheckedModules()` to

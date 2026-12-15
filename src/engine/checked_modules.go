@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"monkey-go/src/ast"
+	"monkey-go/src/builtin"
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/evaluator"
 	"monkey-go/src/object"
@@ -85,7 +86,7 @@ func (g *moduleGraph) check(name modulePath) (*checkedModule,[]diagnostic.Diagno
 	if len(reports)!=0 {return nil,reports}
 	program,names,reports:=moduleExportProgram(parsed.(*ast.Program))
 	if len(reports)!=0 {return nil,reports}
-	checked:=typecheck.CheckModuleWithDependencies(program,newTypeState(),g.dependencies(name))
+	checked:=typecheck.CheckModuleWithDependencies(program,moduleTypeState(name),g.dependencies(name))
 	if len(checked.Diagnostics)!=0 {return nil,checked.Diagnostics}
 	layout,reports:=moduleLayout(name,names,checked)
 	if len(reports)!=0 {return nil,reports}
@@ -127,6 +128,9 @@ func (l *moduleLoader) evaluateChecked(name modulePath) object.Object {
 	plan:=l.checked.plans[name]
 	if plan==nil {return moduleError("typed import has no checked source snapshot: %s",name)}
 	env:=l.environment(name)
+	for fn := range builtin.StandardFunctions() {
+		if fn.Module == string(name) {env.Set(fn.Name, fn.Value)}
+	}
 	finish:=env.BeginNominalMethodTransaction()
 	committed:=false
 	defer func(){finish(committed)}()

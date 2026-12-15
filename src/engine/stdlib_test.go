@@ -2,6 +2,7 @@ package engine
 
 import (
 	"maps"
+	"monkey-go/src/semantic"
 	"slices"
 	"testing"
 )
@@ -31,6 +32,24 @@ func TestStandardModuleCache(t *testing.T) {
 	}
 	if len(s.CheckedModules()) != 2 {
 		t.Fatal("nested import duplicated the library")
+	}
+}
+
+func TestStandardPrimitivesStayPrivate(t *testing.T) {
+	host := &countingModuleSource{reads: map[string]int{}, files: memoryModules{
+		"std:math": `{"unexpected":true}`,
+		"forge.mk": `{"f":mathSqrt}`,
+	}}
+	s := NewSession(Options{Typed: true, Modules: ModuleOptions{Source: host}})
+	executeTypedWant(t, s, `let m=import("std:math");let root=m.sqrt;root(9.0)`, "Ok(3.0)")
+	executeTypedWant(t, s, `(root==import("std:math").sqrt,read_file("math.mk"))`, "(true, Err(permission_denied))")
+	typedFailureWant(t, s, `mathSqrt(9.0)`, "identifier not found")
+	d := checkDiagnostic(t, s.Execute("entry.mk", `import("forge.mk")`), semantic.DiagnosticKind, "identifier not found: mathSqrt")
+	if d.Span.Source.Name != "forge.mk" || len(d.Stack) != 1 {
+		t.Fatal(d)
+	}
+	if !maps.Equal(host.reads, map[string]int{"forge.mk": 1}) {
+		t.Fatal(host.reads)
 	}
 }
 
