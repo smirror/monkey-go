@@ -11,9 +11,13 @@ func evalTensorNarrow(node *ast.CallExpression,env *object.Environment)object.Ob
 	if len(node.Arguments)!=1 { return newError("Tensor.narrow requires one value") }
 	value:=eval(node.Arguments[0],env)
 	if isEvaluationExit(value) { return value }
+	return ApplySequence("narrow",node.TensorNarrowTarget,[]object.Object{value})
+}
+
+func narrowTensor(value object.Object,target *types.Type)object.Object{
 	tensor,ok:=value.(*object.Tensor)
 	if !ok { return newError("Tensor.narrow requires Tensor") }
-	out,ok:=fixedTensorValue(tensor,node.TensorNarrowTarget)
+	out,ok:=fixedTensorValue(tensor,target)
 	if !ok { return &object.Option{} }
 	return builtin.Some(out)
 }

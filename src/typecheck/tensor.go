@@ -52,3 +52,10 @@ func(c *checker)tensorWrite(t *types.Type,indices []ast.Expression,ret *returns)
 	}
 	return t.Arguments()[0]
 }
+// TensorConstructor looks up a resolved type member, never its spelling.
+func(r *Result) TensorConstructor(call *ast.CallExpression)(string,*types.Type){
+	if !canLower(r){return "",nil}
+	if target:=r.tensorZerosTargets[call];target!=nil{return "zeros",target}
+	if target:=r.tensorNarrowTargets[call];target!=nil{return "narrow",target}
+	return "",nil
+}

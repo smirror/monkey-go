@@ -174,8 +174,19 @@ UpdateCommit. Each subscript is evaluated and checked before the next
 coordinate or RHS, then the captured immutable containers are rebuilt
 inside-out. Final HashMap insertion is allowed for plain assignment only;
 compound assignments require an existing key. Array updates use the same
-value-only primitive as the interpreter, with no AST execution. Dense
-higher-rank Tensor paths remain unsupported.
+value-only primitive as the interpreter, with no AST execution. UpdateDense
+captures a fixed or dynamic dense parent. IndexAdvance validates one
+coordinate at a time and appends the immutable replacement to the same
+snapshot before running the RHS.
+
+Multi-coordinate reads use IndexStart, forward IndexGuard branches and
+IndexAdvance. A failed lookup or dynamic rank mismatch skips unused
+coordinates and yields None. A final lookup preserves stored Option values.
+Sequence selects a checked constructor, rank conversion, reshape, explicit
+broadcast or numeric operation in the low byte and a TypeTargets index
+in the remaining bits. Empty numeric sequences retain their element type.
+CollectionMember covers metadata, views and compiled map callbacks. Its
+high 16 bits can override the default arity for get and transpose.
 
 Input supports direct checked input() and input(prompt) calls using the
 existing value-only line reader. The VM receives an optional Stdin grant;

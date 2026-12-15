@@ -11,10 +11,10 @@ func (c *compiler) collectionMember(node *ast.CallExpression)bool{
 	if !ok {return false}
 	if !c.intrinsicCollectionSite(node,field) {return false}
 	kind:=c.nodeType(field.Left).Kind()
-	operand,spec,ok:=bytecode.CollectionMemberOperand(field.Name.Literal)
-	if !ok {return false}
-	if !collectionReceiver(spec.Name,kind) {return false}
-	if uint32(len(node.Arguments))+1!=spec.Arity {
+	name:=field.Name.Literal
+	if !collectionReceiver(name,kind){return false}
+	operand,ok:=bytecode.MemberCallOperand(name,uint32(len(node.Arguments))+1)
+	if !ok {
 		c.fail(node,"invalid compiled collection member arity")
 		return true
 	}
@@ -41,13 +41,21 @@ var collectionReceivers=map[string][]types.Kind{
 	"close":{types.Stream},
 	"take":{types.Iterator,types.Stream},
 	"collect":{types.Iterator,types.Stream},
-	"map":{types.Array,types.Iterator,types.Stream},
+	"map":{types.Array,types.Matrix,types.Tensor,types.Iterator,types.Stream},
 	"filter":{types.Array,types.Iterator,types.Stream},
 	"entries":{types.HashMap},
 	"keys":{types.HashMap},
 	"values":{types.HashMap},
 	"len":{types.Array,types.HashMap,types.Tuple,types.String},
-	"get":{types.Array,types.HashMap,types.Tuple,types.String},
+	"get":{types.Array,types.Matrix,types.Tensor,types.HashMap,types.Tuple,types.String},
+	"shape":{types.Array,types.Matrix,types.Tensor},
+	"rank":{types.Array,types.Matrix,types.Tensor},
+	"size":{types.Array,types.Matrix,types.Tensor},
+	"transpose":{types.Array,types.Matrix,types.Tensor},
+	"sliceAxis":{types.Array,types.Matrix,types.Tensor},
+	"flatten":{types.Array,types.Matrix,types.Tensor},
+	"toArray":{types.Matrix},
+	"toMatrix":{types.Array},
 }
 
 func collectionReceiver(name string,kind types.Kind)bool{

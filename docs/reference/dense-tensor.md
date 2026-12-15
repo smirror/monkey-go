@@ -213,9 +213,10 @@ diagnostics; this constructor currently limits allocation to 1,048,576
 logical elements. Direct coordinate reads return the value or None;
 rank mismatch and missing coordinates stop evaluation. Mutable bindings
 support indexed updates with snapshot semantics. Rank zero uses get([]).
-Higher-rank value literals and general Tensor SMT/VM support remain outside
-this slice. The VM supports the existing rank-one Array subset, and rejects
-unsupported Tensor representations at compile time. SMT supports the existing
+The checked VM supports the same constructors, rank conversions, view
+operations, compiled map callbacks, numeric methods and coordinate paths,
+including in imported modules and across REPL submissions. Higher-rank
+values use zeros or reshape. SMT supports the existing
 Array/Matrix layouts, including rank, size, shape, get and flatten; general
 Tensor rank is explicitly unsupported. Immutable Array backing can be shared by dense Tensor views;
 public host boxed slots are copied at the boundary.

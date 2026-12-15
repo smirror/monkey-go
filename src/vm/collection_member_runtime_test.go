@@ -18,6 +18,13 @@ func TestCollectionRuntimePipelines(t *testing.T){
 		{`let mut n=0;for x in [1,2,3].iter().map(fn(x){n+=1;x}){break};n`,"1"},
 		{`let mut total=0;for (k,v) in {2:20,1:22}.entries(){total+=v};total`,"42"},
 		{`(42,true).len()`,"2"},
+		{`let t:Tensor[i64]=[1,2;3,4];Tensor.narrow[Matrix[i64]](t)`,"Some([1, 2; 3, 4])"},
+		{`Tensor.zeros[i64]([1,2,3]).map(fn(x){x+1}).sum(2)`,"[3, 3;]"},
+		{`[1,2;3,4].transpose([1,0]).get(0,1)`,"Some(3)"},
+		{`let mut t=Tensor.zeros[i64]([1,1,2]);t[0,0,1]=42;(t[0,0,-1],t[4,1/0,1])`,"(42, None)"},
+		{`let mut a=[[1,2;3,4]];a[0,1,1]+=38;a[0,1,1]`,"42"},
+		{`let a={"x":[[1],[2]]};(a["x",1,0],a["y",1/0,0])`,"(2, None)"},
+		{`let t:Tensor[i64]=[1,2];t[1/0,1/0]`,"None"},
 		{`[1].iter().map(fn(x){1/0}).take(0).collect()`,"[]"},
 	}{
 		t.Run(tc.source,func(t *testing.T){

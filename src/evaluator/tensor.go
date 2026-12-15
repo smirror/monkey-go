@@ -16,13 +16,17 @@ func evalTensorZeros(node *ast.CallExpression,env *object.Environment)object.Obj
 	if len(node.Arguments)!=1{return newError("Tensor.zeros requires one shape")}
 	raw:=eval(node.Arguments[0],env)
 	if isEvaluationExit(raw){return raw}
+	return ApplySequence("zeros",node.TensorRankResult,[]object.Object{raw})
+}
+
+func tensorZeros(raw object.Object,target *types.Type)object.Object{
 	shape,ok:=tensorDimensions(raw)
 	if !ok{return newError("invalid tensor shape")}
-	zero:=numericZero(node.TensorZerosTarget)
+	zero:=numericZero(target.Arguments()[0])
 	if zero==nil{return newError("Tensor.zeros requires a concrete primitive numeric type")}
 	t,ok:=object.NewFilledTensor(shape,zero,maxTensorZeroElements)
 	if !ok{return newError("tensor shape product overflow or allocation limit exceeded")}
-	return normalizeSequenceValue(t,node.TensorRankResult)
+	return normalizeSequenceValue(t,target)
 }
 func tensorDimensions(value object.Object)([]int,bool){
 	a,ok:=value.(*object.Array)

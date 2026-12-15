@@ -14,7 +14,7 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 		if inst.Arg >= p.slotLimit(pc) {
 			return fmt.Errorf("global slot out of bounds")
 		}
-	case Jump, JumpFalse, JumpTrue:
+	case Jump, JumpFalse, JumpTrue, IndexGuard:
 		if err:=validateForwardJump(inst.Arg,pc,count);err!=nil{return err}
 		return p.validateJumpRegion(pc,int(inst.Arg))
 	case JumpBack:
@@ -28,6 +28,11 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 		return p.validateRecordPath(inst.Arg,p.slotLimit(pc))
 	case RecordNew, RecordField:
 		return p.validateRecordOperand(inst)
+	case IndexStart,UpdateDense:
+		if !validLiteralCount(inst.Arg){return fmt.Errorf("invalid coordinate count")}
+	case Sequence:
+		_,_,err:=p.SequenceOperation(inst.Arg)
+		return err
 	case CollectionMember:
 		if _,ok:=CollectionMemberSpec(inst.Arg); !ok { return fmt.Errorf("unknown collection member") }
 	case Destructure:

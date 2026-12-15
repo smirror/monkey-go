@@ -1,7 +1,6 @@
 package evaluator
 
 import (
-	"monkey-go/src/ast"
 	"monkey-go/src/object"
 	"monkey-go/src/types"
 	"monkey-go/src/builtin"
@@ -25,32 +24,14 @@ func denseValue(v object.Object)(denseOperand,bool){
 	default:return denseOperand{},false
 	}
 }
-func evalDenseNumericMember(node *ast.CallExpression,op string,receiver object.Object,env *object.Environment)object.Object{
-	args:=evalArguments(node.Arguments,nil,env)
-	if len(args)==1&&isEvaluationExit(args[0]){return args[0]}
-	if len(args)!=1{return newError("%s requires exactly one argument",op)}
+func denseArithmetic(op string,receiver,argument object.Object,element *types.Type)object.Object{
 	left,ok:=denseValue(receiver)
 	if !ok{return newError("%s requires Matrix or Tensor",op)}
-	element:=denseCheckedElement(node)
-	var result object.Object
 	switch op{
 	case "dense_sum","dense_min","dense_max":
-		result=evalDenseReduction(op,left.tensor,args[0],element)
+		return evalDenseReduction(op,left.tensor,argument,element)
 	default:
-		result=evalDenseBinary(op,left,args[0],element)
-	}
-	return normalizeSequenceCallResult(node,result)
-}
-func denseCheckedElement(node *ast.CallExpression)*types.Type{
-	if node.CheckedSignature.Kind()!=types.Function{return nil}
-	params:=node.CheckedSignature.Parameters()
-	if len(params)==0{return nil}
-	return denseDescriptor(params[0].Type)
-}
-func denseDescriptor(t *types.Type)*types.Type{
-	switch t.Kind(){
-	case types.Array,types.Tensor,types.Matrix:return t.Arguments()[0]
-	default:return nil
+		return evalDenseBinary(op,left,argument,element)
 	}
 }
 // Compatibility interpreter has no descriptor for empty containers. Infer

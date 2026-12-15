@@ -10,10 +10,7 @@ import (
 
 func (c *compiler) expression(node ast.Expression) {
 	if c.packDynamic(node){return}
-	if containsUnsupportedTensor(c.nodeType(node)){
-		c.fail(node,"unsupported compiled expression: Tensor requires interpreter")
-		return
-	}
+	if c.widenSequence(node){return}
 	c.expressionValue(node)
 	switch node.(type){
 	case *ast.Identifier,*ast.FieldExpression,*ast.FunctionLiteral:
@@ -197,8 +194,8 @@ func(c *compiler) indexExpression(n *ast.IndexExpression){
 		c.explicitSpecialization(n)
 		return
 	}
-	if len(n.AdditionalIndices)!=0{
-		c.fail(n,"unsupported compiled expression: multidimensional subscript")
+	if len(n.AdditionalIndices)!=0||c.nodeType(n.Left).Kind()==types.Tensor{
+		c.readCoordinates(n)
 		return
 	}
 	c.expression(n.Left)
