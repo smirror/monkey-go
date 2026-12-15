@@ -26,8 +26,7 @@ func(c *compiler) moduleField(field *ast.FieldExpression,layout,typ *types.Type)
 	c.emit(bytecode.RecordField,index,field.Span())
 	if exported.Kind()==types.Quantified{
 		template:=unit.templates[unit.exports[field.Name.Literal]]
-		if template.fn==nil{c.fail(field,"compiled generic export requires a checked template");return true}
-		c.emitTemplateSpecialization(template,typ,field)
+		if template.fn!=nil{c.emitTemplateSpecialization(template,typ,field)}else if typ.Kind()==types.Function{c.resolveGeneric(exported,typ,field)}
 	}
 	return true
 }

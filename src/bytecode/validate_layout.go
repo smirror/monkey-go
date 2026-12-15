@@ -64,6 +64,7 @@ func (p *Program) validateTypeTarget(inst Instruction) error {
 	if uint64(inst.Arg) >= uint64(len(p.TypeTargets)) {
 		return fmt.Errorf("conversion target index out of bounds")
 	}
+	if inst.Op==ResolveGeneric && p.TypeTargets[inst.Arg].Kind()!=types.Function {return fmt.Errorf("expected a concrete callable signature")}
 	if inst.Op == NumericParser && !types.RuntimeNumeric(types.ScalarBase(p.TypeTargets[inst.Arg])) {
 		return fmt.Errorf("parse requires a numeric target")
 	}

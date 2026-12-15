@@ -82,7 +82,7 @@ func (c *checker) namedFunction(node *ast.LetStatement, fn *ast.FunctionLiteral,
 
 func (c *checker) function(node *ast.FunctionLiteral, expected *types.Type) *types.Type {
 	if len(node.TypeParameters) != 0 {
-		return c.checkExplicitGeneric(node, nil, false)
+		return c.checkExplicitGeneric(node, nil, false, 0)
 	}
 	typ:=c.functionBody(node,c.shape(node,expected))
 	c.result.functionTemplates[node]=typ

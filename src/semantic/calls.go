@@ -91,6 +91,10 @@ func (r *resolver) resolveCallTarget(expr ast.Expression, ctx context) signature
 		for _,arg:=range index.TypeArguments {r.typeSyntax(arg,ctx)}
 		return sig
 	}
+	if _,ok:=index.Left.(*ast.Identifier);ok && !sig.known && readOnlyCoordinates(index.Indices()) {
+		r.bracketAlternatives(index,ctx)
+		return sig
+	}
 	r.subscriptCoordinates(index.Indices(), ctx)
 	return signature{}
 }

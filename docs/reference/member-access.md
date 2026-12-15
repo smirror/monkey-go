@@ -134,10 +134,12 @@ Wrapped[i64].of(42).get();
 
 The checker normalizes inherited parameters using the accepted nominal
 descriptor or a preceding source declaration. Member-local generic
-parameters are allowed and cannot shadow inherited ones. The existing
-quantified callable rules still require each inherited parameter of an
-associated function to occur in its signature. Use explicit owner type
-arguments or inference at calls. Inherent implementations do not introduce
+parameters are allowed and cannot shadow inherited ones. An inherited parameter can occur only
+in the body. When the signature omits any owner parameter, select the
+owner explicitly, as in `Box[i64].size()`. A transparent alias fixing
+the owner also works. Otherwise ordinary inference remains available.
+Function-local binders must occur in the signature. A value such as
+`let f=Box[i64].apply` retains any function-local binders. Inherent implementations do not introduce
 conditional or specialized owner syntax: `impl[T] Box[T] { ... }` and
 `impl Box[i64] { ... }` are not accepted. Existing explicit interface
 implementations and standalone instance methods retain their syntax.
@@ -145,9 +147,11 @@ implementations and standalone instance methods retain their syntax.
 Exporting a nominal type or a generic family from a checked module also
 exports its associated members. The defining closure and the original
 nominal identity are preserved on re-export. Runtime registration shares
-the module initialization transaction. Constants on generic owners are
-supported when their declared type and initializer are closed and independent
-of the inherited parameters; all applications share that immutable value.
+the module initialization transaction. The checker verifies an associated
+constant for every owner argument. A closed constant such as
+`const LIMIT:i64=42` also permits the bare qualifier `Box.LIMIT`.
+An owner-dependent type requires a full application such as
+`Box[String].EMPTY`.
 Associated functions accept ordinary by-name parameters, for example
 `choose(lazy value:i64)->i64 { value }`. Their checked callable modes
 apply equally to direct, generic, imported and first-class calls. Each
@@ -157,9 +161,20 @@ Previously folded local associated constants may be referenced from constant
 initializers (including those of subsequent associated constants). See
 [compile-time constants](constants.md#associated-constant-references).
 Public imported associated constants may also be referenced from constant
-initializers, using the checked dependency snapshot. Owner-dependent
-constants and owner parameters absent from callable signatures remain
-separate work. Compiler and SMT coverage remain separate.
+initializers using the checked dependency snapshot. The interpreter and
+VM preserve owner arguments across module boundaries and REPL submissions.
+For the proof subset, see [verification](verification.md#concrete-generic-calls).
+
+```monkey
+struct Box[T] { value:T }
+impl Box {
+    const EMPTY:Array[T] = [];
+    size()->i64 { Box[T].EMPTY.len() }
+    apply[U](x:U)->U { x }
+}
+let f = Box[i64].apply;
+(Box[String].size(), f(true), f(42))
+```
 
 Standalone `method Type.name(self, ...)` remains the primary declaration
 syntax for type-specific instance methods, while `impl Type: Interface`

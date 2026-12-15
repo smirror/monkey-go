@@ -8,7 +8,7 @@ import (
 
 type associatedSource struct{
 	identity types.ID
-	args []*types.Type
+	layout *types.Type
 	imports []*types.Type
 	appliedAlias bool
 }
@@ -23,7 +23,7 @@ func (c *checker) resolveAssociatedSource(qualifier *ast.TypeExpression)(associa
 	}
 	if family!=nil {source.identity=family.ID()} else if layout!=nil {
 		source.identity=layout.NominalIdentity()
-		source.args=layout.Arguments()
+		source.layout=layout
 	}
 	return source,false
 }
@@ -34,7 +34,7 @@ func(c *checker) resolveAssociatedAlias(source associatedSource,qualifier *ast.T
 	if layout==nil{return source,true}
 	source.appliedAlias=true
 	source.identity=layout.NominalIdentity()
-	source.args=layout.Arguments()
+	source.layout=layout
 	return source,false
 }
 

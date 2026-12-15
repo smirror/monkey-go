@@ -160,6 +160,7 @@ func (e *encoder) expressionValue(node ast.Expression, env bindings) (term, erro
 	case *ast.Identifier:
 		ref := e.analysis.References[n]
 		t, ok := env[ref.Binding]
+		if decl:=e.constants[ref.Binding];!ok && decl!=nil {return e.checkedConstant(decl,typ)}
 		if !ok || ref.Use != semantic.Read {
 			return term{}, unsupported(n, "nonlocal or unsupported binding")
 		}
@@ -273,7 +274,9 @@ func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings) (te
 	if e.analysis.ImportedMethodCalls[n].Signature!=nil {
 		return term{},unsupported(n,"imported method call")
 	}
-	if field,ok:=n.Function.(*ast.FieldExpression);ok {
+	if field:=e.callField(n);field!=nil {
+		if target:=e.checked.NumericParser(field);target!=nil{return e.parseLiteral(n,target,typ)}
+		if id,owner:=e.checked.AssociatedReference(field);id!=0||owner!=""{return e.directCall(n,e.functions[id],env)}
 		if e.analysis.TypeMembers[field] {
 			if tag:=ast.TaggedConstructor(field);tag!="" {return e.tag(n,tag,n.Arguments,typ,env)}
 			if typ.Kind()==types.Enum {return e.enumValue(field,n.Arguments,typ,env)}
@@ -294,8 +297,12 @@ func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings) (te
 		if len(n.Arguments)==1&&e.nodeType(n.Arguments[0]).Kind()==types.Defined{return e.definedConversion(n,typ,env)}
 		return e.numericConversion(n,typ,env)
 	}
-	fn, ok := e.functions[e.analysis.References[name].Binding]
-	if !ok { return term{}, unsupported(n, "builtin, dynamic or local function call") }
+	return e.directCall(n,e.functions[e.analysis.References[name].Binding],env)
+}
+
+func(e *encoder)directCall(n *ast.CallExpression,fn function,env bindings)(term,error){
+	if fn.node==nil { return term{}, unsupported(n, "builtin, dynamic or local function call") }
+	typ:=e.nodeType(n)
 	var args []term
 	for _, arg := range n.Arguments {
 		t, err := e.expression(arg, env)

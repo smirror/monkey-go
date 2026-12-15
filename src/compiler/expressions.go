@@ -15,6 +15,13 @@ func (c *compiler) expression(node ast.Expression) {
 		return
 	}
 	c.expressionValue(node)
+	switch node.(type){
+	case *ast.Identifier,*ast.FieldExpression,*ast.FunctionLiteral:
+		return
+	}
+	if poly:=c.checked.PolymorphicSource(node);poly!=nil{
+		c.resolveGeneric(types.Substitute(poly,c.substitution),c.nodeType(node),node)
+	}
 }
 
 func (c *compiler) expressionValue(node ast.Expression) {

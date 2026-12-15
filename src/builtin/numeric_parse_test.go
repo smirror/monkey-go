@@ -65,3 +65,11 @@ func TestDefinedNumericParseChain(t *testing.T){
 	assertValue(t,ParseNumeric(amount,stringValue("1.25")),object.RESULT_OBJ,"Ok(Amount(1.25))")
 	assertValue(t,ParseNumeric(amount,stringValue("1e999")),object.RESULT_OBJ,"Err(overflow)")
 }
+func TestParserCapturesCheckedNominal(t *testing.T){
+	id,err:=types.NewDefined("Id",types.U8)
+	if err!=nil{t.Fatal(err)}
+	parse:=NumericParser(id)
+	if got:=parse.Fn(&object.String{Value:"42"}).Inspect();got!="Ok(Id(42))"{t.Fatal(got)}
+	if got:=parse.Fn(&object.String{Value:"256"}).Inspect();got!="Err(overflow)"{t.Fatal(got)}
+	if _,ok:=parse.Fn().(*object.Error);!ok{t.Fatal("missing argument accepted")}
+}

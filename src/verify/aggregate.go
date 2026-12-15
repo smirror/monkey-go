@@ -226,6 +226,7 @@ func (e *encoder) enumValue(n *ast.FieldExpression,expressions []ast.Expression,
 }
 
 func (e *encoder) field(n *ast.FieldExpression,t *types.Type,env bindings)(term,error){
+	if id,_:=e.checked.AssociatedReference(n);e.constants[id]!=nil{return e.checkedConstant(e.constants[id],t)}
 	if e.analysis.TypeMembers[n] {
 		if tag:=ast.TaggedConstructor(n);tag!="" {return e.tag(n,tag,nil,t,env)}
 		if t.Kind()==types.Enum {return e.enumValue(n,nil,t,env)}

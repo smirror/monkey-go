@@ -62,6 +62,7 @@ type Type struct {
 	variableName string // source label for an explicitly declared type variable
 	constraint *Interface // immutable method requirement on a quantified variable
 	bound []*Type // universally quantified variables
+	ownerArity int // explicit inherited binders not recoverable from the callable type
 	structName string
 	moduleNamespace bool // internal closed module export layout, not a source type name
 	moduleMembers ModuleMembers // immutable checked public signatures and impls

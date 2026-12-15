@@ -42,6 +42,10 @@ func (m *machine) step(inst bytecode.Instruction, span token.Span) *object.Error
 		return m.push(evaluator.PrintValues(m.stdout, values))
 	case bytecode.Arguments:
 		return m.push(m.arguments.Fn())
+	case bytecode.BindOwner:
+		return m.bindOwner(inst.Arg)
+	case bytecode.ResolveGeneric:
+		return m.resolveGeneric(inst.Arg)
 	case bytecode.MakeTemplate:
 		return m.makeTemplate(inst.Arg)
 	case bytecode.Specialize:

@@ -39,11 +39,8 @@ func (fn Function) validSignature() bool {
 	return true
 }
 
-type Template struct{Captures []uint32}
-
 func(p *Program) validateFunctions(count int)error{
-	if len(p.Templates)>MaxSlots{return fmt.Errorf("generic template table limit exceeded")}
-	for _,t:=range p.Templates{if len(t.Captures)>MaxSlots{return fmt.Errorf("template capture limit exceeded")}}
+	if err:=p.validateTemplates();err!=nil{return err}
 	if len(p.Functions)>MaxSlots{return fmt.Errorf("function table limit exceeded")}
 	var previousEnd uint32
 	for _,fn:=range p.Functions{

@@ -18,6 +18,7 @@ type genericTemplate struct{
 	typ *types.Type
 	frame semantic.FrameID
 	captures []semantic.BindingID
+	enclosing map[types.ID]*types.Type
 }
 type genericInstance struct{
 	template uint32
@@ -35,20 +36,14 @@ func(c *compiler) nodeType(n ast.Node)*types.Type{
 // bytecode regions are created on demand from checked signatures, not
 // runtime arguments. The original lexical cells are shared by instances.
 func(c *compiler) declareTemplate(node *ast.LetStatement,fn *ast.FunctionLiteral){
-	root:=false
-	for _,stmt:=range c.checked.Analysis.Program.Statements{if stmt==node{root=true;break}}
-	typ:=c.nodeType(fn)
 	id:=c.checked.Analysis.Declarations[node.Name]
-	frameID:=c.checked.Analysis.Functions[fn]
-	frame:=c.checked.Analysis.Frames[frameID]
-	if !root||c.frame!=0||node.Mutable||node.Constant||len(fn.TypeParameters)==0||typ.Kind()!=types.Quantified||!types.Concrete(typ)||frame==nil{
-		c.fail(node,"compiled generic template requires an immutable explicit top-level function");return
-	}
+	if c.frame!=0 || node.Mutable {id=0}
 	c.declareGenericTemplate(node,fn,id)
 }
 
 func(c *compiler) declareGenericTemplate(node ast.Node,fn *ast.FunctionLiteral,id semantic.BindingID){
 	typ:=c.nodeType(fn)
+	if poly:=c.checked.FunctionTemplate(fn);poly!=nil{typ=types.Substitute(poly,c.substitution)}
 	frameID:=c.checked.Analysis.Functions[fn]
 	frame:=c.checked.Analysis.Frames[frameID]
 	if frame==nil || !validTemplateType(typ){c.fail(node,"invalid compiled generic template");return}
@@ -61,10 +56,15 @@ func(c *compiler) declareGenericTemplate(node ast.Node,fn *ast.FunctionLiteral,i
 		sources=append(sources,slot)
 	}
 	index:=uint32(len(c.program.Templates))
-	c.program.Templates=append(c.program.Templates,bytecode.Template{Captures:sources})
-	if c.genericTemplates==nil{c.genericTemplates=make(map[semantic.BindingID]genericTemplate)}
-	c.genericTemplates[id]=genericTemplate{checked:c.checked,moduleID:c.moduleID,index:index,fn:fn,typ:typ,frame:frameID,captures:captures}
+	c.program.Templates=append(c.program.Templates,bytecode.Template{Captures:sources,Signature:typ})
+	template:=genericTemplate{checked:c.checked,moduleID:c.moduleID,index:index,fn:fn,typ:typ,frame:frameID,captures:captures,enclosing:c.substitution}
 	c.emit(bytecode.MakeTemplate,index,node.Span())
+	if id==0{
+		c.expose(template)
+		return
+	}
+	if c.genericTemplates==nil{c.genericTemplates=make(map[semantic.BindingID]genericTemplate)}
+	c.genericTemplates[id]=template
 }
 
 func(c *compiler) loadIdentifier(name *ast.Identifier,typ *types.Type){
@@ -77,23 +77,26 @@ func(c *compiler) loadIdentifier(name *ast.Identifier,typ *types.Type){
 	slot,ok:=c.slot(name)
 	if !ok{return}
 	id:=c.checked.Analysis.References[name].Binding
+	c.emit(bytecode.Load,slot,name.Span())
 	if template,exists:=c.genericTemplates[id];exists{
-		if typ.Kind()!=types.Function||!types.Concrete(typ){c.fail(name,"generic value requires a concrete checked signature");return}
-		index,ok:=c.specialization(template,typ,name)
-		if !ok{return}
-		c.emit(bytecode.Load,slot,name.Span())
-		c.emit(bytecode.Specialize,index,name.Span())
+		c.emitTemplateSpecialization(template,typ,name)
 		return
 	}
-	if typ.Kind()==types.Quantified{c.fail(name,"dynamic quantified callable values require interpreter");return}
-	c.emit(bytecode.Load,slot,name.Span())
+	poly:=types.Substitute(c.checked.Analysis.BindingTypes[id],c.substitution)
+	if poly.Kind()==types.Quantified && typ.Kind()==types.Function {c.resolveGeneric(poly,typ,name)}
 }
 
 func(c *compiler) specialization(template genericTemplate,instance *types.Type,site ast.Node)(uint32,bool){
-	key:=genericInstance{template.index,instance.ID()}
+	owner := types.Substitute(c.checked.AssociatedLayout(site), c.substitution)
+	return c.queueSpecialization(template,instance,owner,site)
+}
+
+func(c *compiler) queueSpecialization(template genericTemplate,instance,owner *types.Type,site ast.Node)(uint32,bool){
+	key := genericInstance{template.index, types.SpecializationKey(instance,owner)}
 	if index,ok:=c.instances[key];ok{return index,true}
-	sub,err:=types.BindSpecialization(template.typ,instance)
+	sub,err:=types.BindMemberSpecialization(template.typ,instance,owner)
 	if err!=nil{c.fail(site,"%s",err);return 0,false}
+	maps.Copy(sub,template.enclosing)
 	if len(c.queued)>=bytecode.MaxSlots{c.fail(site,"generic specialization limit exceeded");return 0,false}
 	index:=uint32(len(c.queued))
 	if c.instances==nil{c.instances=make(map[genericInstance]uint32)}

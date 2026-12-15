@@ -39,6 +39,9 @@ func (s *Solver) unify(left, right *Type) error {
 	if right.Kind() == Variable && !s.IsRigid(right.ID()) {
 		return s.bind(right, left)
 	}
+	if left.Kind()==Quantified && right.Kind()==Quantified {
+		return s.unifyQuantified(left,right)
+	}
 	if !sameShape(left, right) {
 		return mismatch(left, right)
 	}

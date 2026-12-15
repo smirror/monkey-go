@@ -52,7 +52,7 @@ func (l interpreterLowering) node(node ast.Node) (ast.Node, bool) {
 			inner:=l
 			inner.skipSpecialization=node
 			value:=ast.Rewrite(node,inner.node).(ast.Expression)
-			out:=&ast.SpecializedExpression{Value:value,Signature:sig}
+			out:=&ast.SpecializedExpression{Value:value,Signature:sig,Owner:l.result.AssociatedLayout(expr)}
 			ast.SetSpan(out,node.Span())
 			return out,false
 		}
@@ -130,23 +130,7 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 		if index, ok := n.Function.(*ast.IndexExpression); ok && l.result.Analysis.TypeApplications[index] {
 			field, _ = index.Left.(*ast.FieldExpression)
 		}
-		if field != nil && l.result.associatedValues[field] != 0 {
-			out:=*n
-			out.Function=l.associatedIdentifier(field,l.result.associatedValues[field])
-			out.CheckedSignature=l.result.callSignatures[n]
-			out.Arguments=make([]ast.Expression,len(n.Arguments))
-			for i,arg:=range n.Arguments{out.Arguments[i]=ast.Rewrite(arg,l.node).(ast.Expression)}
-			return &out,false
-		}
-		if field!=nil&&l.result.importedAssociated[field]!=""{
-			out:=*n
-			callee:=*field;callee.AssociatedOwner=l.result.importedAssociated[field]
-			out.Function=&callee
-			out.CheckedSignature=l.result.callSignatures[n]
-			out.Arguments=make([]ast.Expression,len(n.Arguments))
-			for i,arg:=range n.Arguments{out.Arguments[i]=ast.Rewrite(arg,l.node).(ast.Expression)}
-			return &out,false
-		}
+		if out:=l.associatedCall(n, field);out!=nil{return out,false}
 		if out:=l.lowerTensorMember(n);out!=nil{return out,false}
 		if target:=l.result.NumericParser(field);target!=nil{
 			out:=*n

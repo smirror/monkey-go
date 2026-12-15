@@ -94,3 +94,13 @@ impl Limits {
 }
 const ANSWER = Limits.TOTAL; // 42
 ```
+### Generic owners
+
+`impl Box` inherits the parameters of `struct Box[T]`. For example,
+`const EMPTY:Array[T]=[]` is well typed for every `T`. The compiler folds
+one immutable value and specializes its type at each qualified reference.
+`const xs=Box[i64].EMPTY` has type `Array[i64]`. An alias of a concrete
+application or an imported family follows the same rule.
+`Box.EMPTY` lacks a type argument, and `const BAD:T=1` fails because
+the literal cannot inhabit every possible `T`. Neither a function call
+nor a runtime type test becomes a permitted initializer.

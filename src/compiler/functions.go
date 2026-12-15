@@ -24,6 +24,11 @@ type queuedFunction struct{
 
 func(c *compiler) functionValue(fn *ast.FunctionLiteral){
 	typ:=c.nodeType(fn)
+	if poly:=c.checked.FunctionTemplate(fn);poly.Kind()==types.Quantified{
+		c.declareGenericTemplate(fn,fn,0)
+		if typ.Kind()==types.Function{c.resolveGeneric(types.Substitute(poly,c.substitution),typ,fn)}
+		return
+	}
 	if typ.Kind()!=types.Function||!types.Concrete(typ)||len(fn.TypeParameters)!=0{
 		c.fail(fn,"unsupported compiled expression: function requires a monomorphic signature");return
 	}

@@ -58,7 +58,10 @@ func (c *checker) associatedDeclaration(node *ast.LetStatement, ret *returns) *t
 		// Member-mode reconciliation rebuilds argument frames after checking.
 	}
 	c.associated[key] = c.binding(node.Name)
-	c.result.associatedOwners[node]=identity
+	c.result.associatedOwners[node] = identity
+	if node.Constant && family != nil {
+		return c.ownerConstant(node, ret, family)
+	}
 	typ := c.let(node, ret)
 	if !node.Constant && !explicit && typ.Kind() == types.Quantified {
 		c.errorAt(node.Span(), "associated function requires a closed signature or explicit type parameters")
@@ -68,21 +71,65 @@ func (c *checker) associatedDeclaration(node *ast.LetStatement, ret *returns) *t
 }
 
 func (c *checker) associatedMember(field *ast.FieldExpression, qualifier *ast.TypeExpression) (*types.Type, bool) {
-	source,failed:=c.resolveAssociatedSource(qualifier)
-	if failed {return nil,true}
-	if source.identity=="" {return nil,false}
-	typ,id:=c.lookupAssociated(field,source)
-	if typ==nil {return nil,false}
-	args:=source.args
-	if !source.appliedAlias && len(qualifier.Arguments)!=0 {
-		layout:=c.annotation(qualifier)
-		if layout==nil {return nil,true}
-		args=layout.Arguments()
+	source, failed := c.resolveAssociatedSource(qualifier)
+	if failed {
+		return nil, true
 	}
-	return c.specializeAssociated(field,typ,id,args)
+	if source.identity == "" {
+		return nil, false
+	}
+	typ, id := c.lookupAssociated(field, source)
+	if typ == nil {
+		return nil, false
+	}
+	if !source.appliedAlias && len(qualifier.Arguments) != 0 {
+		source.layout = c.annotation(qualifier)
+		if source.layout == nil {
+			return nil, true
+		}
+	}
+	if typ.Kind() != types.Quantified && typ.Kind() != types.Function {
+		if types.Concrete(typ) {
+			return typ, true
+		}
+		value := source.layout.SpecializeConstant(typ)
+		if value == nil {
+			c.errorAt(field.Span(), "associated constant requires explicit owner type arguments")
+		}
+		return value, true
+	}
+	return c.associatedCallable(field, source.layout, typ, id)
 }
 
-func (c *checker) specializeAssociated(field *ast.FieldExpression,typ *types.Type,id semantic.BindingID,args []*types.Type)(*types.Type,bool){
+func (c *checker) associatedCallable(field *ast.FieldExpression, layout, typ *types.Type, id semantic.BindingID) (*types.Type, bool) {
+	if layout == nil {
+		if typ.RequiresOwner() || c.unresolvedRecursiveOwner(id, typ) {
+			c.errorAt(field.Span(), "associated function requires explicit owner type arguments")
+			return nil, true
+		}
+		return typ, true
+	}
+	if len(layout.Arguments()) != 0 {
+		c.result.associatedLayouts[field] = layout
+	}
+	return c.specializeAssociated(field, typ, id, layout.Arguments())
+}
+
+func (c *checker) unresolvedRecursiveOwner(id semantic.BindingID, typ *types.Type) bool {
+	active, ok := c.activeGenericCalls[id]
+	if !ok {
+		return false
+	}
+	free := types.FreeVariables(typ)
+	for _, v := range active.vars {
+		if free[v] == nil {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *checker) specializeAssociated(field *ast.FieldExpression, typ *types.Type, id semantic.BindingID, args []*types.Type) (*types.Type, bool) {
 	if len(args) == 0 {
 		return typ, true
 	}
@@ -102,8 +149,6 @@ func (c *checker) specializeAssociated(field *ast.FieldExpression,typ *types.Typ
 		return typ, true
 	}
 	if typ.Kind() != types.Quantified {
-		// Constants independent of owner parameters have one closed value.
-		if typ.Kind()!=types.Function{return typ,true}
 		c.errorAt(field.Span(), "associated member has no generic owner signature")
 		return nil, true
 	}
@@ -128,6 +173,7 @@ func (c *checker) specializeAssociated(field *ast.FieldExpression,typ *types.Typ
 		c.errorAt(field.Span(), "cannot specialize associated function: %s", err.Error())
 		return nil, true
 	}
+	c.result.specializedValues[field] = remaining
 	return remaining, true
 }
 
@@ -138,4 +184,31 @@ func (l interpreterLowering) associatedIdentifier(field *ast.FieldExpression, id
 	out := &ast.Identifier{Token: tok, Value: symbol.Name, Context: symbol.Context}
 	ast.SetSpan(out, field.Span())
 	return out
+}
+
+func (l interpreterLowering) associatedCall(n *ast.CallExpression, field *ast.FieldExpression) *ast.CallExpression {
+	if field == nil {
+		return nil
+	}
+	out := *n
+	if id := l.result.associatedValues[field]; id != 0 {
+		out.Function = l.associatedIdentifier(field, id)
+	} else if owner := l.result.importedAssociated[field]; owner != "" {
+		callee := *field
+		callee.AssociatedOwner = owner
+		out.Function = &callee
+	} else {
+		return nil
+	}
+	out.CheckedSignature = l.result.callSignatures[n]
+	if layout := l.result.AssociatedLayout(field); layout != nil {
+		specialized := &ast.SpecializedExpression{Value: out.Function, Signature: out.CheckedSignature, Owner: layout}
+		ast.SetSpan(specialized, field.Span())
+		out.Function = specialized
+	}
+	out.Arguments = make([]ast.Expression, len(n.Arguments))
+	for i, arg := range n.Arguments {
+		out.Arguments[i] = ast.Rewrite(arg, l.node).(ast.Expression)
+	}
+	return &out
 }

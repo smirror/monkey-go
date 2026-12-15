@@ -83,8 +83,6 @@ func normalizeInherentImpls(program *ast.Program, previous *State) (*ast.Program
 					out.Statements = append(out.Statements, inheritMethodOwner(m, names))
 				case *ast.LetStatement:
 					decl := *m
-					// Constants must be independent of inherited type parameters.
-					// Ordinary constant checking rejects unresolved owner names.
 					if !m.Constant {
 						fn := *m.Value.(*ast.FunctionLiteral)
 						fn.TypeParameters = append(implicitOwnerParameters(n.Receiver.Token, names), fn.TypeParameters...)

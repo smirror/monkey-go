@@ -32,12 +32,14 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 		if _,ok:=CollectionMemberSpec(inst.Arg); !ok { return fmt.Errorf("unknown collection member") }
 	case Destructure:
 		return p.validatePatternOperand(inst.Arg, p.slotLimit(pc))
-	case Convert, NumericParser:
+	case Convert, NumericParser, ResolveGeneric:
 		return p.validateTypeTarget(inst)
 	case BuiltinValue:
 		if _,ok:=BuiltinName(inst.Arg);!ok{return fmt.Errorf("unknown compiled builtin")}
-	case MakeTemplate:
+	case BindOwner,MakeTemplate:
 		if uint64(inst.Arg)>=uint64(len(p.Templates)){return fmt.Errorf("template index out of bounds")}
+		if (inst.Op==BindOwner)!=(p.Templates[inst.Arg].Parent!=0){return fmt.Errorf("invalid owner binding")}
+		if inst.Op==BindOwner{return nil}
 		for _,slot:=range p.Templates[inst.Arg].Captures{if slot>=p.slotLimit(pc){return fmt.Errorf("template capture slot out of bounds")}}
 	case Call, MakeClosure, Specialize:
 		if uint64(inst.Arg)>=uint64(len(p.Functions)){return fmt.Errorf("function index out of bounds")}

@@ -38,6 +38,8 @@ type compiler struct {
 	genericTemplates map[semantic.BindingID]genericTemplate
 	methodSlots map[semantic.BindingID]uint32
 	instances map[genericInstance]uint32
+	available []genericTemplate
+	demands []genericDemand
 	failure *diagnostic.Diagnostic
 }
 

@@ -72,6 +72,8 @@ func (c *compiler) recordField(node *ast.FieldExpression) {
 	}
 	c.expression(node.Left)
 	c.emit(bytecode.RecordField, index, node.Span())
+	_,poly,_:=layout.FieldIndex(node.Name.Literal)
+	if poly.Kind()==types.Quantified && c.nodeType(node).Kind()==types.Function{c.resolveGeneric(poly,c.nodeType(node),node)}
 }
 
 func (c *compiler) structPatternStep(p *ast.Pattern) (bytecode.PatternStep, bool) {

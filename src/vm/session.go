@@ -60,7 +60,7 @@ func extendsProgram(old,next *bytecode.Program)bool{
 func sameProgramTables(old,next *bytecode.Program)bool{
 	checks:=[]bool{
 		samePrefix(old.Constants,next.Constants),samePrefix(old.Spans,next.Spans),
-		samePrefix(old.Functions,next.Functions),samePrefix(old.Templates,next.Templates),
+		samePrefix(old.Functions,next.Functions),extendsTemplates(old.Templates,next.Templates),
 		samePrefix(old.TypeTargets,next.TypeTargets),samePrefix(old.Patterns,next.Patterns),
 		samePrefix(old.Records,next.Records),samePrefix(old.RecordPaths,next.RecordPaths),
 		samePrefix(old.Enums,next.Enums),samePrefix(old.Matches,next.Matches),
@@ -79,5 +79,24 @@ func sameCallNames(old,next *bytecode.Program)bool{
 	for pc,name:=range old.CallNames{if next.CallNames[pc]!=name{return false}}
 	limit:=len(old.Code)/bytecode.InstructionWidth
 	for pc,name:=range next.CallNames{if pc<limit && old.CallNames[pc]!=name{return false}}
+	return true
+}
+// Later uses can add a specialization of an earlier closure. Existing
+// dispatch entries and the template itself must stay byte-for-byte stable.
+func extendsTemplates(old,next []bytecode.Template)bool{
+	if len(next)<len(old){return false}
+	for i,a:=range old{
+		b:=next[i]
+		if !extendsInstances(a,b){return false}
+		a.Instances,b.Instances=nil,nil
+		if !reflect.DeepEqual(a,b){return false}
+	}
+	return true
+}
+
+func extendsInstances(old,next bytecode.Template)bool{
+	for key,index:=range old.Instances{
+		if got,ok:=next.Instances[key];!ok||got!=index{return false}
+	}
 	return true
 }
