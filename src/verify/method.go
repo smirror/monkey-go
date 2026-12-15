@@ -131,12 +131,16 @@ func (e *encoder) constraintWitness(n *ast.CallExpression, contract *types.Inter
 	}
 
 	request := witnessRequest{types.Requirement{Name: name, Signature: required}, contract, receiver}
+	return e.selectWitness(n, request)
+}
+
+func (e *encoder) selectWitness(n *ast.CallExpression, request witnessRequest) (function, error) {
 	var selected function
 	for _, w := range e.witnesses {
 		if !request.matches(w.ConstraintWitness) {
 			continue
 		}
-		fn := e.witnessMethod(w, name)
+		fn := e.witnessMethod(w, request.required.Name)
 		if fn.node == nil {
 			return function{}, unsupported(n, "missing checked method body")
 		}

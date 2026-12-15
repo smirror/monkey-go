@@ -51,31 +51,42 @@ func (c *checker) implDeclaration(node *ast.ImplStatement) *types.Type {
 func (c *checker) registerNominalImpl(node *ast.ImplStatement, layout *types.Type, contract *types.Interface) *types.Type {
 	// Allow reuse of a previously declared method if it has the exact
 	// signature. Explicit registration is still required per contract.
-	witness := make(map[string]semantic.BindingID)
-	foreign:=make(map[string]types.ModuleMethod)
+	impl := implementation{receiver: layout, contract: contract,
+		methods: make(map[string]semantic.BindingID), importedMethods: make(map[string]types.ModuleMethod)}
 	for _, requirement := range contract.Methods() {
-		id,method:=c.lookupMethod(layout,requirement.Name)
-		var bound *types.Type
-		if id!=0 {
-			fn:=c.solver.Resolve(c.bindings[id])
-			bound=boundMethodSignature(types.BindReceiverOnly(fn,layout))
-			if !c.addReceiverObligations(types.MethodReceiver(fn),layout,node.Span()){return nil}
-			witness[requirement.Name]=id
-		} else if method.Signature!=nil {
-			bound=types.ModuleBoundMethod(method,layout)
-			if !c.addReceiverObligations(method.Receiver,layout,node.Span()){return nil}
-			foreign[requirement.Name]=method
-		}
-		if bound==nil {
-			c.errorAt(node.Span(),"%s does not satisfy interface %s: missing method %s",Display(layout),contract.Name(),requirement.Name)
-			return nil
-		}
-		if !types.Equal(bound,requirement.Signature) {
-			c.errorAt(node.Span(),"%s does not satisfy interface %s: method %s has %s, expected %s",Display(layout),contract.Name(),requirement.Name,Display(bound),Display(requirement.Signature))
+		if !c.bindWitness(node, impl, requirement) {
 			return nil
 		}
 	}
-	return c.registerImpl(node, implementation{methods:witness, importedMethods:foreign, receiver:layout, contract:contract})
+	return c.registerImpl(node, impl)
+}
+
+func (c *checker) bindWitness(node *ast.ImplStatement, impl implementation, req types.Requirement) bool {
+	id, method := c.lookupMethod(impl.receiver, req.Name)
+	var bound, template *types.Type
+	switch {
+	case id != 0:
+		fn := c.solver.Resolve(c.bindings[id])
+		bound = boundMethodSignature(types.BindReceiverOnly(fn, impl.receiver))
+		template = types.MethodReceiver(fn)
+		impl.methods[req.Name] = id
+	case method.Signature != nil:
+		bound = types.ModuleBoundMethod(method, impl.receiver)
+		template = method.Receiver
+		impl.importedMethods[req.Name] = method
+	}
+	if template != nil && !c.addReceiverObligations(template, impl.receiver, node.Span()) {
+		return false
+	}
+	if bound == nil {
+		c.errorAt(node.Span(), "%s does not satisfy interface %s: missing method %s", Display(impl.receiver), impl.contract.Name(), req.Name)
+		return false
+	}
+	if !types.Equal(bound, req.Signature) {
+		c.errorAt(node.Span(), "%s does not satisfy interface %s: method %s has %s, expected %s", Display(impl.receiver), impl.contract.Name(), req.Name, Display(bound), Display(req.Signature))
+		return false
+	}
+	return true
 }
 
 func (c *checker) registerImpl(node *ast.ImplStatement, impl implementation) *types.Type {

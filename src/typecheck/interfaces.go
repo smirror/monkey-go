@@ -100,6 +100,10 @@ func (c *checker) satisfiesNominal(actual *types.Type, o constraintObligation) b
 		c.result.Analysis.ConstraintWitnesses=append(c.result.Analysis.ConstraintWitnesses,semantic.ConstraintWitness{Span:o.span,Argument:actual,Contract:o.contract,Methods:maps.Clone(impl.methods),ImportedMethods:maps.Clone(impl.importedMethods)})
 		return true
 	}
+	return c.satisfiesImported(actual, o)
+}
+
+func (c *checker) satisfiesImported(actual *types.Type, o constraintObligation) bool {
 	if impl,ok:=findImportedImpl(o.moduleImports,actual,o.contract.ID());ok{
 		if !c.checkReceiverConditions(impl.Receiver,actual,o){return false}
 		foreign:=make(map[string]types.ModuleMethod)
