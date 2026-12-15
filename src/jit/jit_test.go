@@ -110,3 +110,33 @@ func TestORCArithmeticFaults(t *testing.T) {
 		}
 	}
 }
+
+func TestORCRejectsInvalidStateBeforeExecution(t *testing.T) {
+	for _, source := range []string{
+		"fn f()->i64{1};fn g()->i64{2};let h=if true{f}else{g};h()",
+		"fn f()->i64{1};fn g()->i64{2};let mut h=f;while false{h=g};h()",
+	} {
+		checked := engine.AnalyzeTypes("join.mk", source)
+		if len(checked.Diagnostics) > 0 {
+			t.Fatal(checked.Diagnostics)
+		}
+		if _, err := Lower(checked); err == nil {
+			t.Fatalf("accepted ambiguous target %s", source)
+		}
+	}
+}
+
+func TestORCDeadlineAndLocation(t *testing.T) {
+	lli := lliForTest(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	_, err := Run(ctx, lli, engine.AnalyzeTypes("source.mk", "fn bad(x:i64)->i64{\n  42/x\n};bad(0)"))
+	if !errors.Is(err, ErrDivisionByZero) || !strings.Contains(err.Error(), "source.mk:2:5:") {
+		t.Fatalf("location: %v", err)
+	}
+	cancel()
+	_, err = Run(ctx, lli, engine.AnalyzeTypes("loop.mk", "while true{()}"))
+	if !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+}
