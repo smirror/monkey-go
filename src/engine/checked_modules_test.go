@@ -36,6 +36,16 @@ func TestTypedModulesExportValuesAndCallables(t *testing.T) {
 	executeTypedWant(t,s,`let mut copy=lib.offset; copy=1; lib.offset`,"40")
 }
 
+func TestModuleBoundMethodAndTypeExport(t *testing.T) {
+	var out bytes.Buffer
+	source := &countingModuleSource{files:memoryModules{
+		"nested.mk":`print("once");struct P{x:i64};method P.get(self){self.x};let p=P{x:42};{"P":P,"p":p,"get":p.get}`,
+	},reads:make(map[string]int)}
+	s := NewSession(Options{Typed:true,Stdout:&out,Modules:ModuleOptions{Source:source}})
+	executeTypedWant(t,s,`let m=import("nested.mk");let p:m.P=m.p;let read=p.get;(read(),m.get())`,"(42, 42)")
+	if source.reads["nested.mk"]!=1 || strings.Count(out.String(),"once")!=1 {t.Fatal(source.reads,out.String())}
+}
+
 func TestTypedModuleGraphAndRuntimeCache(t *testing.T) {
 	var out bytes.Buffer
 	source:=&countingModuleSource{files:memoryModules{

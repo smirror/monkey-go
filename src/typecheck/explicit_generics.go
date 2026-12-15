@@ -143,21 +143,34 @@ func (c *checker) enterTypeParameterScope() func() {
 	}
 }
 
+func (c *checker) parameterConstraint(param *ast.TypeExpression, duplicate bool) (*types.Interface, bool) {
+	// A forwarding closure owns a private type scope. A caller's type of
+	// the same name cannot collide with its already checked binder.
+	if bound, generated := c.methodBounds[param]; generated {
+		return bound.resolve(c), true
+	}
+	name := param.Token.Literal
+	if duplicate || c.reservedParameterName(name) {
+		c.errorAt(param.Span(), "invalid or reserved type parameter name %s", name)
+		return nil, false
+	}
+	if param.Constraint == nil {
+		return nil, true
+	}
+	constraint := c.genericConstraint(param.Constraint)
+	return constraint, constraint != nil
+}
+
 func (c *checker) declareTypeParameters(parameters []*ast.TypeExpression) []*types.Type {
 	var vars []*types.Type
 	seen := make(map[string]bool)
 	for _, parameter := range parameters {
 		name := parameter.Token.Literal
-		if seen[name] || c.reservedParameterName(name) {
-			c.errorAt(parameter.Span(), "invalid or reserved type parameter name %s", name)
+		constraint, ok := c.parameterConstraint(parameter, seen[name])
+		if !ok {
 			continue
 		}
 		seen[name] = true
-		var constraint *types.Interface
-		if parameter.Constraint!=nil {
-			constraint=c.genericConstraint(parameter.Constraint)
-			if constraint==nil {continue}
-		}
 		typ := c.solver.NewConstrainedRigidVariable(name,constraint)
 		c.typeNames[name] = typ
 		c.activeRigids[typ.ID()] = true

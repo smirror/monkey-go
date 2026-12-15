@@ -72,7 +72,7 @@ type Result struct {
 	specializedValues map[ast.Expression]*types.Type
 	polymorphicSources map[ast.Expression]*types.Type
 	callSignatures map[*ast.CallExpression]*types.Type
-	methodValues map[*ast.FieldExpression]int // checked arity, excluding the receiver
+	methodValues map[*ast.FieldExpression]*types.Type // checked signature without self
 	numericParseValues map[*ast.FieldExpression]*types.Type
 	associatedLayouts map[*ast.FieldExpression]*types.Type
 	associatedValues map[*ast.FieldExpression]semantic.BindingID
@@ -84,6 +84,7 @@ type Result struct {
 }
 
 type checker struct {
+	methodBounds map[*ast.TypeExpression]methodBound
 	imports ImportResolver
 	importedConstant AssociatedConstantResolver
 	precheckedImports map[*ast.CallExpression]*types.Type
@@ -175,7 +176,7 @@ func (r *memberModeReconciliation) checkPass(program *ast.Program, previous *Sta
 		return result
 	}
 	c := &checker{
-		inputShapes: r.inputs,
+		inputShapes: r.inputs, methodBounds: r.methodBounds,
 		imports: dependencies.Import, importedConstant:dependencies.AssociatedConstant, moduleDefinition:moduleDefinition,
 		ownedNominals:cloneOrMake(previous.ownedNominals),
 		moduleImports:cloneOrMake(previous.moduleImports),

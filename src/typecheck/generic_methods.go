@@ -98,14 +98,23 @@ func(c *checker) genericMethodDeclaration(node *ast.MethodStatement,contract *ty
 	return types.UnitType
 }
 
-func(c *checker) methodInstance(poly,receiver *types.Type,index *ast.IndexExpression,id semantic.BindingID,node ast.Node)*types.Type{
+func methodLocals(poly *types.Type, receiverArgs map[types.ID]*types.Type) []*types.Type {
+	var locals []*types.Type
+	for _, variable := range poly.BoundVariables() {
+		if receiverArgs[variable.ID()] == nil {
+			locals = append(locals, variable)
+		}
+	}
+	return locals
+}
+
+func(c *checker) methodInstance(poly,receiver *types.Type,index *ast.IndexExpression,id semantic.BindingID,node *ast.CallExpression)*types.Type{
 	body:=poly.Arguments()[0]
 	sub,ok:=types.ReceiverArguments(types.MethodReceiver(poly),receiver)
 	if !ok{c.errorAt(node.Span(),"generic method receiver mismatch");return nil}
 	recursive:=false
 	if id!=0{_,recursive=c.activeGenericCalls[id]}
-	var locals []*types.Type
-	for _,v:=range poly.BoundVariables(){if sub[v.ID()]==nil{locals=append(locals,v)}}
+	locals := methodLocals(poly, sub)
 	if index!=nil{
 		if len(index.TypeArguments)!=len(locals)||len(locals)==0{
 			c.errorAt(index.Span(),"wrong number of method type arguments: got %d, want %d",len(index.TypeArguments),len(locals));return nil

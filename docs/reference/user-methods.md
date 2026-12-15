@@ -38,8 +38,10 @@ on other receiver types remain unchanged. Method declarations are ordered:
 earlier methods and explicitly typed recursion can be used in a body;
 forward references and mutual recursion across declarations are not supported.
 
-Only instance calls expose methods: `p.sum()`, not `sum(p)` or
-`Point.sum(p)`. A method is not a first-class bound function. The receiver is evaluated once before the eager arguments. A method captures
+Use `p.sum()` to call a method directly or `p.sum` to bind it to the current
+value of `p`. Neither spelling creates a free function `sum(p)` or an
+associated function `Point.sum(p)`. A direct call evaluates the receiver
+once before the eager arguments. A method captures
 ordinary lexical bindings at declaration time, including shared mutable
 cells. Callable record fields use their own checked signature, including lazy
 parameters, even when another receiver type has an eager method of the
@@ -79,6 +81,37 @@ Concrete generic applications may be receivers, for example
 `method Box[i64].get(self) { self.value }`. Different applications have
 separate method sets when no overlapping family-wide method exists.
 
+## Bound method values
+
+```monkey
+struct Offset { n: i64 }
+method Offset.add(self, x: i64) { self.n + x }
+
+let mut offset = Offset { n: 40 };
+let add = offset.add;
+offset.n = 0;
+([1, 2].map(add), [1, 2].map(offset.add)) // ([41, 42], [1, 2])
+```
+
+Selecting a method evaluates the receiver once and creates a fresh
+closure. The function type omits `self`. Here `add` has type
+`fn(i64)->i64`. Its arguments are evaluated once, left to right, at each
+call. Assigning the closure to another binding preserves its identity.
+Evaluating `offset.add` again creates a distinct closure, even when
+the receiver has not changed.
+
+Each call starts with the captured value, including for `mut self`.
+Updating the original binding or changing a local copy of `self` has no
+effect on later calls. Closures inside the receiver and lexical cells
+captured by the method keep their usual sharing rules. An explicit
+`fn(x) { offset.add(x) }` reads the current `offset` at each call.
+
+Typed execution also supports methods declared by a generic constraint or
+a [dynamic interface](dynamic-interface.md). The selected contract limits
+which methods are visible. Plain [intrinsics](intrinsic-methods.md) such
+as `xs.len()` still require a call. A callable field is read as stored,
+including its original identity and any by-name parameter modes.
+
 ## Generic methods and receivers
 
 ```monkey
@@ -112,8 +145,22 @@ or runtime fallback is used. Receiver and method-local parameters may use the ex
 constraints. A receiver-bound method is callable only when its premises
 are proven by the visible explicit impls.
 `mut self` still modifies only its local value. Recursive calls must
-preserve the current type arguments. Methods remain eager and are not
-first-class bound values.
+preserve the current type arguments. Call a recursive generic method
+directly inside its own definition.
+
+Binding a method fixes the receiver's type arguments. Its own type
+parameters remain available on an immutable binding, just as for an
+[associated function](member-access.md). Each call can infer them or
+supply them explicitly. A monomorphic function annotation selects one
+specialization. The usual [rules for mutable bindings](higher-rank-types.md)
+apply.
+
+```monkey
+struct Box[T] { value: T }
+method[T] Box[T].pair[U](self, x: U) -> (T, U) { (self.value, x) }
+let pair = Box { value: 42 }.pair;
+(pair(true), pair[String]("ok")) // ((42, true), (42, ok))
+```
 
 The same template can be exported by a typed module exporting the nominal
 family. Module imports retain the existing explicit activation and

@@ -429,7 +429,9 @@ recursion checks used for direct functions apply. Concrete constrained calls can
 identified by a checked conformance witness. The verifier does not infer
 implementations from method names. Missing or ambiguous witnesses,
 mutable parameters, unsupported captures and unsupported layouts produce
-diagnostics.
+diagnostics. Selecting a [bound method value](user-methods.md#bound-method-values)
+creates a closure and is outside the verifier's first-order subset.
+Use a direct method call when the receiver and implementation are known.
 
 `verify --module-root DIR --function f --prove FILE` grants reads of
 module source under DIR. Verification uses the same checked module
