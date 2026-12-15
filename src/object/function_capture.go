@@ -1,0 +1,48 @@
+package object
+
+import "monkey-go/src/ast"
+
+// CaptureFunction keeps the root for macro definition scope and private
+// methods. Checked local dependencies share cells, never copies of values.
+func (e *Environment) CaptureFunction(names []ast.Symbol) *Environment {
+	if names == nil || e.outer == nil {
+		return e.Capture()
+	}
+	root := e.root().Capture()
+	if len(names) == 0 {
+		return root
+	}
+	local := *root
+	local.outer = root
+	local.store, local.shared = e.captureStore(names)
+	return &local
+}
+
+func (e *Environment) captureStore(names []ast.Symbol) (map[ast.Symbol]*bindingCell, bool) {
+	for scope := e; scope.outer != nil; scope = scope.outer {
+		if e.canShare(scope.store, names) {
+			scope.shared = true
+			return scope.store, true
+		}
+	}
+	store := make(map[ast.Symbol]*bindingCell, len(names))
+	for _, name := range names {
+		if b, ok := e.ResolveBinding(name); ok {
+			store[name] = b.cell
+		}
+	}
+	return store, false
+}
+
+// A whole scope is reusable only if no nearer declaration shadows a cell.
+func (e *Environment) canShare(store map[ast.Symbol]*bindingCell, names []ast.Symbol) bool {
+	if len(store) != len(names) {
+		return false
+	}
+	for _, name := range names {
+		if cell := store[name]; cell == nil || cell != e.findBinding(name) {
+			return false
+		}
+	}
+	return true
+}

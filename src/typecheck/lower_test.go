@@ -5,6 +5,7 @@ import (
 	"monkey-go/src/engine"
 	"monkey-go/src/semantic"
 	"monkey-go/src/typecheck"
+	"reflect"
 	"testing"
 )
 
@@ -62,6 +63,30 @@ func TestLowerInterpreterRefusesUnsuccessfulAnalysis(t *testing.T) {
 	} {
 		if _, err := typecheck.LowerInterpreter(result); err == nil {
 			t.Fatal("lowered a rejected or incomplete analysis")
+		}
+	}
+}
+
+func TestLowerLocalCaptures(t *testing.T) {
+	checked := engine.AnalyzeTypes("closures.mk", "let g=1;fn outer(x:i64){let y=2;fn(){fn(){y+g+x}}}")
+	program, err := typecheck.LowerInterpreter(checked)
+	if err != nil {
+		t.Fatal(err, checked.Diagnostics)
+	}
+	var captures [][]ast.Symbol
+	ast.Rewrite(program, func(n ast.Node) (ast.Node, bool) {
+		if fn, ok := n.(*ast.FunctionLiteral); ok {
+			captures = append(captures, fn.LocalCaptures)
+		}
+		return n, true
+	})
+	want := []ast.Symbol{{Name: "x"}, {Name: "y"}}
+	if !reflect.DeepEqual(captures, [][]ast.Symbol{{}, want, want}) {
+		t.Fatal(captures)
+	}
+	for fn := range checked.Analysis.Functions {
+		if fn.LocalCaptures != nil {
+			t.Fatal("lowering changed checked input")
 		}
 	}
 }

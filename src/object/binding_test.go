@@ -70,3 +70,46 @@ func TestMacroCaptureKeepsHygienicCells(t *testing.T) {
 		t.Fatal("captured immutable hygienic name accepted write")
 	}
 }
+
+func TestFunctionCaptureSelectsSharedLocalCells(t *testing.T) {
+	root := NewEnvironment()
+	outer := NewEnclosedEnvironment(root)
+	inner := NewEnclosedEnvironment(outer)
+	x, y, unused := ast.Symbol{Name: "x"}, ast.Symbol{Name: "y"}, ast.Symbol{Name: "payload"}
+	one, two, three := &Integer{Value: 1}, &Integer{Value: 2}, &Integer{Value: 3}
+	root.Set("global", one)
+	outer.SetSymbol(x, one)
+	outer.SetSymbol(y, two)
+	inner.SetSymbol(x, two)
+	inner.SetSymbol(unused, three)
+	captured := inner.CaptureFunction([]ast.Symbol{x, y})
+	assertEnvironmentMissing(t, captured, unused)
+	assertEnvironmentBinding(t, captured, x, two)
+	assertEnvironmentBinding(t, captured, y, two)
+	inner.Reassign("x", three)
+	inner.Set("x", one)
+	root.Set("global", three)
+	assertEnvironmentBinding(t, captured, x, three)
+	assertEnvironmentBinding(t, captured, ast.Symbol{Name: "global"}, one)
+	captured.Reassign("y", one)
+	assertEnvironmentBinding(t, outer, y, one)
+	captured.Set("x", two)
+	assertEnvironmentBinding(t, inner, x, one)
+}
+
+func TestFunctionCaptureSelectionAndFallback(t *testing.T) {
+	root := NewEnvironment()
+	e := NewEnclosedEnvironment(root)
+	x := ast.Symbol{Name: "x"}
+	one, two := &Integer{Value: 1}, &Integer{Value: 2}
+	e.Set("x", one)
+	whole := e.CaptureFunction([]ast.Symbol{x})
+	none := e.CaptureFunction([]ast.Symbol{})
+	dynamic := e.CaptureFunction(nil)
+	e.Set("x", two)
+	assertEnvironmentBinding(t, whole, x, one)
+	assertEnvironmentBinding(t, dynamic, x, one)
+	assertEnvironmentMissing(t, none, x)
+	whole.Set("x", two)
+	assertEnvironmentBinding(t, dynamic, x, one)
+}
