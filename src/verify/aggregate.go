@@ -50,6 +50,9 @@ func (e *encoder) register(t *types.Type) error {
 func (e *encoder) registerComposite(t *types.Type) error {
 	var variants [][]*types.Type
 	switch t.Kind() {
+	case types.Dynamic:
+		if e.declaringInputs{return fmt.Errorf("a dynamic input has an open set of implementations")}
+		variants=e.dynamicVariants(t.DynamicContract())
 	case types.Struct:
 		if t.IsModuleNamespace() {return fmt.Errorf("module namespace values are unsupported")}
 		fields:=t.Fields()
@@ -85,6 +88,10 @@ func (e *encoder) registerComposite(t *types.Type) error {
 	default:
 		return fmt.Errorf("unsupported verification type %s",t)
 	}
+	return e.registerFields(t,variants)
+}
+
+func(e *encoder)registerFields(t *types.Type,variants [][]*types.Type)error{
 	if !types.Concrete(t) || len(variants)==0 {return fmt.Errorf("open or invalid layout %s",t)}
 	for _,fields:=range variants {
 		for _,field:=range fields {if err:=e.register(field);err!=nil {return err}}
@@ -226,7 +233,7 @@ func (e *encoder) enumValue(n *ast.FieldExpression,expressions []ast.Expression,
 }
 
 func (e *encoder) field(n *ast.FieldExpression,t *types.Type,env bindings)(term,error){
-	if id,_:=e.checked.AssociatedReference(n);e.constants[id]!=nil{return e.checkedConstant(e.constants[id],t)}
+	if u,id:=e.memberBinding(n);u!=nil{return e.memberConstant(n,t,u,id)}
 	if e.analysis.TypeMembers[n] {
 		if tag:=ast.TaggedConstructor(n);tag!="" {return e.tag(n,tag,nil,t,env)}
 		if t.Kind()==types.Enum {return e.enumValue(n,nil,t,env)}

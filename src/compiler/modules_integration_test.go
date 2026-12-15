@@ -39,10 +39,7 @@ func TestModuleLinkingAcrossUnits(t *testing.T) {
 			if len(checked.Diagnostics) != 0 {
 				t.Fatal(checked.Diagnostics)
 			}
-			var units []compiler.ModuleSource
-			for _, snap := range analysis.CheckedModules() {
-				units = append(units, compiler.ModuleSource{Layout: snap.Layout, Checked: snap.Checked})
-			}
+			units := analysis.CheckedModules()
 			var session compiler.Session
 			if len(units) > 0 {
 				if _, reports := session.Compile(checked); len(reports) == 0 {

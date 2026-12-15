@@ -26,20 +26,13 @@ func NewSessionWithModules(options vm.Options,modules engine.ModuleOptions)*Sess
 	return &Session{types:engine.NewTypeSessionWithModules(modules),runtime:vm.NewSession(options)}
 }
 
-func moduleSources(session *engine.TypeSession)[]compiler.ModuleSource{
-	snapshots:=session.CheckedModules()
-	out:=make([]compiler.ModuleSource,len(snapshots))
-	for i,snapshot:=range snapshots{out[i]=compiler.ModuleSource{Layout:snapshot.Layout,Checked:snapshot.Checked}}
-	return out
-}
-
 func(s *Session) Execute(filename,source string)engine.Result{
 	if s.failure!=nil{return engine.Result{Diagnostics:s.failure}}
 	staged:=s.types.Fork()
 	checked:=staged.Analyze(filename,source)
 	if len(checked.Diagnostics)!=0{return engine.Result{Diagnostics:checked.Diagnostics}}
 	next:=s.compiler
-	program,reports:=next.CompileWithModules(checked,moduleSources(staged))
+	program,reports:=next.CompileWithModules(checked,staged.CheckedModules())
 	if len(reports)!=0{return engine.Result{Diagnostics:reports}}
 	result,accepted:=s.runtime.Append(program)
 	if !accepted{return engine.Result{Diagnostics:result.Diagnostics}}

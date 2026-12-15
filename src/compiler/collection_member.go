@@ -33,6 +33,10 @@ func (c *compiler) intrinsicCollectionSite(node *ast.CallExpression,field *ast.F
 var collectionReceivers=map[string][]types.Kind{
 	"iter":{types.Array,types.Range},
 	"push":{types.Array},
+	"isSome":{types.None,types.Option},
+	"unwrapOr":{types.None,types.Option,types.Result},
+	"isOk":{types.Result},
+	"errorValue":{types.Result},
 	"take":{types.Iterator},
 	"collect":{types.Iterator},
 	"map":{types.Array,types.Iterator},

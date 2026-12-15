@@ -101,7 +101,7 @@ must round-trip through the corresponding right shift to rule out overflow.
 A reachable invalid shift is a counterexample even when its result is unused.
 
 Unbounded recursion and loops, escaping references, nonlocal mutation, I/O,
-dynamic calls, open generic targets and other unsupported expressions are
+calls through unknown function values, open generic targets and other unsupported expressions are
 rejected, including in unreachable branches. Verification is for the selected
 function under its input assumptions, not for module initialization, arbitrary
 callers or the entire program. The current backend trusts the translation
@@ -213,8 +213,8 @@ The selected verification function remains monomorphic. Its checked direct calls
 to top-level generic functions may use inferred or explicit type arguments.
 The encoder specializes the checked body using the call's concrete signature,
 with separate substitutions at each call. Only supported concrete types and
-operations are admitted; dynamic dispatch and constrained method calls without a concrete local witness are
-still rejected. A proof covers the reachable specializations, not every
+operations are admitted. A constrained method call needs a concrete
+checked witness. A proof covers the reachable specializations, not every
 possible instantiation of a generic function.
 
 Direct calls to local associated functions use the checked declaration
@@ -372,7 +372,7 @@ never establishes a proof.
 
 Pure Bool match guards use ordered conditional selection: an unsuccessful pattern skips its guard; a false guard continues; a failing guard on a matched pattern fails safety rather than falling through. Named Struct selectors and immutable destructuring are available for supported layouts. Effectful guard state changes and control transfers outside the supported expression subset remain diagnostics.
 
-### Checked local methods
+### Checked methods and modules
 
 A direct call to a local nominal method (including a method defined in an
 explicit impl) may be verified using its exact checked binding. Generic
@@ -380,6 +380,22 @@ receiver and method-local binders must specialize to concrete types. The
 receiver is evaluated once before eager arguments; the same safety and
 recursion checks used for direct functions apply. Concrete constrained calls can additionally expand the exact local method
 identified by a checked conformance witness. The verifier does not infer
-implementations from method names. Missing, ambiguous, or imported
-witnesses are rejected. Dynamic dispatch, mutable parameters, unsupported
-captures and unsupported layouts still fail closed.
+implementations from method names. Missing or ambiguous witnesses,
+mutable parameters, unsupported captures and unsupported layouts produce
+diagnostics.
+
+`verify --module-root DIR --function f --prove FILE` grants reads of
+module source under DIR. Verification uses the same checked module
+snapshots as the compiler and never runs initializers. The proof assumes
+the immutable root imports and declarations have completed. It covers
+direct exported functions and constants, associated members, methods
+and constrained calls, including when the caller supplies the concrete
+witness for a generic defined by a dependency. Calls that would load a
+module inside the target function remain unsupported.
+
+For internal `dyn` values the verifier encodes a tagged choice of concrete
+payloads from checked conformance witnesses. It evaluates the receiver
+and arguments once and tests the safety obligation of the selected
+method. An external `dyn` parameter, including one nested in a record or
+array, can have implementations beyond the checked program. The verifier
+rejects such an input instead of assuming a closed set of callers.

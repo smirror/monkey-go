@@ -24,6 +24,7 @@ func runVerify(args []string, streams Streams) int {
 	timeout := flags.Duration("timeout", 10*time.Second, "solver timeout")
 	backend := flags.String("backend", "smt", "verification backend")
 	emit := flags.Bool("emit-smt", false, "write SMT-LIB without solving")
+	moduleRoot:=flags.String("module-root","","grant module source reads within this directory")
 	if err := flags.Parse(args); err != nil {
 		return usageError(streams.Err, err.Error())
 	}
@@ -33,9 +34,13 @@ func runVerify(args []string, streams Streams) int {
 	filename := flags.Arg(0)
 	source, err := os.ReadFile(filename)
 	if err != nil { return ioFailure(streams.Err, err) }
-	checked := engine.AnalyzeTypes(filename, string(source))
+	modules,root,err:=moduleGrant(*moduleRoot,filename)
+	if err!=nil{return ioFailure(streams.Err,err)}
+	defer closeRoot(root)
+	session:=engine.NewTypeSessionWithModules(modules)
+	checked := session.Analyze(filename, string(source))
 	if len(checked.Diagnostics) != 0 { return reportDiagnostics(streams.Err, checked.Diagnostics) }
-	query, err := verify.Build(checked, options)
+	query, err := verify.BuildWithModules(checked, options,session.CheckedModules())
 	if err != nil { return verificationError(streams.Err, err) }
 	if *emit {
 		if _, err := io.WriteString(streams.Out, query.Script()); err != nil { return ioFailure(streams.Err, err) }

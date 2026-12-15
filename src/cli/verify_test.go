@@ -4,6 +4,7 @@ import (
 	"strings"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"testing"
 )
 
@@ -39,4 +40,16 @@ func TestVerifyExitStatusWithZ3(t *testing.T) {
 			t.Fatalf("%d %q %q",code,out,errOut)
 		}
 	}
+}
+func TestVerifySourceOnlyModuleGrant(t *testing.T){
+	path:=writeProgram(t,`let lib=import("lib.mk");fn f(x:i64){lib.id(x)==x}`)
+	dir:=filepath.Dir(path)
+	source:=`print("side effect");fn id[T](x:T)->T{x};{"id":id}`
+	if err:=os.WriteFile(filepath.Join(dir,"lib.mk"),[]byte(source),0600);err!=nil{t.Fatal(err)}
+	args:=[]string{"verify","--function","f","--emit-smt","--prove"}
+	if code,_,_:=invoke(append(args,path),"");code==ExitOK{t.Fatal("ungranted source loaded")}
+	if code,_,_:=invoke(append(args,"--module-root",t.TempDir(),path),"");code==ExitOK{t.Fatal("accepted entry outside grant")}
+	code,out,errOut:=invoke(append(args,"--module-root",dir,path),"")
+	if code!=ExitOK||errOut!=""{t.Fatal(code,errOut)}
+	if strings.Contains(out,"side effect")||!strings.Contains(out,"(check-sat)"){t.Fatal(out)}
 }

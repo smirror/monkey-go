@@ -6,7 +6,7 @@ import (
 )
 
 // ReceiverPatternVariables accepts a finite constructor pattern with each
-// free receiver binder appearing exactly once. Only argument structure is
+// free receiver binder returned once in order of first occurrence. Only argument structure is
 // traversed, not nominal fields/variants (which may be recursive).
 // Open unions and callable/quantified patterns are deliberately excluded.
 func ReceiverPatternVariables(receiver *Type)([]*Type,bool){
@@ -18,7 +18,7 @@ func ReceiverPatternVariables(receiver *Type)([]*Type,bool){
 		if t.Kind()==Invalid{return false}
 		if Concrete(t){return true}
 		if t.Kind()==Variable{
-			if seen[t.ID()]{return false}
+			if seen[t.ID()]{return true}
 			seen[t.ID()]=true;vars=append(vars,t);return true
 		}
 		if !receiverPatternConstructor(t){return false}
@@ -37,16 +37,22 @@ func receiverPatternConstructor(t *Type)bool{
 	}
 }
 
-// MethodReceiverKey canonicalizes every open binder as a wildcard and
+// MethodReceiverKey numbers open binders in first-occurrence order and
 // length-delimits all constructor/closed type identities. Bounds alone
 // never distinguish receiver patterns.
 func MethodReceiverKey(receiver *Type)ID{
 	if Concrete(receiver)||receiver.NominalIdentity()==""{return receiver.ID()}
 	var key strings.Builder
+	binders:=make(map[ID]int)
 	var encode func(*Type)
 	field:=func(s string){key.WriteString(strconv.Itoa(len(s)));key.WriteByte(':');key.WriteString(s)}
 	encode=func(t *Type){
-		if t.Kind()==Variable{key.WriteByte('*');return}
+		if t.Kind()==Variable{
+			if binders[t.ID()]==0{binders[t.ID()]=len(binders)+1}
+			key.WriteByte('*')
+			field(strconv.Itoa(binders[t.ID()]))
+			return
+		}
 		if Concrete(t){key.WriteByte('c');field(string(t.ID()));return}
 		key.WriteByte('p');field(strconv.Itoa(int(t.Kind())));field(string(t.NominalIdentity()))
 		if t.fixedTensorRank {
@@ -63,24 +69,19 @@ func samePatternHead(a,b *Type)bool{
 	return a.Kind()==b.Kind()&&a.NominalIdentity()==b.NominalIdentity()&&len(a.args)==len(b.args)&&sameTensorRank(a,b)
 }
 
-// Two linear constructor patterns are disjoint if corresponding known
-// constructors or closed leaves differ. Wildcards and bounds cannot
-// establish disjointness. Unsupported open forms are conservative.
+// Check whether there is a finite common instance. The two declarations
+// have independent variables, even when the same template is passed twice.
+// Bounds cannot establish disjointness. Unknown open forms are conservative.
 func ReceiverTemplatesOverlap(a,b *Type)bool{
 	if a.NominalIdentity()==""||a.NominalIdentity()!=b.NominalIdentity(){return false}
-	return patternOverlap(a,b)
-}
-func patternOverlap(a,b *Type)bool{
-	if a.Kind()==Variable||b.Kind()==Variable{return true}
 	if Concrete(a)&&Concrete(b){return Equal(a,b)}
-	if !receiverPatternConstructor(a)||!receiverPatternConstructor(b){
-		// A closed leaf cannot be a constructor with type arguments.
-		// An unsupported open form is never evidence of disjointness.
-		return !Concrete(a)&&!receiverPatternConstructor(a)||!Concrete(b)&&!receiverPatternConstructor(b)
-	}
-	if !samePatternHead(a,b){return false}
-	for i,arg:=range a.args{if !patternOverlap(arg,b.args[i]){return false}}
-	return true
+	if _,ok:=ReceiverPatternVariables(a);!ok{return true}
+	vars,ok:=ReceiverPatternVariables(b)
+	if !ok{return true}
+	fresh:=make(map[ID]*Type,len(vars))
+	for _,v:=range vars{fresh[v.ID()]=FreshVariable()}
+	var solver Solver
+	return solver.Unify(a,Substitute(b,fresh))==nil
 }
 
 // ReceiverArguments matches a template one-way: an actual rigid variable
@@ -98,7 +99,7 @@ func matchReceiverPattern(pattern,actual *Type,out map[ID]*Type)bool{
 	if actual.Kind()==Invalid{return false}
 	if Concrete(pattern){return Equal(pattern,actual)}
 	if pattern.Kind()==Variable{
-		if out[pattern.ID()]!=nil{return false}
+		if previous:=out[pattern.ID()];previous!=nil{return Equal(previous,actual)}
 		out[pattern.ID()]=actual
 		return true
 	}

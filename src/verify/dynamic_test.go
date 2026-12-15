@@ -1,0 +1,40 @@
+package verify_test
+
+import (
+	"monkey-go/src/engine"
+	"monkey-go/src/verify"
+	"strings"
+	"testing"
+)
+
+const dispatchPrelude = `interface R{read(self)->i64};struct P{x:i64};struct Q{x:i64};impl P:R{read(self){self.x}};impl Q:R{read(self){self.x+1}};fn use(r:dyn R)->i64{r.read()};`
+
+func TestDynamicDispatchProof(t *testing.T) {
+	for source, want := range map[string]verify.Status{
+		`fn f(x:i64){let r:dyn R=P{x:x};r.read()==x}`:                                             verify.Verified,
+		`fn f(x:i64){use(P{x:x})==x}`:                                                             verify.Verified,
+		`fn f(x:i64){use(Q{x:x})>x}`:                                                              verify.Failed,
+		`fn get[T:R](x:T)->i64{x.read()};fn f(){let r:dyn R=Q{x:41};get(r)==42}`:                  verify.Verified,
+		`fn pack[T:R](x:T)->dyn R{x};fn f(x:i64){let r=pack(P{x:x});r.read()==x}`:                 verify.Verified,
+		`fn f(b:Bool){let a:dyn R=P{x:42};let z:dyn R=Q{x:41};let v=if b{a}else{z};v.read()==42}`: verify.Verified,
+		`fn f(b:Bool){let a:dyn R=P{x:42};let z:dyn R=Q{x:40};let v=if b{a}else{z};v.read()==42}`: verify.Failed,
+		`fn f(x:i64){let unused:dyn R=Q{x:x};use(P{x:x})==x}`:                                     verify.Verified,
+	} {
+		t.Run(source, func(t *testing.T) {
+			q := build(t, dispatchPrelude+source, verify.Options{Function: "f", Prove: true})
+			checkQuery(t, q, want)
+		})
+	}
+}
+
+func TestRejectOpenDynamicInputs(t *testing.T) {
+	for _, source := range []string{`fn f(v:dyn R){v.read()}`, `struct Outer{v:dyn R};fn f(x:Outer){x.v.read()}`, `fn f(xs:Array[dyn R]){xs.len()}`} {
+		checked := engine.AnalyzeTypes("dyn.mk", dispatchPrelude+`let known:dyn R=P{x:42};`+source)
+		if len(checked.Diagnostics) != 0 {
+			t.Fatal(checked.Diagnostics)
+		}
+		if _, err := verify.Build(checked, verify.Options{Function: "f"}); err == nil || !strings.Contains(err.Error(), "dynamic input") {
+			t.Fatal(err)
+		}
+	}
+}

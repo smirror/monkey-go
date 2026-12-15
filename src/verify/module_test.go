@@ -1,0 +1,71 @@
+package verify_test
+
+import (
+	"monkey-go/src/engine"
+	"monkey-go/src/fileio"
+	"monkey-go/src/verify"
+	"testing"
+)
+
+type proofFiles map[string]string
+
+func (m proofFiles) ReadText(path string) (string, fileio.Failure) {
+	if s, ok := m[path]; ok {
+		return s, ""
+	}
+	return "", fileio.NotFound
+}
+
+func moduleProof(t *testing.T, body string, want verify.Status) {
+	t.Helper()
+	src := proofFiles{
+		"pair.mk":  `print("never execute");const N=40;interface Read{get(self)->i64};struct Pair[A,B]{a:A,b:B};impl[T] Pair[T,T]:Read{get(self){N+2}};impl Pair[i64,Bool]:Read{get(self){23}};method[T] Pair[T,T].pick(self)->T{self.a};impl Pair{const Empty:Array[A]=[];size()->i64{Pair[A,B].Empty.len()} choose[U](x:U)->U{x}};fn use[T:Read](x:T)->i64{x.get()};fn id[T](x:T)->T{x};{"Pair":Pair,"Read":Read,"use":use,"id":id,"base":N}`,
+		"re.mk":    `let lib=import("pair.mk");alias Fixed=lib.Pair[i64,i64];fn via(x:Fixed)->i64{lib.use(x)};{"Fixed":Fixed,"via":via}`,
+		"other.mk": `const N=66;fn id[T](x:T)->i64{N};{"id":id}`,
+	}
+	s := engine.NewTypeSessionWithModules(engine.ModuleOptions{Source: src})
+	entry := `let lib=import("pair.mk");let re=import("re.mk");let other=import("other.mk");const N=5;fn use[T:lib.Read](x:T)->i64{x.get()};`
+	checked := s.Analyze("entry.mk", entry+body)
+	if len(checked.Diagnostics) != 0 {
+		t.Fatal(checked.Diagnostics)
+	}
+	snapshots := s.CheckedModules()
+	clear(src)
+	q, err := verify.BuildWithModules(checked, verify.Options{Function: "f", Prove: true}, snapshots)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkQuery(t, q, want)
+}
+
+func TestVerifyModuleMembers(t *testing.T) {
+	for source, want := range map[string]verify.Status{
+		`fn f(x:i64){lib.id[i64](x)==x && other.id(x)==66 && lib.base+2==42 && N==5}`:      verify.Verified,
+		`fn f(p:lib.Pair[i64,i64]){p.pick()==p.a && p.get()==42}`:                          verify.Verified,
+		`fn f(p:lib.Pair[Bool,Bool]){lib.use(p)==42 && use(p)==42}`:                        verify.Verified,
+		`fn f(p:lib.Pair[i64,Bool]){use(p)==42}`:                                           verify.Failed,
+		`fn f(p:re.Fixed){re.via(p)==42 && re.Fixed.size()==0 && re.Fixed.Empty.len()==0}`: verify.Verified,
+		`fn f(x:i64){lib.Pair[Bool,String].choose[i64](x)==x}`:                             verify.Verified,
+		`fn f(x:i64){lib.id(x)+1>x}`:                                                       verify.Failed,
+	} {
+		t.Run(source, func(t *testing.T) { moduleProof(t, source, want) })
+	}
+}
+
+func TestVerifyRequiresMatchingSnapshot(t *testing.T) {
+	files := proofFiles{"lib.mk": `fn id[T](x:T)->T{x};{"id":id}`}
+	s := engine.NewTypeSessionWithModules(engine.ModuleOptions{Source: files})
+	checked := s.Analyze("entry.mk", `let lib=import("lib.mk");fn f(x:i64){lib.id(x)==x}`)
+	if len(checked.Diagnostics) != 0 {
+		t.Fatal(checked.Diagnostics)
+	}
+	snap := s.CheckedModules()[0]
+	for _, modules := range [][]engine.CheckedModuleSnapshot{nil, {snap, snap}, {{Checked: checked, Layout: snap.Layout}}, {{}}} {
+		if _, err := verify.BuildWithModules(checked, verify.Options{Function: "f"}, modules); err == nil {
+			t.Fatal("accepted invalid source units")
+		}
+	}
+}
+func TestImportedDynamicWitness(t *testing.T) {
+	moduleProof(t, `fn f(p:lib.Pair[i64,i64]){let r:dyn lib.Read=p;r.get()==42}`, verify.Verified)
+}

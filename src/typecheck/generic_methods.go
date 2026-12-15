@@ -8,8 +8,8 @@ import (
 	"monkey-go/src/token"
 )
 
-// A linear receiver pattern can bind parameters under nested nominal or
-// supported structural constructors. All declared binders must occur once.
+// A repeated binder requires equal type arguments at every occurrence.
+// Every declared binder must participate in the receiver pattern.
 func(c *checker) validateGenericReceiver(layout *types.Type,vars []*types.Type,span token.Span)bool{
 	if len(vars)==0{
 		if types.Concrete(layout){return true}
@@ -17,7 +17,7 @@ func(c *checker) validateGenericReceiver(layout *types.Type,vars []*types.Type,s
 	}
 	patternVars,ok:=types.ReceiverPatternVariables(layout)
 	if !ok{
-		c.errorAt(span,"generic receiver requires distinct binders in constructor patterns");return false
+		c.errorAt(span,"generic receiver requires a supported constructor pattern");return false
 	}
 	remaining:=make(map[types.ID]bool,len(vars))
 	for _,v:=range vars{remaining[v.ID()]=true}
