@@ -2,6 +2,7 @@ package engine
 
 import (
 	"testing"
+	"slices"
 
 	"monkey-go/src/fileio"
 	"monkey-go/src/types"
@@ -16,11 +17,14 @@ func (s snapshotSources) ReadText(path string) (string, fileio.Failure) {
 	return "", fileio.NotFound
 }
 
-func TestSnapshotsFollowDependencyOrderAndSurviveReconciliation(t *testing.T) {
+func TestZeroSessionHasNoSnapshots(t *testing.T) {
 	var empty TypeSession
 	if len(empty.CheckedModules()) != 0 {
 		t.Fatal("unexpected initial snapshots")
 	}
+}
+
+func TestModuleSnapshotReconciliation(t *testing.T) {
 	s := NewTypeSessionWithModules(ModuleOptions{Source: snapshotSources{
 		"base.mk":  `{"x":40}`,
 		"outer.mk": `let base=import("base.mk");{"x":base.x+2}`,
@@ -40,13 +44,7 @@ func TestSnapshotsFollowDependencyOrderAndSurviveReconciliation(t *testing.T) {
 	if err := s.ReconcileExecutedModules(nil, ready); err != nil {
 		t.Fatal(err)
 	}
-	after := s.CheckedModules()
-	if len(after) != 2 {
-		t.Fatal("lost checked sources after partial execution")
-	}
-	for i, snap := range after {
-		if snap != before[i] {
-			t.Fatal("changed checked identity", i)
-		}
+	if !slices.Equal(before, s.CheckedModules()) {
+		t.Fatal("changed checked sources after partial execution")
 	}
 }

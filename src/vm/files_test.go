@@ -34,17 +34,22 @@ func TestFileGrantsBelongToRuntime(t *testing.T) {
 		{fileio.Access{}, "(Err(permission_denied), Err(permission_denied))"},
 	} {
 		opts := Options{Files: tc.files}
-		sessionResult, accepted := NewSession(opts).Append(p)
-		if !accepted {
-			t.Fatal(sessionResult.Diagnostics)
+		assertFileExecution(t, p, opts, tc.want)
+	}
+}
+
+func assertFileExecution(t *testing.T, p *bytecode.Program, opts Options, want string) {
+	t.Helper()
+	sessionResult, accepted := NewSession(opts).Append(p)
+	if !accepted {
+		t.Fatal(sessionResult.Diagnostics)
+	}
+	for _, got := range []Result{sessionResult, RunWithOptions(p, opts)} {
+		if len(got.Diagnostics) != 0 {
+			t.Fatal(got.Diagnostics)
 		}
-		for _, got := range []Result{sessionResult, RunWithOptions(p, opts)} {
-			if len(got.Diagnostics) != 0 {
-				t.Fatal(got.Diagnostics)
-			}
-			if got.Value.Inspect() != tc.want {
-				t.Fatal(got.Value.Inspect(), tc.want)
-			}
+		if got.Value.Inspect() != want {
+			t.Fatal(got.Value.Inspect(), want)
 		}
 	}
 }
