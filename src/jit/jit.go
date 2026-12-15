@@ -63,6 +63,9 @@ func Run(ctx context.Context, lli string, checked *typecheck.Result) (object.Obj
 	if err := os.WriteFile(path, []byte(ir), 0600); err != nil {
 		return nil, err
 	}
+	return runIR(ctx, lli, path, program)
+}
+func runIR(ctx context.Context, lli, path string, program *bytecode.Program) (object.Object, error) {
 	cmd := exec.CommandContext(ctx, lli, "--jit-kind=orc", path)
 	out, err := cmd.Output()
 	if ctx.Err() != nil {
@@ -84,7 +87,10 @@ func Run(ctx context.Context, lli string, checked *typecheck.Result) (object.Obj
 
 func sourceFault(program *bytecode.Program, out string, fault error) error {
 	pc, err := strconv.Atoi(strings.TrimSpace(out))
-	if err != nil || pc < 0 || pc >= len(program.Spans) {
+	if err != nil {
+		return fmt.Errorf("invalid JIT fault location %q", out)
+	}
+	if pc < 0 || pc >= len(program.Spans) {
 		return fmt.Errorf("invalid JIT fault location %q", out)
 	}
 	span := program.Spans[pc]

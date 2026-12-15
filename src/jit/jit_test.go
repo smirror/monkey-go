@@ -5,6 +5,7 @@ import (
 	"errors"
 	"monkey-go/src/compiler"
 	"monkey-go/src/engine"
+	"monkey-go/src/object"
 	"monkey-go/src/vm"
 	"os"
 	"os/exec"
@@ -65,11 +66,19 @@ func TestORCInterpreterVMParity(t *testing.T) {
 			native, err := Run(ctx, lli, checked)
 			stack := vm.Run(program)
 			interpreted := engine.NewSession(engine.Options{Typed: true}).Execute("jit.mk", source)
-			if err != nil || len(stack.Diagnostics) != 0 || len(interpreted.Diagnostics) != 0 {
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(stack.Diagnostics)+len(interpreted.Diagnostics) != 0 {
 				t.Fatal(err, stack.Diagnostics, interpreted.Diagnostics)
 			}
-			if native == nil || stack.Value == nil || interpreted.Value == nil || native.Type() != stack.Value.Type() || native.Type() != interpreted.Value.Type() || native.Inspect() != stack.Value.Inspect() || native.Inspect() != interpreted.Value.Inspect() {
-				t.Fatalf("JIT %v VM %v interpreter %v", native, stack.Value, interpreted.Value)
+			for _, other := range []object.Object{stack.Value, interpreted.Value} {
+				if native == nil || other == nil {
+					t.Fatal("missing scalar result")
+				}
+				if native.Type() != other.Type() || native.Inspect() != other.Inspect() {
+					t.Fatalf("JIT %v interpreter or VM %v", native, other)
+				}
 			}
 		})
 	}
@@ -105,7 +114,10 @@ func TestORCArithmeticFaults(t *testing.T) {
 		}
 		stack := vm.Run(p)
 		interp := engine.NewSession(engine.Options{Typed: true}).Execute("jit.mk", tc.source)
-		if len(stack.Diagnostics) != 1 || len(interp.Diagnostics) != 1 || !strings.Contains(stack.Diagnostics[0].Message, tc.message) || !strings.Contains(interp.Diagnostics[0].Message, tc.message) {
+		if len(stack.Diagnostics) != 1 || len(interp.Diagnostics) != 1 {
+			t.Fatal(stack.Diagnostics, interp.Diagnostics)
+		}
+		if !strings.Contains(stack.Diagnostics[0].Message, tc.message) || !strings.Contains(interp.Diagnostics[0].Message, tc.message) {
 			t.Fatalf("%s: %v %v", tc.source, stack.Diagnostics, interp.Diagnostics)
 		}
 	}

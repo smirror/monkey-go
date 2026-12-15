@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"monkey-go/src/bytecode"
 	"monkey-go/src/compiler"
 	"monkey-go/src/engine"
 	"monkey-go/src/evaluator"
@@ -27,15 +28,7 @@ func BenchmarkORC(b *testing.B) {
 	if len(reports) != 0 {
 		b.Fatal(reports)
 	}
-	ir, err := lowerProgram(p)
-	if err != nil {
-		b.Fatal(err)
-	}
-	if path := os.Getenv("MONKEY_BENCH_IR"); path != "" {
-		if err := os.WriteFile(path, []byte(ir), 0600); err != nil {
-			b.Fatal(err)
-		}
-	}
+	writeBenchmarkIR(b, p)
 	b.Run("interpreter", func(b *testing.B) {
 		var v object.Object
 		for b.Loop() {
@@ -58,16 +51,7 @@ func BenchmarkORC(b *testing.B) {
 		}
 	})
 	b.Run("process", func(b *testing.B) {
-		lli := lliForTest(b)
-		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-		defer cancel()
-		for b.Loop() {
-			v, err := Run(ctx, lli, checked)
-			if err != nil {
-				b.Fatal(err)
-			}
-			checkSum(b, v)
-		}
+		benchmarkProcess(b, checked)
 	})
 }
 
@@ -76,5 +60,30 @@ func checkSum(b *testing.B, v object.Object) {
 	n, ok := v.(*object.Integer)
 	if !ok || n.Value != 499500 {
 		b.Fatalf("invalid sum: %v", v)
+	}
+}
+
+func writeBenchmarkIR(b *testing.B, p *bytecode.Program) {
+	ir, err := lowerProgram(p)
+	if err != nil {
+		b.Fatal(err)
+	}
+	if path := os.Getenv("MONKEY_BENCH_IR"); path != "" {
+		if err := os.WriteFile(path, []byte(ir), 0600); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func benchmarkProcess(b *testing.B, checked *typecheck.Result) {
+	lli := lliForTest(b)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	for b.Loop() {
+		v, err := Run(ctx, lli, checked)
+		if err != nil {
+			b.Fatal(err)
+		}
+		checkSum(b, v)
 	}
 }
