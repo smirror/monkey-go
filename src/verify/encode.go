@@ -177,6 +177,32 @@ func (e *encoder) expressionValue(node ast.Expression, env bindings) (term, erro
 		return e.conditional(n, typ, env,false)
 	case *ast.CallExpression:
 		return e.call(n, typ, env)
+	case *ast.MatchExpression:
+		return e.match(n, typ, env)
+	case *ast.FunctionLiteral:
+		return term{}, unsupported(n, "first-class closures and bound method values")
+	case *ast.MacroExpansion:
+		return e.macroValue(n, typ, env)
+	default:
+		return e.compositeExpression(node, typ, env)
+	}
+}
+
+// Use the checked body as an expression block. Do not give it a return
+// boundary or let it grant stateful operations to the surrounding expression.
+func (e *encoder) macroValue(n *ast.MacroExpansion, typ *types.Type, env bindings) (term, error) {
+	if len(n.Body.Statements) == 0 {
+		return term{"true", "true", types.UnitType}, nil
+	}
+	value, err := e.block(n.Body, maps.Clone(env), false, false)
+	if err != nil {
+		return term{}, err
+	}
+	return e.widen(n, value, typ)
+}
+
+func (e *encoder) compositeExpression(node ast.Expression, typ *types.Type, env bindings) (term, error) {
+	switch n := node.(type) {
 	case *ast.RecordLiteral:
 		return e.record(n, typ, env)
 	case *ast.TupleLiteral:
@@ -191,10 +217,6 @@ func (e *encoder) expressionValue(node ast.Expression, env bindings) (term, erro
 		return e.mapLiteral(n,typ,env)
 	case *ast.MatrixLiteral:
 		return e.matrixLiteral(n,typ,env)
-	case *ast.MatchExpression:
-		return e.match(n, typ, env)
-	case *ast.FunctionLiteral:
-		return term{}, unsupported(n, "first-class closures and bound method values")
 	default:
 		return term{}, unsupported(node, fmt.Sprintf("expression %T", node))
 	}

@@ -107,6 +107,26 @@ function under its input assumptions, not for module initialization, arbitrary
 callers or the entire program. The current backend trusts the translation
 and Z3's result; it is not an independently checked proof certificate.
 
+### Expanded macros
+
+Verification uses the checked body of an [expanded macro](language-spec.md#explicit-expression-splices).
+Both template forms support value expressions and immutable local bindings.
+The same arithmetic safety obligations apply to every executed statement,
+even if the macro discards its value. An unused argument does not appear in
+the expanded code.
+
+```monkey
+macro twice(x) quote { let x = 2; x * unquote(x) }
+fn fits(x: i64) { x >= -4611686018427387904 && x <= 4611686018427387903 }
+fn same(x: i64) { twice(x) == x + x }
+```
+
+Save this as `double.mk`. Run
+`monkey verify --function same --prove --requires fits double.mk` to prove
+the equality where the result fits in i64. Omitting `--requires fits`
+exposes overflow. Effects, control transfers, and bindings exported from
+a macro for use by later code are outside this subset.
+
 ## Bounded recursion
 
 Recursion is rejected by default. Opt in with `--max-recursion-depth N`
