@@ -64,9 +64,10 @@ For CI, `./monkey fmt --check src/engine/stdlib/*.mk` lists files that need
 ### Runtime permissions and arguments
 
 Checked code can use [embedded Monkey modules](docs/reference/standard-library.md#embedded-monkey-modules)
-for sequences, options, math, byte conversion, checksums, CSV and JSON.
+for sequences, options, assertions, math, byte conversion, checksums, CSV and JSON.
 For example, `import("std:math").sqrt(4.0)` returns `Ok(2.0)`. External
-file and module access requires an explicit directory grant.
+file and module access requires an explicit directory grant. For binary files,
+use [std:fs](docs/reference/standard-library.md#binary-files) with a file grant.
 
 ```sh
 ./monkey run --fs-root ./data program.mk

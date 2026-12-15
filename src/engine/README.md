@@ -10,8 +10,11 @@ additionally grants dependency source reads without executing modules.
 
 Checked sessions include [standard modules](../../docs/reference/standard-library.md#embedded-monkey-modules).
 Only the defining module sees its private primitives. Static analysis
-receives their signatures and the VM uses the same capability-free
-builtin objects as the interpreter.
+receives their signatures without file grants. The VM shares capability-free
+builtin objects with the interpreter. For [binary files](../../docs/reference/standard-library.md#binary-files),
+it executes dedicated instructions using the current session's Files grant.
+The interpreter binds the same grant inside `std:fs`. No imported module
+can acquire a host grant through its type signature.
 A literal import selects an embedded source without calling `ModuleSource`.
 Compilation uses the same per-session snapshots as file modules. For the
 lower-level VM API, pass `TypeSession.CheckedModules()` to

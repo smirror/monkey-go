@@ -54,3 +54,14 @@ func TestStandardDataDiagnostics(t *testing.T) {
 		}
 	}
 }
+
+func TestStandardFileBoundaries(t *testing.T) {
+	checkValue(t, `let fs=import("std:fs");let load=fs.readBytes;(load("x"),fs.writeBytes("x",[42]))`, "(Err(permission_denied), Err(permission_denied))")
+	checkValue(t, `fn fsReadBytes(x:i64){x+1};fsReadBytes(41)`, "42")
+	for _, call := range []string{`fs.readBytes(1)`, `fs.writeBytes("x",[256])`, `fs.writeBytes("x",[i64(2)])`, `fsReadBytes("x")`, `fs.fsWriteBytes("x",[0])`} {
+		got := compareChecked(t, `print("hidden");let fs=import("std:fs");`+call)
+		if len(got.Diagnostics) == 0 || got.Stdout != "" {
+			t.Fatal(call, got)
+		}
+	}
+}

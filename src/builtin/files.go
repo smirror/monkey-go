@@ -33,6 +33,41 @@ func WriteFile(access fileio.Access) object.BuiltinFunction {
 	}
 }
 
+func ReadBytes(access fileio.Access) object.BuiltinFunction {
+	return func(args ...object.Object) object.Object {
+		return unary("readBytes", args, func(v object.Object) object.Object {
+			path, ok := v.(*object.String)
+			if !ok {
+				return stringArgumentError("readBytes", 1, v)
+			}
+			data, failure := access.ReadBytes(path.Value)
+			if failure != "" {
+				return fileResult(nil, failure)
+			}
+			return Ok(byteArray(data))
+		})
+	}
+}
+
+func WriteBytes(access fileio.Access) object.BuiltinFunction {
+	return func(args ...object.Object) object.Object {
+		if len(args) != 2 {
+			return runtimeError("writeBytes requires a path and Array[u8]")
+		}
+		path, ok := args[0].(*object.String)
+		if !ok {
+			return stringArgumentError("writeBytes", 1, args[0])
+		}
+		if access.Root == nil || !access.Write {
+			return fileResult(nil, fileio.Denied)
+		}
+		return withBytes(func(data []byte) object.Object {
+			n, failure := access.WriteBytes(path.Value, data)
+			return fileResult(&object.Integer{Value: int64(n)}, failure)
+		})(args[1])
+	}
+}
+
 func fileResult(value object.Object, failure fileio.Failure) object.Object {
 	if failure != "" {
 		return Err(&object.String{Value: string(failure)})

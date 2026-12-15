@@ -81,6 +81,8 @@ const (
 	IndexAdvance
 	UpdateDense
 	Propagate
+	ReadBytes
+	WriteBytes
 )
 
 type Instruction struct {
@@ -120,7 +122,7 @@ func (i Instruction) validate() error {
 			return nil
 		}
 		return fmt.Errorf("unknown binary operator %d", i.Arg)
-	case Pop, Negate, Not, Index, Halt, Return, CheckHashKey, Arguments, MatchFail, ReadFile, WriteFile, Complement, InputStream, IndexAdvance, Propagate:
+	case Pop, Negate, Not, Index, Halt, Return, CheckHashKey, Arguments, MatchFail, ReadFile, WriteFile, ReadBytes, WriteBytes, Complement, InputStream, IndexAdvance, Propagate:
 		if i.Arg == 0 {
 			return nil
 		}

@@ -108,6 +108,26 @@ Placing it after filtering bounds only the output count. Hosts needing a
 byte budget must also bound the reader. Closing a reader cannot preempt
 CPU-bound callback code.
 
+## File operations
+
+For a bounded image, a binary checksum or a four-byte protocol field,
+[readBytes and writeBytes](../reference/standard-library.md#binary-files)
+use the same rooted read and write grants as text. A call owns one file
+and closes it before returning. No handle escapes to an alias or an
+unrelated session. Byte arrays retain ordinary value semantics. The VM
+receives instructions, never a host file descriptor. SMT rejects these
+external operations.
+
+These workloads already know the filename and can replace the whole
+output. Other operations need separate contracts before introduction.
+
+| Operation considered | Decision |
+| --- | --- |
+| Directory enumeration | Defer until a caller needs discovery. Listing reveals names beyond known paths. A design would need an explicit listing grant, an entry limit, a name-byte budget and stable order. |
+| Append | Defer for now. A partial append followed by a retry could duplicate data. Reporting a confirmed byte count and defining competing writers would be necessary for a log sink. |
+| Incremental file reads | For now the host can supply owned line input with cancellation. A file-backed cursor would need its own lease per open file, plus limits on open handles and total bytes. Aliases, short reads and cleanup would follow the scoped input rules. |
+| Incremental writes | Keep synchronous replacement for small outputs. A future writer must define flushing, partial progress, cancellation and which error is returned at close. |
+
 ## Measurement
 
 Apple M4 Pro, darwin/arm64, Go 1.27.5. Median of five samples with the same

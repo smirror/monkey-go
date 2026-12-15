@@ -22,11 +22,15 @@ func encodeUTF8(args ...object.Object) object.Object {
 	if failure != nil {
 		return failure
 	}
+	return Ok(byteArray(s))
+}
+
+func byteArray[T string | []byte](s T) *object.Array {
 	values := make([]object.Object, len(s))
 	for i := range values {
 		values[i] = byteValues[s[i]]
 	}
-	return Ok(&object.Array{Elements: values})
+	return &object.Array{Elements: values}
 }
 
 func withBytes(fn func([]byte) object.Object) object.BuiltinFunction {
