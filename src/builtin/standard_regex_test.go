@@ -37,7 +37,7 @@ func TestRegexResults(t *testing.T) {
 
 func TestRegexLimits(t *testing.T) {
 	text := func(s string) object.Object { return &object.String{Value: s} }
-	full := text(strings.Repeat("a", maxDataBytes))
+	full := &object.String{Value: strings.Repeat("a", maxDataBytes)}
 	for _, tc := range []struct {
 		result object.Object
 		want   string
@@ -61,7 +61,7 @@ func TestRegexLimits(t *testing.T) {
 		}
 	}
 	replaced, ok := regexReplaceFirst(text("a"), full, text("b")).(*object.Result).Get()
-	if !ok || len(replaced.Inspect()) != maxDataBytes || replaced.Inspect()[0] != 'b' {
+	if !ok || replaced.Inspect() != "b"+full.Value[1:] {
 		t.Fatal("replacement at limit")
 	}
 }
