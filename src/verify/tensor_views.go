@@ -58,13 +58,13 @@ func permute(n *ast.CallExpression, name string, indices *object.Tensor) (*objec
 		view, ok := indices.SliceAxis(bounds[0], bounds[1], bounds[2])
 		return view, ok, nil
 	}
-	axes := []int64{1, 0}
-	if len(n.Arguments) != 0 {
-		var known bool
-		axes, known = literalVector(n.Arguments[0])
-		if !known {
-			return nil, false, unsupported(n, "transpose requires literal axes")
-		}
+	if len(n.Arguments) == 0 {
+		view, ok := indices.Transpose([]int64{1, 0})
+		return view, ok, nil
+	}
+	axes, known := literalVector(n.Arguments[0])
+	if !known {
+		return nil, false, unsupported(n, "transpose requires literal axes")
 	}
 	view, ok := indices.Transpose(axes)
 	return view, ok, nil

@@ -33,7 +33,8 @@ func(e *encoder)sequenceMetadata(n *ast.CallExpression,name string,receiver term
 	value,expected:=layout.method(name,receiver.typ)
 	if !types.Equal(t,expected)||expected==nil{return term{},unsupported(n,"unsupported sequence method "+name)}
 	out := e.result(t,value,receiver.safe)
-	if shape,ok := e.knownShapes[receiver.value]; ok && name == "flatten" {
+	if name != "flatten" {return out,nil}
+	if shape,ok := e.knownShapes[receiver.value]; ok {
 		count,_ := object.DenseElementCount(shape)
 		return e.shaped(out,[]int{count}),nil
 	}
