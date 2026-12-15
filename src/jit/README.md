@@ -2,6 +2,7 @@
 
 Install LLVM with `lli --jit-kind=orc` support. The optional Go API consumes
 the same checked bytecode as the VM. The normal build has no LLVM dependency.
+[The AOT experiment](AOT.md) also links this IR into standalone executables.
 
 ```go
 checked := engine.AnalyzeTypes("sample.mk", "fn twice(x:i64)->i64{x*2};twice(21)")
