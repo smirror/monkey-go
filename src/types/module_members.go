@@ -94,12 +94,39 @@ func ExportsAssociatedOwner(exported map[string]ExportedType,id ID)bool{
 	return false
 }
 
+func (t *Type) validAssociated(member ModuleAssociated) bool {
+	if Concrete(member.Type) {
+		return ExportsAssociatedOwner(t.moduleTypes, member.Owner)
+	}
+	for _, entry := range t.moduleTypes {
+		if associatedExportOwner(entry) != member.Owner {continue}
+		family := entry.Generic
+		if entry.Alias != nil {family = entry.Alias.Target().nominal}
+		if entry.Closed != nil {family = entry.Closed.nominal}
+		if family != nil && family.allowsConstant(member.Type) {return true}
+	}
+	return false
+}
+
+func (n *Nominal) allowsConstant(typ *Type) bool {
+	if typ.Kind() == Function || typ.Kind() == Quantified {return false}
+	return availableQuantified(typ, withBoundVariables(nil,n.parameters))
+}
+
+// SpecializeConstant fixes the owner parameters of a checked constant type.
+func (t *Type) SpecializeConstant(typ *Type) *Type {
+	if t == nil || t.nominal == nil || !t.nominal.allowsConstant(typ) {return nil}
+	sub:=make(map[ID]*Type,len(t.args))
+	for i,p:=range t.nominal.parameters {sub[p.ID()]=t.args[i]}
+	return Substitute(typ,sub)
+}
+
 func (t *Type) validateModuleMembers(members ModuleMembers) error {
 	type methodKey struct {receiver ID;name string}
 	associated:=make(map[methodKey]bool)
 	for _,member:=range members.Associated{
 		key:=methodKey{member.Owner,member.Name}
-		if !ExportsAssociatedOwner(t.moduleTypes,member.Owner)||member.Name==""||!Concrete(member.Type)||associated[key]{return fmt.Errorf("invalid public associated member %s",member.Name)}
+		if !t.validAssociated(member)||member.Name==""||associated[key]{return fmt.Errorf("invalid public associated member %s",member.Name)}
 		associated[key]=true
 	}
 	methods:=make(map[methodKey]ModuleMethod)

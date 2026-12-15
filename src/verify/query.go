@@ -43,7 +43,9 @@ type function struct {
 }
 
 type encoder struct {
+	checked *typecheck.Result
 	analysis *semantic.Analysis
+	constants map[semantic.BindingID]*ast.LetStatement
 	functions map[semantic.BindingID]function
 	active map[*ast.FunctionLiteral]int
 	maxRecursionDepth int
@@ -78,6 +80,7 @@ func Build(checked *typecheck.Result, options Options) (Query, error) {
 		return Query{}, fmt.Errorf("max loop iterations must be between 0 and 32")
 	}
 	e := encoder{
+		checked: checked, constants: make(map[semantic.BindingID]*ast.LetStatement),
 		analysis: checked.Analysis, functions: make(map[semantic.BindingID]function),
 		active: make(map[*ast.FunctionLiteral]int), budget: 4096,
 		maxRecursionDepth: options.MaxRecursionDepth,
@@ -119,7 +122,8 @@ func (e *encoder) collectFunctions() {
 	for _,stmt:=range e.analysis.Program.Statements{
 		switch decl:=stmt.(type){
 		case *ast.LetStatement:
-			if decl.Mutable||decl.Constant{continue}
+			if decl.Constant{e.constants[e.analysis.Declarations[decl.Name]]=decl;continue}
+			if decl.Mutable{continue}
 			if fn,ok:=decl.Value.(*ast.FunctionLiteral);ok{add(decl.Name,fn)}
 		case *ast.MethodStatement:
 			add(decl.Binding,decl.Function)

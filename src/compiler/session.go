@@ -40,6 +40,8 @@ func(s *Session) nextCompiler(checked *typecheck.Result)*compiler{
 	c.slots=maps.Clone(c.slots)
 	c.genericTemplates=maps.Clone(c.genericTemplates)
 	c.instances=maps.Clone(c.instances)
+	c.available=slices.Clone(c.available)
+	c.demands=slices.Clone(c.demands)
 	c.methodSlots=maps.Clone(c.methodSlots)
 	c.queued=slices.Clone(c.queued)
 	c.queuedStart=len(c.queued)
@@ -75,6 +77,7 @@ func cloneProgram(p bytecode.Program)bytecode.Program{
 	p.CallNames=maps.Clone(p.CallNames)
 	p.Functions=slices.Clone(p.Functions)
 	p.Templates=slices.Clone(p.Templates)
+	for i:=range p.Templates{p.Templates[i].Instances=maps.Clone(p.Templates[i].Instances)}
 	p.TypeTargets=slices.Clone(p.TypeTargets)
 	p.Patterns=slices.Clone(p.Patterns)
 	p.Records=slices.Clone(p.Records)

@@ -7,7 +7,7 @@ type MemberSpec struct{
 
 var collectionMembers=[...]MemberSpec{
 	{"iter",1},{"take",2},{"collect",1},{"entries",1},
-	{"keys",1},{"values",1},{"len",1},{"get",2},{"map",2},{"filter",2},
+	{"keys",1},{"values",1},{"len",1},{"get",2},{"map",2},{"filter",2},{"push",2},
 }
 
 func CollectionMemberSpec(operand uint32)(MemberSpec,bool){

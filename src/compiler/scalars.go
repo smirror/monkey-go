@@ -16,10 +16,7 @@ func(c *compiler) fixedLiteral(n *ast.FixedLiteral){
 }
 
 func(c *compiler) emitConversion(target *types.Type,span token.Span){
-	for i,t:=range c.program.TypeTargets{if types.Equal(t,target){c.emit(bytecode.Convert,uint32(i),span);return}}
-	i:=uint32(len(c.program.TypeTargets))
-	c.program.TypeTargets=append(c.program.TypeTargets,target)
-	c.emit(bytecode.Convert,i,span)
+	c.emit(bytecode.Convert, c.typeTarget(target), span)
 }
 
 // Fitting is based on the accepted contextual descriptor, never on an

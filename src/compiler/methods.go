@@ -116,6 +116,7 @@ func(c *compiler) emitCallableTarget(target callableTarget,sig *types.Type,site 
 
 func(c *compiler) emitTemplateSpecialization(template genericTemplate,sig *types.Type,site ast.Node)bool{
 	if template.fn==nil{return true}
+	if sig.Kind()==types.Quantified{return c.exposeMember(template,sig,site)}
 	index,ok:=c.specialization(template,sig,site)
 	if !ok{return false}
 	c.emit(bytecode.Specialize,index,site.Span())

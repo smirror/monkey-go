@@ -33,11 +33,14 @@ func (s *Solver) unify(left, right *Type) error {
 	if Equal(left, right) {
 		return nil
 	}
-	if left.Kind() == Variable && !s.IsRigid(left.ID()) {
+	if s.canBind(left) {
 		return s.bind(left, right)
 	}
-	if right.Kind() == Variable && !s.IsRigid(right.ID()) {
+	if s.canBind(right) {
 		return s.bind(right, left)
+	}
+	if left.Kind()==Quantified && right.Kind()==Quantified {
+		return s.unifyQuantified(left,right)
 	}
 	if !sameShape(left, right) {
 		return mismatch(left, right)
@@ -92,6 +95,10 @@ func (s *Solver) unifyParameters(left, right []Parameter) error {
 		}
 	}
 	return nil
+}
+
+func (s *Solver) canBind(t *Type)bool{
+	return t.Kind()==Variable && !s.IsRigid(t.ID())
 }
 
 func (s *Solver) bind(variable, value *Type) error {

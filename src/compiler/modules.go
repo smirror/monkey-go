@@ -132,11 +132,7 @@ func(c *compiler) moduleExportValue(unit *compiledModule,field types.Field,value
 		id:=c.checked.Analysis.References[name].Binding
 		unit.exports[field.Name]=id
 		if field.Type.Kind()==types.Quantified{
-			if template:=unit.templates[id];template.fn==nil{
-				c.fail(name,"compiled generic export requires a named template")
-				return
-			}
-			if slot,ok:=c.slot(name);ok{c.emit(bytecode.Load,slot,name.Span())}
+			c.loadIdentifier(name,field.Type)
 			return
 		}
 	}

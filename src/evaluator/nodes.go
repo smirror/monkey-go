@@ -60,7 +60,7 @@ func evalExpression(node ast.Expression, env *object.Environment) object.Object 
 	case *ast.SpecializedExpression:
 		value:=eval(node.Value,env)
 		if isEvaluationExit(value){return value}
-		return specializeCallable(value,node.Signature)
+		return specializeCallable(value,node.Signature,node.Owner)
 	case *ast.MacroExpansion:
 		return evalMacroExpansion(node, env)
 	case *ast.IndexExpression:
@@ -217,7 +217,7 @@ func evalResolvedCall(node *ast.CallExpression, function object.Object, env *obj
 	if isEvaluationExit(function) {
 		return function
 	}
-	function=specializeCallable(function,node.CheckedSignature)
+	function=specializeCallable(function,node.CheckedSignature,nil)
 	if isEvaluationExit(function){return function}
 	fn, entered := function.(*object.Function)
 	var parameters []*ast.Identifier

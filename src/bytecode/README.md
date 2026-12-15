@@ -75,13 +75,17 @@ thunks, capturing the caller's binding cells without evaluating the
 expression. Loading a deferred parameter evaluates its thunk afresh.
 Call-value dispatch validates arity and parameter modes. The existing
 static Call opcode is restricted to eager capture-free functions.
-Immutable explicitly generic top-level declarations retain their original
-captured cells. The compiler queues each concrete checked signature once,
-including recursively reached instances. MakeTemplate captures lexical state;
-Specialize selects a precompiled region with that template identity. Direct
-calls (inferred or explicit) and concrete function-value coercions are
-supported. Arbitrary polymorphic aliases, higher-rank callable dispatch,
-nested generic declarations remain outside this subset. The capability-free
+MakeTemplate captures the original lexical cells of each generic function.
+Specialize selects a precompiled region for a concrete checked signature.
+BindOwner fixes the owner of a partially applied associated function.
+For aliases, higher-rank parameters, returned functions and nested templates,
+ResolveGeneric chooses a precompiled instance using the runtime closure's
+template and the checked use-site signature. The compiler links matching
+quantified signatures in either declaration order. REPL submissions can add
+dispatch entries while preserving previous targets. The shared type expansion
+limit bounds indirect growth (4,096 descriptor nodes and depth 128).
+NumericParser captures the checked primitive or independent numeric target.
+The capability-free
 prelude operations (scalar conversions, type, range and Option/Result
 constructors) reuse the same runtime builtin objects as the interpreter.
 Where static checking accepts a concrete callable value, the VM can load

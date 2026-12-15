@@ -156,5 +156,7 @@ For example, `type Score = u8; Score.parse("42")` returns `Ok(Score(42))`. The a
 `fn(String)->Result[T,String]`: `let parse=i64.parse; parse("42")` or
 `["1","bad"].map(i64.parse)`. It does not add a free-function alias or
 String.parseInt/parseFloat.
-String parsing remains unsupported in SMT, and this does not add generic
-VM function-call support.
+The VM uses the checked numeric descriptor for both direct calls and
+function values. Verification can evaluate a direct parse of a string
+literal with the same grammar, range checks and rounding. Symbolic
+numeric parsing remains unsupported.

@@ -70,9 +70,10 @@ type Result struct {
 	constants map[semantic.BindingID]ast.Expression
 	functionTemplates map[*ast.FunctionLiteral]*types.Type
 	specializedValues map[ast.Expression]*types.Type
+	polymorphicSources map[ast.Expression]*types.Type
 	callSignatures map[*ast.CallExpression]*types.Type
-	numericParseTargets map[*ast.CallExpression]*types.Type
 	numericParseValues map[*ast.FieldExpression]*types.Type
+	associatedLayouts map[*ast.FieldExpression]*types.Type
 	associatedValues map[*ast.FieldExpression]semantic.BindingID
 	importedAssociated map[*ast.FieldExpression]types.ID
 	associatedOwners map[*ast.LetStatement]types.ID
@@ -155,9 +156,10 @@ func checkMemberPass(program *ast.Program, previous *State, dependencies ModuleD
 		Quantified: make(map[semantic.BindingID][]types.ID),
 		functionTemplates:make(map[*ast.FunctionLiteral]*types.Type),
 		specializedValues:make(map[ast.Expression]*types.Type),
+		polymorphicSources:make(map[ast.Expression]*types.Type),
 		callSignatures:make(map[*ast.CallExpression]*types.Type),
-		numericParseTargets:make(map[*ast.CallExpression]*types.Type),
 		numericParseValues:make(map[*ast.FieldExpression]*types.Type),
+		associatedLayouts:make(map[*ast.FieldExpression]*types.Type),
 		associatedValues:make(map[*ast.FieldExpression]semantic.BindingID),
 		importedAssociated:make(map[*ast.FieldExpression]types.ID),
 		associatedOwners:make(map[*ast.LetStatement]types.ID),
@@ -259,6 +261,7 @@ func (c *checker) finish() {
 		c.schemes[id] = scheme
 	}
 	for fn,typ:=range c.result.functionTemplates{c.result.functionTemplates[fn]=c.solver.Resolve(typ)}
+	for expr,typ:=range c.result.polymorphicSources{c.result.polymorphicSources[expr]=c.solver.Resolve(typ)}
 	for expr,typ:=range c.result.specializedValues{c.result.specializedValues[expr]=c.solver.Resolve(typ)}
 	for call,typ:=range c.result.callSignatures{c.result.callSignatures[call]=c.solver.Resolve(typ)}
 	for call,typ:=range c.result.tensorNarrowTargets{c.result.tensorNarrowTargets[call]=c.solver.Resolve(typ)}
@@ -328,11 +331,31 @@ func functionType(params []types.Parameter, result *types.Type) *types.Type {
 	return fn
 }
 
+// PolymorphicSource retains a quantified result before contextual instantiation.
+func (r *Result) PolymorphicSource(expr ast.Expression) *types.Type {
+	if !canLower(r){return nil}
+	return r.polymorphicSources[expr]
+}
+
+// FunctionTemplate preserves the binders of a generic literal even when
+// its context selects a monomorphic function at the same source location.
+func (r *Result) FunctionTemplate(fn *ast.FunctionLiteral) *types.Type {
+	if !canLower(r){return nil}
+	return r.functionTemplates[fn]
+}
+
 // CallSignature returns the checked full callable signature, including an
 // explicit receiver for user methods and interface calls.
 func (r *Result) CallSignature(node *ast.CallExpression) *types.Type {
 	if !canLower(r) {return nil}
 	return r.callSignatures[node]
+}
+
+// AssociatedLayout identifies an owner selected independently of a callable signature.
+func (r *Result) AssociatedLayout(site ast.Node) *types.Type {
+	if !canLower(r){return nil}
+	field, _ := site.(*ast.FieldExpression)
+	return r.associatedLayouts[field]
 }
 
 // AssociatedReference exposes exact checked identities without resolving a

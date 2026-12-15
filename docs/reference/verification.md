@@ -217,6 +217,13 @@ operations are admitted; dynamic dispatch and constrained method calls without a
 still rejected. A proof covers the reachable specializations, not every
 possible instantiation of a generic function.
 
+Direct calls to local associated functions use the checked declaration
+and owner type arguments. The verifier expands checked constants, including
+generic associated constants, in their declaration scope. A direct numeric
+`parse` on a string literal contributes the corresponding `Result`, including
+invalid syntax and overflow. A symbolic input to `parse`, an unavailable
+body or an unknown callback remains a diagnostic.
+
 ## Local value effects
 
 Mutable local value updates in bounded loops and statement-level conditionals

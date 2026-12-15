@@ -19,5 +19,13 @@ func TestPublicInherentMembers(t *testing.T){
 func TestClosedGenericOwnerConstant(t *testing.T){
 	s:=NewSession(Options{Typed:true})
 	executeTypedWant(t,s,`struct Box[T]{value:T};impl Box{const LIMIT:i64=21*2;}; (Box.LIMIT,Box[i64].LIMIT,Box[String].LIMIT)`,"(42, 42, 42)")
-	typedFailureWant(t,s,`impl Box{const BAD:T=1;}`,"unknown or unsupported type")
+	typedFailureWant(t,s,`impl Box{const BAD:T=1;}`,"cannot assign i64 to T")
+}
+func TestOwnerConstantAcrossSubmissions(t *testing.T){
+	s:=NewSession(Options{Typed:true})
+	executeTypedWant(t,s,`struct Box[T]{value:T};()`,"()")
+	executeTypedWant(t,s,`impl Box{const EMPTY:Array[T]=[];}`,"()")
+	typedFailureWant(t,s,`Box.EMPTY`,"explicit owner type arguments")
+	typedFailureWant(t,s,`let invalid:Array[Bool]=Box[i64].EMPTY`,"cannot assign")
+	executeTypedWant(t,s,`impl Box{const COPY=Box[T].EMPTY;};let xs:Array[Bool]=Box[Bool].COPY;xs`,"[]")
 }

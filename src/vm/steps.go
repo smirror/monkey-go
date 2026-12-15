@@ -42,10 +42,8 @@ func (m *machine) step(inst bytecode.Instruction, span token.Span) *object.Error
 		return m.push(evaluator.PrintValues(m.stdout, values))
 	case bytecode.Arguments:
 		return m.push(m.arguments.Fn())
-	case bytecode.MakeTemplate:
-		return m.makeTemplate(inst.Arg)
-	case bytecode.Specialize:
-		return m.specialize(inst.Arg)
+	case bytecode.BindOwner,bytecode.ResolveGeneric,bytecode.MakeTemplate,bytecode.Specialize:
+		return m.genericStep(inst)
 	case bytecode.CallValue:
 		return m.callValue(inst.Arg)
 	case bytecode.Reserve:
@@ -213,6 +211,9 @@ func (m *machine) sequence(inst bytecode.Instruction) *object.Error {
 }
 
 func (m *machine) nominalOperation(inst bytecode.Instruction)*object.Error{
+	if inst.Op == bytecode.NumericParser {
+		return m.push(builtin.NumericParser(m.program.TypeTargets[inst.Arg]))
+	}
 	if inst.Op==bytecode.LoadRootMethod{return m.loadRootMethod(inst.Arg)}
 	if inst.Op==bytecode.Input{return m.readInput(inst.Arg)}
 	return m.fileOrModuleOperation(inst)

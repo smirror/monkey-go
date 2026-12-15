@@ -34,3 +34,11 @@ func wrapParsedNumeric(target *types.Type,value object.Object)object.Object{
 	base:=wrapParsedNumeric(target.DefinedBase(),value)
 	return ConvertScalar(target,base)
 }
+
+// Capture the exact destination descriptor, not a lexical receiver or name.
+func NumericParser(target *types.Type) *object.Builtin {
+	return &object.Builtin{Fn: func(args ...object.Object) object.Object {
+		if len(args) != 1 { return runtimeError("numeric parse requires exactly one argument") }
+		return ParseNumeric(target,args[0])
+	}}
+}

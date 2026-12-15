@@ -35,6 +35,11 @@ func (r *resolver) memberBracket(index *ast.IndexExpression,ctx context) bool {
 	}
 	r.expression(index.Left,ctx)
 	r.captureMethodCandidates(index.Left.(*ast.FieldExpression).Name.Literal,ctx)
+	r.bracketAlternatives(index,ctx)
+	return true
+}
+
+func(r *resolver) bracketAlternatives(index *ast.IndexExpression,ctx context){
 	alternatives:=&BracketAlternatives{}
 	start:=len(r.result.Diagnostics)
 	for _,arg:=range index.TypeArguments {r.typeSyntax(arg,ctx)}
@@ -52,7 +57,11 @@ func (r *resolver) memberBracket(index *ast.IndexExpression,ctx context) bool {
 	alternatives.ValueDiagnostics=slices.Clone(r.result.Diagnostics[start:])
 	r.result.Diagnostics=r.result.Diagnostics[:start]
 	r.result.MemberBrackets[index]=alternatives
-	return true
+}
+
+func ambiguousBindingCall(index *ast.IndexExpression)bool{
+	_,ok:=index.Left.(*ast.Identifier)
+	return ok && readOnlyCoordinates(index.Indices())
 }
 
 func readOnlyCoordinates(coords []ast.Expression) bool {

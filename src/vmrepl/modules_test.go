@@ -24,6 +24,14 @@ func newModuleFixture(files map[string]string,out *bytes.Buffer)(*Session,*modul
 	return NewSessionWithModules(vm.Options{Stdout:out},engine.ModuleOptions{Source:f}),f
 }
 
+func TestVMImportedParser(t *testing.T) {
+	s, _ := newModuleFixture(map[string]string{
+		"ids.mk": `type Id=u8;{"Id":Id}`,
+	}, &bytes.Buffer{})
+	want(t,s,`let ids=import("ids.mk");let parse=ids.Id.parse;ids.Id.parse("42")`,"Ok(Id(42))")
+	want(t,s,`(parse("0xFF"),parse("256"),parse("255"))`,"(Err(invalid_syntax), Err(overflow), Ok(Id(255)))")
+}
+
 func TestVMImportedDefinedCollection(t *testing.T) {
 	var out bytes.Buffer
 	s, files := newModuleFixture(map[string]string{
@@ -101,4 +109,22 @@ func TestVMModuleRejectsBeforeEffects(t *testing.T){
 	fail(t,s,`print("entry");import("bad.mk")`,"unsupported")
 	fail(t,s,`import("cycle.mk")`,"cyclic")
 	if out.Len()!=0{t.Fatal(out.String())}
+}
+func TestVMModuleOwnerArguments(t *testing.T) {
+	s,_:=newModuleFixture(map[string]string{
+		"box.mk":`struct Box[T]{value:T};impl Box{const EMPTY:Array[T]=[]; count()->i64{Box[T].EMPTY.len()} id[U](x:U)->U{x} };{"Box":Box}`,
+		"re.mk":`let lib=import("box.mk");alias Numbers=lib.Box[i64];alias Re[T]=lib.Box[Array[T]];{"Numbers":Numbers,"Re":Re}`,
+	},&bytes.Buffer{})
+	want(t,s,`let b=import("box.mk");const empty=b.Box[u8].EMPTY;empty`,"[]")
+	want(t,s,`let re=import("re.mk");const xs:Array[Array[Bool]]=re.Re[Bool].EMPTY;(xs,re.Numbers.EMPTY,re.Numbers.count())`,"([], [], 0)")
+	want(t,s,`let count=b.Box[Bool].count;(count(),b.Box[i64].id("a"),b.Box[String].id[Bool](true))`,"(0, a, true)")
+}
+func TestVMPolymorphicModuleValues(t *testing.T){
+	s,_:=newModuleFixture(map[string]string{
+		"lib.mk":`fn make(x:i64)->fn[T](T)->i64{fn[U](y:U)->i64{x}};let get=make(42);{"make":make,"get":get}`,
+	},&bytes.Buffer{})
+	want(t,s,`fn use(f:fn[T](T)->i64)->i64{f(true)};()`,"()")
+	want(t,s,`let lib=import("lib.mk");let f=lib.make(23);(use(f),use(lib.get),lib.get("x"))`,"(23, 42, 42)")
+	want(t,s,`let g=lib.get;(g[i64](1),f(2),g==f)`,"(42, 23, false)")
+	want(t,s,`fn newer[T](x:T)->i64{77};(use(newer),use(f))`,"(77, 23)")
 }

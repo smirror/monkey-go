@@ -38,6 +38,8 @@ type compiler struct {
 	genericTemplates map[semantic.BindingID]genericTemplate
 	methodSlots map[semantic.BindingID]uint32
 	instances map[genericInstance]uint32
+	available []genericTemplate
+	demands []genericDemand
 	failure *diagnostic.Diagnostic
 }
 
@@ -100,4 +102,15 @@ func (c *compiler) fail(node ast.Node, format string, args ...any) {
 	if c.failure == nil {
 		c.failure = &diagnostic.Diagnostic{Kind: DiagnosticKind, Message: fmt.Sprintf(format, args...), Span: node.Span()}
 	}
+}
+
+func (c *compiler) typeTarget(target *types.Type) uint32 {
+	for i, t := range c.program.TypeTargets {
+		if types.Equal(t, target) {
+			return uint32(i)
+		}
+	}
+	i := uint32(len(c.program.TypeTargets))
+	c.program.TypeTargets = append(c.program.TypeTargets, target)
+	return i
 }
