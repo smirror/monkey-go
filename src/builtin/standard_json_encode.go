@@ -105,22 +105,16 @@ func (w *jsonWriter) collection(value object.Object, pairs bool) error {
 	if items.Len() > w.remaining {
 		return errJSONSize
 	}
-	start, end := jsontext.BeginArray, jsontext.EndArray
+	start, end, put := jsontext.BeginArray, jsontext.EndArray, w.write
 	if pairs {
-		start, end = jsontext.BeginObject, jsontext.EndObject
+		start, end, put = jsontext.BeginObject, jsontext.EndObject, w.member
 	}
 	if err := w.WriteToken(start); err != nil {
 		return err
 	}
 	for i := range items.Len() {
 		item, _ := items.At(int64(i))
-		if pairs {
-			if err := w.member(item); err != nil {
-				return err
-			}
-			continue
-		}
-		if err := w.write(item); err != nil {
+		if err := put(item); err != nil {
 			return err
 		}
 	}

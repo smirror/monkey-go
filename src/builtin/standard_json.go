@@ -101,6 +101,10 @@ func (r *jsonReader) read() (object.Object, error) {
 	if r.StackDepth() > maxJSONDepth {
 		return nil, errJSONDepth
 	}
+	return r.token(token)
+}
+
+func (r *jsonReader) token(token jsontext.Token) (object.Object, error) {
 	switch token.Kind() {
 	case jsontext.KindNull:
 		return r.value("Null")

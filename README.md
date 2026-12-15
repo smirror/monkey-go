@@ -57,7 +57,7 @@ The interpreter remains the default for `run` and `repl`. Use `--types` to enabl
 ### Runtime permissions and arguments
 
 Checked code can use [embedded Monkey modules](docs/reference/standard-library.md#embedded-monkey-modules)
-for sequences, options, math, byte conversion, checksums and CSV.
+for sequences, options, math, byte conversion, checksums, CSV and JSON.
 For example, `import("std:math").sqrt(4.0)` returns `Ok(2.0)`. External
 file and module access requires an explicit directory grant.
 
