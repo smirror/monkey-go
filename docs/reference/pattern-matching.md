@@ -50,7 +50,53 @@ or wildcard. Duplicate or impossible literal arms are diagnosed. Arbitrary
 expressions in patterns are not allowed.
 
 The keyword match is reserved. Guards and [named Struct patterns](struct-patterns.md)
-are supported; if-let shorthand is not supported.
+are supported.
+
+## Conditional binding
+
+Use `if let` for a single pattern and `while let` to repeat on success.
+
+```monkey
+let xs = [20, 22];
+if let Some(first) = xs.get(0) { print(first) }
+let mut i = 0;
+let mut sum = 0;
+while let Some(x) = xs.get(i) {
+    sum += x;
+    i += 1;
+}
+(sum, i)
+```
+
+```monkey
+fn valueOrZero(item: Option[i64]) -> i64 {
+    if let Some(x) = item { x } else { 0 }
+}
+(valueOrZero(some(42)), valueOrZero(none()))
+```
+
+`if let P = e { yes } else { no }` is a two-arm match on `e` with a
+wildcard fallback. Both blocks have their own scope. Without `else`,
+the expression returns Unit on either normal path. A failed match skips
+the success block. A plain `if` keeps its existing surrounding scope.
+
+`while let P = e { body }` evaluates `e` once per test, including the
+final failed test, in the surrounding scope. Only the body sees the new
+immutable bindings. Each iteration gives closures fresh bindings. A failed
+test or `break` finishes with Unit. A `continue` starts the next test.
+Labels on the loop apply to the body. Exits from the subject still target
+the enclosing context. Neither form rolls back effects. Errors, `return`,
+`?` and transfers to outer loops propagate as usual.
+
+Use existing match patterns, including nested products and tags. A bare
+binder or wildcard always succeeds and is rejected. Typed execution also
+rejects patterns that cannot match or that cover every possible value of
+the subject. Use an ordinary binding for unconditional decomposition.
+For additional tests after binding, use a [match guard](#match-guards).
+
+Both engines support these forms. Bounded verification uses the existing
+pure match subset for `if let` and the [loop bound](verification.md#bounded-loops-and-local-state)
+for `while let`.
 
 ## Tuple patterns
 

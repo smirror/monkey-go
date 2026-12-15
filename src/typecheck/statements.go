@@ -102,21 +102,43 @@ func (c *checker) control(node ast.Statement, ret *returns) *types.Type {
 	case *ast.ForInStatement:
 		return c.forLoop(n, ret)
 	case *ast.WhileStatement:
-		c.flow = c.withoutMutableFacts(c.flow)
-		condition := c.expression(n.Condition, types.Bool, ret)
-		_, _ = c.inFlow(c.refineCondition(n.Condition, true, c.flow), func() *types.Type {
-			return c.block(n.Body, ret)
-		})
-		c.flow = c.withoutMutableFacts(c.flow)
-		if condition.Kind() == types.Never {
-			return condition
-		}
-		return types.UnitType
+		return c.whileLoop(n, ret)
 	case *ast.BreakStatement, *ast.ContinueStatement:
 		return types.NeverType
 	default:
 		c.errorAt(node.Span(), "unsupported statement %T", node)
 		return nil
+	}
+}
+
+func (c *checker) whileLoop(n *ast.WhileStatement, ret *returns) *types.Type {
+	c.flow = c.withoutMutableFacts(c.flow)
+	var condition *types.Type
+	if n.Pattern == nil {
+		condition = c.expression(n.Condition, types.Bool, ret)
+		_, _ = c.inFlow(c.refineCondition(n.Condition, true, c.flow), func() *types.Type {
+			return c.block(n.Body, ret)
+		})
+	} else {
+		condition = c.expression(n.Condition, nil, ret)
+		if condition != nil {
+			c.whilePattern(n, condition, ret)
+		}
+	}
+	c.flow = c.withoutMutableFacts(c.flow)
+	if condition.Kind() == types.Never {
+		return condition
+	}
+	return types.UnitType
+}
+
+func (c *checker) whilePattern(n *ast.WhileStatement, subject *types.Type, ret *returns) {
+	regions := matchRegions(c.solver.Resolve(subject))
+	ctx := matchContext{subject: n.Condition, ret: ret, base: c.flow, refutable: n.Pattern}
+	before := len(c.result.Diagnostics)
+	c.checkMatchArms([]ast.MatchArm{{Pattern: n.Pattern, Body: n.Body}}, regions, ctx)
+	if len(c.result.Diagnostics) != before {
+		c.needElements(subject)
 	}
 }
 

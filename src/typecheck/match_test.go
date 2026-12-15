@@ -24,6 +24,21 @@ func TestTypedTaggedPatternMatching(t *testing.T) {
 	}
 }
 
+func TestConditionalPatternTypes(t *testing.T) {
+	checkType(t, "if let Some(x)=some(1) { x }", "Unit")
+	checkType(t, "let x=[1][0]; if let None=x {0} else {x+1}", "i64")
+	checkType(t, "let mut i=0; while let Some(x)=[1].get(i) {i+=x}", "Unit")
+	checkType(t, "let x:Option[i64]=none(); if let Some(y)=x {y} else {42}", "i64")
+	for _, keyword := range []string{"if", "while"} {
+		reject(t, keyword+" let Some(x)=42 {x}", "incompatible match pattern")
+		reject(t, keyword+" let (x,y)=(1,2) {x}", "pattern that can fail")
+		reject(t, keyword+" let Some(x)=some(1) {x=0}", "immutable binding")
+		reject(t, keyword+" let Some(x)=some(1) {x}; x", "identifier not found")
+	}
+	reject(t, "if let Some(x)=some(1) {x} else {x}", "identifier not found")
+	reject(t, "while let Some(x)=missing() {x}", "identifier not found")
+}
+
 func TestTaggedPatternCoverageAndScopes(t *testing.T) {
 	for _, tc := range []struct{ source, message string }{
 		{"match some(1) { Some(x) => x }", "non-exhaustive match"},

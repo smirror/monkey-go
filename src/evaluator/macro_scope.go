@@ -148,8 +148,12 @@ func (w macroSyntaxWalker) binding(identifier *ast.Identifier) *ast.Identifier {
 func (w macroSyntaxWalker) whileStatement(node *ast.WhileStatement) *ast.WhileStatement {
 	copyNode := *node
 	copyNode.Condition = w.expression(node.Condition)
-	// Match the runtime: the body has its own scope, unlike the condition.
-	copyNode.Body = w.child().block(node.Body)
+	var binders []*ast.Identifier
+	if node.Pattern != nil {
+		copyNode.Pattern = w.matchPattern(node.Pattern)
+		binders = node.Pattern.Binders()
+	}
+	copyNode.Body = w.child(binders...).block(node.Body)
 	return &copyNode
 }
 

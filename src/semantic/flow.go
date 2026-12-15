@@ -65,7 +65,12 @@ func (r *resolver) whileLoop(node *ast.WhileStatement, ctx context) {
 	if !sameNames(ctx.scope, condition.scope) {
 		r.errorAt(node.Condition.Span(), "declaration escapes a repeated while condition")
 	}
-	r.block(node.Body, r.enterLoop(node, node.Label, ctx))
+	local := r.enterLoop(node, node.Label, ctx)
+	if node.Pattern != nil {
+		r.patternTypeSyntax(node.Pattern, ctx)
+		r.declarePattern(node.Pattern, declaration{kind: IterationBinding}, local)
+	}
+	r.block(node.Body, local)
 }
 
 func (r *resolver) enterLoop(node ast.Statement, label ast.LoopLabel, ctx context) context {

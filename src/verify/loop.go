@@ -68,6 +68,22 @@ func (e *encoder) loopTick(node ast.Node) error {
 func (e *encoder) whileLoop(n *ast.WhileStatement,env bindings)(term,error){
 	return e.plainLoop(e.whileControl(n,env))
 }
+
+func (e *encoder) whileCondition(n *ast.WhileStatement, env, body bindings) (term, error) {
+	subject, err := e.expression(n.Condition, env)
+	if err != nil {
+		return term{}, err
+	}
+	if n.Pattern != nil {
+		test, err := e.pattern(n.Pattern, subject.typ, subject.value, body)
+		return term{test, subject.safe, types.Bool}, err
+	}
+	if !types.Equal(subject.typ, types.Bool) {
+		return term{}, unsupported(n, "while requires Bool")
+	}
+	return subject, nil
+}
+
 func (e *encoder) whileControl(n *ast.WhileStatement, env bindings) (controlOutcome, error) {
 	target:=e.enterLoop(n.Label)
 	defer e.leaveLoop()
@@ -75,16 +91,15 @@ func (e *encoder) whileControl(n *ast.WhileStatement, env bindings) (controlOutc
 	active, safe := "true", "true"
 	for i := 0; i <= e.maxLoopIterations; i++ {
 		if err := e.loopTick(n); err != nil { return controlOutcome{}, err }
-		cond, err := e.expression(n.Condition, env)
+		next := maps.Clone(env)
+		cond, err := e.whileCondition(n, env, next)
 		if err != nil { return controlOutcome{}, err }
-		if !types.Equal(cond.typ, types.Bool) { return controlOutcome{}, unsupported(n, "while requires Bool") }
 		safe = e.define("Bool", app("and", safe, app("=>", active, cond.safe)))
 		run := e.define("Bool", app("and", active, cond.value))
 		if i == e.maxLoopIterations {
 			safe = e.define("Bool", app("and", safe, app("not", run)))
 			break
 		}
-		next := maps.Clone(env)
 		body,err:=e.scopedControlBlock(n.Body,next)
 		if err != nil { return controlOutcome{}, err }
 		safe = e.define("Bool", app("and", safe, app("=>", run, body.value.safe)))
