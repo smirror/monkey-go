@@ -27,3 +27,17 @@ func TestStreamUseInference(t *testing.T) {
 	reject(t, `[1].iter().use(fn(x){ok(1)})`, "use requires Stream")
 	reject(t, `input_stream().use(fn(s){err(42)})`, "cannot assign i64 to String")
 }
+
+func TestIteratorCombinationTypes(t *testing.T) {
+	checkType(t, `"abc".iter().enumerate()`, "Iterator[Tuple[i64,String]]")
+	checkType(t, `[true].iter().zip("xyz".iter())`, "Iterator[Tuple[Bool,String]]")
+	checkType(t, `let plan:Iterator[String]=[1].iter().flatMap(fn(_){[].iter()});plan`, "Iterator[String]")
+	checkType(t, `fn one[T](x:T)->Iterator[T]{[x].iter()} [true].iter().flatMap(one)`, "Iterator[Bool]")
+	reject(t, `[1].flatMap(fn(n){range(n).iter()})`, "flatMap requires Iterator")
+	reject(t, `input_stream().enumerate()`, "enumerate requires Iterator")
+	reject(t, `[1].iter().zip([false])`, "zip requires two iterators")
+	reject(t, `[1].iter().zip(input_stream())`, "zip requires two iterators")
+	reject(t, `[1].iter().flatMap(42)`, "callback must be a function of arity 1")
+	reject(t, `[1].iter().flatMap(fn(n){[n]})`, "flatMap callback must return Iterator")
+	reject(t, `[1].iter().flatMap(fn(_){input_stream()})`, "flatMap callback must return Iterator")
+}

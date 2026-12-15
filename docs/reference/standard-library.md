@@ -35,9 +35,9 @@ let b = opt.andThen([-1].first(), positive);
 
 Arguments evaluate eagerly, once in source order. A callback failure stops
 the operation and retains the call stack. A fold takes one step per input
-and retains one accumulator. Limit infinite sources with `take`. Each zip
-step reads at most two array positions and does not build an intermediate
-array. Option composition adds a single tag check. These bounds exclude work
+and retains one accumulator. Limit infinite sources with `take`. The array helper `seq.zip`
+uses [Iterator.zip](iterator.md#combining-iterators). Each step reads at
+most two array positions without building an intermediate array. Option composition adds a single tag check. These bounds exclude work
 and allocations inside callbacks and the source iterator.
 
 The embedded modules in `src/engine/stdlib` implement sequence, search,

@@ -298,8 +298,11 @@ Tuple and struct patterns follow the same irrefutability, duplicate-name and
 shape rules as let; decomposition is atomic and failure is not a filter.
 For example, `for (key, value) in table.entries() { ... }` binds both
 components. Both the interpreter and VM support product bindings.
-An [Iterator](iterator.md) starts a fresh cursor for each traversal. A
-[Stream](../design/stream-boundary.md) is consumed explicitly and cannot
+An [Iterator](iterator.md) starts a fresh cursor for each traversal.
+[`enumerate`, `zip` and `flatMap`](iterator.md#combining-iterators) are lazy.
+Indices restart at zero, pairs pull the left side first, and each inner
+iterator is drained before the next outer element is requested.
+A [Stream](../design/stream-boundary.md) is consumed explicitly and cannot
 be passed to `for-in`.
 Bounded SMT supports immutable Array iteration with product patterns.
 Each while condition executes in the outer scope; its body also creates a fresh

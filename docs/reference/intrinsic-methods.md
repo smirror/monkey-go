@@ -13,7 +13,7 @@ use such a name. A free function with the same name does not intercept a method 
 | Tuple | get(i), len() |
 | [HashMap](hashmap-order.md) | get(key), contains(key), remove(key), merge(other), len(), keys(), values(), entries() |
 | Range | iter() |
-| Iterator | map(fn), filter(fn), take(n), collect() |
+| [Iterator](iterator.md) | map(fn), filter(fn), take(n), enumerate(), zip(other), flatMap(fn), collect() |
 | [Stream](../design/stream-boundary.md) | map(fn), filter(fn), take(n), next(), collect(), use(fn), close() |
 | Array, Matrix, Tensor | get(coordinates), shape(), rank(), size(), map(fn), flatten(), reshape(shape), transpose(axes), sliceAxis(axis, start, stop), broadcastTo(shape) |
 | Matrix | transpose(), toArray() |

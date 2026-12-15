@@ -21,7 +21,7 @@ func (m *machine) collectionResult(name string,args []object.Object)object.Objec
 	switch name {
 	case "Iterator.unfold":
 		return builtin.Unfold(m.resolveCallback,args...)
-	case "map","filter":
+	case "map","filter","flatMap":
 		return m.transformCollection(name,args)
 	case "use":
 		return builtin.StreamUse(m.resolveCallback,args...)
@@ -70,6 +70,9 @@ func sliceValue(args []object.Object) object.Object {
 }
 
 func (m *machine) transformCollection(name string, args []object.Object) object.Object {
+	if name == "flatMap" {
+		return builtin.FlatMap(m.resolveCallback, args...)
+	}
 	if plan, ok := args[0].(*object.IteratorPlan); ok {
 		return m.transformIterator(name, plan, args[1])
 	}

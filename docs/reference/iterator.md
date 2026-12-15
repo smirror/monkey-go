@@ -44,6 +44,49 @@ An Iterator yielding tuple or struct elements can use the same irrefutable
 binding pattern as an Array, e.g. `for (a, b) in pairs.iter() { ... }`.
 The pattern does not change cursor creation or the order of iteration.
 
+## Combining iterators
+
+Use `flatMap` to turn each input into an Iterator and read its elements
+before moving to the next input. Empty iterators contribute no elements.
+The following example numbers Unicode scalars across word boundaries.
+
+```monkey
+let letters = ["a", "", "日本"].iter().flatMap(fn(word) { word.iter() })
+let numbered = letters.enumerate()
+let tags = ["first", "second"].iter()
+numbered.zip(tags).collect() // [((0, a), first), ((1, 日), second)]
+numbered.collect() // [(0, a), (1, 日), (2, 本)]
+```
+
+For a receiver of type `Iterator[T]`, these methods return reusable plans.
+
+| Method | Result | Per-traversal state |
+| --- | --- | --- |
+| `enumerate()` | `Iterator[(i64, T)]` | One counter starting at zero. Requesting a value beyond the largest i64 index fails. |
+| `zip(other: Iterator[U])` | `Iterator[(T, U)]` | One cursor per input, even when both inputs are the same plan. |
+| `flatMap(f: fn(T) -> Iterator[U])` | `Iterator[U]` | The outer cursor and at most one active inner cursor at a time. |
+
+The receiver and argument expressions run once, left to right, when the
+plan is built. No elements are pulled until traversal. For each requested
+pair, `zip` pulls the left side first. If that side ends, the right side
+is untouched. If the right side ends first, one extra left value has
+already been read and its side effects are visible. A completed `take`
+does not request another pair.
+
+Each step of `enumerate` or `zip` adds constant work to the input pulls.
+`flatMap` invokes the function once per outer element reached. One output
+can require skipping many empty iterators. An infinite inner iterator
+prevents subsequent outer calls. To bound work on empty inputs, apply
+`take` to the outer iterator before `flatMap`. A callback can recursively
+return its own plan, so nesting more than 256 active expansions through
+returned iterators raises a runtime diagnostic. This limit does not count
+successive inner iterators. All three methods propagate the first error
+and stop the traversal.
+
+Use `.iter()` to supply an Array, Range or String. For two arrays,
+[`std:seq.zip`](standard-library.md) does that for you. A one-shot
+`Stream` cannot be used as a replayable input or as a callback result.
+
 ## Choosing the source
 
 `for` accepts an Array, a Range or an Iterator. For other sources, call

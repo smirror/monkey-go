@@ -7,7 +7,7 @@ type IteratorPlan struct {
 	stage iteratorStage
 }
 
-type iteratorStage func(Iterator) Iterator
+type iteratorStage func(input Iterator, expansionDepth int) Iterator
 type IteratorTransform func(Object) (Object,bool)
 
 func NewIteratorPlan(source Iterable)*IteratorPlan{
@@ -16,12 +16,14 @@ func NewIteratorPlan(source Iterable)*IteratorPlan{
 func (p *IteratorPlan) Type() ObjectType{return "ITERATOR"}
 func (p *IteratorPlan) Inspect() string{return "<Iterator>"}
 func (p *IteratorPlan) Transform(fn IteratorTransform)*IteratorPlan{
-	return &IteratorPlan{source:p,stage:func(input Iterator)Iterator{return &transformCursor{input:input,fn:fn}}}
+	return &IteratorPlan{source:p,stage:func(input Iterator, _ int)Iterator{return &transformCursor{input:input,fn:fn}}}
 }
 func (p *IteratorPlan) Take(n int64)*IteratorPlan{
-	return &IteratorPlan{source:p,stage:func(input Iterator)Iterator{return &takeCursor{input:input,remaining:n}}}
+	return &IteratorPlan{source:p,stage:func(input Iterator, _ int)Iterator{return &takeCursor{input:input,remaining:n}}}
 }
-func (p *IteratorPlan) Iterator() Iterator{
+func (p *IteratorPlan) Iterator() Iterator { return p.cursor(0) }
+
+func (p *IteratorPlan) cursor(expansionDepth int) Iterator {
 	// Flatten the immutable chain iteratively, avoiding recursive construction
 	// of a cursor for each nested plan.
 	var stages []iteratorStage
@@ -33,7 +35,7 @@ func (p *IteratorPlan) Iterator() Iterator{
 		source=next.source
 	}
 	cursor:=source.Iterator()
-	for i:=len(stages)-1;i>=0;i--{cursor=stages[i](cursor)}
+	for i:=len(stages)-1;i>=0;i--{cursor=stages[i](cursor,expansionDepth)}
 	return cursor
 }
 
