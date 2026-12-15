@@ -130,7 +130,7 @@ func (l *Lexer) skipComment() *token.Token {
 
 func (l *Lexer) readToken() token.Token {
 	if l.atEnd() {
-		return token.Token{Type: token.EOF}
+		return token.Token{Type: token.EOF, Incomplete: l.field.outer != nil}
 	}
 	if tok, ok := l.readOperator(); ok {
 		return tok

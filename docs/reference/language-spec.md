@@ -18,6 +18,9 @@ with zero-based UTF-8 byte offsets, one-based lines and rune columns. CRLF is a
 single line break; lone CR and LF also start a line. Tabs count as one column.
 Malformed tokens, incomplete strings/comments and parser errors are syntax
 diagnostics, and a submission with any syntax diagnostics MUST NOT evaluate.
+The REPL keeps collecting a multiline block after a lexical error until
+its delimiters close. It rejects the entire submission before accepting
+the next one.
 
 Identifiers start with an ASCII letter or underscore; subsequent characters may
 also be ASCII digits.
@@ -37,8 +40,10 @@ An `f` immediately followed by a double quote starts an interpolated string.
 Use a separator if an identifier `f` and a string begin consecutive statements.
 Ordinary strings keep literal braces. In an interpolated string, `{{` and `}}`
 produce one literal brace each. A single `{` starts a nonempty expression.
-The matching `}` ends it. Nested expressions can contain records, comments,
-slices, strings and other interpolations. A top-level colon in a field starts
+The matching `}` ends it. When a field starts with a HashMap literal, insert
+a space between the opening braces, as in `f"{ {"key": 42}.len() }"`.
+Nested expressions can contain records, comments, slices, strings and
+other interpolations. A top-level colon in a field starts
 a literal format specifier. It ends at `}` and cannot contain a brace,
 double quote or line break. There is no second round of escape processing.
 

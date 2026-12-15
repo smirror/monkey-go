@@ -43,6 +43,32 @@ func TestIncompleteTokens(t *testing.T) {
 	}
 }
 
+func TestInvalidInterpolationKeepsNextToken(t *testing.T) {
+	for _, source := range []string{`f"bad } text\""`, `f"\q"`, `f"{1}\q"`, `f"{1:{"`, `f"{1:bad"`} {
+		l := New(source + " 42")
+		tok := l.NextToken()
+		for tok.Type != token.ILLEGAL && tok.Type != token.EOF {
+			tok = l.NextToken()
+		}
+		if tok.Type != token.ILLEGAL || tok.Incomplete {
+			t.Fatalf("%s: expected complete invalid token", source)
+		}
+		if next := l.NextToken(); next.Type != token.INT || next.Literal != "42" {
+			t.Fatalf("%s: next token %+v", source, next)
+		}
+		checkStableEOF(t, l)
+	}
+}
+
+func TestMalformedFormatWithQuotedBrace(t *testing.T) {
+	l := New(`f"{1:{"}"}" 42`)
+	for _, kind := range []token.TokenType{token.INTERP_START, token.INT, token.ILLEGAL, token.INTERP_END, token.INT, token.EOF} {
+		if got := l.NextToken(); got.Type != kind || got.Incomplete {
+			t.Fatalf("want %v got %+v", kind, got)
+		}
+	}
+}
+
 func TestUnknownEscapeRecoversAfterClosingQuote(t *testing.T) {
 	for _, escape := range []string{"q", "u", "🙂"} {
 		source := "\"bad\\" + escape + "\" 42"
