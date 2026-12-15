@@ -61,6 +61,9 @@ func TestFilledTensorViewsAndFirstWrite(t *testing.T) {
 		t.Fatal("unexpected write", changed)
 	}
 	for _, original := range []*Tensor{base, flat, view} {
+		if _, ok := original.FlatAt(original.Len()); ok {
+			t.Fatal("accepted an index past the logical end")
+		}
 		for i := range original.Len() {
 			if v, ok := original.FlatAt(i); !ok || v.Inspect() != "42" {
 				t.Fatal("mutated source", i)

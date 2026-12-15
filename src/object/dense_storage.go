@@ -69,6 +69,10 @@ func (s denseStorage) at(coords ...int64) (Object, bool) {
 }
 
 func (s denseStorage) flat(i int) Object {
+	// A filled or broadcast scalar has only one physical position.
+	if len(s.data) == 1 {
+		return s.data[0]
+	}
 	p := s.offset
 	for axis:=len(s.shape)-1; axis>=0; axis-- {
 		n:=s.shape[axis]
