@@ -140,7 +140,10 @@ func use(id C.uint64_t, run func(*session) result) (r result) {
 }
 
 func readText(t text) (string, bool) {
-	if t.size > 1<<20 || (t.data == nil && t.size != 0) {
+	if t.size == 0 {
+		return "", true
+	}
+	if t.size > 1<<20 || t.data == nil {
 		return "", false
 	}
 	str := C.GoStringN(t.data, C.int(t.size))

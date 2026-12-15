@@ -74,8 +74,9 @@ jobs:
           go-version-file: go.mod
       - name: Build the CLI without cgo
         run: CGO_ENABLED=0 go build -o "$RUNNER_TEMP/monkey" .
-      - name: Run the C and C++ hosts with pointer and race checks
+      - name: Check session races and run both native hosts with cgo pointer checks
         env:
           GOEXPERIMENT: cgocheck2
-          GOFLAGS: -race
-        run: bash src/embedding/testdata/check.sh
+        run: |
+          go test -race -count=5 ./src/embedding
+          bash src/embedding/testdata/check.sh

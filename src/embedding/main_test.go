@@ -19,8 +19,11 @@ func input(s string) text {
 
 func requireInt(t *testing.T, r result, want int64) {
 	t.Helper()
-	if r.status != 0 || r.has_i64 != 1 || int64(r.value) != want {
-		t.Fatal(r, want)
+	if r.status != 0 || r.has_i64 != 1 {
+		t.Fatal("expected i64", r)
+	}
+	if int64(r.value) != want {
+		t.Fatalf("got %d, want %d", r.value, want)
 	}
 }
 
@@ -98,7 +101,10 @@ func TestDiagnosticPrefix(t *testing.T) {
 		}
 		message = append(message, byte(b))
 	}
-	if len(message) < 253 || len(message) > 255 || !utf8.Valid(message) {
+	if !utf8.Valid(message) {
+		t.Fatal("split UTF-8 sequence")
+	}
+	if len(message) < 253 || len(message) > 255 {
 		t.Fatal(len(message))
 	}
 }
@@ -136,7 +142,10 @@ func TestBusyAndPanic(t *testing.T) {
 	other := monkey_open(1)
 	requireInt(t, monkey_eval(other, input("42")), 42)
 	close(release)
-	if (<-done).status == 0 || monkey_close(id) == 0 || monkey_close(other) != 0 {
-		t.Fatal("failed session not retired")
+	if (<-done).status == 0 || monkey_close(id) == 0 {
+		t.Error("failed session not retired")
+	}
+	if monkey_close(other) != 0 {
+		t.Fatal("unrelated handle retired")
 	}
 }

@@ -11,7 +11,8 @@ assertions enabled and removes its outputs. CI uses Ubuntu 26.04.
 
 ```sh
 bash src/embedding/testdata/check.sh
-GOEXPERIMENT=cgocheck2 GOFLAGS=-race bash src/embedding/testdata/check.sh
+GOEXPERIMENT=cgocheck2 go test -race -count=5 ./src/embedding
+GOEXPERIMENT=cgocheck2 bash src/embedding/testdata/check.sh
 ```
 
 To keep a library for a host, choose an empty build directory. This example
@@ -40,7 +41,9 @@ Only one copy of the Go runtime is needed for all sessions in this library.
 
 Both [Go build modes](https://pkg.go.dev/cmd/go#hdr-Build_modes) produced the
 same API and passed both examples on that Mac. Sizes are decimal, without
-stripping or race instrumentation. CI exercises the shared library.
+stripping or race instrumentation. CI checks races in the Go session tests
+and runs the shared library with cgo pointer checks. On the Mac we also
+ran both native hosts with `GOFLAGS=-race` on the Go library build.
 
 ## Session and calls
 
