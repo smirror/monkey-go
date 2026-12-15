@@ -123,17 +123,5 @@ func (c *checker) prefix(node *ast.PrefixExpression, expected *types.Type, ret *
 	if node.Operator == "!" && right.Kind()!=types.Defined {
 		return types.Bool
 	}
-	if c.openOperand(right) {
-		return c.delayUnary(node, right)
-	}
 	return c.valueUnary(node, right)
-}
-
-func (c *checker) valueUnary(node *ast.PrefixExpression, right *types.Type) *types.Type {
-	operation, err := types.Unary(node.Operator, right)
-	if err != nil {
-		c.errorAt(node.Span(), "operator %s is not defined for %s", node.Operator, Display(right))
-		return nil
-	}
-	return operation.Result
 }

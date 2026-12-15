@@ -44,9 +44,17 @@ func (c *checker) delayBinary(n *ast.InfixExpression, op string, x, y *types.Typ
 	return result
 }
 
-func (c *checker) delayUnary(n *ast.PrefixExpression, operand *types.Type) *types.Type {
-	c.pendingOperators = append(c.pendingOperators, pendingOperator{n, n.Operator, nil, operand, operand})
-	return operand
+func (c *checker) valueUnary(node *ast.PrefixExpression, right *types.Type) *types.Type {
+	if c.openOperand(right) {
+		c.pendingOperators = append(c.pendingOperators, pendingOperator{node, node.Operator, nil, right, right})
+		return right
+	}
+	operation, err := types.Unary(node.Operator, right)
+	if err != nil {
+		c.errorAt(node.Span(), "operator %s is not defined for %s", node.Operator, Display(right))
+		return nil
+	}
+	return operation.Result
 }
 
 func (c *checker) excludeOperands(free map[types.ID]bool, pending pendingOperator) {
