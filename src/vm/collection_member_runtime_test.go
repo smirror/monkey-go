@@ -11,6 +11,7 @@ import(
 func TestCollectionRuntimePipelines(t *testing.T){
 	for _,tc:=range []struct{source,want string}{
 		{`Iterator.unfold(1,fn(lazy n:i64){some((n,n+1))}).take(2).collect()`,"[1, 2]"},
+		{`[1,0,2].iter().flatMap(fn(lazy n:i64){range(n).iter()}).enumerate().zip("雪🌱".iter()).collect()`,"[((0, 0), 雪), ((1, 0), 🌱)]"},
 		{`"雪🌱".iter().collect()`,"[雪, 🌱]"},
 		{`range(1000000).iter().filter(fn(x){x>10}).take(3).collect()`,"[11, 12, 13]"},
 		{`let mut n=0;let it=[1,2].iter().map(fn(x){n+=1;x});let a=it.collect();let b=it.collect();(a,b,n)`,"([1, 2], [1, 2], 4)"},

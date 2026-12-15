@@ -19,6 +19,7 @@ var collectionMembers = [...]MemberSpec{
 	{"Iterator.unfold", 2}, // seed and step, no runtime receiver
 	{"format", 2}, {"use", 2},
 	{"remove", 2}, {"merge", 2},
+	{"enumerate", 1}, {"zip", 2}, {"flatMap", 2},
 }
 
 func CollectionMemberSpec(operand uint32) (MemberSpec, bool) {

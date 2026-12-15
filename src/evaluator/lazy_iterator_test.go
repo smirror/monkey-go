@@ -29,6 +29,8 @@ func TestStringIteratorPreservesInvalidUnits(t *testing.T) {
 func TestIteratorRuntimeBoundaries(t *testing.T){
 	for _,tc:=range []struct{source,want string}{
 		{`Iterator.unfold(1,fn(n){some((n,n+1))}).take(2).collect()`, "[1, 2]"},
+		{`[0,1,2].iter().flatMap(fn(n){range(n).iter()}).zip("雪🌱".iter()).enumerate().collect()`, "[(0, (0, 雪)), (1, (0, 🌱))]"},
+		{`[1].iter().flatMap(fn(n){[n]}).take(0).collect()`, "[]"},
 		{`"A🌱".iter().collect()`, "[A, 🌱]"},
 		{"[].iter().map(fn(x){1/0}).collect()","[]"},
 		{"[1].iter().map(fn(x){1/0}).take(0).collect()","[]"},
@@ -46,6 +48,9 @@ func TestIteratorRuntimeErrors(t *testing.T){
 		{`Iterator.unfold()`, "Iterator.unfold requires a seed and a step function"},
 		{`Iterator.unfold(0,fn(x){some(x)}).take(1).collect()`, "Iterator.unfold step must return None or Some((item, nextState))"},
 		{`Iterator.unfold(0,42).take(0)`, "callback must be a function, got INTEGER"},
+		{`[1].iter().flatMap(fn(n){[n]}).collect()`,"flatMap callback must return Iterator"},
+		{`[1].iter().flatMap(1).take(0)`,"callback must be a function, got INTEGER"},
+		{`[1].iter().zip([true])`,"zip requires two iterators"},
 		{"1.iter()","iter requires Array, Range or String"},
 		{"[1].iter().map(42)","callback must be a function, got INTEGER"},
 		{"[1].iter().filter(fn(x){x}).collect()","filter callback must return Bool"},

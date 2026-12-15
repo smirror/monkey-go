@@ -23,8 +23,11 @@ func (c *checker) unfoldIterator(call *builtinInvocation) *types.Type {
 
 func (c *checker) iteratorBuiltin(call *builtinInvocation) *types.Type {
 	receiver := c.builtinArg(call, 0, nil)
-	if call.name == "iter" {
+	switch call.name {
+	case "iter":
 		return c.startIterator(call, receiver)
+	case "enumerate", "zip", "flatMap":
+		return c.combineIterator(call, receiver)
 	}
 	if receiver.Kind() == types.Stream {
 		return c.streamBuiltin(call, receiver)
@@ -42,6 +45,40 @@ func (c *checker) iteratorBuiltin(call *builtinInvocation) *types.Type {
 		return receiver
 	}
 	return construct(types.Array, receiver.Arguments()[0])
+}
+
+func (c *checker) combineIterator(call *builtinInvocation, receiver *types.Type) *types.Type {
+	element := typeArgument(receiver, types.Iterator, 0)
+	if element == nil {
+		c.errorAt(call.node.Span(), "%s requires Iterator", call.name)
+		return nil
+	}
+	switch call.name {
+	case "enumerate":
+		return construct(types.Iterator, construct(types.Tuple, types.I64, element))
+	case "zip":
+		right := typeArgument(c.builtinArg(call, 1, nil), types.Iterator, 0)
+		if right == nil {
+			c.errorAt(call.node.Span(), "zip requires two iterators")
+			return nil
+		}
+		return construct(types.Iterator, construct(types.Tuple, element, right))
+	default:
+		return c.flatMapResult(call, element)
+	}
+}
+
+func (c *checker) flatMapResult(call *builtinInvocation, element *types.Type) *types.Type {
+	wanted := call.expected
+	if wanted.Kind() != types.Iterator {
+		wanted = nil
+	}
+	result := c.callbackResult(call, []*types.Type{element}, wanted)
+	if result != nil && result.Kind() != types.Iterator {
+		c.errorAt(call.node.Arguments[1].Span(), "flatMap callback must return Iterator")
+		return nil
+	}
+	return result
 }
 
 func (c *checker) filterCollection(call *builtinInvocation) *types.Type {

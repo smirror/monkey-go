@@ -7,9 +7,7 @@ fn fold[T, U](items: Iterator[T], initial: U, combine: fn(U, T) -> U) -> U {
 }
 
 fn zip[A, B](left: [A], right: [B]) -> Iterator[(A, B)] {
-    Iterator.unfold(0, fn(i) {
-        some(((left.get(i)?, right.get(i)?), i + 1))
-    })
+    left.iter().zip(right.iter())
 }
 
 {"fold": fold, "zip": zip}
