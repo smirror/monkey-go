@@ -20,9 +20,10 @@ func(p *Program) validateModules(count int)error{
 	var lastEnd,lastSlot uint32
 	for i,plan:=range p.Modules{
 		if err:=p.validateModulePlan(plan,uint32(i),count);err!=nil{return err}
-		if plan.Entry<=lastEnd || plan.FirstSlot<lastSlot || seen[plan.Layout.ID()]{
+		if plan.Entry<=lastEnd || plan.FirstSlot<lastSlot{
 			return fmt.Errorf("overlapping module regions or duplicate module identity")
 		}
+		if seen[plan.Layout.ID()]{return fmt.Errorf("overlapping module regions or duplicate module identity")}
 		lastEnd,lastSlot=plan.End,plan.EndSlot
 		seen[plan.Layout.ID()]=true
 	}
@@ -33,13 +34,20 @@ func(p *Program) validateModulePlan(plan ModulePlan,index uint32,count int)error
 	if !plan.Layout.IsModuleNamespace() || !types.Concrete(plan.Layout){
 		return fmt.Errorf("invalid module namespace layout")
 	}
-	if plan.Entry==0 || plan.End<=plan.Entry || uint64(plan.End)>=uint64(count){
+	if !plan.validCodeRegion(count){
 		return fmt.Errorf("invalid module code region")
 	}
 	if plan.FirstSlot>plan.EndSlot || plan.EndSlot>p.Slots{
 		return fmt.Errorf("invalid module slot range")
 	}
 	return p.validateModuleBoundary(plan,index)
+}
+
+func (plan ModulePlan) validCodeRegion(count int) bool {
+	if plan.Entry == 0 {
+		return false
+	}
+	return plan.Entry < plan.End && uint64(plan.End) < uint64(count)
 }
 
 func(p *Program) validateModuleBoundary(plan ModulePlan,index uint32)error{

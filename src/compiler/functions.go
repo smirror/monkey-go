@@ -71,14 +71,7 @@ func(c *compiler) compileQueued(){
 		c.program.Functions[i].Entry=uint32(len(c.instructions))
 		c.frame=q.frame;c.slots=make(map[semantic.BindingID]uint32)
 		c.program.Slots=0;c.loops=nil;c.nextLoop=0
-		for _,p:=range q.params{if _,ok:=c.allocateSlot(p);!ok{break}}
-		for _,id:=range q.captures{
-			if c.program.Slots>=bytecode.MaxSlots{c.fail(q.node,"capture slot limit exceeded");break}
-			c.slots[id]=c.program.Slots;c.program.Slots++
-		}
-		if c.failure==nil{
-			if q.expr!=nil{c.expression(q.expr)}else{c.block(q.body)}
-		}
+		c.compileQueuedBody(q)
 		c.emit(bytecode.Return,0,q.node.Span())
 		c.program.Functions[i].End=uint32(len(c.instructions))
 		c.program.Functions[i].Slots=c.program.Slots
@@ -141,10 +134,3 @@ func(c *compiler) callCheckedValue(n *ast.CallExpression){
 	c.program.CallNames[pc]=name
 }
 
-func(c *compiler) selectQueuedModule(id types.ID){
-	c.moduleID=id
-	c.methodSlots,c.genericTemplates=c.entryMethods,c.entryTemplates
-	if unit:=c.modules[id];unit!=nil{
-		c.methodSlots,c.genericTemplates=unit.methods,unit.templates
-	}
-}
