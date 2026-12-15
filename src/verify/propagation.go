@@ -34,23 +34,31 @@ func hasPropagation(node ast.Node)bool{
 // Only strict, pure expression contexts participate in this first
 // continuation encoding. Do not accidentally run both branches of a
 // conditional or an unevaluated coordinate in the continuation.
-func (e *encoder) strictPropagation(n ast.Expression)error{
+func (e *encoder) strictPropagation(n ast.Expression) error {
 	var problem error
-	ast.Rewrite(n,func(node ast.Node)(ast.Node,bool){
-		if problem!=nil{return node,false}
-		switch x:=node.(type){
-		case *ast.IfExpression,*ast.MatchExpression,*ast.FunctionLiteral,*ast.MacroExpansion,*ast.MacroLiteral,*ast.HashMapLiteral:
-			problem=unsupported(node,"propagation requires a strict expression")
-		case *ast.InfixExpression:
-			if token.IsLogical(x.Operator) || token.IsAssignment(x.Operator) {
-				problem = unsupported(node, "propagation in short-circuit or assignment expression")
-			}
-		case *ast.IndexExpression:
-			if !e.analysis.TypeApplications[x] && len(x.Indices())!=1 {problem=unsupported(node,"propagation in a multi-coordinate expression")}
+	ast.Rewrite(n, func(node ast.Node) (ast.Node, bool) {
+		if problem == nil {
+			problem = e.propagationContext(node)
 		}
-		return node,problem==nil
+		return node, problem == nil
 	})
 	return problem
+}
+
+func (e *encoder) propagationContext(node ast.Node) error {
+	switch x := node.(type) {
+	case *ast.IfExpression, *ast.MatchExpression, *ast.FunctionLiteral, *ast.MacroExpansion, *ast.MacroLiteral, *ast.HashMapLiteral:
+		return unsupported(node, "propagation requires a strict expression")
+	case *ast.InfixExpression:
+		if token.IsLogical(x.Operator) || token.IsAssignment(x.Operator) {
+			return unsupported(node, "propagation in short-circuit or assignment expression")
+		}
+	case *ast.IndexExpression:
+		if !e.analysis.TypeApplications[x] && len(x.Indices()) != 1 {
+			return unsupported(node, "propagation in a multi-coordinate expression")
+		}
+	}
+	return nil
 }
 
 func (e *encoder) propagationStatement(stmt ast.Statement)error{
