@@ -49,7 +49,7 @@ func RunWithOptions(in io.Reader, out, errOut io.Writer, options engine.Options)
 // multiline input and diagnostic loop is shared with the interpreter.
 func RunWithVM(in io.Reader,out,errOut io.Writer)bool{
 	lines:=programio.NewLines(in)
-	session:=vmrepl.NewSession(vm.Options{Stdout:out})
+	session:=vmrepl.NewSession(vm.Options{Stdout:out,Stdin:lines})
 	return runWithExecution(lines,replSession{execution:session,out:out,errOut:errOut})
 }
 

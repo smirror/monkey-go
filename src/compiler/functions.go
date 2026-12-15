@@ -97,7 +97,7 @@ func(c *compiler) directBuiltinCall(n *ast.CallExpression)bool{
 			switch b.Symbol.Name {
 			case "range":
 				c.rangeCall(n); return true
-			case "print", "args":
+			case "print", "args", "input":
 				c.sessionBuiltinCall(n,b.Symbol.Name); return true
 			}
 		}

@@ -23,5 +23,10 @@ func (c *compiler) sessionBuiltinCall(n *ast.CallExpression, name string) {
 	for _, arg := range n.Arguments {
 		c.expression(arg)
 	}
-	c.emit(bytecode.Print, uint32(len(n.Arguments)), n.Span())
+	op:=bytecode.Print
+	if name=="input"{
+		if len(n.Arguments)>1{c.fail(n,"invalid input arity");return}
+		op=bytecode.Input
+	}
+	c.emit(op, uint32(len(n.Arguments)), n.Span())
 }
