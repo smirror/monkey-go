@@ -82,7 +82,7 @@ func numericBinary(operator string, left, right *Type) (Operation, error) {
 	switch operator {
 	case "<", "<=", ">", ">=":
 		return Operation{Bool, ExactNumericComparison}, nil
-	case "%":
+	case "%", "&", "|", "^", "<<", ">>":
 		if left.Kind() == Integer && Equal(left,right) {
 			return Operation{left, Direct}, nil
 		}
@@ -118,7 +118,7 @@ func unsupportedOperator(operator string, left, right *Type) (Operation, error) 
 
 func Unary(operator string, operand *Type) (Operation, error) {
 	if operand.Kind()==Defined {
-		if operator=="-" {
+		if operator=="-"||operator=="~" {
 			op,err:=Unary(operator,operand.DefinedBase())
 			if err==nil {op.Result=operand}
 			return op,err
@@ -129,6 +129,10 @@ func Unary(operator string, operand *Type) (Operation, error) {
 		switch operator {
 		case "!":
 			return Operation{Bool, Direct}, nil
+		case "~":
+			if operand.Kind() == Integer {
+				return Operation{operand, Direct}, nil
+			}
 		case "-":
 			if RuntimeNumeric(operand) && (operand.Kind() == Float || operand.Signed()) {
 				return Operation{operand, Direct}, nil

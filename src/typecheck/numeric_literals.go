@@ -25,6 +25,9 @@ func (c *checker) integerLiteral(node *ast.IntegerLiteral, expected *types.Type)
 }
 
 func prefixHint(node *ast.PrefixExpression, expected *types.Type) *types.Type {
+	if node.Operator == "~" {
+		return bitHint(node.Right, expected)
+	}
 	if node.Operator == "!" {
 		return types.Bool
 	}

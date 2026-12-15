@@ -39,7 +39,7 @@ func definedBinary(operator string,left,right *Type)(Operation,error){
 		return unsupportedOperator(operator,left,right)
 	}
 	switch operator{
-	case "+","-","*","/","%","==","!=","<","<=",">",">=":
+	case "+","-","*","/","%","&","|","^","<<",">>","==","!=","<","<=",">",">=":
 		op,err:=Binary(operator,left.definedBase,right.definedBase)
 		if err!=nil{return Operation{},err}
 		if !Equal(op.Result,Bool){op.Result=left}

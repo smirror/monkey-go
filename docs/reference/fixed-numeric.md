@@ -96,6 +96,34 @@ numeric width. Primitive-only conversion calls are not permitted in constant
 expressions; checked defined-type construction and immediate-base unwrapping
 are supported. The available floating-point widths are f32 and f64.
 
+## Bit operations
+
+```monkey
+let mask: u32 = 0xFF00;
+let high = mask >> 8; // u32, 255
+let mut flags: u8 = ~0;
+flags &= 0b1111;
+flags <<= 3; // 120
+```
+
+`&`, `|`, `^` and prefix `~` operate on exactly N bits in two's complement.
+Both operands, including the count of `<<` and `>>`, must have the same
+integer type, including width, signedness and independent type identity.
+Results retain that type. In checked execution an integer literal or a
+tree of bit operations on integer literals can take its type from the
+other operand or the expected result. Each literal must fit before any
+operation. Without context the default is i64. No computed value or
+variable is implicitly narrowed or widened.
+
+The count must be in [0, N). Signed right shift fills with the sign bit
+(`-3 >> 1` is -2). Unsigned right shift fills with zeros. Left shift
+multiplies by 2 to the power of the count. Overflow is an error, including
+a change of sign. Invalid counts and overflow fail during constant folding
+for constants, and at the operator during execution otherwise.
+`&=`, `|=`, `^=`, `<<=` and `>>=` capture the mutable target and its old
+value once before the right operand, as for `%=`. See the
+[precedence table](language-spec.md#2-evaluation-and-operators).
+
 ## Recoverable decimal parsing
 
 ```monkey

@@ -32,7 +32,7 @@ func assertVMFailure(t *testing.T, program *bytecode.Program, want string) {
 }
 
 func TestVMRejectsMalformedStackPrograms(t *testing.T) {
-	for _, op := range []bytecode.Opcode{bytecode.Pop, bytecode.Store, bytecode.Binary, bytecode.Index, bytecode.Negate, bytecode.Not} {
+	for _, op := range []bytecode.Opcode{bytecode.Pop, bytecode.Store, bytecode.Binary, bytecode.Index, bytecode.Negate, bytecode.Not, bytecode.Complement} {
 		assertVMFailure(t, programForTest(t, bytecode.Instruction{Op: op}, bytecode.Instruction{Op: bytecode.Halt}), "stack underflow")
 	}
 	assertVMFailure(t, programForTest(t, bytecode.Instruction{Op: bytecode.Array, Arg: 1}, bytecode.Instruction{Op: bytecode.Halt}), "stack underflow")

@@ -2,6 +2,7 @@ package verify
 
 import (
 	"monkey-go/src/ast"
+	"monkey-go/src/token"
 	"monkey-go/src/types"
 )
 
@@ -41,8 +42,8 @@ func (e *encoder) strictPropagation(n ast.Expression)error{
 		case *ast.IfExpression,*ast.MatchExpression,*ast.FunctionLiteral,*ast.MacroExpansion,*ast.MacroLiteral,*ast.HashMapLiteral:
 			problem=unsupported(node,"propagation requires a strict expression")
 		case *ast.InfixExpression:
-			switch x.Operator{
-			case "&&","||","=","+=","-=","*=","/=", "%=":problem=unsupported(node,"propagation in short-circuit or assignment expression")
+			if !token.IsStrictBinary(x.Operator) {
+				problem = unsupported(node, "propagation in short-circuit or assignment expression")
 			}
 		case *ast.IndexExpression:
 			if !e.analysis.TypeApplications[x] && len(x.Indices())!=1 {problem=unsupported(node,"propagation in a multi-coordinate expression")}

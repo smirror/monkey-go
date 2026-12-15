@@ -11,16 +11,20 @@ import (
 const (
 	_ int = iota
 	LOWEST
-	ASSIGN_PREC // =, +=, -=, *=, /=, %=
+	ASSIGN_PREC // = and compound assignments
 	OR_PREC     // ||
 	AND_PREC    // &&
 	EQUALS      // ==
 	LESSGREATER // <, <=, >, >=
-	SUM         // +
-	PRODUCT     // *, /, %
-	PREFIX      // -X or !X
-	CALL        // myFunction(X)
-	INDEX       // array[index]
+	BIT_OR_PREC
+	BIT_XOR_PREC
+	BIT_AND_PREC
+	SHIFT_PREC
+	SUM     // +
+	PRODUCT // *, /, %
+	PREFIX  // -X or !X
+	CALL    // myFunction(X)
+	INDEX   // array[index]
 )
 
 var precedencs = map[token.TokenType]int{
@@ -30,6 +34,16 @@ var precedencs = map[token.TokenType]int{
 	token.ASTERISK_ASSIGN: ASSIGN_PREC, // *=
 	token.SLASH_ASSIGN:    ASSIGN_PREC, // /=
 	token.MODULO_ASSIGN:   ASSIGN_PREC, // %=
+	token.BIT_AND_ASSIGN:  ASSIGN_PREC,
+	token.BIT_OR_ASSIGN:   ASSIGN_PREC,
+	token.BIT_XOR_ASSIGN:  ASSIGN_PREC,
+	token.SHL_ASSIGN:      ASSIGN_PREC,
+	token.SHR_ASSIGN:      ASSIGN_PREC,
+	token.PIPE:            BIT_OR_PREC,
+	token.BIT_XOR:         BIT_XOR_PREC,
+	token.BIT_AND:         BIT_AND_PREC,
+	token.SHL:             SHIFT_PREC,
+	token.SHR:             SHIFT_PREC,
 	token.OR:              OR_PREC,     // ||
 	token.AND:             AND_PREC,    // &&
 	token.EQ:              EQUALS,      // ==
@@ -89,6 +103,7 @@ func New(l *lexer.Lexer) *Parser {
 	p.registerPrefix(token.INT, p.parserIntegerLiteral)
 	p.registerPrefix(token.FLOAT, p.parseFloatLiteral)
 	p.registerPrefix(token.STRING, p.parseStringLiteral)
+	p.registerPrefix(token.COMPLEMENT, p.parsePrefixExpression)
 	p.registerPrefix(token.BANG, p.parsePrefixExpression)
 	p.registerPrefix(token.MINUS, p.parsePrefixExpression)
 	p.registerPrefix(token.TRUE, p.parseBoolean)
@@ -102,29 +117,17 @@ func New(l *lexer.Lexer) *Parser {
 	p.registerPrefix(token.LBRACE, p.parseHashMapLiteral)
 
 	p.infixParseFns = make(map[token.TokenType]infixParseFn)
-	p.registerInfix(token.PLUS, p.parseInfixExpression)
-	p.registerInfix(token.MINUS, p.parseInfixExpression)
-	p.registerInfix(token.SLASH, p.parseInfixExpression)
-	p.registerInfix(token.ASTERISK, p.parseInfixExpression)
-	p.registerInfix(token.MODULO, p.parseInfixExpression)
-	p.registerInfix(token.EQ, p.parseInfixExpression)
-	p.registerInfix(token.NOT_EQ, p.parseInfixExpression)
-	p.registerInfix(token.LT, p.parseInfixExpression)
-	p.registerInfix(token.GT, p.parseInfixExpression)
-	p.registerInfix(token.LTE, p.parseInfixExpression)
-	p.registerInfix(token.GTE, p.parseInfixExpression)
-	p.registerInfix(token.AND, p.parseInfixExpression)
-	p.registerInfix(token.OR, p.parseInfixExpression)
+	for op, precedence := range precedencs {
+		if precedence == ASSIGN_PREC {
+			p.registerInfix(op, p.parseAssignExpression)
+		} else {
+			p.registerInfix(op, p.parseInfixExpression)
+		}
+	}
 	p.registerInfix(token.LPAREN, p.parseCallExpression)
 	p.registerInfix(token.LBRACKET, p.parseIndexExpression)
 	p.registerInfix(token.DOT, p.parseFieldExpression)
 	p.registerInfix(token.QUESTION, p.parsePropagation)
-	p.registerInfix(token.ASSIGN, p.parseAssignExpression)
-	p.registerInfix(token.PLUS_ASSIGN, p.parseAssignExpression)
-	p.registerInfix(token.MINUS_ASSIGN, p.parseAssignExpression)
-	p.registerInfix(token.ASTERISK_ASSIGN, p.parseAssignExpression)
-	p.registerInfix(token.SLASH_ASSIGN, p.parseAssignExpression)
-	p.registerInfix(token.MODULO_ASSIGN, p.parseAssignExpression)
 
 	//2つトークンに読み込む。curTokenとpeekTokenの両方がセットされる。
 	p.nextToken()

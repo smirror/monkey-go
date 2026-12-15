@@ -48,7 +48,7 @@ func TestLowerScalarSubset(t *testing.T) {
 			t.Fatalf("%s: %v %s", source, err, ir)
 		}
 	}
-	for _, source := range []string{"let x=[42];x", "fn id[T](x:T)->T{x};id(42)", "fn unused(lazy x:i64)->i64{x};unused(42)", "for i in range(1,3){i}", "for i in range(1){break;}", "fn f(x:i64)->i64{x};f", "[42]", "1.5+2.0", "let y=1;fn f(x:i64)->i64{x+y};f(42)", "1+true"} {
+	for _, source := range []string{"let x=[42];x", "fn id[T](x:T)->T{x};id(42)", "fn unused(lazy x:i64)->i64{x};unused(42)", "for i in range(1,3){i}", "for i in range(1){break;}", "fn f(x:i64)->i64{x};f", "[42]", "1.5+2.0", "~1", "1 << 2", "let y=1;fn f(x:i64)->i64{x+y};f(42)", "1+true"} {
 		if _, err := Lower(engine.AnalyzeTypes("jit.mk", source)); err == nil {
 			t.Fatalf("accepted unsupported %s", source)
 		}

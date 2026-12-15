@@ -10,6 +10,20 @@ import (
 const minInt64Expression = "(-9223372036854775807 - 1)"
 const maxInt64Expression = "9223372036854775807"
 
+func TestBitwiseIntegerOperators(t *testing.T) {
+	testIntegerObject(t, evalOperatorInput(t, "let mut x=1; x<<=7; x|=3; x^=2; x&=~1; x>>=2; x"), 32)
+	testIntegerObject(t, evalOperatorInput(t, "-3 >> 1"), -2)
+	testIntegerObject(t, evalOperatorInput(t, "-1 << 63"), -1<<63)
+	for _, input := range []string{"~1.5", "-1 & false", "true ^ true", "1 | 2.0", "1<< -1", "2>>64", "1<<63", "u8(128)<<u8(1)", "u8(1)|1", "u128(4)<<u128(127)"} {
+		if v := evalOperatorInput(t, input); v.Type() != object.ERROR_OBJ {
+			t.Errorf("%s = %s", input, v.Inspect())
+		}
+	}
+	if v := evalOperatorInput(t, "~u8(0)"); v.Inspect() != "255" {
+		t.Fatal(v)
+	}
+}
+
 func TestIntegerModuloSignsAndBounds(t *testing.T) {
 	tests := []struct {
 		input string

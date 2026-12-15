@@ -51,7 +51,7 @@ func (c *checker) infer(node ast.Expression, expected *types.Type, ret *returns)
 		if fn,handled:=c.conversionValue(n,expected);handled{return fn}
 		return c.read(n)
 	case *ast.InfixExpression:
-		return c.infix(n, ret)
+		return c.infix(n, expected, ret)
 	case *ast.PrefixExpression:
 		return c.prefix(n, expected, ret)
 	default:

@@ -50,7 +50,7 @@ type encoder struct {
 	maxLoopIterations int
 	out strings.Builder
 	next, budget int
-	usesFloat bool
+	usesFloat, usesBits bool
 	layouts map[types.ID]layout
 	registering map[types.ID]bool
 	substitution map[types.ID]*types.Type
@@ -96,10 +96,18 @@ func Build(checked *typecheck.Result, options Options) (Query, error) {
 	bad := app("or", app("not", pre.safe), app("and", pre.value,
 		app("not", app("and", body.safe, post.safe, post.value))))
 	fmt.Fprintf(&e.out, "(assert %s)\n", bad)
-	logic := "QF_NIA"
-	if e.usesFloat || len(e.layouts) != 0 {logic = "ALL"}
-	header := "(set-logic "+logic+")\n(set-option :produce-models true)\n"
+	header := "(set-logic "+e.logic()+")\n(set-option :produce-models true)\n"
 	return Query{SMTLIB: header+e.out.String(), Inputs: inputs}, nil
+}
+
+func (e *encoder) logic() string {
+	if e.usesFloat || e.usesBits {
+		return "ALL"
+	}
+	if len(e.layouts) != 0 {
+		return "ALL"
+	}
+	return "QF_NIA"
 }
 
 func (e *encoder) collectFunctions() {

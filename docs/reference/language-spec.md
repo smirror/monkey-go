@@ -36,7 +36,8 @@ quote. Unknown escapes are syntax errors. Raw newlines are accepted.
 Integer tokens contain ASCII digits. Ordinary integer literals default to i64;
 leading-zero forms use octal (010 is 8, 08 is invalid). `int("010")`
 instead parses decimal 10.
-Hex prefixes and digit separators are not single numeric literal tokens.
+Explicit `0x`, `0b` and `0o` prefixes and `_` digit separators are accepted
+in source literals. String conversions retain their decimal grammar.
 A negative sign is a unary operator. See [fixed-width numbers](fixed-numeric.md)
 for wide integer literals and contextual fitting.
 
@@ -162,15 +163,21 @@ Precedence, highest first:
 |---|---|---|
 | Subscript | a[i], a[i, j] | Left |
 | Call | f(args) | Left |
-| Prefix | !, unary - | Prefix |
+| Prefix | !, unary -, ~ | Prefix |
 | Multiplicative | *, /, % | Left |
 | Additive | +, - | Left |
+| Shift | <<, >> | Left |
+| Bitwise AND | & | Left |
+| Bitwise XOR | ^ | Left |
+| Bitwise OR | \| | Left |
 | Ordered comparison | <, <=, >, >= | Left |
 | Equality | ==, != | Left |
 | Logical AND | && | Left |
 | Logical OR | logical OR (two vertical bars) | Left |
-| Assignment | =, +=, -=, *=, /=, %= | Right |
+| Assignment | =, +=, -=, *=, /=, %=, &=, \|=, ^=, <<=, >>= | Right |
 
+In expressions a single vertical bar is bitwise OR. In a type it separates union members.
+See [integer bit operations](fixed-numeric.md#bit-operations) for the width and shift rules.
 Parentheses override grouping. Ordered comparisons are binary, not mathematical
 comparison chains. && and logical OR return Boolean results and do not evaluate
 an unnecessary right operand. ! returns the negation of truthiness.

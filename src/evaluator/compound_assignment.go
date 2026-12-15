@@ -6,14 +6,6 @@ import (
 	"monkey-go/src/token"
 )
 
-var compoundOperators = map[string]string{
-	token.PLUS_ASSIGN:     token.PLUS,
-	token.MINUS_ASSIGN:    token.MINUS,
-	token.ASTERISK_ASSIGN: token.ASTERISK,
-	token.SLASH_ASSIGN:    token.SLASH,
-	token.MODULO_ASSIGN:   token.MODULO,
-}
-
 func forceBinding(value object.Object) object.Object {
 	if deferred, ok := value.(*deferredArgument); ok {
 		return deferred.force()
@@ -61,7 +53,7 @@ func updateCompoundBinding(node *ast.InfixExpression, env *object.Environment, b
 	if isEvaluationExit(right) {
 		return right
 	}
-	result := evalInfixExpression(compoundOperators[node.Operator], left, right)
+	result := evalInfixExpression(token.CompoundOperator(node.Operator), left, right)
 	if isEvaluationExit(result) {
 		return result
 	}

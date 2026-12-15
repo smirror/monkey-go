@@ -95,6 +95,10 @@ arithmetic and comparisons, boolean logic, short-circuit operators, if/else
 expressions, immutable local bindings and statement-level returns. Integer
 widths and overflow checks match the typed interpreter; signed division
 truncates toward zero and remainder follows the dividend's sign.
+Integer bit operations convert to N-bit vectors and restore the signed or
+unsigned mathematical value. Shifts check both count bounds. Left shift
+must round-trip through the corresponding right shift to rule out overflow.
+A reachable invalid shift is a counterexample even when its result is unused.
 
 Unbounded recursion and loops, escaping references, nonlocal mutation, I/O,
 dynamic calls, open generic targets and other unsupported expressions are
@@ -134,7 +138,7 @@ Use `--max-loop-iterations N` (1–32 per loop invocation) to enable
 resolved builtin with one to three i64 arguments. Range arguments are
 computed once; signed steps and runtime zero-step errors are modeled.
 Local `let mut` value bindings and assignment statements (`=`,
-integer `+=`, `-=`, `*=`, `/=`, `%=`) are enabled in the function and loop bodies.
+integer `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=`, `<<=`, `>>=`) are enabled in the function and loop bodies.
 Array, Matrix and Struct paths rebuild their containers inside-out, retaining
 copied values, with bounds and integer-overflow safety checks. Array iteration
 captures a snapshot of the iterable, with the same cutoff obligation as range.

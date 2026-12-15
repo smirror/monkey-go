@@ -4,6 +4,7 @@ import (
 	"maps"
 	"monkey-go/src/ast"
 	"monkey-go/src/semantic"
+	"monkey-go/src/token"
 	"monkey-go/src/types"
 	"slices"
 	"strconv"
@@ -12,16 +13,10 @@ import (
 func (e *encoder) statementExpression(node ast.Expression, env bindings, allowState bool) (term, error) {
 	n, ok := node.(*ast.InfixExpression)
 	if !ok { return e.statementValue(node,env,allowState) }
-	var arithmetic string
-	switch n.Operator {
-	case "=":
-	case "+=": arithmetic = "+"
-	case "-=": arithmetic = "-"
-	case "*=": arithmetic = "*"
-	case "/=": arithmetic = "/"
-	case "%=": arithmetic = "%"
-	default: return e.statementValue(node,env,allowState)
+	if !token.IsAssignment(n.Operator) {
+		return e.statementValue(node, env, allowState)
 	}
+	arithmetic := token.CompoundOperator(n.Operator)
 	if !allowState || e.maxLoopIterations==0 { return term{}, unsupported(n, "assignment requires explicit local-state verification") }
 	path:=ast.AssignmentPathOf(n.Left)
 	if path.Root==nil {return term{},unsupported(n,"unsupported assignment path")}
@@ -38,8 +33,12 @@ func (e *encoder) statementExpression(node ast.Expression, env bindings, allowSt
 	value,err=e.widen(n,value,old.typ);if err!=nil{return term{},err}
 	if !types.Equal(e.nodeType(n),old.typ){return term{},unsupported(n,"assignment result type mismatch")}
 	if arithmetic!="" {
-		if old.typ.Kind()!=types.Integer{return term{},unsupported(n,"compound assignment requires integer operands")}
-		value=e.arithmetic(arithmetic,old.typ,old,value)
+		base := types.ScalarBase(old.typ)
+		if base.Kind() != types.Integer {
+			return term{}, unsupported(n, "compound assignment requires integer operands")
+		}
+		value = e.arithmetic(arithmetic, base, old, value)
+		value.typ = old.typ
 	}
 	safe:=all(old.safe,value.safe)
 	replacement:=value

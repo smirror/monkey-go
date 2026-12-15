@@ -21,19 +21,29 @@ const (
 	STRING = "STRING" // Unicode
 
 	// 演算子
-	ASSIGN   = "="
-	PLUS     = "+"
-	MINUS    = "-"
-	BANG     = "!"
-	ASTERISK = "*"
-	SLASH    = "/"
-	MODULO   = "%"
+	ASSIGN     = "="
+	PLUS       = "+"
+	MINUS      = "-"
+	BANG       = "!"
+	ASTERISK   = "*"
+	SLASH      = "/"
+	MODULO     = "%"
+	BIT_AND    = "&"
+	BIT_XOR    = "^"
+	COMPLEMENT = "~"
+	SHL        = "<<"
+	SHR        = ">>"
 
 	PLUS_ASSIGN     = "+="
 	MINUS_ASSIGN    = "-="
 	ASTERISK_ASSIGN = "*="
 	SLASH_ASSIGN    = "/="
 	MODULO_ASSIGN   = "%="
+	BIT_AND_ASSIGN  = "&="
+	BIT_OR_ASSIGN   = "|="
+	BIT_XOR_ASSIGN  = "^="
+	SHL_ASSIGN      = "<<="
+	SHR_ASSIGN      = ">>="
 
 	LT  = "<"
 	GT  = ">"
@@ -104,4 +114,30 @@ func LookupIdent(ident string) TokenType {
 		return tok
 	}
 	return IDENT
+}
+
+// CompoundOperator returns the value operator, or "" for any other token.
+func CompoundOperator(op string) string {
+	switch op {
+	case PLUS_ASSIGN, MINUS_ASSIGN, ASTERISK_ASSIGN, SLASH_ASSIGN, MODULO_ASSIGN,
+		BIT_AND_ASSIGN, BIT_OR_ASSIGN, BIT_XOR_ASSIGN, SHL_ASSIGN, SHR_ASSIGN:
+		return op[:len(op)-1]
+	}
+	return ""
+}
+
+func IsAssignment(op string) bool { return op == ASSIGN || CompoundOperator(op) != "" }
+
+func IsLogical(op string) bool { return op == AND || op == OR }
+
+// IsStrictBinary reports whether an infix expression evaluates both sides as values.
+func IsStrictBinary(op string) bool { return !IsLogical(op) && !IsAssignment(op) }
+
+func IsBitwise(op string) bool {
+	switch op {
+	case BIT_AND, PIPE, BIT_XOR, SHL, SHR:
+		return true
+	default:
+		return false
+	}
 }

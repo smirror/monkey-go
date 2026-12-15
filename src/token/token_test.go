@@ -2,6 +2,38 @@ package token
 
 import "testing"
 
+func TestStrictEvaluation(t *testing.T) {
+	for _, op := range []string{"&", ">>", "+", "=="} {
+		if !IsStrictBinary(op) {
+			t.Fatal(op)
+		}
+	}
+	for _, op := range []string{"=", "|=", "<<=", "%=", "||", "&&"} {
+		if IsStrictBinary(op) {
+			t.Fatal(op)
+		}
+	}
+}
+
+func TestOperatorFamilies(t *testing.T) {
+	for _, op := range []string{"&", "|", "^", "<<", ">>"} {
+		if !IsBitwise(op) || IsAssignment(op) {
+			t.Fatal(op)
+		}
+		if CompoundOperator(op+"=") != op || !IsAssignment(op+"=") {
+			t.Fatal(op)
+		}
+	}
+}
+
+func TestNonAssignmentOperators(t *testing.T) {
+	for _, op := range []string{"<=", ">=", "!=", "==", "||", "&&", "~", ""} {
+		if IsAssignment(op) || IsBitwise(op) {
+			t.Fatal(op)
+		}
+	}
+}
+
 func TestTokenTypeUniqueness(t *testing.T) {
 	tokens := []struct {
 		name  string
@@ -19,6 +51,10 @@ func TestTokenTypeUniqueness(t *testing.T) {
 		{"ASTERISK", ASTERISK},
 		{"SLASH", SLASH},
 		{"MODULO", MODULO},
+		{"BIT_AND", BIT_AND}, {"PIPE", PIPE}, {"BIT_XOR", BIT_XOR},
+		{"COMPLEMENT", COMPLEMENT}, {"SHL", SHL}, {"SHR", SHR},
+		{"BIT_AND_ASSIGN", BIT_AND_ASSIGN}, {"BIT_OR_ASSIGN", BIT_OR_ASSIGN},
+		{"BIT_XOR_ASSIGN", BIT_XOR_ASSIGN}, {"SHL_ASSIGN", SHL_ASSIGN}, {"SHR_ASSIGN", SHR_ASSIGN},
 		{"LT", LT},
 		{"GT", GT},
 		{"LTE", LTE},
