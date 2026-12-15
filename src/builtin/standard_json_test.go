@@ -105,23 +105,33 @@ func FuzzStandardJSON(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, s string) {
 		got, ok := decodeJSON(&object.String{Value: s}, null).(*object.Result).Get()
-		if !ok && (got.Inspect() == "too_deep" || got.Inspect() == "too_large") {
-			return
+		if !ok {
+			switch got.Inspect() {
+			case "too_deep", "too_large":
+				return
+			}
 		}
 		if ok != jsontext.Value(s).IsValid() {
 			t.Fatalf("unexpected acceptance %v for %q", ok, s)
 		}
-		if !ok {
-			return
-		}
-		encoded, ok := encodeJSON(got).(*object.Result).Get()
-		if !ok {
-			t.Fatalf("encoding %q: %v", s, encoded)
-		}
-		again, ok := decodeJSON(encoded, null).(*object.Result).Get()
-		same, err := object.EqualValues(again, got)
-		if !ok || !same || err != nil {
-			t.Fatalf("unstable JSON round trip for %q", s)
+		if ok {
+			checkJSONRoundTrip(t, null, got)
 		}
 	})
+}
+
+func checkJSONRoundTrip(t *testing.T, null *object.Enum, got object.Object) {
+	t.Helper()
+	encoded, ok := encodeJSON(got).(*object.Result).Get()
+	if !ok {
+		t.Fatalf("encoding: %v", encoded)
+	}
+	again, ok := decodeJSON(encoded, null).(*object.Result).Get()
+	if !ok {
+		t.Fatalf("cannot read JSON output: %v", again)
+	}
+	same, err := object.EqualValues(again, got)
+	if err != nil || !same {
+		t.Fatalf("unstable JSON round trip: %v", err)
+	}
 }

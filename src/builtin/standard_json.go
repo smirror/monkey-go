@@ -54,8 +54,8 @@ func jsonLayout(t *types.Type) bool {
 		"Boolean": types.Bool, "Number": types.Text, "Text": types.Text,
 		"List": dataType(types.Array, t), "Object": dataType(types.Array, pair),
 	} {
-		_, payload, ok := t.VariantIndex(name)
-		if !ok || len(payload) != 1 || !types.Equal(payload[0], typ) {
+		_, payload, _ := t.VariantIndex(name)
+		if len(payload) != 1 || !types.Equal(payload[0], typ) {
 			return false
 		}
 	}
