@@ -13,17 +13,22 @@ type runFlags struct {
 	moduleRoot string
 	write      bool
 	typed      bool
+	testing    bool
 }
 
-func runFile(args []string, streams Streams) int {
-	flags := flag.NewFlagSet("run", flag.ContinueOnError)
+func runFile(command string, args []string, streams Streams) int {
+	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
-	var grants runFlags
+	grants := runFlags{testing: command == "test"}
 	flags.StringVar(&grants.backend, "engine", "interp", "execution backend (interp or vm)")
 	flags.StringVar(&grants.fileRoot, "fs-root", "", "grant read access within this directory")
 	flags.BoolVar(&grants.write, "fs-write", false, "add write access within the granted root")
 	flags.StringVar(&grants.moduleRoot, "module-root", "", "grant module loading within this directory")
-	flags.BoolVar(&grants.typed, "types", false, "check types before executing")
+	if grants.testing {
+		grants.typed = true
+	} else {
+		flags.BoolVar(&grants.typed, "types", false, "check types before executing")
+	}
 	if err := flags.Parse(args); err != nil {
 		return usageError(streams.Err, err.Error())
 	}
@@ -47,9 +52,11 @@ func runWithRoots(args []string, streams Streams, grants runFlags) int {
 		return ioFailure(streams.Err, err)
 	}
 	defer closeRoot(root)
-	return runWithModules(args, streams, grants, fileio.Access{
-		Root: root, Read: root != nil, Write: grants.write,
-	})
+	files := fileio.Access{Root: root, Read: root != nil, Write: grants.write}
+	if grants.testing {
+		return runTests(args, streams, grants, files)
+	}
+	return runWithModules(args, streams, grants, files)
 }
 
 func runWithModules(args []string, streams Streams, grants runFlags, files fileio.Access) int {
@@ -58,7 +65,11 @@ func runWithModules(args []string, streams Streams, grants runFlags, files filei
 		return ioFailure(streams.Err, err)
 	}
 	defer closeRoot(root)
-	return executeFile(args, streams, fileExecution{files: files, modules: modules, typed: grants.typed || grants.backend == "vm", vm: grants.backend == "vm"})
+	mode := fileExecution{files: files, modules: modules, typed: grants.typed || grants.backend == "vm", vm: grants.backend == "vm"}
+	if grants.testing {
+		return testFile(args[0], mode, streams)
+	}
+	return executeFile(args, streams, mode)
 }
 
 func optionalRoot(path string) (*os.Root, error) {
