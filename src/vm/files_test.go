@@ -55,8 +55,20 @@ func assertFileExecution(t *testing.T, p *bytecode.Program, opts Options, want s
 }
 
 func TestFileOperationsRejectMissingOperands(t *testing.T) {
-	for _, op := range []bytecode.Opcode{bytecode.ReadFile, bytecode.WriteFile} {
+	for _, op := range []bytecode.Opcode{bytecode.ReadFile, bytecode.WriteFile, bytecode.ReadBytes, bytecode.WriteBytes} {
 		p := programForTest(t, bytecode.Instruction{Op: op}, bytecode.Instruction{Op: bytecode.Halt})
 		assertVMFailure(t, p, "stack underflow")
 	}
+}
+
+func TestVMByteFileAuthority(t *testing.T) {
+	program := compileVMModuleFixture(t, `let fs=import("std:fs"); let dump=fs.writeBytes;(dump("blob",[255,0]),fs.readBytes("blob"))`, nil)
+	root, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = root.Close() }()
+	assertFileExecution(t, program, Options{Files: fileio.Access{Root: root, Write: true}}, "(Ok(2), Err(permission_denied))")
+	assertFileExecution(t, program, Options{Files: fileio.Access{Root: root, Read: true}}, "(Err(permission_denied), Ok([255, 0]))")
+	assertFileExecution(t, program, Options{}, "(Err(permission_denied), Err(permission_denied))")
 }

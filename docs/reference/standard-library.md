@@ -41,13 +41,13 @@ and allocations inside callbacks and the source iterator.
 
 The embedded modules in `src/engine/stdlib` implement sequence, option,
 test and byte-order operations in Monkey. They call private Go primitives for
-numeric functions, UTF-8, checksums and data formats. The public API
+numeric functions, UTF-8, checksums, data formats and [binary files](#binary-files). The public API
 consists of the names in each module's final export map. Importing a module adds
 no global function or receiver method. The sources are compiled into the
 same release as the executable or Go host. Changing them requires a rebuild.
 
 The names `std:seq`, `std:option`, `std:math`, `std:bytes`, `std:csv`,
-`std:json` and `std:test` are exact and independent of the importer's location. An unknown `std:`
+`std:json`, `std:test` and `std:fs` are exact and independent of the importer's location. An unknown `std:`
 name fails during checking and is
 never sent to a host loader. Ordinary paths such as `seq.mk` still require
 a separate source grant. Type checking loads only referenced modules.
@@ -489,12 +489,48 @@ Raw OS error strings and absolute host paths are not included in results.
 
 Paths must be slash-separated relative paths within the granted directory;
 absolute paths, dot/parent components, backslashes and NULs are rejected.
-The root confines path resolution, including symlink traversal. Only regular files are accepted after opening.
-The root must be a trusted, dedicated directory: this is a filesystem
-capability, not a process sandbox. It does not isolate mount points, hard
-links, special-file opening (which may block), resource usage across calls
-or trusted host code. Do not grant a directory with such unsafe entries to
-untrusted scripts. Writes may be partially applied if I/O fails.
+The root confines path resolution, including symlink traversal. The host
+checks the file type before opening an existing path and again on the
+open handle before reading or truncating. Unix opens use nonblocking mode
+so a named pipe cannot wait for a peer. Grant a dedicated, trusted directory.
+The grant does not isolate hard links, mount points, host devices or total
+resource use across calls. Keep those entries and untrusted writers outside
+the granted tree.
+
+### Binary files
+
+In checked code, import `std:fs` for arbitrary bytes. Use the same file
+grants as for text. Importing the module by itself grants no file access.
+A module root is independent of data access.
+
+```monkey
+let fs = import("std:fs")
+let bytes = import("std:bytes")
+fn checksum(path: String) -> Result[String, String] {
+    bytes.sha256(fs.readBytes(path)?)
+}
+checksum("image.bin")
+```
+
+- `readBytes(path: String) -> Result[[u8], String]` returns an independent
+  array with no UTF-8 or newline conversion. An empty file yields `Ok([])`.
+- `writeBytes(path: String, data: [u8]) -> Result[i64, String]` replaces
+  the file with the supplied bytes and returns the byte count on success.
+  For example, `fs.writeBytes("word.bin", bytes.u32BE(42))` writes four bytes.
+
+Both operations accept at most 1 MiB per call, matching [byte conversion](#bytes-and-checksums).
+Larger arrays fail before opening the destination. Reads check one extra
+byte to detect overflow and never return a truncated prefix. Binary I/O uses
+the same path rules and failure codes as text except for `invalid_utf8`.
+
+For both text and binary output, opening, truncating, writing and closing
+can fail. After truncation an error may leave an empty or partial file.
+An error from close after writing may leave the full contents on disk.
+A failed write reports an error code, with no promise of rollback or
+safe retry. A read or write error takes priority over a close failure.
+These calls are synchronous. Hosts requiring cancellation while waiting
+for input can give the session an interruptible
+[owned line reader](../design/stream-boundary.md#embedding).
 
 ## Other built-in functions
 

@@ -24,6 +24,9 @@ var bytesSource string
 //go:embed stdlib/csv.mk
 var csvSource string
 
+//go:embed stdlib/fs.mk
+var fsSource string
+
 //go:embed stdlib/json.mk
 var jsonSource string
 
@@ -35,10 +38,8 @@ var testSource string
 
 func moduleTypeState(name modulePath) *typecheck.State {
 	signatures := make(map[string]*types.Type)
-	for fn := range builtin.StandardFunctions() {
-		if fn.Module == string(name) {
-			signatures[fn.Name] = fn.Signature
-		}
+	for fn := range builtin.ModuleFunctions(string(name), fileio.Access{}) {
+		signatures[fn.Name] = fn.Signature
 	}
 	return typecheck.NewModuleState(evaluator.BuiltinNames(), signatures)
 }
@@ -48,6 +49,7 @@ func moduleTypeState(name modulePath) *typecheck.State {
 var standardSources = map[modulePath]string{
 	"std:bytes":  bytesSource,
 	"std:csv":    csvSource,
+	"std:fs":     fsSource,
 	"std:json":   jsonSource,
 	"std:math":   mathSource,
 	"std:option": optionSource,

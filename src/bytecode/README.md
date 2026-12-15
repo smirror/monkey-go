@@ -225,13 +225,15 @@ explicit --module-root for run and repl; general file I/O remains separate.
 
 Direct calls to `read_file(path)` and `write_file(path, text)` emit ReadFile
 and WriteFile. They consume one and two stack values respectively, take no
-instruction operand, and return the same Result as the interpreter. Bytecode
+instruction operand, and return the same Result as the interpreter. The embedded
+`std:fs` wrappers use ReadBytes and WriteBytes with the same arities and
+no operand. These operations are excluded from the value builtin table. Bytecode
 contains no filesystem grant. RunWithOptions and NewSession use the host's
 `vm.Options.Files` for the lifetime of that execution or session.
 
 `monkey run --engine=vm --fs-root data main.mk` grants reads under data.
 Adding `--fs-write` enables writes under that same root. Without a grant
-both operations return `Err(permission_denied)`. A module root only allows
+all four operations return `Err(permission_denied)`. A module root only allows
 source resolution. CLI REPL sessions do not grant general file access.
 InputStream is a zero-operand instruction that captures the current input
 grant without reading. CollectionMember dispatches lazy stream transforms,

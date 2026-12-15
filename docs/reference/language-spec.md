@@ -535,8 +535,10 @@ Read/write are independent; zero grants deny. Only relative localized slash
 paths within the trusted root are accepted, UTF-8 regular-file text only,
 at most 16 MiB per operation. Read returns Ok(text); write returns Ok(byte
 count). Recoverable failures return Err(stable code), never raw OS paths or
-error strings. File writes are non-atomic. This capability is not a complete
-process sandbox; see [standard library](standard-library.md) for permissions and failure codes.
+error strings. [Binary file operations](standard-library.md#binary-files)
+in `std:fs` use the same grants with a 1 MiB limit, preserve arbitrary bytes
+as `[u8]` and require checked execution. Writes are non-atomic. Grant only a
+trusted, dedicated directory.
 
 input() / input(prompt) uses the session's single shared line reader. It
 returns Ok(Some(line)) for a line, including empty lines, Ok(None) at EOF,

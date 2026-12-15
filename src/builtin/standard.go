@@ -3,22 +3,41 @@ package builtin
 import (
 	"iter"
 	"math"
+	"monkey-go/src/fileio"
 	"monkey-go/src/object"
 	"monkey-go/src/types"
 	"slices"
 	"unicode/utf8"
 )
 
-// StandardFunction is private to the named embedded module. Only pure,
-// capability-free functions can use the VM's existing builtin operands.
+// StandardFunction is private to the named embedded module.
 type StandardFunction struct {
 	Module, Name string
 	Signature    *types.Type
 	Value        *object.Builtin
 }
 
+// StandardFunctions lists only the capability-free VM value operands.
 func StandardFunctions() iter.Seq[StandardFunction] {
 	return slices.Values(standardFunctions)
+}
+
+// ModuleFunctions binds private host calls only in the declaring module.
+// Checking passes a zero grant. File operations use dedicated VM instructions.
+func ModuleFunctions(module string, files fileio.Access) iter.Seq[StandardFunction] {
+	if module == "std:fs" {
+		return slices.Values([]StandardFunction{
+			primitive(module, "fsReadBytes", ReadBytes(files), resultOf(byteArrayType), types.Text),
+			primitive(module, "fsWriteBytes", WriteBytes(files), resultOf(types.I64), types.Text, byteArrayType),
+		})
+	}
+	return func(yield func(StandardFunction) bool) {
+		for fn := range StandardFunctions() {
+			if fn.Module == module && !yield(fn) {
+				return
+			}
+		}
+	}
 }
 
 func primitive(module, name string, fn object.BuiltinFunction, result *types.Type, inputs ...*types.Type) StandardFunction {

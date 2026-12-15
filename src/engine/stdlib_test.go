@@ -77,3 +77,22 @@ func TestStandardFoldAndOptionInGoSession(t *testing.T) {
 	executeTypedWant(t, s, `read_file("seq.mk")`, "Err(permission_denied)")
 	typedFailureWant(t, s, `import("seq.mk")`, "module loading is disabled")
 }
+
+func TestStandardFileAccessIsSeparate(t *testing.T) {
+	host := &countingModuleSource{reads: map[string]int{}, files: memoryModules{
+		"std:fs": `{"unsafe":true}`,
+		"try.mk": `{"leak":fsReadBytes}`,
+	}}
+	s := NewSession(Options{Typed: true, Modules: ModuleOptions{Source: host}})
+	executeTypedWant(t, s, `let fs=import("std:fs");let load=fs.readBytes;load("try.mk")`, "Err(permission_denied)")
+	executeTypedWant(t, s, `fs.writeBytes("try.mk",[1,2])`, "Err(permission_denied)")
+	if len(host.reads) != 0 {
+		t.Fatal(host.reads)
+	}
+	typedFailureWant(t, s, `fsWriteBytes("data",[1])`, "identifier not found")
+	d := checkDiagnostic(t, s.Execute("main.mk", `import("try.mk")`), semantic.DiagnosticKind, "identifier not found: fsReadBytes")
+	if d.Span.Source.Name != "try.mk" || len(d.Stack) != 1 {
+		t.Fatal(d)
+	}
+	typedFailureWant(t, s, `fs.writeBytes("data",[256])`, "u8")
+}

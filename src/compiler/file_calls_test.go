@@ -30,9 +30,35 @@ func fileInstructions(t *testing.T, p *bytecode.Program) []bytecode.Opcode {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if inst.Op == bytecode.ReadFile || inst.Op == bytecode.WriteFile {
+		switch inst.Op {
+		case bytecode.ReadFile, bytecode.WriteFile, bytecode.ReadBytes, bytecode.WriteBytes:
 			ops = append(ops, inst.Op)
 		}
 	}
 	return ops
+}
+
+func TestPrivateByteCalls(t *testing.T) {
+	analysis := engine.NewTypeSession()
+	checked := analysis.Analyze("test.mk", `let fs=import("std:fs");fs.readBytes("a")`)
+	if len(checked.Diagnostics) != 0 {
+		t.Fatal(checked.Diagnostics)
+	}
+	var c Session
+	program, reports := c.CompileWithModules(checked, analysis.CheckedModules())
+	if len(reports) != 0 {
+		t.Fatal(reports)
+	}
+	seen := map[bytecode.Opcode]int{}
+	for _, op := range fileInstructions(t, program) {
+		seen[op]++
+	}
+	if seen[bytecode.ReadBytes] != 1 || seen[bytecode.WriteBytes] != 1 {
+		t.Fatal(seen)
+	}
+	for _, name := range []string{"fsReadBytes", "fsWriteBytes"} {
+		if _, ok := bytecode.BuiltinOperand(name); ok {
+			t.Fatal("capability in value table", name)
+		}
+	}
 }
