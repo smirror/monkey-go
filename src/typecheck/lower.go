@@ -148,7 +148,7 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 			return &out,true
 		}
 		if field, ok := n.Function.(*ast.FieldExpression); ok && l.result.Analysis.TypeMembers[field] {
-			if tag:=ast.TaggedConstructor(field); tag!="" {
+			if tag:=ast.BuiltinConstructor(field); tag!="" {
 				out:=*n
 				out.BuiltinTarget=tag
 				out.Function=ast.Modify(field,func(node ast.Node) ast.Node{return node}).(ast.Expression)

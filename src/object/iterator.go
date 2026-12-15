@@ -10,7 +10,7 @@ type Iterator interface {
 	Next() (Object, bool)
 }
 
-// Iterable is implemented by array and lazy numeric range values.
+// Iterable supplies a fresh cursor for each traversal of a value or lazy plan.
 type Iterable interface {
 	Iterator() Iterator
 }

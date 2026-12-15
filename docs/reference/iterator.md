@@ -26,7 +26,7 @@ range(1000000).iter().filter(fn(x) { x > 10 }).take(3).collect()
 // [11, 12, 13]
 ```
 
-Array.map/filter remain eager. Explicit iter() on an Array or Range creates
+Array.map/filter remain eager. Explicit iter() on an Array, Range or String creates
 a reusable Iterator[T] description. map, filter and take create new
 descriptions; collect and for-in create a new cursor per traversal and
 execute each callback only when demanded. take requires a nonnegative i64
@@ -42,3 +42,62 @@ external input and comparative measurements.
 An Iterator yielding tuple or struct elements can use the same irrefutable
 binding pattern as an Array, e.g. `for (a, b) in pairs.iter() { ... }`.
 The pattern does not change cursor creation or the order of iteration.
+
+## Choosing the source
+
+`for` accepts an Array, a Range or an Iterator. For other sources, call
+an explicit method that returns `Iterator[T]`. The loop never invokes a method
+by name. A user method named `iter` has the same rules as any other method.
+
+| Source | Expression | Element |
+| --- | --- | --- |
+| Array of T | `xs.iter()` | T |
+| Range | `range(n).iter()` | i64 |
+| String | `s.iter()` | String, one UTF-8 decoding unit |
+| HashMap | `table.entries().iter()` | (K, V), in canonical key order |
+
+String iteration matches indexing, including one unit per invalid byte.
+Combining marks occupy separate units. HashMap projections materialize an
+Array before iteration. A heterogeneous tuple uses destructuring. A Stream
+requires explicit consumption with `next()` or `collect()`.
+
+```monkey
+let units = "a雪🌱".iter().take(2).collect()
+let pairs = {3: 30, 1: 10}.entries().iter().collect();
+(units, pairs) // ([a, 雪], [(1, 10), (3, 30)])
+```
+
+## Building a traversal
+
+`Iterator.unfold(seed, step)` evaluates the seed and the function expression
+once, left to right. If the seed has type `S`, the step has type
+`fn(S) -> Option[(T, S)]`. Each pull returns one element and the next state
+in `Some((item, next))`, or ends the traversal with `None`. Supply the element
+type as `Iterator[T].unfold(...)` or in a binding annotation when inference
+needs it. The factory is called directly.
+
+For example, a tree can expose its values in depth-first order. Each cursor
+starts with its own stack containing the root. Pushing children in reverse
+order visits the leftmost child first.
+
+```monkey
+struct Node[T] { value: T, children: [Node[T]] }
+method[T] Node[T].iter(self) -> Iterator[T] {
+    Iterator.unfold([self], fn(stack) {
+        let node = stack.last()?
+        let mut rest = stack[:-1]
+        for child in node.children.reverse() { rest = rest.push(child) }
+        some((node.value, rest))
+    })
+}
+let left = Node[i64] { value: 2, children: [] }
+let right = Node[i64] { value: 3, children: [] }
+let tree = Node { value: 1, children: [left, right] }
+let walk = tree.iter();
+(walk.take(2).collect(), walk.collect()) // ([1, 2], [1, 2, 3])
+```
+
+A step that always returns `Some` describes an infinite sequence. Limit it
+with `take` or break out of the loop. `take(0)` never calls the step.
+A step can capture mutable cells. Replaying a plan resets the cursor state
+and preserves changes to those cells. A callback error stops that traversal.

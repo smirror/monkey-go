@@ -5,6 +5,21 @@ import (
 	"testing"
 )
 
+func TestBuiltinConstructorQualifiers(t *testing.T) {
+	for _, tc := range []struct{source, want string}{
+		{"Iterator.unfold", "Iterator.unfold"},
+		{"Iterator[i64].unfold", "Iterator.unfold"},
+		{"Box.unfold", ""},
+		{"Option.Some", "some"},
+	} {
+		p := parseModifyProgram(t, tc.source)
+		field := p.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.FieldExpression)
+		if got := ast.BuiltinConstructor(field); got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.source, got, tc.want)
+		}
+	}
+}
+
 func TestRecordSyntaxCopyAndRendering(t *testing.T) {
 	p := parseModifyProgram(t, "struct Point {x: i64}; Point {x: 42}.x")
 	copied := ast.Modify(p, func(node ast.Node) ast.Node {return node}).(*ast.Program)

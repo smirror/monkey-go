@@ -1,6 +1,8 @@
 package evaluator
 
 import (
+	"unicode/utf8"
+
 	"monkey-go/src/object"
 	"monkey-go/src/builtin"
 )
@@ -16,8 +18,24 @@ func iteratorStart(args ...object.Object)object.Object{
 	switch source:=args[0].(type){
 	case *object.Array:return object.NewIteratorPlan(source)
 	case *object.Range:return object.NewIteratorPlan(source)
-	default:return newError("iter requires Array or Range")
+	case *object.String:return object.NewIteratorPlan(stringUnits(source.Value))
+	default:return newError("iter requires Array, Range or String")
 	}
+}
+
+// Wrap only explicit .iter() calls. Bare strings are not for-in sources.
+type stringUnits string
+
+func (s stringUnits) Iterator() object.Iterator { return &s }
+
+func (s *stringUnits) Next() (object.Object, bool) {
+	text := string(*s)
+	if len(text) == 0 {
+		return nil, false
+	}
+	_, size := utf8.DecodeRuneInString(text)
+	*s = (*s)[size:]
+	return &object.String{Value: text[:size]}, true
 }
 
 func isLazyIteratorReceiver(args []object.Object)bool{

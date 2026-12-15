@@ -11,7 +11,7 @@ import (
 func evalMemberCall(node *ast.CallExpression, field *ast.FieldExpression, env *object.Environment) object.Object {
 	if field.AssociatedOwner!=""{return evalResolvedCall(node,evalAssociated(field,env),env)}
 	if target:=uncheckedNumericParse(field,env);target!=nil{return evalNumericParse(target,node.Arguments,env)}
-	if tag:=uncheckedTaggedMember(field,env);tag!="" {return evalTagConstructor(tag,node.Arguments,env)}
+	if tag:=uncheckedConstructor(field,env);tag!="" {return evalBuiltinConstructor(tag,node.Arguments,env)}
 	receiver := eval(field.Left, env)
 	if isEvaluationExit(receiver) {
 		return receiver

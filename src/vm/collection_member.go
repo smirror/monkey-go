@@ -19,6 +19,8 @@ func (m *machine) collectionMember(operand uint32)*object.Error{
 
 func (m *machine) collectionResult(name string,args []object.Object)object.Object{
 	switch name {
+	case "Iterator.unfold":
+		return builtin.Unfold(m.resolveCallback,args...)
 	case "map","filter":
 		return m.transformCollection(name,args)
 	case "sort":

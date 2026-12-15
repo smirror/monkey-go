@@ -2,6 +2,25 @@ package typecheck
 
 import "monkey-go/src/types"
 
+// The seed fixes S. Each step yields None or Some((item, nextState)).
+// Reuse callback inference for closures, named functions and generic steps.
+func (c *checker) unfoldIterator(call *builtinInvocation) *types.Type {
+	seed := c.builtinArg(call, 0, nil)
+	if seed == nil {
+		return nil
+	}
+	element := typeArgument(call.expected, types.Iterator, 0)
+	if element == nil {
+		element = types.FreshVariable()
+	}
+	pair := construct(types.Tuple, element, seed)
+	step := c.callbackResult(call, []*types.Type{seed}, construct(types.Option, pair))
+	if step == nil {
+		return nil
+	}
+	return construct(types.Iterator, c.solver.Resolve(element))
+}
+
 func (c *checker) iteratorBuiltin(call *builtinInvocation) *types.Type {
 	receiver := c.builtinArg(call, 0, nil)
 	if call.name == "iter" {
@@ -56,8 +75,10 @@ func (c *checker) startIterator(call *builtinInvocation, receiver *types.Type) *
 		return construct(types.Iterator, receiver.Arguments()[0])
 	case types.Range:
 		return construct(types.Iterator, types.I64)
+	case types.String:
+		return construct(types.Iterator, types.Text)
 	default:
-		c.errorAt(call.node.Span(), "iter requires Array or Range")
+		c.errorAt(call.node.Span(), "iter requires Array, Range or String")
 		return nil
 	}
 }

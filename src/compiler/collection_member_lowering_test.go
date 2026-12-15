@@ -11,6 +11,8 @@ import (
 func TestCollectionMemberLowering(t *testing.T){
 	for _,source:=range []string{
 		`[1,2].iter().map(fn(x){x+1}).filter(fn(x){x>2}).take(1).collect()`,
+		`Iterator.unfold(1,fn(n){some((n,n+1))})`,
+		`"雪".iter()`,
 		`{2:20,1:22}.entries()`,
 		`{2:20,1:22}.keys()`,
 		`{2:20,1:22}.values()`,
