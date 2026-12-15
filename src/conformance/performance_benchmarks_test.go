@@ -14,6 +14,7 @@ import (
 	"monkey-go/src/typecheck"
 	"monkey-go/src/vm"
 	"monkey-go/src/vmrepl"
+	"strconv"
 	"testing"
 )
 
@@ -189,4 +190,40 @@ func runREPLBatch(t testing.TB,s interface{Execute(string,string)engine.Result})
 
 func TestPerformanceVMREPLBatch(t *testing.T){
 	runREPLBatch(t,vmrepl.NewSession(vm.Options{Stdout:io.Discard}))
+}
+
+// Bound the VM image size and verify that cached imports never reopen the source.
+func BenchmarkPerformanceModuleBatch(b *testing.B) {
+	for _, backend := range []string{"interp", "vm"} {
+		for _, calls := range []int{1, 32} {
+			b.Run(backend+"/"+strconv.Itoa(calls), func(b *testing.B) {
+				b.ReportAllocs()
+				for b.Loop() {
+					runModuleBatch(b, backend, calls)
+				}
+			})
+		}
+	}
+}
+
+func runModuleBatch(t testing.TB, backend string, calls int) {
+	source := &performanceModules{}
+	modules := engine.ModuleOptions{Source: source}
+	var session Session
+	if backend == "vm" {
+		session = vmrepl.NewSessionWithModules(vm.Options{Stdout: io.Discard}, modules)
+	} else {
+		session = engine.NewSession(engine.Options{Typed: true, Stdout: io.Discard, Modules: modules})
+	}
+	for range calls {
+		requirePerformanceResult(t, session.Execute("entry.mk", performanceModuleCall), "INTEGER", "42")
+	}
+	if source.reads != 1 {
+		t.Fatalf("source read %d times", source.reads)
+	}
+}
+
+func TestPerformanceModuleBatch(t *testing.T) {
+	runModuleBatch(t, "interp", 32)
+	runModuleBatch(t, "vm", 32)
 }
