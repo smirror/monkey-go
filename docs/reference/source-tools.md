@@ -112,3 +112,44 @@ directory discovery nor loading the main source grants module or data access.
 
 The runner does not impose a timeout or isolate CPU and memory. Run trusted
 test files and keep the Go conformance suite for comparisons across engines.
+
+## Editor support
+
+Run `go install ./cmd/monkey-lsp` from the repository. Configure your
+[LSP 3.17](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/)
+client to launch `monkey-lsp` over standard input and output for Monkey
+buffers. For a trusted multi-file project, start the server with
+`monkey-lsp --module-root /absolute/path/to/project`. For example, in
+Neovim, open a Monkey file and run this Lua in the buffer, using your
+project path.
+
+```lua
+local root = "/absolute/path/to/project"
+vim.lsp.start({
+  name = "monkey",
+  cmd = { "monkey-lsp", "--module-root", root },
+  root_dir = root,
+})
+```
+
+Without a grant, each buffer can use embedded modules only. The client's
+workspace settings never grant file access. With a grant, open local
+`file:` URIs for `.mk` files under that root. Unsaved text takes precedence
+over disk for the same [logical import path](typed-modules.md).
+Analysis expands macros and checks types without running the program or
+module initializers. Use a dedicated source root and trusted code.
+
+- Open, edit and close notifications update diagnostics for the buffer and
+  its importers, including failed imports. A file seen as an imported
+  library keeps its export rules until closed. Saving rechecks all open
+  buffers. There is no background file watcher.
+- Hover shows checked types. Go to definition resolves lexical bindings
+  and exported declarations. For computed exports it points to the exported
+  expression. Embedded modules have no local source location.
+- After a simple name and a dot, completion lists module exports or record
+  fields. On incomplete input it retries without the unfinished access,
+  then on the prefix alone. Failed checks never reuse an older type result.
+
+The server handles one client serially. It accepts whole documents and
+ordered incremental edits, with UTF-16 positions. Stale versions are
+ignored. A document is limited to 16 MiB and a framed JSON body to 32 MiB.

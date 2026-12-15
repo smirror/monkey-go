@@ -80,7 +80,10 @@ use [std:fs](docs/reference/standard-library.md#binary-files) with a file grant.
 
 [Check a project](docs/reference/typed-modules.md#inspecting-a-project) with
 `--modules` to list imports, source hashes and public signatures without
-running module initializers.
+running module initializers. For diagnostics, type information, definitions
+and member completion while editing, install the separate
+[Monkey language server](docs/reference/source-tools.md#editor-support)
+with `go install ./cmd/monkey-lsp`.
 
 `--fs-root` grants program file reads; `--fs-write` additionally allows writes. `--module-root` independently grants module loading. Grants are not a process sandbox; only use trusted, dedicated directories.
 
