@@ -102,6 +102,7 @@ type checker struct {
 	nodes              map[ast.Node]*types.Type
 	order              []ast.Node
 	solver             types.Solver
+	pendingOperators   []pendingOperator
 	generalized        map[types.ID]bool
 	flow               flowFacts
 	constants          map[semantic.BindingID]ast.Expression
@@ -191,6 +192,7 @@ func checkMemberPass(program *ast.Program, previous *State, dependencies ModuleD
 	ret := &returns{}
 	normal := c.statements(program.Statements, ret)
 	result.Type = c.join(append(ret.values, normal)...)
+	c.finishOperators()
 	c.finish()
 	if len(result.Diagnostics) == 0 {
 		c.commit()

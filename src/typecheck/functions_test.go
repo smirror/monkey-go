@@ -30,7 +30,7 @@ func TestFunctionAndCallbackInference(t *testing.T) {
 
 func TestFunctionInferenceErrors(t *testing.T) {
 	for _, tc := range []struct{ source, message string }{
-		{"let add = fn(a, b) { a + b }; add(1, 2)", "annotate ambiguous operands"},
+		{"let add = fn(a, b) { a + b }", "annotate ambiguous operands"},
 		{"let f = fn(x: i64) { x }; f(\"bad\")", "cannot assign String to i64"},
 		{"let f = fn(x: i64) { x }; f()", "wrong number"},
 		{"fn() -> i64 { \"bad\" }", "cannot assign String to i64"},

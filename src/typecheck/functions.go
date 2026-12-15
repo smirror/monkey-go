@@ -104,11 +104,27 @@ func (c *checker) functionBody(node *ast.FunctionLiteral, shape functionShape) *
 	if shape.explicitResult {
 		c.require(inferred, shape.result, node.Body.Span())
 	} else if inferred != nil {
-		if err := c.solver.Unify(shape.result, inferred); err != nil {
+		if err := c.solver.Unify(shape.result, c.baseResult(shape.result, inferred)); err != nil {
 			c.errorAt(node.Span(), "incompatible inferred return type")
 		}
 	}
 	typ := c.solver.Resolve(functionType(shape.params, shape.result))
 	c.checkRigidScope(typ, node.Span())
 	return c.note(node, typ)
+}
+
+// The least solution of R = A | R is A. Nested occurrences (e.g. Array[R])
+// must still pass the solver's occurs check.
+func (c *checker) baseResult(result, inferred *types.Type) *types.Type {
+	result = c.solver.Resolve(result)
+	if result.Kind() != types.Variable || inferred.Kind() != types.Union {
+		return inferred
+	}
+	members := inferred.Arguments()
+	for i, member := range members {
+		if types.Equal(result, member) {
+			return c.join(append(members[:i], members[i+1:]...)...)
+		}
+	}
+	return inferred
 }
