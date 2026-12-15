@@ -19,6 +19,7 @@ func (e *encoder) statementExpression(node ast.Expression, env bindings, allowSt
 	case "-=": arithmetic = "-"
 	case "*=": arithmetic = "*"
 	case "/=": arithmetic = "/"
+	case "%=": arithmetic = "%"
 	default: return e.statementValue(node,env,allowState)
 	}
 	if !allowState || e.maxLoopIterations==0 { return term{}, unsupported(n, "assignment requires explicit local-state verification") }

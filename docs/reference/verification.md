@@ -134,7 +134,7 @@ Use `--max-loop-iterations N` (1–32 per loop invocation) to enable
 resolved builtin with one to three i64 arguments. Range arguments are
 computed once; signed steps and runtime zero-step errors are modeled.
 Local `let mut` value bindings and assignment statements (`=`,
-integer `+=`, `-=`, `*=`, `/=`) are enabled in the function and loop bodies.
+integer `+=`, `-=`, `*=`, `/=`, `%=`) are enabled in the function and loop bodies.
 Array, Matrix and Struct paths rebuild their containers inside-out, retaining
 copied values, with bounds and integer-overflow safety checks. Array iteration
 captures a snapshot of the iterable, with the same cutoff obligation as range.

@@ -49,6 +49,7 @@ func TestCompoundAssignmentPrecedence(t *testing.T) {
 	for _, tc := range []struct{ input, want string }{
 		{"a += b *= 2 + 3", "(a += (b *= (2 + 3)))"},
 		{"a = b -= 3", "(a = (b -= 3))"},
+		{"a %= b += c * d", "(a %= (b += (c * d)))"},
 		{"a /= b = c", "(a /= (b = c))"},
 		{"a += b * c", "(a += (b * c))"},
 	} {

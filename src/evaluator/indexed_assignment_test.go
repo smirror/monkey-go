@@ -11,6 +11,7 @@ func TestIndexedUpdatesPreserveAliases(t *testing.T){
 		{"let a={\"k\":[1,2]}; let mut b=a; b[\"k\", -1]+=40; (a[\"k\"],b[\"k\"])","([1, 2], [1, 42])"},
 		{"let mut a={}; a[\"x\"]=40; a[\"x\"]+=2","42"},
 		{"let mut a={\"x\":none()}; a[\"x\"]=42; a[\"x\"]","42"},
+		{"let mut a=[17]; let mut n=0; let idx=fn(){n+=1;0}; a[idx()]%=5; (a,n)","([2], 1)"},
 		{"let mut a=[0]; a[0]=42","42"},
 		{"let a=[1]; let f=fn(mut x){x[0]=42; x}; (a,f(a))","([1], [42])"},
 		{"let mut a=[[0]]; let mut n=0; let idx=fn(){n+=1;0}; a[idx(), idx()]=42; (a,n)","([[42]], 2)"},

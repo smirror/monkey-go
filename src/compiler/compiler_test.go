@@ -36,6 +36,7 @@ func assertSameValue(t *testing.T, actual, expected object.Object) {
 func TestCheckedBytecodeMatchesInterpreter(t *testing.T) {
 	for _, source := range []string{
 		"", "42", "()", "true", "\"text\"", "1.5", "let x: f64 = 42; x",
+		"let mut x = 17; x %= 5; x", "let mut x: i32 = -17; x %= 5; x",
 		"let mut x = 1; x = 2; x", "let x = 1; let x = \"s\"; x",
 		"1 + 2 * 3", "-42", "!(1 == 2)", "1.5 + 2", "9007199254740993 > 9007199254740992.0",
 		"\"a\" + \"b\"", "if (true) { 42 } else { 0 }", "if (false) { 1 } else { 2 }",
@@ -71,7 +72,7 @@ func TestCheckedBytecodeMatchesInterpreter(t *testing.T) {
 }
 
 func TestCheckedBytecodeRuntimeErrors(t *testing.T) {
-	for _, source := range []string{"1 / 0", "9223372036854775807 + 1", "1 % 0", "1.0 / 0.0", "let h = {1: 1 / 0}; h", "let h = {(1 / 0): 2}; h"} {
+	for _, source := range []string{"1 / 0", "9223372036854775807 + 1", "1 % 0", "let mut x = 7; x %= 0", "1.0 / 0.0", "let h = {1: 1 / 0}; h", "let h = {(1 / 0): 2}; h"} {
 		t.Run(source, func(t *testing.T) {
 			p, reports := compiler.Compile(engine.AnalyzeTypes("vm.mk", source))
 			if len(reports) != 0 {

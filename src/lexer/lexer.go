@@ -63,7 +63,7 @@ func advancePosition(pos token.Position, current, previous rune, size int) token
 }
 
 var singleCharacterTokens = map[rune]token.TokenType{
-	'%': token.MODULO, ';': token.SEMICOLON, '?': token.QUESTION,
+	';': token.SEMICOLON, '?': token.QUESTION,
 	':': token.COLON, ',': token.COMMA, '(': token.LPAREN, '.': token.DOT,
 	')': token.RPAREN, '{': token.LBRACE, '}': token.RBRACE,
 	'[': token.LBRACKET, ']': token.RBRACKET,
@@ -77,6 +77,7 @@ var twoCharacterTokens = map[rune]struct {
 	'+': {'=', token.PLUS_ASSIGN, token.PLUS},
 	'-': {'=', token.MINUS_ASSIGN, token.MINUS},
 	'*': {'=', token.ASTERISK_ASSIGN, token.ASTERISK},
+	'%': {'=', token.MODULO_ASSIGN, token.MODULO},
 	'/': {'=', token.SLASH_ASSIGN, token.SLASH},
 	'=': {'=', token.EQ, token.ASSIGN},
 	'!': {'=', token.NOT_EQ, token.BANG},

@@ -168,7 +168,7 @@ Precedence, highest first:
 | Equality | ==, != | Left |
 | Logical AND | && | Left |
 | Logical OR | logical OR (two vertical bars) | Left |
-| Assignment | =, +=, -=, *=, /= | Right |
+| Assignment | =, +=, -=, *=, /=, %= | Right |
 
 Parentheses override grouping. Ordered comparisons are binary, not mathematical
 comparison chains. && and logical OR return Boolean results and do not evaluate

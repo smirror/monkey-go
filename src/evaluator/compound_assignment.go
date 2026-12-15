@@ -11,6 +11,7 @@ var compoundOperators = map[string]string{
 	token.MINUS_ASSIGN:    token.MINUS,
 	token.ASTERISK_ASSIGN: token.ASTERISK,
 	token.SLASH_ASSIGN:    token.SLASH,
+	token.MODULO_ASSIGN:   token.MODULO,
 }
 
 func forceBinding(value object.Object) object.Object {

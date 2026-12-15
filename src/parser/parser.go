@@ -11,7 +11,7 @@ import (
 const (
 	_ int = iota
 	LOWEST
-	ASSIGN_PREC // =, +=, -=, *=, /=
+	ASSIGN_PREC // =, +=, -=, *=, /=, %=
 	OR_PREC     // ||
 	AND_PREC    // &&
 	EQUALS      // ==
@@ -29,6 +29,7 @@ var precedencs = map[token.TokenType]int{
 	token.MINUS_ASSIGN:    ASSIGN_PREC, // -=
 	token.ASTERISK_ASSIGN: ASSIGN_PREC, // *=
 	token.SLASH_ASSIGN:    ASSIGN_PREC, // /=
+	token.MODULO_ASSIGN:   ASSIGN_PREC, // %=
 	token.OR:              OR_PREC,     // ||
 	token.AND:             AND_PREC,    // &&
 	token.EQ:              EQUALS,      // ==
@@ -123,6 +124,7 @@ func New(l *lexer.Lexer) *Parser {
 	p.registerInfix(token.MINUS_ASSIGN, p.parseAssignExpression)
 	p.registerInfix(token.ASTERISK_ASSIGN, p.parseAssignExpression)
 	p.registerInfix(token.SLASH_ASSIGN, p.parseAssignExpression)
+	p.registerInfix(token.MODULO_ASSIGN, p.parseAssignExpression)
 
 	//2つトークンに読み込む。curTokenとpeekTokenの両方がセットされる。
 	p.nextToken()
