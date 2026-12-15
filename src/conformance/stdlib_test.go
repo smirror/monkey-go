@@ -63,6 +63,7 @@ func benchmarkStandardSubmissions(b *testing.B, newSession Factory) {
 		{"sqrt", `match import("std:math").sqrt(1764.0){Ok(v)=>i64(v),Err(_)=>0}`},
 		{"bytes", `let b=import("std:bytes");match b.readU32BE(b.u32BE(42)){Some(v)=>i64(v),None=>0}`},
 		{"csv", `match import("std:csv").decode("a,b\n1,2\n"){Ok(rows)=>40+rows.len(),Err(_)=>0}`},
+		{"json", `let j=import("std:json");match j.decode("[42,null]"){Ok(j.Value.List(xs))=>40+xs.len(),_=>0}`},
 		{"import", `import("std:seq");42`},
 		{"fold", `import("std:seq").fold(range(7).iter(),21,fn(a,n){a+n})`},
 	} {

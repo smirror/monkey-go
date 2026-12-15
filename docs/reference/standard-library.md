@@ -46,7 +46,7 @@ consists of the names in each module's final export map. Importing a module adds
 no global function or receiver method. The sources are compiled into the
 same release as the executable or Go host. Changing them requires a rebuild.
 
-The names `std:seq`, `std:option`, `std:math`, `std:bytes` and `std:csv`
+The names `std:seq`, `std:option`, `std:math`, `std:bytes`, `std:csv` and `std:json`
 are exact and independent of the importer's location. An unknown `std:`
 name fails during checking and is
 never sent to a host loader. Ordinary paths such as `seq.mk` still require
@@ -138,6 +138,64 @@ roundTrip(rows) // Ok([[id, name], [01, Lima, Perú]])
 - The text and encoded output are each limited to 1 MiB. A table can have
   at most 65,536 fields in total. Exceeding a limit gives `Err(too_large)`.
   These functions perform no file operations.
+
+### JSON
+
+`std:json` exports a recursive enum `Value` and two functions.
+`decode(String)` returns `Result[Value, String]`. `encode(Value)` returns
+`Result[String, String]`. Import the module with an immutable binding
+to name its variants, including in [patterns](pattern-matching.md).
+
+| Variant | JSON representation |
+| --- | --- |
+| `Null` | The literal `null`. An absent key, Monkey `None` and Unit remain distinct. |
+| `Boolean(Bool)` | `true` or `false` |
+| `Number(String)` | One JSON number token, preserving digits, exponent spelling and negative zero |
+| `Text(String)` | A Unicode string |
+| `List([Value])` | An ordered array of JSON values |
+| `Object([(String, Value)])` | Members in input order, with unique names |
+
+```monkey
+let json = import("std:json")
+fn readId(text: String) -> Result[String, String] {
+    let doc = json.decode(text)?
+    if let json.Value.Object(fields) = doc {
+        for (key, value) in fields {
+            if key == "id" {
+                if let json.Value.Number(digits) = value { return ok(digits) }
+            }
+        }
+    }
+    err("missing_id")
+}
+readId("{\"id\":9007199254740993,\"note\":null}") // Ok(9007199254740993)
+```
+
+```monkey
+let json = import("std:json")
+let value = json.Value.Object([
+    ("n", json.Value.Number("-0.00E+2")),
+    ("note", json.Value.Null)
+]);
+json.encode(value) // Ok({"n":-0.00E+2,"note":null})
+```
+
+The decoder accepts one complete JSON value and surrounding JSON
+whitespace. It rejects trailing data, malformed escapes and unpaired
+surrogates with `Err(invalid_json)`. The encoder emits compact text without
+a final newline. Escaping and whitespace can change. `Number` is distinct
+from `Text` and never passes through `f64`. Constructing a `Number` does
+not validate its contents. Encoding it requires exactly one number with
+no surrounding whitespace or the result is `Err(invalid_number)`.
+
+Both directions use Go's `encoding/json/jsontext` token stream. Duplicate
+object keys after escape decoding give `Err(duplicate_key)`. Keys use
+exact spelling without Unicode normalization. At most 64 arrays and
+objects may be open at once (`Err(too_deep)`). Count every value including
+the root and containers, excluding member names. More than 65,536 values
+or more than 1 MiB of input or output text gives `Err(too_large)`.
+Invalid UTF-8 in the input text gives `Err(invalid_utf8)`. Convert to
+application types explicitly by matching the relevant variants.
 
 ## Type inspection and explicit conversions
 
