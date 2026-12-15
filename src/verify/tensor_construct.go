@@ -15,7 +15,11 @@ func (e *encoder) tensorConstructor(n *ast.CallExpression, op string, env bindin
 	}
 	target := e.nodeType(n)
 	if op == "zeros" {
-		return e.tensorZeros(target, arg)
+		out, err := e.tensorZeros(target, arg)
+		if err != nil {
+			return term{}, err
+		}
+		return e.literalShape(out, n.Arguments[0], nil), nil
 	}
 	fixed := target.Arguments()[0]
 	rank, _ := fixed.SequenceRank()
@@ -63,11 +67,11 @@ func (e *encoder) tensorReshape(receiver, shape term, t *types.Type) (term, erro
 }
 
 func (e *encoder) reshapeError(count string) (string, error) {
-	invalid, err := e.message("invalid tensor dimension")
+	invalid, err := e.message(sequence.InvalidDimension)
 	if err != nil {
 		return "", err
 	}
-	failure, err := e.message("tensor shape mismatch or overflow")
+	failure, err := e.message(sequence.InvalidReshape)
 	if err != nil {
 		return "", err
 	}

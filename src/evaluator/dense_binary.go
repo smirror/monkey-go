@@ -2,6 +2,7 @@ package evaluator
 
 import(
 	"monkey-go/src/object"
+	"monkey-go/src/sequence"
 	"monkey-go/src/types"
 	"slices"
 )
@@ -16,8 +17,8 @@ func evalDenseBinary(op string,left denseOperand,rightValue object.Object,checke
 }
 func denseZip(op string,left,right *object.Tensor,element *types.Type)object.Object{
 	shape:=left.Shape()
-	if !slices.Equal(shape,right.Shape()){return denseFailure("elementwise arithmetic requires equal shapes; use broadcastTo explicitly")}
-	if left.Len()>maxTensorZeroElements{return denseFailure("elementwise output size limit")}
+	if !slices.Equal(shape,right.Shape()){return denseFailure(sequence.UnequalShapes)}
+	if left.Len()>maxTensorZeroElements{return denseFailure(sequence.ElementwiseLimit)}
 	values:=make([]object.Object,left.Len())
 	operator:=denseOperator(op)
 	for i:=range values{

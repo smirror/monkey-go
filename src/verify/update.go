@@ -32,7 +32,7 @@ func (s valueSlot) replace(e *encoder,v term)term {
 	case types.Array,types.Tensor,types.Matrix:
 		m:=e.sequenceLayout(p)
 		data:=sequenceReplace(m.data,s.position,v.value)
-		return e.result(p.typ,e.packSequence(p.typ,m.shape,data),"true")
+		return e.sameShape(e.result(p.typ,e.packSequence(p.typ,m.shape,data),"true"),p)
 	default:
 		panic("unvalidated value update slot")
 	}

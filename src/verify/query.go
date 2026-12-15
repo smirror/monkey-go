@@ -56,6 +56,7 @@ type encoder struct {
 	next, budget int
 	usesFloat, usesBits bool
 	tensorFunctions bool
+	knownShapes map[string][]int
 	layouts map[types.ID]layout
 	registering map[types.ID]int
 	pending []pendingLayout
@@ -81,6 +82,7 @@ func BuildWithModules(checked *typecheck.Result, options Options, snapshots []ty
 	if err:=options.validate();err!=nil{return Query{},err}
 	e := encoder{
 		proofUnit:newProofUnit(checked),
+		knownShapes: make(map[string][]int),
 		active: make(map[*ast.FunctionLiteral]int), budget: 4096,
 		maxRecursionDepth: options.MaxRecursionDepth,
 		maxLoopIterations: options.MaxLoopIterations,

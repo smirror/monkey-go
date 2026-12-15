@@ -72,7 +72,8 @@ func (e *encoder) widenTensor(n ast.Node, v term, t *types.Type) (term, error) {
 		return term{}, unsupported(n, "unsupported type widening")
 	}
 	m := e.sequenceLayout(v)
-	return e.result(t, e.layouts[t.ID()].construct(0, []string{m.shape, m.data}), v.safe), nil
+	out := e.result(t, e.packSequence(t, m.shape, m.data), v.safe)
+	return e.sameShape(out, v), nil
 }
 
 func canWidenRank(source, target *types.Type) bool {

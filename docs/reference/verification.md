@@ -223,6 +223,33 @@ remaining coordinates on the first miss. Get evaluates every argument.
 The existing bounded stateful verification mode also models snapshot
 updates and includes rank and bounds failures in its safety obligations.
 
+### Operations with known shapes
+
+Array and Matrix literals may contain symbolic elements. Literal shapes
+passed to zeros and successful reshape/broadcastTo calls also make their
+dimensions known. For these inputs the verifier expands transpose,
+sliceAxis, Matrix.toArray, map with an eager function literal, axis
+sum/min/max, add/sub/mul/div and matmul into logical element operations.
+It handles vector products, explicit batches, zero inner dimensions and
+empty reduction axes. The SMT query checks every multiplication and
+addition in the same order as the scalar implementation. In particular,
+a final sum in range cannot erase an earlier overflow.
+
+```monkey
+fn identity(x:i64) {
+    let m = [x,2;3,4]
+    m.matmul([1,0;0,1]).unwrapOr([0;]) == m
+}
+```
+
+Axes, bounds and permutations must be literals. These operations share
+the query expansion budget with calls and control flow. A missing shape,
+excessive expansion, an unknown callback or a nonlocal capture used by
+a callback produces a verification diagnostic. The verifier never
+truncates a view or contraction. Invalid axes are safety failures.
+Recoverable shape errors keep the runtime Result payload, and unwrapOr
+evaluates its fallback even when the result is known to be Ok.
+
 ## Concrete generic calls
 
 The selected verification function remains monomorphic. Its checked direct calls

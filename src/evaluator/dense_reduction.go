@@ -2,6 +2,7 @@ package evaluator
 
 import(
 	"monkey-go/src/object"
+	"monkey-go/src/sequence"
 	"monkey-go/src/types"
 	"monkey-go/src/builtin"
 )
@@ -17,7 +18,7 @@ func evalDenseReduction(op string,t *object.Tensor,axisValue object.Object,check
 }
 
 func finishDenseReduction(op string,lanes *object.AxisReduction,element *types.Type)object.Object{
-	if op!="dense_sum"&&hasEmptyLane(lanes){return denseFailure("empty reduction axis")}
+	if op!="dense_sum"&&hasEmptyLane(lanes){return denseFailure(sequence.EmptyAxis)}
 	values:=make([]object.Object,lanes.Len())
 	for i:=range values{
 		value:=reduceLane(op,lanes,i,element)

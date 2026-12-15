@@ -61,9 +61,9 @@ func TensorBroadcastTo(args ...object.Object)object.Object{
 	coords,ok:=integerCoordinates(args[1])
 	if !ok{return runtimeError("shape must be an array of integers")}
 	shape,ok:=validDenseShape(coords)
-	if !ok{return Err(&object.String{Value:"invalid tensor dimension"})}
+	if !ok{return Err(&object.String{Value:sequence.InvalidDimension})}
 	out,ok:=t.BroadcastTo(shape,denseLogicalLimit)
-	if !ok{return Err(&object.String{Value:"tensor broadcast shape mismatch, overflow or allocation limit"})}
+	if !ok{return Err(&object.String{Value:sequence.InvalidBroadcast})}
 	return Ok(out)
 }
 
