@@ -41,10 +41,16 @@ let add = fn(a: i64, b: i64) -> i64 { a + b };
   Immutable Option/Result payloads can widen; ok/err without context use
   Never for the inactive tag's payload. unwrapOr() joins fallback and payload.
 - Function parameters infer from an expected callable signature, direct
-  argument types, annotations or equality constraints. Unresolved arithmetic
-  overloads require annotation rather than guessing i64. Recursion uses a
-  provisional signature and may require explicit result/parameter types.
-  Direct immutable function literals may generalize unresolved signature
+  argument types, annotations or equality constraints. Overloaded arithmetic,
+  bitwise and ordering expressions can use later calls in the same submission.
+  For example, `fn add(x,y){ x+y }; add(1,2.5)` infers `fn(i64,f64)->f64`.
+  Operands of one pending overload share a single signature across all uses.
+  A result annotation of `i64` fixes both operands of `+`. With only `f64`
+  as the result, mixed inputs are also possible and need more context.
+  The checker rejects ambiguous or conflicting uses before executing any code.
+  Recursive calls use a provisional signature. A direct recursive alternative
+  can take its type from a base case. Recursive container types still fail.
+  Direct immutable function literals may generalize independent signature
   variables not captured from an outer environment. Uses instantiate fresh
   variables. Proven quantified callables survive immutable aliases and
   annotated higher-rank boundaries. Mutable cells are not implicitly generalized.
