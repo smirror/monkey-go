@@ -13,6 +13,8 @@ func (c *checker) callbackBuiltin(call *builtinInvocation) *types.Type {
 		return c.mapCollection(call)
 	case "filter":
 		return c.filterCollection(call)
+	case "use":
+		return c.useStream(call)
 	default:
 		return c.arrayCallback(call)
 	}

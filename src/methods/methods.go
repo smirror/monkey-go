@@ -20,6 +20,7 @@ var operations = map[string]string{
 	"collect": "collect",
 	"next": "next",
 	"close": "close",
+	"use": "use",
 	"take": "take",
 	"filter": "filter",
 	"sort": "sort",

@@ -18,6 +18,46 @@ first // Ok([3, 2]) with lines "one", "", "hi"
 | next() | Result[Option[T],String] |
 | collect() | Result[Array[T],String] |
 | close() | Result[Unit,String] |
+| use(fn(Stream[T]) -> Result[U,String]) | Result[U,String] |
+
+## Scoped reads
+
+Use `use` for a prefix whose length depends on the data. For example, a
+reader can stop at the first empty line and leave the remaining input
+available to its caller.
+
+```monkey
+let header = input_stream().use(fn(lines) {
+    let mut fields = 0
+    while let Some(line) = lines.next()? {
+        if line == "" { break }
+        fields += 1
+    }
+    ok(fields)
+});
+(header, input()) // (Ok(2), Ok(Some(body))) with "A\nB\n\nbody\n"
+```
+
+- Entry reserves the input without reading. Missing permission, a closed
+  cursor or a conflicting lease fails before the callback runs. A nested
+  `use` on this cursor returns `Err(stream_busy)`. The first read still
+  selects the pipeline, so the callback can derive a map or filter first.
+  An already selected pipeline may enter its own scope.
+- The callback runs once. A `return`, a propagated `Err` via `?` or a
+  diagnostic exits the callback and triggers cleanup. A `break` exits its
+  loop only. Cleanup runs when the callback itself exits. EOF, a completed
+  `take` or explicit `close` may release the input sooner.
+- Cleanup closes the shared cursor, even if never read. Keeping or returning
+  an alias cannot prolong the lease. Read and callback diagnostics and a
+  returned `Err` take precedence over a cleanup failure. A successful
+  callback becomes `Err(close_error)` if closing failed. Calling `close`
+  again reports the same close result and does not close the reader twice.
+
+Explicit `close` is useful when a REPL deliberately keeps a cursor between
+submissions. It requires every early exit to remember the handle. A general
+`defer` or `with` would need cleanup order and control-flow rules across
+arbitrary scopes, including top-level submissions. A callback gives both
+engines one existing call boundary and leaves ordinary values unchanged.
 
 ## Ownership and termination
 
@@ -39,7 +79,7 @@ first // Ok([3, 2]) with lines "one", "", "hi"
   `Err(stream_consumed)`. A terminal operation never reopens or rewinds.
 - close on any alias ends the whole pipeline and is idempotent. A reentrant
   close returns `Err(stream_busy)`. Retain a handle during incremental use
-  and close it **before** leaving early (including return, break or ?).
+  and close it **before** leaving early, or use a scoped callback.
   Dropping an unfinished cursor does not release the input. Prefer input()
   for one line, or take(n).collect() for automatic cleanup. No implicit
   for-in, yield or conversion from a replayable Iterator is provided.
@@ -60,6 +100,13 @@ once to interrupt a blocked read. Its Close must be safe during Read.
 The scanner checks cancellation on both sides of a read, including buffered
 lines. Arbitrary Monkey callbacks run to their usual exit. Session operations
 are serialized. Stream grants no network or filesystem access.
+
+The scanner buffer is limited to 1 MiB including the delimiter. Exceeding
+it is an I/O failure. `collect()` has no total element or byte limit.
+Put `take(n)` before filtering to bound the number of input lines.
+Placing it after filtering bounds only the output count. Hosts needing a
+byte budget must also bound the reader. Closing a reader cannot preempt
+CPU-bound callback code.
 
 ## Measurement
 

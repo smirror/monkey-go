@@ -55,6 +55,21 @@ func (c *checker) filterCollection(call *builtinInvocation) *types.Type {
 		return nil
 	}
 }
+
+func (c *checker) useStream(call *builtinInvocation) *types.Type {
+	receiver := c.builtinArg(call, 0, nil)
+	if receiver.Kind() != types.Stream {
+		c.errorAt(call.node.Span(), "use requires Stream")
+		return nil
+	}
+	result := typeArgument(call.expected, types.Result, 0)
+	if result == nil {
+		result = types.FreshVariable()
+	}
+	wanted := construct(types.Result, result, types.Text)
+	return c.callbackResult(call, []*types.Type{receiver}, wanted)
+}
+
 func (c *checker) streamBuiltin(call *builtinInvocation, receiver *types.Type) *types.Type {
 	element := receiver.Arguments()[0]
 	result := types.UnitType

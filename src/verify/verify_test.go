@@ -55,6 +55,7 @@ func TestRejectUnsupportedVerification(t *testing.T) {
 		{`fn f(x:i64){f"value={x}"}`,verify.Options{Function:"f"}},
 		{"fn f(){input_stream().next()}",verify.Options{Function:"f"}},
 		{"fn f(x:Stream[String]){x.close()}",verify.Options{Function:"f"}},
+		{"fn f(){input_stream().use(fn(x){x.next()})}",verify.Options{Function:"f"}},
 		{"fn f(x:i64){print(x); x}",verify.Options{Function:"f"}},
 		{"fn f(x:i64)->i64{f(x)}",verify.Options{Function:"f"}},
 		{"fn f[T](x:T){x}",verify.Options{Function:"f"}},

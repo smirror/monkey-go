@@ -19,6 +19,7 @@ type streamCursor struct {
 	lines    *programio.Lines
 	owner    *Stream
 	busy     bool
+	scoped   bool
 	closed   bool
 	closeErr object.Object
 }
@@ -60,6 +61,15 @@ func (s *Stream) Take(n int64) *Stream {
 }
 
 func (s *Stream) claim() object.Object {
+	if failure := s.reserve(); failure != nil {
+		return failure
+	}
+	s.owner = s
+	return nil
+}
+
+// A scope leases input immediately, but only the first read selects a pipeline.
+func (s *Stream) reserve() object.Object {
 	switch {
 	case s.busy:
 		return inputFailure("stream_busy")
@@ -69,17 +79,18 @@ func (s *Stream) claim() object.Object {
 		return inputFailure("stream_busy")
 	case s.lines == nil:
 		return inputFailure("input_unavailable")
+	case s.scoped:
+		return nil
 	case !s.lines.Acquire():
 		return inputFailure("stream_busy")
 	default:
-		s.owner = s
 		return nil
 	}
 }
 
 func (s *Stream) finish(failure object.Object) object.Object {
 	s.closed = true
-	if s.owner != nil && s.lines.Release() != nil {
+	if s.lines != nil && s.lines.Release() != nil {
 		s.closeErr = inputFailure("close_error")
 	}
 	s.lines = nil

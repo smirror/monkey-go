@@ -235,4 +235,5 @@ both operations return `Err(permission_denied)`. A module root only allows
 source resolution. CLI REPL sessions do not grant general file access.
 InputStream is a zero-operand instruction that captures the current input
 grant without reading. CollectionMember dispatches lazy stream transforms,
-next, collect and close. See [one-shot streams](../../docs/design/stream-boundary.md).
+next, collect, use and close. The scoped callback runs on the same VM.
+Returning a diagnostic still releases the input lease. See [one-shot streams](../../docs/design/stream-boundary.md).

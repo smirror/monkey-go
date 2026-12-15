@@ -42,3 +42,18 @@ func TestVMStream(t *testing.T){
  if result.Value.Inspect()!="(Ok(Some(3)), Ok(()), Ok(Some(next)))"{t.Fatal(result.Value)}
 
 }
+
+func TestVMStreamUse(t *testing.T) {
+	program, reports := compiler.Compile(engine.AnalyzeTypes("scope.mk", `let n=21;(input_stream().use(fn(s){let line=s.next()?;ok(n*line.unwrapOr("").len())}),input())`))
+	if len(reports) != 0 {
+		t.Fatal(reports)
+	}
+	lines := programio.NewLines(strings.NewReader("ab\ntail"))
+	result := RunWithOptions(program, Options{Stdin: lines})
+	if len(result.Diagnostics) != 0 || lines.Busy() {
+		t.Fatal(result.Diagnostics)
+	}
+	if result.Value.Inspect() != "(Ok(42), Ok(Some(tail)))" {
+		t.Fatal(result.Value)
+	}
+}
