@@ -3,6 +3,7 @@ package object
 import (
 	"math"
 	"monkey-go/src/types"
+	"strings"
 	"testing"
 )
 
@@ -21,4 +22,13 @@ func TestFixedNumericIdentityAndExactOrder(t *testing.T) {
 	if _,err:=EqualValues(&Float32{Value:float32(math.Inf(1))},f);err==nil {t.Fatal("nonfinite equality accepted")}
 	if _,ok:=NewFixedInteger(types.I32,math.MaxInt32+1);ok {t.Fatal("invalid integer accepted")}
 	if _,ok:=NewFixedInteger(types.F32,0);ok {t.Fatal("float descriptor accepted as integer")}
+}
+
+func TestFixedIntegerTags(t *testing.T) {
+	for _, typ := range []*types.Type{types.I8, types.I16, types.I32, types.I128, types.U8, types.U16, types.U32, types.U64, types.U128} {
+		n, ok := NewFixedInteger(typ, 1)
+		if !ok || string(n.Type()) != strings.ToUpper(typ.String()) {
+			t.Errorf("unexpected tag for %s", typ)
+		}
+	}
 }
