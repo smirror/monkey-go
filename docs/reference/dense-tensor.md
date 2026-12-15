@@ -1,15 +1,11 @@
 # Dense Matrix and Tensor
 
-> Array and Matrix are the canonical rank-one and rank-two Tensor types.
-> The typed interpreter supports fixed ranks, dynamic rank, shape inference
-> and explicit rank narrowing. Backend support is described below.
+Array and Matrix are the rank-one and rank-two specializations of Tensor.
+Checked execution uses the same type rules in the interpreter and VM.
 
-## Tensor-first type family (design target)
+## Tensor type family
 
-The following decisions (Q1–Q13) are accepted for the migration in #465.
-They specify the target language; the current implementation is described below.
-
-### Types and rank (Q1 A, Q2 A, Q3 B, Q4 A)
+### Types and rank
 
 ```text
 Tensor[T, 1] == Array[T] == [T]
@@ -23,12 +19,10 @@ Array and Matrix denote the same types as their fixed-rank Tensor
 specializations; they are not independent nominal wrappers. Rank is the
 number of axes, not their lengths. Shape remains runtime metadata.
 The second type argument is a Tensor-specific nonnegative integer literal.
-Do not introduce rank parameters, rank arithmetic or general const generics
-in this migration. The implementation must bound and validate rank literals.
+Ranks range from 0 through 64. Rank variables, arithmetic and general
+constant type parameters are outside this grammar.
 
-Keep the existing array and semicolon matrix value literals:
-
-```text
+```monkey
 let a: [i64] = [1, 2, 3]
 let m: [i64;] = [1, 2; 3, 4]
 let jagged: [[i64]] = [[1, 2], [3]]
@@ -48,12 +42,19 @@ tensor. No implicit flattening or rectangularization.
 
 Fixed rank widens implicitly to runtime rank with the same element type,
 without changing the value, shape or storage semantics. Runtime rank
-narrows only through an explicit checked conversion (Option, None on failure).
+narrows through `Tensor.narrow` with a fixed-rank target. The result is
+`Some(value)` for a matching rank and `None` otherwise.
 A union context may widen to one uniquely matching alternative; an already
 assignable alternative takes precedence. Mixed unions requiring per-member
 representation changes are not implicitly converted. Distinct fixed ranks
 cannot be assigned to each other. Widening preserves the element type.
-Use `Tensor.narrow[Tensor[i64,2]](t)` to check for a matrix.
+
+```monkey
+let dynamic: Tensor[i64] = [1, 2; 3, 4];
+let matrix = Tensor.narrow[[i64;]](dynamic);
+let vector = Tensor.narrow[[i64]](dynamic);
+(matrix, vector) // (Some([1, 2; 3, 4]), None)
+```
 
 ### Choosing a union member
 
@@ -68,9 +69,9 @@ let choice: Result[Tensor[i64], String] | Result[Tensor[i64], Bool] = selected;
 selected.isOk()
 ```
 
-### Common API (Q5 A, Q6 A, Q7 C, Q8 B)
+### Common API
 
-| Operation | Target contract |
+| Operation | Contract |
 | --- | --- |
 | shape() | Array[i64], for every rank; replaces Matrix's tuple result |
 | rank() | i64, number of axes |
@@ -88,7 +89,9 @@ retain the existing value-or-None read contract and mutable-root update
 contract; negative indices and the existing nested-array indexing rules
 are preserved. Rank-zero lookup uses an empty coordinate array.
 
-```text
+```monkey
+let a = [1, 2, 3];
+let m = [1, 2; 3, 4];
 m.shape()            // [2, 2], not (2, 2)
 m.rank()             // 2
 m.size()             // 4
@@ -103,7 +106,7 @@ The same operations apply to the corresponding Tensor spelling.
 Dynamic-rank values require explicit transpose axes unless narrowed to
 rank two. An invalid permutation is a diagnostic.
 
-### Rank inference and transformations (Q9 B, Q10 B)
+### Rank inference and transformations
 
 Infer the static result rank from the number of elements in a shape
 array literal, even when individual axis lengths are runtime values.
@@ -111,7 +114,9 @@ A general shape expression without known length yields runtime rank;
 do not guess a rank from data flow. Extracting a shape literal to a
 variable can therefore lose static rank information.
 
-```text
+```monkey
+let a = [1, 2, 3];
+let m = [1, 2; 3, 4];
 Tensor.zeros[i64]([3])        // Array[i64]
 Tensor.zeros[i64]([2, 3])     // Matrix[i64]
 Tensor.zeros[i64]([2, 3, 4])  // Tensor[i64, 3]
@@ -129,11 +134,9 @@ Known input rank yields known output rank where guaranteed; unknown
 input rank remains unknown unless output rank is independently known.
 Rank-zero and distinct zero-sized shapes retain their existing meaning.
 
-### Conversion and rank-specific operations (Q11 B, Q12 A, Q13 A)
+### Conversion and rank-specific operations
 
-Eliminate conversions that only change an alias spelling; retain
-semantically meaningful rectangularization, nested-array conversion,
-flattening and explicit checked rank narrowing. Only shape-changing conversions and checked rank narrowing are exposed.
+Changing an alias spelling requires no conversion.
 `flatten()` returns rank one in logical row-major order (without recursively
 flattening nested element values). `toArray()` is the explicit
 rank-two-to-nested-Array conversion. `toMatrix()` retains fallible rectangularization. Use a dynamic Tensor
@@ -146,50 +149,17 @@ row-wise or flat iteration is not implicit. Map remains shape-preserving
 for every rank. Ordinary arrays still support nonnumeric, union, nominal,
 callable and optional elements.
 
-Expose elementwise numeric operations and reductions across ranks for
-supported element types; matmul retains rank and shape requirements.
-Do not introduce implicit broadcasting, scalar or width coercion,
-or overloaded arithmetic operators. Preserve existing explicit
-broadcasting operations and Result/diagnostic distinctions. The
-exact all-elements reduction overload (for example sum()) and final
-conversion method names require an API-level migration review;
-axis-based reductions retain the rank-removal contract. Batch/vector
-products follow the explicit shape rules below.
+Numeric methods support equal element types across ranks. Reductions take
+an explicit axis. See [numeric operations](#numeric-operations) for empty
+axes, vector and batch products, shape errors and arithmetic diagnostics.
 
-### Implementation and acceptance
+## Storage and execution
 
-The type descriptor, substitution, nominal arguments, unions, aliases,
-module export and REPL must preserve rank identity. The runtime may keep
-specialized packed, chunked, boxed or dense storage; sharing shape/stride/
-offset semantics does not require identical physical layout for every rank.
-Preserve rank-one Array operations and the existing Matrix/Tensor numerical
-operations. Preserve supported VM/SMT subsets, and diagnose unsupported
-ranks rather than silently changing semantics. Add tests for equivalent
-type spellings (including `[T;]` and nested shorthand), rejected
-`[T; N]` annotations, static and dynamic rank boundaries, literal-shape rank
-inference, coordinate arities, empty shapes, rank-zero, alias-independent
-methods, value updates and conversions. Compare existing array/storage
-and dense workloads for allocations, retained memory and runtime.
-No performance improvement is assumed before measurement.
-
-The design choices are settled; the implementation and acceptance tests
-are staged. The current APIs are documented below.
-
-Matrix remains rank two. Tensor[T] has runtime rank and shape.
-Fixed-rank annotations `Tensor[T,N]` support ranks 0 through 64; the rank
-is an integer literal, not a generic parameter. Rank 1 and 2 still denote
-Array and Matrix. The explicit checked conversion
-`Tensor.narrow[Tensor[i64,3]](t)` returns `Option[Tensor[i64,3]]` for a
-runtime-rank `Tensor[i64]`, with None on rank mismatch. Rank 1 and 2
-narrowing produces the existing Array/Matrix runtime representation.
-`map`, `transpose` and `sliceAxis` preserve fixed rank. A literal shape
-in `zeros`, `reshape` and `broadcastTo` determines the result rank;
-a nonliteral shape produces dynamic rank.
 `shape()` returns `Array[i64]` for Array, Matrix and Tensor. For example,
 `[1, 2].shape()` is `[2]`, `[1, 2;].shape()` is `[1, 2]`, and a rank-zero
 Tensor has shape `[]`. Matrix no longer returns a tuple. Axis lengths are
 fresh values; updating the returned shape does not change the receiver.
-Both use an immutable buffer with shape, stride and offset metadata.
+Matrix and Tensor views use an immutable buffer with shape, stride and offset metadata.
 Matrix transpose shares storage; updates copy logical order. Empty Matrix
 dimensions are valid (0,3 and 3,0 are distinct). Nested empty arrays
 convert to Matrix with zero columns; an empty outer array is 0x0.
@@ -243,7 +213,7 @@ sequence kinds also accept an explicit full axis permutation; Array accepts
 [0] or [-1] and preserves its value. Dynamic Tensor requires explicit axes.
 Tensor.transpose(axes) requires a complete permutation, including negative
 axes counted from the end. A duplicate or out-of-range axis is a diagnostic.
-Matrix and Tensor both support sliceAxis(axis,start,stop), a value operation
+Array, Matrix and Tensor support `sliceAxis(axis, start, stop)`, a value operation
 that preserves rank and clips signed half-open bounds. Invalid axes are
 diagnostics. Empty slices retain shape without retaining the backing buffer.
 Small slices (fewer than half the base's logical element slots) copy their

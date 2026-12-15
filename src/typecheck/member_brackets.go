@@ -8,16 +8,16 @@ import (
 // Commit only the chosen alternative's diagnostics and captures. The
 // other syntax is not part of execution or generic capture analysis.
 func (c *checker) chooseMemberBracket(index *ast.IndexExpression, typeArguments bool) bool {
-	alternatives:=c.result.Analysis.MemberBrackets[index]
-	if alternatives==nil {return true}
-	reports:=alternatives.ValueDiagnostics
-	if typeArguments {reports=alternatives.TypeDiagnostics}
-	if len(reports)!=0 {
-		c.result.Diagnostics=append(c.result.Diagnostics,reports...)
-		return false
+	alternatives := c.result.Analysis.MemberBrackets[index]
+	if alternatives == nil {
+		return true
 	}
-	if !typeArguments {alternatives.InstallValueCaptures(c.result.Analysis)}
-	return true
+	reports := alternatives.TypeDiagnostics
+	if !typeArguments {
+		reports = alternatives.SelectValue(c.result.Analysis)
+	}
+	c.result.Diagnostics = append(c.result.Diagnostics, reports...)
+	return len(reports) == 0
 }
 
 func (c *checker) memberBracketCall(node *ast.CallExpression,index *ast.IndexExpression,ret *returns) *types.Type {
