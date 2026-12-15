@@ -88,7 +88,11 @@ func (s denseStorage) reshape(shape []int) (denseStorage, bool) {
 	size,ok:=shapeSize(shape)
 	if !ok || size!=s.size {return denseStorage{},false}
 	out:=denseStorage{shape:slices.Clone(shape),strides:rowMajorStrides(shape,size),size:size}
-	if s.contiguous() {
+	if size > 1 && len(s.data) == 1 {
+		// Reshaping a repeated scalar keeps the zero-stride view.
+		clear(out.strides)
+		out.data = s.data
+	} else if s.contiguous() {
 		out.data=s.data
 		out.backing=s.backing
 		out.mode=s.mode

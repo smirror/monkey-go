@@ -49,8 +49,8 @@ func TestFilledTensorViewsAndFirstWrite(t *testing.T) {
 	}
 	shape[0] = 0
 	flat, ok := base.Reshape([]int{6})
-	if !ok {
-		t.Fatal("reshape failed")
+	if !ok || flat.storage.backingLen() != 1 {
+		t.Fatal("reshape did not preserve the repeated scalar")
 	}
 	view, ok := base.SliceAxis(1, 1, 3)
 	if !ok {

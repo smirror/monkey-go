@@ -168,6 +168,11 @@ func evalInfixExpression(operator string, left, right object.Object) object.Obje
 	if operator == "==" || operator == "!=" {
 		return evalEqualityExpression(operator, left, right)
 	}
+	_, leftInt := left.(*object.Integer)
+	_, rightInt := right.(*object.Integer)
+	if leftInt && rightInt {
+		return evalIntegerInfixExpression(operator, left, right)
+	}
 	if l,ok:=left.(object.DefinedValue);ok {
 		r,ok:=right.(object.DefinedValue)
 		if !ok || l.DefinedType().ID()!=r.DefinedType().ID(){return newError("defined scalar operands require the same type")}
