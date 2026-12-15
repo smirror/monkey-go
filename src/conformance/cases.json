@@ -705,6 +705,21 @@
     ]
   },
   {
+    "name": "macro-explicit-splice",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "macro offset(x) quote { fn(x) { x + unquote(x) } }; let x = 12; let add = offset(x + 1); add(29)",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
+          }
+        }
+      }
+    ]
+  },
+  {
     "name": "macro-unused",
     "steps": [
       {

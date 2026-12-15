@@ -16,6 +16,7 @@ func TestFormat(t *testing.T) {
 		{"fn f(x){\r  \nreturn  x\r}", "fn f(x) {\r  \n    return x\r}"},
 		{"let s=\"hé //  2\\n\";/* x /* y */ z */s", "let s = \"hé //  2\\n\"; /* x /* y */ z */ s"},
 		{`let s=f"v={1+ 2:04} and {f"{3}"}"`, `let s = f"v={1 + 2:04} and {f"{3}"}"`},
+		{"macro inc(x)quote{unquote(x)+1}", "macro inc(x) quote { unquote(x) + 1 }"},
 		{"let twice=macro(x){x+x};twice(21)", "let twice = macro(x) { x + x }; twice(21)"},
 		{"while true{\nbreak\n1\n}", "while true {\n    break\n    1\n}"},
 		{"if let Some(x)=v{print(x)}else{print(0)}", "if let Some(x) = v { print(x) } else { print(0) }"},
