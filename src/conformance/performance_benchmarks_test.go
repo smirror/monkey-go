@@ -13,6 +13,7 @@ import (
 	"monkey-go/src/semantic"
 	"monkey-go/src/typecheck"
 	"monkey-go/src/vm"
+	"monkey-go/src/vmrepl"
 	"testing"
 )
 
@@ -161,4 +162,31 @@ func BenchmarkPerformanceSessions(b *testing.B) {
 		requirePerformanceResult(b,result,"INTEGER","42")
 		if source.reads!=1 {b.Fatalf("cached module read %d times",source.reads)}
 	})
+}
+
+// A finite, identical 32-submission batch avoids measuring an unbounded
+// append-only code image and includes session startup in both backends.
+func BenchmarkPerformanceREPLBatch(b *testing.B){
+	factories:=[]struct{
+		name string
+		newSession func() interface{Execute(string,string)engine.Result}
+	}{
+		{"interp",func()interface{Execute(string,string)engine.Result}{return newPerformanceSession()}},
+		{"vm",func()interface{Execute(string,string)engine.Result}{return vmrepl.NewSession(vm.Options{Stdout:io.Discard})}},
+	}
+	for _,factory:=range factories{
+		b.Run(factory.name,func(b *testing.B){
+			b.ReportAllocs()
+			for b.Loop(){runREPLBatch(b,factory.newSession())}
+		})
+	}
+}
+
+func runREPLBatch(t testing.TB,s interface{Execute(string,string)engine.Result}){
+	requirePerformanceResult(t,s.Execute("repl.mk",performanceREPLSetup),"UNIT","()")
+	for range 32{requirePerformanceResult(t,s.Execute("repl.mk",performanceREPLCall),"INTEGER","42")}
+}
+
+func TestPerformanceVMREPLBatch(t *testing.T){
+	runREPLBatch(t,vmrepl.NewSession(vm.Options{Stdout:io.Discard}))
 }

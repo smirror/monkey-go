@@ -151,7 +151,7 @@ func (m *machine) recordUpdateOperation(inst bytecode.Instruction)*object.Error{
 	case bytecode.RecordCapture:return m.captureRecordPath(inst.Arg)
 	case bytecode.RecordCommit:return m.commitRecordPath(inst.Arg)
 	case bytecode.RecordNew,bytecode.RecordField:return m.recordOperation(inst)
-	default:return m.nominalOperation(inst)
+	default:return m.mixedUpdateOperation(inst)
 	}
 }
 
@@ -196,5 +196,13 @@ func (m *machine) sequence(inst bytecode.Instruction) *object.Error {
 
 func (m *machine) nominalOperation(inst bytecode.Instruction)*object.Error{
 	if inst.Op==bytecode.LoadRootMethod{return m.loadRootMethod(inst.Arg)}
+	if inst.Op==bytecode.Input{return m.readInput(inst.Arg)}
 	return m.dynamicOperation(inst)
+}
+
+func(m *machine) readInput(count uint32)*object.Error{
+	args,failure:=m.take(count)
+	if failure!=nil{return failure}
+	if m.input==nil{return invalid("missing VM input adapter")}
+	return m.push(m.input(args...))
 }

@@ -11,6 +11,7 @@ func (c *compiler) recordAssignment(node *ast.InfixExpression) {
 		c.fail(node,"unsupported compiled assignment target")
 		return
 	}
+	if indexedPath(path){c.mixedAssignment(node,path);return}
 	index,ok:=c.recordPath(node,path)
 	if !ok {return}
 	c.expression(path.Root)

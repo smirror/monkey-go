@@ -108,10 +108,11 @@ func TestMatrixLiteralRequiresInterpreter(t *testing.T) {
 	assertLoweringFailure(t, c, "unsupported compiled expression")
 }
 
-func TestIndexedAssignmentRequiresInterpreter(t *testing.T) {
+func TestIndexedAssignmentLowering(t *testing.T) {
 	c := testCompiler(t, "let mut a=[1]; a[0]=2")
 	c.statements(c.checked.Analysis.Program.Statements)
-	assertLoweringFailure(t, c, "assignment target")
+	if c.failure!=nil{t.Fatal(c.failure)}
+	if c.instructions[len(c.instructions)-1].Op!=bytecode.UpdateCommit{t.Fatal("missing path commit")}
 }
 
 func TestValueSliceRequiresInterpreter(t *testing.T) {
