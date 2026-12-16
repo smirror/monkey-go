@@ -156,6 +156,8 @@ Import `monkey-go/src/engine` and `os` (and `fmt` for this example). Sessions re
 
 The optional [C API](src/embedding/README.md) runs the checked interpreter or VM in a persistent session. The [C sample](src/embedding/testdata/host.c) registers a callback and calls a Monkey function. The [C++ sample](src/embedding/testdata/host.cpp) covers lifetime, threads and exceptions. Neither engine requires LLVM.
 
+[Lean, Haskell, Rust and Zig examples](src/embedding/README.md#additional-hosts) use the same C API to call Monkey and receive callbacks in the host language.
+
 ## Testing
 
 Run the [Monkey tests](docs/reference/source-tools.md#running-tests)

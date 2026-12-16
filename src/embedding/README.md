@@ -45,6 +45,40 @@ stripping or race instrumentation. CI checks races in the Go session tests
 and runs the shared library with cgo pointer checks. On the Mac we also
 ran both native hosts with `GOFLAGS=-race` on the Go library build.
 
+## Additional hosts
+
+Run one example from the repository root with its toolchain on `PATH`.
+The default command above still needs only Go, C and C++. Use `all` to
+run all six hosts against one shared library.
+
+```sh
+bash src/embedding/testdata/check.sh lean
+bash src/embedding/testdata/check.sh haskell
+bash src/embedding/testdata/check.sh rust
+bash src/embedding/testdata/check.sh zig
+bash src/embedding/testdata/check.sh all
+```
+
+Each example registers a host function `next`, loads [host.mk](testdata/host.mk)
+and calls `step` in the interpreter (1) and VM (2). Two calls with 40 return
+42 and 43 as the session counter increases. At the maximum signed 64-bit
+integer, `next` reports overflow. Monkey uses zero as the fallback and adds
+the counter, returning 3. The hosts also check both signed limits separately.
+CI exercises the same Monkey source in the Go session tests. Run the
+commands above to check the individual language bindings.
+
+| Tested on macOS arm64 | Integration |
+| --- | --- |
+| [Lean 4.37.0](testdata/Host.lean) | [C adapter](testdata/lean_host.c) for Lean IO results and the exported callback. |
+| [GHC 9.14.1](testdata/Main.hs) | [C adapter](testdata/haskell_host.c) for structs passed by value. Safe calls allow reentry into Haskell. The callback stays live through session close. |
+| [Rust 1.99.1](testdata/host.rs) | Direct calls with `#[repr(C)]`. Keep the declarations in sync with `libmonkey.h` when updating the library. |
+| [Zig 0.17.1](testdata/host.zig) | `zig translate-c` generates the bindings from the header at build time. |
+
+Lean checks the theorem `nextValue_exact` when compiling the example.
+For every `Int64` below its maximum, the Lean callback computes the
+mathematical sum `n + 1`. The C guard, cross-language conversions and
+Monkey execution are covered by runtime tests only.
+
 ## Session and calls
 
 1. Call `monkey_open(MONKEY_INTERP)` or `monkey_open(MONKEY_VM)`. Zero means

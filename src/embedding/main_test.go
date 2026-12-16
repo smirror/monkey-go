@@ -3,6 +3,7 @@
 package main
 
 import (
+	_ "embed"
 	"math"
 	"runtime"
 	"strings"
@@ -109,19 +110,33 @@ func TestDiagnosticPrefix(t *testing.T) {
 	}
 }
 
+//go:embed testdata/host.mk
+var hostSource string
+
 func TestCallbackLifetime(t *testing.T) {
-	id := monkey_open(2)
-	defer monkey_close(id)
-	fn := func(n int64) (int64, bool) { return n + 1, true }
-	register := func(s *session) result { return s.register("next", fn) }
-	if use(id, register).status != 0 || use(id, register).status == 0 {
-		t.Fatal("duplicate registration")
+	for name, id := range map[string]handle{"interp": monkey_open(1), "vm": monkey_open(2)} {
+		t.Run(name, func(t *testing.T) {
+			defer monkey_close(id)
+			fn := func(n int64) (int64, bool) {
+				if n == math.MaxInt64 {
+					return 0, false
+				}
+				return n + 1, true
+			}
+			register := func(s *session) result { return s.register("next", fn) }
+			if use(id, register).status != 0 || use(id, register).status == 0 {
+				t.Fatal("duplicate registration")
+			}
+			requireInt(t, monkey_eval(id, input(hostSource+"\ncheckedNext(1)")), 2)
+			runtime.GC()
+			requireInt(t, monkey_call_i64(id, input("checkedNext"), 41), 42)
+			requireInt(t, monkey_call_i64(id, input("identity"), math.MinInt64), math.MinInt64)
+			requireInt(t, monkey_call_i64(id, input("step"), 40), 42)
+			requireInt(t, monkey_call_i64(id, input("step"), 40), 43)
+			requireInt(t, monkey_call_i64(id, input("step"), math.MaxInt64), 3)
+			requireInt(t, monkey_eval(id, input(`host.callI64("unknown",1).unwrapOr(-1)`)), -1)
+		})
 	}
-	const src = `let host=import("std:host");fn run(x:i64){host.callI64("next",x).unwrapOr(0)};run(1)`
-	requireInt(t, monkey_eval(id, input(src)), 2)
-	runtime.GC()
-	requireInt(t, monkey_call_i64(id, input("run"), 41), 42)
-	requireInt(t, monkey_eval(id, input(`host.callI64("unknown",1).unwrapOr(-1)`)), -1)
 }
 
 func TestBusyAndPanic(t *testing.T) {
