@@ -13,6 +13,6 @@
     "docs:eval": "blume eval"
   },
   "devDependencies": {
-    "blume": "2.3.0"
+    "blume": "2.3.1"
   }
 }
