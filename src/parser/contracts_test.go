@@ -23,6 +23,12 @@ func TestContractSyntax(t *testing.T) {
 	if got := src[span.Start.Offset:span.End.Offset]; got != "requires { ensures < 4 } ensures(r) { r == ensures }" {
 		t.Fatalf("clause range %q", got)
 	}
+	checkContractCopy(t, fn)
+}
+
+func checkContractCopy(t *testing.T, fn *ast.FunctionLiteral) {
+	t.Helper()
+	c := fn.Contract
 	copyFn := ast.Modify(fn, func(node ast.Node) ast.Node { return node }).(*ast.FunctionLiteral)
 	copyFn.Contract.Result.Value = "changed"
 	if c.Result.Value != "r" || copyFn.Contract.Requires == c.Requires {

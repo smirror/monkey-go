@@ -20,7 +20,10 @@ func TestContractErasure(t *testing.T) {
 	}
 	a := compilePerformance(t, engine.AnalyzeTypes("a.mk", header+body))
 	b := compilePerformance(t, engine.AnalyzeTypes("b.mk", contracted))
-	if !bytes.Equal(a.Code, b.Code) || !slices.Equal(a.Constants, b.Constants) || a.Functions[0].Slots != b.Functions[0].Slots {
+	if !bytes.Equal(a.Code, b.Code) || !slices.Equal(a.Constants, b.Constants) {
 		t.Fatal("contract changed the emitted program")
+	}
+	if a.Functions[0].Slots != b.Functions[0].Slots {
+		t.Fatal("contract changed the number of local slots")
 	}
 }

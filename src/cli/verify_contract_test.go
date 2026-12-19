@@ -7,9 +7,14 @@ import (
 	"testing"
 )
 
-func TestContractExecutionAndExport(t *testing.T) {
+func contractProgram(t *testing.T) string {
+	t.Helper()
 	t.Setenv("PATH", t.TempDir())
-	path := writeProgram(t, "fn f(x:i64)->i64\n requires {1/0 == x}\n ensures(v){v/0==x}\n {x+1}\n print(f(41))")
+	return writeProgram(t, "fn f(x:i64)->i64\n requires {1/0 == x}\n ensures(v){v/0==x}\n {x+1}\n print(f(41))")
+}
+
+func TestContractExecution(t *testing.T) {
+	path := contractProgram(t)
 	for _, args := range [][]string{{"run", "--types"}, {"run", "--engine=vm"}} {
 		code, out, errOut := invoke(append(args, path), "")
 		if code != ExitOK || out != "42\n" || errOut != "" {
@@ -19,9 +24,16 @@ func TestContractExecutionAndExport(t *testing.T) {
 	if code, _, msg := invoke([]string{"run", path}, ""); code != ExitFailure || !strings.Contains(msg, "type annotations require static checking") {
 		t.Fatal(code, msg)
 	}
+}
+
+func TestContractExport(t *testing.T) {
+	path := contractProgram(t)
 	args := []string{"verify", "--function", "f", "--emit-smt"}
 	code, out, errOut := invoke(append(args, path), "")
-	if code != ExitOK || errOut != "" || !strings.HasSuffix(out, "(check-sat)\n") || strings.Contains(out, "verified") {
+	if code != ExitOK || errOut != "" {
+		t.Fatal(code, errOut)
+	}
+	if !strings.HasSuffix(out, "(check-sat)\n") || strings.Contains(out, "verified") {
 		t.Fatal(code, out, errOut)
 	}
 	code, _, errOut = invoke(append(args, "--requires", "p", path), "")
