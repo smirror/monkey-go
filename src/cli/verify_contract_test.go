@@ -41,7 +41,10 @@ func TestContractExport(t *testing.T) {
 		t.Fatal(code, out, errOut)
 	}
 	code, _, errOut = invoke(append(args, "--requires", "p", path), "")
-	if code != ExitFailure || !strings.Contains(errOut, path+":2:") || !strings.Contains(errOut, "duplicate --requires") {
+	if code != ExitFailure {
+		t.Fatal(code, errOut)
+	}
+	if !strings.Contains(errOut, path+":2:") || !strings.Contains(errOut, "duplicate --requires") {
 		t.Fatal(code, errOut)
 	}
 }
@@ -57,7 +60,10 @@ func TestVerifyContractNotes(t *testing.T) {
 	} {
 		args := append([]string{"verify", "--function", "f"}, strings.Fields(tc.flags)...)
 		code, out, errOut := invoke(append(args, writeProgram(t, tc.source)), "")
-		if code != ExitOK || errOut != "" || !strings.Contains(out, "f: verified\n"+tc.want) {
+		if code != ExitOK || errOut != "" {
+			t.Fatal(tc.source, code, errOut)
+		}
+		if !strings.Contains(out, "f: verified\n"+tc.want) {
 			t.Errorf("%s: %d %q %q", tc.source, code, out, errOut)
 		}
 		if strings.Contains(tc.want, "empty domain") && strings.Contains(out, "ensures: checked") {
@@ -75,7 +81,10 @@ func TestVerifyImportedContractIsNotAssumed(t *testing.T) {
 		t.Fatal(err)
 	}
 	code, out, errOut := invoke([]string{"verify", "--function", "f", "--module-root", dir, path}, "")
-	if code != ExitFailure || errOut != "" || strings.Contains(out, "side effect") || !strings.Contains(out, "((p0 9223372036854775807))") {
+	if code != ExitFailure || errOut != "" {
+		t.Fatal(code, errOut)
+	}
+	if strings.Contains(out, "side effect") || !strings.Contains(out, "((p0 9223372036854775807))") {
 		t.Fatal(code, out, errOut)
 	}
 }
