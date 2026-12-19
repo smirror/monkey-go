@@ -74,6 +74,22 @@ func (c *checker) recordMemberCall(node *ast.CallExpression, field *ast.FieldExp
 	return c.callFunction(node, fn, ret)
 }
 
+// Contract observations cannot dispatch to a user-defined method of the same name.
+func (c *checker) contractCall(node *ast.CallExpression, expected *types.Type, ret *returns) *types.Type {
+	field, ok := node.Function.(*ast.FieldExpression)
+	if !ok || c.result.Analysis.TypeMembers[field] {
+		c.errorAt(node.Span(), "contract calls require an Option value")
+		return nil
+	}
+	receiver := c.expression(field.Left, nil, ret)
+	if receiver.Kind() != types.Option && receiver.Kind() != types.None {
+		c.errorAt(field.Left.Span(), "contract calls require an Option value")
+		return nil
+	}
+	op, _ := methods.Operation(field.Name.Literal)
+	return c.intrinsicMethodCall(node, field, op, receiver, expected, ret)
+}
+
 func (c *checker) intrinsicMethodCall(node *ast.CallExpression, field *ast.FieldExpression, op string, receiver, expected *types.Type, ret *returns) *types.Type {
 	// Reuse the existing builtin typing rules with the receiver in slot 0.
 	// This synthetic call is never evaluated or added to the checked AST;

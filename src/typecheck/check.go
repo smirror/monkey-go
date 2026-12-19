@@ -118,6 +118,7 @@ type checker struct {
 }
 
 type returns struct {
+	contract bool
 	expected *types.Type
 	values   []*types.Type
 }

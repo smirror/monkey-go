@@ -18,7 +18,21 @@ func TestContractErasure(t *testing.T) {
 	if len(failed.Diagnostics) != 1 || !strings.Contains(failed.Diagnostics[0].Message, "integer overflow") {
 		t.Fatal(failed)
 	}
-	a := compilePerformance(t, engine.AnalyzeTypes("a.mk", header+body))
+	checkContractErasure(t, header+body, contracted)
+}
+
+func TestOptionContractErasure(t *testing.T) {
+	const header = "fn f(x:i64)->Option[i64]"
+	const body = "{[0].get(x)}"
+	const contracted = header + " ensures(r){r.isSome() && r.unwrapOr(1/0)==0}" + body
+	checkValue(t, contracted+";f(-1)", "Some(0)")
+	checkValue(t, contracted+";f(1)", "None")
+	checkContractErasure(t, header+body, contracted)
+}
+
+func checkContractErasure(t *testing.T, plain, contracted string) {
+	t.Helper()
+	a := compilePerformance(t, engine.AnalyzeTypes("a.mk", plain))
 	b := compilePerformance(t, engine.AnalyzeTypes("b.mk", contracted))
 	if !bytes.Equal(a.Code, b.Code) || !slices.Equal(a.Constants, b.Constants) {
 		t.Fatal("contract changed the emitted program")
