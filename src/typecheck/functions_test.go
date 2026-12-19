@@ -85,6 +85,12 @@ func TestOneShotStreams(t *testing.T) {
 }
 
 func TestContractTypes(t *testing.T) {
+	const custom = "struct Box{x:i64};method Box.isSome(self){true};"
+	checkType(t, custom+"fn f(x:Box)->Bool{x.isSome()};f(Box{x:0})", "Bool")
+	reject(t, custom+"fn f(x:Box)->Bool requires{x.isSome()}{true}", "require an Option")
+	reject(t, "fn f(x:Result[i64,i64])->i64 ensures(r){r==x.unwrapOr(0)}{0}", "require an Option")
+	reject(t, "fn f()->Bool requires{Option.isSome()}{true}", "require an Option")
+	reject(t, "fn f(x:i64)->i64 ensures(r){r.isSome()}{x}", "require an Option")
 	checkType(t, "fn f(x:i64)->Bool requires{x>0} ensures(r){r == (x>0)}{x>0};f(42)", "Bool")
 	reject(t, "fn f(x:i64)->i64 requires{x}{x}", "Bool")
 	reject(t, "fn f(x:i64)->i64 ensures(r){r}{x}", "Bool")

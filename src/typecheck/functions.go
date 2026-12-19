@@ -121,11 +121,11 @@ func (c *checker) functionBody(node *ast.FunctionLiteral, shape functionShape) *
 
 func (c *checker) checkContract(contract *ast.Contract, result *types.Type) {
 	if contract.Requires != nil {
-		c.blockExpected(contract.Requires, types.Bool, &returns{})
+		c.blockExpected(contract.Requires, types.Bool, &returns{contract: true})
 	}
 	if contract.Ensures != nil {
 		c.bind(contract.Result, result)
-		c.blockExpected(contract.Ensures, types.Bool, &returns{})
+		c.blockExpected(contract.Ensures, types.Bool, &returns{contract: true})
 	}
 }
 

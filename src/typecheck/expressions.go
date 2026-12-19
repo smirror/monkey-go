@@ -96,6 +96,9 @@ func (c *checker) collectionExpression(node ast.Expression, expected *types.Type
 func (c *checker) callableOrMacro(node ast.Expression, expected *types.Type, ret *returns) *types.Type {
 	switch n := node.(type) {
 	case *ast.CallExpression:
+		if ret != nil && ret.contract {
+			return c.contractCall(n, expected, ret)
+		}
 		return c.call(n, expected, ret)
 	case *ast.FunctionLiteral:
 		return c.function(n, expected)

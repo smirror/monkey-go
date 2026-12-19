@@ -25,7 +25,9 @@ fn inc(x: i64) -> i64
   `fn requires(ensures:i64)->i64 { ensures }` keeps its meaning.
 - Each clause holds one pure `Bool` expression. Use parameters, boolean
   or numeric literals, and supported prefix/infix operations.
-  Reject calls, statement sequences, untyped, mutable or lazy parameters,
+  Allow `isSome()` and `unwrapOr(expr)` only on Option parameters or the
+  result. Check the fallback recursively. Reject same-named user methods,
+  other calls, statement sequences, untyped, mutable or lazy parameters,
   misplaced or repeated clauses and missing or duplicate result binders.
 - A precondition sees only arguments. A postcondition also sees the one
   result binder, which cannot shadow an argument. The binder does not

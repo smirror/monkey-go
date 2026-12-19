@@ -33,7 +33,7 @@ fn withdraw(balance: u64, amount: u64) -> u64
 ```
 
 See [function syntax](language-spec.md#functions) for the inline expression
-subset. For reusable predicates or specifications with calls, select ordinary
+subset. For reusable predicates or specifications with helper calls, select ordinary
 functions by name in the entry file. The following program has the same
 proof obligations.
 
@@ -82,6 +82,23 @@ even when an external predicate accepts a wider union.
 - An inconclusive probe reports **unknown**. These observations leave the
   main proof status and exit code unchanged. `--emit-smt` exports only the
   main query and skips the probes.
+
+## Checking an Option result
+
+```text
+fn lookup(x: i64) -> Option[i64]
+    ensures(r) {
+        r.isSome() == (x >= -3 && x < 3) &&
+        (r.unwrapOr(-1) == 0) == (x == -2 || x == 1)
+    }
+{ [10, 0, 30].get(x) }
+```
+
+Run `./monkey verify --function lookup program.mk`. The first comparison
+checks exactly which indices are present. The second checks which ones
+store zero. Together they distinguish `Some(0)` from `None`. They leave
+the other two values unspecified. The fallback in `unwrapOr` is eager,
+so `r.unwrapOr(1 / 0)` fails verification even when `r` holds a value.
 
 ## CI
 
