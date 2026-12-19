@@ -4,6 +4,7 @@ import (
 	"monkey-go/src/ast"
 	"monkey-go/src/token"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -114,4 +115,24 @@ func checkLoopControlCopies(t *testing.T, copyTree ast.Modifier) {
 func macroLoopControl(macro *ast.MacroLiteral) ast.Statement {
 	loop := macro.Body.Statements[0].(*ast.ForInStatement)
 	return loop.Body.Statements[0]
+}
+
+func TestContractCopy(t *testing.T) {
+	program := parseModifyProgram(t, "fn f(x:i64)->i64 requires{x>0} ensures(r){r==x}{x}")
+	fn := program.Statements[0].(*ast.LetStatement).Value.(*ast.FunctionLiteral)
+	copyFn := ast.Modify(fn, func(node ast.Node) ast.Node { return node }).(*ast.FunctionLiteral)
+	if !reflect.DeepEqual(copyFn, fn) || !strings.Contains(fn.String(), "ensures(r)") {
+		t.Fatal(fn, copyFn)
+	}
+	if copyFn.Contract.TokenLiteral() != "requires" {
+		t.Fatal(copyFn.Contract)
+	}
+	copyFn.Contract.Requires = nil
+	copyFn.Contract.Result.Value = "changed"
+	if fn.Contract.Result.Value != "r" || fn.Contract.Requires == nil {
+		t.Fatal("shared contract syntax")
+	}
+	if copyFn.Contract.TokenLiteral() != "ensures" {
+		t.Fatal(copyFn.Contract)
+	}
 }

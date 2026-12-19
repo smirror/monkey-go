@@ -187,3 +187,17 @@ func TestNameAndMutationDiagnostics(t *testing.T) {
 		t.Run(tc.source, func(t *testing.T) { assertDiagnostic(t, tc.source, tc.message) })
 	}
 }
+
+func TestContractScope(t *testing.T) {
+	accepted(t, "fn f(x:i64)->i64 requires{x>0}{x}", nil)
+	accepted(t, "fn f(x:i64)->i64 requires{x>0} ensures(r){r==x}{x}", nil)
+	for _, tc := range []struct{ src, message string }{
+		{"fn f(x:i64)->i64 requires{r==x} ensures(r){true}{x}", "identifier not found: r"},
+		{"fn f(x:i64)->i64 ensures(r){true}{r}", "identifier not found: r"},
+		{"let r=1; fn f(x:i64)->i64 requires{x==r} ensures(r){true}{x}", "outside its parameters"},
+		{"let r=true; fn f(x:i64)->i64 ensures(v){true && r}{x}", "outside its parameters"},
+		{"fn g(){fn f(x:i64)->i64 requires{true}{x}; f(1)}", "top-level"},
+	} {
+		assertDiagnostic(t, tc.src, tc.message)
+	}
+}

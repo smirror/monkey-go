@@ -81,23 +81,6 @@ func TestInlineContractSelection(t *testing.T) {
 	}
 }
 
-func TestContractDiagnostics(t *testing.T) {
-	for _, tc := range []struct{ src, message string }{
-		{"fn f(x:i64)->i64 requires{x}{x}", "Bool"},
-		{"fn f(x:i64)->i64 ensures(r){r}{x}", "Bool"},
-		{"fn f(x:i64)->i64 requires{r==x} ensures(r){true}{x}", "identifier not found: r"},
-		{"fn f(x:i64)->i64 ensures(r){true}{r}", "identifier not found: r"},
-		{"let r=1; fn f(x:i64)->i64 requires{x==r} ensures(r){true}{x}", "outside its parameters"},
-		{"let r=true; fn f(x:i64)->i64 ensures(v){true && r}{x}", "outside its parameters"},
-		{"fn g(){fn f(x:i64)->i64 requires{true}{x}; f(1)}", "top-level"},
-	} {
-		got := engine.AnalyzeTypes("bad.mk", tc.src).Diagnostics
-		if len(got) != 1 || !strings.Contains(got[0].Message, tc.message) {
-			t.Errorf("%s: %v", tc.src, got)
-		}
-	}
-}
-
 func TestContractDuplicateFlags(t *testing.T) {
 	checked := engine.AnalyzeTypes("inc.mk", increment)
 	for _, opts := range []verify.Options{{Function: "inc", Requires: "pre"}, {Function: "inc", Ensures: "post"}} {
@@ -113,6 +96,20 @@ func TestIncompleteContractProbesStayUnknown(t *testing.T) {
 	cancel()
 	notes := verify.ContractNotes(ctx, engine.AnalyzeTypes("inc.mk", increment), verify.Options{Function: "inc"}, nil)
 	if len(notes) != 2 || strings.Count(strings.Join(notes, " "), "unknown") != 2 {
+		t.Fatal(notes)
+	}
+}
+
+func TestContractProbeInputs(t *testing.T) {
+	checked := engine.AnalyzeTypes("inc.mk", increment)
+	for _, opts := range []verify.Options{{}, {Function: "absent"}, {Function: "inc", Requires: "duplicate"}} {
+		notes := verify.ContractNotes(t.Context(), checked, opts, nil)
+		if len(notes) != 1 || !strings.Contains(notes[0], "probe unavailable") {
+			t.Fatal(notes)
+		}
+	}
+	plain := engine.AnalyzeTypes("plain.mk", "fn f(x:i64){x}")
+	if notes := verify.ContractNotes(t.Context(), plain, verify.Options{Function: "f"}, nil); len(notes) != 0 {
 		t.Fatal(notes)
 	}
 }

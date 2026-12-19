@@ -83,3 +83,9 @@ func TestOneShotStreams(t *testing.T) {
 	reject(t, "let a:Stream[i64]=input_stream()", "cannot assign")
 	reject(t, "input_stream().take(true)", "i64")
 }
+
+func TestContractTypes(t *testing.T) {
+	checkType(t, "fn f(x:i64)->Bool requires{x>0} ensures(r){r == (x>0)}{x>0};f(42)", "Bool")
+	reject(t, "fn f(x:i64)->i64 requires{x}{x}", "Bool")
+	reject(t, "fn f(x:i64)->i64 ensures(r){r}{x}", "Bool")
+}

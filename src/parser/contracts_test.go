@@ -23,20 +23,6 @@ func TestContractSyntax(t *testing.T) {
 	if got := src[span.Start.Offset:span.End.Offset]; got != "requires { ensures < 4 } ensures(r) { r == ensures }" {
 		t.Fatalf("clause range %q", got)
 	}
-	checkContractCopy(t, fn)
-}
-
-func checkContractCopy(t *testing.T, fn *ast.FunctionLiteral) {
-	t.Helper()
-	c := fn.Contract
-	copyFn := ast.Modify(fn, func(node ast.Node) ast.Node { return node }).(*ast.FunctionLiteral)
-	copyFn.Contract.Result.Value = "changed"
-	if c.Result.Value != "r" || copyFn.Contract.Requires == c.Requires {
-		t.Fatal("shared contract syntax")
-	}
-	if !strings.Contains(fn.String(), "ensures(r)") {
-		t.Fatal(fn)
-	}
 }
 
 func TestContractSyntaxErrors(t *testing.T) {
@@ -52,6 +38,7 @@ func TestContractSyntaxErrors(t *testing.T) {
 		{"requires{x=1}", "pure"},
 		{"requires{x+=1}", "pure"},
 		{"requires{}", "pure"},
+		{"requires{!print(x)}", "pure"},
 	} {
 		assertContractError(t, "fn f(x:i64)->i64 "+tc.clause+" { x }", tc.message)
 	}
