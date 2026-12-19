@@ -17,6 +17,8 @@ func TestFormat(t *testing.T) {
 		{"fn f(x){\r  \nreturn  x\r}", "fn f(x) {\r  \n    return x\r}"},
 		{"let s=\"hé //  2\\n\";/* x /* y */ z */s", "let s = \"hé //  2\\n\"; /* x /* y */ z */ s"},
 		{`let s=f"v={1+ 2:04} and {f"{3}"}"`, `let s = f"v={1 + 2:04} and {f"{3}"}"`},
+		{`print(f"{ {"key":42}.len() }")`, `print(f"{ {"key": 42}.len()}")`},
+		{`print(f"{1} + { {"key":42}.len() }")`, `print(f"{1} + { {"key": 42}.len()}")`},
 		{"macro inc(x)quote{unquote(x)+1}", "macro inc(x) quote { unquote(x) + 1 }"},
 		{"fn id[T,](v:T,){v} id[i64,](1,)", "fn id[T,](v: T,) { v } id[i64,](1,)"},
 		{"[1,2,]", "[1, 2,]"},

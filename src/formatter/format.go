@@ -140,6 +140,10 @@ func (f *printer) lineBreaks(gap string, indent int, kind token.TokenType) {
 
 func (f *printer) space(next, compact token.TokenType) bool {
 	prev := f.prev.Type
+	// Adjacent opening braces would escape the interpolation.
+	if next == token.LBRACE && (prev == token.INTERP_START || prev == token.INTERP_MIDDLE) {
+		return true
+	}
 	switch next {
 	case token.EOF, token.COMMA, token.SEMICOLON, token.RPAREN, token.RBRACKET, token.QUESTION, token.DOT, token.COLON, token.INTERP_END, token.INTERP_MIDDLE, token.FORMAT_SPEC:
 		return false
