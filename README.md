@@ -104,6 +104,7 @@ Standard input is available to CLI programs. For syntax, module behavior, built-
 ```
 
 Verify integer safety and optional function contracts using Z3. See [SMT verification](docs/reference/verification.md).
+The [scalar compiler experiments](src/verify/README.md) compare generated code with checked expressions and document the [inline contract proposal](src/parser/CONTRACTS.md).
 
 ## Documentation
 
