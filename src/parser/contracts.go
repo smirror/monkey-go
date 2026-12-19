@@ -94,26 +94,9 @@ func pureFormula(expr ast.Expression) bool {
 		}
 		return pureFormula(n.Left) && pureFormula(n.Right)
 	case *ast.CallExpression:
-		return pureOptionCall(n)
+		return ast.ContractOptionMethod(n) != nil && (len(n.Arguments) == 0 || pureFormula(n.Arguments[0]))
 	case *ast.PrefixExpression:
 		return pureFormula(n.Right)
-	}
-	return false
-}
-
-func pureOptionCall(n *ast.CallExpression) bool {
-	field, ok := n.Function.(*ast.FieldExpression)
-	if !ok {
-		return false
-	}
-	if _, ok := field.Left.(*ast.Identifier); !ok {
-		return false
-	}
-	switch field.Name.Literal {
-	case "isSome":
-		return len(n.Arguments) == 0
-	case "unwrapOr":
-		return len(n.Arguments) == 1 && pureFormula(n.Arguments[0])
 	}
 	return false
 }

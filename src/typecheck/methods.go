@@ -76,8 +76,8 @@ func (c *checker) recordMemberCall(node *ast.CallExpression, field *ast.FieldExp
 
 // Contract observations cannot dispatch to a user-defined method of the same name.
 func (c *checker) contractCall(node *ast.CallExpression, expected *types.Type, ret *returns) *types.Type {
-	field, ok := node.Function.(*ast.FieldExpression)
-	if !ok || c.result.Analysis.TypeMembers[field] {
+	field := ast.ContractOptionMethod(node)
+	if field == nil || c.result.Analysis.TypeMembers[field] {
 		c.errorAt(node.Span(), "contract calls require an Option value")
 		return nil
 	}

@@ -117,6 +117,19 @@ func macroLoopControl(macro *ast.MacroLiteral) ast.Statement {
 	return loop.Body.Statements[0]
 }
 
+func TestContractOptionMethod(t *testing.T) {
+	for source, allowed := range map[string]bool{
+		"x.isSome()": true, "r.unwrapOr(0)": true,
+		"isSome(x)": false, "f().isSome()": false, "x.unwrapOr()": false, "x.get(0)": false,
+	} {
+		p := parseModifyProgram(t, source)
+		call := p.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.CallExpression)
+		if (ast.ContractOptionMethod(call) != nil) != allowed {
+			t.Errorf("unexpected contract method recognition for %s", source)
+		}
+	}
+}
+
 func TestContractCopy(t *testing.T) {
 	program := parseModifyProgram(t, "fn f(x:i64)->i64 requires{x>0} ensures(r){r==x}{x}")
 	fn := program.Statements[0].(*ast.LetStatement).Value.(*ast.FunctionLiteral)

@@ -7,6 +7,23 @@ type Contract struct {
 	Result            *Identifier
 }
 
+// ContractOptionMethod recognizes the two forms allowed by the grammar.
+// The type checker must also confirm that the named receiver is an Option.
+func ContractOptionMethod(n *CallExpression) *FieldExpression {
+	field, ok := n.Function.(*FieldExpression)
+	if !ok {
+		return nil
+	}
+	if _, ok := field.Left.(*Identifier); !ok {
+		return nil
+	}
+	name, arity := field.Name.Literal, len(n.Arguments)
+	if (name == "isSome" && arity == 0) || (name == "unwrapOr" && arity == 1) {
+		return field
+	}
+	return nil
+}
+
 func (c *Contract) TokenLiteral() string {
 	if c.Requires != nil {
 		return "requires"
