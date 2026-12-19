@@ -13,42 +13,76 @@ import (
 	"math"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 )
 
-// Isolate a declaration with its original body. It must type-check using
-// only predeclared names, without any package state.
-func flightSource(t *testing.T, path, name string) string {
+// Isolate a closed set of declarations. No package state is available.
+func flightSource(t *testing.T, path string, names []string) string {
 	t.Helper()
 	fs := token.NewFileSet()
 	f, err := parser.ParseFile(fs, path, nil, parser.SkipObjectResolution)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, d := range f.Decls {
-		fn, ok := d.(*ast.FuncDecl)
-		if !ok || fn.Name.Name != name {
-			continue
-		}
-		hasMath := importsMath(f)
-		f.Decls = []ast.Decl{fn}
-		f.Imports = nil
-		f.Name.Name = "main"
-		var b bytes.Buffer
-		if err := format.Node(&b, fs, f); err != nil {
-			t.Fatal(err)
-		}
-		if hasMath {
-			return strings.NewReplacer("math.MinInt64", strconv.FormatInt(math.MinInt64, 10),
-				"math.MaxInt64", strconv.FormatInt(math.MaxInt64, 10)).Replace(b.String())
-		}
-		return b.String()
+	hasMath := importsMath(f)
+	isolateFlightFunctions(t, fs, f, names)
+	var b bytes.Buffer
+	if err := format.Node(&b, fs, f); err != nil {
+		t.Fatal(err)
 	}
-	t.Fatalf("missing %s in %s", name, path)
-	return ""
+	if hasMath {
+		return strings.NewReplacer("math.MinInt64", strconv.FormatInt(math.MinInt64, 10),
+			"math.MaxInt64", strconv.FormatInt(math.MaxInt64, 10)).Replace(b.String())
+	}
+	return b.String()
+}
+
+func isolateFlightFunctions(t *testing.T, fs *token.FileSet, f *ast.File, names []string) {
+	t.Helper()
+	f.Decls = slices.DeleteFunc(f.Decls, func(d ast.Decl) bool {
+		fn, ok := d.(*ast.FuncDecl)
+		return !ok || fn.Recv != nil || !slices.Contains(names, fn.Name.Name)
+	})
+	if len(f.Decls) != len(names) {
+		t.Fatalf("expected %v in %s", names, fs.Position(f.Package))
+	}
+	f.Imports = nil
+	f.Name.Name = "main"
+	for _, d := range f.Decls {
+		fn := d.(*ast.FuncDecl)
+		if fn.Name.Name == "At" {
+			specializeLookup(t, fs, f, fn)
+		}
+	}
+}
+
+// Check At[int64] before changing only uses of its bound type parameter.
+func specializeLookup(t *testing.T, fs *token.FileSet, f *ast.File, fn *ast.FuncDecl) {
+	t.Helper()
+	info := &types.Info{Uses: make(map[*ast.Ident]types.Object)}
+	cfg := &types.Config{Sizes: types.SizesFor("gc", "amd64")}
+	pkg, err := cfg.Check("main", fs, []*ast.File{f}, info)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sig := pkg.Scope().Lookup(fn.Name.Name).Type().(*types.Signature)
+	if sig.TypeParams().Len() != 1 {
+		t.Fatal("expected one element type in At")
+	}
+	if _, err := types.Instantiate(nil, sig, []types.Type{types.Typ[types.Int64]}, true); err != nil {
+		t.Fatal(err)
+	}
+	param := sig.TypeParams().At(0).Obj()
+	for id, obj := range info.Uses {
+		if obj == param {
+			id.Name = "int64"
+		}
+	}
+	fn.Type.TypeParams = nil
 }
 
 // The isolated program has no imports. Inline only these two constants
@@ -63,7 +97,7 @@ func importsMath(f *ast.File) bool {
 }
 
 // Flight supports int only. On a 64-bit target, conversions between
-// int and int64 preserve every value. Reject all other calls and casts.
+// int and int64 preserve every value. Keep len and Position as calls.
 func flightIntSource(src string) (string, error) {
 	fs := token.NewFileSet()
 	f, err := parser.ParseFile(fs, "input.go", src, parser.SkipObjectResolution)
@@ -94,10 +128,12 @@ func eraseFlightCasts(src []byte, fs *token.FileSet, info *types.Info) error {
 		if !ok {
 			continue
 		}
-		if !info.Types[call.Fun].IsType() || len(call.Args) != 1 {
+		switch {
+		case lookupCall(info, call.Fun):
+			continue
+		case !info.Types[call.Fun].IsType(), len(call.Args) != 1:
 			return fmt.Errorf("unsupported call at %v", fs.Position(call.Pos()))
-		}
-		if !flightInt(tv.Type) || !flightInt(info.TypeOf(call.Args[0])) {
+		case !flightInt(tv.Type), !flightInt(info.TypeOf(call.Args[0])):
 			return fmt.Errorf("cast changes the input domain at %v", fs.Position(call.Pos()))
 		}
 		// Keep the parentheses and the original offsets of nested casts.
@@ -107,11 +143,24 @@ func eraseFlightCasts(src []byte, fs *token.FileSet, info *types.Info) error {
 	return nil
 }
 
+func lookupCall(info *types.Info, expr ast.Expr) bool {
+	id, ok := expr.(*ast.Ident)
+	if !ok {
+		return false
+	}
+	obj := info.Uses[id]
+	if obj == types.Universe.Lookup("len") {
+		return true
+	}
+	fn, ok := obj.(*types.Func)
+	return ok && fn.Name() == "Position"
+}
+
 func flightInt(typ types.Type) bool {
 	return typ == types.Typ[types.Int] || typ == types.Typ[types.Int64]
 }
 
-func flightFunction(t *testing.T, name, source string) string {
+func flightProgram(t *testing.T, name, path string, names []string) string {
 	t.Helper()
 	tool := os.Getenv("MONKEY_TEST_GOTOLHL")
 	if tool == "" {
@@ -120,26 +169,26 @@ func flightFunction(t *testing.T, name, source string) string {
 	if strconv.IntSize != 64 {
 		t.Fatal("the Flight Go model requires 64-bit int")
 	}
-	normalized, err := flightIntSource(source)
+	normalized, err := flightIntSource(flightSource(t, path, names))
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := artifact(t, name+".go", normalized)
-	out := testCommand(t, exec.CommandContext(t.Context(), tool, path))
+	input := artifact(t, name+".go", normalized)
+	out := testCommand(t, exec.CommandContext(t.Context(), tool, input))
 	var definitions []string
 	if err := json.Unmarshal([]byte(out), &definitions); err != nil {
 		t.Fatal(err)
 	}
-	if len(definitions) != 1 {
-		t.Fatalf("expected one translated definition in %s", path)
+	if len(definitions) != len(names) {
+		t.Fatalf("expected %d translated definitions in %s", len(names), input)
 	}
-	return fmt.Sprintf("def %s : Go.Program := ⟨[\n%s]⟩\n", name, definitions[0])
+	return fmt.Sprintf("def %s : Go.Program := ⟨[\n%s]⟩\n", name, strings.Join(definitions, ",\n"))
 }
 
 func TestFlightGo(t *testing.T) {
-	arity := flightFunction(t, "arity", flightSource(t, "../typecheck/calls.go", "validArity"))
-	position := flightFunction(t, "position", flightSource(t, "../sequence/index.go", "Position"))
-	addition := flightFunction(t, "addition", flightSource(t, "../evaluator/checked_i64.go", "checkedAdd"))
+	arity := flightProgram(t, "arity", "../typecheck/calls.go", []string{"validArity"})
+	position := flightProgram(t, "position", "../sequence/index.go", []string{"Position", "At"})
+	addition := flightProgram(t, "addition", "../evaluator/checked_i64.go", []string{"checkedAdd"})
 	source, err := os.ReadFile("testdata/flight/Properties.lean")
 	if err != nil {
 		t.Fatal(err)
@@ -152,20 +201,29 @@ func TestFlightGo(t *testing.T) {
 	artifact(t, "flight.log", log)
 	const axioms = `'arity_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
 'position_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
-'add_checked' depends on axioms: [propext, Classical.choice, Quot.sound]`
+'add_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'lookup_checked' depends on axioms: [propext, Classical.choice, Quot.sound]`
 	if strings.TrimSpace(log) != axioms {
 		t.Fatalf("unexpected axiom report: %s", log)
 	}
 	t.Log(log)
 }
 
-func TestFlightCasts(t *testing.T) {
-	src := flightSource(t, "../sequence/index.go", "Position")
+func TestFlightLookupSource(t *testing.T) {
+	src := flightSource(t, "../sequence/index.go", []string{"Position", "At"})
 	got, err := flightIntSource(src)
 	if err != nil || strings.Contains(got, "int64") {
 		t.Fatal(got, err)
 	}
-	for _, body := range []string{"int(int32(x))", "int(uint64(x))", "f(x)", "missing"} {
+	for _, part := range []string{"func At(elements []int, index int) (int, bool)", "Position(len(elements), index)", "var zero int"} {
+		if !strings.Contains(got, part) {
+			t.Fatalf("missing %s in %s", part, got)
+		}
+	}
+}
+
+func TestFlightCasts(t *testing.T) {
+	for _, body := range []string{"int(int32(x))", "int(uint64(x))", "f(x)", "missing", "cap([]int{x})"} {
 		_, err := flightIntSource("package main;func f(x int)int{return " + body + "}")
 		if err == nil {
 			t.Fatalf("admitted %s", body)
