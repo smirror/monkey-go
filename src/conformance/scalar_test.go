@@ -13,8 +13,12 @@ func TestScalarConformance(t *testing.T) {
 				if len(result.Diagnostics) == 0 && result.Value != nil {
 					continue
 				}
-				if len(result.Diagnostics) != 1 || result.Diagnostics[0].Kind != "runtime" || !strings.Contains(result.Diagnostics[0].Message, "integer overflow") {
-					t.Fatalf("invalid fixture for %d: %+v", x, result)
+				if len(result.Diagnostics) != 1 {
+					t.Fatalf("expected a value or one diagnostic for %d: %+v", x, result)
+				}
+				d := result.Diagnostics[0]
+				if d.Kind != "runtime" || !strings.Contains(d.Message, "integer overflow") {
+					t.Fatalf("unexpected failure for %d: %+v", x, d)
 				}
 			}
 		})

@@ -65,10 +65,18 @@ func nativeObservation(t *testing.T, cmd *exec.Cmd, p *bytecode.Program) observe
 	if !errors.As(err, &exit) {
 		t.Fatal(err)
 	}
+	return nativeFault(t, exit, line, p)
+}
+
+func nativeFault(t *testing.T, exit *exec.ExitError, line string, p *bytecode.Program) observed {
+	t.Helper()
 	kind := map[int]string{101: "overflow", 102: "division by zero", 103: "modulo by zero"}[exit.ExitCode()]
-	pc, parseErr := strconv.Atoi(line)
-	if kind == "" || parseErr != nil || pc < 0 {
-		t.Fatalf("%s: %v: %s %s", cmd, err, line, exit.Stderr)
+	if kind == "" {
+		t.Fatalf("unexpected native exit %v: %s", exit, exit.Stderr)
+	}
+	pc, err := strconv.Atoi(line)
+	if err != nil || pc < 0 {
+		t.Fatalf("invalid fault pc %q", line)
 	}
 	// Replacement bodies have different source maps.
 	if p == nil {

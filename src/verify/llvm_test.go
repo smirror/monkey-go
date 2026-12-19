@@ -18,6 +18,12 @@ type llvmModel struct {
 	budget  int
 }
 
+// Each edge carries the predecessor for phi and the SSA values on that path.
+type llvmPath struct {
+	label, from string
+	vars        map[string]string
+}
+
 var (
 	checkedCall = regexp.MustCompile(`^call \{ i64, i1 \} @llvm\.(sadd|ssub|smul)\.with\.overflow\.i64\(i64 ([^, ]+), i64 ([^ )]+)\)$`)
 	extract     = regexp.MustCompile(`^extractvalue \{ i64, i1 \} (%[\w.]+), ([01])$`)
@@ -34,9 +40,18 @@ func (e *encoder) llvmOutcome(ir string) (string, error) {
 	if !ok || !end {
 		return "", fmt.Errorf("expected unary i64 @fn0")
 	}
-	m := llvmModel{e, map[string][]string{}, map[string]bool{}, 4096}
+	m := llvmModel{e, readBlocks(strings.Split(body, "\n")), map[string]bool{}, 4096}
+	value, err := m.run(llvmPath{label: "%entry", vars: map[string]string{"%arg0": "p0"}})
+	if err == nil && len(m.visited) != len(m.blocks) {
+		return "", fmt.Errorf("unvisited LLVM block")
+	}
+	return value, err
+}
+
+func readBlocks(lines []string) map[string][]string {
+	blocks := map[string][]string{}
 	block := ""
-	for line := range strings.SplitSeq(body, "\n") {
+	for _, line := range lines {
 		code, _, _ := strings.Cut(line, ";")
 		switch code = strings.TrimSpace(code); {
 		case code == "":
@@ -44,69 +59,73 @@ func (e *encoder) llvmOutcome(ir string) (string, error) {
 		case strings.HasSuffix(code, ":"):
 			block = "%" + strings.TrimSuffix(code, ":")
 		default:
-			m.blocks[block] = append(m.blocks[block], code)
+			blocks[block] = append(blocks[block], code)
 		}
 	}
-	value, err := m.run("%entry", "", map[string]string{"%arg0": "p0"})
-	if err == nil && len(m.visited) != len(m.blocks) {
-		return "", fmt.Errorf("unvisited LLVM block")
-	}
-	return value, err
+	return blocks
 }
 
-func (m *llvmModel) run(label, from string, vars map[string]string) (string, error) {
-	m.visited[label] = true
-	lines := m.blocks[label]
+func (m *llvmModel) run(path llvmPath) (string, error) {
+	m.visited[path.label] = true
+	lines := m.blocks[path.label]
 	for i, line := range lines {
 		m.budget--
 		if m.budget < 0 {
 			return "", fmt.Errorf("LLVM path budget exceeded")
 		}
-		if name, rhs, ok := strings.Cut(line, " = "); ok {
-			value, err := m.assign(rhs, from, vars)
-			if err != nil {
-				return "", err
-			}
-			vars[name] = value
-			continue
+		name, rhs, ok := strings.Cut(line, " = ")
+		if !ok {
+			return m.exit(lines[i:], path)
 		}
-		if i+1 == len(lines) {
-			return m.exit(line, label, vars)
+		value, err := m.assign(rhs, path)
+		if err != nil {
+			return "", err
 		}
-		return faultResult(lines[i:])
+		path.vars[name] = value
 	}
-	return "", fmt.Errorf("missing LLVM terminator in %q", label)
+	return "", fmt.Errorf("missing LLVM terminator in %q", path.label)
 }
 
 func faultResult(lines []string) (string, error) {
-	code := faultCall.FindStringSubmatch(lines[0])
-	if code == nil || len(lines) != 2 || lines[1] != "unreachable" {
+	if len(lines) != 2 || lines[1] != "unreachable" {
 		return "", fmt.Errorf("unexpected LLVM operation %q", lines[0])
+	}
+	code := faultCall.FindStringSubmatch(lines[0])
+	if code == nil {
+		return "", fmt.Errorf("unknown LLVM fault %q", lines[0])
 	}
 	return app("fault", code[1]), nil
 }
 
-func (m *llvmModel) exit(line, label string, vars map[string]string) (string, error) {
+func (m *llvmModel) exit(lines []string, path llvmPath) (string, error) {
+	if len(lines) > 1 {
+		return faultResult(lines)
+	}
+	line := lines[0]
 	if target, ok := strings.CutPrefix(line, "br label "); ok {
-		return m.run(target, label, vars)
+		return m.run(llvmPath{target, path.label, path.vars})
 	}
 	if val, ok := strings.CutPrefix(line, "ret i64 "); ok {
-		value, err := operand(vars, val)
+		value, err := operand(path.vars, val)
 		return app("ok", value), err
 	}
 	branch := conditional.FindStringSubmatch(line)
 	if branch == nil {
 		return "", fmt.Errorf("unsupported LLVM terminator %q", line)
 	}
-	cond, err := operand(vars, branch[1])
+	return m.branch(branch, path)
+}
+
+func (m *llvmModel) branch(parts []string, path llvmPath) (string, error) {
+	cond, err := operand(path.vars, parts[1])
 	if err != nil {
 		return "", err
 	}
-	yes, err := m.run(branch[2], label, maps.Clone(vars))
+	yes, err := m.run(llvmPath{parts[2], path.label, maps.Clone(path.vars)})
 	if err != nil {
 		return "", err
 	}
-	no, err := m.run(branch[3], label, vars)
+	no, err := m.run(llvmPath{parts[3], path.label, path.vars})
 	if err != nil {
 		return "", err
 	}
@@ -126,35 +145,40 @@ func operand(vars map[string]string, text string) (string, error) {
 	return "", fmt.Errorf("unsupported LLVM operand %q", text)
 }
 
-func (m *llvmModel) assign(rhs, from string, vars map[string]string) (string, error) {
-	if parts := checkedCall.FindStringSubmatch(rhs); parts != nil {
-		return m.operation(parts, vars)
-	}
-	if parts := compare.FindStringSubmatch(rhs); parts != nil {
-		return m.operation(parts, vars)
+func (m *llvmModel) assign(rhs string, path llvmPath) (string, error) {
+	for _, pattern := range []*regexp.Regexp{checkedCall, compare} {
+		if parts := pattern.FindStringSubmatch(rhs); parts != nil {
+			return m.operation(parts, path.vars)
+		}
 	}
 	if parts := extract.FindStringSubmatch(rhs); parts != nil {
-		pair, err := operand(vars, parts[1])
-		if err != nil {
-			return "", err
-		}
-		if parts[2] == "1" {
-			return app("overflow", pair), nil
-		}
-		return app("wrapped", pair), nil
+		return overflowField(parts, path.vars)
 	}
 	if parts := widenBool.FindStringSubmatch(rhs); parts != nil {
-		cond, err := operand(vars, parts[1])
+		cond, err := operand(path.vars, parts[1])
 		return app("ite", cond, "1", "0"), err
 	}
 	if strings.HasPrefix(rhs, "phi i64 ") {
-		for _, arm := range incoming.FindAllStringSubmatch(rhs, -1) {
-			if arm[2] == from {
-				return operand(vars, arm[1])
-			}
+		return path.phi(incoming.FindAllStringSubmatch(rhs, -1))
+	}
+	return "", fmt.Errorf("unsupported LLVM operation %q from %q", rhs, path.from)
+}
+
+func overflowField(parts []string, vars map[string]string) (string, error) {
+	pair, err := operand(vars, parts[1])
+	if parts[2] == "1" {
+		return app("overflow", pair), err
+	}
+	return app("wrapped", pair), err
+}
+
+func (path llvmPath) phi(arms [][]string) (string, error) {
+	for _, arm := range arms {
+		if arm[2] == path.from {
+			return operand(path.vars, arm[1])
 		}
 	}
-	return "", fmt.Errorf("unsupported LLVM operation %q from %q", rhs, from)
+	return "", fmt.Errorf("missing phi arm from %q", path.from)
 }
 
 func (m *llvmModel) operation(parts []string, vars map[string]string) (string, error) {
@@ -192,7 +216,7 @@ func TestLLVMRejectsUnsupported(t *testing.T) {
 		}
 	}
 	loop := llvmModel{blocks: map[string][]string{"%a": {"br label %a"}}, visited: map[string]bool{}, budget: 2}
-	if _, err := loop.run("%a", "", nil); err == nil || !strings.Contains(err.Error(), "budget") {
+	if _, err := loop.run(llvmPath{label: "%a"}); err == nil || !strings.Contains(err.Error(), "budget") {
 		t.Fatalf("expected path budget error, got %v", err)
 	}
 }

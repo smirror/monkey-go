@@ -36,16 +36,20 @@ def main(root):
     cases = sorted(root.glob("TestTranslationMutations__*/*/mutant.ll"))
     assert len(cases) == 5, "expected one fresh run of all five mutations"
     for path in cases:
-        name = path.parents[1].name.split("__")[1]
-        good, bad = path.with_name("source.promoted.ll").read_text(), path.read_text()
-        seen = []
-        for group, xs in groups.items():
-            for x in xs:
-                a, b = observe(good, x), observe(bad, x)
-                writer.writerow([name, group, x, a, b, int(a != b)])
-                if a != b:
-                    seen.append(x)
-        assert seen == ([31415926] if name == "wrongValue" else [HI]), (name, seen)
+        sample(path, groups, writer)
+
+
+def sample(path, groups, writer):
+    name = path.parents[1].name.split("__")[1]
+    good, bad = path.with_name("source.promoted.ll").read_text(), path.read_text()
+    seen = []
+    for group, xs in groups.items():
+        for x in xs:
+            a, b = observe(good, x), observe(bad, x)
+            writer.writerow([name, group, x, a, b, int(a != b)])
+            if a != b:
+                seen.append(x)
+    assert seen == ([31415926] if name == "wrongValue" else [HI]), (name, seen)
 
 
 if __name__ == "__main__":

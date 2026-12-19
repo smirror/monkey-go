@@ -27,62 +27,85 @@ type contractDraft struct {
 func parseDraft(source string) (contractDraft, error) {
 	p := New(lexer.NewWithFilename("draft.mk", source))
 	var c contractDraft
-	if !p.curTokenIs(token.FUNCTION) || !p.expectPeek(token.IDENT) {
-		return c, fmt.Errorf("expected named function")
-	}
-	c.name = p.curToken.Literal
-	header, ok := p.parseCallableHeader(token.FUNCTION)
-	if !ok || header.result == nil || len(header.typeParams) != 0 {
-		return c, fmt.Errorf("expected explicit monomorphic signature")
-	}
-	for _, param := range header.params {
-		if param.Mutable || param.ByName || param.Annotation == nil {
-			return c, fmt.Errorf("expected immutable typed parameters")
-		}
-	}
-	c.header = header
-	if err := c.clauses(p); err != nil {
+	if err := c.signature(p); err != nil {
 		return c, err
+	}
+	if clauseAhead(p, "requires") {
+		p.nextToken()
+		c.requires = conditionBody(p, "requires")
+	}
+	if clauseAhead(p, "ensures") {
+		c.result = c.resultBinder(p)
+		c.ensures = conditionBody(p, "ensures")
+	}
+	if p.peekTokenIs(token.IDENT) {
+		return c, fmt.Errorf("duplicate, misplaced or unknown clause %s", p.peekToken.Literal)
 	}
 	c.body = p.parseCallableBody()
 	if len(p.Diagnostics()) != 0 || !p.peekTokenIs(token.EOF) {
-		return c, fmt.Errorf("invalid body or trailing input: %v", p.Errors())
+		return c, fmt.Errorf("invalid contract or trailing input: %v", p.Errors())
 	}
 	return c, nil
 }
 
-func (c *contractDraft) clauses(p *Parser) error {
-	if p.peekTokenIs(token.IDENT) && p.peekToken.Literal == "requires" {
-		p.nextToken()
-		c.requires = p.parseCallableBody()
-		if !pureCondition(c.requires) {
-			return fmt.Errorf("requires expects one pure expression")
-		}
+func (c *contractDraft) signature(p *Parser) error {
+	if !p.curTokenIs(token.FUNCTION) || !p.expectPeek(token.IDENT) {
+		return fmt.Errorf("expected named function")
 	}
-	if p.peekTokenIs(token.IDENT) && p.peekToken.Literal == "ensures" {
-		p.nextToken()
-		if !p.expectPeek(token.LPAREN) || !p.expectPeek(token.IDENT) {
-			return fmt.Errorf("expected ensures(result) binder")
-		}
-		c.result = identifier(p.curToken)
-		c.result.Annotation = c.header.result
-		for _, param := range c.header.params {
-			if param.Value == c.result.Value {
-				return fmt.Errorf("result shadows argument %s", param.Value)
-			}
-		}
-		if !p.expectPeek(token.RPAREN) {
-			return fmt.Errorf("expected a single result binder")
-		}
-		c.ensures = p.parseCallableBody()
-		if !pureCondition(c.ensures) {
-			return fmt.Errorf("ensures expects one pure expression")
-		}
+	c.name = p.curToken.Literal
+	header, ok := p.parseCallableHeader(token.FUNCTION)
+	if !ok || !explicitSignature(header) {
+		return fmt.Errorf("expected explicit monomorphic signature")
 	}
-	if p.peekTokenIs(token.IDENT) {
-		return fmt.Errorf("duplicate, misplaced or unknown clause %s", p.peekToken.Literal)
-	}
+	c.header = header
 	return nil
+}
+
+func explicitSignature(header callableHeader) bool {
+	if header.result == nil || len(header.typeParams) != 0 {
+		return false
+	}
+	for _, param := range header.params {
+		if param.Mutable || param.ByName {
+			return false
+		}
+		if param.Annotation == nil {
+			return false
+		}
+	}
+	return true
+}
+
+func clauseAhead(p *Parser, name string) bool {
+	return p.peekTokenIs(token.IDENT) && p.peekToken.Literal == name
+}
+
+func (c contractDraft) resultBinder(p *Parser) *ast.Identifier {
+	p.nextToken()
+	if !p.expectPeek(token.LPAREN) || !p.expectPeek(token.IDENT) {
+		p.addError("expected ensures(result) binder", p.curToken)
+		return nil
+	}
+	result := identifier(p.curToken)
+	result.Annotation = c.header.result
+	for _, param := range c.header.params {
+		if param.Value == result.Value {
+			p.addError("result shadows argument "+param.Value, p.curToken)
+		}
+	}
+	if !p.expectPeek(token.RPAREN) {
+		p.addError("expected a single result binder", p.curToken)
+	}
+	return result
+}
+
+func conditionBody(p *Parser, name string) *ast.BlockStatement {
+	at := p.curToken
+	body := p.parseCallableBody()
+	if !pureCondition(body) {
+		p.addError(name+" expects one pure expression", at)
+	}
+	return body
 }
 
 func pureCondition(block *ast.BlockStatement) bool {
@@ -125,17 +148,17 @@ func (c contractDraft) declaration(name string, block *ast.BlockStatement) ast.S
 func (c contractDraft) query(opts verify.Options) (verify.Query, error) {
 	opts.Function = c.name
 	program := &ast.Program{Statements: []ast.Statement{c.declaration(c.name, c.body)}}
+	if c.requires != nil && opts.Requires != "" {
+		return verify.Query{}, fmt.Errorf("duplicate --requires")
+	}
+	if c.ensures != nil && opts.Ensures != "" {
+		return verify.Query{}, fmt.Errorf("duplicate --ensures")
+	}
 	if c.requires != nil {
-		if opts.Requires != "" {
-			return verify.Query{}, fmt.Errorf("duplicate --requires")
-		}
 		opts.Requires = "$pre"
 		program.Statements = append(program.Statements, c.declaration(opts.Requires, c.requires))
 	}
 	if c.ensures != nil {
-		if opts.Ensures != "" {
-			return verify.Query{}, fmt.Errorf("duplicate --ensures")
-		}
 		opts.Ensures = "$post"
 		program.Statements = append(program.Statements, c.declaration(opts.Ensures, c.ensures))
 	}
@@ -276,6 +299,15 @@ func TestDraftContractFeasibility(t *testing.T) {
 	}
 }
 
+func draftError(source string) error {
+	c, err := parseDraft(source)
+	if err != nil {
+		return err
+	}
+	_, err = c.query(verify.Options{})
+	return err
+}
+
 func TestDraftContractDiagnostics(t *testing.T) {
 	for _, tc := range []struct{ clause, message string }{
 		{"requires { x }", "Bool"},
@@ -286,22 +318,23 @@ func TestDraftContractDiagnostics(t *testing.T) {
 		{"requires{true} requires{true}", "duplicate"},
 		{"ensures(r){true} ensures(s){true}", "duplicate"},
 		{"ensures {true}", "binder"},
+		{"ensures(r,s){true}", "single result binder"},
 		{"requires{print(x)}", "pure"},
 		{"requires{true;false}", "pure"},
 	} {
-		c, err := parseDraft("fn f(x:i64)->i64 " + tc.clause + " { x }")
-		if err == nil {
-			_, err = c.query(verify.Options{})
-		}
+		err := draftError("fn f(x:i64)->i64 " + tc.clause + " { x }")
 		if err == nil || !strings.Contains(err.Error(), tc.message) {
 			t.Errorf("%s: %v", tc.clause, err)
 		}
 	}
+}
+
+func TestDraftContractDuplicateFlags(t *testing.T) {
+	c, err := parseDraft(incrementDraft)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, opts := range []verify.Options{{Requires: "p"}, {Ensures: "q"}} {
-		c, err := parseDraft(incrementDraft)
-		if err != nil {
-			t.Fatal(err)
-		}
 		if _, err = c.query(opts); err == nil || !strings.Contains(err.Error(), "duplicate --") {
 			t.Fatal(err)
 		}
@@ -314,20 +347,20 @@ func TestDraftContractScope(t *testing.T) {
 		t.Fatal("identifier changed")
 	}
 	for _, s := range []string{
+		"fn f(x)->i64 requires{true}{x}",
 		"fn f(lazy x:i64)->i64 requires{true}{x}",
 		"fn f(mut x:i64)->i64 requires{true}{x}",
 		"fn f[T](x:T)->T requires{true}{x}",
 		"fn f(x:i64)->i64 ensures(r){true}{r}",
 		"fn f(x:i64)->i64 requires{true}{x} fn g(){1}",
 	} {
-		c, err := parseDraft(s)
-		if err == nil {
-			_, err = c.query(verify.Options{})
-		}
-		if err == nil {
+		if draftError(s) == nil {
 			t.Errorf("accepted %s", s)
 		}
 	}
+}
+
+func TestDraftContractRejectedByOrdinaryParser(t *testing.T) {
 	p := New(lexer.New(incrementDraft))
 	p.ParseProgram()
 	if len(p.Errors()) == 0 {

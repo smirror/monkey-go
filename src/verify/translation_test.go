@@ -67,6 +67,14 @@ func lowerFixture(t *testing.T, name, body string) (*typecheck.Result, string) {
 	return checked, norm
 }
 
+func scalarSignature(f function) bool {
+	params := f.typ.Parameters()
+	if len(params) != 1 || f.node.Parameters[0].Value != "x" {
+		return false
+	}
+	return types.Equal(params[0].Type, types.I64) && types.Equal(f.typ.Arguments()[0], types.I64)
+}
+
 func translationQuery(checked *typecheck.Result, ir string) (Query, error) {
 	e := &encoder{proofUnit: newProofUnit(checked), active: make(map[*ast.FunctionLiteral]int), budget: 4096}
 	target, err := e.lookup("f")
@@ -80,15 +88,12 @@ func translationQuery(checked *typecheck.Result, ir string) (Query, error) {
 	if err != nil {
 		return Query{}, err
 	}
-	if len(inputs) != 1 || inputs[0].Name != "x" || !types.Equal(args[0].typ, types.I64) {
-		return Query{}, fmt.Errorf("expected one i64 parameter x")
+	if !scalarSignature(target) {
+		return Query{}, fmt.Errorf("expected f(x:i64) -> i64")
 	}
 	body, err := e.apply(target, args)
 	if err != nil {
 		return Query{}, err
-	}
-	if !types.Equal(body.typ, types.I64) {
-		return Query{}, fmt.Errorf("expected i64 result")
 	}
 	expected := app("ite", body.safe, app("ok", body.value), "(fault 101)")
 	actual, err := e.llvmOutcome(ir)
