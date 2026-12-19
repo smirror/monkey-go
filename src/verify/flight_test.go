@@ -111,8 +111,15 @@ func flightInt(typ types.Type) bool {
 	return typ == types.Typ[types.Int] || typ == types.Typ[types.Int64]
 }
 
-func flightFunction(t *testing.T, tool, name, source string) string {
+func flightFunction(t *testing.T, name, source string) string {
 	t.Helper()
+	tool := os.Getenv("MONKEY_TEST_GOTOLHL")
+	if tool == "" {
+		t.Skip("requires pinned gotolhl and Go.Semantics.Interp")
+	}
+	if strconv.IntSize != 64 {
+		t.Fatal("the Flight Go model requires 64-bit int")
+	}
 	normalized, err := flightIntSource(source)
 	if err != nil {
 		t.Fatal(err)
@@ -130,20 +137,13 @@ func flightFunction(t *testing.T, tool, name, source string) string {
 }
 
 func TestFlightGo(t *testing.T) {
-	tool := os.Getenv("MONKEY_TEST_GOTOLHL")
-	if tool == "" {
-		t.Skip("requires pinned gotolhl and Go.Semantics.Interp")
-	}
-	if strconv.IntSize != 64 {
-		t.Fatal("the Flight Go model requires 64-bit int")
-	}
+	arity := flightFunction(t, "arity", flightSource(t, "../typecheck/calls.go", "validArity"))
+	position := flightFunction(t, "position", flightSource(t, "../sequence/index.go", "Position"))
+	addition := flightFunction(t, "addition", flightSource(t, "../evaluator/checked_i64.go", "checkedAdd"))
 	source, err := os.ReadFile("testdata/flight/Properties.lean")
 	if err != nil {
 		t.Fatal(err)
 	}
-	arity := flightFunction(t, tool, "arity", flightSource(t, "../typecheck/calls.go", "validArity"))
-	position := flightFunction(t, tool, "position", flightSource(t, "../sequence/index.go", "Position"))
-	addition := flightFunction(t, tool, "addition", flightSource(t, "../evaluator/checked_i64.go", "checkedAdd"))
 	script := strings.Replace(string(source), "-- GENERATED FUNCTIONS", arity+position+addition, 1)
 	path := artifact(t, "Flight.lean", script)
 	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
