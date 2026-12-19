@@ -2,7 +2,7 @@ import LHL.Notation
 import LHL.WfCheck
 import LHL.Interp.Entry
 
--- Hand encodings for the five LLVM mutants. The LHL integers are unbounded.
+-- Hand encodings for seven LLVM mutants and three lookup mutants. The LHL integers are unbounded.
 namespace MonkeyMutants
 
 open LHL LHL.Interp
@@ -72,6 +72,44 @@ theorem wrongFault : ¬ Holds (spec maxI (101, 0))
     (program (guardInc (fault 102) (ok (G "x" + 1)))) :=
   refute _ _ _ (102, 0) (by decide) (by decide)
 
+-- With left-to-right evaluation the first addition may fail before 1/0.
+def leftFirst := guardInc (fault 101) (fault 102)
+def reciprocal := IF (G "x" ==? 0) (fault 102) (ok (41 / G "x"))
+
+example : gives leftFirst maxI (101, 0) = true := by decide
+example : gives (IF (G "x" ==? 0) (ok 0) reciprocal) 0 (0, 0) = true := by decide
+
+theorem reordered : ¬ Holds (spec maxI (101, 0)) (program (fault 102)) :=
+  refute _ _ _ (102, 0) (by decide) (by decide)
+
+theorem eagerDivision : ¬ Holds (spec 0 (0, 0)) (program reciprocal) :=
+  refute _ _ _ (102, 0) (by decide) (by decide)
+
+-- Lookup encodes Some(v) as (0,v) and None as (1,0).
+def missing := fault 1
+def indexIs (i : Expr) := G "x" ==? i ||? G "x" ==? (i - 3)
+def lookup := IF (indexIs 0) (ok 10) (IF (indexIs 1) (ok 0) (IF (indexIs 2) (ok 30) missing))
+
+example : gives lookup 1 (0, 0) = true := by decide
+example : gives lookup (-2) (0, 0) = true := by decide
+example : gives lookup 3 (1, 0) = true := by decide
+example : gives lookup 31415926 (1, 0) = true := by decide
+
+theorem dropZero : ¬ Holds (spec 1 (0, 0)) (program (IF (G "x" ==? 1) missing lookup)) :=
+  refute _ _ _ (1, 0) (by decide) (by decide)
+
+theorem upperBound : ¬ Holds (spec 3 (1, 0)) (program (IF (G "x" ==? 3) (ok 0) lookup)) :=
+  refute _ _ _ (0, 0) (by decide) (by decide)
+
+theorem rareLookup : ¬ Holds (spec 31415926 (1, 0))
+    (program (IF (G "x" ==? 31415926) (ok 10) lookup)) :=
+  refute _ _ _ (0, 10) (by decide) (by decide)
+
+#print axioms reordered
+#print axioms eagerDivision
+#print axioms dropZero
+#print axioms upperBound
+#print axioms rareLookup
 #print axioms lostGuard
 #print axioms lostEvaluation
 #print axioms eager

@@ -34,7 +34,7 @@ def main(root):
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(("mutation", "group", "x", "original", "mutant", "changed"))
     cases = sorted(root.glob("TestTranslationMutations__*/*/mutant.ll"))
-    assert len(cases) == 5, "expected one fresh run of all five mutations"
+    assert len(cases) == 7, "expected one fresh run of all seven mutations"
     for path in cases:
         sample(path, groups, writer)
 
@@ -49,7 +49,8 @@ def sample(path, groups, writer):
             writer.writerow([name, group, x, a, b, int(a != b)])
             if a != b:
                 seen.append(x)
-    assert seen == ([31415926] if name == "wrongValue" else [HI]), (name, seen)
+    witnesses = {"wrongValue": 31415926, "eagerDivision": 0}
+    assert seen == [witnesses.get(name, HI)], (name, seen)
 
 
 if __name__ == "__main__":

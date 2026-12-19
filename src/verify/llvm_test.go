@@ -38,6 +38,8 @@ var (
 	checkedCall = regexp.MustCompile(`^call \{ i64, i1 \} @llvm\.(sadd|ssub|smul)\.with\.overflow\.i64\(i64 ([^, ]+), i64 ([^ )]+)\)$`)
 	extract     = regexp.MustCompile(`^extractvalue \{ i64, i1 \} (%[\w.]+), ([01])$`)
 	compare     = regexp.MustCompile(`^icmp (eq|ne|slt|sgt|sle|sge) i64 ([^, ]+), ([^ ]+)$`)
+	conjunction = regexp.MustCompile(`^(and) i1 ([^, ]+), ([^ ]+)$`)
+	division    = regexp.MustCompile(`^sdiv i64 ([^, ]+), ([^ ]+)$`)
 	widenBool   = regexp.MustCompile(`^zext i1 ([^ ]+) to i64$`)
 	incoming    = regexp.MustCompile(`\[ ([^, ]+), (%[\w.]+) \]`)
 	conditional = regexp.MustCompile(`^br i1 ([^, ]+), label (%[\w.]+), label (%[\w.]+)$`)
@@ -87,6 +89,9 @@ func (m *llvmModel) run(path llvmPath) (string, error) {
 		if !ok {
 			return m.exit(lines[i:], path)
 		}
+		if div := division.FindStringSubmatch(rhs); div != nil {
+			return m.divide(path, name, div, lines[i+1:])
+		}
 		value, err := m.assign(rhs, path)
 		if err != nil {
 			return "", err
@@ -94,6 +99,30 @@ func (m *llvmModel) run(path llvmPath) (string, error) {
 		path.vars[name] = value
 	}
 	return "", fmt.Errorf("missing LLVM terminator in %q", path.label)
+}
+
+// The lowerer emits sdiv last in a guarded block. If a guard is lost,
+// reaching an invalid division is a mismatch, even if its result is unused.
+func (m *llvmModel) divide(path llvmPath, name string, div []string, rest llvmBlock) (string, error) {
+	if len(rest) == 0 {
+		return "", fmt.Errorf("missing terminator after sdiv")
+	}
+	a, err := operand(path.vars, div[1])
+	if err != nil {
+		return "", err
+	}
+	b, err := operand(path.vars, div[2])
+	if err != nil {
+		return "", err
+	}
+	path.vars[name] = m.quotient(a, b)
+	next, err := m.exit(rest, path)
+	if err != nil {
+		return "", err
+	}
+	minByMinusOne := all(app("=", a, "(- 9223372036854775808)"), app("=", b, "(- 1)"))
+	invalid := app("or", app("=", b, "0"), minByMinusOne)
+	return app("ite", invalid, "invalid", next), nil
 }
 
 func (lines llvmBlock) faultResult() (string, error) {
@@ -156,7 +185,7 @@ func operand(vars map[string]string, text string) (string, error) {
 }
 
 func (m *llvmModel) assign(rhs string, path llvmPath) (string, error) {
-	for _, pattern := range []*regexp.Regexp{checkedCall, compare} {
+	for _, pattern := range []*regexp.Regexp{checkedCall, compare, conjunction} {
 		if parts := pattern.FindStringSubmatch(rhs); parts != nil {
 			return m.operation(llvmBinary{parts[1], parts[2], parts[3]}, path.vars)
 		}
@@ -204,7 +233,7 @@ func (m *llvmModel) operation(inst llvmBinary, vars map[string]string) (string, 
 		// Retain the unbounded sum/product until extractvalue selects a field.
 		return m.define("Int", app(op, a, b)), nil
 	}
-	op := map[string]string{"eq": "=", "ne": "distinct", "slt": "<", "sgt": ">", "sle": "<=", "sge": ">="}[inst.opcode]
+	op := map[string]string{"and": "and", "eq": "=", "ne": "distinct", "slt": "<", "sgt": ">", "sle": "<=", "sge": ">="}[inst.opcode]
 	return m.define("Bool", app(op, a, b)), nil
 }
 
@@ -213,6 +242,8 @@ func TestLLVMRejectsUnsupported(t *testing.T) {
 		"ret i64 poison",
 		"ret i64 %missing",
 		"%v = freeze i64 %arg0\nret i64 %v",
+		"%v = sdiv exact i64 %arg0, 2\nret i64 %v",
+		"%v = sdiv i64 %arg0, 2",
 		"call void @fault(i32 100, i64 0)\nunreachable",
 		"call void @fault(i32 101, i64 0)\nret i64 0",
 		"br label %missing",
