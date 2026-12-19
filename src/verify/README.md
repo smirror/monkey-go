@@ -1,137 +1,195 @@
-# Checking scalar translations (#560, #562)
+# Checking compiler translations and Go helpers (#557, #560, #562)
 
-The question is whether lowering preserves **the returned value or the first
-error**. Under [checked i64 arithmetic](../../docs/reference/fixed-numeric.md),
-`(x + 1) * 0` overflows at `INT64_MAX`.
-`if false { x + 1 } else { 0 }` returns zero at the same input. Neither
-expression assumes a precondition. [Function contracts](../parser/CONTRACTS.md)
-answer a separate question about an explicitly restricted input domain.
+Does lowering preserve **the returned value or the first error**?
+With [checked i64 arithmetic](../../docs/reference/fixed-numeric.md) at
+`x = 9223372036854775807`, `(x + 1) + (1 / 0)` overflows. Swapping the
+operands reports division by zero. Discarding `x + 1` in `(x + 1) * 0`
+loses an observable failure. No [function contract](../parser/CONTRACTS.md)
+restricts the inputs in these comparisons.
 
-The [shared corpus](../conformance/scalar.go) has six named functions and
-twelve generated branch/operand combinations. Each takes one immutable `i64`
-and returns `i64`. The grammar covers integer and boolean literals, `x`,
-`+`, `*`, integer `<` and `==`, and `if`. There is no mutation, I/O, loop,
-recursion, call inside the body or unchecked execution. The approach follows
-[Rattle's expression compiler](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/examples/exprc/README.md)
-with Monkey's checked arithmetic.
+The [scalar corpus](../conformance/scalar.go) contains 16 named functions
+and 12 generated branch/operand combinations. Each takes one immutable
+`i64`. The grammar covers integer and boolean literals, `x`, addition,
+multiplication, negation, division toward zero, `<`, `==` and `if`.
+Five [lookup functions](lookup_test.go) also use one-dimensional `.get`
+on literal arrays of i64 constants and return `Option[i64]`. A missing
+element, `Some(0)` and a failed index computation are distinct. The fixtures
+exclude mutation, I/O, loops, recursion, general calls and unchecked
+execution. This follows the approach of
+[Rattle's expression compiler](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/examples/exprc/README.md).
 
 ## Evidence and assumptions
 
-* **Interpreter and VM** run 18 × 9 inputs through the ordinary checked
-  [conformance harness](../conformance/scalar_test.go). It compares diagnostics
-  including locations, as well as values. Both engines can share a bug.
-* **Z3** looks for one differing outcome for each function over the entire
-  signed 64-bit input range. The [source side](translation_test.go) reuses
-  the verification encoder. Its safety flag can only mean overflow on failure
-  in this fragment. The [target reader](llvm_test.go) follows both paths of
-  the actual `@fn0` from `jit.Lower` after `opt -S -passes=mem2reg`. It
-  interprets checked arithmetic as a wrapped result and an overflow bit,
-  follows predecessor-specific `phi` operands, and distinguishes `ok(n)`
-  from `fault(k)`. It trusts LLVM validation, promotion, the JIT fault helper
-  and entry wrapper. Unknown operations, unvisited blocks, path exhaustion,
-  solver errors, timeouts and `unknown` cannot pass. This is a reader for the
-  emitted subset only. A different emitter or LLVM printer may require updates.
-* **Native replay** binds the witness at the entry call of the same module.
-  [ORC and linked AOT](replay_test.go) must agree with each other and,
-  for the original, with the Interpreter and VM. Fault PCs on the original
-  map to the operator column in the single-line source. Z3 compares error
-  classes only. The replacement programs can have different source maps.
-* **Lean** checks [`compile_correct`](testdata/lean/Scalar.lean) for every
-  expression in the model, `Int64` input, initial stack and continuation.
-  On success the machine pushes one value and continues. On failure it stops
-  with the same fault. The two interpreters share the primitive operations.
-  `checked_exact` justifies conversion of an in-range mathematical integer.
-  [The Go test](lean_test.go) projects the checked AST and decodes each
-  actual function body, removing the terminal `Return` and converting forward
-  PCs to relative skips. For each fixture Lean checks `compile tree = emitted`
-  by `decide`. An executable `#guard` compares both models with the 162
-  observations. The Go projection, parser, checker, compiler, VM, LLVM
-  optimizations and distributed binary remain outside the theorem.
-* **Code Proof comparison** uses the pinned [Breeze LHL library](https://github.com/facebookresearch/code-proof/tree/a9855841611852b50c570ee90a2f27e60556946c/skills/code-proof/breeze/lean)
-  directly. [Five refutations](testdata/breeze/Counterexamples.lean) prove
-  `¬ Holds` at supplied inputs for hand-written programs. The encoding must
-  supply i64 bounds and explicit error codes because LHL uses unbounded
-  integers here. The correspondence with Monkey is manual. This experiment
-  uses neither automated proof search nor a Monkey frontend for Code Proof.
+| Check | What it establishes | What it trusts |
+| --- | --- | --- |
+| [Checked execution](../conformance/scalar_test.go) | Interpreter and VM agree on 28 × 9 scalar observations, including diagnostic locations. The lookup harness adds 5 × 14. | Shared helpers can make the same error in both engines. |
+| [Z3 and LLVM](translation_test.go) | Searches all signed 64-bit inputs for a mismatch between each scalar function and its actual `@fn0` after `opt -S -passes=mem2reg`. | The checked AST, source encoder, LLVM validation and promotion, the restricted IR reader, division convention, entry wrapper and fault helper. |
+| [Native replay](replay_test.go) | ORC and linked AOT agree with the Interpreter and VM at each original witness. Wrong translations must change the result on both native paths. | The local toolchain. Error PCs on the original map to columns. SMT compares error classes. Replacement programs have different source maps. |
+| [Z3 and Option](lookup_test.go) | Proves the result for every index into `[10,0,30]` by enumerating both spellings of each valid position. Finds witnesses for three changed functions. | The existing Monkey encoder. This check does not lower Option to LLVM or read Go code. |
+| [Direct Lean](testdata/lean/Scalar.lean) | Proves the model compiler preserves the value or fault for every expression, input, initial stack and continuation. Proves when lookup returns None and which element both index forms select. | Source and machine models share primitives. The Go projection, implementation of the compiler, VM and native binaries remain outside the induction proof. |
+| [Code Proof Flight](testdata/flight/Properties.lean) | Proves properties of three functions translated from the current Go sources. | The extraction and 64-bit normalization below, the pinned Go frontend and its Lean semantics. |
+| [Breeze LHL](testdata/breeze/Counterexamples.lean) | Proves `¬ Holds` for 10 deliberately changed programs at given witnesses. | A hand encoding for each case, explicit i64 bounds, fault codes and Option tags. The library does not discover those inputs here. |
 
-## Results and decision
+The [source comparison](first_fault_test.go) uses the verifier's value
+and safety terms. On an unsafe path, it checks left before right, then
+the operation. A conditional checks its condition and only the selected
+branch. The [target reader](llvm_test.go) follows both edges with their
+predecessor-specific `phi` values and interprets checked intrinsics as
+wrapped values with overflow bits. It models the emitted guarded `sdiv`
+immediately before a terminator. Reaching division by zero or
+`INT64_MIN / -1` in that instruction is invalid LLVM, distinct from any
+Monkey value or checked fault. Two missing-guard tests use only SMT.
+Never execute those invalid modules. Unknown instructions, unvisited
+blocks, expansion limits, timeouts and solver `unknown` cannot pass.
 
-The original 18 translations had no counterexample. The following differences
-were deliberately introduced in copies. Both native execution paths reproduced
-each solver witness. `M` is 9223372036854775807.
+The [Lean harness](lean_test.go) projects the checked AST, reads the actual
+bytecode, removes the terminal `Return` and converts forward jumps to
+relative skips. Array construction retains element pushes and the pack
+count. Lean checks `compile tree = emitted` by `decide` for 33 originals
+and three changed lookups. Executable `#guard` checks cover 322 original
+observations and the three additional witnesses. This distinguishes
+compiler correctness in the model from finite agreement with execution.
+
+## From Go source to Lean
+
+The [Flight adapter](flight_test.go) isolates each top-level declaration
+as a one-function package. It inlines `math.MinInt64` and `math.MaxInt64`,
+checks types without package state, maps predeclared `int64` to `int` on
+a 64-bit target and erases value-preserving casts between those types.
+Other calls and conversions are rejected. The pinned `gotolhl` analyzer
+generates the Lean functions afresh. This uses the Go analyzer and
+interpreter directly with the project's Go toolchain. It does not run
+the upstream Linux Go 1.27.2 conformance oracle or automated proof search.
+
+| Go declaration | Lean postcondition |
+| --- | --- |
+| [validArity](../typecheck/calls.go) | Accept exactly counts at least the minimum and at most the maximum, with a negative maximum denoting no upper bound. |
+| [Position](../sequence/index.go) | For every representable length `n ≥ 0` and i64 index `i`, return a valid index exactly on `-n ≤ i < n`. Add `n` to negative valid indices. Otherwise return `(0,false)`. Uses the model's `Monkey.position`. |
+| [checkedAdd](../evaluator/checked_i64.go) | For every pair of i64 values, the returned sum and success bit match `Monkey.applyOp .add`, including overflow in either direction. |
+
+All three theorems require a successful return within fixed interpreter
+fuel (32 for arity, 64 for the other two). They say nothing about the
+whole Go package, Go compiler, 32-bit targets, or all callers. For example,
+the pinned frontend rejects division in `checkedMultiply`. The tests
+keep the actual compiler and VM under differential checks and leave
+runtime guards in place.
+
+## Detection and cost
+
+All 28 original LLVM comparisons returned UNSAT. Both native paths
+reproduced the seven differences below. `M` denotes `9223372036854775807`.
 
 | Injected change | Input | Original | Changed |
 | --- | ---: | --- | --- |
-| Ignore overflow in `x + 1` | M | overflow at column 22 | −9223372036854775808 |
-| Replace `(x + 1) * 0` with `0` | M | overflow at column 23 | 0 |
+| Ignore overflow in `x + 1` | M | overflow | −9223372036854775808 |
+| Replace `(x + 1) * 0` with `0` | M | overflow | 0 |
 | Evaluate the unselected addition | M | 0 | overflow |
 | Drop the `x == 31415926` branch | 31415926 | 31415927 | 31415926 |
-| Change the fault code | M | overflow at column 22 | division by zero |
+| Change the fault code | M | overflow | division by zero |
+| Reverse `(x + 1) + (1 / 0)` | M | overflow | division by zero |
+| Remove the zero guard around `41 / x` | 0 | 0 | division by zero |
 
-A local run used macOS arm64, Go 1.27.5, LLVM 23.1.7, Z3 5.5.0 and
-Lean 4.35.0. Times are illustrative wall times for individual checks,
-excluding downloads and Go compilation.
+For `[10,0,30].get(x)`, changing `Some(0)` to None at 1, returning `Some(0)`
+at 3, or returning `Some(10)` at 31415926 each produced that exact Z3
+witness. Both engines replayed it. Direct Lean checked each changed body
+and proved a different result at that input. LHL refuted all ten supplied
+examples. An LLVM-only edit cannot invalidate a source-to-bytecode theorem.
+
+A separate experiment edited isolated copies of **Go**, one change at a
+time. The table records failures against the same changes, using the
+[sequence unit tests](../sequence/index_test.go), the eight
+[existing fuzz seeds](../builtin/collection_lookup_test.go), the
+[enumeration property](../sequence/position_test.go) with 1,024 Rapid draws
+(seed 557), and the regenerated Flight proofs.
+
+| Change in `Position` | Witness `(n,i)` | Unit | Seeds | Property | Flight |
+| --- | --- | --- | --- | --- | --- |
+| Accept `index <= length` | (3,3) | caught | missed | caught | caught |
+| Require `index > 0` | (3,0) | caught | caught | caught | caught |
+| Add `length + 1` for negative indices | (3,−1) | caught | caught | caught | caught |
+| Return `(0,true)` only for the rare pair | (3,31415926) | missed | missed | missed | caught |
+| Expand `+=` to `index = index + int64(length)` | equivalent | passed | passed | passed | passed |
+
+The rare change made both engines print `Some(10)` instead of `None`.
+The Monkey SMT encoding and direct Lean model do not read that Go helper.
+Changing `count <= maximum` to `count < maximum` in `validArity` and
+`left > math.MaxInt64-right` to `>=` in `checkedAdd` failed both ordinary
+tests and Flight. The witnesses were `(2,1,2)` and `(M-1,1)`. For all six
+inequivalent changes the concrete Flight returns also differed from the
+originals. A rejected proof alone would be inconclusive.
+
+One macOS arm64 run used Go 1.27.5, LLVM 23.1.7, Z3 5.5.0 and Lean 4.35.0.
+These are illustrative wall times with dependencies installed.
 
 | Check | Observed result | Time |
 | --- | --- | ---: |
-| Interpreter vs VM | 162 matched, neither runs mutated LLVM | 0.05 s |
-| ORC input sampling | 0/5 from 32 uniform inputs, 4/5 from eight boundary and ordinary values, 5/5 after adding the known rare input | 15.0 s for 410 processes |
-| Translation checks | 18 originals, five counterexamples including native replay | 1.13 s + 3.66 s |
-| Direct Lean | Compiler theorem, 18 instruction lists and 162 observations | 4.37 s |
-| LHL | Five manual counterexamples checked | 12.7 s library build, about 1.3 s warm |
+| Checked scalar conformance | 252 matched | 0.04 s |
+| ORC sampling | 0/7 from 32 uniform inputs, 6/7 from eight boundary and ordinary inputs, 7/7 after adding the known rare input | 12.54 s for 574 processes |
+| Z3 and LLVM | 28 originals, seven mutations including native replay | 0.88 s + 2.04 s |
+| Z3 lookup | One proof and three counterexamples | 0.17 s |
+| Direct Lean | Four reported theorems, 36 instruction lists and 325 observations | 1.44 s |
+| Flight | Three source-derived proofs, frontend and interpreter prebuilt | 2.60 s |
+| LHL | Ten manual refutations with a warm library build | 3.12 s |
 
-The rare input is deliberately included in the regression corpus. These
-counts apply to these seeded mutations only. Replacing the projected bodies for the discard, skip and rare
-cases also failed both Lean checks. Shortening the model compiler's false
-jump by one instruction broke the induction proof. LLVM-only edits cannot
-affect that theorem.
-
-Keep boundary tests for fast feedback, Z3 for finding inputs and direct
-Lean for reasoning about composition. Keep LHL as a comparison fixture.
-It required duplicating all five cases and found no additional failure.
-Before adding more syntax, distinguish division by zero from overflow on
-the source side and check competing failures in evaluation order. Extending
-the grammar requires updating the source whitelist, operational semantics,
-instruction projection and IR reader together. Rerun after changes to the
-language rules, checker, emitter, VM, solver or toolchain. No proof here
-authorizes removing a runtime check.
+Keep cheap boundary tests and randomized checks. Z3 adds witness search.
+Direct Lean covers composition. Flight adds a check on shared Go helpers,
+at the cost of three hand-written specifications and proofs plus the
+adapter. Changes to control flow can require updating proof tactics.
+Extending the supported Monkey grammar also requires updating the projection,
+semantics and any applicable fault and IR readers. LHL duplicated ten
+mutants and found no extra discrepancy. Keep it as a comparison fixture.
+These injected errors measure detection on this corpus only. No new
+production arithmetic or lookup bug was observed.
 
 ## Reproduce
 
-Use a fresh output directory, a trusted LLVM toolchain (`opt`, `lli`, `llc`),
-`cc`, Z3 and the [pinned Lean](testdata/lean/lean-toolchain) on `PATH`.
-Ordinary builds do not invoke these checks. The tests skip disabled tools.
-Only count an explicitly enabled, successful run.
+Run from the repository root with trusted `opt`, `lli`, `llc`, `cc`,
+Z3 and the [pinned Lean](testdata/lean/lean-toolchain) on `PATH`. Set
+`TMPDIR` to an absolute directory for temporary outputs. The optional tests skip disabled tools.
+Only count an enabled, successful run.
 
 ```sh
-out=$(mktemp -d)
-go test -count=1 ./src/conformance -run TestScalarConformance
-MONKEY_REQUIRE_Z3=1 go test -count=1 -v ./src/parser -run TestDraftContract
-MONKEY_TEST_TRANSLATION=1 MONKEY_TEST_LEAN=1 go test -count=1 -v \
-  -artifacts -outputdir "$out" ./src/verify \
-  -run 'Test(ScalarTranslation|Translation|LLVM|Lean)'
+out=$(mktemp -d "${TMPDIR:?}/monkey-verify.XXXXXXXX")
+go test -count=1 ./src/conformance -run TestScalar
+go test -count=1 ./src/sequence -rapid.seed=557 -rapid.checks=1024
+MONKEY_REQUIRE_Z3=1 go test -count=1 ./src/cli ./src/verify -run Contract
+MONKEY_REQUIRE_Z3=1 MONKEY_TEST_TRANSLATION=1 MONKEY_TEST_LEAN=1 go test \
+  -count=1 -v -artifacts -outputdir "$out" ./src/verify \
+  -run 'Test(ScalarTranslation|Translation|InvalidDivision|DivisionReplay|LLVM|Lean|Lookup)'
 python3 src/verify/testdata/replay_inputs.py "$out" > "$out/inputs.csv"
 ```
 
-The last command is an optional sampling control with Python's
-`Random(560)`. It executes the saved IR. Only run it on trusted artifacts.
-Under `$out/_artifacts` each case records the Monkey input, emitted and
-promoted IR, SMT-LIB, solver result and any native replay. `Cases.lean`
-contains the proof and projected fixtures. `proof.log` records the axiom
-sets, `propext` and `Quot.sound` for `checked_exact`, plus
-`Classical.choice` for `compile_correct` and the LHL refutations.
-
-For LHL, check out Code Proof commit
-`a9855841611852b50c570ee90a2f27e60556946c` in a separate directory.
-From its `skills/code-proof/breeze/lean` directory run the following
-with `MONKEY_ROOT` set to the absolute path of this checkout.
+The last command uses Python's `Random(560)` and executes the saved IR.
+Only run it on trusted artifacts. For the two Code Proof checks set `CP`
+to the absolute `skills/code-proof` directory in a separate checkout of
+[commit a985584](https://github.com/facebookresearch/code-proof/tree/a9855841611852b50c570ee90a2f27e60556946c).
+Use Bash and the same output directory.
 
 ```sh
-lake build LHL.Notation LHL.Interp.Entry LHL.WfCheck
-lake env lean -DwarningAsError=true "$MONKEY_ROOT/src/verify/testdata/breeze/Counterexamples.lean"
+(
+  export MONKEY_TEST_GOTOLHL="$out/gotolhl" LEAN_PATH="$out/go-model"
+  mkdir -p "$LEAN_PATH/Go/Semantics"
+  (
+    cd "$CP/semantics/Languages"
+    go build -C Go/Frontend/gotolhl -o "$MONKEY_TEST_GOTOLHL" .
+    for module in Go/Semantics/{Value,Syntax,Interp}; do
+      lean -o "$LEAN_PATH/$module.olean" "$module.lean"
+    done
+  )
+  (cd src/verify/testdata/lean && lean -o "$LEAN_PATH/Scalar.olean" Scalar.lean)
+  go test -count=1 -artifacts -outputdir "$out" ./src/verify -run TestFlight
+)
+(
+  root=$PWD
+  cd "$CP/breeze/lean"
+  lake build LHL.Notation LHL.Interp.Entry LHL.WfCheck
+  lake env lean -DwarningAsError=true "$root/src/verify/testdata/breeze/Counterexamples.lean"
+)
 ```
 
-[Verification CI](../../.github/workflows/verification.yml) saves the
-translation evidence and tools used. [Lean CI](../../.github/workflows/lean.yml)
-checks the pinned library hashes and saves both proof logs. See the run
-for the exact revision, platform and durations.
+[Verification CI](../../.github/workflows/verification.yml) saves source,
+promoted IR, SMT-LIB, results, witnesses and replay files. [Lean CI](../../.github/workflows/lean.yml)
+saves `Cases.lean`, `Flight.lean`, normalized Go functions and proof logs.
+The harness checks axiom reports against `propext`, `Quot.sound` and,
+where required, `Classical.choice`. Rerun after changing the language,
+checker, runtime, IR emitter, supported grammar, solver or toolchain.

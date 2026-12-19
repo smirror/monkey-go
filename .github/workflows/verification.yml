@@ -57,7 +57,7 @@ jobs:
           out="$RUNNER_TEMP/translation"
           mkdir -p "$out"
           { go version; opt --version; z3 --version; cc --version; } > "$out/versions.txt"
-          go test -count=1 -artifacts -outputdir "$out" ./src/verify -run 'Test(ScalarTranslation|TranslationMutations)'
+          go test -count=1 -artifacts -outputdir "$out" ./src/verify -run 'Test(ScalarTranslation|TranslationMutations|LookupSpec|InvalidDivision|DivisionReplay)'
       - uses: actions/upload-artifact@v7
         if: always()
         with:

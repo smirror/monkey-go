@@ -11,15 +11,15 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 )
 
-var scalarOp = map[string]string{"+": "add", "*": "mul", "<": "lt", "==": "eq"}
+var scalarOp = map[string]string{"+": "add", "/": "div", "*": "mul", "<": "lt", "==": "eq"}
 
-// A closed grammar also ensures that unsafe source evaluation in the
-// translation query can only mean integer overflow.
+// Only model syntax with an operational rule in Scalar.lean.
 func modelExpression(node ast.Node) (string, error) {
 	switch n := node.(type) {
 	case *ast.BlockStatement:
@@ -28,6 +28,12 @@ func modelExpression(node ast.Node) (string, error) {
 		if op := scalarOp[n.Operator]; op != "" {
 			return modelChildren(".bin ."+op, n.Left, n.Right)
 		}
+	case *ast.PrefixExpression:
+		if n.Operator == "-" {
+			return modelChildren(".neg", n.Right)
+		}
+	case *ast.CallExpression:
+		return modelGet(n)
 	case *ast.IfExpression:
 		return modelChildren(".branch", n.Condition, n.Consequence, n.Alternative)
 	default:
@@ -37,14 +43,22 @@ func modelExpression(node ast.Node) (string, error) {
 }
 
 func modelBlock(block *ast.BlockStatement) (string, error) {
+	expr, err := singleExpression(block)
+	if err != nil {
+		return "", err
+	}
+	return modelExpression(expr)
+}
+
+func singleExpression(block *ast.BlockStatement) (ast.Expression, error) {
 	if block == nil || len(block.Statements) != 1 {
-		return "", fmt.Errorf("expected one scalar expression")
+		return nil, fmt.Errorf("expected one scalar expression")
 	}
 	stmt, ok := block.Statements[0].(*ast.ExpressionStatement)
 	if !ok {
-		return "", fmt.Errorf("unsupported statement %T", block.Statements[0])
+		return nil, fmt.Errorf("unsupported statement %T", block.Statements[0])
 	}
-	return modelExpression(stmt.Expression)
+	return stmt.Expression, nil
 }
 
 func modelLeaf(node ast.Node) (string, error) {
@@ -80,15 +94,29 @@ func modelInstruction(inst bytecode.Instruction, p *bytecode.Program, pc uint32)
 		}
 	case bytecode.Constant:
 		return modelConstant(p.Constants[inst.Arg])
+	case bytecode.Jump, bytecode.JumpFalse:
+		return modelJump(inst, pc, p.Functions[0].End)
+	default:
+		return modelOperation(inst)
+	}
+	return "", fmt.Errorf("unsupported instruction at pc %d: %+v", pc, inst)
+}
+
+func modelOperation(inst bytecode.Instruction) (string, error) {
+	switch inst.Op {
 	case bytecode.Binary:
 		symbol, _ := bytecode.BinarySymbol(inst.Arg)
 		if op := scalarOp[symbol]; op != "" {
 			return ".binary ." + op, nil
 		}
-	case bytecode.Jump, bytecode.JumpFalse:
-		return modelJump(inst, pc, p.Functions[0].End)
+	case bytecode.Array:
+		return fmt.Sprintf(".pack %d", inst.Arg), nil
+	case bytecode.Negate:
+		return ".neg", nil
+	case bytecode.CollectionMember:
+		return modelGetOperand(inst.Arg)
 	}
-	return "", fmt.Errorf("unsupported instruction at pc %d: %+v", pc, inst)
+	return "", fmt.Errorf("unsupported instruction %+v", inst)
 }
 
 func modelConstant(c bytecode.Literal) (string, error) {
@@ -143,17 +171,30 @@ func modelCode(t *testing.T, p *bytecode.Program) string {
 	return "[" + strings.Join(code, ", ") + "]"
 }
 
-func modelSample(x int64, got observed) string {
-	value := "none"
-	if n, ok := strings.CutPrefix(got.result, "i64:"); ok {
-		value = "some (" + n + ")"
+func modelSample(t *testing.T, x int64, got observed) string {
+	t.Helper()
+	kind, n, _ := strings.Cut(got.result, ":")
+	var value string
+	switch kind {
+	case "i64":
+		value = ".ok (.int (" + n + "))"
+	case "none":
+		value = ".ok (.option none)"
+	case "some":
+		value = ".ok (.option (some (" + n + ")))"
+	case "overflow":
+		value = ".error .overflow"
+	case "division by zero":
+		value = ".error .divisionByZero"
+	default:
+		t.Fatalf("unsupported observation %+v", got)
 	}
 	return fmt.Sprintf("(%d, %s)", x, value)
 }
 
-func modelSource(t *testing.T, example conformance.ScalarCase) string {
+func modelSource(t *testing.T, source string) string {
 	t.Helper()
-	checked := engine.AnalyzeTypes("case.mk", example.Source(0))
+	checked := engine.AnalyzeTypes("case.mk", source)
 	if !acceptedUnit(checked) {
 		t.Fatal(checked.Diagnostics)
 	}
@@ -165,19 +206,19 @@ func modelSource(t *testing.T, example conformance.ScalarCase) string {
 	return expr
 }
 
-func modelCase(t *testing.T, example conformance.ScalarCase) string {
+func modelCase(t *testing.T, name string, source func(int64) string, inputs []int64) string {
 	t.Helper()
-	expr := modelSource(t, example)
+	expr := modelSource(t, source(0))
 	var samples []string
 	var code string
-	for _, x := range conformance.ScalarInputs() {
-		p, got := scalarProgram(t, example.Source(x))
+	for _, x := range inputs {
+		p, got := scalarProgram(t, source(x))
 		actual := modelCode(t, p)
 		if code != "" && actual != code {
 			t.Fatal("input changed the compiled body")
 		}
 		code = actual
-		samples = append(samples, modelSample(x, got))
+		samples = append(samples, modelSample(t, x, got))
 	}
 	return fmt.Sprintf(`
 namespace Sample_%s
@@ -186,7 +227,7 @@ def emitted : Monkey.Code := %s
 example : Monkey.compile tree = emitted := by decide
 #guard Monkey.agrees tree emitted [%s]
 end Sample_%[1]s
-`, example.Name, expr, code, strings.Join(samples, ", "))
+`, name, expr, code, strings.Join(samples, ", "))
 }
 
 func TestLeanScalarModel(t *testing.T) {
@@ -215,6 +256,8 @@ func TestLeanScalarModel(t *testing.T) {
 	out := lean("-DwarningAsError=true", path)
 	artifact(t, "proof.log", out)
 	const axioms = `'Monkey.checked_exact' depends on axioms: [propext, Quot.sound]
+'Monkey.lookup_none' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Monkey.lookup_at' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Monkey.compile_correct' depends on axioms: [propext, Classical.choice, Quot.sound]`
 	if strings.TrimSpace(out) != axioms {
 		t.Fatalf("unexpected axiom report: %s", out)
@@ -227,6 +270,7 @@ func TestLeanRejectsUnsupportedInstruction(t *testing.T) {
 	for _, inst := range []bytecode.Instruction{
 		{Op: bytecode.Jump, Arg: 1}, {Op: bytecode.JumpFalse, Arg: 4},
 		{Op: bytecode.Load, Arg: 1}, {Op: bytecode.Return},
+		{Op: bytecode.CollectionMember, Arg: 0}, {Op: bytecode.CollectionMember, Arg: 99},
 	} {
 		if _, err := modelInstruction(inst, p, 1); err == nil {
 			t.Fatalf("accepted %+v", inst)
@@ -243,7 +287,32 @@ func proofWithCases(t *testing.T, dir string) string {
 	var file strings.Builder
 	file.Write(source)
 	for _, example := range conformance.ScalarCases() {
-		file.WriteString(modelCase(t, example))
+		file.WriteString(modelCase(t, example.Name, example.Source, conformance.ScalarInputs()))
+	}
+	for _, example := range lookupCases {
+		file.WriteString(modelCase(t, example.name, example.source, lookupInputs()))
+	}
+	for _, tc := range lookupSpecs[1:] {
+		bad := lookupCase{tc.name, tc.body}
+		x, err := strconv.ParseInt(tc.witness, 10, 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+		file.WriteString(modelCase(t, tc.name, bad.source, []int64{x}))
+		fmt.Fprintf(&file, "example : (Monkey.eval %d Sample_lookup.tree).toOption ≠ (Monkey.eval %d Sample_%s.tree).toOption := by decide\n", x, x, tc.name)
 	}
 	return artifact(t, "Cases.lean", file.String())
+}
+
+func TestLeanRejectsUnsupportedLookup(t *testing.T) {
+	for _, source := range []string{"[x].get(x)", "[1].first()", "[1][x]", "[1].get(x % 2)"} {
+		checked := engine.AnalyzeTypes("bad.mk", "fn f(x:i64){"+source+"}")
+		if !acceptedUnit(checked) {
+			t.Fatal(checked.Diagnostics)
+		}
+		decl := checked.Analysis.Program.Statements[0].(*ast.LetStatement)
+		if _, err := modelExpression(decl.Value.(*ast.FunctionLiteral).Body); err == nil {
+			t.Errorf("modeled %s", source)
+		}
+	}
 }

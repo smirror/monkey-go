@@ -5,6 +5,11 @@ on:
     branches: [main]
     paths: &model
       - 'src/verify/**'
+      - 'src/sequence/**'
+      - 'src/arraystore/**'
+      - 'src/object/array*.go'
+      - 'src/object/option.go'
+      - 'src/builtin/**'
       - 'src/conformance/scalar*.go'
       - 'src/bytecode/**'
       - 'src/compiler/**'
@@ -13,6 +18,7 @@ on:
       - 'src/typecheck/**'
       - 'src/vm/**'
       - 'docs/reference/fixed-numeric.md'
+      - 'docs/reference/language-spec.md'
       - '.github/workflows/lean.yml'
   pull_request:
     paths: *model
@@ -49,8 +55,25 @@ jobs:
           repository: facebookresearch/code-proof
           ref: a9855841611852b50c570ee90a2f27e60556946c
           path: code-proof
-          sparse-checkout: skills/code-proof/breeze/lean
+          sparse-checkout: |
+            skills/code-proof/breeze/lean
+            skills/code-proof/semantics/Languages/Go
           persist-credentials: false
+      - name: Check Go source with the pinned Flight frontend and interpreter
+        shell: bash
+        run: |
+          export MONKEY_TEST_GOTOLHL="$RUNNER_TEMP/gotolhl"
+          export LEAN_PATH="$RUNNER_TEMP/go-model"
+          mkdir -p "$LEAN_PATH/Go/Semantics"
+          (
+            cd code-proof/skills/code-proof/semantics/Languages
+            go build -C Go/Frontend/gotolhl -o "$MONKEY_TEST_GOTOLHL" .
+            for module in Go/Semantics/{Value,Syntax,Interp}; do
+              lean -o "$LEAN_PATH/$module.olean" "$module.lean"
+            done
+          )
+          (cd src/verify/testdata/lean && lean -DwarningAsError=true -o "$LEAN_PATH/Scalar.olean" Scalar.lean)
+          go test -count=1 -artifacts -outputdir "$RUNNER_TEMP/proof" ./src/verify -run '^TestFlightGo$'
       - name: Check counterexamples against the pinned LHL library
         working-directory: code-proof/skills/code-proof/breeze/lean
         shell: bash
@@ -58,7 +81,7 @@ jobs:
           grep -E '^[0-9a-f]{64}  ' SOURCE | sha256sum -c -
           lake build LHL.Notation LHL.Interp.Entry LHL.WfCheck
           lake env lean -DwarningAsError=true "$GITHUB_WORKSPACE/src/verify/testdata/breeze/Counterexamples.lean" | tee "$RUNNER_TEMP/proof/lhl.log"
-          test "$(grep -Fc 'depends on axioms: [propext, Classical.choice, Quot.sound]' "$RUNNER_TEMP/proof/lhl.log")" -eq 5
+          test "$(grep -Fc 'depends on axioms: [propext, Classical.choice, Quot.sound]' "$RUNNER_TEMP/proof/lhl.log")" -eq 10
       - uses: actions/upload-artifact@v7
         if: always()
         with:

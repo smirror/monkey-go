@@ -27,13 +27,37 @@ type observed struct {
 func checkedResult(t *testing.T, value object.Object, reports []diagnostic.Diagnostic) observed {
 	t.Helper()
 	if len(reports) == 0 {
-		return observed{result: "i64:" + value.Inspect()}
+		return observed{result: observedValue(t, value)}
 	}
 	d := reports[0]
-	if d.Kind != diagnostic.Runtime || !strings.Contains(d.Message, "integer overflow") {
+	if len(reports) != 1 || d.Kind != diagnostic.Runtime {
 		t.Fatal(reports)
 	}
-	return observed{"overflow", d.Span.Start.Column}
+	switch {
+	case strings.Contains(d.Message, "integer overflow"):
+		return observed{"overflow", d.Span.Start.Column}
+	case strings.Contains(d.Message, "division by zero"):
+		return observed{"division by zero", d.Span.Start.Column}
+	}
+	t.Fatal(reports)
+	return observed{}
+}
+
+func observedValue(t *testing.T, value object.Object) string {
+	t.Helper()
+	prefix := "i64:"
+	if opt, ok := value.(*object.Option); ok {
+		var present bool
+		value, present = opt.Get()
+		if !present {
+			return "none"
+		}
+		prefix = "some:"
+	}
+	if _, ok := value.(*object.Integer); !ok {
+		t.Fatalf("unexpected value %T", value)
+	}
+	return prefix + value.Inspect()
 }
 
 func scalarProgram(t *testing.T, source string) (*bytecode.Program, observed) {
@@ -114,16 +138,22 @@ func withInput(t *testing.T, ir string, x int64) string {
 	return strings.Replace(ir, call, fmt.Sprintf("call i64 @fn0(i64 %d)", x), 1)
 }
 
-func (m mutation) replay(t *testing.T, ir, bad string) {
+func compareNative(t *testing.T, body, ir string, x int64) observed {
 	t.Helper()
-	x := m.witness
-	source := conformance.ScalarCase{Body: m.body}.Source(x)
+	source := conformance.ScalarCase{Body: body}.Source(x)
 	artifact(t, "witness.mk", source)
 	p, want := scalarProgram(t, source)
 	good := replayNative(t, artifact(t, "witness.ll", withInput(t, ir, x)), p)
 	if good != want {
 		t.Fatalf("input %d: expected %+v, got %+v", x, want, good)
 	}
+	return good
+}
+
+func (m mutation) replay(t *testing.T, ir, bad string) {
+	t.Helper()
+	x := m.witness
+	want := compareNative(t, m.body, ir, x)
 	other := replayNative(t, artifact(t, "witness-mutant.ll", withInput(t, bad, x)), nil)
 	if other.result == want.result || other.result != m.wantMutant {
 		t.Fatalf("input %d: expected mutant %s, got %s", x, m.wantMutant, other.result)

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"monkey-go/src/ast"
 	"monkey-go/src/conformance"
 	"monkey-go/src/engine"
 	"monkey-go/src/jit"
@@ -20,10 +19,9 @@ import (
 	"time"
 )
 
-// Only overflow can fail in this source fragment. Keep the native error
-// class separate from all successful i64 results, including zero.
+// Invalid LLVM operations cannot agree with a checked runtime fault.
 const observation = `(set-logic ALL)
-(declare-datatypes () ((Outcome (ok (value Int)) (fault (kind Int)))))
+(declare-datatypes () ((Outcome (ok (value Int)) (fault (kind Int)) invalid)))
 (define-fun wrapped ((n Int)) Int
   (- (mod (+ n 9223372036854775808) 18446744073709551616) 9223372036854775808))
 (define-fun overflow ((n Int)) Bool (distinct (wrapped n) n))
@@ -76,7 +74,10 @@ func scalarSignature(f function) bool {
 }
 
 func translationQuery(checked *typecheck.Result, ir string) (Query, error) {
-	e := &encoder{proofUnit: newProofUnit(checked), active: make(map[*ast.FunctionLiteral]int), budget: 4096}
+	e, err := newEncoder(checked, Options{Function: "f"}, nil)
+	if err != nil {
+		return Query{}, err
+	}
 	target, err := e.lookup("f")
 	if err != nil {
 		return Query{}, err
@@ -88,14 +89,10 @@ func translationQuery(checked *typecheck.Result, ir string) (Query, error) {
 	if err != nil {
 		return Query{}, err
 	}
-	if !scalarSignature(target) {
-		return Query{}, fmt.Errorf("expected f(x:i64) -> i64")
-	}
-	body, err := e.apply(target, args)
+	expected, err := e.sourceOutcome(target, args)
 	if err != nil {
 		return Query{}, err
 	}
-	expected := app("ite", body.safe, app("ok", body.value), "(fault 101)")
 	actual, err := e.llvmOutcome(ir)
 	if err != nil {
 		return Query{}, err
@@ -165,6 +162,8 @@ func TestTranslationMutations(t *testing.T) {
 		{"lostEvaluation", "(x + 1) * 0", "0", math.MaxInt64, "i64:0"},
 		{"eager", "if false { x + 1 } else { 0 }", "x + 1; 0", math.MaxInt64, "overflow"},
 		{"wrongValue", "if x == 31415926 { x + 1 } else { x }", "x", 31415926, "i64:31415926"},
+		{"reordered", "(x + 1) + (1 / 0)", "(1 / 0) + (x + 1)", math.MaxInt64, "division by zero"},
+		{"eagerDivision", "if x == 0 { 0 } else { 41 / x }", "41 / x", 0, "division by zero"},
 		{"wrongFault", "x + 1", "", math.MaxInt64, "division by zero"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -185,7 +184,8 @@ func TestTranslationMutations(t *testing.T) {
 func TestTranslationRejectsUnsupportedSource(t *testing.T) {
 	const ir = "define i64 @fn0(i64 %arg0) {\nentry:\n  ret i64 %arg0\n}"
 	for _, source := range []string{
-		"fn f(x:i64)->i64 { 1 / x }",
+		"fn f(x:i64)->i64 { 1 % x }",
+		"fn f(x:i64)->i64 { if [1].get(x) == [2].get(x) { 1 } else { 0 } }",
 		"fn f(x:i64)->Bool { x < 1 }",
 		"fn f(x:u64)->u64 { x }",
 		"fn f(x:i64,y:i64)->i64 { x }",
@@ -197,5 +197,51 @@ func TestTranslationRejectsUnsupportedSource(t *testing.T) {
 		if _, err := translationQuery(checked, ir); err == nil {
 			t.Errorf("unexpectedly modeled %s", source)
 		}
+	}
+}
+
+// Dropping the guards can make sdiv invalid even if the quotient is
+// discarded. Analyze only: never replay undefined LLVM operations.
+func TestInvalidDivision(t *testing.T) {
+	if os.Getenv("MONKEY_TEST_TRANSLATION") != "1" {
+		t.Skip("requires Z3")
+	}
+	for _, tc := range []struct{ name, operands, witness string }{
+		{"zero", "41, %arg0", "0"},
+		{"overflow", "%arg0, -1", "(- 9223372036854775808)"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			checked := engine.AnalyzeTypes("constant.mk", "fn f(x:i64)->i64{0}")
+			ir := "define i64 @fn0(i64 %arg0) {\nentry:\n%bad = sdiv i64 " + tc.operands + "\nret i64 0\n}"
+			artifact(t, "invalid.ll", ir)
+			r := solveTranslation(t, checked, ir)
+			if r.Status != Failed || r.Counterexample != "((p0 "+tc.witness+"))" {
+				t.Fatal(r)
+			}
+		})
+	}
+}
+
+func TestDivisionReplay(t *testing.T) {
+	if os.Getenv("MONKEY_TEST_TRANSLATION") != "1" {
+		t.Skip("requires LLVM and cc")
+	}
+	for _, tc := range []struct {
+		name, body string
+		input      int64
+		want       string
+	}{
+		{"truncates", "x / 2", -3, "i64:-1"},
+		{"negativeDivisor", "41 / x", -2, "i64:-20"},
+		{"overflow", "x / -1", math.MinInt64, "overflow"},
+		{"zeroFirst", "(1 / 0) + (x + 1)", math.MaxInt64, "division by zero"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, ir := lowerFixture(t, "source", tc.body)
+			got := compareNative(t, tc.body, ir, tc.input)
+			if got.result != tc.want {
+				t.Fatalf("got %v, want %s", got, tc.want)
+			}
+		})
 	}
 }
