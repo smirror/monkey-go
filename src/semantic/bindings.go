@@ -95,6 +95,10 @@ func (r *resolver) reference(name *ast.Identifier, use Use, ctx context) {
 		return
 	}
 	b := r.result.Bindings[id]
+	if ctx.contract && b.Kind != ParameterBinding {
+		r.errorAt(name.Span(), "contract cannot reference %s outside its parameters", name.Value)
+		return
+	}
 	if use != Read && !b.Mutable {
 		r.errorAt(name.Span(), "cannot assign to immutable binding: %s", name.Value)
 	}

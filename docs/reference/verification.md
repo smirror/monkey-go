@@ -1,7 +1,7 @@
 # SMT verification
 
 Install Z3 and make `z3` available on PATH. The optional verifier uses
-ordinary Monkey functions as specifications and sends SMT-LIB to Z3.
+inline clauses or separate predicate functions and sends SMT-LIB to Z3.
 Running, checking and building Monkey do not require Z3.
 
 ## Verify arithmetic safety
@@ -20,6 +20,22 @@ The verifier checks every valid input of the declared parameter types.
 This example fails because a smaller a can underflow when subtracting b.
 
 ## Preconditions and postconditions
+
+```text
+fn withdraw(balance: u64, amount: u64) -> u64
+    requires { amount <= balance }
+    ensures(result) { result + amount == balance }
+{ balance - amount }
+```
+
+```sh
+./monkey verify --function withdraw program.mk
+```
+
+See [function syntax](language-spec.md#functions) for the inline expression
+subset. For reusable predicates or specifications with calls, select ordinary
+functions by name in the entry file. The following program has the same
+proof obligations.
 
 ```monkey
 fn allowed(balance: u64, amount: u64) {
@@ -45,14 +61,27 @@ return Bool. The precondition must itself be safe for all inputs. For
 every input satisfying it, the selected function and postcondition must
 finish without arithmetic errors, and the postcondition must be true.
 
-The guarantee is conditional on the supplied precondition. A precondition
-that is never true makes the implication vacuous; satisfiability of the
-precondition is not a separate check. Calling the function at runtime
-does not enforce or assume the contract: callers must establish the
-precondition independently.
+You may provide one clause inline and the other by flag. Specifying the
+same clause twice is an error. With `--prove`, a Bool result must also be
+true. Only the selected function contributes a contract. Calls, including
+calls into granted modules, expand the checked bodies without assuming
+their contracts. Callers must establish preconditions independently.
+Neither the interpreter nor the VM evaluates a clause.
 
-Use `--prove` to prove a Bool-returning function always returns true,
-optionally under a precondition.
+After a successful proof, additional solver queries share the remaining
+`--timeout` budget. They use the selected function's input and result types
+even when an external predicate accepts a wider union.
+
+- `requires: satisfiable` means that at least one valid input satisfies the
+  precondition. An **empty domain** makes the proof vacuous. In that case
+  the CLI skips the postcondition probe.
+- `ensures: unconstrained` means that the postcondition is safe and true
+  for every input and arbitrary result, independent of both the body and
+  the precondition. `ensures: checked` only rules out that particular
+  weakness. A predicate can still be too weak for the intended behavior.
+- An inconclusive probe reports **unknown**. These observations leave the
+  main proof status and exit code unchanged. `--emit-smt` exports only the
+  main query and skips the probes.
 
 ## CI
 

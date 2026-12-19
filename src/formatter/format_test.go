@@ -11,6 +11,7 @@ func TestFormat(t *testing.T) {
 		{"", ""}, {" \n\t", "\n"}, {"let x=1+2*3;  x - - 2 ", "let x = 1 + 2 * 3; x - -2"},
 		{"let a = [ 1,2 ,3 ];a [ 1 : - 1 ]", "let a = [1, 2, 3]; a[1:-1]"},
 		{"let h:{String : [i64]}={\"x\":[1,2]}", "let h: {String: [i64]} = {\"x\": [1, 2]}"},
+		{"fn f(x:i64)->i64\n requires{x> - 2} // bound\n ensures(r){r==x} {x}\n", "fn f(x: i64) -> i64\nrequires { x > -2 } // bound\nensures(r) { r == x } { x }\n"},
 		{"fn f[T:Read](p:T)->i64{p . read( )}", "fn f[T: Read](p: T) -> i64 { p.read() }"},
 		{"  // note\r\nfn f (x ) {\r\n\t x+1   \r\n}\r\n", "// note\r\nfn f(x) {\r\n    x + 1\r\n}\r\n"},
 		{"fn f(x){\r  \nreturn  x\r}", "fn f(x) {\r  \n    return x\r}"},

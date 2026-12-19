@@ -208,6 +208,7 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 func eraseFunctionAnnotations(node *ast.FunctionLiteral) *ast.FunctionLiteral {
 	out := *node
 	out.ReturnType = nil
+	out.Contract = nil
 	out.TypeParameters = nil
 	out.Parameters = make([]*ast.Identifier, len(node.Parameters))
 	for i, param := range node.Parameters {

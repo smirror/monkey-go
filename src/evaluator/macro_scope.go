@@ -49,6 +49,9 @@ func (w macroSyntaxWalker) walkBindings(node ast.Node) (ast.Node, bool) {
 		}
 		copyNode.Parameters, copyNode.Body = w.functionBody(node.Parameters, node.Body)
 		copyNode.ReturnType = cloneTypeSyntax(node.ReturnType)
+		if node.Contract != nil {
+			copyNode.Contract = w.child(node.Parameters...).contract(node.Contract)
+		}
 		return &copyNode, false
 	case *ast.MacroLiteral:
 		copyNode := *node
@@ -115,6 +118,15 @@ func (w macroSyntaxWalker) letStatement(node *ast.LetStatement) *ast.LetStatemen
 	copyNode.Value = initializer.expression(node.Value)
 	w.scope[node.Name.Symbol()] = true
 	return &copyNode
+}
+
+func (w macroSyntaxWalker) contract(c *ast.Contract) *ast.Contract {
+	out := &ast.Contract{SourceLocation: c.SourceLocation, Requires: w.block(c.Requires)}
+	if c.Result != nil {
+		out.Result = w.binding(c.Result)
+		out.Ensures = w.child(c.Result).block(c.Ensures)
+	}
+	return out
 }
 
 func (w macroSyntaxWalker) functionBody(parameters []*ast.Identifier, body *ast.BlockStatement) ([]*ast.Identifier, *ast.BlockStatement) {

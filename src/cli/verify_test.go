@@ -26,11 +26,16 @@ func TestVerifyRejectsInvalidOrUnsupportedSource(t *testing.T) {
 	if code!=ExitUsage {t.Fatal(code)}
 }
 
-func TestVerifyExitStatusWithZ3(t *testing.T) {
+func requireZ3(t *testing.T) {
+	t.Helper()
 	if _, err := exec.LookPath("z3"); err != nil {
 		if os.Getenv("MONKEY_REQUIRE_Z3") == "1" { t.Fatal(err) }
 		t.Skip("optional z3 executable not installed")
 	}
+}
+
+func TestVerifyExitStatusWithZ3(t *testing.T) {
+	requireZ3(t)
 	for _, tc := range []struct{ source, want string; code int }{
 		{"fn f(x:u8){x-x}", "f: verified", ExitOK},
 		{"fn f(x:u8){x+1}", "f: failed", ExitFailure},

@@ -366,6 +366,25 @@ Anonymous function literals remain expressions; use `let mut name = fn(...)`
 for a reassignable function-valued binding. Named functions do not introduce
 forward declarations or implicit hoisting.
 
+A top-level named function with an explicit result type, no type parameters
+and explicitly typed, immutable, eager parameters may carry
+[verification clauses](verification.md) before its body.
+
+```text
+fn inc(x: i64) -> i64
+    requires { x < 9223372036854775807 }
+    ensures(r) { r - 1 == x }
+{ x + 1 }
+```
+
+Both clauses are optional and may appear once, in that order. Each holds a
+single `Bool` expression built from the parameters, numeric and boolean
+literals, parentheses and prefix or infix operators. Assignments and calls
+are excluded. Only the postcondition sees the extra result binding, which
+must have a different name from every parameter. The words `requires` and
+`ensures` remain identifiers elsewhere. Static analysis checks the clauses.
+Execution erases them and preserves all runtime checks.
+
 Functions are first-class closures over the lexical bindings visible when
 created. Mutable captured cells are shared; later declarations, including
 REPL submissions, cannot change their identity or introduce previously

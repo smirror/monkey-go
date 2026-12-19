@@ -368,6 +368,7 @@ type FunctionLiteral struct {
 	TypeParameters []*TypeExpression // declared names, separate from value parameters
 	Parameters     []*Identifier
 	ReturnType     *TypeExpression
+	Contract       *Contract
 	Body           *BlockStatement
 	CheckedSignature *types.Type // lowered callable template; nil in unchecked syntax
 	LocalCaptures []Symbol // immutable selection on a checked function; nil keeps dynamic lookup
@@ -401,6 +402,11 @@ func (fl *FunctionLiteral) String() string {
 	out.WriteString(strings.Join(params, ", "))
 	out.WriteString(")")
 	out.WriteString(annotationString(" -> ", fl.ReturnType))
+	if fl.Contract != nil {
+		out.WriteString(fl.Contract.String())
+		out.WriteString(" { " + fl.Body.String() + " }")
+		return out.String()
+	}
 	out.WriteString(fl.Body.String())
 
 	return out.String()

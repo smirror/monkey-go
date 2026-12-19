@@ -76,10 +76,16 @@ func Build(checked *typecheck.Result, options Options) (Query, error) {
 // BuildWithModules expands checked dependency bodies under the same
 // assumption that declarations and module initialization have completed.
 func BuildWithModules(checked *typecheck.Result, options Options, snapshots []typecheck.ModuleSnapshot) (Query, error) {
+	e, err := newEncoder(checked,options,snapshots)
+	if err != nil { return Query{},err }
+	return e.build(options)
+}
+
+func newEncoder(checked *typecheck.Result, options Options, snapshots []typecheck.ModuleSnapshot) (*encoder,error) {
 	if !acceptedUnit(checked){
-		return Query{}, fmt.Errorf("verification requires successful static analysis")
+		return nil, fmt.Errorf("verification requires successful static analysis")
 	}
-	if err:=options.validate();err!=nil{return Query{},err}
+	if err:=options.validate();err!=nil{return nil,err}
 	e := encoder{
 		proofUnit:newProofUnit(checked),
 		knownShapes: make(map[string][]int),
@@ -87,8 +93,8 @@ func BuildWithModules(checked *typecheck.Result, options Options, snapshots []ty
 		maxRecursionDepth: options.MaxRecursionDepth,
 		maxLoopIterations: options.MaxLoopIterations,
 	}
-	if err:=e.linkModules(snapshots);err!=nil{return Query{},err}
-	return e.build(options)
+	if err:=e.linkModules(snapshots);err!=nil{return nil,err}
+	return &e,nil
 }
 
 func(options Options)validate()error{
@@ -109,17 +115,15 @@ func(e *encoder)build(options Options)(Query,error){
 	if err != nil { return Query{}, err }
 	args, inputs, err := e.declareInputs(target)
 	if err != nil { return Query{}, err }
-	pre, err := e.precondition(options.Requires, args)
+	pre, err := e.precondition(target, options, args)
 	if err != nil { return Query{}, err }
 	body, err := e.apply(target, args)
 	if err != nil { return Query{}, err }
-	post, err := e.postcondition(options, args, body)
+	post, err := e.postcondition(target, options, args, body)
 	if err != nil { return Query{}, err }
 	bad := app("or", app("not", pre.safe), app("and", pre.value,
 		app("not", app("and", body.safe, post.safe, post.value))))
-	fmt.Fprintf(&e.out, "(assert %s)\n", bad)
-	header := "(set-logic "+e.logic()+")\n(set-option :produce-models true)\n"
-	return Query{SMTLIB: header+e.out.String(), Inputs: inputs}, nil
+	return e.query(bad, inputs), nil
 }
 
 func (e *encoder) logic() string {
@@ -208,14 +212,14 @@ func (e *encoder) declareInputs(fn function) ([]term, []Input, error) {
 	return args, inputs, nil
 }
 
-func (e *encoder) precondition(name string, args []term) (term, error) {
-	if name == "" { return term{"true", "true", types.Bool}, nil }
-	fn, err := e.lookup(name)
+func (e *encoder) precondition(target function, options Options, args []term) (term, error) {
+	fn, err := e.condition(target, options, false)
 	if err != nil { return term{}, err }
+	if fn.node == nil { return term{"true", "true", types.Bool}, nil }
 	return e.predicate(fn, args)
 }
 
-func (e *encoder) postcondition(options Options, args []term, body term) (term, error) {
+func (e *encoder) postcondition(target function, options Options, args []term, body term) (term, error) {
 	result := term{"true", "true", types.Bool}
 	if options.Prove {
 		if !types.Equal(body.typ, types.Bool) {
@@ -223,9 +227,9 @@ func (e *encoder) postcondition(options Options, args []term, body term) (term, 
 		}
 		result.value = body.value
 	}
-	if options.Ensures == "" { return result, nil }
-	fn, err := e.lookup(options.Ensures)
+	fn, err := e.condition(target, options, true)
 	if err != nil { return term{}, err }
+	if fn.node == nil { return result, nil }
 	postArgs := append(append([]term(nil), args...), body)
 	post, err := e.predicate(fn, postArgs)
 	if err != nil { return term{}, err }

@@ -40,7 +40,8 @@ func runVerify(args []string, streams Streams) int {
 	session:=engine.NewTypeSessionWithModules(modules)
 	checked := session.Analyze(filename, string(source))
 	if len(checked.Diagnostics) != 0 { return reportDiagnostics(streams.Err, checked.Diagnostics) }
-	query, err := verify.BuildWithModules(checked, options,session.CheckedModules())
+	snapshots := session.CheckedModules()
+	query, err := verify.BuildWithModules(checked, options, snapshots)
 	if err != nil { return verificationError(streams.Err, err) }
 	if *emit {
 		if _, err := io.WriteString(streams.Out, query.Script()); err != nil { return ioFailure(streams.Err, err) }
@@ -53,7 +54,12 @@ func runVerify(args []string, streams Streams) int {
 	if _, err := fmt.Fprintf(streams.Out, "%s: %s\n", options.Function, result.Status); err != nil {
 		return ioFailure(streams.Err, err)
 	}
-	if result.Status == verify.Verified { return ExitOK }
+	if result.Status == verify.Verified {
+		for _, note := range verify.ContractNotes(ctx, checked, options, snapshots) {
+			if _, err := fmt.Fprintln(streams.Out, note); err != nil { return ioFailure(streams.Err, err) }
+		}
+		return ExitOK
+	}
 	if (options.MaxRecursionDepth > 0 || options.MaxLoopIterations > 0) && result.Status == verify.Failed {
 		if _, err := fmt.Fprintln(streams.Out, "A counterexample may indicate a reachable recursion or loop cutoff rather than a runtime error."); err != nil { return ioFailure(streams.Err, err) }
 	}
