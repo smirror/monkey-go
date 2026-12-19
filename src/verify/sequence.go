@@ -164,6 +164,10 @@ func (e *encoder) collectionLookup(n ast.Node,receiver term,coords []term,t *typ
 	case types.Array:
 		if len(coords)!=1 {return term{},unsupported(n,"array lookup arity")}
 		p,present:=position(app("seq.len",receiver.value),coords[0].value)
+		// Bound seq.nth even on dead branches. Modulo leaves every present index unchanged.
+		if shape := e.knownShapes[receiver.value]; len(shape) == 1 && shape[0] > 0 {
+			p = app("mod", p, strconv.Itoa(shape[0]))
+		}
 		return e.lookupValue(n,t,receiver.typ.Arguments()[0],present,app("seq.nth",receiver.value,p),all(receiver.safe,coords[0].safe),eager)
 	case types.Tensor, types.Matrix:
 		p := e.tensorAddress(receiver, coords, eager)

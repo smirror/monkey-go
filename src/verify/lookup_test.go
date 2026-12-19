@@ -120,12 +120,6 @@ func TestLookupCounterexamples(t *testing.T) {
 }
 
 func TestLookupSpec(t *testing.T) {
-	if _, err := exec.LookPath("z3"); err != nil {
-		if os.Getenv("MONKEY_REQUIRE_Z3") == "1" {
-			t.Fatal(err)
-		}
-		t.Skip("requires Z3")
-	}
 	for _, tc := range lookupSpecs {
 		t.Run(tc.name, func(t *testing.T) {
 			source := lookupCase{tc.name, tc.body}.source(0) + lookupSpec
@@ -146,6 +140,12 @@ func TestLookupSpec(t *testing.T) {
 
 func checkLookup(t *testing.T, q Query, witness string) {
 	t.Helper()
+	if _, err := exec.LookPath("z3"); err != nil {
+		if os.Getenv("MONKEY_REQUIRE_Z3") == "1" {
+			t.Fatal(err)
+		}
+		t.Skip("requires Z3")
+	}
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	result, err := Solve(ctx, q)
@@ -153,13 +153,11 @@ func checkLookup(t *testing.T, q Query, witness string) {
 		t.Fatal(err)
 	}
 	artifact(t, "result.txt", string(result.Status)+"\n"+result.Counterexample+"\n")
-	if witness == "" {
-		if result.Status != Verified {
-			t.Fatal(result)
-		}
-		return
+	want := Result{Status: Verified}
+	if witness != "" {
+		want = Result{Status: Failed, Counterexample: "((p0 " + witness + "))"}
 	}
-	if result.Status != Failed || result.Counterexample != "((p0 "+witness+"))" {
-		t.Fatal(result)
+	if result != want {
+		t.Fatalf("got %+v, want %+v", result, want)
 	}
 }
