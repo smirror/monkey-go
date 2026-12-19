@@ -17,11 +17,15 @@ func TestContractExecution(t *testing.T) {
 	path := contractProgram(t)
 	for _, args := range [][]string{{"run", "--types"}, {"run", "--engine=vm"}} {
 		code, out, errOut := invoke(append(args, path), "")
-		if code != ExitOK || out != "42\n" || errOut != "" {
+		if code != ExitOK || errOut != "" {
+			t.Fatal(args, code, errOut)
+		}
+		if out != "42\n" {
 			t.Fatalf("%v: %d %q %q", args, code, out, errOut)
 		}
 	}
-	if code, _, msg := invoke([]string{"run", path}, ""); code != ExitFailure || !strings.Contains(msg, "type annotations require static checking") {
+	code, _, msg := invoke([]string{"run", path}, "")
+	if code != ExitFailure || !strings.Contains(msg, "type annotations require static checking") {
 		t.Fatal(code, msg)
 	}
 }
