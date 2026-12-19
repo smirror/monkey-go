@@ -201,3 +201,21 @@ func TestFieldHover(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestUnionHoverAsAnnotation(t *testing.T) {
+	for _, tc := range []struct{ value, want string }{
+		{"[42][0]", "x: None | i64"},
+		{"[fn(a:i64){a}][0]", "x: None | (fn(i64)->i64)"},
+		{"fn(a:i64){[42][a]}", "x: fn(i64)->None | i64"},
+		{"some([42][0])", "x: Option[None | i64]"},
+	} {
+		w := project(t)
+		d := w.add("main.mk", "let x = "+tc.value)
+		noProblems(t, d)
+		detail := d.symbolAt(4).detail
+		if detail != tc.want {
+			t.Fatalf("%s: got %q, want %q", tc.value, detail, tc.want)
+		}
+		noProblems(t, w.add("annotation.mk", "let "+detail+" = "+tc.value))
+	}
+}

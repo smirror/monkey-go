@@ -144,7 +144,10 @@ Postfix `?` binds more tightly than union: `T? | U` differs from `(T | U)?`.
 Repeated suffixes nest Option rather than flattening it. A function result
 consumes a full type expression, so `fn()->T?` returns Option while
 `(fn()->T)?` is an optional callable. In value expressions `?` is still
-propagation. Type shorthand in explicit type arguments retains the existing
+propagation. Likewise, `fn(i64) -> i64 | None` returns a union, while
+`(fn(i64) -> i64) | None` is a union of a function and `None`. Editor
+hover text and module signatures use `|` and retain these parentheses.
+Type shorthand in explicit type arguments retains the existing
 value-index alternative whenever the bracket contents are also an expression.
 `Tensor[T, 1]` and `Tensor[T, 2]` normalize to Array and Matrix respectively. Fixed ranks range from 0 through 64. `Tensor[T]` has runtime rank. `rank()` and `size()` are available for Array, Matrix and
 Tensor. The latter counts logical elements, including broadcast repetitions.
