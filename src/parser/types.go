@@ -139,10 +139,9 @@ func (p *Parser) parseNamedTypeArguments(named *ast.TypeExpression) *ast.TypeExp
 			return nil
 		}
 		named.Arguments = append(named.Arguments, arg)
-		if !p.peekTokenIs(token.COMMA) {
+		if !p.moreListItems(token.RBRACKET) {
 			break
 		}
-		p.nextToken()
 		if p.hasFixedSequenceRank(named) {
 			return p.parseFixedSequenceRank(named)
 		}
@@ -168,9 +167,7 @@ func (p *Parser) parseGroupedType() *ast.TypeExpression {
 		return group
 	}
 	tuple := shorthandType(group.Token, "Tuple", member)
-	for p.peekTokenIs(token.COMMA) {
-		p.nextToken()
-		if p.peekTokenIs(token.RPAREN) { break }
+	for p.moreListItems(token.RPAREN) {
 		p.nextToken()
 		element := p.parseType()
 		if element == nil { return nil }
@@ -214,10 +211,9 @@ func (p *Parser) parseTypeParameters(fn *ast.TypeExpression) bool {
 		typ := p.parseCallableParameterType()
 		if typ == nil { return false }
 		fn.Parameters = append(fn.Parameters, ast.TypeParameter{Type: typ, ByName: byName})
-		if !p.peekTokenIs(token.COMMA) {
+		if !p.moreListItems(token.RPAREN) {
 			return true
 		}
-		p.nextToken()
 	}
 }
 
@@ -266,6 +262,9 @@ func (p *Parser) parseFixedSequenceRank(named *ast.TypeExpression) *ast.TypeExpr
 	if err != nil || rank > types.MaxSourceTensorRank {
 		p.addError("invalid Tensor rank literal: expected rank 0..64", p.curToken)
 		return nil
+	}
+	if p.peekTokenIs(token.COMMA) {
+		p.nextToken()
 	}
 	if !p.expectPeek(token.RBRACKET) { return nil }
 	switch rank {

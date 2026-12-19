@@ -86,7 +86,7 @@ func TestIdentifierParameterDiagnostics(t *testing.T) {
 		{"macro(name: expr) {}", "unknown macro parameter annotation \"expr\": expected ident", "expr"},
 		{"macro(name: Ident) {}", "unknown macro parameter annotation \"Ident\": expected ident", "Ident"},
 		{"macro(name: ident: ident) {}", "expected next token to be ), got : instead.", ":"},
-		{"macro(name: ident,) {}", "expected next token to be IDENT, got ) instead.", ")"},
+		{"macro(name: ident,,) {}", "expected next token to be IDENT, got , instead.", ","},
 		{"macro(name: ident", "expected next token to be ), got EOF instead.", ""},
 		{"macro(lazy name: ident) {}", "expected next token to be ), got IDENT instead.", "name"},
 		{"macro(name, name) {}", "duplicate macro parameter \"name\"", "name"},

@@ -96,6 +96,15 @@ or (1,). Empty parentheses remain Unit. Destructure a tuple with
 let (x, y) = value, or let mut (x, y) for mutable leaves. All names are
 installed after the complete initializer and pattern succeed. See
 [tuple types](tuple-types.md).
+
+A nonempty list may end in one trailing comma in array literals, calls,
+function and macro parameter lists, function types, type parameters and
+type arguments. This includes method and interface signatures and tag
+payloads in patterns. For example, `fn id[T,](x: T,) { x }` can be called
+as `id[i64,](42,)`. Empty elements are errors. A trailing comma does not
+create a coordinate or a matrix row: `[1,]` is an Array, `[1;]` is a Matrix,
+and `a[0,]`, `[1,;2]` and `[1;2,]` are invalid.
+
 Statements may have trailing semicolons; break/continue without semicolons
 require a newline, closing brace or EOF. This is not an exhaustive grammar;
 parser recovery messages and malformed-source edge cases are covered by the
@@ -110,13 +119,13 @@ a function may specify its result after ->. The separate type grammar is:
 ```text
 type       = atom { "|" atom }
 atom       = primary { "?" }
-primary    = [ module "." ] name [ "[" type { "," type } "]" ]
-           | "Tensor" "[" type "," rankLiteral "]"
+primary    = [ module "." ] name [ "[" type { "," type } [ "," ] "]" ]
+           | "Tensor" "[" type "," rankLiteral [ "," ] "]"
            | "dyn" contract
            | "[" type [ ";" ] "]"
            | "{" type ":" type "}"
            | "(" [ type [ "," [ type { "," type } [ "," ] ] ] ] ")"
-           | "fn" [ "[" typeParameter { "," typeParameter } "]" ] "(" [ parameter { "," parameter } ] ")" "->" type
+           | "fn" [ "[" typeParameter { "," typeParameter } [ "," ] "]" ] "(" [ parameter { "," parameter } [ "," ] ] ")" "->" type
 parameter  = [ "lazy" ] type
 typeParameter = name [ ":" contract { "+" contract } ]
 contract   = [ module "." ] name

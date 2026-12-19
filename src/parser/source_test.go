@@ -146,7 +146,7 @@ func TestSourceSnapshotsSurviveLaterSubmissions(t *testing.T) {
 }
 
 func TestInvalidListNodesHaveSafeSpans(t *testing.T) {
-	for _, input := range []string{"[1,]", "f(,)", "if (;) {}", "\x00let x = 1"} {
+	for _, input := range []string{"[1,,]", "f(,)", "if (;) {}", "\x00let x = 1"} {
 		t.Run(input, func(t *testing.T) {
 			p := New(lexer.NewWithFilename("invalid.mk", input))
 			program := p.ParseProgram()
