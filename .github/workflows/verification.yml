@@ -33,7 +33,7 @@ jobs:
       - name: Verify checked integer semantics
         env:
           MONKEY_REQUIRE_Z3: '1'
-        run: go test ./src/verify ./src/cli -count=1
+        run: go test ./src/verify ./src/cli ./src/parser -count=1
 
   orc:
     runs-on: ubuntu-26.04
@@ -43,13 +43,26 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - name: Install LLVM
-        run: sudo apt-get update && sudo apt-get install -y llvm
+      - name: Install LLVM and Z3
+        run: sudo apt-get update && sudo apt-get install -y llvm z3
       - name: Compare ORC and linked executables with interpreter and VM
         env:
           MONKEY_REQUIRE_LLI: '1'
           MONKEY_TEST_AOT: '1'
         run: go test ./src/jit -count=1
+      - name: Compare checked expressions with generated LLVM and replay counterexamples
+        env:
+          MONKEY_TEST_TRANSLATION: '1'
+        run: |
+          out="$RUNNER_TEMP/translation"
+          mkdir -p "$out"
+          { go version; opt --version; z3 --version; cc --version; } > "$out/versions.txt"
+          go test -count=1 -artifacts -outputdir "$out" ./src/verify -run 'Test(ScalarTranslation|TranslationMutations)'
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: translation
+          path: ${{ runner.temp }}/translation
       - name: Link the standalone scalar example
         run: |
           set -euo pipefail
