@@ -64,8 +64,10 @@ There is no lookup of a global `format` or `string`. See
 formats and user methods.
 
 Integer tokens use ASCII digits and the radix-specific syntax below. Ordinary integer literals default to i64;
-leading-zero forms use octal (010 is 8, 08 is invalid). `int("010")`
-instead parses decimal 10.
+leading-zero forms use octal (`010` and `0_10` are 8, `08` is invalid).
+Prefer `0o10` to preserve the value of `010`, or write `10` for decimal ten.
+The same rule applies to the rank in `Tensor[i64,010]`. String conversions
+use decimal, so `int("010")` returns 10 and `i64.parse("010")` returns `Ok(10)`.
 Explicit `0x`, `0b` and `0o` prefixes and `_` digit separators are accepted
 in source literals. String conversions retain their decimal grammar.
 A negative sign is a unary operator. See [fixed-width numbers](fixed-numeric.md)
@@ -219,7 +221,7 @@ Precedence, highest first:
 
 | Level | Syntax | Associativity |
 |---|---|---|
-| Subscript | a[i], a[i, j] | Left |
+| Subscript, member access, propagation | `a[i]`, `a[i, j]`, `x.field`, `x?` | Left |
 | Call | f(args) | Left |
 | Prefix | !, unary -, ~ | Prefix |
 | Multiplicative | *, /, % | Left |

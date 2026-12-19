@@ -458,6 +458,7 @@ checks. The first implementation supports local declarations and REPL,
 annotations, callable type aliases, and explicit record construction/patterns.
 Modules can export a generic alias or a closed application. An imported
 alias uses the same explicit type arguments and expansion limits as a local
-alias. Type-qualified associated operations through generic aliases and
-inference of omitted alias arguments are not supported. The compiler and verifier see expanded
+alias. Associated operations require explicit alias arguments, as in
+[`Wrapped[i64].of(42)`](member-access.md). `Wrapped.of(42)` cannot infer
+the alias arguments. The compiler and verifier see expanded
 existing types, with no separate runtime representation or new opcodes.

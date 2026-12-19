@@ -6,6 +6,7 @@ import (
 	"monkey-go/src/lexer"
 	"monkey-go/src/token"
 	"strconv"
+	"strings"
 )
 
 const (
@@ -378,7 +379,11 @@ func (p *Parser) parserIntegerLiteral() ast.Expression {
 		if wide:=parseWideInteger(p.curToken);wide!=nil {
 			return wide
 		}
-		msg := fmt.Sprintf("could not parse %q as integer", p.curToken.Literal)
+		text := p.curToken.Literal
+		msg := fmt.Sprintf("could not parse %q as integer", text)
+		if strings.HasPrefix(text, "0") && strings.Trim(text, "0123456789_") == "" && strings.ContainsAny(text, "89") {
+			msg += ": leading zero means octal, remove leading zeros for decimal"
+		}
 		p.addError(msg, p.curToken)
 		return nil
 	}

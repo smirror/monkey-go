@@ -21,6 +21,10 @@ diagnostics propagate. Supported patterns are Option.Some(p), Option.None, Resul
 _, a bare binding identifier, scalar literals, and fixed-length tuple
 patterns. Nested tags and tuples are supported.
 
+Use `none()` to construct an empty Option and `None` or `Option.None` to
+match it. In `match some(1) { none => 0 }` the lowercase name `none`
+binds the entire subject, so the arm matches and returns 0.
+
 Static coverage partitions Option and Result tags and unions recursively,
 rejecting missing cases and unreachable/incompatible arms. A Result arm
 with Never payload is impossible. For direct indexing, match the raw

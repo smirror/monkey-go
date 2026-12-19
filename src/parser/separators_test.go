@@ -15,21 +15,13 @@ func TestTrailingCommaLists(t *testing.T) {
 	} {
 		parseLocatedProgram(t, src)
 	}
-	for _, src := range []string{
-		"f(,)", "f(1,,)", "fn(,) {}", "[,]", "[1,,2]", "a[0,]", "a[0,](1)",
-		"id[T,,](1)", "fn f(x: Tensor[i64,2,,]) {}", "let f: fn(,) -> i64 = id",
-		"match v { Some(,) => 1 }", "match v { Result.Ok(x,y) => x }",
-	} {
-		p := New(lexer.New(src))
-		p.ParseProgram()
-		if len(p.Diagnostics()) == 0 {
-			t.Errorf("accepted %q", src)
-		}
-	}
 }
 
 func TestRequiredSeparators(t *testing.T) {
 	for _, src := range []string{
+		"f(,)", "f(1,,)", "fn(,) {}", "[,]", "[1,,2]", "a[0,]", "a[0,](1)",
+		"id[T,,](1)", "fn f(x: Tensor[i64,2,,]) {}", "let f: fn(,) -> i64 = id",
+		"match v { Some(,) => 1 }", "match v { Result.Ok(x,y) => x }",
 		"match x { true => 1\nfalse => 2 }",
 		"match x { true => if y { 1 } else { 0 } false => 2 }",
 		"match x { true => P{x:1} false => P{x:2} }",
