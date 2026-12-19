@@ -114,3 +114,97 @@ theorem add_checked (x y : Int64) :
   · rfl
 
 #print axioms add_checked
+
+-- At[int64] calls Position before indexing. Flight charges one extra step
+-- per block of 64 elements for len and again up to the accessed position.
+-- Keep eight steps visible to cbv to finish the return after the load.
+theorem index_ok (xs : List Int) (k : Int) (lo : 0 ≤ k) (hi : k.toNat < xs.length)
+    (s : St) (enough : k.toNat / 64 + 8 ≤ s.steps) :
+    Go.index (.slice xs [] true) k s =
+    (.ok (.int xs[k.toNat]), {s with steps := s.steps - k.toNat / 64 - 8 + 8}) := by
+  rw [Nat.sub_add_cancel (by omega : 8 ≤ s.steps - k.toNat / 64)]
+  have bound : k.toNat / 64 ≤ s.steps := by omega
+  simp [Go.index, asSlice, Go.charge, chunk, Nat.min_eq_left (Nat.le_of_lt hi),
+    lo, show k < (xs.length : Int) by omega]
+  change ((fun _ => Val.int xs[k.toNat]) <$> (if k.toNat / 64 ≤ s.steps then
+    set {s with steps := s.steps - k.toNat / 64} else throw Abrupt.outOfFuel : M Unit)) s = _
+  rw [ite_eq_left bound]
+  rfl
+
+def readResult (xs : List Int) (i : Int) : List Val :=
+  returned ((Monkey.position xs.length i).bind fun k => xs[k.toNat]?)
+
+-- Preserve the symbolic slice length but evaluate concrete argument lists.
+attribute [local cbv_opaque] List.length Nat.div readResult Go.index
+@[local cbv_eval] theorem pair_len {α} (a b : α) : [a,b].length = 2 := rfl
+
+-- This equality lets cbv use a symbolic step budget without a dependent branch.
+@[local cbv_eval] theorem charge_bool (k : Nat) :
+    charge k = (do
+      let s ← get
+      bif k.ble s.steps then set { s with steps := s.steps - k } else throw .outOfFuel) := by
+  simp [charge, Bool.cond_eq_ite, Nat.ble_eq]
+
+theorem lookup_equiv (xs : List Int) (i : Int)
+    (size : (xs.length : Int) < 2 ^ 63) (index : -2 ^ 63 ≤ i ∧ i < 2 ^ 63) :
+    run position (2 * (xs.length / 64) + 128) "At" [ints xs, .int i] =
+    .ok (readResult xs i) := by
+  have nn : 0 ≤ (xs.length : Int) := Int.natCast_nonneg _
+  have validNeg : -(xs.length : Int) ≤ i ↔ 0 ≤ i + xs.length := by omega
+  have hw : i < 0 → wrap (i + xs.length) = i + xs.length := by
+    intro neg
+    exact wrap_exact _ (by omega)
+  have enough (k : Int) (hk : k.toNat < xs.length) : k.toNat / 64 ≤ xs.length.div 64 :=
+    Nat.div_le_div_right (Nat.le_of_lt hk)
+  have hit (k : Int) (p : Monkey.position xs.length i = some k) (hk : k.toNat < xs.length) :
+      readResult xs i = [.int xs[k.toNat], .bool true] := by
+    simp [readResult, p, List.getElem?_eq_getElem hk, returned]
+  -- Seven interpreter steps precede the charge for len.
+  have allow := Nat.ble_eq_true_of_le (show xs.length / 64 ≤ 2 * (xs.length / 64) + 121 by omega)
+  have paid : 2 * (xs.length / 64) + 121 - xs.length / 64 = xs.length / 64 + 121 := by omega
+  cbv at allow paid
+  cbv
+  rw [allow, paid]
+  cbv
+  clear allow paid
+  cases h : decide (i < 0) <;> cbv
+  · cases g : decide (i ≥ 0) <;> cbv
+    all_goals cases e : decide (i < xs.length) <;> cbv
+    all_goals simp only [decide_eq_true_eq, decide_eq_false_iff_not] at h g e
+    all_goals try omega
+    · simp [readResult, Monkey.position, e, returned]
+    · have hk := (Int.toNat_lt g).mpr e
+      have pos : Monkey.position xs.length i = some i := by
+        simp [Monkey.position, show -(xs.length : Int) ≤ i by omega, e, h]
+      erw [hit i pos hk, index_ok xs i g hk]
+      · cbv
+      · have := enough i hk
+        simp only
+        omega
+  · cases g : decide (wrap (i + xs.length) ≥ 0) <;> cbv
+    all_goals cases e : decide (wrap (i + xs.length) < xs.length) <;> cbv
+    all_goals simp only [decide_eq_true_eq, decide_eq_false_iff_not] at h g e
+    all_goals rw [hw h] at g e
+    all_goals try omega
+    · have outside := mt validNeg.mp g
+      simp [readResult, Monkey.position, outside, returned]
+    · have hk := (Int.toNat_lt g).mpr e
+      have inside := And.intro (validNeg.mpr g) (Int.lt_of_lt_of_le h nn)
+      have pos : Monkey.position xs.length i = some (i + xs.length) := by
+        simp [Monkey.position, inside, h]
+      erw [hw h, hit _ pos hk, index_ok xs _ g hk]
+      · cbv
+      · have := enough _ hk
+        simp only
+        omega
+
+theorem lookup_checked (xs : List Int64) (i : Int64) (size : (xs.length : Int) < 2 ^ 63) :
+    run position (2 * (xs.length / 64) + 128) "At" [ints (xs.map Int64.toInt), .int i.toInt] =
+      .ok (returned ((Monkey.lookup xs i).map Int64.toInt)) := by
+  have h := lookup_equiv (xs.map Int64.toInt) i.toInt (by simpa using size) ⟨i.le_toInt, i.toInt_lt⟩
+  simp only [readResult, List.length_map, List.getElem?_map] at h
+  rw [h]
+  unfold Monkey.lookup
+  cases Monkey.position xs.length i.toInt <;> rfl
+
+#print axioms lookup_checked

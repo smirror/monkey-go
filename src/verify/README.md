@@ -27,7 +27,7 @@ execution. This follows the approach of
 | [Native replay](replay_test.go) | ORC and linked AOT agree with the Interpreter and VM at each original witness. Wrong translations must change the result on both native paths. | The local toolchain. Error PCs on the original map to columns. SMT compares error classes. Replacement programs have different source maps. |
 | [Z3 and Option](lookup_test.go) | Proves the result for every index into `[10,0,30]` by enumerating both spellings of each valid position. Finds witnesses for three changed functions. | The existing Monkey encoder. This check does not lower Option to LLVM or read Go code. |
 | [Direct Lean](testdata/lean/Scalar.lean) | Proves the model compiler preserves the value or fault for every expression, input, initial stack and continuation. Proves when lookup returns None and which element both index forms select. | Source and machine models share primitives. The Go projection, implementation of the compiler, VM and native binaries remain outside the induction proof. |
-| [Code Proof Flight](testdata/flight/Properties.lean) | Proves properties of three functions translated from the current Go sources. | The extraction and 64-bit normalization below, the pinned Go frontend and its Lean semantics. |
+| [Code Proof Flight](testdata/flight/Properties.lean) | Proves properties of four functions translated from the current Go sources. | The extraction and 64-bit normalization below, the pinned Go frontend and its Lean semantics. |
 | [Breeze LHL](testdata/breeze/Counterexamples.lean) | Proves `¬ Holds` for 10 deliberately changed programs at given witnesses. | A hand encoding for each case, explicit i64 bounds, fault codes and Option tags. The library does not discover those inputs here. |
 
 The [source comparison](first_fault_test.go) uses the verifier's value
@@ -52,11 +52,13 @@ compiler correctness in the model from finite agreement with execution.
 
 ## From Go source to Lean
 
-The [Flight adapter](flight_test.go) isolates each top-level declaration
-as a one-function package. It inlines `math.MinInt64` and `math.MaxInt64`,
-checks types without package state, maps predeclared `int64` to `int` on
-a 64-bit target and erases value-preserving casts between those types.
-Other calls and conversions are rejected. The pinned `gotolhl` analyzer
+The [Flight adapter](flight_test.go) isolates the selected top-level
+functions without package state. It keeps `At` and `Position` together,
+uses Go's type checker to validate `At[int64]` and substitutes only uses of
+its bound type parameter. It inlines `math.MinInt64` and `math.MaxInt64`,
+maps predeclared `int64` to `int` on a 64-bit target and erases value-preserving
+casts between those types. The calls to `len` and `Position` remain in
+the program. Other calls and conversions are rejected. The pinned `gotolhl` analyzer
 generates the Lean functions afresh. This uses the Go analyzer and
 interpreter directly with the project's Go toolchain. It does not run
 the upstream Linux Go 1.27.2 conformance oracle or automated proof search.
@@ -65,14 +67,22 @@ the upstream Linux Go 1.27.2 conformance oracle or automated proof search.
 | --- | --- |
 | [validArity](../typecheck/calls.go) | Accept exactly counts at least the minimum and at most the maximum, with a negative maximum denoting no upper bound. |
 | [Position](../sequence/index.go) | For every representable length `n ≥ 0` and i64 index `i`, return a valid index exactly on `-n ≤ i < n`. Add `n` to negative valid indices. Otherwise return `(0,false)`. Uses the model's `Monkey.position`. |
+| [`At[int64]`](../sequence/index.go) | For any slice of i64 values of representable length and any i64 index, return `(v,true)` for `Monkey.lookup = some v` and `(0,false)` for `none`. This includes stored zeroes, empty slices and both extreme indices. |
 | [checkedAdd](../evaluator/checked_i64.go) | For every pair of i64 values, the returned sum and success bit match `Monkey.applyOp .add`, including overflow in either direction. |
 
-All three theorems require a successful return within fixed interpreter
-fuel (32 for arity, 64 for the other two). They say nothing about the
-whole Go package, Go compiler, 32-bit targets, or all callers. For example,
-the pinned frontend rejects division in `checkedMultiply`. The tests
-keep the actual compiler and VM under differential checks and leave
-runtime guards in place.
+All four theorems require successful return. The Flight step budget is 32
+for arity and 64 for position and addition. For a slice of length `n`,
+`At` gets `128 + 2 * (n / 64)` steps using integer division. Flight charges
+by blocks of 64 for length and indexing. The proof covers both charges
+and rules out an index panic in this model.
+
+The extraction, specialization and translation remain trusted. The
+[boxed array path](../object/array.go) uses `At[object.Object]`. The
+proof covers `At[int64]` and leaves boxed values, other storage layouts
+and [construction of the Option](../builtin/collection_lookup.go) under
+test. The Go package as a whole, Go compiler and 32-bit targets remain
+outside the proof. The pinned frontend rejects division in
+`checkedMultiply`. Runtime guards remain in place.
 
 ## Detection and cost
 
@@ -110,11 +120,17 @@ time. The table records failures against the same changes, using the
 | Return `(0,true)` only for the rare pair | (3,31415926) | missed | missed | missed | caught |
 | Expand `+=` to `index = index + int64(length)` | equivalent | passed | passed | passed | passed |
 
+Two further mutations left `Position` intact. One read
+`elements[len(elements)-1-position]` and the other returned `(zero,true)`
+for a missing position. With `[10,0,30]`, index `-1` then produced `(10,true)`
+and index `3` produced `(0,true)`, respectively. The unit tests, fuzz seeds,
+property and Flight caught both changes.
+
 The rare change made both engines print `Some(10)` instead of `None`.
 The Monkey SMT encoding and direct Lean model do not read that Go helper.
 Changing `count <= maximum` to `count < maximum` in `validArity` and
 `left > math.MaxInt64-right` to `>=` in `checkedAdd` failed both ordinary
-tests and Flight. The witnesses were `(2,1,2)` and `(M-1,1)`. For all six
+tests and Flight. The witnesses were `(2,1,2)` and `(M-1,1)`. For all eight
 inequivalent changes the concrete Flight returns also differed from the
 originals. A rejected proof alone would be inconclusive.
 
@@ -128,12 +144,12 @@ These are illustrative wall times with dependencies installed.
 | Z3 and LLVM | 28 originals, seven mutations including native replay | 0.88 s + 2.04 s |
 | Z3 lookup | One proof and three counterexamples | 0.17 s |
 | Direct Lean | Four reported theorems, 36 instruction lists and 325 observations | 1.44 s |
-| Flight | Three source-derived proofs, frontend and interpreter prebuilt | 2.60 s |
+| Flight | Four source-derived proofs, frontend and interpreter prebuilt | 6.35 s |
 | LHL | Ten manual refutations with a warm library build | 3.12 s |
 
 Keep cheap boundary tests and randomized checks. Z3 adds witness search.
 Direct Lean covers composition. Flight adds a check on shared Go helpers,
-at the cost of three hand-written specifications and proofs plus the
+at the cost of four hand-written specifications and proofs plus the
 adapter. Changes to control flow can require updating proof tactics.
 Extending the supported Monkey grammar also requires updating the projection,
 semantics and any applicable fault and IR readers. LHL duplicated ten
