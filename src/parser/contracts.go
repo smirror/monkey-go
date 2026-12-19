@@ -84,6 +84,13 @@ func pureCondition(block *ast.BlockStatement) bool {
 	return ok && pureFormula(expr.Expression)
 }
 
+func pureOptionCall(n *ast.CallExpression) bool {
+	if ast.ContractOptionMethod(n) == nil {
+		return false
+	}
+	return len(n.Arguments) == 0 || pureFormula(n.Arguments[0])
+}
+
 func pureFormula(expr ast.Expression) bool {
 	switch n := expr.(type) {
 	case *ast.Identifier, *ast.IntegerLiteral, *ast.WideIntegerLiteral, *ast.FloatLiteral, *ast.Boolean:
@@ -94,7 +101,7 @@ func pureFormula(expr ast.Expression) bool {
 		}
 		return pureFormula(n.Left) && pureFormula(n.Right)
 	case *ast.CallExpression:
-		return ast.ContractOptionMethod(n) != nil && (len(n.Arguments) == 0 || pureFormula(n.Arguments[0]))
+		return pureOptionCall(n)
 	case *ast.PrefixExpression:
 		return pureFormula(n.Right)
 	}

@@ -18,7 +18,10 @@ func ContractOptionMethod(n *CallExpression) *FieldExpression {
 		return nil
 	}
 	name, arity := field.Name.Literal, len(n.Arguments)
-	if (name == "isSome" && arity == 0) || (name == "unwrapOr" && arity == 1) {
+	if name == "isSome" && arity == 0 {
+		return field
+	}
+	if name == "unwrapOr" && arity == 1 {
 		return field
 	}
 	return nil
