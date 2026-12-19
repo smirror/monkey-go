@@ -11,9 +11,19 @@ import (
 	"testing"
 )
 
+type llvmBlock []string
+
+type llvmBranch struct {
+	condition, yes, no string
+}
+
+type llvmBinary struct {
+	opcode, left, right string
+}
+
 type llvmModel struct {
 	*encoder
-	blocks  map[string][]string
+	blocks  map[string]llvmBlock
 	visited map[string]bool
 	budget  int
 }
@@ -48,8 +58,8 @@ func (e *encoder) llvmOutcome(ir string) (string, error) {
 	return value, err
 }
 
-func readBlocks(lines []string) map[string][]string {
-	blocks := map[string][]string{}
+func readBlocks(lines []string) map[string]llvmBlock {
+	blocks := map[string]llvmBlock{}
 	block := ""
 	for _, line := range lines {
 		code, _, _ := strings.Cut(line, ";")
@@ -86,7 +96,7 @@ func (m *llvmModel) run(path llvmPath) (string, error) {
 	return "", fmt.Errorf("missing LLVM terminator in %q", path.label)
 }
 
-func faultResult(lines []string) (string, error) {
+func (lines llvmBlock) faultResult() (string, error) {
 	if len(lines) != 2 || lines[1] != "unreachable" {
 		return "", fmt.Errorf("unexpected LLVM operation %q", lines[0])
 	}
@@ -97,9 +107,9 @@ func faultResult(lines []string) (string, error) {
 	return app("fault", code[1]), nil
 }
 
-func (m *llvmModel) exit(lines []string, path llvmPath) (string, error) {
+func (m *llvmModel) exit(lines llvmBlock, path llvmPath) (string, error) {
 	if len(lines) > 1 {
-		return faultResult(lines)
+		return lines.faultResult()
 	}
 	line := lines[0]
 	if target, ok := strings.CutPrefix(line, "br label "); ok {
@@ -113,19 +123,19 @@ func (m *llvmModel) exit(lines []string, path llvmPath) (string, error) {
 	if branch == nil {
 		return "", fmt.Errorf("unsupported LLVM terminator %q", line)
 	}
-	return m.branch(branch, path)
+	return m.branch(llvmBranch{branch[1], branch[2], branch[3]}, path)
 }
 
-func (m *llvmModel) branch(parts []string, path llvmPath) (string, error) {
-	cond, err := operand(path.vars, parts[1])
+func (m *llvmModel) branch(br llvmBranch, path llvmPath) (string, error) {
+	cond, err := operand(path.vars, br.condition)
 	if err != nil {
 		return "", err
 	}
-	yes, err := m.run(llvmPath{parts[2], path.label, maps.Clone(path.vars)})
+	yes, err := m.run(llvmPath{br.yes, path.label, maps.Clone(path.vars)})
 	if err != nil {
 		return "", err
 	}
-	no, err := m.run(llvmPath{parts[3], path.label, path.vars})
+	no, err := m.run(llvmPath{br.no, path.label, path.vars})
 	if err != nil {
 		return "", err
 	}
@@ -148,7 +158,7 @@ func operand(vars map[string]string, text string) (string, error) {
 func (m *llvmModel) assign(rhs string, path llvmPath) (string, error) {
 	for _, pattern := range []*regexp.Regexp{checkedCall, compare} {
 		if parts := pattern.FindStringSubmatch(rhs); parts != nil {
-			return m.operation(parts, path.vars)
+			return m.operation(llvmBinary{parts[1], parts[2], parts[3]}, path.vars)
 		}
 	}
 	if parts := extract.FindStringSubmatch(rhs); parts != nil {
@@ -181,20 +191,20 @@ func (path llvmPath) phi(arms [][]string) (string, error) {
 	return "", fmt.Errorf("missing phi arm from %q", path.from)
 }
 
-func (m *llvmModel) operation(parts []string, vars map[string]string) (string, error) {
-	a, err := operand(vars, parts[2])
+func (m *llvmModel) operation(inst llvmBinary, vars map[string]string) (string, error) {
+	a, err := operand(vars, inst.left)
 	if err != nil {
 		return "", err
 	}
-	b, err := operand(vars, parts[3])
+	b, err := operand(vars, inst.right)
 	if err != nil {
 		return "", err
 	}
-	if op := map[string]string{"sadd": "+", "ssub": "-", "smul": "*"}[parts[1]]; op != "" {
+	if op := map[string]string{"sadd": "+", "ssub": "-", "smul": "*"}[inst.opcode]; op != "" {
 		// Retain the unbounded sum/product until extractvalue selects a field.
 		return m.define("Int", app(op, a, b)), nil
 	}
-	op := map[string]string{"eq": "=", "ne": "distinct", "slt": "<", "sgt": ">", "sle": "<=", "sge": ">="}[parts[1]]
+	op := map[string]string{"eq": "=", "ne": "distinct", "slt": "<", "sgt": ">", "sle": "<=", "sge": ">="}[inst.opcode]
 	return m.define("Bool", app(op, a, b)), nil
 }
 
@@ -215,7 +225,7 @@ func TestLLVMRejectsUnsupported(t *testing.T) {
 			t.Errorf("accepted %s", ir)
 		}
 	}
-	loop := llvmModel{blocks: map[string][]string{"%a": {"br label %a"}}, visited: map[string]bool{}, budget: 2}
+	loop := llvmModel{blocks: map[string]llvmBlock{"%a": {"br label %a"}}, visited: map[string]bool{}, budget: 2}
 	if _, err := loop.run(llvmPath{label: "%a"}); err == nil || !strings.Contains(err.Error(), "budget") {
 		t.Fatalf("expected path budget error, got %v", err)
 	}
