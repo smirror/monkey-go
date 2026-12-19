@@ -626,7 +626,9 @@ session's writer and yields Unit; output failure is an IO diagnostic.
 For numeric and string conversions, string methods, and other built-in
 operations, see [standard library](standard-library.md).
 
-read_file and write_file require explicit session-owned rooted file grants.
+`readFile` and `writeFile` require explicit session-owned rooted file grants.
+The compatibility names `read_file` and `write_file` use the same grants and return types.
+User declarations can shadow each spelling independently.
 Read/write are independent; zero grants deny. Only relative localized slash
 paths within the trusted root are accepted, UTF-8 regular-file text only,
 at most 16 MiB per operation. Read returns Ok(text); write returns Ok(byte
@@ -645,7 +647,8 @@ Prompt output has no added newline. A nil input capability denies input.
 REPL source and program input consume the same stream sequentially, but
 only the source collector interprets commands or multiline syntax.
 
-[input_stream()](../design/stream-boundary.md) returns a one-shot Stream[String].
+[inputStream()](../design/stream-boundary.md) returns a one-shot Stream[String].
+The compatibility spelling `input_stream()` uses the same session input.
 Aliases share progress. A terminal operation releases the lease on EOF,
 a take limit or failure. Explicit close ends incremental consumption early.
 Use `stream.use(fn(lines) { lines.next() })` to release the input when

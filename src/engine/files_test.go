@@ -17,6 +17,8 @@ func TestSessionFileAccessIsolation(t *testing.T) {
 	session := NewSession(Options{Files: fileio.Access{Root: root, Read: true, Write: true}})
 	denied := NewSession(Options{})
 	assertValue(t, session.Execute("setup.mk", "let save = fn(text) { write_file(\"data\", text) }; save(\"日本\")"), "Ok(6)")
+	assertValue(t, session.Execute("alias.mk", `writeFile("data", "日本"); readFile("data")`), "Ok(日本)")
+	assertValue(t, denied.Execute("alias.mk", `(readFile("data"), writeFile("data", "bad"))`), "(Err(permission_denied), Err(permission_denied))")
 	assertValue(t, session.Execute("read.mk", "read_file(\"data\")"), "Ok(日本)")
 	assertValue(t, denied.Execute("denied.mk", "read_file(\"data\")"), "Err(permission_denied)")
 	assertValue(t, denied.Execute("denied.mk", "write_file(\"data\", \"bad\")"), "Err(permission_denied)")

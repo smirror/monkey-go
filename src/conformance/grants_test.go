@@ -26,16 +26,17 @@ func TestCheckedFileGrants(t *testing.T) {
 		{true, true, "(Ok(old), Ok(6), Ok(日本))", "日本"},
 	} {
 		for _, factory := range []Factory{checkedInterpreter, checkedVM} {
-			tc.exercise(t, factory)
+			tc.exercise(t, factory, `(read_file("data"), write_file("data","日本"), read_file("data"))`)
+			tc.exercise(t, factory, `(readFile("data"), writeFile("data","日本"), readFile("data"))`)
 		}
 	}
 }
 
-func (tc fileGrantCase) exercise(t *testing.T, factory Factory) {
+func (tc fileGrantCase) exercise(t *testing.T, factory Factory, source string) {
 	t.Helper()
 	root := dataRoot(t)
 	s := factory(engine.Options{Files: fileio.Access{Root: root, Read: tc.read, Write: tc.write}})
-	tc.checkAccess(t, s, root)
+	tc.checkAccess(t, s, root, source)
 }
 
 func dataRoot(t *testing.T) *os.Root {
@@ -55,9 +56,9 @@ func dataRoot(t *testing.T) *os.Root {
 	return root
 }
 
-func (tc fileGrantCase) checkAccess(t *testing.T, s Session, root *os.Root) {
+func (tc fileGrantCase) checkAccess(t *testing.T, s Session, root *os.Root, source string) {
 	t.Helper()
-	got := s.Execute("io.mk", `(read_file("data"), write_file("data","日本"), read_file("data"))`)
+	got := s.Execute("io.mk", source)
 	if got.Value == nil || got.Value.Inspect() != tc.result {
 		t.Fatalf("%+v: %+v", tc, got)
 	}
@@ -68,6 +69,11 @@ func (tc fileGrantCase) checkAccess(t *testing.T, s Session, root *os.Root) {
 	if content, err := root.ReadFile("data"); err != nil || string(content) != tc.contents {
 		t.Fatalf("%q %v", content, err)
 	}
+}
+
+func TestIOBuiltinShadowing(t *testing.T) {
+	checkValue(t, `fn readFile(x){x} fn writeFile(x,y){x+y} fn inputStream(){1}
+		writeFile(readFile(41),inputStream())`, "42")
 }
 
 func TestCheckedInputAndEvaluationOrder(t *testing.T) {

@@ -564,14 +564,15 @@ and value arrays.
 
 ## Standard input
 
-Use [input_stream()](../design/stream-boundary.md) for a one-shot pipeline.
+Use [inputStream()](../design/stream-boundary.md) for a one-shot pipeline.
+The older spelling `input_stream()` remains available.
 For incremental reads, `Stream[T].use` takes a callback of type
 `fn(Stream[T]) -> Result[U, String]`. It releases the input when the
 callback finishes, even on early return or an error. A callback failure
 takes priority over a close failure. See [scoped reads](../design/stream-boundary.md#scoped-reads).
 
 ```monkey
-let size = input_stream().use(fn(lines) {
+let size = inputStream().use(fn(lines) {
     let first = lines.next()?
     ok(first.unwrapOr("").len())
 });
@@ -646,15 +647,16 @@ before; the root applies to program file I/O, not source loading. The first
 command grants reading only; the second grants reading and writing.
 
 ```monkey
-let data = read_file("input.txt"); // Ok(text) or Err(code)
+let data = readFile("input.txt"); // Ok(text) or Err(code)
 if data.isOk() {
     print(data.unwrapOr(""));
 } else {
     print(data.errorValue().unwrapOr("unknown"));
 }
-write_file("output.txt", "日本"); // Ok(6) with write grant
+writeFile("output.txt", "日本"); // Ok(6) with write grant
 ```
 
+The older spellings `read_file` and `write_file` remain available.
 Both operations return Result values; access denial, missing files, invalid
 paths or UTF-8, and filesystem failures are recoverable. Wrong argument
 types or arity are runtime diagnostics. Read preserves newline bytes; write

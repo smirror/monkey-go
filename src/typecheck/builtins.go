@@ -18,6 +18,7 @@ var builtinArities = map[string]builtinRule{
 	"split": {2, 2}, "replace": {3, 3}, "trim": {1, 1}, "upper": {1, 1}, "lower": {1, 1},
 	"some": {1, 1}, "none": {0, 0}, "is_some": {1, 1}, "unwrap_or": {2, 2},
 	"ok": {1, 1}, "err": {1, 1}, "is_ok": {1, 1}, "error_value": {1, 1},
+	"readFile": {1, 1}, "writeFile": {2, 2}, "inputStream": {0, 0},
 	"read_file": {1, 1}, "write_file": {2, 2}, "input": {0, 1},
 	"get": {2, -1}, "shape": {1, 1}, "to_array": {1, 1}, "flatten": {1,1}, "to_matrix": {1, 1}, "transpose": {1, 2}, "dense_rank": {1,1}, "dense_size": {1,1}, "slice_axis": {4,4}, "broadcast_to": {2,2}, "reshape": {2, 2}, "reverse": {1, 1}, "keys": {1, 1}, "entries": {1,1}, "values": {1, 1},
 	"range": {1, 3}, "len": {1, 1}, "first": {1, 1}, "last": {1, 1},
@@ -179,11 +180,11 @@ func (c *checker) textBuiltin(call *builtinInvocation) *types.Type {
 		return types.Bool
 	case "split":
 		return construct(types.Array, types.Text)
-	case "read_file":
+	case "readFile", "read_file":
 		return construct(types.Result, types.Text, types.Text)
-	case "write_file":
+	case "writeFile", "write_file":
 		return construct(types.Result, types.I64, types.Text)
-	case "input_stream":
+	case "inputStream", "input_stream":
 		return construct(types.Stream,types.Text)
 	case "input":
 		return construct(types.Result, construct(types.Option, types.Text), types.Text)
