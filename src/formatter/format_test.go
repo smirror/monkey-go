@@ -20,6 +20,7 @@ func TestFormat(t *testing.T) {
 		{"macro inc(x)quote{unquote(x)+1}", "macro inc(x) quote { unquote(x) + 1 }"},
 		{"let twice=macro(x){x+x};twice(21)", "let twice = macro(x) { x + x }; twice(21)"},
 		{"while true{\nbreak\n1\n}", "while true {\n    break\n    1\n}"},
+		{"if a{1}else if let Some(x)=b{x}else{0}", "if a { 1 } else if let Some(x) = b { x } else { 0 }"},
 		{"if let Some(x)=v{print(x)}else{print(0)}", "if let Some(x) = v { print(x) } else { print(0) }"},
 		{"struct P{n:i64};P{n:42}", "struct P { n: i64 }; P { n: 42 }"},
 		{"xs.map(fn(x){\nx *  2\n})", "xs.map(fn(x) {\n    x * 2\n})"},

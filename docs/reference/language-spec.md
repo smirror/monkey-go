@@ -79,7 +79,13 @@ The for syntax is '[label:] for [mut] binding in expression { statements }'.
 A binding is an identifier or an irrefutable tuple/struct pattern. A
 while loop may also have a label. Both if and while accept an ordinary
 expression or `let pattern = expression` before the block. Parentheses
-are optional expression grouping. Only if accepts an optional else block. Function parameters are
+are optional expression grouping. Only if accepts an optional else branch.
+An `else` may introduce a block, another `if`, or another `if let`.
+For example, `if a { 1 } else if b { 2 } else { 3 }` is shorthand for
+`if a { 1 } else { if b { 2 } else { 3 } }`. The same scope rules apply,
+and an operator after the chain applies to the whole expression.
+
+Function parameters are
 comma-separated identifiers, optionally prefixed with lazy, mut, or lazy mut
 (in that order for a mutable by-name parameter). Function and macro
 bodies use braces. A named function declaration uses `fn name(parameters) { ... }`;

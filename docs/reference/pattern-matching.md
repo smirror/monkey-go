@@ -76,7 +76,8 @@ fn valueOrZero(item: Option[i64]) -> i64 {
 ```
 
 `if let P = e { yes } else { no }` is a two-arm match on `e` with a
-wildcard fallback. Both blocks have their own scope. Without `else`,
+wildcard fallback. An `else if` or `else if let` places the
+next conditional inside that fallback. Both blocks have their own scope. Without `else`,
 the expression returns Unit on either normal path. A failed match skips
 the success block. A plain `if` keeps its existing surrounding scope.
 

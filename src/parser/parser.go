@@ -472,11 +472,23 @@ func (p *Parser) parseIfExpression() ast.Expression {
 	if p.peekTokenIs(token.ELSE) {
 		p.nextToken()
 
-		if !p.expectPeek(token.LBRACE) {
-			return nil
+		if p.peekTokenIs(token.IF) {
+			p.nextToken()
+			start := p.curToken.Span
+			// Parse only the nested conditional. A following operator
+			// belongs to the entire chain, not to the last alternative.
+			nested := p.parseIfExpression()
+			if nested == nil {
+				return nil
+			}
+			p.locate(nested, start)
+			expression.Alternative = p.expressionBlock(start, nested)
+		} else {
+			if !p.expectPeek(token.LBRACE) {
+				return nil
+			}
+			expression.Alternative = p.parseBlockStatement()
 		}
-
-		expression.Alternative = p.parseBlockStatement()
 	}
 
 	if pattern != nil {

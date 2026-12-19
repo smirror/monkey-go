@@ -27,6 +27,7 @@ func TestSyntaxDiagnosticsIdentifyTheOffendingToken(t *testing.T) {
 		{"\"あ\"\nfor i range(2) { i }", "expected next token to be IN, got IDENT instead.", position(12, 2, 7), position(17, 2, 12)},
 		{"for i in [1] i", "expected next token to be {, got IDENT instead.", position(13, 1, 14), position(14, 1, 15)},
 		{"for i in @ {}", "illegal token \"@\"", position(9, 1, 10), position(10, 1, 11)},
+		{"if a {} else if b 1", "expected next token to be {, got INT instead.", position(18, 1, 19), position(19, 1, 20)},
 		{"let f = fn() {\n  1", "unterminated block: expected } before EOF", position(18, 2, 4), position(18, 2, 4)},
 		{"\"あ\n🙂", "unterminated string literal", position(0, 1, 1), position(9, 2, 2)},
 		{"340282366920938463463374607431768211456", "could not parse \"340282366920938463463374607431768211456\" as integer", position(0, 1, 1), position(39, 1, 40)},
@@ -198,4 +199,15 @@ func checkSpanBounds(t *testing.T, span token.Span) {
 	if span.End.Offset > len(span.Source.Text) {
 		t.Fatalf("range ends after the source: %+v", span)
 	}
+}
+
+func TestElseIfSpans(t *testing.T) {
+	const tail = "if let Some(x) = a.get(0) { x } else { 3 }"
+	program := parseLocatedProgram(t, "if false { 1 } else /* next */ "+tail+" + 10")
+	sum := program.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.InfixExpression)
+	block := sum.Left.(*ast.IfExpression).Alternative
+	arm := block.Statements[0].(*ast.ExpressionStatement)
+	checkSpanText(t, block.Span(), tail)
+	checkSpanText(t, arm.Span(), tail)
+	checkSpanText(t, arm.Expression.(*ast.MatchExpression).Span(), tail)
 }
