@@ -24,6 +24,8 @@ func TestFormat(t *testing.T) {
 		{"while true{\nbreak\n1\n}", "while true {\n    break\n    1\n}"},
 		{"if a{1}else if let Some(x)=b{x}else{0}", "if a { 1 } else if let Some(x) = b { x } else { 0 }"},
 		{"if let Some(x)=v{print(x)}else{print(0)}", "if let Some(x) = v { print(x) } else { print(0) }"},
+		{"match x{true=>{1} false=>{2}}", "match x { true => { 1 } false => { 2 } }"},
+		{"interface R{\na(self)->i64\nb(self)->i64\n}", "interface R {\n    a(self) -> i64\n    b(self) -> i64\n}"},
 		{"struct P{n:i64};P{n:42}", "struct P { n: i64 }; P { n: 42 }"},
 		{"xs.map(fn(x){\nx *  2\n})", "xs.map(fn(x) {\n    x * 2\n})"},
 	} {

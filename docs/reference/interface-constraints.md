@@ -35,7 +35,8 @@ read[Signal](Signal.Value(21)); // 21
 ## Contract and syntax
 
 A top-level interface declares one or more named method signatures, separated
-by semicolons (the final semicolon is optional). Signatures contain an explicit self receiver, named typed parameters and a
+by semicolons or line breaks. A semicolon is required between two
+signatures on the same line and optional after the last signature. Signatures contain an explicit self receiver, named typed parameters and a
 result type without a body; for example `scale(self, n: i64) -> i64`. Requirements have closed, exact, eager callable
 signatures. Interfaces are nominal: two declarations with the same methods
 are distinct contracts.

@@ -20,6 +20,9 @@ func (p *Parser) parseInterfaceDeclaration() ast.Statement {
 		if !ok {return nil}
 		node.Methods=append(node.Methods,m)
 		if p.peekTokenIs(token.RBRACE) {break}
+		if p.peekTokenIs(token.IDENT) && p.peekToken.Span.Start.Line > p.curToken.Span.End.Line {
+			continue
+		}
 		if !p.expectPeek(token.SEMICOLON) {return nil}
 	}
 	if !p.expectPeek(token.RBRACE) {return nil}

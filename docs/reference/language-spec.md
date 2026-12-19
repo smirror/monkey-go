@@ -169,8 +169,11 @@ See [static type checking](type-checking.md).
 
 ### Tagged match expressions
 
-A match evaluates its subject once and tries comma-separated arms in source
-order. Each arm is pattern => expression or pattern => { statements }.
+A match evaluates its subject once and tries arms in source order.
+Separate arms with commas. After a block arm (`pattern => { statements }`),
+the comma may be omitted. An expression arm (`pattern => expression`)
+still needs a separator before the next arm, even if the expression
+ends in a closing brace. The final comma is optional.
 Tag patterns include `Option.Some(p)`, `Option.None`, `Result.Ok(p)`,
 `Result.Err(p)` and user-defined Enum variants. They can nest and can use
 `_` to ignore a value or an identifier to bind it immutably. Every arm has its own lexical scope.

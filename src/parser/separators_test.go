@@ -27,3 +27,20 @@ func TestTrailingCommaLists(t *testing.T) {
 		}
 	}
 }
+
+func TestRequiredSeparators(t *testing.T) {
+	for _, src := range []string{
+		"match x { true => 1\nfalse => 2 }",
+		"match x { true => if y { 1 } else { 0 } false => 2 }",
+		"match x { true => P{x:1} false => P{x:2} }",
+		"match x { true => { 1 },, false => 2 }",
+		"interface R { a(self)->i64 b(self)->i64 }",
+		"interface R { a(self)->i64,\nb(self)->i64 }",
+	} {
+		p := New(lexer.New(src))
+		p.ParseProgram()
+		if len(p.Diagnostics()) == 0 {
+			t.Errorf("accepted %q without a valid separator", src)
+		}
+	}
+}
