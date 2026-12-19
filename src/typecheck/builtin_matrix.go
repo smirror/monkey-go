@@ -34,7 +34,7 @@ func (c *checker) matrixBuiltin(call *builtinInvocation) *types.Type {
 func(c *checker)toArray(call *builtinInvocation,matrix *types.Type)*types.Type{
 	element := typeArgument(matrix, types.Matrix, 0)
 	if element == nil {
-		c.errorAt(call.node.Span(), "%s requires Matrix", call.name)
+		c.errorAt(call.node.Span(), "%s requires Matrix", call.sourceName())
 		return nil
 	}
 	return construct(types.Array,construct(types.Array,element))
@@ -52,7 +52,7 @@ func (c *checker) toMatrix(call *builtinInvocation) *types.Type {
 	}
 	element := typeArgument(typeArgument(array, types.Array, 0), types.Array, 0)
 	if element == nil {
-		c.errorAt(call.node.Span(), "to_matrix requires Array[Array[T]]")
+		c.errorAt(call.node.Span(), "%s requires Array[Array[T]]", call.sourceName())
 		return nil
 	}
 	return construct(types.Result, construct(types.Matrix, element), types.Text)

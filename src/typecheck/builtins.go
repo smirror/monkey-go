@@ -39,6 +39,13 @@ type builtinInvocation struct {
 	receiverChecked bool // intrinsic method receiver is already checked once
 }
 
+func (call *builtinInvocation) sourceName() string {
+	if field, ok := call.node.Function.(*ast.FieldExpression); ok {
+		return field.Name.Literal
+	}
+	return call.name
+}
+
 func (c *checker) builtinCall(name string, node *ast.CallExpression, expected *types.Type, ret *returns) *types.Type {
 	rule, ok := builtinArities[name]
 	if !ok {

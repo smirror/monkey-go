@@ -37,12 +37,12 @@ func (c *checker) taggedPredicate(call *builtinInvocation) *types.Type {
 	value := c.builtinArg(call, 0, nil)
 	if call.name == "is_some" {
 		if !isOption(value) {
-			c.errorAt(call.node.Span(), "is_some requires Option or None")
+			c.errorAt(call.node.Span(), "%s requires Option or None", call.sourceName())
 		}
 		return types.Bool
 	}
 	if !allAlternatives(value, func(t *types.Type) bool { return t.Kind() == types.Result }) {
-		c.errorAt(call.node.Span(), "%s requires Result", call.name)
+		c.errorAt(call.node.Span(), "%s requires Result", call.sourceName())
 		return nil
 	}
 	if call.name == "error_value" {
@@ -90,7 +90,7 @@ func (c *checker) unwrapOr(call *builtinInvocation) *types.Type {
 	if !allAlternatives(value, func(t *types.Type) bool {
 		return t.Kind() == types.None || t.Kind() == types.Option || t.Kind() == types.Result
 	}) {
-		c.errorAt(call.node.Span(), "unwrap_or requires Option or Result")
+		c.errorAt(call.node.Span(), "%s requires Option or Result", call.sourceName())
 		return nil
 	}
 	payload := payloadUnion(value, 0)

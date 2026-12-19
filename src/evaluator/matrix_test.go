@@ -38,7 +38,7 @@ func TestMatrixUncheckedEvaluation(t *testing.T) {
 		
 		{"[1;2].get(0,true)", "sequence coordinates must be INTEGER or an array of integers"},
 		{`"abc".shape()`, "shape requires Array, Matrix or Tensor"},
-		{"[1,2].toMatrix()", "to_matrix requires an array of arrays"},
+		{"[1,2].toMatrix()", "toMatrix requires an array of arrays"},
 	} {
 		t.Run(tc.source,func(t *testing.T){checkOperatorError(t,tc.source,tc.want)})
 	}
