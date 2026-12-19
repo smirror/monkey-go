@@ -42,6 +42,8 @@ func copyChildren(node Node, visit Modifier) Node {
 		copyNode := *n
 		copyNode.Statements = modifyNodes(n.Statements, visit)
 		return &copyNode
+	case *Contract:
+		return n.copy(visit)
 	case *TypeExpression:
 		return modifyTypeChildren(n, visit)
 	case *Pattern:
@@ -204,6 +206,7 @@ func modifyLiteralChildren(node Expression, visit Modifier) Expression {
 		copyNode.Parameters = copyIdentifiers(n.Parameters, visit)
 		copyNode.LocalCaptures = slices.Clone(n.LocalCaptures)
 		copyNode.ReturnType = modifyType(n.ReturnType, visit)
+		copyNode.Contract = modifyContract(n.Contract, visit)
 		copyNode.Body = modifyBlock(n.Body, visit)
 		return &copyNode
 	case *MacroLiteral:
@@ -296,6 +299,13 @@ func modifyExpression(node Expression, visit Modifier) Expression {
 		return nil
 	}
 	return visit(node).(Expression)
+}
+
+func modifyContract(node *Contract, visit Modifier) *Contract {
+	if node == nil {
+		return nil
+	}
+	return visit(node).(*Contract)
 }
 
 func modifyBlock(node *BlockStatement, visit Modifier) *BlockStatement {

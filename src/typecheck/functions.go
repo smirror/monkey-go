@@ -96,6 +96,9 @@ func (c *checker) functionBody(node *ast.FunctionLiteral, shape functionShape) *
 	for i, param := range node.Parameters {
 		c.bind(param, shape.params[i].Type)
 	}
+	if node.Contract != nil {
+		c.checkContract(node.Contract, shape.result)
+	}
 	ret := &returns{}
 	if shape.explicitResult {
 		ret.expected = shape.result
@@ -114,6 +117,16 @@ func (c *checker) functionBody(node *ast.FunctionLiteral, shape functionShape) *
 	typ := c.solver.Resolve(functionType(shape.params, shape.result))
 	c.checkRigidScope(typ, node.Span())
 	return c.note(node, typ)
+}
+
+func (c *checker) checkContract(contract *ast.Contract, result *types.Type) {
+	if contract.Requires != nil {
+		c.blockExpected(contract.Requires, types.Bool, &returns{})
+	}
+	if contract.Ensures != nil {
+		c.bind(contract.Result, result)
+		c.blockExpected(contract.Ensures, types.Bool, &returns{})
+	}
 }
 
 // The least solution of R = A | R is A. Nested occurrences (e.g. Array[R])

@@ -17,8 +17,9 @@ type resolver struct {
 }
 
 type context struct {
-	scope *scope
-	loops []activeLoop
+	contract bool // only parameters and the postcondition result are in scope
+	scope    *scope
+	loops    []activeLoop
 }
 
 type activeLoop struct {
