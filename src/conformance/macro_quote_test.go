@@ -5,6 +5,12 @@ import (
 	"testing"
 )
 
+func TestMacroExpressionParameters(t *testing.T) {
+	checkValue(t, `macro remember(name: ident, value: expr) { let name = value }; remember(saved, 40+2); saved`, "42")
+	checkValue(t, `macro first(x: expr, ignored: expr) { x }; first(42, missing())`, "42")
+	checkValue(t, `macro twice(x: expr) quote { unquote(x)+unquote(x) }; twice(21)`, "42")
+}
+
 func TestQuotedMacroExpansion(t *testing.T) {
 	for _, tc := range []struct{ source, want string }{
 		{`macro add(x) quote { fn(x:i64) { x+unquote(x) } };let x=12;let f=add(x+1);f(29)`, "42"},

@@ -602,8 +602,11 @@ func (p *Parser) parseParameterAnnotation(ident *ast.Identifier, callable token.
 	if !p.expectPeek(token.IDENT) {
 		return nil
 	}
+	if p.curToken.Literal == "expr" {
+		return ident
+	}
 	if p.curToken.Literal != "ident" {
-		p.addError(fmt.Sprintf("unknown macro parameter annotation %q: expected ident", p.curToken.Literal), p.curToken)
+		p.addError(fmt.Sprintf("unknown macro parameter annotation %q: expected ident or expr", p.curToken.Literal), p.curToken)
 		return nil
 	}
 	ident.IdentifierParameter = true

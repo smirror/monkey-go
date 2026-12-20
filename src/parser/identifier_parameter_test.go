@@ -13,6 +13,7 @@ func TestMacroIdentifierParameters(t *testing.T) {
 		names      []string
 		ident      []bool
 	}{
+		{"name: ident, value: expr", []string{"name", "value"}, []bool{true, false}},
 		{"name: ident, value", []string{"name", "value"}, []bool{true, false}},
 		{"value, name: ident", []string{"value", "name"}, []bool{false, true}},
 		{"ident: ident, lazy: ident", []string{"ident", "lazy"}, []bool{true, true}},
@@ -59,6 +60,7 @@ func TestIdentifierParameterAnnotationIsContextual(t *testing.T) {
 		"let ident = 1; ident;",
 		"let ident = \"key\"; {ident: 1};",
 		"fn(ident) { ident }",
+		"fn(expr: expr) { expr }",
 		"fn(lazy ident) { ident }",
 		"macro(ident) { ident }",
 		"macro(lazy: ident) { lazy }",
@@ -83,8 +85,8 @@ func TestIdentifierParameterDiagnostics(t *testing.T) {
 		{"macro(name:) {}", "expected next token to be IDENT, got ) instead.", ")"},
 		{"macro(name: 1) {}", "expected next token to be IDENT, got INT instead.", "1"},
 		{"macro(name: fn) {}", "expected next token to be IDENT, got FUNCTION instead.", "fn"},
-		{"macro(name: expr) {}", "unknown macro parameter annotation \"expr\": expected ident", "expr"},
-		{"macro(name: Ident) {}", "unknown macro parameter annotation \"Ident\": expected ident", "Ident"},
+		{"macro(name: i64) {}", "unknown macro parameter annotation \"i64\": expected ident or expr", "i64"},
+		{"macro(name: Ident) {}", "unknown macro parameter annotation \"Ident\": expected ident or expr", "Ident"},
 		{"macro(name: ident: ident) {}", "expected next token to be ), got : instead.", ":"},
 		{"macro(name: ident,) {}", "expected next token to be IDENT, got ) instead.", ")"},
 		{"macro(name: ident", "expected next token to be ), got EOF instead.", ""},
