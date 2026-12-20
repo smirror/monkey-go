@@ -64,6 +64,7 @@ type Result struct {
 	Imports     map[*ast.CallExpression]*types.Type // resolved static imports, including forward references
 	Type        *types.Type
 	Diagnostics []diagnostic.Diagnostic
+	Warnings    []diagnostic.Diagnostic // Non-fatal, separate from the execution gate.
 	Operations  map[*ast.InfixExpression]types.Operation
 	CallModes   map[*ast.CallExpression][]semantic.ArgumentMode
 	Quantified  map[semantic.BindingID][]types.ID
@@ -85,6 +86,7 @@ type Result struct {
 }
 
 type checker struct {
+	usedNoneBindings map[semantic.BindingID]bool
 	methodBounds map[*ast.TypeExpression]methodBound
 	imports ImportResolver
 	importedConstant AssociatedConstantResolver

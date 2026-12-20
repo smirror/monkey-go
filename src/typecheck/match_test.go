@@ -1,6 +1,27 @@
 package typecheck_test
 
-import "testing"
+import (
+	"monkey-go/src/diagnostic"
+	"monkey-go/src/engine"
+	"testing"
+)
+
+func TestNoneWarningDistinguishesSameNamedBindings(t *testing.T) {
+	const source = `match some(1) { none => none.unwrapOr(0) };
+match some(2) { none => 0 };
+match some(3) { None => 0, none => 1 }`
+	result := engine.AnalyzeTypes("typed.mk", source)
+	if len(result.Diagnostics) != 0 || result.Next == nil {
+		t.Fatalf("expected valid matches, got %+v", result.Diagnostics)
+	}
+	if len(result.Warnings) != 1 {
+		t.Fatalf("expected one warning, got %+v", result.Warnings)
+	}
+	w := result.Warnings[0]
+	if w.Kind != diagnostic.Warning || w.Span.Start.Line != 2 {
+		t.Fatalf("expected a warning on the second match, got %+v", w)
+	}
+}
 
 func TestTypedTaggedPatternMatching(t *testing.T) {
 	for _, tc := range []struct{ source, want string }{

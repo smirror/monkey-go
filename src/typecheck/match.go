@@ -90,6 +90,7 @@ func (m *matchCheck) addBranch(branch flowBranch) {
 
 func (c *checker) checkMatchArm(arm ast.MatchArm, matched []matchRegion, ctx matchContext) flowBranch {
 	c.bindPattern(arm.Pattern, matched)
+	c.checkNoneBinding(arm.Pattern, matched)
 	facts := ctx.base
 	if name, ok := ctx.subject.(*ast.Identifier); ok && !c.mutableGuardSubject(ctx, name) {
 		facts = c.refineBinding(name, facts, func(*types.Type) *types.Type { return regionsType(matched) })

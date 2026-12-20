@@ -25,6 +25,11 @@ func (d *document) diagnostics() publication {
 		where, message := diagnosticSite(d.name, report)
 		out.Diagnostics = append(out.Diagnostics, problem{where, 1, "monkey", message})
 	}
+	for _, warning := range d.result.Warnings {
+		if local(warning.Span, d.name) {
+			out.Diagnostics = append(out.Diagnostics, problem{coordinates(warning.Span), 2, "monkey", warning.Message})
+		}
+	}
 	return out
 }
 

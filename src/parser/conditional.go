@@ -16,8 +16,11 @@ func (p *Parser) parseConditionalHeader() (*ast.Pattern, ast.Expression) {
 		return nil, nil
 	}
 	if pattern.Kind == ast.BindingPattern || pattern.Kind == ast.WildcardPattern {
-		p.addError("conditional let requires a pattern that can fail", pattern.Token)
-		return nil, nil
+		if pattern.Token.Literal != "none" {
+			p.addError("conditional let requires a pattern that can fail", pattern.Token)
+			return nil, nil
+		}
+		p.addError("'none' binds a value. Use 'None' to match absence in a conditional let", pattern.Token)
 	}
 	if !p.expectPeek(token.ASSIGN) {
 		return nil, nil

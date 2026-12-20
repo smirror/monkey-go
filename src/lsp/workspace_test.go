@@ -219,3 +219,25 @@ func TestUnionHoverAsAnnotation(t *testing.T) {
 		noProblems(t, w.add("annotation.mk", "let "+detail+" = "+tc.value))
 	}
 }
+
+func TestNonePatternWarning(t *testing.T) {
+	w := project(t)
+	d := w.add("main.mk", "match some(1) { none => 0 }\nmatch [1][0] { none => 1 }")
+	got := d.diagnostics().Diagnostics
+	if len(got) != 2 {
+		t.Fatal(got)
+	}
+	for i, start := range []int{16, 15} {
+		want := extent{position{i, start}, position{i, start + 4}}
+		if got[i].Severity != 2 || got[i].Range != want {
+			t.Fatalf("want warning at %v, got %+v", want, got[i])
+		}
+		if !strings.Contains(got[i].Message, "'None'") {
+			t.Fatalf("missing 'None' suggestion in %q", got[i].Message)
+		}
+	}
+	if d.symbolAt(16).detail == "" {
+		t.Fatal("a warning must not disable hover")
+	}
+	noProblems(t, w.add("main.mk", "match some(1) { Some(x) => x, None => 0 }"))
+}

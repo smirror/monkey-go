@@ -2,6 +2,10 @@
 
 Use `--types` with `check`, `run` or `repl` to check source before execution.
 Ordinary `check` checks syntax and macro expansion only. See [typed execution](typed-execution.md).
+`check --types` reports [pattern warnings](pattern-matching.md) on standard
+error for the entry file and its checked imports. Warnings alone do not
+cause a nonzero exit status. The language server shows warnings in the
+corresponding open document.
 
 ```monkey
 let name: String = "Monkey";
