@@ -610,6 +610,34 @@ func TestIfElseExpression(t *testing.T) {
 	}
 }
 
+func TestCallAppliesToEntireElseIfChain(t *testing.T) {
+	const input = "if a { f } else if b { g } else { h }(42)"
+	program := parseLocatedProgram(t, input)
+	expr := program.Statements[0].(*ast.ExpressionStatement).Expression
+	call, ok := expr.(*ast.CallExpression)
+	if !ok || len(call.Arguments) != 1 {
+		t.Fatalf("expected a call with one argument, got %#v", expr)
+	}
+	testIntegerLiteral(t, call.Arguments[0], 42)
+	outer := call.Function.(*ast.IfExpression)
+	testIdentifier(t, outer.Condition, "a")
+	inner := outer.Alternative.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.IfExpression)
+	testIdentifier(t, inner.Condition, "b")
+	testIdentifier(t, inner.Alternative.Statements[0].(*ast.ExpressionStatement).Expression, "h")
+}
+
+func TestMalformedExpressions(t *testing.T) {
+	for _, tt := range []diagnosticCase{
+		{"if a {} else 1", "expected next token to be {, got INT instead.", position(13, 1, 14), position(14, 1, 15)},
+		{"if a {} else if !", "no prefix parse function for EOF found", position(17, 1, 18), position(17, 1, 18)},
+		{"{1: 2 3: 4}", "expected next token to be ,, got INT instead.", position(6, 1, 7), position(7, 1, 8)},
+		{"{1: }", "no prefix parse function for } found", position(4, 1, 5), position(5, 1, 6)},
+		{"{08: 1}", `could not parse "08" as integer: leading zero means octal, remove leading zeros for decimal`, position(1, 1, 2), position(3, 1, 4)},
+	} {
+		t.Run(tt.input, func(t *testing.T) { checkDiagnostic(t, tt) })
+	}
+}
+
 func TestFunctionLiteralParsing(t *testing.T) {
 	input := `fn(x, y) { x + y; }`
 
