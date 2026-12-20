@@ -220,6 +220,20 @@ func TestUnionHoverAsAnnotation(t *testing.T) {
 	}
 }
 
+func TestLeadingZeroInteger(t *testing.T) {
+	w := project(t)
+	d := w.add("main.mk", `("🌱", -0_10)`)
+	got := d.diagnostics().Diagnostics
+	if len(got) != 1 {
+		t.Fatal(got)
+	}
+	want := extent{position{0, 8}, position{0, 12}}
+	if got[0].Severity != 1 || got[0].Range != want {
+		t.Fatalf("want syntax error at %v, got %+v", want, got[0])
+	}
+	noProblems(t, w.add("main.mk", `("🌱", -0o10)`))
+}
+
 func TestNonePatternWarning(t *testing.T) {
 	w := project(t)
 	d := w.add("main.mk", "match some(1) { none => 0 }\nmatch [1][0] { none => 1 }")

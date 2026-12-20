@@ -81,6 +81,26 @@
         "file": "case.mk",
         "source": "010",
         "want": {
+          "diagnostics": [
+            {
+              "kind": "syntax",
+              "message": "leading zeros are not allowed in integer literals. Use '0o10' for octal or '10' for decimal",
+              "file": "case.mk",
+              "line": 1,
+              "column": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "explicit-octal-literal",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "0o10",
+        "want": {
           "value": {
             "type": "INTEGER",
             "inspect": "8"

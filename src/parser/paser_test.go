@@ -632,7 +632,7 @@ func TestMalformedExpressions(t *testing.T) {
 		{"if a {} else if !", "no prefix parse function for EOF found", position(17, 1, 18), position(17, 1, 18)},
 		{"{1: 2 3: 4}", "expected next token to be ,, got INT instead.", position(6, 1, 7), position(7, 1, 8)},
 		{"{1: }", "no prefix parse function for } found", position(4, 1, 5), position(5, 1, 6)},
-		{"{08: 1}", `could not parse "08" as integer: leading zero means octal, remove leading zeros for decimal`, position(1, 1, 2), position(3, 1, 4)},
+		{"{08: 1}", `leading zeros are not allowed in integer literals. Use '8' for decimal`, position(1, 1, 2), position(3, 1, 4)},
 	} {
 		t.Run(tt.input, func(t *testing.T) { checkDiagnostic(t, tt) })
 	}

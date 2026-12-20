@@ -2,6 +2,13 @@ package engine
 
 import "testing"
 
+func TestExplicitIntegerRadices(t *testing.T) {
+	s := NewSession(Options{Typed: true})
+	executeTypedWant(t, s, "(0, 0x2a, 0X2A, 0o52, 0O52, 0b101010, 0B101010)", "(0, 42, 42, 42, 42, 42, 42)")
+	executeTypedWant(t, s, `(010.5, 010e1, int("010"), i64.parse("010"))`, "(10.5, 100.0, 10, Ok(10))")
+	executeTypedWant(t, s, "fn id(x: Tensor[i64,0o10]) -> Tensor[i64,8] { x }; 1", "1")
+}
+
 func TestRadixLiteralsUseExistingNumericRules(t *testing.T) {
 	s:=NewSession(Options{Typed:true})
 	executeTypedWant(t,s,"let a:u8=0xff; a","255")
