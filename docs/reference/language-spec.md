@@ -149,6 +149,10 @@ type arguments in annotation contexts and distinct type parameter names after
 the fn keyword, as in `fn[T](x: T) -> T { x }`. Ordinary indexing/array literals
 retain their meaning. Explicit type argument calls use `f[T](x)`; lexical
 resolution distinguishes known callable bindings from ordinary value indexing.
+For example, `|` in `id[A | B](x)` forms a union for a generic function,
+while `|` in `fs[i | j](x)` computes a bitwise OR for a collection index.
+In checked code, [handle a missing element](explicit-generics.md) before
+calling a function retrieved from an array or hash map.
 Quantified callable types such as `fn[T](T) -> T` may occur in annotations.
 A type parameter may have a named [interface bound](interface-constraints.md),
 for example `fn[T: Reader](T) -> i64`.

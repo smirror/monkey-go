@@ -90,24 +90,15 @@ func (r *resolver) bracketCallTarget(index *ast.IndexExpression,ctx context)sign
 	if r.memberBracket(index,ctx) {return signature{}}
 	r.expression(index.Left, ctx)
 	sig := r.callableSignature(index.Left)
-	if index.Index == nil || r.knownUserCallable(index.Left, sig) {
+	if index.Index == nil || sig.known {
 		r.result.TypeApplications[index] = true
 		for _,arg:=range index.TypeArguments {r.typeSyntax(arg,ctx)}
 		return sig
 	}
-	if !sig.known && ambiguousBindingCall(index){
+	if ambiguousBindingCall(index) {
 		r.bracketAlternatives(index,ctx)
 		return sig
 	}
 	r.subscriptCoordinates(index.Indices(), ctx)
 	return signature{}
-}
-
-func (r *resolver) knownUserCallable(expr ast.Expression, sig signature) bool {
-	name, ok := expr.(*ast.Identifier)
-	if !ok || !sig.known {
-		return false
-	}
-	binding := r.result.Bindings[r.result.References[name].Binding]
-	return binding.Kind != BuiltinBinding
 }

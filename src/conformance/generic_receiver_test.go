@@ -8,12 +8,24 @@ func TestShorthandMemberArguments(t *testing.T) {
 		id + `v.it[[i64]]([42])`:                                           "[42]",
 		id + `v.it[[i64;]]([42;])`:                                         "[42;]",
 		id + `v.it[{String:(i64?, Bool)}]({"x":(some(42),true)})`:          "{x: (Some(42), true)}",
+		id + `v.it[i64 | None](none())`:                                    "None",
+		id + `v.it[HashMap[String,i64]]({"x":42})`:                         "{x: 42}",
 		id + `v.it[i64?](none())`:                                          "None",
 		`struct Box{};impl Box{ id[T](v:T)->T{v} }; Box.id[[i64;]]([42;])`: "[42;]",
 		`struct Box{fs:(fn()->i64,)};let b=Box{fs:(fn(){42},)};b.fs[0]()`:  "42",
 	} {
 		t.Run(source, func(t *testing.T) { checkValue(t, source, want) })
 	}
+}
+
+func TestBracketCallUnionAndIndex(t *testing.T) {
+	checkValue(t, `fn id[T](x:T) -> T { x }
+		let i64 = 1
+		let None = 2
+		id[i64 | None](none())`, "None")
+	checkValue(t, `let fs = [fn(x:i64){x+1}, fn(x:i64){x+2}]
+		let i=0; let j=1
+		match fs[i | j] { None => 0, f => f(40) }`, "42")
 }
 
 func TestRepeatedReceiverDispatch(t *testing.T) {

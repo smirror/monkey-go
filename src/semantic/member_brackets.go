@@ -4,6 +4,7 @@ import (
 	"maps"
 	"monkey-go/src/ast"
 	"monkey-go/src/diagnostic"
+	"monkey-go/src/token"
 	"slices"
 )
 
@@ -101,6 +102,8 @@ func readOnlyCoordinate(expr ast.Expression) bool {
 	switch node := expr.(type) {
 	case *ast.Identifier, *ast.UnitLiteral, *ast.IntegerLiteral, *ast.WideIntegerLiteral, *ast.FloatLiteral, *ast.StringLiteral, *ast.Boolean:
 		return true
+	case *ast.InfixExpression:
+		return node.Operator == token.PIPE && readOnlyCoordinate(node.Left) && readOnlyCoordinate(node.Right)
 	case *ast.FieldExpression:
 		return readOnlyCoordinate(node.Left)
 	case *ast.IndexExpression:

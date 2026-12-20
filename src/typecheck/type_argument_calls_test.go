@@ -26,8 +26,11 @@ func TestExplicitTypeArgumentErrors(t *testing.T) {
 		{"let id = fn[T](x: T) -> T { x }; id[i64,String](1)", "wrong number of type arguments"},
 		{"let id = fn[T](x: T) -> T { x }; id[Missing](1)", "unknown or unsupported type"},
 		{"let f = fn(x: i64) { x }; f[i64](1)", "require declared generic parameters"},
+		{"some[i64 | None](1)", "require declared generic parameters"},
 		{"let f = fn[T](x: T) -> T { f[i64](1) }; f[i64](1)", "recursive calls must preserve"},
 		{"let a = [fn(x: i64) { x }]; let i = 0; a[i](1)", "cannot call"},
+		{"let a = [fn(x: i64) { x }]; let i = 0; a[i | i](1)", "cannot call"},
+		{"let a = [fn(x: i64) { x }]; let i = 0; a[i | missing](1)", "identifier not found: missing"},
 		{"let id = fn[T](x: T) -> T { x }; let id = [1]; let i = 0; id[i](1)", "cannot call"},
 	} {
 		t.Run(tc.source, func(t *testing.T) { reject(t, tc.source, tc.message) })

@@ -38,7 +38,7 @@ func (p *Parser) tryTypeArgumentCall(left ast.Expression) *ast.IndexExpression {
 		return nil
 	}
 	after := p.checkpoint()
-	if value := p.valueIndexAlternative(left, args, before); value != nil {
+	if value := p.valueIndexAlternative(left, before); value != nil {
 		value.TypeArguments = args
 		return value
 	}
@@ -59,36 +59,15 @@ func (p *Parser) validBracketCall(before parseCheckpoint) bool {
 	return (p.peekTokenIs(token.LPAREN) || p.peekTokenIs(token.DOT)) && len(p.errors) == len(before.parser.errors)
 }
 
-// A comma-separated bracket can also be a value subscript. Keep both
-// alternatives until lexical resolution identifies a known callable.
-func (p *Parser) valueIndexAlternative(left ast.Expression, args []*ast.TypeExpression, before parseCheckpoint) *ast.IndexExpression {
-	// A bracketed member receiver may be an ordinary value subscript,
-	// including a nested multi-coordinate expression. Try its actual value
-	// grammar rather than the conservative call-argument heuristic.
-	if !p.peekTokenIs(token.DOT) {
-		for _, arg := range args {
-			if !canBeValueIndex(arg) { return nil }
-		}
-	}
+// Let the expression grammar decide whether the same brackets can index a
+// value. For example, i | j may be either a union type or a bitwise OR.
+func (p *Parser) valueIndexAlternative(left ast.Expression, before parseCheckpoint) *ast.IndexExpression {
 	p.restore(before)
 	value, ok := p.parseValueIndex(left).(*ast.IndexExpression)
 	if !ok || !p.validBracketCall(before) {
 		return nil
 	}
 	return value
-}
-
-func canBeValueIndex(node *ast.TypeExpression) bool {
-	switch node.Form {
-	case ast.NamedType, ast.GroupedType:
-		// New shorthand can also spell an array, hash, tuple or
-		// propagation expression. Never discard a previously valid
-		// value parse just because the type grammar grew.
-		if containsTypeShorthand(node) { return true }
-		return len(node.Arguments) == 0 || (len(node.Arguments) == 1 && canBeValueIndex(node.Arguments[0]))
-	default:
-		return false
-	}
 }
 
 func (p *Parser) parseTypeArgumentList() []*ast.TypeExpression {
@@ -109,8 +88,4 @@ func (p *Parser) parseTypeArgumentList() []*ast.TypeExpression {
 		return nil
 	}
 	return args
-}
-
-func containsTypeShorthand(node *ast.TypeExpression) bool {
-	return node.Shorthand || slices.ContainsFunc(node.Arguments, containsTypeShorthand)
 }

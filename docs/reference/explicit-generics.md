@@ -18,6 +18,21 @@ Type-only bracket syntax requires a generic function, while ambiguous
 brackets use known callable bindings to distinguish type arguments from
 ordinary value indexing.
 
+In `id[i64 | None](x)`, a generic function `id` takes a union type.
+For an array `fs`, `fs[i | j](40)` uses the bitwise OR of `i` and `j`
+as the index. In unchecked execution, this works like `(fs[i | j])(40)`.
+The same rule applies to nested coordinates such as `fs[keys[i,j]](40)`.
+
+Checked array lookups may yield `None`. Handle that case before calling
+the selected function. For example, this expression yields 42.
+
+```text
+let fs = [fn(x: i64) { x + 1 }, fn(x: i64) { x + 2 }]
+let i = 0
+let j = 1
+match fs[i | j] { None => 0, f => f(40) }
+```
+
 ## Higher-rank callable types
 
 ```monkey

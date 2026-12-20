@@ -52,7 +52,7 @@ func TestOptionalBracketDefersPropagationBoundary(t *testing.T) {
 }
 
 func TestResolveTypeOnlyBracketWithoutValueFallback(t *testing.T) {
-	result := accepted(t, "let a = [1]; a[i64 | None,String](1)", nil)
+	result := accepted(t, "let a = [1]; a[fn(i64)->i64,String](1)", nil)
 	index := expressionAt(result, 1).(*ast.CallExpression).Function.(*ast.IndexExpression)
 	if !result.TypeApplications[index] {
 		t.Fatal("type-only bracket was treated as a value index")
@@ -60,7 +60,7 @@ func TestResolveTypeOnlyBracketWithoutValueFallback(t *testing.T) {
 }
 
 func TestMemberShorthandKeepsValueCapturesSeparate(t *testing.T) {
-	for _, arg := range []string{"[i]", "[i;]", "(i,i?)", "{i:[i]}", "i[i]", "i.T"} {
+	for _, arg := range []string{"[i]", "[i;]", "(i,i?)", "{i:[i]}", "i[i]", "i.T", "i | i", "i[i,i]"} {
 		t.Run(arg, func(t *testing.T) {
 			result := accepted(t, "let mut i=0; let box=0; let f=fn(){box.values["+arg+"]()}", nil)
 			fn := functionAt(result, 2)

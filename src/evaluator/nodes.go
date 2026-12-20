@@ -265,6 +265,14 @@ func evalIndexExpressionNode(node *ast.IndexExpression, env *object.Environment)
 	if isEvaluationExit(left) {
 		return left
 	}
+	// Checked type applications are erased before evaluation. Never evaluate
+	// their type names as coordinates on an unchecked function.
+	if len(node.TypeArguments) != 0 {
+		switch left.(type) {
+		case *object.Function, *object.Builtin:
+			return newError("explicit type arguments require static checking")
+		}
+	}
 	if matrix, ok := left.(*object.Matrix); ok {
 		return evalMatrixSubscript(matrix, node.Indices(), env)
 	}
@@ -275,11 +283,6 @@ func evalIndexExpressionNode(node *ast.IndexExpression, env *object.Environment)
 			return index
 		}
 		return evalIndexExpression(left, index)
-	}
-	// Checked type applications are erased before evaluation. In unchecked
-	// code a function receiver is not a multidimensional container.
-	if _, callable := left.(*object.Function); callable && len(node.TypeArguments) != 0 {
-		return newError("explicit type arguments require static checking")
 	}
 	return evalSubscriptCoordinates(left, node.Indices(), env)
 }

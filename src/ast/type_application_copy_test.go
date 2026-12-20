@@ -7,7 +7,7 @@ import (
 )
 
 func TestTypeOnlyBracketCopiesAndDisplays(t *testing.T) {
-	program := parseModifyProgram(t, "f[i64 | None,String](1)")
+	program := parseModifyProgram(t, "f[fn(i64)->i64,String](1)")
 	original := program.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.CallExpression).Function.(*ast.IndexExpression)
 	if !strings.Contains(original.String(), "String") {
 		t.Fatal(original.String())
