@@ -150,6 +150,7 @@ func TestFormatWithoutSource(t *testing.T) {
 		want string
 	}{
 		{name: "no kind or position", want: "error: boom\n"},
+		{name: "warning", kind: diagnostic.Warning, want: "warning: boom\n"},
 		{name: "syntax kind", kind: diagnostic.Syntax, want: "syntax error: boom\n"},
 		{name: "runtime kind", kind: diagnostic.Runtime, want: "runtime error: boom\n"},
 		{name: "input kind", kind: diagnostic.IO, want: "io error: boom\n"},
