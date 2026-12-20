@@ -7,7 +7,10 @@ import (
 )
 
 func (c *checker) checkNoneBinding(p *ast.Pattern, matched []matchRegion) {
-	if p.Kind != ast.BindingPattern || p.Name.Value != "none" || p.Name.Context != nil {
+	if p.Kind != ast.BindingPattern {
+		return
+	}
+	if p.Name.Value != "none" || p.Name.Context != nil {
 		return
 	}
 	// A prior arm may already have consumed None from the subject type.

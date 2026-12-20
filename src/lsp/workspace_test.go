@@ -229,8 +229,11 @@ func TestNonePatternWarning(t *testing.T) {
 	}
 	for i, start := range []int{16, 15} {
 		want := extent{position{i, start}, position{i, start + 4}}
-		if got[i].Severity != 2 || got[i].Range != want || !strings.Contains(got[i].Message, "'None'") {
-			t.Fatal(got[i])
+		if got[i].Severity != 2 || got[i].Range != want {
+			t.Fatalf("want warning at %v, got %+v", want, got[i])
+		}
+		if !strings.Contains(got[i].Message, "'None'") {
+			t.Fatalf("missing 'None' suggestion in %q", got[i].Message)
 		}
 	}
 	if d.symbolAt(16).detail == "" {
