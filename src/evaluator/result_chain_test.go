@@ -34,8 +34,8 @@ func TestResultChainMisuse(t *testing.T) {
 	for _, tc := range []struct{ source, want string }{
 		{"err(1).andThen(2)", "callback must be a function, got INTEGER"},
 		{"ok(1).orElse(fn() { ok(1) })", "wrong number of callback arguments. got=1, want=0"},
-		{"ok(1).andThen(fn(x) { x })", "and_then callback must return RESULT"},
-		{"err(1).orElse(fn(x) {})", "or_else callback must return RESULT"},
+		{"ok(1).andThen(fn(x) { x })", "andThen callback must return RESULT"},
+		{"err(1).orElse(fn(x) {})", "orElse callback must return RESULT"},
 		{"ok(1).andThen(fn(x) { 1 / 0 })", "division by zero"},
 		{"err(1).orElse(fn(x) { missing })", "identifier not found: missing"},
 		{"err(1).andThen(1 / 0)", "division by zero"},

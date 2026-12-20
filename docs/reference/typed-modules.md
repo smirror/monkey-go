@@ -174,7 +174,7 @@ qualified annotations.
 
 ```monkey
 // reader.mk
-interface Reader { read(self) -> i64; }
+interface Reader { read(self) -> i64 }
 fn double[T: Reader](x: T) { x.read()*2 }
 {"Reader": Reader, "double": double}
 ```

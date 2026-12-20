@@ -54,8 +54,8 @@ func TestChainMisuse(t *testing.T) {
 		fn     func(ResolveCallback, ...object.Object) object.Object
 		active object.Object
 	}{
-		{"and_then", AndThen, Ok(intIndex(1))},
-		{"or_else", OrElse, Err(intIndex(1))},
+		{"andThen", AndThen, Ok(intIndex(1))},
+		{"orElse", OrElse, Err(intIndex(1))},
 	} {
 		assertError(t, tc.fn(resolveTestCallback), "wrong number of arguments to `"+tc.name+"`. got=0, want=2")
 		assertError(t, tc.fn(resolveTestCallback, intIndex(1), intIndex(2)), "argument 1 to `"+tc.name+"` must be RESULT, got INTEGER")

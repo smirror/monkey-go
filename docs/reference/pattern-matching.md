@@ -21,6 +21,10 @@ diagnostics propagate. Supported patterns are Option.Some(p), Option.None, Resul
 _, a bare binding identifier, scalar literals, and fixed-length tuple
 patterns. Nested tags and tuples are supported.
 
+Use `none()` to construct an empty Option and `None` or `Option.None` to
+match it. In `match some(1) { none => 0 }` the lowercase name `none`
+binds the entire subject, so the arm matches and returns 0.
+
 Static coverage partitions Option and Result tags and unions recursively,
 rejecting missing cases and unreachable/incompatible arms. A Result arm
 with Never payload is impossible. For direct indexing, match the raw
@@ -76,7 +80,8 @@ fn valueOrZero(item: Option[i64]) -> i64 {
 ```
 
 `if let P = e { yes } else { no }` is a two-arm match on `e` with a
-wildcard fallback. Both blocks have their own scope. Without `else`,
+wildcard fallback. An `else if` or `else if let` places the
+next conditional inside that fallback. Both blocks have their own scope. Without `else`,
 the expression returns Unit on either normal path. A failed match skips
 the success block. A plain `if` keeps its existing surrounding scope.
 

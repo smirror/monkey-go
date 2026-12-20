@@ -29,9 +29,6 @@ var builtins = map[string]*object.Builtin{
 	"err":         {Fn: builtin.Err},
 	"is_ok":       {Fn: builtin.IsOK},
 	"error_value": {Fn: builtin.ErrorValue},
-	"read_file":   {Fn: builtin.ReadFile(fileio.Access{})},
-	"write_file":  {Fn: builtin.WriteFile(fileio.Access{})},
-	"input_stream": {Fn: builtin.InputStream(nil)},
 	"next": {Fn: builtin.StreamNext},
 	"close": {Fn: builtin.StreamClose},
 	"input":       {Fn: builtin.Input(nil, os.Stdout)},
@@ -100,4 +97,8 @@ var builtins = map[string]*object.Builtin{
 			return writePrint(os.Stdout, args)
 		},
 	},
+}
+
+func init() {
+	builtin.RegisterIO(builtins, fileio.Access{}, nil)
 }

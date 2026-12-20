@@ -45,6 +45,8 @@ func TestResultDoesNotCatchDiagnostics(t *testing.T) {
 		{"err(missing)", "identifier not found: missing"},
 		{"ok(1) + 2", "type mismatch: RESULT + INTEGER"},
 		{"{err(1): 2}", "unusable as hash key: RESULT"},
+		{"readFile(1)", "argument 1 to `readFile` must be STRING, got INTEGER"},
+		{"inputStream(1)", "inputStream requires no arguments"},
 		{"read_file(1)", "argument 1 to `read_file` must be STRING, got INTEGER"},
 	} {
 		t.Run(tc.source, func(t *testing.T) { checkOperatorError(t, tc.source, tc.want) })

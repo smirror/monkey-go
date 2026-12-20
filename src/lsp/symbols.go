@@ -43,7 +43,7 @@ func (d *document) symbolAt(n int) symbol {
 		if t == nil {
 			return symbol{}
 		}
-		return symbol{id.Value + ": " + typecheck.Display(t), id.Token.Span, a.Bindings[binding].Span}
+		return symbol{id.Value + ": " + typecheck.SourceType(t), id.Token.Span, a.Bindings[binding].Span}
 	}
 	return d.memberAt(a, n)
 }
@@ -96,7 +96,7 @@ func (d *document) member(name token.Token, receiver, t *types.Type) symbol {
 	if t == nil {
 		return symbol{}
 	}
-	return symbol{detail: name.Literal + ": " + typecheck.Display(t), use: name.Span}
+	return symbol{detail: name.Literal + ": " + typecheck.SourceType(t), use: name.Span}
 }
 
 type completion struct {
@@ -149,7 +149,7 @@ func (d *document) members(layout *types.Type) []completion {
 		return out
 	}
 	for _, x := range layout.Fields() {
-		out = append(out, completion{x.Name, typecheck.Display(x.Type)})
+		out = append(out, completion{x.Name, typecheck.SourceType(x.Type)})
 	}
 	return out
 }

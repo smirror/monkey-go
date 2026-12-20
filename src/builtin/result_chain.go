@@ -5,11 +5,11 @@ import "monkey-go/src/object"
 // AndThen invokes a Result-returning callback only on success. OrElse
 // invokes one only on failure. Both preserve the inactive Result unchanged.
 func AndThen(resolve ResolveCallback, args ...object.Object) object.Object {
-	return chainResult("and_then", true, resolve, args)
+	return chainResult("andThen", true, resolve, args)
 }
 
 func OrElse(resolve ResolveCallback, args ...object.Object) object.Object {
-	return chainResult("or_else", false, resolve, args)
+	return chainResult("orElse", false, resolve, args)
 }
 
 func chainResult(name string, onSuccess bool, resolve ResolveCallback, args []object.Object) object.Object {

@@ -41,7 +41,7 @@ func (plan *checkedModule) describeExports() []ModuleExport {
 	signatures := plan.checked.Type.Arguments()
 	out := make([]ModuleExport, len(values))
 	for i, name := range plan.exportNames {
-		signature := name + ": " + typecheck.Display(signatures[i])
+		signature := name + ": " + typecheck.SourceType(signatures[i])
 		if entry, ok := plan.layout.ExportedType(name); ok {
 			signature = typeSignature(name, entry)
 		}
@@ -94,9 +94,9 @@ func typeSignature(name string, entry types.ExportedType) string {
 	case entry.Generic != nil:
 		return "type " + name + typeParameters(entry.Generic.Parameters())
 	case entry.Alias != nil:
-		return "alias " + name + typeParameters(entry.Alias.Parameters()) + " = " + typecheck.Display(entry.Alias.Target())
+		return "alias " + name + typeParameters(entry.Alias.Parameters()) + " = " + typecheck.SourceType(entry.Alias.Target())
 	default:
-		display := typecheck.Display(entry.Closed)
+		display := typecheck.SourceType(entry.Closed)
 		if display == name {
 			return "type " + name
 		}
@@ -107,7 +107,7 @@ func typeSignature(name string, entry types.ExportedType) string {
 func typeParameters(params []*types.Type) string {
 	names := make([]string, len(params))
 	for i, p := range params {
-		names[i] = typecheck.Display(p)
+		names[i] = typecheck.SourceType(p)
 	}
 	return "[" + strings.Join(names, ",") + "]"
 }

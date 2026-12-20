@@ -8,41 +8,51 @@ import (
 	"strconv"
 )
 
-// Display uses source notation rather than internal structural ID encoding.
-func Display(t *types.Type) string {
-	return displayType(t, nil)
+type typeRenderer struct {
+	names  map[types.ID]string
+	source bool
 }
 
-func displayType(t *types.Type, names map[types.ID]string) string {
+// Display preserves the established notation in diagnostics.
+func Display(t *types.Type) string {
+	return typeRenderer{}.render(t)
+}
+
+// SourceType renders unions in annotation syntax for editors and module signatures.
+func SourceType(t *types.Type) string {
+	return typeRenderer{source: true}.render(t)
+}
+
+func (r typeRenderer) render(t *types.Type) string {
 	switch t.Kind() {
 	case types.Invalid:
 		return "[invalid]"
 	case types.Variable:
-		if name := names[t.ID()]; name != "" {
+		if name := r.names[t.ID()]; name != "" {
 			return name
 		}
 		return displayVariable(t)
 	case types.Quantified:
-		return displayQuantified(t, names)
+		return r.quantified(t)
 	case types.Struct:
-		return displayNominal(t.StructName(), t.Arguments(), names)
+		return r.nominal(t.StructName(), t.Arguments())
 	case types.Enum:
-		return displayNominal(t.EnumName(), t.Arguments(), names)
+		return r.nominal(t.EnumName(), t.Arguments())
 	case types.Defined:
 		return t.DefinedName()
 	case types.Dynamic:
 		return "dyn "+t.DynamicContract().Name()
 	case types.Function:
-		return displayFunction(t, names)
+		return r.function(t)
 	default:
-		return displayComposite(t, names)
+		return r.composite(t)
 	}
 }
 
-func displayNominal(name string, args []*types.Type, names map[types.ID]string) string {
+func (r typeRenderer) nominal(name string, args []*types.Type) string {
 	if len(args) == 0 { return name }
 	items := make([]string, len(args))
-	for i, arg := range args { items[i] = displayType(arg, names) }
+	for i, arg := range args { items[i] = r.render(arg) }
 	return name + "[" + strings.Join(items, ",") + "]"
 }
 
@@ -53,28 +63,36 @@ func displayVariable(t *types.Type) string {
 	return "<unresolved>"
 }
 
-func displayFunction(t *types.Type, names map[types.ID]string) string {
+func (r typeRenderer) function(t *types.Type) string {
 	params := t.Parameters()
 	rendered := make([]string, len(params))
 	for i, param := range params {
-		rendered[i] = displayType(param.Type, names)
+		rendered[i] = r.render(param.Type)
 		if param.ByName {
 			rendered[i] = "lazy " + rendered[i]
 		}
 	}
-	return "fn(" + strings.Join(rendered, ",") + ")->" + displayType(t.Arguments()[0], names)
+	return "fn(" + strings.Join(rendered, ",") + ")->" + r.render(t.Arguments()[0])
 }
 
-func displayComposite(t *types.Type, names map[types.ID]string) string {
+func (r typeRenderer) composite(t *types.Type) string {
 	args := t.Arguments()
 	if len(args) == 0 {
 		return t.String()
 	}
-	name, _, _ := strings.Cut(t.String(), "<")
+	union := r.source && t.Kind() == types.Union
 	rendered := make([]string, len(args))
 	for i, arg := range args {
-		rendered[i] = displayType(arg, names)
+		rendered[i] = r.render(arg)
+		callable := arg.Kind() == types.Function || arg.Kind() == types.Quantified
+		if union && callable {
+			rendered[i] = "(" + rendered[i] + ")"
+		}
 	}
+	if union {
+		return strings.Join(rendered, " | ")
+	}
+	name, _, _ := strings.Cut(t.String(), "<")
 	return name + "[" + compositeArguments(t, rendered) + "]"
 }
 

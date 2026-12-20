@@ -21,10 +21,10 @@ func resultConstructor(name string, success bool, args []object.Object) object.O
 }
 
 func IsOK(args ...object.Object) object.Object {
-	return unary("is_ok", args, func(value object.Object) object.Object {
+	return unary("isOk", args, func(value object.Object) object.Object {
 		result, ok := value.(*object.Result)
 		if !ok {
-			return runtimeError("argument to `is_ok` must be RESULT, got %s", value.Type())
+			return runtimeError("argument to `isOk` must be RESULT, got %s", value.Type())
 		}
 		_, success := result.Get()
 		return &object.Boolean{Value: success}
@@ -33,10 +33,10 @@ func IsOK(args ...object.Object) object.Object {
 
 // ErrorValue returns an Option containing the failure payload, if any.
 func ErrorValue(args ...object.Object) object.Object {
-	return unary("error_value", args, func(value object.Object) object.Object {
+	return unary("errorValue", args, func(value object.Object) object.Object {
 		result, ok := value.(*object.Result)
 		if !ok {
-			return runtimeError("argument to `error_value` must be RESULT, got %s", value.Type())
+			return runtimeError("argument to `errorValue` must be RESULT, got %s", value.Type())
 		}
 		payload, success := result.Get()
 		if success {

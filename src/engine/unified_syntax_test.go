@@ -5,7 +5,7 @@ import "testing"
 func TestUnifiedSyntaxEndToEnd(t *testing.T) {
 	s:=NewSession(Options{Typed:true})
 	executeTypedWant(t,s,`
-interface Reader { read(self) -> i64; }
+interface Reader { read(self) -> i64 }
 struct Number { value:i64 }
 enum Signal { Empty, Value(i64) }
 impl Number: Reader { read(self){self.value} }

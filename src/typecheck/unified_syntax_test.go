@@ -3,7 +3,7 @@ package typecheck_test
 import "testing"
 
 const readerTypes = `
-interface Reader { read(self) -> i64; }
+interface Reader { read(self) -> i64 }
 struct Number { value:i64 }
 impl Number: Reader { read(self){self.value} }
 enum Signal { Empty,Value(i64) }

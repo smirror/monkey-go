@@ -34,9 +34,13 @@ func (*Stream) Type() object.ObjectType { return "STREAM" }
 func (*Stream) Inspect() string         { return "<Stream>" }
 
 func InputStream(lines *programio.Lines) object.BuiltinFunction {
+	return inputStream("input_stream", lines)
+}
+
+func inputStream(name string, lines *programio.Lines) object.BuiltinFunction {
 	return func(args ...object.Object) object.Object {
 		if len(args) != 0 {
-			return runtimeError("input_stream requires no arguments")
+			return runtimeError("%s requires no arguments", name)
 		}
 		return &Stream{streamCursor: &streamCursor{lines: lines}}
 	}

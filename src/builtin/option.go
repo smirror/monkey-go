@@ -25,13 +25,13 @@ func None(args ...object.Object) object.Object {
 
 // IsSome tests presence, independently of the truthiness of the payload.
 func IsSome(args ...object.Object) object.Object {
-	return unary("is_some", args, optionPresence)
+	return unary("isSome", args, optionPresence)
 }
 
 func optionPresence(value object.Object) object.Object {
 	option, ok := value.(*object.Option)
 	if !ok {
-		return runtimeError("argument to `is_some` must be OPTION, got %s", value.Type())
+		return runtimeError("argument to `isSome` must be OPTION, got %s", value.Type())
 	}
 	_, present := option.Get()
 	return &object.Boolean{Value: present}
@@ -41,7 +41,7 @@ func optionPresence(value object.Object) object.Object {
 // or the supplied fallback. Both arguments are evaluated eagerly.
 func UnwrapOr(args ...object.Object) object.Object {
 	if len(args) != 2 {
-		return runtimeError("wrong number of arguments to `unwrap_or`. got=%d, want=2", len(args))
+		return runtimeError("wrong number of arguments to `unwrapOr`. got=%d, want=2", len(args))
 	}
 	switch value := args[0].(type) {
 	case *object.Option:
@@ -51,7 +51,7 @@ func UnwrapOr(args ...object.Object) object.Object {
 		payload, success := value.Get()
 		return payloadOr(payload, success, args[1])
 	default:
-		return runtimeError("argument 1 to `unwrap_or` must be OPTION or RESULT, got %s", args[0].Type())
+		return runtimeError("argument 1 to `unwrapOr` must be OPTION or RESULT, got %s", args[0].Type())
 	}
 }
 

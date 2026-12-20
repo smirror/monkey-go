@@ -9,8 +9,8 @@ import (
 func moduleContractFiles() memoryModules {
 	return memoryModules{
 		"api.mk": `
-interface Reader { read(self) -> i64; }
-interface Private { secret(self) -> i64; }
+interface Reader { read(self) -> i64 }
+interface Private { secret(self) -> i64 }
 fn double[T: Reader](value:T) { value.read()*2 }
 fn compare[T: Reader](a:T,b:T){a.read()==b.read()}
 {"Reader":Reader,"double":double,"compare":compare}

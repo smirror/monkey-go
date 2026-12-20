@@ -70,6 +70,10 @@ func (p *Parser) parseMatchArmBody() *ast.BlockStatement {
 	if value == nil {
 		return nil
 	}
+	return p.expressionBlock(start, value)
+}
+
+func (p *Parser) expressionBlock(start token.Span, value ast.Expression) *ast.BlockStatement {
 	stmt := &ast.ExpressionStatement{Token: token.Token{Span: start}, Expression: value}
 	p.locate(stmt, start)
 	body := &ast.BlockStatement{Token: token.Token{Span: start}, Statements: []ast.Statement{stmt}}

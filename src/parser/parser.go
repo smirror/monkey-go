@@ -6,6 +6,7 @@ import (
 	"monkey-go/src/lexer"
 	"monkey-go/src/token"
 	"strconv"
+	"strings"
 )
 
 const (
@@ -368,7 +369,12 @@ func (p *Parser) parserIntegerLiteral() ast.Expression {
 		if wide:=parseWideInteger(p.curToken);wide!=nil {
 			return wide
 		}
-		msg := fmt.Sprintf("could not parse %q as integer", p.curToken.Literal)
+		text := p.curToken.Literal
+		msg := fmt.Sprintf("could not parse %q as integer", text)
+		implicitOctal := strings.HasPrefix(text, "0") && strings.Trim(text, "0123456789_") == ""
+		if implicitOctal && strings.ContainsAny(text, "89") {
+			msg += ": leading zero means octal, remove leading zeros for decimal"
+		}
 		p.addError(msg, p.curToken)
 		return nil
 	}
@@ -471,18 +477,34 @@ func (p *Parser) parseIfExpression() ast.Expression {
 
 	if p.peekTokenIs(token.ELSE) {
 		p.nextToken()
-
-		if !p.expectPeek(token.LBRACE) {
+		expression.Alternative = p.parseElseBranch()
+		if expression.Alternative == nil {
 			return nil
 		}
-
-		expression.Alternative = p.parseBlockStatement()
 	}
 
 	if pattern != nil {
 		return conditionalMatch(expression, pattern, p.curToken)
 	}
 	return expression
+}
+
+func (p *Parser) parseElseBranch() *ast.BlockStatement {
+	if !p.peekTokenIs(token.IF) {
+		if !p.expectPeek(token.LBRACE) {
+			return nil
+		}
+		return p.parseBlockStatement()
+	}
+	p.nextToken()
+	start := p.curToken.Span
+	// A following operator belongs to the entire chain.
+	nested := p.parseIfExpression()
+	if nested == nil {
+		return nil
+	}
+	p.locate(nested, start)
+	return p.expressionBlock(start, nested)
 }
 
 func (p *Parser) parseBlockStatement() *ast.BlockStatement {

@@ -11,6 +11,7 @@ import (
 
 func TestOneShotStream(t *testing.T) {
 	for _, tc := range []struct{ source, data, want string }{
+		{`let s=inputStream();(s.next(),input_stream().next(),s.close(),input())`, "one\ntwo", "(Ok(Some(one)), Err(stream_busy), Ok(()), Ok(Some(two)))"},
 		{`let s=input_stream();(s.use(fn(lines){return lines.next()}),input())`, "one\ntwo", "(Ok(Some(one)), Ok(Some(two)))"},
 		{`let s=input_stream();let a=s;(s.next(),a.next(),s.next(),a.next(),s.collect())`, "日\r\n\n", "(Ok(Some(日)), Ok(Some()), Ok(None), Ok(None), Err(stream_consumed))"},
 		{`let s=input_stream();let a=s.map(fn(x){x.len()});(a.next(),s.next(),input("blocked"),a.collect(),input())`, "one\ntwo\n", "(Ok(Some(3)), Err(stream_busy), Err(stream_busy), Ok([3]), Ok(None))"},

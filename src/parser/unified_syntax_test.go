@@ -7,7 +7,7 @@ import (
 )
 
 func TestUnifiedDeclarations(t *testing.T) {
-	source:="interface Reader { read(self) -> i64; scale(self,n:i64) -> i64; };"
+	source:="interface Reader { read(self) -> i64, scale(self,n:i64) -> i64 };"
 	program:=parseLocatedProgram(t,source+" struct Box[T] { value:T }; enum Choice[T] { Empty,Value(T) }; impl Box[i64]: Reader { read(self){self.value} scale(self,n){self.value*n} }; macro twice(x){x+x}; fn compare[A: Reader,B: Reader](a:A,b:B){a.read()==b.read()};")
 	if len(program.Statements)!=6 { t.Fatalf("statement count: %d",len(program.Statements)) }
 	contract:=program.Statements[0].(*ast.InterfaceStatement)
@@ -53,7 +53,7 @@ func TestUnifiedSyntaxRejections(t *testing.T) {
 		"fn f(x:impl Reader){x}", "fn f[T](x:T,r:impl Reader){x}", "let f:fn(impl Reader)->i64 = f", "fn(x:impl lib.Reader){x}",
 		"impl N: R {read(self)}","macro name(x,x){x}",
 		"fn Number.read(self){self.value}",
-		"interface R {method read()->i64;}",
+		"interface R {method read()->i64}",
 		"impl N: R {method read(self){1}}",
 		"match x{Option.Ok(v)=>v}", "match x{Result.Some(v)=>v}",
 		"match x{Option.Some()=>0}", "match x{Option[i64].Some(v)=>v}",

@@ -85,7 +85,7 @@ func allNumeric(t *types.Type) bool {
 func (c *checker) resultChain(call *builtinInvocation) *types.Type {
 	value := c.builtinArg(call, 0, nil)
 	if value.Kind() != types.Result {
-		c.errorAt(call.node.Span(), "%s requires Result", call.name)
+		c.errorAt(call.node.Span(), "%s requires Result", call.sourceName())
 		return nil
 	}
 	args := value.Arguments()
@@ -95,7 +95,7 @@ func (c *checker) resultChain(call *builtinInvocation) *types.Type {
 	}
 	mapped := c.callbackResult(call, []*types.Type{args[index]}, nil)
 	if mapped.Kind() != types.Result {
-		c.errorAt(call.node.Span(), "%s callback must return Result", call.name)
+		c.errorAt(call.node.Span(), "%s callback must return Result", call.sourceName())
 		return nil
 	}
 	output := mapped.Arguments()

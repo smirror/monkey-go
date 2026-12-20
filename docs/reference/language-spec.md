@@ -64,8 +64,10 @@ There is no lookup of a global `format` or `string`. See
 formats and user methods.
 
 Integer tokens use ASCII digits and the radix-specific syntax below. Ordinary integer literals default to i64;
-leading-zero forms use octal (010 is 8, 08 is invalid). `int("010")`
-instead parses decimal 10.
+leading-zero forms use octal (`010` and `0_10` are 8, `08` is invalid).
+Prefer `0o10` to preserve the value of `010`, or write `10` for decimal ten.
+The same rule applies to the rank in `Tensor[i64,010]`. String conversions
+use decimal, so `int("010")` returns 10 and `i64.parse("010")` returns `Ok(10)`.
 Explicit `0x`, `0b` and `0o` prefixes and `_` digit separators are accepted
 in source literals. String conversions retain their decimal grammar.
 A negative sign is a unary operator. See [fixed-width numbers](fixed-numeric.md)
@@ -79,7 +81,13 @@ The for syntax is '[label:] for [mut] binding in expression { statements }'.
 A binding is an identifier or an irrefutable tuple/struct pattern. A
 while loop may also have a label. Both if and while accept an ordinary
 expression or `let pattern = expression` before the block. Parentheses
-are optional expression grouping. Only if accepts an optional else block. Function parameters are
+are optional expression grouping. Only if accepts an optional else branch.
+An `else` may introduce a block, another `if`, or another `if let`.
+For example, `if a { 1 } else if b { 2 } else { 3 }` is shorthand for
+`if a { 1 } else { if b { 2 } else { 3 } }`. The same scope rules apply,
+and an operator after the chain applies to the whole expression.
+
+Function parameters are
 comma-separated identifiers, optionally prefixed with lazy, mut, or lazy mut
 (in that order for a mutable by-name parameter). Function and macro
 bodies use braces. A named function declaration uses `fn name(parameters) { ... }`;
@@ -129,7 +137,10 @@ Postfix `?` binds more tightly than union: `T? | U` differs from `(T | U)?`.
 Repeated suffixes nest Option rather than flattening it. A function result
 consumes a full type expression, so `fn()->T?` returns Option while
 `(fn()->T)?` is an optional callable. In value expressions `?` is still
-propagation. Type shorthand in explicit type arguments retains the existing
+propagation. Likewise, `fn(i64) -> i64 | None` returns a union, while
+`(fn(i64) -> i64) | None` is a union of a function and `None`. Editor
+hover text and module signatures use `|` and retain these parentheses.
+Type shorthand in explicit type arguments retains the existing
 value-index alternative whenever the bracket contents are also an expression.
 `Tensor[T, 1]` and `Tensor[T, 2]` normalize to Array and Matrix respectively. Fixed ranks range from 0 through 64. `Tensor[T]` has runtime rank. `rank()` and `size()` are available for Array, Matrix and
 Tensor. The latter counts logical elements, including broadcast repetitions.
@@ -154,8 +165,9 @@ See [static type checking](type-checking.md).
 
 ### Tagged match expressions
 
-A match evaluates its subject once and tries comma-separated arms in source
-order. Each arm is pattern => expression or pattern => { statements }.
+A match evaluates its subject once and tries arms in source order.
+Separate arms with commas, including after a block (`pattern => { statements }`).
+A line break cannot replace a comma. The final comma remains optional.
 Tag patterns include `Option.Some(p)`, `Option.None`, `Result.Ok(p)`,
 `Result.Err(p)` and user-defined Enum variants. They can nest and can use
 `_` to ignore a value or an identifier to bind it immutably. Every arm has its own lexical scope.
@@ -198,7 +210,7 @@ Precedence, highest first:
 
 | Level | Syntax | Associativity |
 |---|---|---|
-| Subscript | a[i], a[i, j] | Left |
+| Subscript, member access, propagation | `a[i]`, `a[i, j]`, `x.field`, `x?` | Left |
 | Call | f(args) | Left |
 | Prefix | !, unary -, ~ | Prefix |
 | Multiplicative | *, /, % | Left |
@@ -608,7 +620,9 @@ session's writer and yields Unit; output failure is an IO diagnostic.
 For numeric and string conversions, string methods, and other built-in
 operations, see [standard library](standard-library.md).
 
-read_file and write_file require explicit session-owned rooted file grants.
+`readFile` and `writeFile` require explicit session-owned rooted file grants.
+The compatibility names `read_file` and `write_file` use the same grants and return types.
+User declarations can shadow each spelling independently.
 Read/write are independent; zero grants deny. Only relative localized slash
 paths within the trusted root are accepted, UTF-8 regular-file text only,
 at most 16 MiB per operation. Read returns Ok(text); write returns Ok(byte
@@ -627,7 +641,8 @@ Prompt output has no added newline. A nil input capability denies input.
 REPL source and program input consume the same stream sequentially, but
 only the source collector interprets commands or multiline syntax.
 
-[input_stream()](../design/stream-boundary.md) returns a one-shot Stream[String].
+[inputStream()](../design/stream-boundary.md) returns a one-shot Stream[String].
+The compatibility spelling `input_stream()` uses the same session input.
 Aliases share progress. A terminal operation releases the lease on EOF,
 a take limit or failure. Explicit close ends incremental consumption early.
 Use `stream.use(fn(lines) { lines.next() })` to release the input when
@@ -850,7 +865,10 @@ exact comparisons, and constant expressions.
 
 ### Explicit interface constraints
 
-`interface Reader { read(self) -> i64; }` declares a method contract.
+`interface Reader { read(self) -> i64 }` declares a method contract.
+Separate signatures with commas, as in `interface Pair { left(self) -> i64, right(self) -> i64 }`.
+Omit the separator after the last signature. See the
+[interface migration example](interface-constraints.md#contract-and-syntax).
 `fn[T: Reader](x: T) -> i64 { x.read() }` checks the generic body against
 that contract, and each type argument must provide the required methods.
 A Struct, Enum or defined type satisfies the contract through an explicit

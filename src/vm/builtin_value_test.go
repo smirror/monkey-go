@@ -13,7 +13,7 @@ func TestCompiledBuiltinOperands(t *testing.T){
 		if !ok||operand!=index{t.Fatal("operand mismatch",name)}
 		if _,ok:=evaluator.LookupValueBuiltin(name);!ok{t.Fatal("missing runtime builtin",name)}
 	}
-	for _,name:=range []string{"print","input","import","read_file","write_file","args"}{
+	for _,name:=range []string{"print","input","import","read_file","write_file","input_stream","readFile","writeFile","inputStream","args"}{
 		if _,ok:=bytecode.BuiltinOperand(name);ok{t.Fatal("capability in bytecode allowlist",name)}
 		if _,ok:=evaluator.LookupValueBuiltin(name);ok{t.Fatal("capability exposed to VM",name)}
 	}

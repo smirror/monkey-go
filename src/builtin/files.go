@@ -3,13 +3,31 @@ package builtin
 import (
 	"monkey-go/src/fileio"
 	"monkey-go/src/object"
+	"monkey-go/src/programio"
 )
+
+// RegisterIO binds both spellings to the same grants and input cursor.
+func RegisterIO(functions map[string]*object.Builtin, files fileio.Access, lines *programio.Lines) {
+	for _, name := range []string{"readFile", "read_file"} {
+		functions[name] = &object.Builtin{Fn: readFile(name, files)}
+	}
+	for _, name := range []string{"writeFile", "write_file"} {
+		functions[name] = &object.Builtin{Fn: writeFile(name, files)}
+	}
+	for _, name := range []string{"inputStream", "input_stream"} {
+		functions[name] = &object.Builtin{Fn: inputStream(name, lines)}
+	}
+}
 
 // ReadFile and WriteFile close over an explicitly granted capability. A nil
 // or zero grant is denied without touching the filesystem.
 func ReadFile(access fileio.Access) object.BuiltinFunction {
+	return readFile("read_file", access)
+}
+
+func readFile(name string, access fileio.Access) object.BuiltinFunction {
 	return func(args ...object.Object) object.Object {
-		return transformStringResult("read_file", args, access.ReadText)
+		return transformStringResult(name, args, access.ReadText)
 	}
 }
 
@@ -25,8 +43,12 @@ func transformStringResult(name string, args []object.Object, read func(string) 
 }
 
 func WriteFile(access fileio.Access) object.BuiltinFunction {
+	return writeFile("write_file", access)
+}
+
+func writeFile(name string, access fileio.Access) object.BuiltinFunction {
 	return func(args ...object.Object) object.Object {
-		return applyStrings("write_file", 2, args, func(values []string) object.Object {
+		return applyStrings(name, 2, args, func(values []string) object.Object {
 			n, failure := access.WriteText(values[0], values[1])
 			return fileResult(&object.Integer{Value: int64(n)}, failure)
 		})
