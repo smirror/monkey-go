@@ -4,11 +4,11 @@ import "testing"
 
 func TestRemovedReferenceTypes(t *testing.T){
 	for _,source:=range []string{
-		"let r:Ref[i64]=1",
-		"alias Cell=Ref[i64]",
-		"struct Holder{cell:Ref[i64]}",
-		"enum Box{Value(Ref[i64])}",
-		"fn f[T](x:Ref[T]){x}",
+		"let r:Ref<i64>=1",
+		"alias Cell=Ref<i64>",
+		"struct Holder{cell:Ref<i64>}",
+		"enum Box{Value(Ref<i64>)}",
+		"fn f<T>(x:Ref<T>){x}",
 	}{
 		reject(t,source,"unknown or unsupported type")
 	}

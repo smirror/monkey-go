@@ -94,9 +94,9 @@ func TestCheckedLocalCaptureScopes(t *testing.T) {
 		{`fn outer(x:i64){fn go(n:i64)->i64{if n==0{x}else{1+go(n-1)}};let old=go;let x=42;old};outer(7)(35)`, "42"},
 		{`fn outer(x:i64){fn(y:i64){fn(){x+y}}};outer(1)(41)()`, "42"},
 		{`fn keep(lazy value:i64){fn(){value+value}};fn make(){let mut x=0;let read=keep(x+=1);fn(){read()}};let next=make();(next(),next())`, "(3, 7)"},
-		{`fn make(){let mut fs:Array[fn()->i64]=[];for (x,y) in [(1,2),(4,6)]{let x=x+y;fs=fs.push(fn(){x})};fs};let readers=make();readers.map(fn(read){read()})`, "[3, 10]"},
+		{`fn make(){let mut fs:Array<fn()->i64>=[];for (x,y) in [(1,2),(4,6)]{let x=x+y;fs=fs.push(fn(){x})};fs};let readers=make();readers.map(fn(read){read()})`, "[3, 10]"},
 		{`fn outer(x:i64){let mut y=12;let read=fn(){x+y};let step=fn(){y+=1};let y=100;fn(){step();read()}};let f=outer(29);(f(),f())`, "(42, 43)"},
-		{`fn outer[T](value:T){fn(){value}};outer[i64](42)()`, "42"},
+		{`fn outer<T>(value:T){fn(){value}};outer<i64>(42)()`, "42"},
 	} {
 		checkValue(t, tc.source, tc.want)
 	}

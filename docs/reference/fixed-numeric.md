@@ -14,7 +14,7 @@ let maximum: u128 = 340282366920938463463374607431768211455;
 let ratio: f32 = 0.1;
 
 let next = u128("18446744073709551616");
-let values: Array[f32] = [1, 2.5, 3];
+let values: Array<f32> = [1, 2.5, 3];
 ```
 
 ## Literals and conversions
@@ -137,7 +137,7 @@ f32.parse("1.25") // Ok(1.25)
 ```
 
 Every implemented primitive integer width and f32/f64 has the associated
-operation `T.parse(text: String) -> Result[T, String]`. It uses the same
+operation `T.parse(text: String) -> Result<T, String>`. It uses the same
 decimal grammar, signedness, range checks, round-to-nearest-even floating
 conversion and signed-zero/underflow behavior as the strict conversions.
 The complete string must match the grammar; malformed text returns
@@ -155,7 +155,7 @@ require static checking. Independent numeric types, including chains of independ
 provide the same member in typed execution. Parsing first validates and
 converts to the primitive numeric base, then wraps all nominal layers.
 For example, `type Score = u8; Score.parse("42")` returns `Ok(Score(42))`. The associated member is also a first-class eager callable with type
-`fn(String)->Result[T,String]`: `let parse=i64.parse; parse("42")` or
+`fn(String)->Result<T,String>`: `let parse=i64.parse; parse("42")` or
 `["1","bad"].map(i64.parse)`. It does not add a free-function alias or
 String.parseInt/parseFloat.
 The VM uses the checked numeric descriptor for both direct calls and

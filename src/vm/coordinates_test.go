@@ -29,8 +29,8 @@ func TestInvalidCoordinateState(t *testing.T) {
 func TestCoordinateUpdateErrors(t *testing.T) {
 	for _, source := range []string{
 		"let mut a=[1;];a[2,1/0]=0",
-		"let mut a:Tensor[i64]=[1];a[1/0,0]=0",
-		"let mut a=Tensor.zeros[i64]([1,1,1]);a[0,2,1/0]=0",
+		"let mut a:Tensor<i64>=[1];a[1/0,0]=0",
+		"let mut a=Tensor.zeros<i64>([1,1,1]);a[0,2,1/0]=0",
 	} {
 		p, reports := compiler.Compile(engine.AnalyzeTypes("update.mk", source))
 		if len(reports) != 0 {

@@ -11,7 +11,6 @@ func (c *checker) subscript(node *ast.IndexExpression, ret *returns) *types.Type
 	collection := c.expression(node.Left, nil, ret)
 	c.needShape(collection)
 	if collection==nil {return nil}
-	if !c.chooseMemberBracket(node,false) {return nil}
 	return c.subscriptCollection(node,collection,ret)
 }
 
@@ -51,7 +50,7 @@ func (c *checker) subscriptCollection(node *ast.IndexExpression,collection *type
 		collection = value.Arguments()[0]
 		if collection.Kind() == types.Never {
 			// For example, a statically out-of-range tuple position has
-			// Option[Never] lookup type, and the read returns None.
+			// Option<Never> lookup type, and the read returns None.
 			return types.NoneType
 		}
 	}

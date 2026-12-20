@@ -1,4 +1,4 @@
-fn callI64(name: String, value: i64) -> Result[i64, String] {
+fn callI64(name: String, value: i64) -> Result<i64, String> {
     hostCallI64(name, value)
 }
 

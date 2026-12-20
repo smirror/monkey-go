@@ -12,7 +12,6 @@ func (c *checker) tensorNarrowMember(field *ast.FieldExpression) bool {
 }
 
 func (c *checker) tensorNarrowCall(node *ast.CallExpression,index *ast.IndexExpression,ret *returns)*types.Type {
-	if !c.chooseMemberBracket(index,true) { return nil }
 	if len(index.TypeArguments)!=1 {
 		c.errorAt(index.Span(),"Tensor.narrow requires one fixed-rank Tensor type argument")
 		return nil

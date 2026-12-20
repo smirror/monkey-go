@@ -1,11 +1,11 @@
 # Checked Option/Result failure propagation
 
 ```monkey
-let lookup = fn(xs: Array[i64], i: i64) -> Option[i64] {
+let lookup = fn(xs: Array<i64>, i: i64) -> Option<i64> {
     let value = xs.get(i)?;
     Option.Some(value + 1)
 };
-let read = fn(path: String) -> Result[String, String] {
+let read = fn(path: String) -> Result<String, String> {
     let content = read_file(path)?;
     Result.Ok(content)
 };

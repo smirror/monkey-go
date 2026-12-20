@@ -10,7 +10,7 @@ func TestDestructureSyntax(t *testing.T) {
 	for _, tc := range []struct{ source string; mutable bool; names int }{
 		{"let (x,y) = (1,2);", false, 2},
 		{"let mut ((x,),_,()) = ((1,),2,());", true, 1},
-		{"let (x,): Tuple[i64] = (1,);", false, 1},
+		{"let (x,): Tuple<i64> = (1,);", false, 1},
 	} {
 		t.Run(tc.source, func(t *testing.T) {
 			p := parseLocatedProgram(t, tc.source)

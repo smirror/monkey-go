@@ -1,39 +1,45 @@
 # Explicit generic and quantified callable types
 
 ```monkey
-fn identity[T](x: T) -> T { x }
-identity[i64](42);
+fn identity<T>(x: T) -> T { x }
+identity<i64>(42);
 identity("text");
 
-fn repeat[T](x: T, n: i64) -> T {
-    if n == 0 { x } else { repeat[T](x, n - 1) }
+fn repeat<T>(x: T, n: i64) -> T {
+    if n == 0 { x } else { repeat<T>(x, n - 1) }
 }
-repeat[String]("text", 3);
+repeat<String>("text", 3);
 ```
 
 Explicit type parameters are rigid inside their definitions and fresh at
 each use. Same-instantiation recursion is supported; polymorphic recursion
 is not. The declared type parameter order is used for explicit calls.
-Type-only bracket syntax requires a generic function, while ambiguous
-brackets use known callable bindings to distinguish type arguments from
-ordinary value indexing.
+To migrate, change `fn id[T](x: T)` to `fn id<T>(x: T)`,
+`Box[T]` to `Box<T>` and `id[i64](42)` to `id<i64>(42)`.
+A subscript such as `fs[i]` always indexes a value. Keep array shorthand
+such as `[i64]` inside type arguments, as in `id<[i64]>([42])`.
+
+Attach the opening angle to the callee. When a type list is followed by
+a call or member access, `f<a>(b)` specializes a function, while
+`f < a > (b)` parses as comparisons. Nested type arguments can close
+together in `Array<Option<i64>>`. In expressions, `x >> 1` remains a shift.
 
 ## Higher-rank callable types
 
 ```monkey
-fn identity[T](x: T) -> T { x }
-fn use(f: fn[T](T) -> T) -> String {
+fn identity<T>(x: T) -> T { x }
+fn use(f: fn<T>(T) -> T) -> String {
     f(42);
     f("text")
 }
 use(identity);
 
-fn make() -> fn[T](T) -> T {
-    fn[U](x: U) -> U { x }
+fn make() -> fn<T>(T) -> T {
+    fn<U>(x: U) -> U { x }
 }
 let f = make();
 f(1);
-f[String]("text");
+f<String>("text");
 ```
 
 A quantified callable type can occur inside a parameter, result or
@@ -44,7 +50,7 @@ parameter. Explicit generic literals can be passed or returned as values.
 Mutable cells do not implicitly generalize, but an explicit quantified
 annotation can retain proven polymorphism. Callable result annotations propagate through calls and immutable aliases,
 including explicitly instantiated calls. Consequently a returned quantified
-function can be called with square-bracket type arguments without repeating
+function can be called with angle-bracket type arguments without repeating
 its annotation. If the callable shape is unknown during name resolution,
 provide a callable annotation; ordinary indexing keeps its meaning.
 
@@ -55,15 +61,15 @@ parameters, including enclosing rigid parameters, but does not introduce
 additional type parameters or infer a signature from later calls. For example:
 
 ```monkey
-fn identity[T](x) -> T { x }
-fn wrap[T](x: T) { Option.Some(x) }
-fn apply[T](f: fn(T) -> T, x) { f(x) }
+fn identity<T>(x) -> T { x }
+fn wrap<T>(x: T) { Option.Some(x) }
+fn apply<T>(f: fn(T) -> T, x) { f(x) }
 identity(42); // 42
 wrap("text"); // Some(text)
 ```
 
 Use a parameter annotation when the parameter remains undetermined
-(e.g. `fn identity[T](x) { x }` gives no relationship between x and T).
+(e.g. `fn identity<T>(x) { x }` gives no relationship between x and T).
 Use a result annotation when inference cannot determine the result,
 including ambiguous recursive results and empty collections without a known
 element type. Postfix `?` still requires a known Option or Result return type.
@@ -73,7 +79,7 @@ alpha-equivalence rather than general subsumption. See
 
 ## Explicit interface bounds
 
-Use `fn read[T: Reader](x: T) -> i64` to require a named nominal interface.
+Use `fn read<T: Reader>(x: T) -> i64` to require a named nominal interface.
 The bound is part of the quantified function type. Type arguments may be
 inferred or explicit; explicit implementations are checked at instantiation,
 including through specialization, callbacks and higher-rank values.
@@ -81,14 +87,11 @@ Automatic inference of method constraints is not supported. See
 [interface constraints](interface-constraints.md).
 
 Use named type parameters for all interface bounds, including independent
-arguments such as `fn compare[A: Reader, B: Reader](a: A, b: B)`.
+arguments such as `fn compare<A: Reader, B: Reader>(a: A, b: B)`.
 The old anonymous parameter spelling is not accepted.
 
 A member containing an explicitly generic callable, such as a module export,
-can also be specialized with `lib.identity[i64](42)`. Member brackets keep
-the type and value-coordinate candidates separate until the receiver has
-been checked. The discarded candidate cannot add lexical captures or
-produce diagnostics. See [typed modules](typed-modules.md).
+can also be specialized with `lib.identity<i64>(42)`. See [typed modules](typed-modules.md).
 
 ## Checked specialization
 
@@ -111,8 +114,8 @@ engines reject excessive type expansion at the same 4,096-node or depth-128
 limit used for transparent aliases. Payloads can remain boxed.
 
 ```monkey
-fn id[T](x:T)->T { x }
-fn use(f:fn[U](U)->U)->(i64,Bool) { (f(42), f(true)) }
+fn id<T>(x:T)->T { x }
+fn use(f:fn<U>(U)->U)->(i64,Bool) { (f(42), f(true)) }
 use(id)
 ```
 

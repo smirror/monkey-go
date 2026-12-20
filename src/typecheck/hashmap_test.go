@@ -3,8 +3,8 @@ package typecheck_test
 import "testing"
 
 func TestHashMapValueMethods(t *testing.T) {
-	checkType(t, `let m:{u8:i64?}={};m.merge({1:none()}).remove(2)`, "HashMap[u8,Option[i64]]")
-	checkType(t, `{}.merge({true:"ok"})`, "HashMap[Bool,String]")
+	checkType(t, `let m:{u8:i64?}={};m.merge({1:none()}).remove(2)`, "HashMap<u8,Option<i64>>")
+	checkType(t, `{}.merge({true:"ok"})`, "HashMap<Bool,String>")
 	checkType(t, `{"x":()}.contains("x")`, "Bool")
 	checkType(t, `"abc".contains("b")`, "Bool")
 	reject(t, `[1].remove(0)`, "remove requires HashMap")

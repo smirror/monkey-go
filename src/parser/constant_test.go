@@ -10,7 +10,7 @@ func TestConstDeclarations(t *testing.T) {
 	for _, tc := range []struct{ source, name, annotation string }{
 		{"const LIMIT = 100;", "LIMIT", ""},
 		{"const RATE: f64 = 2;", "RATE", "f64"},
-		{"const xs: Array[i64] = [1, 2];", "xs", "Array[i64]"},
+		{"const xs: Array<i64> = [1, 2];", "xs", "Array<i64>"},
 	} {
 		t.Run(tc.source, func(t *testing.T) {
 			program := parseLocatedProgram(t, tc.source)

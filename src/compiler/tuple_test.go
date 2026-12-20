@@ -22,7 +22,7 @@ func TestTupleBytecodeParity(t *testing.T) {
 		`let mut n=0; let a=(n+=1,n+=1); (a,n)`,
 		`let a=(20,22); let b=(1,2); (a,b)`,
 		`fn pair(x:i64)->(i64,Bool){(x,true)}; pair(42)`,
-		`fn id[T](x:T)->T{x}; id((42,true))`,
+		`fn id<T>(x:T)->T{x}; id((42,true))`,
 		`const x=(6*7,true); x`,
 		`let mut sum=0; for p in [(1,2),(3,4)] {sum+=p[0]+p[1]}; sum`,
 	} {

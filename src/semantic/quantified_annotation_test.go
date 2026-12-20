@@ -7,7 +7,7 @@ import (
 )
 
 func TestQuantifiedParameterCallModes(t *testing.T) {
-	result := accepted(t, "let use = fn(f: fn[T](lazy T)->T) -> i64 { f[i64](42) };", nil)
+	result := accepted(t, "let use = fn(f: fn<T>(lazy T)->T) -> i64 { f<i64>(42) };", nil)
 	fn := functionAt(result, 0)
 	call := fn.Body.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.CallExpression)
 	if !result.TypeApplications[call.Function.(*ast.IndexExpression)] {

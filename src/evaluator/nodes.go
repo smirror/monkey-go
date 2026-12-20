@@ -276,11 +276,6 @@ func evalIndexExpressionNode(node *ast.IndexExpression, env *object.Environment)
 		}
 		return evalIndexExpression(left, index)
 	}
-	// Checked type applications are erased before evaluation. In unchecked
-	// code a function receiver is not a multidimensional container.
-	if _, callable := left.(*object.Function); callable && len(node.TypeArguments) != 0 {
-		return newError("explicit type arguments require static checking")
-	}
 	return evalSubscriptCoordinates(left, node.Indices(), env)
 }
 

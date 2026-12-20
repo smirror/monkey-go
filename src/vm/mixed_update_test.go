@@ -10,7 +10,7 @@ import(
 func TestMixedUpdateErrorsBeforeRHS(t *testing.T){
 	for _,tc:=range []struct{source,want string}{
 		{`let mut a=[1];a[9]=1/0`,"array update index out of range"},
-		{`let mut h:HashMap[String,i64]={};h["x"]+=1/0`,"missing HashMap key"},
+		{`let mut h:HashMap<String,i64>={};h["x"]+=1/0`,"missing HashMap key"},
 		{`struct P{x:i64};let mut a=[P{x:1}];a[9].x=1/0`,"array update index out of range"},
 	}{
 		p,reports:=compiler.Compile(engine.AnalyzeTypes("update.mk",tc.source))

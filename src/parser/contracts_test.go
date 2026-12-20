@@ -50,7 +50,7 @@ func TestContractSyntaxErrors(t *testing.T) {
 }
 
 func TestContractRequiresExplicitEagerSignature(t *testing.T) {
-	for _, signature := range []string{"fn f(x)->i64", "fn f(lazy x:i64)->i64", "fn f(mut x:i64)->i64", "fn f[T](x:T)->T", "fn f(x:i64)"} {
+	for _, signature := range []string{"fn f(x)->i64", "fn f(lazy x:i64)->i64", "fn f(mut x:i64)->i64", "fn f<T>(x:T)->T", "fn f(x:i64)"} {
 		assertContractError(t, signature+" requires{true}{x}", "monomorphic")
 	}
 }

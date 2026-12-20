@@ -12,7 +12,7 @@ and 12 generated branch/operand combinations. Each takes one immutable
 `i64`. The grammar covers integer and boolean literals, `x`, addition,
 multiplication, negation, division toward zero, `<`, `==` and `if`.
 Five [lookup functions](lookup_test.go) also use one-dimensional `.get`
-on literal arrays of i64 constants and return `Option[i64]`. A missing
+on literal arrays of i64 constants and return `Option<i64>`. A missing
 element, `Some(0)` and a failed index computation are distinct. The fixtures
 exclude mutation, I/O, loops, recursion, general calls and unchecked
 execution. This follows the approach of
@@ -54,7 +54,7 @@ compiler correctness in the model from finite agreement with execution.
 
 The [Flight adapter](flight_test.go) isolates the selected top-level
 functions without package state. It keeps `At` and `Position` together,
-uses Go's type checker to validate `At[int64]` and substitutes only uses of
+uses Go's type checker to validate `At<int64>` and substitutes only uses of
 its bound type parameter. It inlines `math.MinInt64` and `math.MaxInt64`,
 maps predeclared `int64` to `int` on a 64-bit target and erases value-preserving
 casts between those types. The calls to `len` and `Position` remain in
@@ -67,7 +67,7 @@ the upstream Linux Go 1.27.2 conformance oracle or automated proof search.
 | --- | --- |
 | [validArity](../typecheck/calls.go) | Accept exactly counts at least the minimum and at most the maximum, with a negative maximum denoting no upper bound. |
 | [Position](../sequence/index.go) | For every representable length `n ≥ 0` and i64 index `i`, return a valid index exactly on `-n ≤ i < n`. Add `n` to negative valid indices. Otherwise return `(0,false)`. Uses the model's `Monkey.position`. |
-| [`At[int64]`](../sequence/index.go) | For any slice of i64 values of representable length and any i64 index, return `(v,true)` for `Monkey.lookup = some v` and `(0,false)` for `none`. This includes stored zeroes, empty slices and both extreme indices. |
+| [`At<int64>`](../sequence/index.go) | For any slice of i64 values of representable length and any i64 index, return `(v,true)` for `Monkey.lookup = some v` and `(0,false)` for `none`. This includes stored zeroes, empty slices and both extreme indices. |
 | [checkedAdd](../evaluator/checked_i64.go) | For every pair of i64 values, the returned sum and success bit match `Monkey.applyOp .add`, including overflow in either direction. |
 
 All four theorems require successful return. The Flight step budget is 32
@@ -77,8 +77,8 @@ by blocks of 64 for length and indexing. The proof covers both charges
 and rules out an index panic in this model.
 
 The extraction, specialization and translation remain trusted. The
-[boxed array path](../object/array.go) uses `At[object.Object]`. The
-proof covers `At[int64]` and leaves boxed values, other storage layouts
+[boxed array path](../object/array.go) uses `At<object.Object>`. The
+proof covers `At<int64>` and leaves boxed values, other storage layouts
 and [construction of the Option](../builtin/collection_lookup.go) under
 test. The Go package as a whole, Go compiler and 32-bit targets remain
 outside the proof. The pinned frontend rejects division in

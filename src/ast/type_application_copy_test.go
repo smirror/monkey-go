@@ -7,7 +7,7 @@ import (
 )
 
 func TestTypeOnlyBracketCopiesAndDisplays(t *testing.T) {
-	program := parseModifyProgram(t, "f[i64 | None,String](1)")
+	program := parseModifyProgram(t, "f<i64 | None,String>(1)")
 	original := program.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.CallExpression).Function.(*ast.IndexExpression)
 	if !strings.Contains(original.String(), "String") {
 		t.Fatal(original.String())
@@ -22,13 +22,13 @@ func TestTypeOnlyBracketCopiesAndDisplays(t *testing.T) {
 	}
 }
 
-func TestAmbiguousBracketCopiesBothAlternatives(t *testing.T) {
-	program := parseModifyProgram(t, "f[i64](1)")
+func TestValueIndexCopy(t *testing.T) {
+	program := parseModifyProgram(t, "f[i](1)")
 	original := program.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.CallExpression).Function.(*ast.IndexExpression)
 	copied := ast.Modify(program, func(node ast.Node) ast.Node { return node }).(*ast.Program)
 	index := copied.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.CallExpression).Function.(*ast.IndexExpression)
-	if index.TypeArguments[0] == original.TypeArguments[0] {
-		t.Fatal("type alternative was not copied")
+	if len(index.TypeArguments) != 0 {
+		t.Fatal("value index acquired type arguments")
 	}
 	if index.Index == original.Index {
 		t.Fatal("value alternative was not copied")

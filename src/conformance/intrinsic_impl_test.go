@@ -6,7 +6,7 @@ import (
 )
 
 const sized = `interface Sized{len(self)->i64};`
-const sizeOf = `fn size[T:Sized](v:T){v.len()};`
+const sizeOf = `fn size<T:Sized>(v:T){v.len()};`
 
 func TestIntrinsicWitnesses(t *testing.T) {
 	checkValue(t, sized+sizeOf+`
@@ -18,10 +18,10 @@ func TestIntrinsicWitnesses(t *testing.T) {
 		impl Box:Sized{len(self){self.value}}
 		(size("雪🌱"),size([1]),size({"a":1}),size((1,true)),size(Box{value:42}))`,
 		"(2, 1, 1, 2, 42)")
-	checkValue(t, sized+`impl String:Sized{};impl Array[i64]:Sized{}
+	checkValue(t, sized+`impl String:Sized{};impl Array<i64>:Sized{}
 		struct Box{value:i64}
 		impl Box:Sized{len(self){self.value}}
-		fn pack[T:Sized](v:T)->dyn Sized{v}
+		fn pack<T:Sized>(v:T)->dyn Sized{v}
 		let xs:[dyn Sized]=[pack("雪"),[1,2],Box{value:3}];
 		xs.map(fn(x){x.len()})`, "[1, 2, 3]")
 	checkValue(t, sized+`impl [i64]:Sized{};impl [String]:Sized{}
@@ -31,13 +31,13 @@ func TestIntrinsicWitnesses(t *testing.T) {
 }
 
 func TestIntrinsicIterable(t *testing.T) {
-	const rows = `interface Rows {iter(self)->Iterator[i64]};impl [i64]:Rows{};impl Range:Rows{};`
+	const rows = `interface Rows {iter(self)->Iterator<i64>};impl [i64]:Rows{};impl Range:Rows{};`
 	checkValue(t, rows+sized+`impl [i64]:Sized{}
-		fn read[T:Rows+Sized](x:T){x.iter().take(x.len()).collect()}
+		fn read<T:Rows+Sized>(x:T){x.iter().take(x.len()).collect()}
 		let r:dyn Rows=range(3);
 		(read([4,5]),r.iter().collect(),r.iter().take(1).collect())`,
 		"([4, 5], [0, 1, 2], [0])")
-	checkValue(t, `interface Text{len(self)->i64,iter(self)->Iterator[String]}
+	checkValue(t, `interface Text{len(self)->i64,iter(self)->Iterator<String>}
 		impl String:Text{}
 		let mut calls=0
 		fn source()->dyn Text {calls+=1;"雪🌱"}
@@ -54,13 +54,13 @@ func TestIntrinsicImplActivation(t *testing.T) {
 	if first.Value == nil || first.Value.Inspect != "3" {
 		t.Fatal(first)
 	}
-	got := run(Step{File: "next.mk", Source: `fn count[T:api.Sized](x:T){x.len()};(count("a"),x.len())`})
+	got := run(Step{File: "next.mk", Source: `fn count<T:api.Sized>(x:T){x.len()};(count("a"),x.len())`})
 	if got.Value == nil || got.Value.Inspect != "(1, 1)" {
 		t.Fatal(got)
 	}
 	bad := run(Step{File: "later.mk", Source: `let second=import("other.mk");print(0);second.size("abc")`})
 	assertImplFailure(t, bad, "missing explicit impl")
-	foreign := run(Step{File: "last.mk", Source: `impl Array[i64]:api.Sized{}`})
+	foreign := run(Step{File: "last.mk", Source: `impl Array<i64>:api.Sized{}`})
 	assertImplFailure(t, foreign, "only the module declaring")
 }
 

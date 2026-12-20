@@ -9,7 +9,7 @@ import (
 const jsonModule = `let j=import("std:json");`
 
 func TestStandardJSONRoundTrip(t *testing.T) {
-	const round = jsonModule + `fn round(text:String)->Result[String,String]{j.encode(j.decode(text)?)};
+	const round = jsonModule + `fn round(text:String)->Result<String,String>{j.encode(j.decode(text)?)};
 		round(`
 	for _, text := range []string{
 		"null", "true", "false", "-0.000E+12", "1e400", "9007199254740993",
@@ -41,7 +41,7 @@ func TestStandardJSONErrors(t *testing.T) {
 
 func TestStandardJSONDepth(t *testing.T) {
 	nested := strings.Repeat("[", 64) + "null" + strings.Repeat("]", 64)
-	checkValue(t, jsonModule+`fn round(t:String)->Result[String,String]{j.encode(j.decode(t)?)};round("`+nested+`")`, "Ok("+nested+")")
+	checkValue(t, jsonModule+`fn round(t:String)->Result<String,String>{j.encode(j.decode(t)?)};round("`+nested+`")`, "Ok("+nested+")")
 	checkValue(t, jsonModule+`j.decode("[`+nested+`]")`, "Err(too_deep)")
 	checkValue(t, jsonModule+`let mut v=j.Value.Null;for _ in range(65){v=j.Value.List([v])};j.encode(v)`, "Err(too_deep)")
 }

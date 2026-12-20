@@ -96,7 +96,7 @@ func runReferenceProgram(t *testing.T, page, source string, modules map[string]s
 func TestFormatExecution(t *testing.T) {
 	for _, source := range []string{
 		`let twice=macro(x){x+x};twice( 21 )`,
-		`fn id[T](x:T)->T{x}; /*one*/ if let Some(v)=some(id(42)){v}else{0}`,
+		`fn id<T>(x:T)->T{x}; /*one*/ if let Some(v)=some(id(42)){v}else{0}`,
 		"let mut n=0;while let Some(x)=[42].first(){\nn+=x;break\nn+=1\n};n",
 	} {
 		checkValue(t, source, "42")
@@ -106,7 +106,7 @@ func TestFormatExecution(t *testing.T) {
 
 func TestRemovedReferenceSurface(t *testing.T) {
 	for _, source := range []string{
-		"ref(1)", "let a:Ref[i64]=1", "read_ref(1)", "write_ref(1,2)",
+		"ref(1)", "let a:Ref<i64>=1", "read_ref(1)", "write_ref(1,2)",
 		"(1).read()", "(1).write(2)", "let make=macro(){ref(1)}; make()",
 	} {
 		got := compareChecked(t, "print(0);"+source)

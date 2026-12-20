@@ -57,7 +57,7 @@ func TestByteFilePrimitives(t *testing.T) {
 	assertError(t, write(path, ints(1)), "expected u8 at index 0")
 	assertValue(t, read(path), object.RESULT_OBJ, "Ok([0, 255])")
 	assertValue(t, WriteBytes(fileio.Access{})(path, byteArray("a")), object.RESULT_OBJ, "Err(permission_denied)")
-	assertError(t, write(path), "writeBytes requires a path and Array[u8]")
+	assertError(t, write(path), "writeBytes requires a path and Array<u8>")
 }
 
 func TestModuleFileFunctions(t *testing.T) {

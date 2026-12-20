@@ -53,7 +53,7 @@ func (r typeRenderer) nominal(name string, args []*types.Type) string {
 	if len(args) == 0 { return name }
 	items := make([]string, len(args))
 	for i, arg := range args { items[i] = r.render(arg) }
-	return name + "[" + strings.Join(items, ",") + "]"
+	return name + "<" + strings.Join(items, ",") + ">"
 }
 
 func displayVariable(t *types.Type) string {
@@ -93,7 +93,7 @@ func (r typeRenderer) composite(t *types.Type) string {
 		return strings.Join(rendered, " | ")
 	}
 	name, _, _ := strings.Cut(t.String(), "<")
-	return name + "[" + compositeArguments(t, rendered) + "]"
+	return name + "<" + compositeArguments(t, rendered) + ">"
 }
 
 func compositeArguments(t *types.Type, rendered []string) string {

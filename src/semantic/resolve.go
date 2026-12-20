@@ -13,7 +13,6 @@ type resolver struct {
 	result *Analysis
 	state  *State
 	callModes map[*ast.CallExpression][]ArgumentMode // checked member signatures from a prior analysis pass
-	bracketCaptures map[FrameID]map[BindingID]Capture // optional deferred value-coordinate captures
 }
 
 type context struct {
@@ -67,7 +66,7 @@ func newAnalysis(program *ast.Program, state *State) *Analysis {
 		Loops:     make(map[ast.Statement]Loop), Controls: make(map[ast.Statement]LoopID),
 		Calls: make(map[*ast.CallExpression]Call), TypeApplications: make(map[*ast.IndexExpression]bool),
 		CandidateBoundaryErrors: make(map[FrameID]bool),
-		MemberBrackets: make(map[*ast.IndexExpression]*BracketAlternatives),
+		MemberBrackets: make(map[*ast.IndexExpression]bool),
 		TypeCalls: make(map[*ast.CallExpression]bool),
 		RootModuleImports: make(map[*ast.LetStatement]bool),
 		ImportedMethodCalls: make(map[*ast.CallExpression]types.ModuleMethod),

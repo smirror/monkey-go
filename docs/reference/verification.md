@@ -86,7 +86,7 @@ even when an external predicate accepts a wider union.
 ## Checking an Option result
 
 ```text
-fn lookup(x: i64) -> Option[i64]
+fn lookup(x: i64) -> Option<i64>
     ensures(r) {
         r.isSome() == (x >= -3 && x < 3) &&
         (r.unwrapOr(-1) == 0) == (x == -2 || x == 1)
@@ -269,7 +269,7 @@ Solver unknown/timeout is not a proof.
 Literals, Array len/push/rest/first/last/get, Matrix shape/get, and direct
 single Array or two-coordinate Matrix reads are supported. Negative indices
 count from the end. Direct reads produce the checked T | None; get returns
-Option[T] and eagerly evaluates both Matrix coordinates, whereas a direct
+Option&lt;T> and eagerly evaluates both Matrix coordinates, whereas a direct
 Matrix read skips the column on an absent row. Some/None construction,
 matching, isSome and unwrapOr preserve present vs absent tags. Closed unions and stored Option values are supported by the tagged
 encoding below. HashMap support is described below. Equality of floating payload
@@ -480,7 +480,7 @@ Direct and mutual recursion through products and sums use a single group
 of SMT datatypes per cycle, including closed generic instances. Recursive
 predicates check the validity and equality of field values at every depth.
 The equality encoding preserves IEEE signed-zero equality. A cycle through
-collection storage (such as `struct Tree { children: Array[Tree] }`) is
+collection storage (such as `struct Tree { children: Array<Tree> }`) is
 rejected during translation. An array **of** recursive lists is supported
 when the list itself has a direct element and tail. Function recursion
 still requires an explicit bound. A timeout or unknown solver result

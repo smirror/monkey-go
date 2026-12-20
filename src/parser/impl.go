@@ -27,7 +27,7 @@ func (p *Parser) tryImpl() (ast.Statement, bool) {
 // impl Type { ... } or impl Type: Interface { ... }.
 func (p *Parser) parseImplDeclaration() ast.Statement {
 	node := &ast.ImplStatement{Token: p.curToken}
-	if p.peekTokenIs(token.LBRACKET){
+	if p.peekTokenIs(token.LT){
 		var ok bool
 		node.ReceiverParameters,ok=p.parseGenericParameterNames()
 		if !ok{return nil}

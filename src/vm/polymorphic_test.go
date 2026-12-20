@@ -10,7 +10,7 @@ import (
 )
 
 func TestGenericMemberDispatch(t *testing.T) {
-	checked := engine.AnalyzeTypes("vm.mk", `struct Box[T]{value:T};impl Box{f[U](x:U)->U{x}};let f=Box[String].f;let g=Box[i64].f;let parse=u8.parse;(f(true),g(42),f(42),f==g,parse("42"))`)
+	checked := engine.AnalyzeTypes("vm.mk", `struct Box<T>{value:T};impl Box{f<U>(x:U)->U{x}};let f=Box<String>.f;let g=Box<i64>.f;let parse=u8.parse;(f(true),g(42),f(42),f==g,parse("42"))`)
 	if len(checked.Diagnostics) != 0 {
 		t.Fatal(checked.Diagnostics)
 	}

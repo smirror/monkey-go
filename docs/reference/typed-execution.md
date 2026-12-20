@@ -38,7 +38,7 @@ the same arguments, input and independent copies of any writable data.
 ```
 
 ```monkey
-let xs: Array[i64] = [1, 2, 3];
+let xs: Array<i64> = [1, 2, 3];
 fn double(x) { x * 2 }
 print(double(xs.get(0).unwrapOr(0))); // 2
 ```
@@ -56,7 +56,7 @@ bytecode limits before running the submission.
 | A binding changes type | Declare the intended alternatives, as in `let mut x: i64 \| String = 1`, and narrow them with `match` before type-specific operations. |
 | A condition uses truthiness | State a Boolean test such as `xs.len() > 0` or `result.isOk()`. |
 | An identifier is missing in a skipped branch or callback | Define or remove the reference. Checking covers unevaluated syntax. Runtime short-circuiting still skips its effects. |
-| A match arm is unreachable | Remove it, or declare the intended wider input, for example `let r: Result[i64,String] = err("bad")`. |
+| A match arm is unreachable | Remove it, or declare the intended wider input, for example `let r: Result<i64,String> = err("bad")`. |
 | An overload or receiver is ambiguous | Supply an argument type, a callable signature or a determining use in the same submission. |
 | Module lookup by string | Grant a module root, end the module with a literal export map, and use `lib.add(2)`. A missing export is a static error. |
 | Annotations or named types fail in unchecked mode | Select checked execution. For transparent aliases use `alias`. The `type` keyword creates a distinct type. |

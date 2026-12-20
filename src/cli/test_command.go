@@ -63,7 +63,7 @@ func (s suite) runChecked(tests []semantic.Binding, checked *typecheck.Result) i
 		}
 		seen[name] = true
 		if !validTest(b, checked) {
-			return s.report(name, b.Span, testFailure(b.Span, "expected an immutable test_name of type fn() -> Bool or fn() -> Result[Unit, String]"))
+			return s.report(name, b.Span, testFailure(b.Span, "expected an immutable test_name of type fn() -> Bool or fn() -> Result<Unit, String>"))
 		}
 	}
 	return s.run(tests)

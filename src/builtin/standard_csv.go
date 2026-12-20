@@ -41,7 +41,7 @@ func csvFields(table *object.Array, index, width, remaining int) ([]string, obje
 	item, _ := table.At(int64(index))
 	row, ok := item.(*object.Array)
 	if !ok {
-		return nil, runtimeError("expected Array[String]")
+		return nil, runtimeError("expected Array<String>")
 	}
 	if index == 0 {
 		width = row.Len()
@@ -75,7 +75,7 @@ func csvStrings(row *object.Array, remaining int) ([]string, object.Object) {
 func encodeCSV(args ...object.Object) object.Object {
 	table, ok := args[0].(*object.Array)
 	if !ok {
-		return runtimeError("expected Array[Array[String]]")
+		return runtimeError("expected Array<Array<String>>")
 	}
 	var out strings.Builder
 	writer := csv.NewWriter(&out)

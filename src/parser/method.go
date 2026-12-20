@@ -9,7 +9,7 @@ import (
 func (p *Parser) parseNamedCallableDeclaration() ast.Statement {
 	open := p.curToken
 	var receiverParams []*ast.TypeExpression
-	if open.Literal=="method"&&p.peekTokenIs(token.LBRACKET){
+	if open.Literal=="method"&&p.peekTokenIs(token.LT){
 		var ok bool
 		receiverParams,ok=p.parseGenericParameterNames()
 		if !ok{return nil}

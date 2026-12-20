@@ -66,7 +66,7 @@ func (t *TypeExpression) namedString() string {
 	if len(t.Arguments) == 0 {
 		return name + annotationString(": ",t.Constraint)
 	}
-	return name + "[" + t.namedArguments() + "]"
+	return name + "<" + t.namedArguments() + ">"
 }
 
 func (t *TypeExpression) namedArguments() string {
@@ -85,7 +85,7 @@ func (t *TypeExpression) functionString() string {
 	}
 	prefix := "fn"
 	if len(t.TypeParameters) != 0 {
-		prefix += "[" + typeStrings(t.TypeParameters, ", ") + "]"
+		prefix += "<" + typeStrings(t.TypeParameters, ", ") + ">"
 	}
 	return prefix + "(" + strings.Join(params, ", ") + ") -> " + t.Result.String()
 }

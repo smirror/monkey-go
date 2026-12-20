@@ -20,7 +20,7 @@ func TestWideIntegerTypeContexts(t *testing.T) {
 		{"f32(18446744073709551615)","f32"},
 		{"let x:u128=18446744073709551616; match x{18446744073709551616=>1,_=>0}","i64"},
 		{"const x:i128=170141183460469231731687303715884105727; const y=x-1; y","i128"},
-		{"let a:Array[u128]=[18446744073709551616]; a","Array[u128]"},
+		{"let a:Array<u128>=[18446744073709551616]; a","Array<u128>"},
 	} {t.Run(tc.source,func(t *testing.T){checkType(t,tc.source,tc.want)})}
 	for _,tc:=range []struct{source,want string}{
 		{"9223372036854775808","integer literal out of range for i64"},

@@ -144,7 +144,7 @@ type Analysis struct {
 	Controls         map[ast.Statement]LoopID
 	Calls            map[*ast.CallExpression]Call
 	CandidateBoundaryErrors map[FrameID]bool // argument frames that need a definite evaluation mode
-	MemberBrackets map[*ast.IndexExpression]*BracketAlternatives // deferred member bracket choice
+	MemberBrackets map[*ast.IndexExpression]bool // explicit member type arguments
 	TypeApplications map[*ast.IndexExpression]bool // chosen type application, not value index
 	TypeCalls map[*ast.CallExpression]bool // checked type-name conversion, not a value call
 	RootModuleImports map[*ast.LetStatement]bool // direct immutable top-level imports activate public method signatures

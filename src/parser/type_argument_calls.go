@@ -7,9 +7,6 @@ import (
 	"slices"
 )
 
-// Keep both parses at a named/member bracket followed by a call or member.
-// Lexical resolution or receiver typing selects explicit type arguments.
-// Ordinary value subscripts retain their existing semantics.
 type parseCheckpoint struct {
 	parser Parser
 	lexer  lexer.Lexer
@@ -27,22 +24,21 @@ func (p *Parser) restore(checkpoint parseCheckpoint) {
 }
 
 func (p *Parser) tryTypeArgumentCall(left ast.Expression) *ast.IndexExpression {
-	if !p.canStartTypeArgument() {
+	if p.curToken.Span.End.Offset != p.peekToken.Span.Start.Offset {
 		return nil
 	}
 	before := p.checkpoint()
-	bracket := p.curToken
-	args := p.parseTypeArgumentList()
-	if len(args) == 0 || !p.validBracketCall(before) {
+	p.openAngle()
+	if !p.canStartTypeArgument() {
 		p.restore(before)
 		return nil
 	}
-	after := p.checkpoint()
-	if value := p.valueIndexAlternative(left, args, before); value != nil {
-		value.TypeArguments = args
-		return value
+	bracket := p.curToken
+	args := p.parseTypeArgumentList()
+	if len(args) == 0 || !p.validBracketCall() {
+		p.restore(before)
+		return nil
 	}
-	p.restore(after)
 	return &ast.IndexExpression{Token: bracket, Left: left, TypeArguments: args}
 }
 
@@ -55,40 +51,8 @@ func (p *Parser) canStartTypeArgument() bool {
 	}
 }
 
-func (p *Parser) validBracketCall(before parseCheckpoint) bool {
-	return (p.peekTokenIs(token.LPAREN) || p.peekTokenIs(token.DOT)) && len(p.errors) == len(before.parser.errors)
-}
-
-// A comma-separated bracket can also be a value subscript. Keep both
-// alternatives until lexical resolution identifies a known callable.
-func (p *Parser) valueIndexAlternative(left ast.Expression, args []*ast.TypeExpression, before parseCheckpoint) *ast.IndexExpression {
-	// A bracketed member receiver may be an ordinary value subscript,
-	// including a nested multi-coordinate expression. Try its actual value
-	// grammar rather than the conservative call-argument heuristic.
-	if !p.peekTokenIs(token.DOT) {
-		for _, arg := range args {
-			if !canBeValueIndex(arg) { return nil }
-		}
-	}
-	p.restore(before)
-	value, ok := p.parseValueIndex(left).(*ast.IndexExpression)
-	if !ok || !p.validBracketCall(before) {
-		return nil
-	}
-	return value
-}
-
-func canBeValueIndex(node *ast.TypeExpression) bool {
-	switch node.Form {
-	case ast.NamedType, ast.GroupedType:
-		// New shorthand can also spell an array, hash, tuple or
-		// propagation expression. Never discard a previously valid
-		// value parse just because the type grammar grew.
-		if containsTypeShorthand(node) { return true }
-		return len(node.Arguments) == 0 || (len(node.Arguments) == 1 && canBeValueIndex(node.Arguments[0]))
-	default:
-		return false
-	}
+func (p *Parser) validBracketCall() bool {
+	return (p.peekTokenIs(token.LPAREN) || p.peekTokenIs(token.DOT))
 }
 
 func (p *Parser) parseTypeArgumentList() []*ast.TypeExpression {
@@ -105,12 +69,43 @@ func (p *Parser) parseTypeArgumentList() []*ast.TypeExpression {
 		}
 		p.nextToken()
 	}
-	if !p.expectPeek(token.RBRACKET) {
+	if !p.closeAngle() {
 		return nil
 	}
 	return args
 }
 
-func containsTypeShorthand(node *ast.TypeExpression) bool {
-	return node.Shorthand || slices.ContainsFunc(node.Arguments, containsTypeShorthand)
+func (p *Parser) legacyGeneric() {
+	p.addError("use <...> instead of [...] for generic parameters and type arguments", p.peekToken)
+}
+
+// GenericDelimiters returns byte offsets for the formatter, including nested closers.
+func (p *Parser) GenericDelimiters() []int { return p.angles }
+
+func (p *Parser) openAngle() {
+	p.angles = append(p.angles, p.peekToken.Span.Start.Offset)
+	p.nextToken()
+}
+
+// Split only in type context. Nested closers may share a token with assignment.
+func (p *Parser) closeAngle() bool {
+	t := p.peekToken
+	switch t.Type {
+	case token.GT:
+		p.nextToken()
+	case token.SHR, token.GTE, token.SHR_ASSIGN:
+		p.curToken = t
+		p.curToken.Type = token.GT
+		p.curToken.Literal = ">"
+		p.peekToken.Literal = t.Literal[1:]
+		p.peekToken.Type = token.TokenType(p.peekToken.Literal)
+		p.peekToken.Span.Start.Offset++
+		p.peekToken.Span.Start.Column++
+		p.curToken.Span.End = p.peekToken.Span.Start
+	default:
+		p.peekError(token.GT)
+		return false
+	}
+	p.angles = append(p.angles, t.Span.Start.Offset)
+	return true
 }

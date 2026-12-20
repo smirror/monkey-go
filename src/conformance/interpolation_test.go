@@ -45,7 +45,7 @@ func TestDisplayMethod(t *testing.T) {
 	checkValue(t, `interface Display{format(self,spec:String)->String}
   struct P{v:i64}
   impl P:Display{format(self,spec){spec+f"{self.v}"}}
-  fn show[T:Display](x:T){f"{x:value=}"}
+  fn show<T:Display>(x:T){f"{x:value=}"}
   let p=P{v:4};let d:dyn Display=p;(show(p),f"{d:foo}")`, "(value=4, foo4)")
 }
 

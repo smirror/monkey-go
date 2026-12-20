@@ -32,8 +32,8 @@ func TestDestructureResolutionAndDistinctCells(t *testing.T) {
 
 func TestDestructuredCallableSignature(t *testing.T) {
 	for _, source := range []string{
-		"let (f,_)=(fn[T](lazy x:T)->T{x},true); f[i64](42)",
-		"let mut (f,_): Tuple[fn[T](lazy T)->T,Bool]=(fn[U](lazy x:U)->U{x},true); f[i64](42)",
+		"let (f,_)=(fn<T>(lazy x:T)->T{x},true); f<i64>(42)",
+		"let mut (f,_): Tuple<fn<T>(lazy T)->T,Bool>=(fn<U>(lazy x:U)->U{x},true); f<i64>(42)",
 	} {
 		t.Run(source, func(t *testing.T) {
 			result := accepted(t, source, nil)

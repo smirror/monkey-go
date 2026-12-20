@@ -22,15 +22,15 @@ func (s checkedSources) ReadText(path string) (string, fileio.Failure) {
 func TestModuleLinkingAcrossUnits(t *testing.T) {
 	files := checkedSources{
 		"reader.mk": `interface Reader{read(self)->i64};struct P{x:i64};impl P:Reader{read(self){self.x}};{"P":P,"Reader":Reader}`,
-		"box.mk":    `struct Box[T]{value:T};impl Box{const BASE=40;of(x:T)->Box[T]{Box[T]{value:x}};get(self)->T{self.value}};fn id[T](x:T)->T{x};{"Box":Box,"id":id}`,
-		"outer.mk":  `let b=import("box.mk");fn answer()->i64{b.id[i64](40)+2};{"answer":answer}`,
+		"box.mk":    `struct Box<T>{value:T};impl Box{const BASE=40;of(x:T)->Box<T>{Box<T>{value:x}};get(self)->T{self.value}};fn id<T>(x:T)->T{x};{"Box":Box,"id":id}`,
+		"outer.mk":  `let b=import("box.mk");fn answer()->i64{b.id<i64>(40)+2};{"answer":answer}`,
 	}
 	for _, source := range []string{
 		`let lib=import("reader.mk");let p=lib.P{x:42};p.read()`,
 		`let lib=import("reader.mk");let p=lib.P{x:42};let r:dyn lib.Reader=p;r.read()`,
-		`let lib=import("reader.mk");fn get[T:lib.Reader](x:T)->i64{x.read()};get(lib.P{x:42})`,
-		`let lib=import("box.mk");lib.Box[i64].of(lib.Box[i64].BASE+2).get()`,
-		`let lib=import("box.mk");lib.id[i64](lib.id(42))`,
+		`let lib=import("reader.mk");fn get<T:lib.Reader>(x:T)->i64{x.read()};get(lib.P{x:42})`,
+		`let lib=import("box.mk");lib.Box<i64>.of(lib.Box<i64>.BASE+2).get()`,
+		`let lib=import("box.mk");lib.id<i64>(lib.id(42))`,
 		`let lib=import("outer.mk");lib.answer()`,
 		`struct A{x:i64};impl A{const BASE=40;of(x:i64)->A{A{x:x}}};let a=A.of(A.BASE+2);a.x`,
 	} {

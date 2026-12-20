@@ -22,7 +22,7 @@ func TestContractErasure(t *testing.T) {
 }
 
 func TestOptionContractErasure(t *testing.T) {
-	const header = "fn f(x:i64)->Option[i64]"
+	const header = "fn f(x:i64)->Option<i64>"
 	const body = "{[0].get(x)}"
 	const contracted = header + " ensures(r){r.isSome() && r.unwrapOr(1/0)==0}" + body
 	checkValue(t, contracted+";f(-1)", "Some(0)")

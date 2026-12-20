@@ -19,15 +19,15 @@ func TestAssociatedFunctionsAndConstants(t *testing.T) {
 func TestInherentImplInheritsOwnerParameters(t *testing.T) {
 	s := NewSession(Options{Typed: true})
 	// The type and impl intentionally occur in separate REPL submissions.
-	executeTypedWant(t, s, "struct Box[T]{value:T}; ()", "()")
-	executeTypedWant(t, s, "impl Box { of(value:T)->Box[T]{Box[T]{value:value}} get(self)->T{self.value} }", "()")
+	executeTypedWant(t, s, "struct Box<T>{value:T}; ()", "()")
+	executeTypedWant(t, s, "impl Box { of(value:T)->Box<T>{Box<T>{value:value}} get(self)->T{self.value} }", "()")
 	executeTypedWant(t, s, "Box.of(42).get()", "42")
 	executeTypedWant(t, s, "Box.of(true).get()", "true")
-	executeTypedWant(t, s, "Box[i64].of(23).get()", "23")
-	executeTypedWant(t, s, "let factory=Box[i64].of; factory(7).get()", "7")
-	executeTypedWant(t, s, "impl Box { convert[U](x:T, f:fn(T)->U)->Box[U]{Box[U]{value:f(x)}} }; Box[i64].convert[Bool](1,fn(x){x==1}).get()", "true")
-	typedFailureWant(t, s, "impl Box[i64] { zero()->i64{0} }", "without type arguments")
-	typedFailureWant(t, s, "impl Box { bad[T](x:T)->T{x} }", "invalid or reserved type parameter")
+	executeTypedWant(t, s, "Box<i64>.of(23).get()", "23")
+	executeTypedWant(t, s, "let factory=Box<i64>.of; factory(7).get()", "7")
+	executeTypedWant(t, s, "impl Box { convert<U>(x:T, f:fn(T)->U)->Box<U>{Box<U>{value:f(x)}} }; Box<i64>.convert<Bool>(1,fn(x){x==1}).get()", "true")
+	typedFailureWant(t, s, "impl Box<i64> { zero()->i64{0} }", "without type arguments")
+	typedFailureWant(t, s, "impl Box { bad<T>(x:T)->T{x} }", "invalid or reserved type parameter")
 }
 
 func TestAssociatedMemberExecutionBoundary(t *testing.T) {

@@ -32,7 +32,7 @@ func TestTypedRecordTypeCommitBoundary(t *testing.T){
 
 func TestFieldUpdateValueSemantics(t *testing.T) {
 	s := NewSession(Options{Typed:true})
-	executeTypedWant(t,s,"struct P{x:i64,y:f64}; struct Box{p:P,items:Array[P],matrix:Matrix[P],h:HashMap[String,P],value:i64}; let p=P{x:1,y:2}; let original=Box{p:p,items:[p],matrix:[p;],h:{\"p\":p},value:1}; let mut b=original; b.p.x+=41", "42")
+	executeTypedWant(t,s,"struct P{x:i64,y:f64}; struct Box{p:P,items:Array<P>,matrix:Matrix<P>,h:HashMap<String,P>,value:i64}; let p=P{x:1,y:2}; let original=Box{p:p,items:[p],matrix:[p;],h:{\"p\":p},value:1}; let mut b=original; b.p.x+=41", "42")
 	executeTypedWant(t,s,"b.p.y=7", "7.0")
 	executeTypedWant(t,s,"b.items[0].x=11", "11")
 	executeTypedWant(t,s,"b.matrix[0,0].x=12", "12")
@@ -46,7 +46,7 @@ func TestFieldUpdateValueSemantics(t *testing.T) {
 
 func TestMixedUpdateCaptureAndFailure(t *testing.T) {
 	s := NewSession(Options{Typed:true})
-	executeTypedWant(t,s,"struct P{x:i64}; struct B{items:Array[P],h:HashMap[String,P]}; let mut b=B{items:[P{x:1}],h:{}}; let mut n=0; let index=fn()->i64{n=n*10+1;0}; let rhs=fn()->i64{n=n*10+2;42}; b.items[index()].x=rhs()", "42")
+	executeTypedWant(t,s,"struct P{x:i64}; struct B{items:Array<P>,h:HashMap<String,P>}; let mut b=B{items:[P{x:1}],h:{}}; let mut n=0; let index=fn()->i64{n=n*10+1;0}; let rhs=fn()->i64{n=n*10+2;42}; b.items[index()].x=rhs()", "42")
 	executeTypedWant(t,s,"n", "12")
 	executeTypedWant(t,s,"b.items[0]", "P {x: 42}")
 	typedFailureWant(t,s,"b.items[8].x=rhs()", "array update index out of range")
@@ -55,7 +55,7 @@ func TestMixedUpdateCaptureAndFailure(t *testing.T) {
 	executeTypedWant(t,s,"n", "12")
 	executeTypedWant(t,s,"b.items[0]", "P {x: 42}")
 	executeTypedWant(t,s,"b.h", "{}")
-	executeTypedWant(t,s,"let f=fn(x:Option[i64])->Option[i64]{b.items[0].x=x?;some(1)}; f(none())", "None")
+	executeTypedWant(t,s,"let f=fn(x:Option<i64>)->Option<i64>{b.items[0].x=x?;some(1)}; f(none())", "None")
 	executeTypedWant(t,s,"b.items[0]", "P {x: 42}")
 	executeTypedWant(t,s,"f(some(43))", "Some(1)")
 	executeTypedWant(t,s,"b.items[0]", "P {x: 43}")

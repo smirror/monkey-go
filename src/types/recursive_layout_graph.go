@@ -31,7 +31,7 @@ func collectLayouts(roots []*Type,limit int)(map[ID]*Type,error){
 
 // Symbolic generic roots are included only for recursively connected
 // families. A changed-argument edge can lead to a cycle without returning
-// to the initial symbolic application (e.g. A[T] -> A[i64] -> A[i64]).
+// to the initial symbolic application (e.g. A<T> -> A<i64> -> A<i64>).
 // Do not mistake that transient root for a nonrecursive declaration.
 func requiresFiniteRoot(t *Type)bool{
 	if t.nominal!=nil{return true}

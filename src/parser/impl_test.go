@@ -15,7 +15,7 @@ func TestShorthandImplReceivers(t *testing.T) {
 		}
 		checkSpanText(t, decl.Receiver.Span(), source)
 	}
-	for _, source := range []string{"impl[0]", "impl[i64](1)", "impl(x)", "impl{x:1}"} {
+	for _, source := range []string{"impl[0]", "impl<i64>(1)", "impl(x)", "impl{x:1}"} {
 		p := parseLocatedProgram(t, source)
 		if _, ok := p.Statements[0].(*ast.ExpressionStatement); !ok {
 			t.Fatal(source)
@@ -53,7 +53,7 @@ func TestMalformedImplSyntax(t *testing.T) {
 }
 
 func TestQualifiedContractSyntax(t *testing.T) {
-	p:=parseLocatedProgram(t,"impl Number: lib.Reader { read(self){self.value} }; fn read[T:lib.Reader](x:T){x.read()}; fn twice[T:lib.Reader](x:T){x.read()*2}")
+	p:=parseLocatedProgram(t,"impl Number: lib.Reader { read(self){self.value} }; fn read<T:lib.Reader>(x:T){x.read()}; fn twice<T:lib.Reader>(x:T){x.read()*2}")
 	decl:=p.Statements[0].(*ast.ImplStatement)
 	if decl.Contract.String()!="lib.Reader" {t.Fatal(decl.Contract)}
 	clone:=ast.Modify(decl,func(node ast.Node)ast.Node{return node}).(*ast.ImplStatement)
@@ -65,7 +65,7 @@ func TestQualifiedContractSyntax(t *testing.T) {
 }
 
 func TestGenericImplSyntax(t *testing.T){
-	p:=parseLocatedProgram(t,"impl[T] Box[T]: Reader { read(self){42} }")
+	p:=parseLocatedProgram(t,"impl<T> Box<T>: Reader { read(self){42} }")
 	n:=p.Statements[0].(*ast.ImplStatement)
 	if len(n.ReceiverParameters)!=1||n.ReceiverParameters[0].String()!="T"||len(n.Methods[0].ReceiverParameters)!=1{t.Fatal("impl receiver binders lost")}
 	clone:=ast.Modify(n,func(n ast.Node)ast.Node{return n}).(*ast.ImplStatement)

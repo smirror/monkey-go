@@ -31,7 +31,7 @@ func TestDiscoverAndRun(t *testing.T) {
 	a := putModule(t, dir, "a_test.mk", `let t=import("std:test")
 let mut n=0
 print("hidden")
-fn test_z() -> Result[Unit,String] {
+fn test_z() -> Result<Unit,String> {
     n+=1
     t.equal(n,1)?
     t.assert(args().len()==0,"argument leak")
@@ -76,7 +76,7 @@ func TestRunnerDiscoveryRejections(t *testing.T) {
 		{"fn test_a(x:i64){true}", "immutable test_name"},
 		{"let test_data=42", "immutable test_name"},
 		{"fn test_a(){42}", "immutable test_name"},
-		{"fn test_a()->Result[i64,String]{ok(42)}", "immutable test_name"},
+		{"fn test_a()->Result<i64,String>{ok(42)}", "immutable test_name"},
 		{"let mut test_a=fn(){true}", "immutable test_name"},
 		{"fn test_a(){false};fn test_a(){true}", "duplicate test name"},
 		{"fn test_a(){false};let (test_a,n)=(fn(){true},2)", "duplicate test name"},

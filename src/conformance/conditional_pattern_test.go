@@ -7,14 +7,14 @@ import (
 
 func TestConditionalPatternValues(t *testing.T) {
 	checkValue(t, `let x=42; let mut n=0;
-        fn step()->Option[i64]{n+=1;[21].get(n-1)}
+        fn step()->Option<i64>{n+=1;[21].get(n-1)}
         let a=if let Some(x)=step(){x}else{0};
         let b=if let Some(x)=step(){x}else{x};
         (a,b,n,x,if let Some(v)=some(1){v},if let Some(v)=step(){1/0})`, "(21, 42, 2, 42, (), ())")
 	checkValue(t, `let x=[1][0]; if let None=x {0} else {x+1}`, "2")
 	checkValue(t, `let mut calls=0;
-        fn step()->Option[i64]{calls+=1;[21,22,23].get(calls-1)}
-        let mut fs:Array[fn()->i64]=[];
+        fn step()->Option<i64>{calls+=1;[21,22,23].get(calls-1)}
+        let mut fs:Array<fn()->i64>=[];
         while let Option.Some(n)=step(){fs=fs.push(fn()->i64{n})}
         (calls,fs.map(fn(f:fn()->i64)->i64{f()}))`, "(4, [21, 22, 23])")
 	checkValue(t, `struct Pair{a:i64,b:i64}
@@ -40,12 +40,12 @@ func TestConditionalPatternControl(t *testing.T) {
             }
         }
         (i,y)`, "(3, 1)")
-	checkValue(t, `fn read(r:Result[Option[i64],String])->Result[i64,String] {
+	checkValue(t, `fn read(r:Result<Option<i64>,String>)->Result<i64,String> {
             while let Some(x)=r? {return ok(x)}
             ok(0)
         }
         (read(ok(some(42))),read(ok(none())),read(err("bad")))`, "(Ok(42), Ok(0), Err(bad))")
-	checkValue(t, `fn step(r:Result[i64,String])->Result[i64,String] {
+	checkValue(t, `fn step(r:Result<i64,String>)->Result<i64,String> {
             if let Some(x)=some(1) {return ok(x+r?)}
             ok(0)
         }
@@ -53,7 +53,7 @@ func TestConditionalPatternControl(t *testing.T) {
 }
 
 func TestConditionalPatternExpansion(t *testing.T) {
-	checkValue(t, `fn first[T](xs:Array[T],fallback:T)->T {
+	checkValue(t, `fn first<T>(xs:Array<T>,fallback:T)->T {
             while let Some(x)=xs.get(0){return x}
             fallback
         }

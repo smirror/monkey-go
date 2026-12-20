@@ -7,7 +7,7 @@ let search = import("std:search")
 
 struct Reply { status: i64, body: [u8] }
 
-fn publishedAt(get: fn(String) -> Result[Reply, String]) -> Result[time.Instant, String] {
+fn publishedAt(get: fn(String) -> Result<Reply, String>) -> Result<time.Instant, String> {
     let reply = get("latest-release")?
     if reply.status != 200 { return err("unexpected_status") }
     let payload = json.decode(bytes.decodeUTF8(reply.body)?)?
@@ -18,13 +18,13 @@ fn publishedAt(get: fn(String) -> Result[Reply, String]) -> Result[time.Instant,
     err("expected_timestamp")
 }
 
-fn cached(key: String) -> Result[Reply, String] {
+fn cached(key: String) -> Result<Reply, String> {
     if key != "latest-release" { return err("permission_denied") }
     let body = bytes.encodeUTF8("{\"name\":\"v1\",\"published_at\":\"2024-03-01T00:00:00+09:00\"}")?
     ok(Reply { status: 200, body: body })
 }
 
-fn test_release_time() -> Result[Unit, String] {
+fn test_release_time() -> Result<Unit, String> {
     let published = publishedAt(cached)?
     test.equal(time.formatInstant(published, time.utc)?, "2024-02-29T15:00:00Z")
 }

@@ -10,6 +10,6 @@ func TestBlockAndSignatureSeparators(t *testing.T) {
         }
         struct P {}
         impl P:Pair { left(self){20} right(self){22} }
-        fn sum[T:Pair](x:T){x.left()+x.right()}
+        fn sum<T:Pair>(x:T){x.left()+x.right()}
         sum(P{})`, "42")
 }

@@ -8,11 +8,11 @@ Checked execution uses the same type rules in the interpreter and VM.
 ### Types and rank
 
 ```text
-Tensor[T, 1] == Array[T] == [T]
-Tensor[T, 2] == Matrix[T] == [T;]
-Tensor[T, 3]             // fixed rank three
-Tensor[T, 0]             // rank zero, one scalar element
-Tensor[T]                // runtime rank
+Tensor<T, 1> == Array<T> == [T]
+Tensor<T, 2> == Matrix<T> == [T;]
+Tensor<T, 3>             // fixed rank three
+Tensor<T, 0>             // rank zero, one scalar element
+Tensor<T>                // runtime rank
 ```
 
 Array and Matrix denote the same types as their fixed-rank Tensor
@@ -26,17 +26,17 @@ constant type parameters are outside this grammar.
 let a: [i64] = [1, 2, 3]
 let m: [i64;] = [1, 2; 3, 4]
 let jagged: [[i64]] = [[1, 2], [3]]
-let t: Tensor[i64, 3] = Tensor.zeros[i64]([2, 3, 4])
-let dynamic: Tensor[i64] = m
+let t: Tensor<i64, 3> = Tensor.zeros<i64>([2, 3, 4])
+let dynamic: Tensor<i64> = m
 ```
 
 Rank-one Array uses `[T]`; rank-two Matrix uses `[T;]` as collection
 shorthand. The semicolon in the type annotation marks rank two, not a
 fixed axis length, and corresponds to the existing matrix value literal.
 Both forms normalize to their canonical fixed-rank Tensor types.
-`Matrix[T]` and `Tensor[T, 2]` remain valid equivalent spellings.
+`Matrix<T>` and `Tensor<T, 2>` remain valid equivalent spellings.
 No `[T; N]` type annotation or higher-rank shorthand is introduced;
-use `Tensor[T, N]` for other fixed ranks. A rank-one
+use `Tensor<T, N>` for other fixed ranks. A rank-one
 tensor of rank-one values can be ragged; it is not a rectangular rank-two
 tensor. No implicit flattening or rectangularization.
 
@@ -50,9 +50,9 @@ representation changes are not implicitly converted. Distinct fixed ranks
 cannot be assigned to each other. Widening preserves the element type.
 
 ```monkey
-let dynamic: Tensor[i64] = [1, 2; 3, 4];
-let matrix = Tensor.narrow[[i64;]](dynamic);
-let vector = Tensor.narrow[[i64]](dynamic);
+let dynamic: Tensor<i64> = [1, 2; 3, 4];
+let matrix = Tensor.narrow<[i64;]>(dynamic);
+let vector = Tensor.narrow<[i64]>(dynamic);
 (matrix, vector) // (Some([1, 2; 3, 4]), None)
 ```
 
@@ -64,8 +64,8 @@ to the union. Assigning `raw` directly to `choice` is ambiguous.
 
 ```monkey
 let raw = ok([1, 2]);
-let selected: Result[Tensor[i64], String] = raw;
-let choice: Result[Tensor[i64], String] | Result[Tensor[i64], Bool] = selected;
+let selected: Result<Tensor<i64>, String> = raw;
+let choice: Result<Tensor<i64>, String> | Result<Tensor<i64>, Bool> = selected;
 selected.isOk()
 ```
 
@@ -73,11 +73,11 @@ selected.isOk()
 
 | Operation | Contract |
 | --- | --- |
-| shape() | Array[i64], for every rank; replaces Matrix's tuple result |
+| shape() | Array&lt;i64>, for every rank; replaces Matrix's tuple result |
 | rank() | i64, number of axes |
 | size() | i64, total logical element count (rank zero: 1) |
 | len() | rank-one sequence length only |
-| get(...) | Option[T]; individual integer coordinates or one coordinate Array[i64] |
+| get(...) | Option&lt;T>; individual integer coordinates or one coordinate Array&lt;i64> |
 | transpose(axes) | explicit full axis permutation; rank preserved |
 | transpose() | shorthand only for statically rank-two values |
 
@@ -117,16 +117,16 @@ variable can therefore lose static rank information.
 ```monkey
 let a = [1, 2, 3];
 let m = [1, 2; 3, 4];
-Tensor.zeros[i64]([3])        // Array[i64]
-Tensor.zeros[i64]([2, 3])     // Matrix[i64]
-Tensor.zeros[i64]([2, 3, 4])  // Tensor[i64, 3]
-a.reshape([1, 3])            // Result[Matrix[i64], String]
-m.broadcastTo([3, 2, 2])     // Result[Tensor[i64, 3], String]
+Tensor.zeros<i64>([3])        // Array<i64>
+Tensor.zeros<i64>([2, 3])     // Matrix<i64>
+Tensor.zeros<i64>([2, 3, 4])  // Tensor<i64, 3>
+a.reshape([1, 3])            // Result<Matrix<i64>, String>
+m.broadcastTo([3, 2, 2])     // Result<Tensor<i64, 3>, String>
 ```
 
 For reshape and broadcastTo, the same rank inference rule applies to
 the successful payload. A nonliteral shape without statically known
-length produces Result[Tensor[T], String]. Preserve existing checks
+length produces Result&lt;Tensor&lt;T>, String>. Preserve existing checks
 for shape products, negative dimensions, allocation limits and
 broadcast compatibility. Map, transpose, sliceAxis and element
 updates preserve rank, while an axis reduction removes one axis.
@@ -155,7 +155,7 @@ axes, vector and batch products, shape errors and arithmetic diagnostics.
 
 ## Storage and execution
 
-`shape()` returns `Array[i64]` for Array, Matrix and Tensor. For example,
+`shape()` returns `Array<i64>` for Array, Matrix and Tensor. For example,
 `[1, 2].shape()` is `[2]`, `[1, 2;].shape()` is `[1, 2]`, and a rank-zero
 Tensor has shape `[]`. Matrix no longer returns a tuple. Axis lengths are
 fresh values; updating the returned shape does not change the receiver.
@@ -166,10 +166,10 @@ convert to Matrix with zero columns; an empty outer array is 0x0.
 
 ```monkey
 let m = [1,2,3;4,5,6]
-let t:Tensor[i64] = m.transpose()
+let t:Tensor<i64> = m.transpose()
 t.shape() // [3, 2]
 t.get([1,-1]) // Some(5)
-t.reshape([6]) // Result[Array[i64],String]
+t.reshape([6]) // Result<Array<i64>,String>
 ```
 
 Reshape preserves row-major logical order, sharing contiguous storage
@@ -177,7 +177,7 @@ and materializing noncontiguous views. Negative dimensions and overflow
 are rejected. Rank zero has one element, accessed with get([]).
 Wrong-rank and out-of-range lookups return None; negative coordinates
 count from the end. No implicit broadcasting or coercion is introduced.
-`Tensor.zeros[T](shape)` constructs a zero-filled Tensor for an explicit
+`Tensor.zeros<T>(shape)` constructs a zero-filled Tensor for an explicit
 concrete primitive numeric type. Invalid dimensions or size overflow are
 diagnostics; this constructor currently limits allocation to 1,048,576
 logical elements. Direct coordinate reads return the value or None;
@@ -198,13 +198,13 @@ public host boxed slots are copied at the boundary.
 ## Axis operations and explicit broadcasting
 
 ```monkey
-let t:Tensor[i64] = [1, 2, 3; 4, 5, 6];
+let t:Tensor<i64> = [1, 2, 3; 4, 5, 6];
 t.rank() // 2
 t.transpose([1, 0]).shape() // [3, 2]
 t.sliceAxis(1, 1, 3) // Tensor(shape=[2 2], values=[2, 3, 5, 6])
 t.map(fn(x) { x * 2 }) // Tensor(shape=[2 3], values=[2, 4, 6, 8, 10, 12])
 
-let row:Tensor[i64] = [1, 2, 3;];
+let row:Tensor<i64> = [1, 2, 3;];
 row.broadcastTo([2, 3]) // Ok([1, 2, 3; 1, 2, 3])
 ```
 
@@ -235,7 +235,7 @@ silently evaluated once per backing slot.
 ## Numeric operations
 
 ```monkey
-let t:Tensor[i64] = [1, 2, 3; 4, 5, 6];
+let t:Tensor<i64> = [1, 2, 3; 4, 5, 6];
 t.sum(0) // Tensor(shape=[3], values=[5, 7, 9])
 t.min(-1) // Ok(Tensor(shape=[2], values=[1, 4]))
 t.max(1); // Ok(Tensor(shape=[2], values=[3, 6]))
@@ -273,8 +273,8 @@ preserves the entire empty shape.
 ```monkey
 [1, 2].matmul([3, 4]); // Ok(Tensor(shape=[], values=[11]))
 [1, 2; 3, 4].matmul([5, 6]) // Ok([17, 39])
-let a = Tensor.zeros[i64]([2, 3, 4])
-let b = Tensor.zeros[i64]([2, 4, 5])
+let a = Tensor.zeros<i64>([2, 3, 4])
+let b = Tensor.zeros<i64>([2, 4, 5])
 a.matmul(b).isOk() // true
 ```
 

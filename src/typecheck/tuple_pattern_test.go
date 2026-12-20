@@ -11,11 +11,11 @@ func TestTuplePatternTypes(t *testing.T) {
 		{"match (1,true) { (x,y) => y }", "Bool"},
 		{"match ((1,),true) { ((x,),_) => x }", "i64"},
 		{"match ((),1) { ((),x) => x }", "i64"},
-		{"let t: Tuple[Bool,Option[i64]] = (true,some(1)); match t { (true,Some(v)) => v, (true,None) => 0, (false,_) => -1 }", "i64"},
-		{"let t: Tuple[Bool,Bool] = (true,false); match t { (true,_) => 1, (_,true) => 2, (false,false) => 3 }", "i64"},
-		{"let t: Tuple[i64,Bool] | Tuple[String,Bool] = (1,true); match t { (x,_) => x }", "Union[String,i64]"},
-		{"let t: Tuple[i64] | Tuple[Bool,i64] = (1,); match t { (x,) => x, (_,x) => x }", "i64"},
-		{"let t: Option[Tuple[i64,Bool]] = some((1,true)); match t { Some((v,_)) => v, None => 0 }", "i64"},
+		{"let t: Tuple<Bool,Option<i64>> = (true,some(1)); match t { (true,Some(v)) => v, (true,None) => 0, (false,_) => -1 }", "i64"},
+		{"let t: Tuple<Bool,Bool> = (true,false); match t { (true,_) => 1, (_,true) => 2, (false,false) => 3 }", "i64"},
+		{"let t: Tuple<i64,Bool> | Tuple<String,Bool> = (1,true); match t { (x,_) => x }", "Union<String,i64>"},
+		{"let t: Tuple<i64> | Tuple<Bool,i64> = (1,); match t { (x,) => x, (_,x) => x }", "i64"},
+		{"let t: Option<Tuple<i64,Bool>> = some((1,true)); match t { Some((v,_)) => v, None => 0 }", "i64"},
 		{"match (1,2) { (1,_) => 1, (_,2) => 2, (_,_) => 3 }", "i64"},
 	} {
 		t.Run(tc.source, func(t *testing.T) { checkType(t, tc.source, tc.want) })

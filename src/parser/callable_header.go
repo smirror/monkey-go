@@ -29,6 +29,10 @@ func (p *Parser) parseCallableHeader(kind token.TokenType) (callableHeader, bool
 
 func (p *Parser) parseOptionalGenericParameters(kind token.TokenType) ([]*ast.TypeExpression, bool) {
 	if kind == token.FUNCTION && p.peekTokenIs(token.LBRACKET) {
+		p.legacyGeneric()
+		return nil, false
+	}
+	if kind == token.FUNCTION && p.peekTokenIs(token.LT) {
 		return p.parseGenericParameterNames()
 	}
 	return nil, true

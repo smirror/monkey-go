@@ -29,9 +29,9 @@ let b = opt.andThen([-1].first(), positive);
 
 | Module and function | Result and evaluation |
 | --- | --- |
-| `std:seq` · `fold[T, U](items: Iterator[T], initial: U, combine: fn(U, T) -> U) -> U` | Traverse once from left to right. Return the initial value for an empty source. Call the function once per element. |
-| `std:seq` · `zip[A, B](left: [A], right: [B]) -> Iterator[(A, B)]` | Capture both array values. Produce pairs on demand in index order, ending at the shorter length. Repeatable like any [Iterator](iterator.md). |
-| `std:option` · `andThen[T, U](value: T?, next: fn(T) -> U?) -> U?` | Return None for None. Otherwise call the function exactly once and return its Option. |
+| `std:seq` · `fold<T, U>(items: Iterator<T>, initial: U, combine: fn(U, T) -> U) -> U` | Traverse once from left to right. Return the initial value for an empty source. Call the function once per element. |
+| `std:seq` · `zip<A, B>(left: [A], right: [B]) -> Iterator<(A, B)>` | Capture both array values. Produce pairs on demand in index order, ending at the shorter length. Repeatable like any [Iterator](iterator.md). |
+| `std:option` · `andThen<T, U>(value: T?, next: fn(T) -> U?) -> U?` | Return None for None. Otherwise call the function exactly once and return its Option. |
 
 Arguments evaluate eagerly, once in source order. A callback failure stops
 the operation and retains the call stack. A fold takes one step per input
@@ -60,7 +60,7 @@ execution. See [typed modules](typed-modules.md) for cache and export rules.
 
 ### Searching iterators
 
-Pass `std:search` an `Iterator[T]` and a predicate of type `fn(T) -> Bool`.
+Pass `std:search` an `Iterator<T>` and a predicate of type `fn(T) -> Bool`.
 For an array, range or string, call `.iter()`. Each operation starts a new
 traversal and tests items in order.
 
@@ -112,22 +112,22 @@ let bad = result.mapErr(i64.parse("x"), fn(e) { "line 2: " + e });
 
 | Module | Signature | Callback runs once on |
 | --- | --- | --- |
-| `std:option` | `map[T, U](T?, fn(T) -> U) -> U?` | Some |
-| `std:option` | `orElse[T](T?, fn() -> T?) -> T?` | None |
-| `std:result` | `map[T, U, E](Result[T, E], fn(T) -> U) -> Result[U, E]` | Ok |
-| `std:result` | `mapErr[T, E, F](Result[T, E], fn(E) -> F) -> Result[T, F]` | Err |
+| `std:option` | `map<T, U>(T?, fn(T) -> U) -> U?` | Some |
+| `std:option` | `orElse<T>(T?, fn() -> T?) -> T?` | None |
+| `std:result` | `map<T, U, E>(Result<T, E>, fn(T) -> U) -> Result<U, E>` | Ok |
+| `std:result` | `mapErr<T, E, F>(Result<T, E>, fn(E) -> F) -> Result<T, F>` | Err |
 
 Each operation checks one tag. Arguments, including the callback expression,
 are evaluated once from left to right. Only the selected callback body runs.
 A diagnostic inside it stops evaluation. Supply the full input type when
-one branch cannot be inferred, e.g. `let x: Result[i64, String] = ok(21)`.
+one branch cannot be inferred, e.g. `let x: Result<i64, String> = ok(21)`.
 
 ### Assertions
 
 Use `import("std:test")` in ordinary checked code or with
 [`monkey test`](source-tools.md#running-tests).
 `assert(condition: Bool, message: String)` and
-`equal[T](actual: T, expected: T)` both return `Result[Unit, String]`.
+`equal<T>(actual: T, expected: T)` both return `Result<Unit, String>`.
 Success is `Ok(())`. Failure is `Err(message)` for an assertion or
 `Err("values differ")` for unequal values. Equality uses Monkey's `==`
 on two values of the same type. Each argument is evaluated once.
@@ -136,7 +136,7 @@ on two values of the same type. Each argument is evaluated once.
 
 Import `std:math` for `sqrt`, `log` (natural logarithm), `sin`, `cos`,
 `tan` (radians) and `pow(base, exponent)`. These functions take `f64`
-arguments and return `Result[f64, String]`.
+arguments and return `Result<f64, String>`.
 
 ```monkey
 let math = import("std:math")
@@ -172,7 +172,7 @@ strings.
 
 ```monkey
 let bytes = import("std:bytes")
-fn checksum(text: String) -> Result[String, String] {
+fn checksum(text: String) -> Result<String, String> {
     bytes.sha256(bytes.encodeUTF8(text)?)
 }
 checksum("abc") // Ok(ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad)
@@ -180,7 +180,7 @@ checksum("abc") // Ok(ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f2
 
 `u32LE` and `u32BE` encode one `u32` into four bytes, least or most
 significant byte first. `readU32LE` and `readU32BE` accept exactly four
-bytes and return `Option[u32]`. A shorter or longer array gives `None`.
+bytes and return `Option<u32>`. A shorter or longer array gives `None`.
 
 ```monkey
 let bytes = import("std:bytes")
@@ -191,14 +191,14 @@ let data = bytes.u32BE(305419896);
 ### CSV
 
 `std:csv` reads and writes comma-separated Unicode text. `decode(String)`
-returns `Result[[[String]], String]` and `encode([[String]])` returns
-`Result[String, String]`. A header is an ordinary row. The codec preserves
+returns `Result<[[String]], String>` and `encode([[String]])` returns
+`Result<String, String>`. A header is an ordinary row. The codec preserves
 spaces and leading zeros, with no type inference.
 
 ```monkey
 let csv = import("std:csv")
 let rows = [["id", "name"], ["01", "Lima, Perú"]]
-fn roundTrip(table: [[String]]) -> Result[[[String]], String] {
+fn roundTrip(table: [[String]]) -> Result<[[String]], String> {
     csv.decode(csv.encode(table)?)
 }
 roundTrip(rows) // Ok([[id, name], [01, Lima, Perú]])
@@ -220,8 +220,8 @@ roundTrip(rows) // Ok([[id, name], [01, Lima, Perú]])
 ### JSON
 
 `std:json` exports a recursive enum `Value` and two functions.
-`decode(String)` returns `Result[Value, String]`. `encode(Value)` returns
-`Result[String, String]`. Import the module with an immutable binding
+`decode(String)` returns `Result<Value, String>`. `encode(Value)` returns
+`Result<String, String>`. Import the module with an immutable binding
 to name its variants, including in [patterns](pattern-matching.md).
 
 | Variant | JSON representation |
@@ -235,7 +235,7 @@ to name its variants, including in [patterns](pattern-matching.md).
 
 ```monkey
 let json = import("std:json")
-fn readId(text: String) -> Result[String, String] {
+fn readId(text: String) -> Result<String, String> {
     let doc = json.decode(text)?
     if let json.Value.Object(fields) = doc {
         for (key, value) in fields {
@@ -281,7 +281,7 @@ application types explicitly by matching the relevant variants.
 syntax and alternative order. The pattern, text and replacement are
 `String` values. Use `^` and `$` to anchor a pattern to the whole text.
 
-| Call | Success value inside `Result[_, String]` |
+| Call | Success value inside `Result<_, String>` |
 | --- | --- |
 | `isMatch(pattern, text)` | `Bool` indicating whether a match exists |
 | `captures(pattern, text)` | `[String?]?` with the full match followed by numbered groups, or `None` if there is no match |
@@ -333,7 +333,7 @@ timezone database.
 
 ```monkey
 let t = import("std:time")
-fn delivery(text: String) -> Result[(String, String), String] {
+fn delivery(text: String) -> Result<(String, String), String> {
     let start = t.parseInstant(text)?
     let day = t.dateAt(start, t.utc)?
     let finish = t.add(start, t.Duration { seconds: 60 })?
@@ -344,7 +344,7 @@ delivery("2024-03-01T00:00:00+09:00")
 // Ok((2024-02-29, 2024-03-01T00:01:00+09:00))
 ```
 
-Each operation returns `Result[T, String]`. Constructing a record sets its
+Each operation returns `Result<T, String>`. Constructing a record sets its
 fields directly. Operations check the fields they consume.
 
 | Operation | Success type | Contract |
@@ -566,8 +566,8 @@ and value arrays.
 
 Use [inputStream()](../design/stream-boundary.md) for a one-shot pipeline.
 The older spelling `input_stream()` remains available.
-For incremental reads, `Stream[T].use` takes a callback of type
-`fn(Stream[T]) -> Result[U, String]`. It releases the input when the
+For incremental reads, `Stream<T>.use` takes a callback of type
+`fn(Stream<T>) -> Result<U, String>`. It releases the input when the
 callback finishes, even on early return or an error. A callback failure
 takes priority over a close failure. See [scoped reads](../design/stream-boundary.md#scoped-reads).
 
@@ -616,7 +616,7 @@ source collector recognizes exit and multiline syntax.
 ## Host callbacks
 
 Checked programs can call a function supplied by the embedding application.
-`std:host.callI64(name: String, value: i64) -> Result[i64, String]`
+`std:host.callI64(name: String, value: i64) -> Result<i64, String>`
 evaluates its arguments once in order and calls the host synchronously.
 
 ```monkey
@@ -686,15 +686,15 @@ A module root is independent of data access.
 ```monkey
 let fs = import("std:fs")
 let bytes = import("std:bytes")
-fn checksum(path: String) -> Result[String, String] {
+fn checksum(path: String) -> Result<String, String> {
     bytes.sha256(fs.readBytes(path)?)
 }
 checksum("image.bin")
 ```
 
-- `readBytes(path: String) -> Result[[u8], String]` returns an independent
+- `readBytes(path: String) -> Result<[u8], String>` returns an independent
   array with no UTF-8 or newline conversion. An empty file yields `Ok([])`.
-- `writeBytes(path: String, data: [u8]) -> Result[i64, String]` replaces
+- `writeBytes(path: String, data: [u8]) -> Result<i64, String>` replaces
   the file with the supplied bytes and returns the byte count on success.
   For example, `fs.writeBytes("word.bin", bytes.u32BE(42))` writes four bytes.
 

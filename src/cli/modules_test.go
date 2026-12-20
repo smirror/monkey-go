@@ -42,7 +42,7 @@ func TestStandardDataFormatsWithoutFileGrants(t *testing.T) {
 	const source = `let csv=import("std:csv")
 let json=import("std:json")
 let bytes=import("std:bytes")
-fn digest(text:String)->Result[String,String] {
+fn digest(text:String)->Result<String,String> {
     let rows=csv.decode(text)?
     let data=rows.map(fn(row){json.Value.List(row.map(fn(cell){json.Value.Text(cell)}))})
     let encoded=json.encode(json.Value.List(data))?

@@ -8,7 +8,7 @@ import (
 func TestRemovedReferencesFailBeforeVerification(t *testing.T){
 	for _,source:=range []string{
 		"fn f(){ref(1)}",
-		"fn f(r:Ref[i64]){r.read()}",
+		"fn f(r:Ref<i64>){r.read()}",
 		"fn f(){(1).write(2)}",
 	}{
 		r:=engine.AnalyzeTypes("ref.mk",source)

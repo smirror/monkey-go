@@ -9,10 +9,10 @@ import(
 func TestPublicImportedConstantTyping(t *testing.T){
 	s:=associatedModuleSession()
 	checkAssociatedType(t,s,`let lib=import("lib.mk");const n=lib.P.N+2;n`,"i64")
-	checkAssociatedType(t,s,`const n=lib.Flip[Bool,i64].N;n`,"i64")
+	checkAssociatedType(t,s,`const n=lib.Flip<Bool,i64>.N;n`,"i64")
 	checkAssociatedType(t,s,`alias Q=lib.P;const n=Q.N;n`,"i64")
-	checkAssociatedType(t,s,`alias Local[T]=lib.Flip[i64,T];const n=Local[Bool].N;n`,"i64")
-	checkAssociatedType(t,s,`let other=import("other.mk");const n=other.Fixed[Bool].N+other.Q.N;n`,"i64")
+	checkAssociatedType(t,s,`alias Local<T>=lib.Flip<i64,T>;const n=Local<Bool>.N;n`,"i64")
+	checkAssociatedType(t,s,`let other=import("other.mk");const n=other.Fixed<Bool>.N+other.Q.N;n`,"i64")
 }
 
 func TestPublicImportedConstantRejections(t *testing.T){
@@ -20,9 +20,9 @@ func TestPublicImportedConstantRejections(t *testing.T){
 	checkAssociatedType(t,s,`let lib=import("lib.mk");()`,"Unit")
 	rejectAssociatedType(t,s,`const n=lib.P.missing`,"previously declared associated constants")
 	rejectAssociatedType(t,s,`const n=lib.Hidden.N`,"previously declared associated constants")
-	rejectAssociatedType(t,s,`const n=lib.Flip[Bool,i64].of`,"previously declared associated constants")
+	rejectAssociatedType(t,s,`const n=lib.Flip<Bool,i64>.of`,"previously declared associated constants")
 	rejectAssociatedType(t,s,`let mut m=lib;const n=m.P.N`,"previously declared associated constants")
-	rejectAssociatedType(t,s,`const n=lib.Flip[Bool].N`,"invalid type arguments")
+	rejectAssociatedType(t,s,`const n=lib.Flip<Bool>.N`,"invalid type arguments")
 }
 
 func TestAssociatedConstantSnapshotCopy(t *testing.T){

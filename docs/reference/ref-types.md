@@ -1,6 +1,6 @@
 # Shared state and value semantics
 
-Public `Ref[T]`, `ref(value)`, and the intrinsic `read()` and `write(value)`
+Public `Ref<T>`, `ref(value)`, and the intrinsic `read()` and `write(value)`
 operations have been removed ([#464](https://github.com/smirror/monkey-go/issues/464)).
 Ordinary values remain independent after assignment and path updates. Functions
 can capture mutable lexical bindings. Aliases of a function share its captured

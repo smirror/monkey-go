@@ -10,7 +10,7 @@ interpreter skips static checking. See [typed execution](typed-execution.md).
 // A line comment
 /* A block comment */
 let message = "Hello, Monkey!";
-let pair: Tuple[i64, String] = (42, message); // typed execution
+let pair: Tuple<i64, String> = (42, message); // typed execution
 ```
 
 Source spans preserve the original source snapshot. A span is a half-open range
@@ -71,8 +71,8 @@ for binary and `0o` for octal. Uppercase prefixes also work. For example,
 Leading zeros in unprefixed integer literals are a syntax error, including
 `00`, `010`, `0_10` and `08`. To preserve the old octal value of `010` or
 `0_10`, write `0o10` (eight). Write `10` for decimal ten. This applies to
-literal patterns and Tensor ranks. Replace `Tensor[i64,010]` with
-`Tensor[i64,0o10]` or `Tensor[i64,8]` to keep rank 8.
+literal patterns and Tensor ranks. Replace `Tensor<i64,010>` with
+`Tensor<i64,0o10>` or `Tensor<i64,8>` to keep rank 8.
 
 Decimal floats and string conversions are unchanged. `010.5` evaluates to
 10.5, `int("010")` returns 10 and `i64.parse("010")` returns `Ok(10)`.
@@ -133,8 +133,8 @@ contract   = [ module "." ] name
 Examples: i64, [i64?], {String: [i64?]}, (i64, Bool), i64 | None,
 fn(lazy i64) -> String, (fn(i64) -> i64) | None.
 The collection and Option shorthand is normalized to the existing named type
-constructors: `[T]` = `Array[T]`, `[T;]` = `Matrix[T]`, `{K: V}` = `HashMap[K,V]`,
-`(A, B)` = `Tuple[A,B]`, `T?` = `Option[T]`.
+constructors: `[T]` = `Array<T>`, `[T;]` = `Matrix<T>`, `{K: V}` = `HashMap<K,V>`,
+`(A, B)` = `Tuple<A,B>`, `T?` = `Option<T>`.
 Both spellings are valid; there is no new runtime type or nullable reference.
 `[T;]` denotes a rectangular rank-two Matrix, not a fixed-length Array.
 `[[T]]` remains an Array of Arrays. `[T; N]` is not a type annotation.
@@ -146,20 +146,15 @@ consumes a full type expression, so `fn()->T?` returns Option while
 propagation. Likewise, `fn(i64) -> i64 | None` returns a union, while
 `(fn(i64) -> i64) | None` is a union of a function and `None`. Editor
 hover text and module signatures use `|` and retain these parentheses.
-Type shorthand in explicit type arguments retains the existing
-value-index alternative whenever the bracket contents are also an expression.
-`Tensor[T, 1]` and `Tensor[T, 2]` normalize to Array and Matrix respectively. Fixed ranks range from 0 through 64. `Tensor[T]` has runtime rank. `rank()` and `size()` are available for Array, Matrix and
+`Tensor<T, 1>` and `Tensor<T, 2>` normalize to Array and Matrix respectively. Fixed ranks range from 0 through 64. `Tensor<T>` has runtime rank. `rank()` and `size()` are available for Array, Matrix and
 Tensor. The latter counts logical elements, including broadcast repetitions.
-Square brackets introduce
-type arguments in annotation contexts and distinct type parameter names after
-the fn keyword, as in `fn[T](x: T) -> T { x }`. Ordinary indexing/array literals
-retain their meaning. Explicit type argument calls use `f[T](x)`; lexical
-resolution distinguishes known callable bindings from ordinary value indexing.
-Quantified callable types such as `fn[T](T) -> T` may occur in annotations.
+Angle brackets delimit type parameters and arguments. For example,
+`fn id<T>(x: T) -> T { x }` declares a generic function and `id<i64>(42)`
+selects its type argument. Use `fs[i](42)` to call an indexed value.
+Quantified callable types such as `fn<T>(T) -> T` may occur in annotations.
 A type parameter may have a named [interface bound](interface-constraints.md),
-for example `fn[T: Reader](T) -> i64`.
-See [explicit generic declarations](explicit-generics.md). Angle-bracket type arguments are not
-accepted; ordinary >=, ||, and comparison expressions keep their meaning.
+for example `fn<T: Reader>(T) -> i64`.
+See [explicit generic declarations](explicit-generics.md).
 Type names are not value identifiers; macro identifier parameters do not
 substitute type names. Macro parameters use `: ident` and `: expr` to
 describe the syntax they accept in both execution modes.
@@ -371,8 +366,8 @@ fn add(a, b) { a + b }
 let alias = add;
 alias(20, 22); // 42
 
-fn identity[T](x: T) -> T { x } // typed execution
-identity[i64](42); // 42
+fn identity<T>(x: T) -> T { x } // typed execution
+identity<i64>(42); // 42
 ```
 
 A named function declares an immutable binding at the point of declaration.
@@ -603,7 +598,7 @@ not roll back earlier executed statements or registered macro definitions.
 A parse failure prevents runtime evaluation and macro registration.
 
 There is no `null` literal. Empty submissions have no result, distinct from Unit.
-Direct indexing returns a value or None, not a uniform Option[T].
+Direct indexing returns a value or None, not a uniform Option&lt;T>.
 
 ## 7. Host capabilities and standard library
 
@@ -648,7 +643,7 @@ Prompt output has no added newline. A nil input capability denies input.
 REPL source and program input consume the same stream sequentially, but
 only the source collector interprets commands or multiline syntax.
 
-[inputStream()](../design/stream-boundary.md) returns a one-shot Stream[String].
+[inputStream()](../design/stream-boundary.md) returns a one-shot Stream&lt;String>.
 The compatibility spelling `input_stream()` uses the same session input.
 Aliases share progress. A terminal operation releases the lease on EOF,
 a take limit or failure. Explicit close ends incremental consumption early.
@@ -725,7 +720,7 @@ portable program guarantees.
 ### Type alias declarations
 
 `alias Name = Type` introduces a transparent alias in checked source.
-Generic aliases such as `alias Rows[T] = [[T]]` require explicit arguments.
+Generic aliases such as `alias Rows<T> = [[T]]` require explicit arguments.
 `type Name = Base` introduces a distinct nominal identity, including for
 closed composite and callable bases. Migrate old aliases from `type` to
 `alias`. See [type declarations](type-declarations.md) for supported bases,
@@ -876,7 +871,7 @@ exact comparisons, and constant expressions.
 Separate signatures with commas, as in `interface Pair { left(self) -> i64, right(self) -> i64 }`.
 Omit the separator after the last signature. See the
 [interface migration example](interface-constraints.md#contract-and-syntax).
-`fn[T: Reader](x: T) -> i64 { x.read() }` checks the generic body against
+`fn<T: Reader>(x: T) -> i64 { x.read() }` checks the generic body against
 that contract, and each type argument must provide the required methods.
 A Struct, Enum or defined type satisfies the contract through an explicit
 `impl Type: Interface { ... }` block. Within the contract and implementation
@@ -887,12 +882,12 @@ is a bound. An explicit [dynamic interface](dynamic-interface.md) such as
 `dyn Reader` packages a value with its checked implementation. Use
 `T: Reader + Writer` for multiple [constraints](interface-constraints.md).
 
-Generic nominal types use square brackets: `struct Box[T] { value: T }` and
-`enum Choice[T] { Empty, Value(T) }`. See [named types](type-declarations.md)
+Generic nominal types use angle brackets: `struct Box<T> { value: T }` and
+`enum Choice<T> { Empty, Value(T) }`. See [named types](type-declarations.md)
 and [enum types](enum-types.md) for construction and inference rules.
 
 Use named generic parameters for interface bounds, for example
-`fn read[T: Reader](value: T) { value.read() }`. Use distinct named parameters
+`fn read<T: Reader>(value: T) { value.read() }`. Use distinct named parameters
 for independently inferred arguments. See [interface constraints](interface-constraints.md).
 
 ### Standard tag constructor aliases

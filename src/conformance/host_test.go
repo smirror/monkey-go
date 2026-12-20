@@ -22,7 +22,7 @@ func TestCheckedHostCallback(t *testing.T) {
 				t.Fatal(source, got)
 			}
 		}
-		const start = `let host=import("std:host");let call=host.callI64;fn step(n:i64)->Result[i64,String]{let k=call("next",n)?;call("next",k)};step(40)`
+		const start = `let host=import("std:host");let call=host.callI64;fn step(n:i64)->Result<i64,String>{let k=call("next",n)?;call("next",k)};step(40)`
 		requirePerformanceResult(t, s.Execute("start.mk", start), "RESULT", "Ok(42)")
 		requirePerformanceResult(t, s.Execute("later.mk", `call("missing",7)`), "RESULT", "Err(callback_failed)")
 		if !reflect.DeepEqual(calls, []int64{40, 41, 7}) {

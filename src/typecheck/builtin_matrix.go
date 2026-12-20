@@ -52,7 +52,7 @@ func (c *checker) toMatrix(call *builtinInvocation) *types.Type {
 	}
 	element := typeArgument(typeArgument(array, types.Array, 0), types.Array, 0)
 	if element == nil {
-		c.errorAt(call.node.Span(), "%s requires Array[Array[T]]", call.sourceName())
+		c.errorAt(call.node.Span(), "%s requires Array<Array<T>>", call.sourceName())
 		return nil
 	}
 	return construct(types.Result, construct(types.Matrix, element), types.Text)
