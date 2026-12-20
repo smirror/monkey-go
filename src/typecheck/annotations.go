@@ -84,7 +84,8 @@ func (r typeRenderer) composite(t *types.Type) string {
 	rendered := make([]string, len(args))
 	for i, arg := range args {
 		rendered[i] = r.render(arg)
-		if union && (arg.Kind() == types.Function || arg.Kind() == types.Quantified) {
+		callable := arg.Kind() == types.Function || arg.Kind() == types.Quantified
+		if union && callable {
 			rendered[i] = "(" + rendered[i] + ")"
 		}
 	}

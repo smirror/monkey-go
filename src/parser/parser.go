@@ -476,23 +476,9 @@ func (p *Parser) parseIfExpression() ast.Expression {
 
 	if p.peekTokenIs(token.ELSE) {
 		p.nextToken()
-
-		if p.peekTokenIs(token.IF) {
-			p.nextToken()
-			start := p.curToken.Span
-			// Parse only the nested conditional. A following operator
-			// belongs to the entire chain, not to the last alternative.
-			nested := p.parseIfExpression()
-			if nested == nil {
-				return nil
-			}
-			p.locate(nested, start)
-			expression.Alternative = p.expressionBlock(start, nested)
-		} else {
-			if !p.expectPeek(token.LBRACE) {
-				return nil
-			}
-			expression.Alternative = p.parseBlockStatement()
+		expression.Alternative = p.parseElseBranch()
+		if expression.Alternative == nil {
+			return nil
 		}
 	}
 
@@ -500,6 +486,24 @@ func (p *Parser) parseIfExpression() ast.Expression {
 		return conditionalMatch(expression, pattern, p.curToken)
 	}
 	return expression
+}
+
+func (p *Parser) parseElseBranch() *ast.BlockStatement {
+	if !p.peekTokenIs(token.IF) {
+		if !p.expectPeek(token.LBRACE) {
+			return nil
+		}
+		return p.parseBlockStatement()
+	}
+	p.nextToken()
+	start := p.curToken.Span
+	// A following operator belongs to the entire chain.
+	nested := p.parseIfExpression()
+	if nested == nil {
+		return nil
+	}
+	p.locate(nested, start)
+	return p.expressionBlock(start, nested)
 }
 
 func (p *Parser) parseBlockStatement() *ast.BlockStatement {

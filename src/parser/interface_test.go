@@ -13,9 +13,6 @@ func TestInterfaceAndBoundSyntax(t *testing.T) {
 	if d.Name.Literal!="Reader" || len(d.Methods)!=2 || d.Methods[0].Signature.String()!="fn() -> i64" || d.Methods[1].Signature.String()!="fn(i64) -> i64" {
 		t.Fatal("interface signature not preserved")
 	}
-	if got := d.String(); got != "interface Reader {read(self) -> i64, scale(self, p1: i64) -> i64}" {
-		t.Fatal(got)
-	}
 	checkSpanText(t,d.Span(),source)
 	fn:=program.Statements[1].(*ast.LetStatement).Value.(*ast.FunctionLiteral)
 	bound:=fn.TypeParameters[0]
@@ -25,6 +22,14 @@ func TestInterfaceAndBoundSyntax(t *testing.T) {
 	checkSpanText(t,bound.Span(),"T: Reader")
 	program=parseLocatedProgram(t,"let f: fn[T: Reader](T)->i64 = none()")
 	if got:=program.Statements[0].(*ast.LetStatement).Name.Annotation.String();got!="fn[T: Reader](T) -> i64" {
+		t.Fatal(got)
+	}
+}
+
+func TestInterfaceMethodSeparators(t *testing.T) {
+	const source = "interface Reader {read(self) -> i64, scale(self, p1: i64) -> i64}"
+	program := parseLocatedProgram(t, source)
+	if got := program.Statements[0].String(); got != source {
 		t.Fatal(got)
 	}
 }

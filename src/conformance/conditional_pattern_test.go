@@ -76,7 +76,7 @@ func TestConditionalPatternDiagnostics(t *testing.T) {
 	}
 }
 
-func TestElseIfChains(t *testing.T) {
+func TestElseIfEvaluationOrder(t *testing.T) {
 	checkValue(t, `let mut calls = 0
         fn step() -> i64? { calls += 1; [2].get(calls-1) }
         fn choose(first:Bool) {
@@ -84,8 +84,14 @@ func TestElseIfChains(t *testing.T) {
             else if calls == 2 { 3 } else { 4 } + 10
         }
         (choose(true), choose(false), choose(false), choose(false), calls)`, "(11, 12, 13, 14, 3)")
+}
+
+func TestElseIfScope(t *testing.T) {
 	checkValue(t, `let x = 42
         if let Some(x) = [1].get(3) { x } else if true { x } else { 0 }`, "42")
+}
+
+func TestElseIfLoopControl(t *testing.T) {
 	checkValue(t, `fn select() {
             for i in [0,1,2] {
                 if i == 0 { continue } else if i == 1 { return 42 } else { break }
