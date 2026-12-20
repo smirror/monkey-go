@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"io"
+	"monkey-go/src/diagnostic"
 	"monkey-go/src/engine"
 	"monkey-go/src/token"
 	"monkey-go/src/typecheck"
@@ -15,6 +16,15 @@ import (
 func (mode fileExecution) checkSource(path, source string, streams Streams) int {
 	session := engine.NewTypeSessionWithModules(mode.modules)
 	checked := session.Analyze(path, source)
+	warnings := checked.Warnings
+	for _, m := range session.CheckedModules() {
+		warnings = append(warnings, m.Checked.Warnings...)
+	}
+	for _, warning := range warnings {
+		if err := diagnostic.Write(streams.Err, warning); err != nil {
+			return ExitFailure
+		}
+	}
 	if !mode.inspect || len(checked.Diagnostics) > 0 {
 		return reportDiagnostics(streams.Err, checked.Diagnostics)
 	}

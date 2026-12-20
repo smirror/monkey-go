@@ -25,6 +25,23 @@ Use `none()` to construct an empty Option and `None` or `Option.None` to
 match it. In `match some(1) { none => 0 }` the lowercase name `none`
 binds the entire subject, so the arm matches and returns 0.
 
+`check --types` and the language server warn about an unused `none`
+binding at the top of a match arm when `None` can still reach that arm.
+Use `None` to match absence and `_` to match any remaining value.
+A reference to the binding in a guard, body or closure makes its use
+explicit. This warning leaves the exit status and runtime behavior unchanged.
+
+| Construct a value | Match the tag |
+|---|---|
+| `some(x)` | `Some(x)` |
+| `none()` | `None` |
+| `ok(x)` | `Ok(x)` |
+| `err(e)` | `Err(e)` |
+
+The qualified forms in the examples above remain valid. Lowercase
+constructor calls in a pattern are syntax errors, including in `if let`
+and `while let`.
+
 Static coverage partitions Option and Result tags and unions recursively,
 rejecting missing cases and unreachable/incompatible arms. A Result arm
 with Never payload is impossible. For direct indexing, match the raw

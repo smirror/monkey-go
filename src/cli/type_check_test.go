@@ -57,3 +57,43 @@ func TestOptInCheckSyntaxErrors(t *testing.T) {
 	assertCheckResult(t, []string{"check", "--types", path}, ExitUsage,
 		"syntax error:")
 }
+
+func TestNonePatternWarning(t *testing.T) {
+	path := writeProgram(t, "print(match some(1) { none => 0 })")
+	assertCheckResult(t, []string{"check", "--types", path}, ExitOK,
+		path+":1:23: warning:", "'none' binds", "'None'", "'_'")
+	assertCheckResult(t, []string{"check", path}, ExitOK)
+	checkFileCommand(t, []string{"run", path}, "0\n")
+	checkFileCommand(t, []string{"run", "--types", path}, "0\n")
+	checkFileCommand(t, []string{"run", "--engine=vm", path}, "0\n")
+}
+
+func TestNonePatternInImportedModule(t *testing.T) {
+	dir := t.TempDir()
+	putModule(t, dir, "lib.mk", `let x = match some(1) { none => 0 }; {"x": x}`)
+	path := putModule(t, dir, "main.mk", `let lib = import("lib.mk"); lib.x`)
+	assertCheckResult(t, []string{"check", "--types", "--module-root", dir, path}, ExitOK,
+		"lib.mk:1:25: warning: 'none' binds")
+}
+
+func TestNoneWarningPreservesCoverageError(t *testing.T) {
+	path := writeProgram(t, "match some(1) { none => 0, Some(v) => v }")
+	assertCheckResult(t, []string{"check", "--types", path}, ExitFailure,
+		"warning: 'none' binds", "type error: unreachable or incompatible match pattern")
+}
+
+func TestIntentionalPatternBindings(t *testing.T) {
+	for _, src := range []string{
+		"match some(1) { none => none.unwrapOr(0) }",
+		"match some(1) { none if none.isSome() => 1, _ => 0 }",
+		"match some(1) { none => fn(){none} }",
+		"match some(1) { Some(v) => v, None => 0 }",
+		"match none() { Option.None() => 0 }",
+		"match some(1) { some => some }",
+		"match 1 { none => 0 }",
+		"match some(1) { None => 1, none => 0 }",
+		"struct S { none: i64? } match (S{none:some(1)}) { S{none} => 0 }",
+	} {
+		assertCheckResult(t, []string{"check", "--types", writeProgram(t, src)}, ExitOK)
+	}
+}

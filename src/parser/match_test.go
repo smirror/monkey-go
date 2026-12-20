@@ -3,6 +3,7 @@ package parser
 import (
 	"monkey-go/src/ast"
 	"monkey-go/src/lexer"
+	"strings"
 	"testing"
 )
 
@@ -56,5 +57,22 @@ func TestMalformedMatch(t *testing.T) {
 				t.Fatalf("accepted malformed match: %s", source)
 			}
 		})
+	}
+}
+
+func TestPatternConstructorHints(t *testing.T) {
+	for _, tc := range []struct{ src, hint string }{
+		{"match v { some(x) => x }", "Some"},
+		{"if let ok(v) = r { v }", "Ok"},
+		{"while let err(e) = r { break }", "Err"},
+		{"match v { none() => 0 }", "None"},
+		{"match v { None() => 0 }", "None"},
+		{"if let none = v { 1 }", "None"},
+	} {
+		p := New(lexer.New(tc.src))
+		p.ParseProgram()
+		if len(p.Errors()) != 1 || !strings.Contains(p.Errors()[0], "'"+tc.hint+"'") {
+			t.Errorf("%s: %v", tc.src, p.Errors())
+		}
 	}
 }
