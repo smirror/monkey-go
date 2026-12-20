@@ -35,11 +35,6 @@ func (p *Parser) parseMatchArms() ([]ast.MatchArm, bool) {
 		if p.peekTokenIs(token.RBRACE) {
 			break
 		}
-		// Only a directly braced arm owns its closing brace. An
-		// expression such as a record or an if can also end in "}".
-		if arm.Body.Token.Type == token.LBRACE && !p.peekTokenIs(token.COMMA) {
-			continue
-		}
 		if !p.expectPeek(token.COMMA) {
 			return nil, false
 		}

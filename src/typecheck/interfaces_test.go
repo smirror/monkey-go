@@ -24,7 +24,7 @@ func TestExplicitConstraintInference(t *testing.T) {
 		{readable+genericRead+pointReader+"let relay=fn[T:Reader](x:T)->i64{read[T](x)}; relay(P{x:42})","i64"},
 		{readable+genericRead+pointReader+"let use=fn(f:fn[U:Reader](U)->i64)->i64{f(P{x:42})}; use(read)","i64"},
 		{readable+genericRead+pointReader+"let f:fn[U:Reader](U)->i64=read; f(P{x:42})","i64"},
-		{readable+genericRead+pointReader+"interface Both{read(self)->i64; scale(self, p1: i64)->i64}; impl P: Both {scale(self,n){self.x*n}}; let f=fn[T:Both](x:T)->i64{x.read()+x.scale(2)}; f(P{x:14})","i64"},
+		{readable+genericRead+pointReader+"interface Both{read(self)->i64, scale(self, p1: i64)->i64}; impl P: Both {scale(self,n){self.x*n}}; let f=fn[T:Both](x:T)->i64{x.read()+x.scale(2)}; f(P{x:14})","i64"},
 		{readable+genericRead+"read","fn[T:Reader](T)->i64"},
 		{readable+pointReader+"fn[T:Reader](x:T)->i64{x.read()}(P{x:42})","i64"},
 		{"interface Scaler{scale(self, p1: i64)->i64}; let scale=fn[T:Scaler](x:T,n:i64)->i64{x.scale(n)}; struct P{x:i64}; impl P: Scaler {scale(self,n){self.x*n}}; scale(P{x:21},2)","i64"},
@@ -35,7 +35,7 @@ func TestExplicitConstraintInference(t *testing.T) {
 func TestExplicitConstraintRejections(t *testing.T) {
 	for _,tc:=range []struct{source,want string}{
 		{"interface I{}","requires at least one method"},
-		{"interface I{read(self)->i64; read(self)->i64}","duplicate or empty interface method"},
+		{"interface I{read(self)->i64, read(self)->i64}","duplicate or empty interface method"},
 		{"interface I{read(self, lazy p1: i64)->i64}","requires eager parameters"},
 		{"interface I{read(self)->Missing}","unknown or unsupported type"},
 		{readable+"struct Reader{}","duplicate or reserved type name"},

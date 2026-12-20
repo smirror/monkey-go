@@ -2,7 +2,7 @@
 
 ```monkey
 interface Reader {
-    read(self) -> i64;
+    read(self) -> i64
 }
 
 fn read[T: Reader](value: T) {
@@ -34,9 +34,22 @@ read[Signal](Signal.Value(21)); // 21
 
 ## Contract and syntax
 
-A top-level interface declares one or more named method signatures, separated
-by semicolons or line breaks. A semicolon is required between two
-signatures on the same line and optional after the last signature. Signatures contain an explicit self receiver, named typed parameters and a
+A top-level interface declares one or more named method signatures. Use a
+comma between signatures, even across lines, just as between `match` arms.
+Leave the last signature without a separator.
+
+```monkey
+interface Pair {
+    left(self) -> i64,
+    right(self) -> i64
+}
+```
+
+To migrate older declarations, replace each `;` between signatures with
+`,` and remove any `;` after the last signature. An optional statement
+terminator after the closing `}` is still valid.
+
+Signatures contain an explicit self receiver, named typed parameters and a
 result type without a body; for example `scale(self, n: i64) -> i64`. Requirements have closed, exact, eager callable
 signatures. Interfaces are nominal: two declarations with the same methods
 are distinct contracts.

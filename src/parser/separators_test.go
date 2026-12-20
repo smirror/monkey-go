@@ -14,7 +14,11 @@ func TestRequiredSeparators(t *testing.T) {
 		"match x { true => P{x:1} false => P{x:2} }",
 		"match x { true => { 1 },, false => 2 }",
 		"interface R { a(self)->i64 b(self)->i64 }",
-		"interface R { a(self)->i64,\nb(self)->i64 }",
+		"interface R { a(self)->i64\nb(self)->i64 }",
+		"interface R { a(self)->i64,, b(self)->i64 }",
+		"interface R { a(self)->i64, }",
+		"match x { true => { 1 }\nfalse => { 2 } }",
+		"match x { true => { 1 }; false => 2 }",
 	} {
 		p := New(lexer.New(src))
 		p.ParseProgram()

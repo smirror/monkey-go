@@ -23,6 +23,8 @@ func TestSyntaxDiagnosticsIdentifyTheOffendingToken(t *testing.T) {
 		{"/* x", "unterminated block comment", position(0, 1, 1), position(4, 1, 5)},
 		{"08", "could not parse \"08\" as integer: leading zero means octal, remove leading zeros for decimal", position(0, 1, 1), position(2, 1, 3)},
 		{"0o8", "could not parse \"0o8\" as integer", position(0, 1, 1), position(3, 1, 4)},
+		{"interface R { a(self)->i64; b(self)->i64 }", "replace ';' with ',' between interface methods", position(26, 1, 27), position(27, 1, 28)},
+		{"interface R { a(self)->i64; }", "remove the trailing ';' after the last interface method", position(26, 1, 27), position(27, 1, 28)},
 		{"let = 1", "expected next token to be IDENT, got = instead.", position(4, 1, 5), position(5, 1, 6)},
 		{"let x = @;", "illegal token \"@\"", position(8, 1, 9), position(9, 1, 10)},
 		{"fn(@) {}", "illegal token \"@\"", position(3, 1, 4), position(4, 1, 5)},

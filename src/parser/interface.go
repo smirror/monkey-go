@@ -20,10 +20,16 @@ func (p *Parser) parseInterfaceDeclaration() ast.Statement {
 		if !ok {return nil}
 		node.Methods=append(node.Methods,m)
 		if p.peekTokenIs(token.RBRACE) {break}
-		if p.peekTokenIs(token.IDENT) && p.peekToken.Span.Start.Line > p.curToken.Span.End.Line {
-			continue
+		if !p.peekTokenIs(token.COMMA) && !p.peekTokenIs(token.SEMICOLON) {
+			p.peekError(token.COMMA)
+			return nil
 		}
-		if !p.expectPeek(token.SEMICOLON) {return nil}
+		p.nextToken()
+		if p.peekTokenIs(token.RBRACE) {
+			p.addError("remove the trailing '"+p.curToken.Literal+"' after the last interface method", p.curToken)
+		} else if p.curTokenIs(token.SEMICOLON) {
+			p.addError("replace ';' with ',' between interface methods", p.curToken)
+		}
 	}
 	if !p.expectPeek(token.RBRACE) {return nil}
 	if p.peekTokenIs(token.SEMICOLON) {p.nextToken()}

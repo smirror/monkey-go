@@ -37,7 +37,7 @@ func TestIntrinsicIterable(t *testing.T) {
 		let r:dyn Rows=range(3);
 		(read([4,5]),r.iter().collect(),r.iter().take(1).collect())`,
 		"([4, 5], [0, 1, 2], [0])")
-	checkValue(t, `interface Text{len(self)->i64;iter(self)->Iterator[String]}
+	checkValue(t, `interface Text{len(self)->i64,iter(self)->Iterator[String]}
 		impl String:Text{}
 		let mut calls=0
 		fn source()->dyn Text {calls+=1;"雪🌱"}

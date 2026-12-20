@@ -166,10 +166,8 @@ See [static type checking](type-checking.md).
 ### Tagged match expressions
 
 A match evaluates its subject once and tries arms in source order.
-Separate arms with commas. After a block arm (`pattern => { statements }`),
-the comma may be omitted. An expression arm (`pattern => expression`)
-still needs a separator before the next arm, even if the expression
-ends in a closing brace. The final comma is optional.
+Separate arms with commas, including after a block (`pattern => { statements }`).
+A line break cannot replace a comma. The final comma remains optional.
 Tag patterns include `Option.Some(p)`, `Option.None`, `Result.Ok(p)`,
 `Result.Err(p)` and user-defined Enum variants. They can nest and can use
 `_` to ignore a value or an identifier to bind it immutably. Every arm has its own lexical scope.
@@ -867,7 +865,10 @@ exact comparisons, and constant expressions.
 
 ### Explicit interface constraints
 
-`interface Reader { read(self) -> i64; }` declares a method contract.
+`interface Reader { read(self) -> i64 }` declares a method contract.
+Separate signatures with commas, as in `interface Pair { left(self) -> i64, right(self) -> i64 }`.
+Omit the separator after the last signature. See the
+[interface migration example](interface-constraints.md#contract-and-syntax).
 `fn[T: Reader](x: T) -> i64 { x.read() }` checks the generic body against
 that contract, and each type argument must provide the required methods.
 A Struct, Enum or defined type satisfies the contract through an explicit
