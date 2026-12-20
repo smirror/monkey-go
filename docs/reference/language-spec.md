@@ -63,13 +63,19 @@ There is no lookup of a global `format` or `string`. See
 [scalar formatting](standard-library.md#scalar-formatting) for supported
 formats and user methods.
 
-Integer tokens use ASCII digits and the radix-specific syntax below. Ordinary integer literals default to i64;
-leading-zero forms use octal (`010` and `0_10` are 8, `08` is invalid).
-Prefer `0o10` to preserve the value of `010`, or write `10` for decimal ten.
-The same rule applies to the rank in `Tensor[i64,010]`. String conversions
-use decimal, so `int("010")` returns 10 and `i64.parse("010")` returns `Ok(10)`.
-Explicit `0x`, `0b` and `0o` prefixes and `_` digit separators are accepted
-in source literals. String conversions retain their decimal grammar.
+Integer literals use ASCII digits and default to i64. Decimal integers are
+either `0` or start with a nonzero digit. Use `0x` for hexadecimal, `0b`
+for binary and `0o` for octal. Uppercase prefixes also work. For example,
+`42`, `0x2A`, `0b101010` and `0o52` have the same value.
+
+Leading zeros in unprefixed integer literals are a syntax error, including
+`00`, `010`, `0_10` and `08`. To preserve the old octal value of `010` or
+`0_10`, write `0o10` (eight). Write `10` for decimal ten. This applies to
+literal patterns and Tensor ranks. Replace `Tensor[i64,010]` with
+`Tensor[i64,0o10]` or `Tensor[i64,8]` to keep rank 8.
+
+Decimal floats and string conversions are unchanged. `010.5` evaluates to
+10.5, `int("010")` returns 10 and `i64.parse("010")` returns `Ok(10)`.
 A negative sign is a unary operator. See [fixed-width numbers](fixed-numeric.md)
 for wide integer literals and contextual fitting.
 

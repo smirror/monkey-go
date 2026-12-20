@@ -28,10 +28,12 @@ and literal patterns can select an exact wider representation for a
 large integer literal. A literal beyond 128 bits is a syntax error;
 there is no implicit arbitrary-precision fallback.
 
-Integer literals additionally accept `0x`/`0X` (hexadecimal), `0b`/`0B`
-(binary), `0o`/`0O` (octal), and retain the existing leading-zero octal
-spelling. Digits may be separated with `_`; the Go-style single underscore
-immediately after an explicit radix prefix or leading zero is also accepted.
+Integer literals accept `0x`/`0X` (hexadecimal), `0b`/`0B` (binary)
+and `0o`/`0O` (octal). Only the decimal integer `0` may start with zero
+without a prefix. To migrate old octal literals, write `0o52` for `052`
+or `0_52` and `-0o10` for `-010`. These retain the values 42 and −8.
+A single `_` may separate digits or immediately follow an explicit radix
+prefix, as in `1_000` and `0x_FF`.
 Decimal floating literals accept separators between digits, including in
 exponents. Invalid digits, missing digits, repeated or trailing underscores
 are rejected. These spellings select the same numeric value and checked

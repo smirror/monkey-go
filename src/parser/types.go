@@ -262,7 +262,7 @@ func (p *Parser) hasFixedSequenceRank(named *ast.TypeExpression) bool {
 // Other fixed ranks retain a value parameter on the named type syntax.
 func (p *Parser) parseFixedSequenceRank(named *ast.TypeExpression) *ast.TypeExpression {
 	p.nextToken()
-	rank, err := strconv.ParseUint(p.curToken.Literal, 0, 64)
+	rank, err := strconv.ParseUint(p.integerText(), 0, 64)
 	if err != nil || rank > types.MaxSourceTensorRank {
 		p.addError("invalid Tensor rank literal: expected rank 0..64", p.curToken)
 		return nil
