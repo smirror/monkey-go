@@ -371,7 +371,8 @@ func (p *Parser) parserIntegerLiteral() ast.Expression {
 		}
 		text := p.curToken.Literal
 		msg := fmt.Sprintf("could not parse %q as integer", text)
-		if strings.HasPrefix(text, "0") && strings.Trim(text, "0123456789_") == "" && strings.ContainsAny(text, "89") {
+		implicitOctal := strings.HasPrefix(text, "0") && strings.Trim(text, "0123456789_") == ""
+		if implicitOctal && strings.ContainsAny(text, "89") {
 			msg += ": leading zero means octal, remove leading zeros for decimal"
 		}
 		p.addError(msg, p.curToken)
