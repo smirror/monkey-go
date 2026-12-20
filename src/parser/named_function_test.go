@@ -35,7 +35,7 @@ func TestNamedFunctionDeclarationSyntax(t *testing.T) {
 func TestNamedFunctionDeclarationRejectsMalformedSyntax(t *testing.T) {
 	for _, source := range []string{
 		"fn name", "fn name[]() {}", "fn name[T:]() {}",
-		"fn name(x,,) {}", "fn name() -> {}", "fn name()",
+		"fn name(x,) {}", "fn name() -> {}", "fn name()",
 		"fn name() {", "let f = fn name() {}",
 		"while true { fn name() { break; } }",
 	} {

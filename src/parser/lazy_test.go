@@ -45,7 +45,7 @@ func TestLazyIsContextual(t *testing.T) {
 }
 
 func TestInvalidLazyParameters(t *testing.T) {
-	for _, input := range []string{"fn(lazy x y) {}", "fn(lazy x,,) {}", "fn(lazy 1) {}", "macro(lazy x) {}"} {
+	for _, input := range []string{"fn(lazy x y) {}", "fn(lazy x,) {}", "fn(lazy 1) {}", "macro(lazy x) {}"} {
 		t.Run(input, func(t *testing.T) {
 			p := New(lexer.New(input))
 			p.ParseProgram()

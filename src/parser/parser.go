@@ -258,16 +258,6 @@ func (p *Parser) peekTokenIs(t token.TokenType) bool {
 	return p.peekToken.Type == t
 }
 
-// moreListItems consumes a separator after an item. A single trailing
-// comma leaves the closing delimiter for the caller to validate.
-func (p *Parser) moreListItems(end token.TokenType) bool {
-	if !p.peekTokenIs(token.COMMA) {
-		return false
-	}
-	p.nextToken()
-	return !p.peekTokenIs(end)
-}
-
 func (p *Parser) expectPeek(t token.TokenType) bool {
 	if p.peekTokenIs(t) {
 		p.nextToken()
@@ -560,9 +550,10 @@ func (p *Parser) parseFunctionParameters(callable token.TokenType) []*ast.Identi
 		}
 		names[ident.Value] = true
 		identifiers = append(identifiers, ident)
-		if !p.moreListItems(token.RPAREN) {
+		if !p.peekTokenIs(token.COMMA) {
 			break
 		}
+		p.nextToken()
 	}
 
 	if !p.expectPeek(token.RPAREN) {
@@ -651,7 +642,8 @@ func (p *Parser) parseExpressionList(end token.TokenType) []ast.Expression {
 	p.nextToken()
 	list = append(list, p.parseExpression(LOWEST))
 
-	for p.moreListItems(end) {
+	for p.peekTokenIs(token.COMMA) {
+		p.nextToken()
 		p.nextToken()
 		list = append(list, p.parseExpression(LOWEST))
 	}

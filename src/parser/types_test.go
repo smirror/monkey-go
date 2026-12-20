@@ -61,10 +61,10 @@ func TestFunctionTypeReturnPrecedence(t *testing.T) {
 
 func TestTypeSyntaxRejectsMalformedAnnotations(t *testing.T) {
 	for _, source := range []string{
-		"let x: = 1", "let x: Array[] = 1", "let x: Array[i64,,] = 1",
+		"let x: = 1", "let x: Array[] = 1", "let x: Array[i64,] = 1",
 		"let x: Array[i64 = 1", "let x: Array<i64> = 1", "let x: i64| = 1", "let x: fn(i64) = 1",
 		"let x: (i64,, Bool) = 1", "fn(x:) {}", "fn() -> {}",
-		"fn(x: i64,,) {}", "macro(x: i64) {}", "macro() -> i64 {}",
+		"fn(x: i64,) {}", "macro(x: i64) {}", "macro() -> i64 {}",
 		"1 |", "1 -> 2",
 	} {
 		t.Run(source, func(t *testing.T) {

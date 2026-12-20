@@ -16,7 +16,7 @@ func (p *Parser) parseArrayLiteral() ast.Expression {
 		return &ast.ArrayLiteral{Token: open}
 	}
 	p.nextToken()
-	first := p.parseArrayRow(true)
+	first := p.parseArrayRow()
 	if first == nil {
 		return nil
 	}
@@ -29,7 +29,7 @@ func (p *Parser) parseArrayLiteral() ast.Expression {
 	return p.parseMatrixRows(open, first)
 }
 
-func (p *Parser) parseArrayRow(first bool) []ast.Expression {
+func (p *Parser) parseArrayRow() []ast.Expression {
 	var row []ast.Expression
 	for {
 		value := p.parseExpression(LOWEST)
@@ -41,10 +41,6 @@ func (p *Parser) parseArrayRow(first bool) []ast.Expression {
 			return row
 		}
 		p.nextToken()
-		// Only the first row can still be an ordinary array.
-		if first && p.peekTokenIs(token.RBRACKET) {
-			return row
-		}
 		p.nextToken()
 	}
 }
@@ -57,7 +53,7 @@ func (p *Parser) parseMatrixRows(open token.Token, first []ast.Expression) ast.E
 			break
 		}
 		p.nextToken()
-		row := p.parseArrayRow(false)
+		row := p.parseArrayRow()
 		if row == nil {
 			return nil
 		}

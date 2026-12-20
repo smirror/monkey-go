@@ -134,5 +134,8 @@ func (p *Parser) parseQualifiedTagPattern(pattern *ast.Pattern, typ *ast.TypeExp
 		}
 		return true
 	}
-	return p.parseTagPayload(pattern)
+	if !p.expectPeek(token.LPAREN) {return false}
+	p.nextToken()
+	pattern.Payload=p.parsePattern()
+	return pattern.Payload!=nil && p.expectPeek(token.RPAREN)
 }

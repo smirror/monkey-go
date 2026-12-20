@@ -32,9 +32,10 @@ func (p *Parser) parseGenericParameterNames() ([]*ast.TypeExpression, bool) {
 		}
 		p.locate(param,start)
 		params = append(params, param)
-		if !p.moreListItems(token.RBRACKET) {
+		if !p.peekTokenIs(token.COMMA) {
 			break
 		}
+		p.nextToken()
 	}
 	return params, p.expectPeek(token.RBRACKET)
 }

@@ -131,20 +131,10 @@ func (p *Parser) parseTaggedPattern(pattern *ast.Pattern) bool {
 	pattern.Kind = map[string]ast.PatternKind{
 		"Some": ast.SomePattern, "Ok": ast.OkPattern, "Err": ast.ErrPattern,
 	}[pattern.Token.Literal]
-	return p.parseTagPayload(pattern)
-}
-
-func (p *Parser) parseTagPayload(pattern *ast.Pattern) bool {
 	if !p.expectPeek(token.LPAREN) {
 		return false
 	}
 	p.nextToken()
 	pattern.Payload = p.parsePattern()
-	if pattern.Payload == nil {
-		return false
-	}
-	if p.peekTokenIs(token.COMMA) {
-		p.nextToken()
-	}
-	return p.expectPeek(token.RPAREN)
+	return pattern.Payload != nil && p.expectPeek(token.RPAREN)
 }

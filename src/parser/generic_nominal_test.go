@@ -33,7 +33,7 @@ func TestGenericNominalSyntax(t *testing.T) {
 
 func TestMalformedGenericNominalSyntax(t *testing.T) {
 	for _, source:=range []string{
-		"struct Box[]{value:i64}","struct Box[T,T]{value:T}","enum E[T,,]{A}","Box[]{value:1}",
+		"struct Box[]{value:i64}","struct Box[T,T]{value:T}","enum E[T,]{A}","Box[]{value:1}",
 		"match x{E[i64]=>1}","method Box[i64].get(self)", "impl Box[i64]: {}",
 	}{
 		p:=New(lexer.New(source));p.ParseProgram()

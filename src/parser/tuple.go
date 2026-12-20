@@ -9,7 +9,11 @@ import (
 // A final comma is permitted; () remains Unit.
 func (p *Parser) parseTupleLiteral(opening token.Token, first ast.Expression) ast.Expression {
 	node := &ast.TupleLiteral{Token: opening, Elements: []ast.Expression{first}}
-	for p.moreListItems(token.RPAREN) {
+	for p.peekTokenIs(token.COMMA) {
+		p.nextToken()
+		if p.peekTokenIs(token.RPAREN) {
+			break
+		}
 		p.nextToken()
 		element := p.parseExpression(LOWEST)
 		if element == nil {

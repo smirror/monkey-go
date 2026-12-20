@@ -100,9 +100,10 @@ func (p *Parser) parseTypeArgumentList() []*ast.TypeExpression {
 			return nil
 		}
 		args = append(args, typ)
-		if !p.moreListItems(token.RBRACKET) {
+		if !p.peekTokenIs(token.COMMA) {
 			break
 		}
+		p.nextToken()
 	}
 	if !p.expectPeek(token.RBRACKET) {
 		return nil

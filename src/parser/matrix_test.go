@@ -29,7 +29,7 @@ func TestMatrixLiteralShapes(t *testing.T) {
 			checkSpanText(t, m.Span(), tc.source)
 		})
 	}
-	for _, source := range []string{"[]", "[1,]", "[1,2,]", "[1,2]", "[[1,2],[3]]"} {
+	for _, source := range []string{"[]", "[1,2]", "[[1,2],[3]]"} {
 		program := parseLocatedProgram(t, source)
 		if _, ok := program.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.ArrayLiteral); !ok {
 			t.Fatalf("ordinary array changed: %s", source)

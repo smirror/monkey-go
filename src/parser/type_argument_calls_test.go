@@ -12,7 +12,6 @@ func TestBracketCallCandidates(t *testing.T) {
 		value  bool
 	}{
 		{"f[i64](1)", 1, true},
-		{"f[i64,](1,)", 1, false},
 		{"lib.identity[i64](1)",1,true},
 		{"lib.identity[lib.Box[i64]](x)",1,true},
 		{"lib.identity[fn(i64)->i64](f)",1,false},

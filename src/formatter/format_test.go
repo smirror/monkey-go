@@ -20,8 +20,6 @@ func TestFormat(t *testing.T) {
 		{`print(f"{ {"key":42}.len() }")`, `print(f"{ {"key": 42}.len()}")`},
 		{`print(f"{1} + { {"key":42}.len() }")`, `print(f"{1} + { {"key": 42}.len()}")`},
 		{"macro inc(x)quote{unquote(x)+1}", "macro inc(x) quote { unquote(x) + 1 }"},
-		{"fn id[T,](v:T,){v} id[i64,](1,)", "fn id[T,](v: T,) { v } id[i64,](1,)"},
-		{"[1,2,]", "[1, 2,]"},
 		{"let twice=macro(x){x+x};twice(21)", "let twice = macro(x) { x + x }; twice(21)"},
 		{"while true{\nbreak\n1\n}", "while true {\n    break\n    1\n}"},
 		{"if a{1}else if let Some(x)=b{x}else{0}", "if a { 1 } else if let Some(x) = b { x } else { 0 }"},
