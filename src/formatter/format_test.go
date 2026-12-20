@@ -19,6 +19,7 @@ func TestFormat(t *testing.T) {
 		{`let s=f"v={1+ 2:04} and {f"{3}"}"`, `let s = f"v={1 + 2:04} and {f"{3}"}"`},
 		{`print(f"{ {"key":42}.len() }")`, `print(f"{ {"key": 42}.len()}")`},
 		{`print(f"{1} + { {"key":42}.len() }")`, `print(f"{1} + { {"key": 42}.len()}")`},
+		{"macro bind(n:ident,v:expr){let n=v}", "macro bind(n: ident, v: expr) { let n = v }"},
 		{"macro inc(x)quote{unquote(x)+1}", "macro inc(x) quote { unquote(x) + 1 }"},
 		{"let twice=macro(x){x+x};twice(21)", "let twice = macro(x) { x + x }; twice(21)"},
 		{"while true{\nbreak\n1\n}", "while true {\n    break\n    1\n}"},

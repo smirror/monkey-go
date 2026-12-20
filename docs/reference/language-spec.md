@@ -155,10 +155,10 @@ for example `fn[T: Reader](T) -> i64`.
 See [explicit generic declarations](explicit-generics.md). Angle-bracket type arguments are not
 accepted; ordinary >=, ||, and comparison expressions keep their meaning.
 Type names are not value identifiers; macro identifier parameters do not
-substitute type names. Macro parameter : ident remains a syntax annotation,
-not a type.
+substitute type names. Macro parameters use `: ident` and `: expr` to
+describe the syntax they accept in both execution modes.
 
-Unchecked execution rejects annotated declarations and function literals.
+Unchecked execution rejects type annotations on declarations and function literals.
 Use typed execution to check types before evaluating. Plain check parses
 and expands macros only; check --types also checks names and types.
 See [static type checking](type-checking.md).
@@ -432,7 +432,7 @@ twice(3 + 1); // 8
 ```
 
 ```monkey
-macro remember(name: ident, value) { let name = value; name + 1; };
+macro remember(name: ident, value: expr) { let name = value; name + 1; };
 remember(saved, 40); // 41
 saved; // 40
 ```
@@ -441,9 +441,10 @@ Top-level macro name(parameters) { ... } definitions are registered
 before runtime evaluation and removed from the executable program. Macro
 calls are expanded as syntax templates, outside-in, before evaluation; an
 unused argument is neither expanded nor executed. Repeated occurrences
-execute independently. Parameters marked name: ident accept identifier
-syntax and can explicitly substitute binding positions. Other parameters
-substitute expressions. Introduced names are hygienic, private to the
+execute independently. Macro parameter annotations describe syntax.
+`name: ident` accepts only an identifier and can substitute a binding
+position. `value: expr` and plain `value` both accept an expression,
+including in quoted macros. Introduced names are hygienic, private to the
 expansion; caller argument syntax keeps its context; free template names
 resolve at the top-level definition environment. Macro expansion does not
 create a function control boundary. Recursive expansion is bounded (32
