@@ -35,6 +35,32 @@ func TestEvalIntegerExpression(t *testing.T) {
 	}
 }
 
+func TestFixedIntegerArithmetic(t *testing.T) {
+	for _, input := range []string{
+		"i8(126) + i8(1) == i8(127)",
+		"u8(1) - u8(1) == u8(0)",
+		"u8(15) * u8(17) == u8(255)",
+		"i8(-7) / i8(3) == i8(-2)",
+		"i8(-7) % i8(3) == i8(-1)",
+		"-i8(127) == i8(-127)",
+	} {
+		t.Run(input, func(t *testing.T) {
+			testBooleanObject(t, evalOperatorInput(t, input), true)
+		})
+	}
+	for _, tt := range []struct{ input, want string }{
+		{"i8(127) + i8(1)", "integer overflow for i8"},
+		{"u8(0) - u8(1)", "integer overflow for u8"},
+		{"u8(16) * u8(16)", "integer overflow for u8"},
+		{"-i8(-128)", "integer overflow for i8"},
+		{"i8(-128) / i8(-1)", "integer overflow for i8"},
+		{"i8(1) / i8(0)", "division by zero"},
+		{"i8(1) % i8(0)", "modulo by zero"},
+	} {
+		t.Run(tt.input, func(t *testing.T) { checkOperatorError(t, tt.input, tt.want) })
+	}
+}
+
 func TestReturnStatements(t *testing.T) {
 	tests := []struct {
 		input    string
@@ -57,30 +83,15 @@ func TestReturnStatements(t *testing.T) {
 		`,
 			10,
 		},
-		//		{
-		//			`
-		//let f = fn(x) {
-		//  return x;
-		//  x + 10;
-		//};
-		//f(10);`,
-		//			10,
-		//		},
-		//		{
-		//			`
-		//let f = fn(x) {
-		//   let result = x + 10;
-		//   return result;
-		//   return 10;
-		//};
-		//f(10);`,
-		//			20,
-		//		},
+		{"let f = fn(x) { return x; 1 / 0 }; f(10) + 1", 11},
+		{"let f = fn(x) { let result = x + 10; return result; return 10 }; f(10)", 20},
+		{"let f = fn(x) { if x < 0 { return 0 } else if x > 0 { return x }; 1 }; f(42)", 42},
 	}
 
 	for _, tt := range tests {
-		evaluated := testEval(tt.input)
-		testIntegerObject(t, evaluated, tt.expected)
+		t.Run(tt.input, func(t *testing.T) {
+			testIntegerObject(t, evalOperatorInput(t, tt.input), tt.expected)
+		})
 	}
 }
 
@@ -257,6 +268,22 @@ func TestIfElseExpressions(t *testing.T) {
 			testUnitObject(t, evaluated)
 		}
 	}
+}
+
+func TestElseIfEvaluation(t *testing.T) {
+	for _, input := range []string{
+		"if true { 42 } else if missing { 0 } else { 1 }",
+		"if false { 0 } else if true { 42 } else { 1 / 0 }",
+		"if false { 0 } else if false { 1 } else { 42 }",
+		"if true { fn(x) { x + 2 } } else if false { 0 } else { 1 }(40)",
+		`if false { 0 } else if let Ok(n) = i64.parse("010") { n + 32 } else { 1 }`,
+		`if false { 0 } else if let Ok(n) = i8.parse("128") { 1 } else { 42 }`,
+	} {
+		t.Run(input, func(t *testing.T) {
+			testIntegerObject(t, evalOperatorInput(t, input), 42)
+		})
+	}
+	checkOperatorError(t, "if false { 0 } else if missing { 1 } else { 2 }", "identifier not found: missing")
 }
 
 func testBooleanObject(t *testing.T, obj object.Object, expected bool) bool {
