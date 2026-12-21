@@ -207,7 +207,7 @@ func TestUnionHoverAsAnnotation(t *testing.T) {
 		{"[42][0]", "x: None | i64"},
 		{"[fn(a:i64){a}][0]", "x: None | (fn(i64)->i64)"},
 		{"fn(a:i64){[42][a]}", "x: fn(i64)->None | i64"},
-		{"some([42][0])", "x: Option[None | i64]"},
+		{"some([42][0])", "x: Option<None | i64>"},
 	} {
 		w := project(t)
 		d := w.add("main.mk", "let x = "+tc.value)

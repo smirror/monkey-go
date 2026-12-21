@@ -69,7 +69,8 @@ type (
 )
 
 type Parser struct {
-	l *lexer.Lexer
+	angles []int
+	l      *lexer.Lexer
 
 	errors      []string
 	diagnostics []Diagnostic
@@ -194,7 +195,9 @@ func (p *Parser) parseStatementNode() ast.Statement {
 		}
 		return p.parseExpressionStatement()
 	case token.MACRO:
-		if p.peekTokenIs(token.IDENT) { return p.parseNamedMacroDeclaration() }
+		if p.peekTokenIs(token.IDENT) {
+			return p.parseNamedMacroDeclaration()
+		}
 		return p.parseExpressionStatement()
 	case token.RETURN:
 		return p.parseReturnStatement()
@@ -333,7 +336,20 @@ func (p *Parser) parseExpression(precedence int) ast.Expression {
 	}
 	p.locate(leftExp, start)
 
-	for !p.peekTokenIs(token.SEMICOLON) && precedence < p.peekPrecedence() {
+	for {
+		if p.peekTokenIs(token.LT) && precedence < INDEX {
+			switch leftExp.(type) {
+			case *ast.Identifier, *ast.FieldExpression:
+				if candidate := p.tryTypeArgumentCall(leftExp); candidate != nil {
+					leftExp = candidate
+					p.locate(leftExp, start)
+					continue
+				}
+			}
+		}
+		if precedence >= p.peekPrecedence() {
+			break
+		}
 		infix := p.infixParseFns[p.peekToken.Type]
 		if infix == nil {
 			return leftExp
@@ -457,7 +473,9 @@ func (p *Parser) parseIfExpression() ast.Expression {
 
 	pattern, condition := p.parseConditionalHeader()
 	expression.Condition = condition
-	if expression.Condition == nil { return nil }
+	if expression.Condition == nil {
+		return nil
+	}
 
 	if !p.expectPeek(token.LBRACE) {
 		return nil
@@ -595,7 +613,9 @@ func (p *Parser) parseParameterAnnotation(ident *ast.Identifier, callable token.
 		p.nextToken() // colon
 		p.nextToken()
 		ident.Annotation = p.parseCallableParameterType()
-		if ident.Annotation != nil { return ident }
+		if ident.Annotation != nil {
+			return ident
+		}
 		return nil
 	}
 	p.nextToken()
@@ -657,12 +677,6 @@ func (p *Parser) parseIndexExpression(left ast.Expression) ast.Expression {
 	if _, chained := left.(*ast.IndexExpression); chained {
 		p.addError("chained subscripts are not supported; use comma-separated coordinates in one pair of brackets", p.curToken)
 	}
-	switch left.(type) {
-	case *ast.Identifier, *ast.FieldExpression:
-		if candidate := p.tryTypeArgumentCall(left); candidate != nil {
-			return candidate
-		}
-	}
 	return p.parseValueIndex(left)
 }
 
@@ -717,9 +731,13 @@ func (p *Parser) parseHashMapLiteral() ast.Expression {
 		p.nextToken()
 		value := p.parseExpression(LOWEST)
 
-		if key == nil { return nil }
-		if value == nil { return nil }
-		hashMap.Pairs = append(hashMap.Pairs, ast.HashLiteralPair{Key:key, Value:value})
+		if key == nil {
+			return nil
+		}
+		if value == nil {
+			return nil
+		}
+		hashMap.Pairs = append(hashMap.Pairs, ast.HashLiteralPair{Key: key, Value: value})
 
 		if !p.peekTokenIs(token.RBRACE) && !p.expectPeek(token.COMMA) {
 			return nil

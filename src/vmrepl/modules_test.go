@@ -35,7 +35,7 @@ func TestVMImportedParser(t *testing.T) {
 func TestVMImportedDefinedCollection(t *testing.T) {
 	var out bytes.Buffer
 	s, files := newModuleFixture(map[string]string{
-		"lib.mk": `alias Raw=Array[u8]; type Bytes=Raw; const first=Bytes([1,2]); {"Raw":Raw,"Bytes":Bytes,"first":first}`,
+		"lib.mk": `alias Raw=Array<u8>; type Bytes=Raw; const first=Bytes([1,2]); {"Raw":Raw,"Bytes":Bytes,"first":first}`,
 	}, &out)
 	want(t, s, `let lib=import("lib.mk");let a=lib.Bytes([1,2]);a==lib.first`, "true")
 	want(t, s, `let mut copy=lib.Raw(a);copy[0]=255;(copy,lib.Raw(a))`, "([255, 2], [1, 2])")
@@ -74,19 +74,19 @@ func TestVMModuleImportedMethods(t *testing.T){
 	},&out)
 	want(t,s,`let lib=import("lib.mk");let p=lib.P{x:42};p.read()`,"42")
 	want(t,s,`let r:dyn lib.Reader=p;r.read()`,"42")
-	want(t,s,`fn get[T:lib.Reader](x:T)->i64{x.read()};get(p)`,"42")
+	want(t,s,`fn get<T:lib.Reader>(x:T)->i64{x.read()};get(p)`,"42")
 }
 
 func TestVMModuleGenericAndAssociatedMembers(t *testing.T){
 	var out bytes.Buffer
 	s,_:=newModuleFixture(map[string]string{
-		"lib.mk":`struct Box[T]{value:T};impl Box{const BASE=40;of(x:T)->Box[T]{Box[T]{value:x}};get(self)->T{self.value}};fn id[T](x:T)->T{x};{"Box":Box,"id":id}`,
+		"lib.mk":`struct Box<T>{value:T};impl Box{const BASE=40;of(x:T)->Box<T>{Box<T>{value:x}};get(self)->T{self.value}};fn id<T>(x:T)->T{x};{"Box":Box,"id":id}`,
 	},&out)
-	want(t,s,`let lib=import("lib.mk");const n=lib.Box[i64].BASE+2;n`,"42")
-	want(t,s,`lib.Box[i64].BASE`,"40")
-	want(t,s,`lib.Box[i64].of(42).get()`,"42")
+	want(t,s,`let lib=import("lib.mk");const n=lib.Box<i64>.BASE+2;n`,"42")
+	want(t,s,`lib.Box<i64>.BASE`,"40")
+	want(t,s,`lib.Box<i64>.of(42).get()`,"42")
 	want(t,s,`lib.id(42)`,"42")
-	want(t,s,`lib.id[Bool](true)`,"true")
+	want(t,s,`lib.id<Bool>(true)`,"true")
 }
 
 func TestVMModuleFailureDoesNotPublishNamespace(t *testing.T){
@@ -112,26 +112,26 @@ func TestVMModuleRejectsBeforeEffects(t *testing.T){
 }
 func TestVMModuleOwnerArguments(t *testing.T) {
 	s,_:=newModuleFixture(map[string]string{
-		"box.mk":`struct Box[T]{value:T};impl Box{const EMPTY:Array[T]=[]; count()->i64{Box[T].EMPTY.len()} id[U](x:U)->U{x} };{"Box":Box}`,
-		"re.mk":`let lib=import("box.mk");alias Numbers=lib.Box[i64];alias Re[T]=lib.Box[Array[T]];{"Numbers":Numbers,"Re":Re}`,
+		"box.mk":`struct Box<T>{value:T};impl Box{const EMPTY:Array<T>=[]; count()->i64{Box<T>.EMPTY.len()} id<U>(x:U)->U{x} };{"Box":Box}`,
+		"re.mk":`let lib=import("box.mk");alias Numbers=lib.Box<i64>;alias Re<T>=lib.Box<Array<T>>;{"Numbers":Numbers,"Re":Re}`,
 	},&bytes.Buffer{})
-	want(t,s,`let b=import("box.mk");const empty=b.Box[u8].EMPTY;empty`,"[]")
-	want(t,s,`let re=import("re.mk");const xs:Array[Array[Bool]]=re.Re[Bool].EMPTY;(xs,re.Numbers.EMPTY,re.Numbers.count())`,"([], [], 0)")
-	want(t,s,`let count=b.Box[Bool].count;(count(),b.Box[i64].id("a"),b.Box[String].id[Bool](true))`,"(0, a, true)")
+	want(t,s,`let b=import("box.mk");const empty=b.Box<u8>.EMPTY;empty`,"[]")
+	want(t,s,`let re=import("re.mk");const xs:Array<Array<Bool>>=re.Re<Bool>.EMPTY;(xs,re.Numbers.EMPTY,re.Numbers.count())`,"([], [], 0)")
+	want(t,s,`let count=b.Box<Bool>.count;(count(),b.Box<i64>.id("a"),b.Box<String>.id<Bool>(true))`,"(0, a, true)")
 }
 func TestVMPolymorphicModuleValues(t *testing.T){
 	s,_:=newModuleFixture(map[string]string{
-		"lib.mk":`fn make(x:i64)->fn[T](T)->i64{fn[U](y:U)->i64{x}};let get=make(42);{"make":make,"get":get}`,
+		"lib.mk":`fn make(x:i64)->fn<T>(T)->i64{fn<U>(y:U)->i64{x}};let get=make(42);{"make":make,"get":get}`,
 	},&bytes.Buffer{})
-	want(t,s,`fn use(f:fn[T](T)->i64)->i64{f(true)};()`,"()")
+	want(t,s,`fn use(f:fn<T>(T)->i64)->i64{f(true)};()`,"()")
 	want(t,s,`let lib=import("lib.mk");let f=lib.make(23);(use(f),use(lib.get),lib.get("x"))`,"(23, 42, 42)")
-	want(t,s,`let g=lib.get;(g[i64](1),f(2),g==f)`,"(42, 23, false)")
-	want(t,s,`fn newer[T](x:T)->i64{77};(use(newer),use(f))`,"(77, 23)")
+	want(t,s,`let g=lib.get;(g<i64>(1),f(2),g==f)`,"(42, 23, false)")
+	want(t,s,`fn newer<T>(x:T)->i64{77};(use(newer),use(f))`,"(77, 23)")
 }
 func TestRepeatedReceiverModules(t *testing.T){
 	s,_:=newModuleFixture(map[string]string{
-		"p.mk":`interface R{read(self)->i64};struct Pair[A,B]{a:A,b:B};impl[T] Pair[T,T]:R{read(self){42}};impl Pair[i64,Bool]:R{read(self){23}};method[T] Pair[T,T].pick(self)->T{self.a};{"R":R,"Pair":Pair}`,
+		"p.mk":`interface R{read(self)->i64};struct Pair<A,B>{a:A,b:B};impl<T> Pair<T,T>:R{read(self){42}};impl Pair<i64,Bool>:R{read(self){23}};method<T> Pair<T,T>.pick(self)->T{self.a};{"R":R,"Pair":Pair}`,
 	},&bytes.Buffer{})
-	want(t,s,`let lib=import("p.mk");fn get[T:lib.R](x:T)->i64{x.read()};let p=lib.Pair{a:1,b:2};(get(p),p.pick())`,"(42, 1)")
+	want(t,s,`let lib=import("p.mk");fn get<T:lib.R>(x:T)->i64{x.read()};let p=lib.Pair{a:1,b:2};(get(p),p.pick())`,"(42, 1)")
 	want(t,s,`let q=lib.Pair{a:1,b:true};let r:dyn lib.R=q;(get(q),r.read())`,"(23, 23)")
 }

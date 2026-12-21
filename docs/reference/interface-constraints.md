@@ -5,7 +5,7 @@ interface Reader {
     read(self) -> i64
 }
 
-fn read[T: Reader](value: T) {
+fn read<T: Reader>(value: T) {
     value.read()
 }
 
@@ -29,7 +29,7 @@ impl Signal: Reader {
 }
 
 read(Number { value: 42 }); // 42
-read[Signal](Signal.Value(21)); // 21
+read<Signal>(Signal.Value(21)); // 21
 ```
 
 ## Contract and syntax
@@ -75,7 +75,7 @@ syntax and its conditional receiver rules are unchanged.
 ## Generic checking
 
 A quantified parameter may name one or more previously declared interfaces:
-`fn read[T: Reader](value: T)` or `fn transfer[T: Reader + Writer](value: T)`.
+`fn read<T: Reader>(value: T)` or `fn transfer<T: Reader + Writer>(value: T)`.
 A conjunction requires explicit conformance to every named contract. Bound
 order and repetitions do not change quantified identity. Methods from all
 bounds are available, but conflicting signatures for one name are rejected. The ordinary [generic signature inference](explicit-generics.md)
@@ -83,15 +83,15 @@ rules apply. Call-site type arguments are inferred or given explicitly.
 
 ```monkey
 interface Reader { read(self) -> i64 }
-fn double[T: Reader](value: T) { value.read() * 2 }
-fn compare[A: Reader, B: Reader](a: A, b: B) { a.read() == b.read() }
-fn same[T: Reader](a: T, b: T) { a.read() == b.read() }
+fn double<T: Reader>(value: T) { value.read() * 2 }
+fn compare<A: Reader, B: Reader>(a: A, b: B) { a.read() == b.read() }
+fn same<T: Reader>(a: T, b: T) { a.read() == b.read() }
 ```
 
 Declare separate named parameters when the argument types may differ.
 `compare` accepts independently chosen implementing types; `same` requires
 a single common type. Explicit type arguments follow the declaration order,
-and omitted type arguments are inferred. Use `fn[T: Reader](T) -> i64`
+and omitted type arguments are inferred. Use `fn<T: Reader>(T) -> i64`
 for a quantified callable annotation. The former anonymous bound spelling
 `x: impl Reader` is rejected; migrate to an explicit named binder.
 This does not change dynamic interface values (`dyn Reader`) or
@@ -117,17 +117,17 @@ There are no parameters after `self`.
 
 | Receiver | Available requirements |
 | --- | --- |
-| String | `len(self) -> i64`, `iter(self) -> Iterator[String]` |
-| Array[T] | `len(self) -> i64`, `iter(self) -> Iterator[T]` |
-| Range | `iter(self) -> Iterator[i64]` |
-| HashMap[K, V], Tuple | `len(self) -> i64` |
+| String | `len(self) -> i64`, `iter(self) -> Iterator<String>` |
+| Array&lt;T> | `len(self) -> i64`, `iter(self) -> Iterator<T>` |
+| Range | `iter(self) -> Iterator<i64>` |
+| HashMap&lt;K, V>, Tuple | `len(self) -> i64` |
 
 ```monkey
-interface Rows { iter(self) -> Iterator[i64] }
+interface Rows { iter(self) -> Iterator<i64> }
 impl [i64]: Rows {}
 impl Range: Rows {}
 
-fn firstTwo[T: Rows](source: T) {
+fn firstTwo<T: Rows>(source: T) {
     source.iter().take(2).collect()
 }
 
@@ -135,9 +135,9 @@ let runtime: dyn Rows = range(4);
 (firstTwo([3, 4, 5]), firstTwo(runtime)) // ([3, 4], [0, 1])
 ```
 
-`impl [i64]: Rows {}` and `impl Array[i64]: Rows {}` register the same
+`impl [i64]: Rows {}` and `impl Array<i64>: Rows {}` register the same
 receiver. A second declaration is an error, as is a second spelling through
-an alias. This registration does not cover `Array[String]`. A defined type
+an alias. This registration does not cover `Array<String>`. A defined type
 retains its own identity. A built-in impl cannot add a method, replace one
 or bind receiver type parameters. Use a named type for custom behavior.
 
@@ -150,7 +150,7 @@ Identically shaped interfaces retain distinct identities.
 ## Choosing a contract
 
 The closed result of `Rows.iter` fixes the element type for generic and
-dynamic calls. When the element type varies, pass an `Iterator[T]`
+dynamic calls. When the element type varies, pass an `Iterator<T>`
 directly. The [iterator factory](iterator.md) lets a user-defined collection
 provide one with a normal method.
 
@@ -191,18 +191,18 @@ witnesses and dynamic dispatch. A [typed module](typed-modules.md)
 activates exported implementations through a direct root import.
 
 A concrete application can implement a contract, for example
-`impl Box[i64]: Reader { read(self) { self.value } }`.
+`impl Box<i64>: Reader { read(self) { self.value } }`.
 This does not register an implementation for other type arguments.
 
 Public interface contracts can be exported by a checked module and used as
-`impl Type: lib.Reader` or `fn f[T: lib.Reader](x: T)`. See [typed modules](typed-modules.md) for
+`impl Type: lib.Reader` or `fn f<T: lib.Reader>(x: T)`. See [typed modules](typed-modules.md) for
 activation, ownership, and initialization rules.
 
 ## Family-wide explicit implementations
 
 ```monkey
 interface Reader { read(self) -> i64 }
-struct Box[T] { value: T }
+struct Box<T> { value: T }
 impl Box: Reader {
     read(self) { 42 }
 }
@@ -212,14 +212,14 @@ box.read() // 42
 
 A family-wide implementation must satisfy every requirement
 for every receiver application satisfying its declared receiver bounds. Receiver parameters can appear under nominal or structural constructors.
-A repeated parameter such as `Pair[T,T]` requires the same static type at
-both positions. `Pair[i64,Bool]` is disjoint from that pattern, while
-`Pair[i64,U]` overlaps at `U=i64`. The checker tests for a finite common
+A repeated parameter such as `Pair<T,T>` requires the same static type at
+both positions. `Pair<i64,Bool>` is disjoint from that pattern, while
+`Pair<i64,U>` overlaps at `U=i64`. The checker tests for a finite common
 instance and rejects overlaps without choosing a priority. Bounds alone
 do not make two patterns disjoint. It may reuse a previously declared
 family-wide method if its specialized bound signature exactly matches
 the closed interface requirement. Overlapping concrete/family-wide impls
-are rejected. Conditional implementations such as `impl[T:Reader]` are supported.
+are rejected. Conditional implementations such as `impl<T:Reader>` are supported.
 Generic interface requirements remain unsupported. Disjoint partial
 receiver implementations may coexist. Exporting the
 family makes checked methods and explicit conformance available to
@@ -232,12 +232,12 @@ interface Reader { read(self) -> i64 }
 struct Number { value: i64 }
 impl Number: Reader { read(self) { self.value } }
 
-struct Box[T] { value: T }
-impl[T: Reader] Box[T]: Reader {
+struct Box<T> { value: T }
+impl<T: Reader> Box<T>: Reader {
     read(self) { self.value.read() }
 }
 
-fn read[R: Reader](x: R) -> i64 { x.read() }
+fn read<R: Reader>(x: R) -> i64 { x.read() }
 read(Box { value: Number { value: 42 } }) // 42
 // read(Box { value: true }) is a type error.
 ```
@@ -262,6 +262,6 @@ ordering or fallback.
 
 For an unconditional family implementation, `impl Box: Reader { ... }`
 inherits `Box`'s declaration parameters. It is equivalent to the explicit
-`impl[T] Box[T]: Reader` spelling. Conditional and concrete receiver
+`impl<T> Box<T>: Reader` spelling. Conditional and concrete receiver
 implementations retain their existing forms. Standalone `method`
 declarations remain the primary syntax for type-specific instance methods.

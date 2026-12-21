@@ -10,10 +10,10 @@ func TestModuleExports(t *testing.T) {
 	const lib = `interface Read { get(self)->i64 }
 alias Count = i64
 type OrderId = i64
-struct Pair[T] { value:T }
-alias List[T] = [T]
-enum Box[K,V] { Empty, Full(K,V) }
-fn id[T](v:T) -> T { v }
+struct Pair<T> { value:T }
+alias List<T> = [T]
+enum Box<K,V> { Empty, Full(K,V) }
+fn id<T>(v:T) -> T { v }
 let secret = 40
 {"Read":Read,"Count":Count,"OrderId":OrderId,"Box":Box,"Pair":Pair,"List":List,"identifier":id,"answer":secret+2,"item":[secret][0]}`
 	file := &countingModuleSource{reads: map[string]int{}, files: memoryModules{"lib.mk": lib}}
@@ -38,7 +38,7 @@ func checkExportDetails(t *testing.T, got []ModuleExport, lib string) {
 	for _, e := range got {
 		signatures = append(signatures, e.Signature)
 	}
-	want := []string{"interface Read", "type Count (i64)", "type OrderId", "type Box[K,V]", "type Pair[T]", "alias List[T] = Array[T]", "identifier: fn[T](T)->T", "answer: i64", "item: None | i64"}
+	want := []string{"interface Read", "type Count (i64)", "type OrderId", "type Box<K,V>", "type Pair<T>", "alias List<T> = Array<T>", "identifier: fn<T>(T)->T", "answer: i64", "item: None | i64"}
 	if !slices.Equal(signatures, want) {
 		t.Fatal(signatures)
 	}

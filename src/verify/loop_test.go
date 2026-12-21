@@ -56,7 +56,7 @@ func TestBoundedLoopsZ3(t *testing.T) {
 		options verify.Options
 		want verify.Status
 	}{
-		{"if let","fn f(x:Option[i64]) {if let Some(n)=x {n==n} else {true}}",verify.Options{Function:"f",Prove:true},verify.Verified},
+		{"if let","fn f(x:Option<i64>) {if let Some(n)=x {n==n} else {true}}",verify.Options{Function:"f",Prove:true},verify.Verified},
 		{"while let",boundedPattern,verify.Options{Function:"f",Prove:true,MaxLoopIterations:3},verify.Verified},
 		{"while let cutoff",boundedPattern,verify.Options{Function:"f",Prove:true,MaxLoopIterations:2},verify.Failed},
 		{"while let false","fn f()->Bool{let mut n=0;while let false=(n>0){n+=1};n==1}",verify.Options{Function:"f",Prove:true,MaxLoopIterations:1},verify.Verified},

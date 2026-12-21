@@ -74,7 +74,7 @@ func ReadBytes(access fileio.Access) object.BuiltinFunction {
 func WriteBytes(access fileio.Access) object.BuiltinFunction {
 	return func(args ...object.Object) object.Object {
 		if len(args) != 2 {
-			return runtimeError("writeBytes requires a path and Array[u8]")
+			return runtimeError("writeBytes requires a path and Array<u8>")
 		}
 		path, ok := args[0].(*object.String)
 		if !ok {

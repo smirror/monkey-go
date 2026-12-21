@@ -13,7 +13,7 @@ func TestDefinedConstantTypes(t *testing.T){
 		{`type Id=u8;const a=Id(20);const b=a+22;b`,"Id"},
 		{`type Id=u8;const a=Id(42);const b=u8(a);b`,"u8"},
 		{`type Name=String;type Safe=Name;const a:Safe="a";const b=a+"b";b`,"Safe"},
-		{`type Name=String;const a:Array[Name]=["a","b"];a`,"Array[Name]"},
+		{`type Name=String;const a:Array<Name>=["a","b"];a`,"Array<Name>"},
 		{`type Flag=Bool;const a:Flag=true;const b=Bool(a);b`,"Bool"},
 		{`type Amount=f32;const a:Amount=1.25;const b=a*2;b`,"Amount"},
 		{`type Id=i64;const a=Id(1);const b=a==1;b`,"Bool"},

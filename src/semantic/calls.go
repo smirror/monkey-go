@@ -8,7 +8,11 @@ import (
 
 func (r *resolver) call(node *ast.CallExpression, ctx context) {
 	var sig signature
-	if r.typeCall(node, ctx) { sig=signature{known:true} } else { sig=r.resolveCallTarget(node.Function,ctx) }
+	if r.typeCall(node, ctx) {
+		sig = signature{known: true}
+	} else {
+		sig = r.resolveCallTarget(node.Function, ctx)
+	}
 	call := Call{Arguments: make([]Argument, len(node.Arguments))}
 	for i, expr := range node.Arguments {
 		mode := sig.mode(i)
@@ -23,13 +27,19 @@ func (r *resolver) call(node *ast.CallExpression, ctx context) {
 // Bare calls retain ordinary lexical value lookup. If no value is visible,
 // a declared type or a supported scalar type can name a conversion.
 func (r *resolver) typeCall(node *ast.CallExpression, ctx context) bool {
-	name,ok:=node.Function.(*ast.Identifier)
-	if !ok {return false}
-	if _,value:=ctx.scope.resolve(name.Symbol()); value || r.state.builtins[name.Value]!=0 {return false}
-	_,declared:=r.state.typeShapes[name.Value]
-	primitive,_:=types.SourcePrimitive(name.Value)
-	if !declared && !types.ScalarConversionTarget(primitive) {return false}
-	r.result.TypeCalls[node]=true
+	name, ok := node.Function.(*ast.Identifier)
+	if !ok {
+		return false
+	}
+	if _, value := ctx.scope.resolve(name.Symbol()); value || r.state.builtins[name.Value] != 0 {
+		return false
+	}
+	_, declared := r.state.typeShapes[name.Value]
+	primitive, _ := types.SourcePrimitive(name.Value)
+	if !declared && !types.ScalarConversionTarget(primitive) {
+		return false
+	}
+	r.result.TypeCalls[node] = true
 	return true
 }
 
@@ -79,35 +89,26 @@ func (r *resolver) resolveCallTarget(expr ast.Expression, ctx context) signature
 		return signature{}
 	}
 	index, ok := expr.(*ast.IndexExpression)
-	if !ok || len(index.TypeArguments) == 0 {
+	if !ok {
 		r.expression(expr, ctx)
 		return r.callableSignature(expr)
 	}
-	return r.bracketCallTarget(index,ctx)
-}
-
-func (r *resolver) bracketCallTarget(index *ast.IndexExpression,ctx context)signature{
-	if r.memberBracket(index,ctx) {return signature{}}
+	if len(index.TypeArguments) == 0 {
+		r.expression(index.Left, ctx)
+		if r.callableSignature(index.Left).known {
+			r.errorAt(index.Token.Span, "use <...> instead of [...] for explicit type arguments")
+			return signature{}
+		}
+		r.subscriptCoordinates(index.Indices(), ctx)
+		return signature{}
+	}
+	if r.memberBracket(index, ctx) {
+		return signature{}
+	}
 	r.expression(index.Left, ctx)
-	sig := r.callableSignature(index.Left)
-	if index.Index == nil || r.knownUserCallable(index.Left, sig) {
-		r.result.TypeApplications[index] = true
-		for _,arg:=range index.TypeArguments {r.typeSyntax(arg,ctx)}
-		return sig
+	r.result.TypeApplications[index] = true
+	for _, arg := range index.TypeArguments {
+		r.typeSyntax(arg, ctx)
 	}
-	if !sig.known && ambiguousBindingCall(index){
-		r.bracketAlternatives(index,ctx)
-		return sig
-	}
-	r.subscriptCoordinates(index.Indices(), ctx)
-	return signature{}
-}
-
-func (r *resolver) knownUserCallable(expr ast.Expression, sig signature) bool {
-	name, ok := expr.(*ast.Identifier)
-	if !ok || !sig.known {
-		return false
-	}
-	binding := r.result.Bindings[r.result.References[name].Binding]
-	return binding.Kind != BuiltinBinding
+	return r.callableSignature(index.Left)
 }

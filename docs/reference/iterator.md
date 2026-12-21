@@ -28,7 +28,7 @@ range(1000000).iter().filter(fn(x) { x > 10 }).take(3).collect()
 ```
 
 Array.map/filter remain eager. Explicit iter() on an Array, Range or String creates
-a reusable Iterator[T] description. map, filter and take create new
+a reusable Iterator&lt;T> description. map, filter and take create new
 descriptions; collect and for-in create a new cursor per traversal and
 execute each callback only when demanded. take requires a nonnegative i64
 count. A loop break or completed take stops pulling upstream values.
@@ -58,13 +58,13 @@ numbered.zip(tags).collect() // [((0, a), first), ((1, 日), second)]
 numbered.collect() // [(0, a), (1, 日), (2, 本)]
 ```
 
-For a receiver of type `Iterator[T]`, these methods return reusable plans.
+For a receiver of type `Iterator<T>`, these methods return reusable plans.
 
 | Method | Result | Per-traversal state |
 | --- | --- | --- |
-| `enumerate()` | `Iterator[(i64, T)]` | One counter starting at zero. Requesting a value beyond the largest i64 index fails. |
-| `zip(other: Iterator[U])` | `Iterator[(T, U)]` | One cursor per input, even when both inputs are the same plan. |
-| `flatMap(f: fn(T) -> Iterator[U])` | `Iterator[U]` | The outer cursor and at most one active inner cursor at a time. |
+| `enumerate()` | `Iterator<(i64, T)>` | One counter starting at zero. Requesting a value beyond the largest i64 index fails. |
+| `zip(other: Iterator<U>)` | `Iterator<(T, U)>` | One cursor per input, even when both inputs are the same plan. |
+| `flatMap(f: fn(T) -> Iterator<U>)` | `Iterator<U>` | The outer cursor and at most one active inner cursor at a time. |
 
 The receiver and argument expressions run once, left to right, when the
 plan is built. No elements are pulled until traversal. For each requested
@@ -90,7 +90,7 @@ Use `.iter()` to supply an Array, Range or String. For two arrays,
 ## Choosing the source
 
 `for` accepts an Array, a Range or an Iterator. For other sources, call
-an explicit method that returns `Iterator[T]`. The loop never invokes a method
+an explicit method that returns `Iterator<T>`. The loop never invokes a method
 by name. A user method named `iter` has the same rules as any other method.
 
 | Source | Expression | Element |
@@ -115,9 +115,9 @@ let pairs = {3: 30, 1: 10}.entries().iter().collect();
 
 `Iterator.unfold(seed, step)` evaluates the seed and the function expression
 once, left to right. If the seed has type `S`, the step has type
-`fn(S) -> Option[(T, S)]`. Each pull returns one element and the next state
+`fn(S) -> Option<(T, S)>`. Each pull returns one element and the next state
 in `Some((item, next))`, or ends the traversal with `None`. Supply the element
-type as `Iterator[T].unfold(...)` or in a binding annotation when inference
+type as `Iterator<T>.unfold(...)` or in a binding annotation when inference
 needs it. The factory is called directly.
 
 For example, a tree can expose its values in depth-first order. Each cursor
@@ -125,8 +125,8 @@ starts with its own stack containing the root. Pushing children in reverse
 order visits the leftmost child first.
 
 ```monkey
-struct Node[T] { value: T, children: [Node[T]] }
-method[T] Node[T].iter(self) -> Iterator[T] {
+struct Node<T> { value: T, children: [Node<T>] }
+method<T> Node<T>.iter(self) -> Iterator<T> {
     Iterator.unfold([self], fn(stack) {
         let node = stack.last()?
         let mut rest = stack[:-1]
@@ -134,8 +134,8 @@ method[T] Node[T].iter(self) -> Iterator[T] {
         some((node.value, rest))
     })
 }
-let left = Node[i64] { value: 2, children: [] }
-let right = Node[i64] { value: 3, children: [] }
+let left = Node<i64> { value: 2, children: [] }
+let right = Node<i64> { value: 3, children: [] }
 let tree = Node { value: 1, children: [left, right] }
 let walk = tree.iter();
 (walk.take(2).collect(), walk.collect()) // ([1, 2], [1, 2, 3])

@@ -2,12 +2,12 @@
 
 ```monkey
 alias UserId = i64;
-alias Entry = Tuple[UserId, String];
-alias Identity = fn[T](T) -> T;
+alias Entry = Tuple<UserId, String>;
+alias Identity = fn<T>(T) -> T;
 let id: UserId = 42;
 let entry: Entry = (id, "text");
-let f: Identity = fn[U](x: U) -> U { x };
-f[UserId](entry[0]);
+let f: Identity = fn<U>(x: U) -> U { x };
+f<UserId>(entry[0]);
 ```
 
 `alias Name = Type` declares a transparent type alias. It preserves the
@@ -40,25 +40,25 @@ let users: {String: i64} = {"alice": 42}
 let point: (i64, i64) = (10, 20)
 let name: String? = none()
 alias Groups = {String: [i64?]}
-fn lookup[T](value: T?) -> T? { value }
+fn lookup<T>(value: T?) -> T? { value }
 ```
 
 The short forms are exactly the existing Array, Matrix, HashMap, Tuple and
-Option types. `[T;]` is `Matrix[T]`, distinct from `[[T]]`; `[T; N]` is not
+Option types. `[T;]` is `Matrix<T>`, distinct from `[[T]]`; `[T; N]` is not
 supported. Long spellings remain accepted and are used in canonical diagnostics
 and AST rendering. In type positions, `(T)` is grouping, `(T,)` is a
-one-element tuple, `()` is Unit, and `T??` is `Option[Option[T]]`.
-`(A | B)?` applies Option to the union; `A? | B` is a union of Option[A]
-and B. `fn()->T?` returns Option[T], whereas `(fn()->T)?` is an Option
+one-element tuple, `()` is Unit, and `T??` is `Option<Option<T>>`.
+`(A | B)?` applies Option to the union; `A? | B` is a union of Option&lt;A>
+and B. `fn()->T?` returns Option&lt;T>, whereas `(fn()->T)?` is an Option
 of a function. The postfix question mark in an executable expression still
 propagates Option/Result failure. Array indexing and HashMap semantics,
 generic binders, and all type checking rules are unchanged.
 
 ## Fixed-rank Tensor spelling
 
-`Tensor[T, N]` accepts integer literal ranks from 0 through 64.
-Ranks 1 and 2 are equivalent to `Array[T]` and `Matrix[T]` respectively.
-An annotation of type `Tensor[T]` can erase the fixed rank.
+`Tensor<T, N>` accepts integer literal ranks from 0 through 64.
+Ranks 1 and 2 are equivalent to `Array<T>` and `Matrix<T>` respectively.
+An annotation of type `Tensor<T>` can erase the fixed rank.
 See [dense tensors](dense-tensor.md) for rank checks and shape inference.
 
 ## Independent types
@@ -136,7 +136,7 @@ recoverable `T.parse(text)` member, including chained numeric bases.
 ### Composite and callable bases
 
 ```monkey
-alias Raw = Array[i64];
+alias Raw = Array<i64>;
 type Scores = Raw;
 let scores = Scores([10, 20]);
 let mut copy = Raw(scores);
@@ -224,8 +224,8 @@ mutually recursive layouts across independently checked modules remain
 unsupported.
 
 ```monkey
-struct Root { child: Option[Branch[i64]] }
-struct Branch[T] { value: T, parent: Option[Root] }
+struct Root { child: Option<Branch<i64>> }
+struct Branch<T> { value: T, parent: Option<Root> }
 let root = Root {
     child: some(Branch { value: 42, parent: none() })
 }
@@ -261,9 +261,9 @@ None, an empty Array/HashMap and a terminal variant can terminate recursion.
 Empty Matrix and Tensor shapes can also terminate recursion.
 
 ```monkey
-struct Tree { value: i64, children: Array[Tree] }
+struct Tree { value: i64, children: Array<Tree> }
 struct A { b: B }
-struct B { a: Option[A] }
+struct B { a: Option<A> }
 
 let leaf = Tree { value: 42, children: [] }
 let x = A { b: B { a: none() } }
@@ -283,14 +283,14 @@ supports direct and mutual recursion through product and sum types.
 ## Generic nominal types
 
 ```monkey
-struct Box[T] { value: T }
-struct Pair[A, B] { first: A, second: B }
+struct Box<T> { value: T }
+struct Pair<A, B> { first: A, second: B }
 
-let a = Box[i64] { value: 42 };
+let a = Box<i64> { value: 42 };
 let b = Box { value: "text" };
-let c: Box[u8] = Box { value: 255 };
+let c: Box<u8> = Box { value: 255 };
 
-fn get[T](box: Box[T]) {
+fn get<T>(box: Box<T>) {
     box.value
 }
 
@@ -300,21 +300,21 @@ get(b); // text
 
 Generic Struct and Enum declarations have an immutable declaration identity.
 Every argument participates in the applied type's identity, even when unused.
-Applications are invariant; `Box[i64]` and `Box[u8]` are distinct types.
+Applications are invariant; `Box<i64>` and `Box<u8>` are distinct types.
 Type annotations require all type arguments. Constructors can infer arguments
 from initializers/payloads or an expected application of the same declaration.
 If inference cannot determine the concrete runtime layout, an annotation is
 required. A closed type alias preserves the application identity.
 
-Generic functions can consume values of `Box[T]`, including reading and
+Generic functions can consume values of `Box<T>`, including reading and
 updating their fields under the ordinary value rules. Generic functions can
 also construct nominal applications using their type parameters. Checked
 callable signatures instantiate concrete layouts before execution; no
 runtime inference from payload values is needed.
 
 ```monkey
-struct Box[T] { value: T }
-fn wrap[T](x: T) -> Box[T] { Box[T] { value: x } }
+struct Box<T> { value: T }
+fn wrap<T>(x: T) -> Box<T> { Box<T> { value: x } }
 wrap(42).value; // 42
 wrap("text").value; // text
 ```
@@ -359,7 +359,7 @@ See [member access](member-access.md).
 ## Module-qualified types
 
 A typed module may export a concrete type or generic nominal family. Use
-`lib.Point`, `lib.Box[i64]` in annotations, and `lib.Point { ... }` in
+`lib.Point`, `lib.Box<i64>` in annotations, and `lib.Point { ... }` in
 construction. A local alias `alias Point = lib.Point` preserves nominal
 identity. See [typed modules](typed-modules.md) for visibility and the
 static-only export contract.
@@ -367,20 +367,20 @@ static-only export contract.
 ## Recursive generic declarations
 
 ```monkey
-enum List[T] { Nil, Cons(T, List[T]) }
+enum List<T> { Nil, Cons(T, List<T>) }
 
-fn length[T](xs: List[T]) -> i64 {
+fn length<T>(xs: List<T>) -> i64 {
     match xs {
-        List[T].Nil => 0,
-        List[T].Cons(_, tail) => 1 + length(tail),
+        List<T>.Nil => 0,
+        List<T>.Cons(_, tail) => 1 + length(tail),
     }
 }
 
-length(List.Cons(20, List.Cons(22, List[i64].Nil))) // 2
+length(List.Cons(20, List.Cons(22, List<i64>.Nil))) // 2
 
-struct Node[T] { value: T, next: Option[Node[T]] }
-struct A[T] { b: B[T] }
-struct B[U] { a: Option[A[U]] }
+struct Node<T> { value: T, next: Option<Node<T>> }
+struct A<T> { b: B<T> }
+struct B<U> { a: Option<A<U>> }
 ```
 
 Generic struct and enum declarations reserve their family identities
@@ -390,21 +390,21 @@ generic applications keep the ordinary type argument rules. The same
 forward declaration group boundaries described above apply.
 
 ```monkey
-enum Alternating[X, Y] {
+enum Alternating<X, Y> {
     End(X),
-    Next(X, Alternating[Y, X])
+    Next(X, Alternating<Y, X>)
 }
-struct Fixed[T] { value: T, next: Option[Fixed[i64]] }
-struct A[T] { next: Option[B[Array[T]]] }
-struct B[U] { next: Option[A[i64]] }
+struct Fixed<T> { value: T, next: Option<Fixed<i64>> }
+struct A<T> { next: Option<B<Array<T>>> }
+struct B<U> { next: Option<A<i64>> }
 ```
 
 The checker builds a dependency graph between type parameters. A direct
 parameter use does not grow the type; a use inside another type
 constructor is conservatively treated as growth. A closed argument
 resets the dependency. A cycle containing a growing edge is rejected
-before expanding layouts (for example, `Node[Array[T]]` on a recursive
-path back to Node[T]). Permutations, projections, duplication and fixed
+before expanding layouts (for example, `Node<Array<T>>` on a recursive
+path back to Node&lt;T>). Permutations, projections, duplication and fixed
 arguments do not inherently cause growth. The check is conservative:
 some normalizing constructions that would reach a fixed point are still
 rejected. Finite recursive validation also has an explicit limit of
@@ -439,11 +439,11 @@ same rule. A type name is still not a runtime value.
 ## Generic transparent aliases
 
 ```monkey
-alias StringMap[T] = HashMap[String, T];
-alias ParseResult[T] = Result[T, String];
-alias Pair[A,B] = Tuple[A,B];
-let users: StringMap[i64] = {"alice": 42};
-fn wrap[T](x:T) -> Pair[T,Bool] { (x,true) }
+alias StringMap<T> = HashMap<String, T>;
+alias ParseResult<T> = Result<T, String>;
+alias Pair<A,B> = Tuple<A,B>;
+let users: StringMap<i64> = {"alice": 42};
+fn wrap<T>(x:T) -> Pair<T,Bool> { (x,true) }
 ```
 
 A generic alias is a transparent checked type template, not a new nominal
@@ -459,6 +459,6 @@ annotations, callable type aliases, and explicit record construction/patterns.
 Modules can export a generic alias or a closed application. An imported
 alias uses the same explicit type arguments and expansion limits as a local
 alias. Associated operations require explicit alias arguments, as in
-[`Wrapped[i64].of(42)`](member-access.md). `Wrapped.of(42)` cannot infer
+[`Wrapped<i64>.of(42)`](member-access.md). `Wrapped.of(42)` cannot infer
 the alias arguments. The compiler and verifier see expanded
 existing types, with no separate runtime representation or new opcodes.

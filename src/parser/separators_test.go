@@ -7,7 +7,7 @@ import (
 
 func TestRequiredSeparators(t *testing.T) {
 	for _, src := range []string{
-		"[1,]", "f(1,)", "fn(x,) {}", "id[i64,](1)", "let x: Array[i64,] = [1]",
+		"[1,]", "f(1,)", "fn(x,) {}", "id<i64,>(1)", "let x: Array<i64,> = [1]",
 		"match v { Some(x,) => x, None => 0 }", "match v { Result.Ok(x,) => x }",
 		"match x { true => 1\nfalse => 2 }",
 		"match x { true => if y { 1 } else { 0 } false => 2 }",

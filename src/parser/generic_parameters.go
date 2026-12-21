@@ -9,7 +9,7 @@ import (
 // A nonempty list of names with optional named interface bounds.
 // Explicit type arguments at call sites keep the existing type grammar.
 func (p *Parser) parseGenericParameterNames() ([]*ast.TypeExpression, bool) {
-	p.nextToken() // [
+	p.openAngle()
 	names := make(map[string]bool)
 	var params []*ast.TypeExpression
 	for {
@@ -37,5 +37,5 @@ func (p *Parser) parseGenericParameterNames() ([]*ast.TypeExpression, bool) {
 		}
 		p.nextToken()
 	}
-	return params, p.expectPeek(token.RBRACKET)
+	return params, p.closeAngle()
 }

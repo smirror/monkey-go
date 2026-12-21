@@ -47,11 +47,11 @@ func TestInlineContractMatchesExternal(t *testing.T) {
 }
 
 func TestOptionContract(t *testing.T) {
-	const header = "fn lookup(x:i64)->Option[i64]"
+	const header = "fn lookup(x:i64)->Option<i64>"
 	const body = "{[10,0,30].get(x)}"
 	const post = "r.isSome() == (x >= -3 && x < 3) && (r.unwrapOr(-1) == 0) == (x == -2 || x == 1)"
 	inline := header + " ensures(r){" + post + "}" + body
-	external := header + body + ";fn exact(x:i64,r:Option[i64])->Bool{" + post + "}"
+	external := header + body + ";fn exact(x:i64,r:Option<i64>)->Bool{" + post + "}"
 	opts := verify.Options{Function: "lookup"}
 	got := build(t, inline, opts)
 	checkContractLayout(t, inline, opts, got)
@@ -89,10 +89,10 @@ func TestInlineContractSelection(t *testing.T) {
 		{"fn f(x:i64)->i64 ensures(r){r>x}{x+1};fn pre(x:i64){x<4}", verify.Options{Function: "f", Requires: "pre"}, verify.Verified},
 		{"fn requires(ensures:u8)->u8 {ensures}", verify.Options{Function: "requires"}, verify.Verified},
 		{"fn f()->i64 requires{true} ensures(r){r==42}{42}", verify.Options{Function: "f"}, verify.Verified},
-		{"fn f(x:Option[i64])->Option[i64] ensures(v){v==x}{x}", verify.Options{Function: "f"}, verify.Verified},
-		{"fn f(x:Option[i64])->i64 requires{x.isSome()} ensures(r){r==x.unwrapOr(1)}{x.unwrapOr(0)}", verify.Options{Function: "f"}, verify.Verified},
-		{"fn f(x:i64)->Option[i64] ensures(r){r.isSome()==(x==0)}{[0].get(x)}", verify.Options{Function: "f"}, verify.Failed},
-		{"fn f()->Option[i64] ensures(r){r.unwrapOr(1/0)==0}{some(0)}", verify.Options{Function: "f"}, verify.Failed},
+		{"fn f(x:Option<i64>)->Option<i64> ensures(v){v==x}{x}", verify.Options{Function: "f"}, verify.Verified},
+		{"fn f(x:Option<i64>)->i64 requires{x.isSome()} ensures(r){r==x.unwrapOr(1)}{x.unwrapOr(0)}", verify.Options{Function: "f"}, verify.Verified},
+		{"fn f(x:i64)->Option<i64> ensures(r){r.isSome()==(x==0)}{[0].get(x)}", verify.Options{Function: "f"}, verify.Failed},
+		{"fn f()->Option<i64> ensures(r){r.unwrapOr(1/0)==0}{some(0)}", verify.Options{Function: "f"}, verify.Failed},
 		{"fn f(x:u8)->u8 requires{x<255} ensures(v){v>x}{x+1}", verify.Options{Function: "f"}, verify.Verified},
 	} {
 		t.Run(tc.src, func(t *testing.T) { checkQuery(t, build(t, tc.src, tc.options), tc.want) })

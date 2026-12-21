@@ -71,7 +71,7 @@ func TestMissingCheckedOperator(t *testing.T) {
 }
 
 func TestCompileStopsAfterFailure(t *testing.T) {
-	c := testCompiler(t, "fn[T](x:T)->T{x}; 1")
+	c := testCompiler(t, "fn<T>(x:T)->T{x}; 1")
 	c.checked.Analysis.Frames=nil
 	c.statements(c.checked.Analysis.Program.Statements)
 	assertLoweringFailure(t, c, "invalid compiled generic template")

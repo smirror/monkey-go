@@ -1,7 +1,7 @@
 # Higher-rank polymorphism
 
 Use explicit quantified callable types in parameter or result annotations.
-For example `fn(f: fn[T](T)->T)->String { f(1); f("text") }` requires f to
+For example `fn(f: fn<T>(T)->T)->String { f(1); f("text") }` requires f to
 work at every permitted type, not merely one type inferred from a caller.
 A verified explicit or implicitly generalized identity function satisfies
 that requirement; an i64-only function does not.
@@ -19,6 +19,6 @@ alpha-equivalent; general higher-rank subsumption is not supported.
 See [explicit generics](explicit-generics.md) for complete examples.
 
 A quantified parameter may have a named nominal interface bound,
-for example `fn[T: Reader](T) -> i64`. Alpha-equivalence includes the
+for example `fn<T: Reader>(T) -> i64`. Alpha-equivalence includes the
 declared interface identity. Instantiation and specialization validate all
 bounds. See [interface constraints](interface-constraints.md).

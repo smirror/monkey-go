@@ -10,7 +10,7 @@ import (
 func (p *Parser) structPatternStart()bool{
 	if !p.curTokenIs(token.IDENT){return false}
 	if p.peekTokenIs(token.LBRACE){return true}
-	if !p.peekTokenIs(token.LBRACKET)&&!p.peekTokenIs(token.DOT){return false}
+	if !p.peekTokenIs(token.LT)&&!p.peekTokenIs(token.DOT){return false}
 	checkpoint:=p.checkpoint()
 	typ:=p.parseTypePrimaryQualified(true)
 	ok:=typ!=nil&&p.peekTokenIs(token.LBRACE)

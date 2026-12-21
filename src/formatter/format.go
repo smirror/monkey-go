@@ -17,7 +17,22 @@ func Format(filename, source string) (string, []diagnostic.Diagnostic) {
 	if reports := p.Diagnostics(); len(reports) != 0 {
 		return source, reports
 	}
+	// Normalize only the delimiter boundaries the parser identified. This
+	// keeps the raw-token safety check strict for shifts and comparisons.
+	original := source
+	if normalized := genericSpacing(source, p.GenericDelimiters()); normalized != source {
+		source = normalized
+		p = parser.New(lexer.NewWithFilename(filename, source))
+		program = p.ParseProgram()
+		if reports := p.Diagnostics(); len(reports) != 0 {
+			return original, reports
+		}
+	}
 	f := printer{tight: compactPositions(program)}
+	f.angles = make(map[int]bool)
+	for _, pos := range p.GenericDelimiters() {
+		f.angles[pos] = true
+	}
 	f.out.Grow(len(source))
 	input := lexer.New(source)
 	for {
@@ -29,9 +44,33 @@ func Format(filename, source string) (string, []diagnostic.Diagnostic) {
 	}
 	result := f.out.String()
 	if !sameTokens(source, result) {
-		return source, []diagnostic.Diagnostic{{Kind: diagnostic.Syntax, Message: "formatting would change source tokens", Span: program.Span()}}
+		return original, []diagnostic.Diagnostic{{Kind: diagnostic.Syntax, Message: "formatting would change source tokens", Span: program.Span()}}
 	}
 	return result, nil
+}
+
+func genericSpacing(source string, angles []int) string {
+	var out strings.Builder
+	start, prev := 0, -1
+	for _, pos := range angles {
+		if source[pos] == '>' {
+			if prev >= 0 && source[prev] == '>' && pos > prev+1 && strings.Trim(source[prev+1:pos], " \t") == "" {
+				out.WriteString(source[start : prev+1])
+				start = pos
+			}
+			if pos+1 < len(source) && source[pos+1] == '=' {
+				out.WriteString(source[start : pos+1])
+				out.WriteByte(' ')
+				start = pos + 1
+			}
+		}
+		prev = pos
+	}
+	if start == 0 {
+		return source
+	}
+	out.WriteString(source[start:])
+	return out.String()
 }
 
 // Prefix operators, map literals and slice colons need the parser's choice
@@ -87,10 +126,11 @@ type group struct {
 }
 
 type printer struct {
-	out   strings.Builder
-	prev  token.Token
-	stack []group
-	tight map[int]bool
+	out    strings.Builder
+	prev   token.Token
+	stack  []group
+	angles map[int]bool
+	tight  map[int]bool
 }
 
 func (f *printer) layout(t token.Token) (int, token.TokenType) {
@@ -122,7 +162,7 @@ func (f *printer) emit(t token.Token) {
 	gap := t.Span.Source.Text[f.prev.Span.End.Offset:t.Span.Start.Offset]
 	if strings.ContainsAny(gap, "\r\n") {
 		f.lineBreaks(gap, indent, t.Type)
-	} else if f.space(t.Type, compact) {
+	} else if f.space(t, compact) {
 		f.out.WriteByte(' ')
 	}
 	f.out.WriteString(spelling(t))
@@ -138,7 +178,14 @@ func (f *printer) lineBreaks(gap string, indent int, kind token.TokenType) {
 	}
 }
 
-func (f *printer) space(next, compact token.TokenType) bool {
+func (f *printer) space(t token.Token, compact token.TokenType) bool {
+	next := t.Type
+	if f.angles[t.Span.Start.Offset] {
+		return false
+	}
+	if f.angles[f.prev.Span.Start.Offset] && (f.prev.Type == token.LT || next == token.LPAREN && strings.HasSuffix(f.prev.Literal, ">")) {
+		return false
+	}
 	prev := f.prev.Type
 	switch next {
 	case token.EOF, token.COMMA, token.SEMICOLON, token.RPAREN, token.RBRACKET, token.QUESTION, token.DOT, token.COLON, token.INTERP_END, token.INTERP_MIDDLE, token.FORMAT_SPEC:

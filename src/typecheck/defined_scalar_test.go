@@ -9,7 +9,7 @@ func TestDefinedScalarTypes(t *testing.T){
 		{`type Email=String;type Verified=Email;let e:Verified="a";String(Email(e))`,"String"},
 		{`type Flag=Bool;let f:Flag=true;f==true`,"Bool"},
 		{`type Flag=Bool;let f=Flag(true);Bool(f)`,"Bool"},
-		{`type Email=String;let h:HashMap[Email,i64]={"a":42};h.get("a")`,"Option[i64]"},
+		{`type Email=String;let h:HashMap<Email,i64>={"a":42};h.get("a")`,"Option<i64>"},
 		{`type Score=u8;type Verified=Score;let s:Verified=42;s+1`,"Verified"},
 	}{
 		t.Run(tc.source,func(t *testing.T){checkType(t,tc.source,tc.want)})

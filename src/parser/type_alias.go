@@ -17,6 +17,10 @@ func (p *Parser) parseTypeAlias() ast.Statement {
 	p.nextToken()
 	node.Name = p.curToken
 	if p.peekTokenIs(token.LBRACKET) {
+		p.legacyGeneric()
+		return nil
+	}
+	if p.peekTokenIs(token.LT) {
 		if node.Token.Literal != "alias" {
 			p.addError("generic independent types are not supported", p.peekToken)
 			return nil

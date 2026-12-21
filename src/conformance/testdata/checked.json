@@ -4,7 +4,7 @@
       "diagnostics": [
         {
           "kind": "type",
-          "message": "operator + is not defined for Union[None,i64] and i64; handle None with match before using this value",
+          "message": "operator + is not defined for Union<None,i64> and i64; handle None with match before using this value",
           "file": "case.mk",
           "line": 1,
           "column": 1
@@ -24,7 +24,7 @@
           "column": 1
         }
       ],
-      "migrate": "let xs: Array[i64] = []; xs[0]"
+      "migrate": "let xs: Array<i64> = []; xs[0]"
     }
   ],
   "present-none": [
@@ -38,7 +38,7 @@
           "column": 36
         }
       ],
-      "migrate": "let xs: Array[None] = []; [none()].get(0) == some(none()) && xs.get(0) == none()"
+      "migrate": "let xs: Array<None> = []; [none()].get(0) == some(none()) && xs.get(0) == none()"
     }
   ],
   "rest-empty": [
@@ -52,7 +52,7 @@
           "column": 1
         }
       ],
-      "migrate": "let xs: Array[i64] = []; xs.rest()"
+      "migrate": "let xs: Array<i64> = []; xs.rest()"
     }
   ],
   "first-empty": [
@@ -66,7 +66,7 @@
           "column": 1
         }
       ],
-      "migrate": "let xs: Array[i64] = []; xs.first()"
+      "migrate": "let xs: Array<i64> = []; xs.first()"
     }
   ],
   "truthiness": [
@@ -88,7 +88,7 @@
         },
         {
           "kind": "type",
-          "message": "cannot assign Result[Never,i64] to Bool",
+          "message": "cannot assign Result<Never,i64> to Bool",
           "file": "case.mk",
           "line": 1,
           "column": 37
@@ -130,7 +130,7 @@
       "diagnostics": [
         {
           "kind": "type",
-          "message": "operator < is not defined for Union[None,String,i64] and Union[None,String,i64]; handle None with match before using this value",
+          "message": "operator < is not defined for Union<None,String,i64> and Union<None,String,i64>; handle None with match before using this value",
           "file": "case.mk",
           "line": 1,
           "column": 48
@@ -189,7 +189,7 @@
           "column": 26
         }
       ],
-      "migrate": "let r: Result[i64,String] = err(\"x\"); r.andThen(fn(x){ok(1/x)}).orElse(fn(e){ok(e+\"!\")})"
+      "migrate": "let r: Result<i64,String> = err(\"x\"); r.andThen(fn(x){ok(1/x)}).orElse(fn(e){ok(e+\"!\")})"
     }
   ],
   "module-default-denied": [
@@ -301,7 +301,7 @@
           "column": 28
         }
       ],
-      "migrate": "let xs: Array[Unit] = []; [()].get(0) == some(()) && xs.get(0) == none() && () != none()"
+      "migrate": "let xs: Array<Unit> = []; [()].get(0) == some(()) && xs.get(0) == none() && () != none()"
     }
   ],
   "fresh-loop-capture": [
@@ -309,21 +309,21 @@
       "diagnostics": [
         {
           "kind": "type",
-          "message": "cannot call Union[None,fn()->i64]; handle None with match before using this value",
+          "message": "cannot call Union<None,fn()->i64>; handle None with match before using this value",
           "file": "case.mk",
           "line": 1,
           "column": 67
         },
         {
           "kind": "type",
-          "message": "cannot call Union[None,fn()->i64]; handle None with match before using this value",
+          "message": "cannot call Union<None,fn()->i64>; handle None with match before using this value",
           "file": "case.mk",
           "line": 1,
           "column": 83
         },
         {
           "kind": "type",
-          "message": "cannot call Union[None,fn()->i64]; handle None with match before using this value",
+          "message": "cannot call Union<None,fn()->i64>; handle None with match before using this value",
           "file": "case.mk",
           "line": 1,
           "column": 98
@@ -407,7 +407,7 @@
           "column": 22
         }
       ],
-      "migrate": "let o: Option[Option[i64]] = some(none()); match o { Some(Some(x)) => x, Some(None) => 42, None => 0 }"
+      "migrate": "let o: Option<Option<i64>> = some(none()); match o { Some(Some(x)) => x, Some(None) => 42, None => 0 }"
     }
   ],
   "match-result-payload": [
@@ -421,7 +421,7 @@
           "column": 20
         }
       ],
-      "migrate": "let r: Result[i64,String] = err(\"bad\"); match r { Ok(v) => v, Err(e) => e }"
+      "migrate": "let r: Result<i64,String> = err(\"bad\"); match r { Ok(v) => v, Err(e) => e }"
     }
   ]
 }

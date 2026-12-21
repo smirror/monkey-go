@@ -22,7 +22,7 @@ func TestVMIteratorParity(t *testing.T){
 		`[1].iter().map(fn(x){1/0}).take(0).collect()`,
 		`[1,2].iter().map(fn(lazy x:i64)->i64{x+x}).collect()`,
 		`[1,2].iter().map(fn(x){[x].iter().map(fn(y){y+1}).collect()[0]}).collect()`,
-		`let it=[1,2].iter(); fn sum(xs:Iterator[i64])->i64{let mut total=0;for x in xs{total+=x};total};sum(it)`,
+		`let it=[1,2].iter(); fn sum(xs:Iterator<i64>)->i64{let mut total=0;for x in xs{total+=x};total};sum(it)`,
 	}{
 		t.Run(source,func(t *testing.T){assertDestructureParity(t,source)})
 	}

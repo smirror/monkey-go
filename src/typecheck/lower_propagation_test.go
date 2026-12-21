@@ -8,7 +8,7 @@ import (
 )
 
 func TestPropagationLoweringOnlyMarksExecutableCopy(t *testing.T){
-	checked:=engine.AnalyzeTypes("p.mk","let f=fn(x:Option[i64])->Option[i64]{some(x?)};")
+	checked:=engine.AnalyzeTypes("p.mk","let f=fn(x:Option<i64>)->Option<i64>{some(x?)};")
 	if len(checked.Diagnostics)!=0{t.Fatal(checked.Diagnostics)}
 	program,err:=typecheck.LowerInterpreter(checked)
 	if err!=nil{t.Fatal(err)}

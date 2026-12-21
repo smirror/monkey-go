@@ -9,10 +9,10 @@ import(
 
 func TestDefinedScalarBackendParity(t *testing.T){
 	for _,source:=range []string{
-		"type Wrapped=Array[i64]; Wrapped([1])",
-		"alias List=Array[u8]; type Bytes=List; type Data=Bytes; List(Bytes(Data(Bytes([1,255]))))",
-		"alias Pair=Tuple[i64,i64]; type Coordinates=Pair; const c=Coordinates((1,2)); Pair(c)",
-		"alias M=Matrix[i64]; type Weights=M; M(Weights([1,2;3,4]))",
+		"type Wrapped=Array<i64>; Wrapped([1])",
+		"alias List=Array<u8>; type Bytes=List; type Data=Bytes; List(Bytes(Data(Bytes([1,255]))))",
+		"alias Pair=Tuple<i64,i64>; type Coordinates=Pair; const c=Coordinates((1,2)); Pair(c)",
+		"alias M=Matrix<i64>; type Weights=M; M(Weights([1,2;3,4]))",
 		"type UserId=i64; alias Id=UserId; let a:Id=20; a+22",
 		"type Flag=Bool; let f:Flag=true; f==true",
 		"type Email=String; let e:Email=\"a\"; e+\"b\"",

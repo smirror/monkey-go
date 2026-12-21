@@ -11,7 +11,6 @@ func(c *checker)tensorZerosMember(field *ast.FieldExpression)bool{
 	return ok&&name.Value=="Tensor"&&field.Name.Literal=="zeros"&&c.result.Analysis.TypeMembers[field]
 }
 func(c *checker)tensorZerosCall(node *ast.CallExpression,index *ast.IndexExpression,ret *returns)*types.Type{
-	if !c.chooseMemberBracket(index,true){return nil}
 	if len(index.TypeArguments)!=1{
 		c.errorAt(index.Span(),"Tensor.zeros requires exactly one numeric type argument");return nil
 	}

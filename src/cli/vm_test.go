@@ -8,7 +8,7 @@ import (
 )
 
 func TestVMFileEngineParity(t *testing.T) {
-	path := writeProgram(t, "fn id[T](x:T)->T{x}; fn make(x:i64)->fn(i64)->i64{fn(y:i64)->i64{x+y}};let f=make(40);print(id(f(2)),args()[0],args()[1]);99")
+	path := writeProgram(t, "fn id<T>(x:T)->T{x}; fn make(x:i64)->fn(i64)->i64{fn(y:i64)->i64{x+y}};let f=make(40);print(id(f(2)),args()[0],args()[1]);99")
 	for _, engine := range []string{"interp", "vm"} {
 		code, out, errOut := invoke([]string{"run", "--engine="+engine, "--types", path, "日本", "--fs-write"}, "")
 		if code != ExitOK || out != "42\n日本\n--fs-write\n" || errOut != "" {

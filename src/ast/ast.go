@@ -396,7 +396,7 @@ func (fl *FunctionLiteral) String() string {
 
 	out.WriteString(fl.TokenLiteral())
 	if len(fl.TypeParameters) != 0 {
-		out.WriteString("[" + typeStrings(fl.TypeParameters, ", ") + "]")
+		out.WriteString("<" + typeStrings(fl.TypeParameters, ", ") + ">")
 	}
 	out.WriteString("(")
 	out.WriteString(strings.Join(params, ", "))
@@ -462,7 +462,7 @@ type CallExpression struct {
 	ConstrainedMethod bool // checked constrained/imported method, resolved by nominal receiver identity
 	ConversionTarget *types.Type // checked static scalar conversion, no runtime receiver
 	NumericParseTarget *types.Type // checked Type.parse call, no runtime receiver
-	TensorZerosTarget *types.Type // checked numeric Tensor.zeros[T], no runtime receiver
+	TensorZerosTarget *types.Type // checked numeric Tensor.zeros<T>, no runtime receiver
 	TensorRankResult *types.Type // inferred constructor result
 	TensorNarrowTarget *types.Type // checked explicit Tensor rank conversion
 	BuiltinTarget string // checked builtin constructor, independent of lexical value bindings
@@ -526,7 +526,7 @@ type IndexExpression struct {
 	Left          Expression
 	Index             Expression        // first coordinate; nil for type-only call syntax
 	AdditionalIndices []Expression      // remaining coordinates in the same brackets
-	TypeArguments     []*TypeExpression // candidate before a named/member call or member access
+	TypeArguments     []*TypeExpression // explicit arguments, mutually exclusive with Index
 }
 
 func (ie *IndexExpression) expressionNode()      {}
@@ -536,15 +536,14 @@ func (ie *IndexExpression) String() string {
 
 	out.WriteString("(")
 	out.WriteString(ie.Left.String())
+	if ie.Index == nil {
+		return out.String() + "<" + typeStrings(ie.TypeArguments, ", ") + ">)"
+	}
 	out.WriteString("[")
-	if ie.Index != nil {
-		out.WriteString(ie.Index.String())
-		for _, index := range ie.AdditionalIndices {
-			out.WriteString(", ")
-			out.WriteString(index.String())
-		}
-	} else {
-		out.WriteString(typeStrings(ie.TypeArguments, ", "))
+	out.WriteString(ie.Index.String())
+	for _, index := range ie.AdditionalIndices {
+		out.WriteString(", ")
+		out.WriteString(index.String())
 	}
 	out.WriteString("])")
 

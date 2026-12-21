@@ -1,4 +1,4 @@
-fn fold[T, U](items: Iterator[T], initial: U, combine: fn(U, T) -> U) -> U {
+fn fold<T, U>(items: Iterator<T>, initial: U, combine: fn(U, T) -> U) -> U {
     let mut acc = initial
     for item in items {
         acc = combine(acc, item)
@@ -6,7 +6,7 @@ fn fold[T, U](items: Iterator[T], initial: U, combine: fn(U, T) -> U) -> U {
     acc
 }
 
-fn zip[A, B](left: [A], right: [B]) -> Iterator[(A, B)] {
+fn zip<A, B>(left: [A], right: [B]) -> Iterator<(A, B)> {
     left.iter().zip(right.iter())
 }
 

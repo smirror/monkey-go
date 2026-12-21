@@ -13,10 +13,10 @@ func TestDynamicExecutionInMachine(t *testing.T){
 	for _,tc:=range []struct{source,want string}{
 		{`interface Size{len(self)->i64};impl String:Size{};let s:dyn Size="雪";s.len()`, "1"},
 		{`let r:dyn R=P{x:42};r.read()`,"42"},
-		{`let a:Array[dyn R]=[P{x:20},Q{x:11}];a.map(fn(r){r.read()})`,"[20, 22]"},
-		{`fn read[T:R](r:T)->i64{r.read()};let r:dyn R=P{x:42};(read(r),read(Q{x:21}))`,"(42, 42)"},
+		{`let a:Array<dyn R>=[P{x:20},Q{x:11}];a.map(fn(r){r.read()})`,"[20, 22]"},
+		{`fn read<T:R>(r:T)->i64{r.read()};let r:dyn R=P{x:42};(read(r),read(Q{x:21}))`,"(42, 42)"},
 		{`let mut r:dyn R=P{x:20};let old=r;r=Q{x:21};(old.read(),r.read())`,"(20, 42)"},
-		{`fn make[T:R](v:T)->dyn R{v};make(P{x:42}).read()`,"42"},
+		{`fn make<T:R>(v:T)->dyn R{v};make(P{x:42}).read()`,"42"},
 	}{
 		t.Run(tc.source,func(t *testing.T){
 			source:=`interface R{read(self)->i64};struct P{x:i64};impl P:R{read(self){self.x}};struct Q{x:i64};impl Q:R{read(self){self.x*2}};`+tc.source

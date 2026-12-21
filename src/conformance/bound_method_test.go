@@ -21,7 +21,7 @@ func TestBoundMethodCapture(t *testing.T) {
         (before,f(mark(2),mark(3)),trace,f(20,21),trace)`, "(1, 6, 1234, 42, 12344)")
 	checkValue(t, pointMethods+`let callbacks=[p.add,p.add];p.x=1;
         callbacks.map(fn(f:fn(i64)->i64){f(2)})`, "[42, 42]")
-	checkValue(t, pointMethods+`let mut fs:Array[fn(i64)->i64]=[];
+	checkValue(t, pointMethods+`let mut fs:Array<fn(i64)->i64>=[];
         for n in [1,2] {p.x=n;fs=fs.push(p.add)}
         fs.map(fn(f:fn(i64)->i64){f(40)})`, "[41, 42]")
 	checkValue(t, `struct A{get:fn()->i64}
@@ -30,7 +30,7 @@ func TestBoundMethodCapture(t *testing.T) {
 }
 
 func TestBoundMethodConditionalCapture(t *testing.T) {
-	checkValue(t, pointMethods+`let mut i=0;let mut fs:Array[fn(i64)->i64]=[];
+	checkValue(t, pointMethods+`let mut i=0;let mut fs:Array<fn(i64)->i64>=[];
         while let Some(n)=[20,21].get(i) {
             p.x=n; fs=fs.push(p.add);i+=1
         }
@@ -40,17 +40,17 @@ func TestBoundMethodConditionalCapture(t *testing.T) {
 func TestBoundMethodDispatch(t *testing.T) {
 	const reader = `interface Reader{read(self)->i64}
         struct P{x:i64};impl P:Reader{read(self){self.x}}`
-	checkValue(t, reader+`fn select[T:Reader](p:T)->fn()->i64{p.read}
+	checkValue(t, reader+`fn select<T:Reader>(p:T)->fn()->i64{p.read}
         let mut p:dyn Reader=P{x:42};let f=p.read;p=P{x:9};
         (f(),select(p)(),select(P{x:1})())`, "(42, 9, 1)")
 	checkValue(t, `interface Sized{len(self)->i64};impl String:Sized{}
-        fn get[T:Sized](p:T)->fn()->i64{p.len};let p:dyn Sized="abc";
+        fn get<T:Sized>(p:T)->fn()->i64{p.len};let p:dyn Sized="abc";
         let f=p.len;(get("x")(),f())`, "(1, 3)")
-	checkValue(t, `struct Box[T]{v:T}
-        method[T] Box[T].map[U](self,f:fn(T)->U)->Box[U]{Box[U]{v:f(self.v)}}
-        method[T] Box[T].get(self)->T{self.v}
-        fn capture[T](b:Box[T])->fn()->T{b.get}
-        let b=Box{v:42};let map:fn(fn(i64)->String)->Box[String]=b.map;
+	checkValue(t, `struct Box<T>{v:T}
+        method<T> Box<T>.map<U>(self,f:fn(T)->U)->Box<U>{Box<U>{v:f(self.v)}}
+        method<T> Box<T>.get(self)->T{self.v}
+        fn capture<T>(b:Box<T>)->fn()->T{b.get}
+        let b=Box{v:42};let map:fn(fn(i64)->String)->Box<String>=b.map;
         (capture(b)(),capture(map(fn(n){string(n)}))())`, "(42, 42)")
 	checkValue(t, `struct self{y:i64};struct S{x:i64}
         method S.value(self){42}
@@ -60,29 +60,29 @@ func TestBoundMethodDispatch(t *testing.T) {
 }
 
 func TestGenericBoundMethodValues(t *testing.T) {
-	checkValue(t, `struct P{x:i64};method P.id[T](self,x:T)->T{x}
+	checkValue(t, `struct P{x:i64};method P.id<T>(self,x:T)->T{x}
 		let p=P{x:1};let f=p.id;let alias=f;
-		(f(42),f[String]("ok"),f==alias,f==p.id)`, "(42, ok, true, false)")
-	checkValue(t, `struct Box[T]{v:T}
-		method[T] Box[T].map[U](self,f:fn(T)->U)->Box[U]{Box[U]{v:f(self.v)}}
+		(f(42),f<String>("ok"),f==alias,f==p.id)`, "(42, ok, true, false)")
+	checkValue(t, `struct Box<T>{v:T}
+		method<T> Box<T>.map<U>(self,f:fn(T)->U)->Box<U>{Box<U>{v:f(self.v)}}
 		let map=Box{v:42}.map;
 		(map(fn(n){string(n)}).v,map(fn(n){n+1}).v)`, "(42, 43)")
 	checkValue(t, `interface Read{read(self)->i64};struct P{x:i64}
 		impl P:Read{read(self){self.x}}
-		method P.apply[T:Read,U](self,x:T,y:U)->(i64,U){(x.read(),y)}
+		method P.apply<T:Read,U>(self,x:T,y:U)->(i64,U){(x.read(),y)}
 		let p=P{x:42};let apply=p.apply;
 		(apply(p,1),apply(p,true))`, "((42, 1), (42, true))")
-	checkValue(t, `struct P{x:i64};method P.id[U](self,x:U)->U{x}
+	checkValue(t, `struct P{x:i64};method P.id<U>(self,x:U)->U{x}
 		struct U{v:i64};let f=P{x:0}.id;(f(42),f("ok"))`, "(42, ok)")
 }
 
 func TestBoundMethodPolymorphicCapture(t *testing.T) {
-	checkValue(t, `struct Box[T]{v:T}
-		method[T] Box[T].pair[U](self,x:U)->(T,U){(self.v,x)}
-		fn bind[T](b:Box[T])->fn[U](U)->(T,U){b.pair}
+	checkValue(t, `struct Box<T>{v:T}
+		method<T> Box<T>.pair<U>(self,x:U)->(T,U){(self.v,x)}
+		fn bind<T>(b:Box<T>)->fn<U>(U)->(T,U){b.pair}
 		let pair=bind(Box{v:42});(pair(2),pair(true))`, "((42, 2), (42, true))")
-	checkValue(t, `struct P{x:i64};method P.id[T](self,x:T)->T{x}
-		fn use(f:fn[T](T)->T){(f(42),f(true))}
+	checkValue(t, `struct P{x:i64};method P.id<T>(self,x:T)->T{x}
+		fn use(f:fn<T>(T)->T){(f(42),f(true))}
 		use(P{x:0}.id)`, "(42, true)")
 }
 
@@ -90,13 +90,13 @@ func TestBoundMethodArgumentModes(t *testing.T) {
 	checkValue(t, pointMethods+`struct Q{add:fn(lazy i64)->i64}
         let q=Q{add:fn(lazy n:i64){n+n}};let f=p.add;let g=q.add;let mut n=0;
         (f(n+=1),g(n+=1),n)`, "(41, 5, 3)")
-	checkValue(t, pointMethods+`fn step(x:Option[i64])->Option[i64] {
+	checkValue(t, pointMethods+`fn step(x:Option<i64>)->Option<i64> {
             let f=p.add;some(f(x?))
         }
         (step(none()),step(some(2)))`, "(None, Some(42))")
-	checkValue(t, pointMethods+`method P.id[T](self,x:T)->T{x}
-        fn step(x:Option[i64])->Option[i64] {
-            let f=p.id;let fs=[p.add];some(fs.get(0)?(f[i64](x?)))
+	checkValue(t, pointMethods+`method P.id<T>(self,x:T)->T{x}
+        fn step(x:Option<i64>)->Option<i64> {
+            let f=p.id;let fs=[p.add];some(fs.get(0)?(f<i64>(x?)))
         }
         (step(none()),step(some(2)))`, "(None, Some(42))")
 	checkValue(t, pointMethods+`fn step(){let f=p.add;f(if true{return 42}else{0});0};step()`, "42")
@@ -111,11 +111,11 @@ func TestBoundMethodModuleSession(t *testing.T) {
 		"point.mk": pointMethods + `let f=p.add;{"P":P,"p":p,"add":f}`,
 		"read.mk": `interface Reader{read(self)->i64}
 			struct N{v:i64};impl N:Reader{read(self){self.v}}
-			method N.readOther[T:Reader](self,x:T)->i64{x.read()}
+			method N.readOther<T:Reader>(self,x:T)->i64{x.read()}
 			let n=N{v:42};{"N":N,"n":n,"read":n.readOther}`,
-		"box.mk": `struct Box[T]{v:T}
-            method[T] Box[T].get(self)->T{self.v}
-            fn make[T](v:T)->Box[T]{Box[T]{v:v}}
+		"box.mk": `struct Box<T>{v:T}
+            method<T> Box<T>.get(self)->T{self.v}
+            fn make<T>(v:T)->Box<T>{Box<T>{v:v}}
             {"Box":Box,"make":make}`,
 	}})
 	for _, step := range []struct{ source, want string }{
@@ -136,7 +136,7 @@ func TestBoundMethodDiagnostics(t *testing.T) {
 	for _, source := range []string{
 		"let f=p.add; f(1,2)", "let f=p.add; f(true)", "let f=p.unknown",
 		"let f=[1].get", "p.add=fn(x){x}", "let f=P.add", "add(p,2)",
-		"struct Q{get:fn(lazy i64)->i64};let g=Q{get:fn(lazy x:i64){x}}.get;fn fn1(v:Option[i64])->Option[i64]{some(g(v?))}",
+		"struct Q{get:fn(lazy i64)->i64};let g=Q{get:fn(lazy x:i64){x}}.get;fn fn1(v:Option<i64>)->Option<i64>{some(g(v?))}",
 	} {
 		got := compareChecked(t, pointMethods+"print(1);"+source)
 		if len(got.Diagnostics) == 0 || got.Stdout != "" {

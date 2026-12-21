@@ -71,7 +71,7 @@ func TestDiagnosticWithoutSource(t *testing.T) {
 func TestTypedRecordUpdateConformance(t *testing.T) {
 	for _, tc := range []struct{ name, source, kind, inspect string }{
 		{"record-alias", "struct P{x:i64}; let a=P{x:1}; let mut b=a; b.x+=41; (a,b)", "TUPLE", "(P {x: 1}, P {x: 42})"},
-		{"mixed-path", "struct P{x:i64}; struct B{m:Matrix[P]}; let a=B{m:[P{x:1};]}; let mut b=a; b.m[0,0].x=42; (a.m[0,0], b.m[0,0])", "TUPLE", "(P {x: 1}, P {x: 42})"},
+		{"mixed-path", "struct P{x:i64}; struct B{m:Matrix<P>}; let a=B{m:[P{x:1};]}; let mut b=a; b.m[0,0].x=42; (a.m[0,0], b.m[0,0])", "TUPLE", "(P {x: 1}, P {x: 42})"},
 		{"record-value-boundary", "struct P{r:i64}; let a=P{r:1}; let mut b=a; b.r=42; a.r", "INTEGER", "1"},
 	} {
 		t.Run(tc.name,func(t *testing.T){
@@ -152,8 +152,8 @@ func TestAllIntegerWidthsConformance(t *testing.T) {
 
 func TestInterfaceConstraintConformance(t *testing.T) {
 	for _,tc:=range []struct{name,source,kind,inspect string}{
-		{"struct-constraint","interface Reader{read(self)->i64}; let f=fn[T:Reader](x:T)->i64{x.read()}; struct P{x:i64}; impl P: Reader {read(self){self.x}}; f(P{x:42})","INTEGER","42"},
-		{"enum-constraint","interface Reader{read(self)->i64}; enum E{Value(i64)}; impl E: Reader {read(self){match self{E.Value(n)=>n}}}; let f=fn[T:Reader](x:T)->i64{x.read()}; f[E](E.Value(42))","INTEGER","42"},
+		{"struct-constraint","interface Reader{read(self)->i64}; let f=fn<T:Reader>(x:T)->i64{x.read()}; struct P{x:i64}; impl P: Reader {read(self){self.x}}; f(P{x:42})","INTEGER","42"},
+		{"enum-constraint","interface Reader{read(self)->i64}; enum E{Value(i64)}; impl E: Reader {read(self){match self{E.Value(n)=>n}}}; let f=fn<T:Reader>(x:T)->i64{x.read()}; f<E>(E.Value(42))","INTEGER","42"},
 	}{
 		t.Run(tc.name,func(t *testing.T){
 			c:=Case{Name:tc.name,Steps:[]Step{{File:"case.mk",Source:tc.source,Want:Outcome{Value:&Value{Type:tc.kind,Inspect:tc.inspect}}}}}

@@ -11,7 +11,7 @@ fn add(x: i64) -> i64 {
     OFFSET + x
 }
 
-fn identity[T](x: T) { x }
+fn identity<T>(x: T) { x }
 
 {"add": add, "identity": identity, "name": "math"}
 ```
@@ -21,7 +21,7 @@ fn identity[T](x: T) { x }
 let math = import("math.mk")
 print(math.add(2))           // 42
 print(math.identity("text")) // text
-print(math.identity[u8](42)) // 42
+print(math.identity<u8>(42)) // 42
 print(math.name)             // math
 ```
 
@@ -56,7 +56,7 @@ are relative to the module root or use the basename when there is no root.
   function introduces no dependency.
 - Indented `export` lines describe the final export map in source order,
   including type-only entries. For example the math module above exports
-  `add: fn(i64)->i64`, `identity: fn[T](T)->T` and `name: String`. A
+  `add: fn(i64)->i64`, `identity: fn<T>(T)->T` and `name: String`. A
   parenthesized type after a public type name describes its target. This
   is a signature index. It omits initializer values and member bodies.
 
@@ -124,7 +124,7 @@ is the public name, which may differ from the declaration name.
 ```monkey
 // geometry.mk
 struct Point { x: i64, y: i64 }
-struct Box[T] { value: T }
+struct Box<T> { value: T }
 enum Event { Idle, Move(Point) }
 alias Count = i64
 
@@ -136,7 +136,7 @@ fn sum(p: Point) { p.x + p.y }
 // main.mk
 let geo = import("geometry.mk")
 let p: geo.Point = geo.Point { x: 20, y: 22 }
-let boxed: geo.Box[u8] = geo.Box { value: 42 }
+let boxed: geo.Box<u8> = geo.Box { value: 42 }
 alias Position = geo.Point
 
 let event = geo.Event.Move(p)
@@ -155,10 +155,10 @@ by renaming one. Type annotations and record constructors can refer to
 qualified generic families and infer construction arguments as usual.
 Qualified enum patterns use the same type syntax. Enum construction can
 infer a generic layout with `geo.Choice.Value(x)` or specify it directly
-with `geo.Choice[u8].Value(x)` and `geo.Choice[u8].Empty`. A public
-explicitly generic function also accepts `math.identity[u8](42)`.
+with `geo.Choice<u8>.Value(x)` and `geo.Choice<u8>.Empty`. A public
+explicitly generic function also accepts `math.identity<u8>(42)`.
 Qualified type arguments may themselves contain public types, for example
-`math.identity[geo.Box[u8]](boxed)`. The checker chooses type arguments
+`math.identity<geo.Box<u8>>(boxed)`. The checker chooses type arguments
 from the checked callable or exported nominal type, rather than interpreting
 ordinary collection subscripts as type arguments. Only the selected
 interpretation is executed.
@@ -175,7 +175,7 @@ qualified annotations.
 ```monkey
 // reader.mk
 interface Reader { read(self) -> i64 }
-fn double[T: Reader](x: T) { x.read()*2 }
+fn double<T: Reader>(x: T) { x.read()*2 }
 {"Reader": Reader, "double": double}
 ```
 
@@ -204,7 +204,7 @@ struct Local { value: i64 }
 impl Local: api.Reader {
     read(self) { self.value }
 }
-fn read[T: api.Reader](x: T) { x.read() }
+fn read<T: api.Reader>(x: T) { x.read() }
 print(api.double(Local { value: 21 })) // 42
 ```
 
@@ -281,14 +281,14 @@ The template is checked metadata, not a runtime value or a new nominal type.
 
 ```monkey
 // lib.mk
-alias Pair[T] = (T,T)
+alias Pair<T> = (T,T)
 {"Pair": Pair}
 ```
 
 ```monkey
 // main.mk
 let lib = import("lib.mk")
-let pair: lib.Pair[i64] = (20,22)
+let pair: lib.Pair<i64> = (20,22)
 pair[0] + pair[1] // 42
 ```
 

@@ -7,7 +7,7 @@ import (
 )
 
 func TestReturnedCallableResolvesTypeApplication(t *testing.T) {
-	source := "let make = fn()->fn[T](lazy T)->T { fn[U](lazy x: U)->U { x } }; let f = make(); f[i64](42)"
+	source := "let make = fn()->fn<T>(lazy T)->T { fn<U>(lazy x: U)->U { x } }; let f = make(); f<i64>(42)"
 	result := accepted(t, source, nil)
 	call := expressionAt(result, 2).(*ast.CallExpression)
 	if !result.TypeApplications[call.Function.(*ast.IndexExpression)] {
@@ -19,7 +19,7 @@ func TestReturnedCallableResolvesTypeApplication(t *testing.T) {
 }
 
 func TestExplicitFactoryRetainsResultSignature(t *testing.T) {
-	source := "let make = fn[T](x: T)->fn[U](U)->T { fn[U](y: U)->T { x } }; let f = make[i64](1); f[String](\"x\")"
+	source := "let make = fn<T>(x: T)->fn<U>(U)->T { fn<U>(y: U)->T { x } }; let f = make<i64>(1); f<String>(\"x\")"
 	result := accepted(t, source, nil)
 	call := expressionAt(result, 2).(*ast.CallExpression)
 	if !result.TypeApplications[call.Function.(*ast.IndexExpression)] {
@@ -41,7 +41,7 @@ func TestNestedCallAnnotationCarriesMode(t *testing.T) {
 }
 
 func TestReturnedNonCallableRetainsIndexing(t *testing.T) {
-	source := "let make = fn()->Array[i64] { [1] }; let a = make(); let i = 0; a[i](1)"
+	source := "let make = fn()->Array<i64> { [1] }; let a = make(); let i = 0; a[i](1)"
 	result := accepted(t, source, nil)
 	call := expressionAt(result, 3).(*ast.CallExpression)
 	index := call.Function.(*ast.IndexExpression)

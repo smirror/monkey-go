@@ -76,8 +76,7 @@ func (c *checker) moduleEnumQualifier(field *ast.FieldExpression) (*ast.TypeExpr
 	if !namespace.IsModuleNamespace() {return nil,false}
 	if _,ok:=namespace.ExportedType(qualifier.Token.Literal);!ok {return nil,false}
 	if index,ok:=field.Left.(*ast.IndexExpression);ok {
-		if c.result.Analysis.MemberBrackets[index]==nil {return nil,false}
-		if !c.chooseMemberBracket(index,true) {return nil,true}
+		if !c.result.Analysis.MemberBrackets[index] {return nil,false}
 	}
 	if b:=c.result.Analysis.Bindings[id];b.Mutable || b.ByName {
 		c.errorAt(owner.Span(),"type qualifier must be an immutable eager module binding")

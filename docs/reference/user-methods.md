@@ -78,7 +78,7 @@ the methods required by its declared interface bound. The same method
 call and value-receiver semantics apply.
 
 Concrete generic applications may be receivers, for example
-`method Box[i64].get(self) { self.value }`. Different applications have
+`method Box<i64>.get(self) { self.value }`. Different applications have
 separate method sets when no overlapping family-wide method exists.
 
 ## Bound method values
@@ -115,17 +115,17 @@ including its original identity and any by-name parameter modes.
 ## Generic methods and receivers
 
 ```monkey
-struct Box[T] { value: T }
+struct Box<T> { value: T }
 
-method[T] Box[T].get(self) -> T { self.value }
-method[T] Box[T].map[U](self, f: fn(T) -> U) -> Box[U] {
-    Box[U] { value: f(self.value) }
+method<T> Box<T>.get(self) -> T { self.value }
+method<T> Box<T>.map<U>(self, f: fn(T) -> U) -> Box<U> {
+    Box<U> { value: f(self.value) }
 }
 
 let b = Box { value: 42 }
 b.get() // 42
 b.map(fn(x) { string(x) }).value // text value "42"
-b.map[String](fn(x) { string(x) }).value // "42"
+b.map<String>(fn(x) { string(x) }).value // "42"
 ```
 
 The receiver binders precede the receiver; only the method-local binders
@@ -133,11 +133,11 @@ appear in explicit call type arguments. Both sets are checked as rigid
 types, then specialized using the checked receiver and callable signature.
 Generic methods on a closed receiver use only the method-local list.
 Receiver templates can bind distinct parameters, including inside supported
-nested nominal and structural constructors, and fix other arguments, e.g. `method[T] Pair[String,T].get(self)->T { self.second }`.
+nested nominal and structural constructors, and fix other arguments, e.g. `method<T> Pair<String,T>.get(self)->T { self.second }`.
 Binders may occur in a different argument order or inside a nested type,
-for example `method[T] Box[Array[T]].count(self)->i64 { self.value.len() }`.
+for example `method<T> Box<Array<T>>.count(self)->i64 { self.value.len() }`.
 Each declared binder must occur in the receiver. Repeated occurrences
-require the same type, as in `Pair[T,T]`. Open union and callable
+require the same type, as in `Pair<T,T>`. Open union and callable
 patterns remain unsupported. Multiple templates of the same member may coexist when a receiver argument
 position fixes different closed types or distinct constructors. Any potentially intersecting patterns
 are rejected, including when their bounds differ. No specificity precedence
@@ -156,10 +156,10 @@ specialization. The usual [rules for mutable bindings](higher-rank-types.md)
 apply.
 
 ```monkey
-struct Box[T] { value: T }
-method[T] Box[T].pair[U](self, x: U) -> (T, U) { (self.value, x) }
+struct Box<T> { value: T }
+method<T> Box<T>.pair<U>(self, x: U) -> (T, U) { (self.value, x) }
 let pair = Box { value: 42 }.pair;
-(pair(true), pair[String]("ok")) // ((42, true), (42, ok))
+(pair(true), pair<String>("ok")) // ((42, true), (42, ok))
 ```
 
 The same template can be exported by a typed module exporting the nominal

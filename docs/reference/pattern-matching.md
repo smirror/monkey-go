@@ -1,13 +1,13 @@
 # Pattern matching
 
 ```monkey
-let item: Option[i64] = [1, 2].get(0);
+let item: Option<i64> = [1, 2].get(0);
 match item {
     Option.Some(value) => value + 1,
     Option.None => 0,
 };
 
-let result: Result[i64, String] = Result.Err("not found");
+let result: Result<i64, String> = Result.Err("not found");
 match result {
     Result.Ok(value) => value,
     Result.Err(message) => { print(message); 0 },
@@ -90,7 +90,7 @@ while let Some(x) = xs.get(i) {
 ```
 
 ```monkey
-fn valueOrZero(item: Option[i64]) -> i64 {
+fn valueOrZero(item: Option<i64>) -> i64 {
     if let Some(x) = item { x } else { 0 }
 }
 (valueOrZero(some(42)), valueOrZero(none()))
@@ -161,7 +161,7 @@ Their dedicated runtime representations and absence semantics are unchanged.
 ## Match guards
 
 ```monkey
-let v: Option[i64] = some(42)
+let v: Option<i64> = some(42)
 match v { Option.Some(n) if n > 0 => n, Option.Some(_) => 0, Option.None => -1 }
 ```
 

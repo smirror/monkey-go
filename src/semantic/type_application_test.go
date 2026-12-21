@@ -7,13 +7,13 @@ import (
 )
 
 func TestResolveExplicitTypeApplication(t *testing.T) {
-	result := accepted(t, "let f = fn[T](lazy x: T) -> T { x }; f[i64](1)", nil)
+	result := accepted(t, "let f = fn<T>(lazy x: T) -> T { x }; f<i64>(1)", nil)
 	call := expressionAt(result, 1).(*ast.CallExpression)
 	index := call.Function.(*ast.IndexExpression)
 	if !result.TypeApplications[index] {
 		t.Fatal("known function did not select the type alternative")
 	}
-	if _, ok := result.References[index.Index.(*ast.Identifier)]; ok {
+	if index.Index != nil {
 		t.Fatal("type name resolved as a runtime value")
 	}
 	if got := result.Calls[call].Arguments[0].Mode; got != semantic.ByName {
@@ -34,25 +34,16 @@ func TestResolveAmbiguousValueIndex(t *testing.T) {
 	}
 }
 
-func TestOptionalBracketDefersPropagationBoundary(t *testing.T) {
-	result := accepted(t, "let box=0; let i=0; let mut f=fn(x){x}; f(box.values[i?]())", nil)
-	call := expressionAt(result, 3).(*ast.CallExpression)
-	frame := result.Calls[call].Arguments[0].Frame
-	index := call.Arguments[0].(*ast.CallExpression).Function.(*ast.IndexExpression)
-	choice := result.MemberBrackets[index]
-	if choice == nil || len(choice.TypeDiagnostics) != 0 {
-		t.Fatalf("expected valid type argument: %+v", choice)
-	}
-	if result.CandidateBoundaryErrors[frame] {
-		t.Fatalf("type argument inherited value propagation: %+v", choice)
-	}
-	if reports := choice.SelectValue(result); len(reports) != 1 || !result.CandidateBoundaryErrors[frame] {
-		t.Fatalf("lost deferred propagation error: %+v", reports)
-	}
+func TestIndexPropagationBoundary(t *testing.T) {
+	assertDiagnostic(t, "let box=0; let i=0; let mut f=fn(x){x}; f(box.values[i?]())", "failure propagation requires a function boundary")
+}
+
+func TestLegacyCallHint(t *testing.T) {
+	assertDiagnostic(t, "fn id<T>(x:T)->T{x}; id[i64](42)", "use <...>")
 }
 
 func TestResolveTypeOnlyBracketWithoutValueFallback(t *testing.T) {
-	result := accepted(t, "let a = [1]; a[i64 | None,String](1)", nil)
+	result := accepted(t, "let a = [1]; a<i64 | None,String>(1)", nil)
 	index := expressionAt(result, 1).(*ast.CallExpression).Function.(*ast.IndexExpression)
 	if !result.TypeApplications[index] {
 		t.Fatal("type-only bracket was treated as a value index")
@@ -68,12 +59,8 @@ func TestMemberShorthandKeepsValueCapturesSeparate(t *testing.T) {
 			i := declarationAt(t, result, 0)
 			call := fn.Body.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.CallExpression)
 			index := call.Function.(*ast.IndexExpression)
-			alt := result.MemberBrackets[index]
-			if _, captured := frame.Captures[i.ID]; alt == nil || captured {
-				t.Fatalf("missing alternative or premature capture for %s", arg)
-			}
-			if reports := alt.SelectValue(result); len(reports) != 0 {
-				t.Fatal(reports)
+			if result.MemberBrackets[index] {
+				t.Fatal("unexpected type alternative")
 			}
 			assertCapture(t, frame, semantic.Capture{Binding: i.ID, ByCell: true})
 		})

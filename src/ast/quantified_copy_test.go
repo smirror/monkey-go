@@ -6,7 +6,7 @@ import (
 )
 
 func TestQuantifiedAnnotationCopiesBinders(t *testing.T) {
-	original := parseModifyProgram(t, "let f: fn[T](T)->T = none()")
+	original := parseModifyProgram(t, "let f: fn<T>(T)->T = none()")
 	copied := ast.Modify(original, func(node ast.Node) ast.Node { return node }).(*ast.Program)
 	before := original.Statements[0].(*ast.LetStatement).Name.Annotation
 	after := copied.Statements[0].(*ast.LetStatement).Name.Annotation

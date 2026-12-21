@@ -129,7 +129,7 @@ func (c *checker) checkContract(contract *ast.Contract, result *types.Type) {
 	}
 }
 
-// The least solution of R = A | R is A. Nested occurrences (e.g. Array[R])
+// The least solution of R = A | R is A. Nested occurrences (e.g. Array<R>)
 // must still pass the solver's occurs check.
 func (c *checker) baseResult(result, inferred *types.Type) *types.Type {
 	result = c.solver.Resolve(result)

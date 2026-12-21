@@ -194,8 +194,8 @@ func addRefinement(base flowFacts, id semantic.BindingID, original, narrowed *ty
 	return result
 }
 
-// None is the absent Option tag. The complement of None inside Option[T]
-// is still represented by Option[T], not an implicitly extracted T.
+// None is the absent Option tag. The complement of None inside Option<T>
+// is still represented by Option<T>, not an implicitly extracted T.
 func noneAlternative(typ *types.Type, absent bool) *types.Type {
 	if typ.Kind() == types.Union {
 		return refineUnion(typ, func(t *types.Type) *types.Type { return noneAlternative(t, absent) })

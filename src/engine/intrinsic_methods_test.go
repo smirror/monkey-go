@@ -20,9 +20,9 @@ func TestIntrinsicMethodChainsAndIsolation(t *testing.T) {
 
 func TestReceiverMethodEvaluationAndPropagation(t *testing.T) {
 	s := NewSession(Options{Typed: true})
-	executeTypedWant(t, s, "let mut n=0; let make=fn()->Array[i64]{n+=1; [42]}; let index=fn()->i64{n=n*10+2;0}; make().get(index()).unwrapOr(0)", "42")
+	executeTypedWant(t, s, "let mut n=0; let make=fn()->Array<i64>{n+=1; [42]}; let index=fn()->i64{n=n*10+2;0}; make().get(index()).unwrapOr(0)", "42")
 	executeTypedWant(t, s, "n", "12")
-	executeTypedWant(t, s, "let f=fn(x:Option[i64])->Option[i64]{[42].get(x?)}; f(none())", "None")
+	executeTypedWant(t, s, "let f=fn(x:Option<i64>)->Option<i64>{[42].get(x?)}; f(none())", "None")
 	executeTypedWant(t, s, "f(some(0))", "Some(42)")
 }
 

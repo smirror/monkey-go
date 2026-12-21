@@ -15,7 +15,7 @@ func TestDisplayFixedTensorDescriptor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := Display(optional); got != "Option[Tensor[i64,3]]" {
+	if got := Display(optional); got != "Option<Tensor<i64,3>>" {
 		t.Fatalf("rank lost in nested display: %s", got)
 	}
 }

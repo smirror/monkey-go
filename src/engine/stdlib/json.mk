@@ -7,11 +7,11 @@ enum Value {
     Object([(String, Value)])
 }
 
-fn decode(text: String) -> Result[Value, String] {
+fn decode(text: String) -> Result<Value, String> {
     jsonDecode(text, Value.Null)
 }
 
-fn encode(value: Value) -> Result[String, String] {
+fn encode(value: Value) -> Result<String, String> {
     jsonEncode(value)
 }
 

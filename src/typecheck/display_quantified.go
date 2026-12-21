@@ -21,7 +21,7 @@ func (r typeRenderer) quantified(typ *types.Type) string {
 		if bound:=variable.Constraint();bound!=nil {rendered[i]+=":"+bound.Name()}
 	}
 	body := r.render(typ.Arguments()[0])
-	return "fn[" + strings.Join(rendered, ",") + "]" + strings.TrimPrefix(body, "fn")
+	return "fn<" + strings.Join(rendered, ",") + ">" + strings.TrimPrefix(body, "fn")
 }
 
 func uniqueTypeParameterName(variable *types.Type, index int, used map[string]bool) string {

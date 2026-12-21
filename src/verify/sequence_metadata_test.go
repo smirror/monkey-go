@@ -10,11 +10,11 @@ import(
 )
 
 var sequenceMetadataCases=[]struct{source string;want verify.Status}{
-	{"fn f(a:Tensor[i64,1]){a.rank()==1 && a.size()==a.len()}",verify.Verified},
-	{"fn f(a:Tensor[i64,2]){a.rank()==2 && a.size()==a.flatten().len()}",verify.Verified},
-	{"fn f(a:Matrix[i64]){a.size()>=0}",verify.Verified},
+	{"fn f(a:Tensor<i64,1>){a.rank()==1 && a.size()==a.len()}",verify.Verified},
+	{"fn f(a:Tensor<i64,2>){a.rank()==2 && a.size()==a.flatten().len()}",verify.Verified},
+	{"fn f(a:Matrix<i64>){a.size()>=0}",verify.Verified},
 	{"fn f(){[1,2;3,4].flatten()==[1,2,3,4]}",verify.Verified},
-	{"fn f(a:Array[i64]){a.flatten()==a}",verify.Verified},
+	{"fn f(a:Array<i64>){a.flatten()==a}",verify.Verified},
 	{"fn f(){[[1],[2,3]].flatten()==[[1],[2,3]]}",verify.Verified},
 	{"fn f(){[1;2].rank()==1}",verify.Failed},
 	{"fn f(){[1,2;3,4].flatten()==[1,3,2,4]}",verify.Failed},

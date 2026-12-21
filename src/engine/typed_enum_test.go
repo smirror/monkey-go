@@ -16,7 +16,7 @@ func TestTypedEnumIdentityAndValueSemantics(t *testing.T) {
 	executeTypedWant(t,s,"Event.Idle==Event.Idle","true")
 	executeTypedWant(t,s,"Event.Idle!=Event.Text(\"hi\")","true")
 	executeTypedWant(t,s,"let mut copy=event; copy=Event.Idle; (copy,event)","(Event.Idle, Event.Move(42, 2.0))")
-	executeTypedWant(t,s,"enum Box{Value(Array[i64]),Empty}; let a=[1]; let boxed=Box.Value(a); let updated=match boxed{Box.Value(v)=>v.push(42),Box.Empty=>[0]}; updated.get(1).unwrapOr(0)","42")
+	executeTypedWant(t,s,"enum Box{Value(Array<i64>),Empty}; let a=[1]; let boxed=Box.Value(a); let updated=match boxed{Box.Value(v)=>v.push(42),Box.Empty=>[0]}; updated.get(1).unwrapOr(0)","42")
 	executeTypedWant(t,s,"Box.Value(a)==boxed","true")
 	executeTypedWant(t,s,"Box.Value([42])==boxed","false")
 }
@@ -25,7 +25,7 @@ func TestEnumEvaluationOrderAndCheckedPropagation(t *testing.T) {
 	s:=NewSession(Options{Typed:true})
 	executeTypedWant(t,s,"enum E{Idle,Pair(i64,i64)}; let mut n=0; let next=fn()->i64{n+=1;n}; E.Pair(next(),next())","E.Pair(1, 2)")
 	executeTypedWant(t,s,"n","2")
-	executeTypedWant(t,s,"let f=fn(x:Option[i64])->Option[E]{some(E.Pair(x?,next()))}; f(none())","None")
+	executeTypedWant(t,s,"let f=fn(x:Option<i64>)->Option<E>{some(E.Pair(x?,next()))}; f(none())","None")
 	executeTypedWant(t,s,"n","2")
 	executeTypedWant(t,s,"f(some(42))","Some(E.Pair(42, 3))")
 	executeTypedWant(t,s,"match some(E.Pair(1,2)){None=>0,Some(E.Idle)=>0,Some(E.Pair(a,b))=>a+b}","3")

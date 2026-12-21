@@ -8,7 +8,7 @@ import (
 
 func TestMacroCopiesGenericTypeNames(t *testing.T) {
 	env := object.NewEnvironment()
-	expanded := expandMacroProgram(t, "let make = macro(T) { fn[T](x: T) -> T { x } }; make(1)", env)
+	expanded := expandMacroProgram(t, "let make = macro(T) { fn<T>(x: T) -> T { x } }; make(1)", env)
 	call := expanded.(*ast.Program).Statements[0].(*ast.ExpressionStatement).Expression.(*ast.MacroExpansion)
 	fn := call.Body.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.FunctionLiteral)
 	assertGenericTypeNames(t, fn)
@@ -23,7 +23,7 @@ func TestMacroCopiesGenericTypeNames(t *testing.T) {
 }
 
 func TestUncheckedGenericFunctionRejected(t *testing.T) {
-	checkOperatorError(t, "fn[T](x) { x }", "type annotations require static checking (use --types)")
+	checkOperatorError(t, "fn<T>(x) { x }", "type annotations require static checking (use --types)")
 }
 
 func assertGenericTypeNames(t *testing.T, fn *ast.FunctionLiteral) {

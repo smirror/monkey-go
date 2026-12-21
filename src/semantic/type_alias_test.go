@@ -7,7 +7,7 @@ import (
 )
 
 func TestTypeAliasPreservesCallableModes(t *testing.T) {
-	result := accepted(t, "alias F = fn[T](lazy T)->T; let mut f: F = fn[U](lazy x: U)->U { x }; f[i64](42)", nil)
+	result := accepted(t, "alias F = fn<T>(lazy T)->T; let mut f: F = fn<U>(lazy x: U)->U { x }; f<i64>(42)", nil)
 	call := expressionAt(result, 2).(*ast.CallExpression)
 	if !result.TypeApplications[call.Function.(*ast.IndexExpression)] {
 		t.Fatal("alias lost explicit type application")
@@ -18,8 +18,8 @@ func TestTypeAliasPreservesCallableModes(t *testing.T) {
 }
 
 func TestAliasShapesAcrossSubmissions(t *testing.T) {
-	first := accepted(t, "alias F = fn[T](lazy T)->T; alias Pair = Tuple[F, Bool]; alias Factory = fn()->F;", nil)
-	result := accepted(t, "let (f,_): Pair = (fn[T](lazy x:T)->T{x},true); f[i64](42)", first.Next)
+	first := accepted(t, "alias F = fn<T>(lazy T)->T; alias Pair = Tuple<F, Bool>; alias Factory = fn()->F;", nil)
+	result := accepted(t, "let (f,_): Pair = (fn<T>(lazy x:T)->T{x},true); f<i64>(42)", first.Next)
 	call := expressionAt(result, 1).(*ast.CallExpression)
 	if result.Calls[call].Arguments[0].Mode != semantic.ByName {
 		t.Fatal("tuple alias lost lazy mode")

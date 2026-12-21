@@ -6,13 +6,13 @@ import (
 )
 
 func TestDestructureCopyAndRendering(t *testing.T) {
-	source := "let mut (x, (_, y)): Tuple[i64, Tuple[Bool, String]] = (1, (true, \"text\"));"
+	source := "let mut (x, (_, y)): Tuple<i64, Tuple<Bool, String>> = (1, (true, \"text\"));"
 	program := parseModifyProgram(t, source)
 	stmt := program.Statements[0].(*ast.DestructureStatement)
 	if stmt.TokenLiteral() != "let" {
 		t.Fatal("missing declaration token")
 	}
-	if stmt.String() != "let mut (x, (_, y)): Tuple[i64, Tuple[Bool, String]] = (1, (true, text));" {
+	if stmt.String() != "let mut (x, (_, y)): Tuple<i64, Tuple<Bool, String>> = (1, (true, text));" {
 		t.Fatal(stmt.String())
 	}
 	stmt.ResolvedBindings = map[ast.Symbol]uint64{stmt.Pattern.Binders()[0].Symbol(): 42}

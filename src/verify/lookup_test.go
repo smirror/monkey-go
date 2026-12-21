@@ -49,7 +49,7 @@ func modelGetOperand(arg uint32) (string, error) {
 type lookupCase struct{ name, body string }
 
 func (c lookupCase) source(x int64) string {
-	return fmt.Sprintf("fn f(x:i64)->Option[i64]{%s}; f(%d)\n", c.body, x)
+	return fmt.Sprintf("fn f(x:i64)->Option<i64>{%s}; f(%d)\n", c.body, x)
 }
 
 const lookupBody = "[10,0,30].get(x)"
@@ -91,7 +91,7 @@ func TestLookupResults(t *testing.T) {
 }
 
 // Enumerate both legal indices instead of normalizing a negative offset.
-const lookupSpec = `fn exact(x:i64,r:Option[i64])->Bool {
+const lookupSpec = `fn exact(x:i64,r:Option<i64>)->Bool {
  if x == 0 || x == -3 { r == some(10) }
  else { if x == 1 || x == -2 { r == some(0) }
  else { if x == 2 || x == -1 { r == some(30) }

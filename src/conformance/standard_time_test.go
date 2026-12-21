@@ -27,7 +27,7 @@ func TestTimeArithmetic(t *testing.T) {
 	const bounds = timeModule + `let lo=t.Instant{unixSeconds:-62135596800};let hi=t.Instant{unixSeconds:253402300799};`
 	checkValue(t, bounds+`(t.formatInstant(lo,t.utc),t.formatInstant(hi,t.utc))`, "(Ok(0001-01-01T00:00:00Z), Ok(9999-12-31T23:59:59Z))")
 	checkValue(t, bounds+`(t.between(lo,hi),t.between(hi,lo))`, "(Ok(Duration {seconds: 315537897599}), Ok(Duration {seconds: -315537897599}))")
-	checkValue(t, bounds+`fn round(a:t.Instant,b:t.Instant)->Result[Bool,String]{ok(t.add(a,t.between(a,b)?)?==b)}; (round(lo,hi),round(hi,lo))`, "(Ok(true), Ok(true))")
+	checkValue(t, bounds+`fn round(a:t.Instant,b:t.Instant)->Result<Bool,String>{ok(t.add(a,t.between(a,b)?)?==b)}; (round(lo,hi),round(hi,lo))`, "(Ok(true), Ok(true))")
 	for _, expr := range []string{
 		`t.add(lo,t.Duration{seconds:-1})`, `t.add(hi,t.Duration{seconds:1})`,
 		`t.add(lo,t.Duration{seconds:-9223372036854775808})`, `t.add(hi,t.Duration{seconds:9223372036854775807})`,

@@ -39,20 +39,20 @@ A payload evaluation exit propagates without constructing the enum.
 Generic enum applications include every type argument in their identity:
 
 ```monkey
-enum Choice[T] { Empty, Value(T) }
-let a = Choice[i64].Value(42);
+enum Choice<T> { Empty, Value(T) }
+let a = Choice<i64>.Value(42);
 let b = Choice.Value("text");
-let c: Choice[i64] = Choice.Empty;
+let c: Choice<i64> = Choice.Empty;
 match a {
-    Choice[i64].Empty => 0,
-    Choice[i64].Value(x) => x,
+    Choice<i64>.Empty => 0,
+    Choice<i64>.Value(x) => x,
 }
 ```
 
 Type arguments may be explicit or inferred from a payload or expected type.
 A payload-free variant without contextual or explicit type arguments is
 ambiguous. Generic enum patterns require an explicit application or closed
-alias. An open qualifier such as `Choice[T]` is supported inside a
+alias. An open qualifier such as `Choice<T>` is supported inside a
 generic function: checked specialization resolves its concrete identity
 before pattern matching.
 

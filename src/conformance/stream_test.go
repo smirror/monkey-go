@@ -45,7 +45,7 @@ func streamSubmissions(factory Factory) []Outcome {
 	s := factory(engine.Options{Stdout: &out, Stdin: programio.NewLines(strings.NewReader("first\nsecond\nlast"))})
 	var results []Outcome
 	for _, source := range []string{
-		`let s:Stream[String]=input_stream().map(fn(x){print(x);if(x=="second"){1/0};x});s.next()`,
+		`let s:Stream<String>=input_stream().map(fn(x){print(x);if(x=="second"){1/0};x});s.next()`,
 		`s.collect()`, `(s.next(),input())`,
 	} {
 		results = append(results, snapshot(s.Execute("session.mk", source), out.String()))

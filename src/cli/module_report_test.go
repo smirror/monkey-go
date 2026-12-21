@@ -43,7 +43,7 @@ func TestReportHandlesStandardAndShadowedImports(t *testing.T) {
 	if code != ExitOK || errOut != "" {
 		t.Fatal(code, errOut)
 	}
-	for _, part := range []string{`import "std:seq"`, `module "std:seq"`, `export "fold: fn[T,U]`} {
+	for _, part := range []string{`import "std:seq"`, `module "std:seq"`, `export "fold: fn<T,U>`} {
 		if !strings.Contains(out, part) {
 			t.Fatal(out)
 		}

@@ -37,7 +37,7 @@ shape requirements and [iterators](iterator.md) for lazy evaluation.
 A call evaluates the receiver once before its eager arguments. Intrinsic
 typing uses the existing operation rules, including contextual callbacks,
 Option/Result narrowing and Matrix shape checks.
-`shape()` returns `Array[i64]` for Array, Matrix and Tensor. Array shape contains
+`shape()` returns `Array<i64>` for Array, Matrix and Tensor. Array shape contains
 one length, including `[0]` for an empty array; nested arrays are not flattened.
 `flatten()` produces rank one without recursively flattening nested elements.
 Value-returning operations do not mutate the receiver (e.g. push returns a

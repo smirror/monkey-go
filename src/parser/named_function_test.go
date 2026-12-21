@@ -8,7 +8,7 @@ import (
 )
 
 func TestNamedFunctionDeclarationSyntax(t *testing.T) {
-	source := "fn read[T: Reader](lazy x: T) -> i64 { x.read() };"
+	source := "fn read<T: Reader>(lazy x: T) -> i64 { x.read() };"
 	program := parseLocatedProgram(t, source+" method Point.read(self) { self.x } read(p)")
 	if len(program.Statements) != 3 {
 		t.Fatalf("expected three statements, got %d", len(program.Statements))
@@ -34,7 +34,7 @@ func TestNamedFunctionDeclarationSyntax(t *testing.T) {
 
 func TestNamedFunctionDeclarationRejectsMalformedSyntax(t *testing.T) {
 	for _, source := range []string{
-		"fn name", "fn name[]() {}", "fn name[T:]() {}",
+		"fn name", "fn name<>() {}", "fn name<T:>() {}",
 		"fn name(x,) {}", "fn name() -> {}", "fn name()",
 		"fn name() {", "let f = fn name() {}",
 		"while true { fn name() { break; } }",

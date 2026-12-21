@@ -19,7 +19,7 @@ func TestParameterUseContext(t *testing.T) {
 		{"let f = fn(g) { g(1) }; f(fn(x) { x })", "1"},
 		{"fn apply(f,x){f(x)}; apply(fn(n){n+1},41)", "42"},
 		{"struct P{x:i64};fn value(p){p.x};value(P{x:3})", "3"},
-		{"struct Box[T]{value:T};fn get(b){b.value};get(Box{value:42})", "42"},
+		{"struct Box<T>{value:T};fn get(b){b.value};get(Box{value:42})", "42"},
 		{"fn a(x){x.len()};fn b(x){a(x)};b(\"x\")", "1"},
 		{"fn lenPair(x,y){(x.len(),y)};(lenPair(\"a\",1),lenPair(\"b\",true))", "((1, 1), (1, true))"},
 		{"fn coll(xs){xs.take(2).collect()};coll([1,2,3].iter())", "[1, 2]"},
@@ -33,7 +33,7 @@ func TestParameterUseContext(t *testing.T) {
 		{`fn a(x){x.len()};a([1]);a(["x","y"])`, "2"},
 		{`enum Value{A(i64),B};fn read(x){match x{Value.A(n)=>n,Value.B=>0}};read(Value.A(1))`, "1"},
 		{`fn use(x){match x{Some(v)=>v,None=>0}};use(some(42))`, "42"},
-		{"fn view(x){x.shape()};view(Tensor.zeros[i64]([2,3]))", "[2, 3]"},
+		{"fn view(x){x.shape()};view(Tensor.zeros<i64>([2,3]))", "[2, 3]"},
 	} {
 		t.Run(tc.source, func(t *testing.T) { checkValue(t, tc.source, tc.want) })
 	}

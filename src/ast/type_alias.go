@@ -16,7 +16,7 @@ func (t *TypeAliasStatement) statementNode() {}
 func (t *TypeAliasStatement) TokenLiteral() string { return t.Token.Literal }
 func (t *TypeAliasStatement) String() string {
 	name := t.Name.Literal
-	if len(t.TypeParameters) != 0 { name += "[" + typeStrings(t.TypeParameters, ", ") + "]" }
+	if len(t.TypeParameters) != 0 { name += "<" + typeStrings(t.TypeParameters, ", ") + ">" }
 	return t.Token.Literal + " " + name + " = " + t.Target.String() + ";"
 }
 

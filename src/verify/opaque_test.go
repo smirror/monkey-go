@@ -19,11 +19,11 @@ func TestDefinedTextAndIdentity(t *testing.T) {
 		{`type Name=String;fn f(){Name("💠")+Name("あ")==Name("💠あ")}`, verify.Verified},
 		{`type Name=String;fn f(){Name("a\") (check-sat) ;")!=Name("a")}`, verify.Verified},
 		{`type Name=String;fn f(x:Name){x==""}`, verify.Failed},
-		{`type Name=String;fn f(){let m:HashMap[Name,i64]={"a":1,"a":2};m.get("a").unwrapOr(0)==2}`, verify.Verified},
+		{`type Name=String;fn f(){let m:HashMap<Name,i64>={"a":1,"a":2};m.get("a").unwrapOr(0)==2}`, verify.Verified},
 		{`type A=String;type B=String;fn f(){ {A("a"):1}!={B("a"):1} }`, verify.Verified},
 		{`alias Raw=fn(i64)->i64;type Job=Raw;fn f(x:Job){Job(Raw(x))==x}`, verify.Verified},
 		{`alias Raw=fn(i64)->i64;type Job=Raw;fn f(x:Job,y:Job){x==y}`, verify.Failed},
-		{`alias Items=Iterator[i64];type Wrapped=Items;fn f(x:Wrapped){Wrapped(Items(x))==x}`, verify.Verified},
+		{`alias Items=Iterator<i64>;type Wrapped=Items;fn f(x:Wrapped){Wrapped(Items(x))==x}`, verify.Verified},
 	} {
 		t.Run(tc.source, func(t *testing.T) {
 			q := build(t, tc.source, verify.Options{Function: "f", Prove: true})

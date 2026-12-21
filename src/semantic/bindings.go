@@ -130,12 +130,7 @@ func (r *resolver) capture(b Binding, frame FrameID) {
 	for frame != b.Frame && frame != 0 {
 		f := r.result.Frames[frame]
 		capture:=Capture{Binding:b.ID,ByCell:b.Mutable || b.Recursive || b.ByName}
-		if r.bracketCaptures!=nil {
-			if r.bracketCaptures[frame]==nil {r.bracketCaptures[frame]=make(map[BindingID]Capture)}
-			r.bracketCaptures[frame][b.ID]=capture
-		} else {
-			f.Captures[b.ID]=capture
-		}
+		f.Captures[b.ID]=capture
 		frame = f.Parent
 	}
 }

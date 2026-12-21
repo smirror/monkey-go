@@ -15,11 +15,11 @@ func TestSpecializedGenericAndConversion(t *testing.T){
 		t.Skip("optional z3 executable not installed")
 	}
 	for _,tc:=range []struct{name,source string;want verify.Status}{
-		{"inferred","fn id[T](x:T)->T{x}; fn f(x:i64){id(x)==x}",verify.Verified},
-		{"explicit","fn id[T](x:T)->T{x}; fn f(x:u8,y:f32){id[u8](x)==x && id[f32](y)==y}",verify.Verified},
-		{"nested","fn id[T](x:T)->T{x}; fn twice[T](x:T)->T{id(id(x))}; fn f(x:i64){twice(x)==x}",verify.Verified},
-		{"array","fn identity[T](x:Array[T])->Array[T]{x}; fn f(x:Array[i64]){identity(x).len()==x.len()}",verify.Verified},
-		{"false generic property","fn id[T](x:T)->T{x}; fn f(x:i64){id(x)!=x}",verify.Failed},
+		{"inferred","fn id<T>(x:T)->T{x}; fn f(x:i64){id(x)==x}",verify.Verified},
+		{"explicit","fn id<T>(x:T)->T{x}; fn f(x:u8,y:f32){id<u8>(x)==x && id<f32>(y)==y}",verify.Verified},
+		{"nested","fn id<T>(x:T)->T{x}; fn twice<T>(x:T)->T{id(id(x))}; fn f(x:i64){twice(x)==x}",verify.Verified},
+		{"array","fn identity<T>(x:Array<T>)->Array<T>{x}; fn f(x:Array<i64>){identity(x).len()==x.len()}",verify.Verified},
+		{"false generic property","fn id<T>(x:T)->T{x}; fn f(x:i64){id(x)!=x}",verify.Failed},
 		{"truncation","fn f(){i64(-1.9)==-1}",verify.Verified},
 		{"unsigned fractional","fn f(){u8(-0.9)==0}",verify.Verified},
 		{"negative overflow","fn f(){u8(-1.1)==0}",verify.Failed},

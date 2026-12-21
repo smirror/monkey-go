@@ -60,7 +60,7 @@ func isolateFlightFunctions(t *testing.T, fs *token.FileSet, f *ast.File, names 
 	}
 }
 
-// Check At[int64] before changing only uses of its bound type parameter.
+// Check At<int64> before changing only uses of its bound type parameter.
 func specializeLookup(t *testing.T, fs *token.FileSet, f *ast.File, fn *ast.FuncDecl) {
 	t.Helper()
 	info := &types.Info{Uses: make(map[*ast.Ident]types.Object)}

@@ -11,7 +11,7 @@ import(
 func TestCompilerSessionPreservesImageAndGenerics(t *testing.T){
  analysis:=engine.NewTypeSession()
  var s Session
- first:=compileSessionSource(t,&s,analysis,"let n=40;fn id[T](x:T)->T{x};()")
+ first:=compileSessionSource(t,&s,analysis,"let n=40;fn id<T>(x:T)->T{x};()")
  second:=compileSessionSource(t,&s,analysis,"id(n+2)")
  if !bytes.HasPrefix(second.Code,first.Code){t.Fatal("previous instruction addresses changed")}
  third:=compileSessionSource(t,&s,analysis,"id(true)")

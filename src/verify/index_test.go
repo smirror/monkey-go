@@ -30,7 +30,7 @@ func TestDynamicTupleAndNestedLookupZ3(t *testing.T){
 		{"missing map skips division","fn f(){let a={1:[1]}; a[2,1/0]==none()}","f()",verify.Verified,false},
 		{"missing matrix row skips column","fn f(){let a=[[1,2;]]; a[0,1,1/0]==none()}","f()",verify.Verified,false},
 		{"nested tuple constant","fn f(){let a=([1],true); a[0,0]==1 && a[3,1/0]==none()}","f()",verify.Verified,false},
-		{"nested stored option","fn f(){let a:Array[Array[Option[i64]]]=[[none(),some(1)]]; a[0,0]==none() && a[0,1]==some(1) && a[1,1]==none()}","f()",verify.Verified,false},
+		{"nested stored option","fn f(){let a:Array<Array<Option<i64>>>=[[none(),some(1)]]; a[0,0]==none() && a[0,1]==some(1) && a[1,1]==none()}","f()",verify.Verified,false},
 	}{
 		t.Run(tc.name,func(t *testing.T){
 			rt:=engine.NewSession(engine.Options{Typed:true}).Execute("index.mk",tc.source+"; "+tc.run)

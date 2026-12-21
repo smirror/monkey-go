@@ -6,7 +6,7 @@ macro-expanded pairs, typed module exports and SMT array stores. A failing
 key or value stops evaluation.
 
 keys(), values() and entries() enumerate canonical key order, not insertion
-order. `entries()` returns `Array[Tuple[K,V]]`. Kinds sort in the order
+order. `entries()` returns `Array<Tuple<K,V>>`. Kinds sort in the order
 Bool (false first), Integer, then String (byte order). Integers compare
 by exact mathematical value across primitive widths. Defined keys retain
 their nominal identity. String hash keys retain their full text in addition to the digest,
@@ -23,18 +23,18 @@ Defined scalar keys based on integers, Bool or String are grouped by primitive k
 
 ## Membership, removal and merging
 
-For `table: HashMap[K, V]`, each operation evaluates the receiver then
+For `table: HashMap<K, V>`, each operation evaluates the receiver then
 its argument, once each. The key rules are the same as for `get`.
 
 | Call | Result | Expected cost for n entries |
 | --- | --- | --- |
 | `table.contains(key: K)` | Bool. A stored `None` counts as present. | One lookup |
 | `table.remove(key: K)` | The map without that key. An absent key leaves the value unchanged. | One lookup, plus O(n) time and space if present |
-| `table.merge(other: HashMap[K, V])` | A map containing both sets of entries. The right pair wins for equal keys. | O(n + m) time and space for m entries on the right |
+| `table.merge(other: HashMap<K, V>)` | A map containing both sets of entries. The right pair wins for equal keys. | O(n + m) time and space for m entries on the right |
 
 These costs count hashing and comparing a key as a single operation.
 String key hashing also reads its bytes. Both map results have type
-`HashMap[K, V]` and leave both inputs unchanged. The copy is shallow,
+`HashMap<K, V>` and leave both inputs unchanged. The copy is shallow,
 so callbacks stored as values keep their captured cells. Repeatedly
 removing individual keys can copy the table many times.
 
@@ -44,7 +44,7 @@ let local = defaults.merge({"port": 8080}).remove("timeout");
 (defaults.entries(), local.entries()) // ([(port, 80), (timeout, 30)], [(port, 8080)])
 ```
 
-For a set of keys, use `HashMap[K, Unit]`. The same membership, removal
+For a set of keys, use `HashMap<K, Unit>`. The same membership, removal
 and merge operations work, with `keys()` for canonical enumeration.
 
 ```monkey

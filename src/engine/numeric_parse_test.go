@@ -21,7 +21,7 @@ func TestRecoverableNumericParsing(t *testing.T){
 	}
 	s:=NewSession(Options{Typed:true})
 	executeTypedWant(t,s,`alias Byte=u8; Byte.parse("255")`,"Ok(255)")
-	executeTypedWant(t,s,`fn doubled(s:String)->Result[i64,String]{let n=i64.parse(s)?;ok(n*2)}; (doubled("21"),doubled("bad"))`,"(Ok(42), Err(invalid_syntax))")
+	executeTypedWant(t,s,`fn doubled(s:String)->Result<i64,String>{let n=i64.parse(s)?;ok(n*2)}; (doubled("21"),doubled("bad"))`,"(Ok(42), Err(invalid_syntax))")
 	executeTypedWant(t,s,`enum E{parse(String)}; E.parse("text")`,"E.parse(text)")
 	executeTypedWant(t,s,`type Score=u8; let parseScore=Score.parse; parseScore("42")`,"Ok(Score(42))")
 	executeTypedWant(t,s,`parseScore("256")`,"Err(overflow)")

@@ -53,8 +53,8 @@ func TestStandardTransforms(t *testing.T) {
 		let y=opt.orElse([0].get(1),backup)
 		let z=opt.map([0].get(2),fn(n){n/0});
 		(x,y,z,calls,opt.map(x,fn(n){some(n*2)}))`, "(Some(1), Some(7), None, 1, Some(Some(2)))")
-	checkValue(t, resultImport+`let a:Result[i64,String]=ok(42)
-		let b:Result[i64,String]=err("bad");
+	checkValue(t, resultImport+`let a:Result<i64,String>=ok(42)
+		let b:Result<i64,String>=err("bad");
 		(res.map(a,fn(n){n>0}),res.map(b,fn(n){n/0}),
 		res.mapErr(a,fn(e){e.len()/0}),res.mapErr(b,fn(e){e.len()}))`, "(Ok(true), Err(bad), Ok(42), Err(3))")
 	checkValue(t, resultImport+`res.mapErr(i64.parse("!"),fn(e){"line 2: "+e})`, "Err(line 2: invalid_syntax)")

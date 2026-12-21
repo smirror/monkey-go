@@ -8,7 +8,7 @@ import (
 func TestBuiltinConstructorQualifiers(t *testing.T) {
 	for _, tc := range []struct{source, want string}{
 		{"Iterator.unfold", "Iterator.unfold"},
-		{"Iterator[i64].unfold", "Iterator.unfold"},
+		{"Iterator<i64>.unfold", "Iterator.unfold"},
 		{"Box.unfold", ""},
 		{"Option.Some", "some"},
 	} {

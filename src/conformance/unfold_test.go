@@ -23,8 +23,8 @@ func TestUnfoldTraversal(t *testing.T) {
 		(empty,calls,it.take(2).collect(),calls)`, "([], 1, [2, 3], 3)")
 	checkValue(t, `let it=Iterator.unfold(0,fn(n){some((none(),n+1))})
 		it.take(1).collect()`, "[None]")
-	checkValue(t, `Iterator[String].unfold(0,fn(n){none()}).collect()`, "[]")
-	checkValue(t, `fn step[T](x:T)->(T,T)?{some((x,x))}
+	checkValue(t, `Iterator<String>.unfold(0,fn(n){none()}).collect()`, "[]")
+	checkValue(t, `fn step<T>(x:T)->(T,T)?{some((x,x))}
 		Iterator.unfold("a",step).take(2).collect()`, "[a, a]")
 }
 
@@ -40,7 +40,7 @@ func TestUnfoldEvaluationOrder(t *testing.T) {
 func TestExplicitIteratorSources(t *testing.T) {
 	checkValue(t, `let it="雪🌱é".iter(); (it.take(2).collect(),it.collect())`, "([雪, 🌱], [雪, 🌱, e, ́])")
 	checkValue(t, `{3:33,1:11,2:22}.entries().iter().collect()`, "[(1, 11), (2, 22), (3, 33)]")
-	checkValue(t, `interface Rows{iter(self)->Iterator[i64]}
+	checkValue(t, `interface Rows{iter(self)->Iterator<i64>}
 		struct Counter{start:i64}
 		impl Counter:Rows{iter(self){Iterator.unfold(self.start,fn(n){some((n,n+1))})}}
 		let rows:dyn Rows=Counter{start:41}

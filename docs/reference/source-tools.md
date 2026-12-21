@@ -48,7 +48,7 @@ fn test_sum() -> Bool {
     20 + 22 == 42
 }
 
-fn test_values() -> Result[Unit, String] {
+fn test_values() -> Result<Unit, String> {
     let xs = [21, 42]
     t.assert(xs.len() == 2, "expected two values")?
     t.equal(xs.map(fn(x) { x * 2 }), [42, 84])
@@ -74,7 +74,7 @@ value name starting with `test_` must have a unique, nonempty suffix and
 bind an immutable, non-generic function with no arguments. Use `fn` or
 `let`. A test passes on `true` or `Ok(())` and fails on `false`,
 `Err(message)` or a diagnostic. The only permitted return types are
-`Bool` and `Result[Unit, String]`. An assertion returns an ordinary
+`Bool` and `Result<Unit, String>`. An assertion returns an ordinary
 [Result](standard-library.md#assertions). Use `?` to stop at the first
 failure or return the final assertion directly. Ignoring an assertion's
 result discards the failure.

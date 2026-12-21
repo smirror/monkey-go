@@ -109,5 +109,5 @@ func typeParameters(params []*types.Type) string {
 	for i, p := range params {
 		names[i] = typecheck.SourceType(p)
 	}
-	return "[" + strings.Join(names, ",") + "]"
+	return "<" + strings.Join(names, ",") + ">"
 }

@@ -16,10 +16,10 @@ func TestCompiledPreludeValueParity(t *testing.T){
 		`let mut convert:fn(String)->i64=int;convert=fn(x:String)->i64{42};convert("ignored")`,
 		`let a:fn(String)->i64=int;let b:fn(String)->i64=int;a==b`,
 		`type(42)`,
-		`let v:Option[i64]=some(42);v`,
-		`let v:Option[i64]=none();v`,
-		`let v:Result[i64,String]=ok(42);v`,
-		`let v:Result[i64,String]=err("bad");v`,
+		`let v:Option<i64>=some(42);v`,
+		`let v:Option<i64>=none();v`,
+		`let v:Result<i64,String>=ok(42);v`,
+		`let v:Result<i64,String>=err("bad");v`,
 		`let int=fn(x:i64)->i64{x+1};int(41)`,
 	}{
 		t.Run(source,func(t *testing.T){

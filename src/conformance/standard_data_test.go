@@ -29,13 +29,13 @@ func TestStandardBytes(t *testing.T) {
 	checkValue(t, bytesModule+`(b.u32LE(305419896),b.u32BE(305419896),b.readU32LE(b.u32LE(4294967295)),b.readU32BE([0,0,0,42]))`, "([120, 86, 52, 18], [18, 52, 86, 120], Some(4294967295), Some(42))")
 	checkValue(t, bytesModule+`(b.readU32LE([]),b.readU32BE([1,2,3,4,5]),b.decodeUTF8([255]),b.encodeUTF8("🐒"))`, "(None, None, Err(invalid_utf8), Ok([240, 159, 144, 146]))")
 	checkValue(t, bytesModule+`let mut a=b.u32BE(7);let copy=a;a[3]=9;(b.readU32BE(copy),b.readU32BE(a))`, "(Some(7), Some(9))")
-	checkValue(t, bytesModule+`fn digest(s:String)->Result[String,String]{b.sha256(b.encodeUTF8(s)?)};digest("abc")`, "Ok(ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad)")
-	checkValue(t, bytesModule+`fn round(s:String)->Result[String,String]{b.decodeUTF8(b.encodeUTF8(s)?)};round("あ🐒x")`, "Ok(あ🐒x)")
+	checkValue(t, bytesModule+`fn digest(s:String)->Result<String,String>{b.sha256(b.encodeUTF8(s)?)};digest("abc")`, "Ok(ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad)")
+	checkValue(t, bytesModule+`fn round(s:String)->Result<String,String>{b.decodeUTF8(b.encodeUTF8(s)?)};round("あ🐒x")`, "Ok(あ🐒x)")
 }
 
 func TestStandardCSV(t *testing.T) {
 	checkValue(t, csvModule+`csv.decode("a,b\r\n\"x,y\",\"a\r\nb\"\r\n")`, "Ok([[a, b], [x,y, a\nb]])")
-	checkValue(t, csvModule+`fn round(xs:[[String]])->Result[[[String]],String]{csv.decode(csv.encode(xs)?)}
+	checkValue(t, csvModule+`fn round(xs:[[String]])->Result<[[String]],String>{csv.decode(csv.encode(xs)?)}
 		let rows=[["先頭"],[""],["a,b"],["x\"y"],["z\nx"]];round(rows)==csv.decode("\"先頭\"\n\"\"\n\"a,b\"\n\"x\"\"y\"\n\"z\nx\"\n")`, "true")
 	checkValue(t, csvModule+`(csv.encode([[]]),csv.encode([["x"],["y","z"]]),csv.decode("\"oops"),csv.decode("a,b\nc\n"))`, "(Err(row_width), Err(row_width), Err(invalid_csv), Err(row_width))")
 	checkValue(t, csvModule+`(csv.encode([]),csv.decode(""),csv.decode("\n\na\n\n"))`, "(Ok(), Ok([]), Ok([[a]]))")

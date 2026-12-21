@@ -2,6 +2,8 @@ package parser
 
 import (
 	"monkey-go/src/ast"
+	"monkey-go/src/lexer"
+	"strings"
 	"testing"
 )
 
@@ -11,17 +13,17 @@ func TestBracketCallCandidates(t *testing.T) {
 		args   int
 		value  bool
 	}{
-		{"f[i64](1)", 1, true},
-		{"lib.identity[i64](1)",1,true},
-		{"lib.identity[lib.Box[i64]](x)",1,true},
-		{"lib.identity[fn(i64)->i64](f)",1,false},
-		{"record.items[i+1](2)",0,true},
-		{"f[Array[i64]]([])", 1, true},
-		{"f[HashMap[String,i64]]({})", 1, false},
-		{"f[i64,String](1,\"x\")", 2, true},
-		{"f[i64 | None](1)", 1, false},
-		{"f[fn(i64)->i64](1)", 1, false},
-		{"f[(i64)](1)", 1, true},
+		{"f<i64>(1)", 1, false},
+		{"lib.identity<i64>(1)", 1, false},
+		{"lib.identity<lib.Box<i64>>(x)", 1, false},
+		{"lib.identity<fn(i64)->i64>(f)", 1, false},
+		{"record.items[i+1](2)", 0, true},
+		{"f<Array<i64>>([])", 1, false},
+		{"f<HashMap<String,i64>>({})", 1, false},
+		{"f<i64,String>(1,\"x\")", 2, false},
+		{"f<i64 | None>(1)", 1, false},
+		{"f<fn(i64)->i64>(1)", 1, false},
+		{"f<(i64)>(1)", 1, false},
 		{"a[i + 1](2)", 0, true},
 		{"a[0](2)", 0, true},
 	} {
@@ -45,14 +47,38 @@ func TestBracketCallCandidates(t *testing.T) {
 }
 
 func TestQualifiedEnumBracketCandidate(t *testing.T) {
-	for _,source:=range []string{"lib.Choice[u8].Value(42)","lib.Choice[u8].Empty","lib.Choice[lib.Box[i64]].Empty"} {
-		program:=parseLocatedProgram(t,source)
-		expr:=program.Statements[0].(*ast.ExpressionStatement).Expression
-		if call,ok:=expr.(*ast.CallExpression);ok {expr=call.Function}
-		field:=expr.(*ast.FieldExpression)
-		owner,typ:=ast.ModuleTypeQualifier(field)
-		if owner==nil || owner.Value!="lib" || typ.Token.Literal!="Choice" || len(typ.Arguments)!=1 {
-			t.Fatalf("qualified candidate lost: %s",source)
+	for _, source := range []string{"lib.Choice<u8>.Value(42)", "lib.Choice<u8>.Empty", "lib.Choice<lib.Box<i64>>.Empty"} {
+		program := parseLocatedProgram(t, source)
+		expr := program.Statements[0].(*ast.ExpressionStatement).Expression
+		if call, ok := expr.(*ast.CallExpression); ok {
+			expr = call.Function
 		}
+		field := expr.(*ast.FieldExpression)
+		owner, typ := ast.ModuleTypeQualifier(field)
+		if owner == nil || owner.Value != "lib" || typ.Token.Literal != "Choice" || len(typ.Arguments) != 1 {
+			t.Fatalf("qualified candidate lost: %s", source)
+		}
+	}
+}
+
+func TestGenericMigration(t *testing.T) {
+	for _, source := range []string{"fn id[T](x:T){x}", "struct Box[T]{x:T}", "alias L[T]=[T]", "let x:Array[i64]=[]", "method[T] Box[T].get(self){ self.x }", "impl[T] Box[T]:Reader {}"} {
+		p := New(lexer.New(source))
+		p.ParseProgram()
+		if len(p.Errors()) == 0 || !strings.Contains(p.Errors()[0], "use <...>") {
+			t.Errorf("%s: %v", source, p.Errors())
+		}
+	}
+}
+
+func TestComparisonAndGenericCall(t *testing.T) {
+	for _, src := range []string{"f < a > (b)", "a<b", "x>>1", "x>=y"} {
+		expr := parseLocatedProgram(t, src).Statements[0].(*ast.ExpressionStatement).Expression
+		if _, ok := expr.(*ast.InfixExpression); !ok {
+			t.Fatalf("%s became %T", src, expr)
+		}
+	}
+	for _, src := range []string{"fn id<T>(x:T)->T{x};id<i64>(42)", "let x:Array<Option<i64>>=[]", "let x:Option<i64>=none()", "let x:Array<Array<Option<i64>>>=[]"} {
+		parseLocatedProgram(t, src)
 	}
 }

@@ -9,14 +9,14 @@ corresponding open document.
 
 ```monkey
 let name: String = "Monkey";
-let xs: Array[i64] = [1, 2];
+let xs: Array<i64> = [1, 2];
 let add = fn(a: i64, b: i64) -> i64 { a + b };
 ```
 
 ## Core rules
 
-- Annotation syntax uses square brackets (Python style): `let xs: Array[i64] = []`,
-  `let m: HashMap[String, i64] = {}`, `fn(x: i64) -> i64 { x }`. Unannotated
+- Annotation syntax uses angle brackets: `let xs: Array<i64> = []`,
+  `let m: HashMap<String, i64> = {}`, `fn(x: i64) -> i64 { x }`. Unannotated
   literals infer i64, f64, Bool, String or Unit. A direct integer literal,
   including unary minus on a literal, may fit a supported expected integer
   type within range or a float type when exactly representable. Decimal
@@ -30,7 +30,7 @@ let add = fn(a: i64, b: i64) -> i64 { a + b };
   result. Return types are joined with normal completion, conservatively
   checking unreachable syntax too. The current name resolver's conservative
   path-dependent binding rules remain in force.
-- Tuples have fixed-length positional types, written `Tuple[i64, String]`.
+- Tuples have fixed-length positional types, written `Tuple<i64, String>`.
   A comma distinguishes a tuple literal from grouping; singleton tuples use
   `(x,)` and empty parentheses remain Unit. Destructuring let supports
   nested tuples, wildcards and Unit with irrefutable shape checking. See [tuple types](tuple-types.md).
@@ -40,7 +40,7 @@ let add = fn(a: i64, b: i64) -> i64 { a + b };
   constraints. Mutable collections are invariant. Non-destructive push may
   return a widened array. No implicit conversion or deep copying is required.
 - Array, String and HashMap direct indexing returns T | None, even for
-  literal indices; get() returns Option[T]. Fixed tuple literal positions
+  literal indices; get() returns Option&lt;T>. Fixed tuple literal positions
   can be resolved exactly; computed positions include None. Some(None) is distinct from absence. No implicit unwrapping.
   Immutable Option/Result payloads can widen; ok/err without context use
   Never for the inactive tag's payload. unwrapOr() joins fallback and payload.
@@ -112,12 +112,12 @@ Contradictory branches are still checked.
 ## Additional type rules
 
 Types include Bool, String, Unit, None, Never, Range, numeric types,
-Array[T], HashMap[K,V], Option[T], Result[T,E], Tuple[T, ...], Matrix[T],
-Tensor[T], Tensor[T,N], Iterator[T], Stream[T], dynamic interfaces,
+Array&lt;T>, HashMap&lt;K,V>, Option&lt;T>, Result&lt;T,E>, Tuple&lt;T, ...>, Matrix&lt;T>,
+Tensor&lt;T>, Tensor&lt;T,N>, Iterator&lt;T>, Stream&lt;T>, dynamic interfaces,
 function signatures, unions and declared nominal types. Never
 denotes an expression with no normal result. Unions flatten nested unions,
 deduplicate members, and omit Never. Assignability supports identical
-types, widening to a containing union, Never, and None to Option[T].
+types, widening to a containing union, Never, and None to Option&lt;T>.
 Mutable containers are invariant. General overload
 solving and automatic higher-rank inference are not supported; use explicit
 annotations where necessary. See [higher-rank callable types](higher-rank-types.md).
@@ -139,10 +139,10 @@ See [failure propagation](failure-propagation.md).
 Shared lexical state is available through closures capturing mutable bindings.
 See [shared state](ref-types.md).
 
-`Matrix[T]` is another spelling of `Tensor[T, 2]` with an
+`Matrix<T>` is another spelling of `Tensor<T, 2>` with an
 invariant element type and runtime shape. Its two integer coordinates yield T | None, and its mutable-root
 element assignments check T. Rectangular literals infer their element type
-or receive a contextual Matrix[T] annotation. See [matrix types](matrix-types.md).
+or receive a contextual Matrix&lt;T> annotation. See [matrix types](matrix-types.md).
 
 Assignment paths may traverse record fields as well as indexed storage.
 The checker uses the declared field type, not a nullable intermediate

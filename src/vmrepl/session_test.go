@@ -38,7 +38,7 @@ func TestPersistentVMClosuresAndShadowing(t *testing.T){
 
 func TestPersistentVMGenericSpecialization(t *testing.T){
 	s:=NewSession(vm.Options{})
-	want(t,s,"fn id[T](x:T)->T{x}","fn(x){\nx\n}")
+	want(t,s,"fn id<T>(x:T)->T{x}","fn(x){\nx\n}")
 	want(t,s,"id(42)","42")
 	want(t,s,"id(true)","true")
 	want(t,s,"id(7)","7")

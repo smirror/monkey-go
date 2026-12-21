@@ -37,7 +37,7 @@ func withBytes(fn func([]byte) object.Object) object.BuiltinFunction {
 	return func(args ...object.Object) object.Object {
 		items, ok := args[0].(*object.Array)
 		if !ok {
-			return runtimeError("expected Array[u8]")
+			return runtimeError("expected Array<u8>")
 		}
 		if items.Len() > maxDataBytes {
 			return dataError("too_large")

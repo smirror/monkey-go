@@ -10,7 +10,7 @@ import (
 func TestForProductPatterns(t *testing.T) {
 	for _, source := range []string{
 		"for (key,(a,_)) in items { a }",
-		"outer: for mut lib.Box[i64]{value:x} in boxes { x+=1; break outer; }",
+		"outer: for mut lib.Box<i64>{value:x} in boxes { x+=1; break outer; }",
 		"for (x,) in xs { x }",
 	} {
 		program := parseForTest(t, source)

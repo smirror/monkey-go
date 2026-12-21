@@ -10,7 +10,7 @@ const regexModule = `let r=import("std:regex");`
 func TestStandardRegex(t *testing.T) {
 	for _, tc := range []struct{ expr, want string }{
 		{`let f=r.isMatch;(f("^\\p{Han}+$","日本"),f("^\\w+$","日本"),f("^.$","🐒"))`, "(Ok(true), Ok(false), Ok(true))"},
-		{`let c:Result[[String?]?,String]=r.captures("(a)?(b*)","x");c`, "Ok(Some([Some(), None, Some()]))"},
+		{`let c:Result<[String?]?,String>=r.captures("(a)?(b*)","x");c`, "Ok(Some([Some(), None, Some()]))"},
 		{`r.captures("([0-9]+)点","🐒42点と5点")`, "Ok(Some([Some(42点), Some(42)]))"},
 		{`r.captures("x","")`, "Ok(None)"},
 		{`r.replaceFirst("a|ab","🐒aba","$1")`, "Ok(🐒$1ba)"},

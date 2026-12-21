@@ -18,7 +18,7 @@ func TestQuotedMacroExpansion(t *testing.T) {
 		{`let multiply=macro(a,b) quote {unquote(a)*unquote(b)};const c=multiply(3+4,6);c`, "42"},
 		{`macro sum(xs) quote {let mut n=0;for xs in unquote(xs){n+=xs};n};sum([10,20,12])`, "42"},
 		{`macro inc(x) quote { unquote(x)+=1 };let mut a=[41];inc(a[0]);a`, "[42]"},
-		{`macro m(i64) quote {fn id[T](x:T)->T{x};id[i64](unquote(i64))};m(42)`, "42"},
+		{`macro m(i64) quote {fn id<T>(x:T)->T{x};id<i64>(unquote(i64))};m(42)`, "42"},
 		{`macro show(x) quote { f"arg={unquote(x):04d}" };show(42)`, "arg=0042"},
 		{`macro relay(x) quote {if let Some(x)=unquote(x){x+1}else{0}};relay(some(41))`, "42"},
 		{`macro ignore(x) quote {42};macro recur(){recur()};ignore(recur())`, "42"},

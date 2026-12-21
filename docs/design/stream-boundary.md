@@ -1,6 +1,6 @@
 # One-shot line streams
 
-`input_stream()` constructs a lazy `Stream[String]` using the session's
+`input_stream()` constructs a lazy `Stream<String>` using the session's
 existing input grant. Creation, copying and transformation perform no I/O.
 The interpreter and VM use the same reader and stream implementation.
 The VM runs compiled callbacks. SMT rejects the external effects.
@@ -11,14 +11,14 @@ let first = lines.take(2).collect()
 first // Ok([3, 2]) with lines "one", "", "hi"
 ```
 
-| Operation on Stream[T] | Result |
+| Operation on Stream&lt;T> | Result |
 | --- | --- |
-| map(fn(T) -> U) | Stream[U] |
-| filter(fn(T) -> Bool), take(nonnegative i64) | Stream[T] |
-| next() | Result[Option[T],String] |
-| collect() | Result[Array[T],String] |
-| close() | Result[Unit,String] |
-| use(fn(Stream[T]) -> Result[U,String]) | Result[U,String] |
+| map(fn(T) -> U) | Stream&lt;U> |
+| filter(fn(T) -> Bool), take(nonnegative i64) | Stream&lt;T> |
+| next() | Result&lt;Option&lt;T>,String> |
+| collect() | Result&lt;Array&lt;T>,String> |
+| close() | Result&lt;Unit,String> |
+| use(fn(Stream&lt;T>) -> Result&lt;U,String>) | Result&lt;U,String> |
 
 ## Scoped reads
 
@@ -140,7 +140,7 @@ The test in `src/engine/stdlib/response_test.mk` reads a release's
 `published_at` from an in-memory response. Run it with
 `monkey test --engine=vm src/engine/stdlib/response_test.mk` or select
 `interp`. The consumer receives a function from a logical resource key to
-`Result[Reply, String]`. It handles the status before decoding UTF-8, JSON
+`Result<Reply, String>`. It handles the status before decoding UTF-8, JSON
 and the timestamp. A redirect and an invalid response body can therefore
 be tested independently. The fixture also injects transport failures. It
 does not invoke a network stack or measure real cancellation latency.
