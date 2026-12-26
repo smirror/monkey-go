@@ -19,6 +19,8 @@ STORAGE_MODES = ("boxed", "chunked", "packed", "adaptive")
 REQUIRED_BENCHMARKS = perf.REQUIRED_BENCHMARKS | {
     *(f"BenchmarkInterpreter/{case}" for case in ("loop", "recursive", "array")),
     *(f"BenchmarkPipelineLexer/{name}" for name in perf.WORKLOADS),
+    *(f"BenchmarkPipelineIntegerOperands/{case}/{engine}" for case in ("literals", "bindings", "negative", "branch")
+      for engine in ("interp", "vm")),
     *(f"BenchmarkPipelineMatrix/{case}" for case in ("transpose_matmul", "signed_sum", "float_sum")),
     "BenchmarkPipelineJIT/lower", "BenchmarkPipelineSMT/build", "BenchmarkPipelineSMT/script",
     "BenchmarkPipelineFilledReshape",

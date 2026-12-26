@@ -51,6 +51,19 @@ func TestVMRejectsMalformedStackPrograms(t *testing.T) {
 	assertVMFailure(t, programForTest(t, bytecode.Instruction{Op: bytecode.JumpFalse, Arg: 1}, bytecode.Instruction{Op: bytecode.Halt}), "stack underflow")
 }
 
+func TestIntegerOperandStackLimits(t *testing.T) {
+	constant := bytecode.Instruction{Op: bytecode.Constant}
+	add, _ := bytecode.BinaryOperand("+")
+	binary := bytecode.Instruction{Op: bytecode.Binary, Arg: add}
+	halt := bytecode.Instruction{Op: bytecode.Halt}
+	assertVMFailure(t, programForTest(t, constant, binary, halt), "stack underflow")
+	code := make([]bytecode.Instruction, bytecode.MaxStack+1)
+	for i := range code {
+		code[i] = constant
+	}
+	assertVMFailure(t, programForTest(t, append(code, binary, halt)...), "stack overflow")
+}
+
 func TestVMChecksControlTypes(t *testing.T) {
 	for _, inst := range []bytecode.Instruction{{Op: bytecode.Not}, {Op: bytecode.JumpFalse, Arg: 2}} {
 		assertVMFailure(t, programForTest(t, bytecode.Instruction{Op: bytecode.Constant}, inst, bytecode.Instruction{Op: bytecode.Halt}), "Bool")
