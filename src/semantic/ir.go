@@ -140,6 +140,7 @@ type Analysis struct {
 	Frames           map[FrameID]*Frame
 	Scopes           map[ScopeID]Scope
 	Functions        map[*ast.FunctionLiteral]FrameID
+	FunctionGroups   map[*ast.LetStatement]int // first declaration -> contiguous run needing forward cells
 	Loops            map[ast.Statement]Loop
 	Controls         map[ast.Statement]LoopID
 	Calls            map[*ast.CallExpression]Call

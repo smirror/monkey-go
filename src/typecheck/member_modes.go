@@ -1,6 +1,7 @@
 package typecheck
 
 import (
+	"maps"
 	"slices"
 
 	"monkey-go/src/ast"
@@ -36,15 +37,22 @@ func (reconcile memberModeReconciliation) check(program *ast.Program, previous *
 	const maxPasses = 4
 	for pass := 1; ; pass++ {
 		known := len(reconcile.inputs)
+		reconcile.exits.found = nil
 		result := reconcile.checkPass(program, previous, dependencies, moduleDefinition)
-		if !reconcile.retry(result) && len(reconcile.inputs) == known {
+		stable := maps.Equal(reconcile.exits.known, reconcile.exits.found)
+		if !reconcile.retry(result) && len(reconcile.inputs) == known && stable {
 			return reconcile.verify(result)
 		}
+		reconcile.exits.known = reconcile.exits.found
 		if pass == maxPasses {
 			result.Next = nil
+			message := "argument evaluation modes or input types did not stabilize; annotate the callable explicitly"
+			if !stable {
+				message = "recursive return paths did not stabilize; annotate the return explicitly"
+			}
 			result.Diagnostics = append(result.Diagnostics, diagnostic.Diagnostic{
 				Kind: DiagnosticKind, Span: program.Span(),
-				Message: "argument evaluation modes or input types did not stabilize; annotate the callable explicitly",
+				Message: message,
 			})
 			return result
 		}
@@ -52,6 +60,7 @@ func (reconcile memberModeReconciliation) check(program *ast.Program, previous *
 }
 
 type memberModeReconciliation struct {
+	exits        recursiveExitHints
 	methodBounds map[*ast.TypeExpression]methodBound
 	hints        map[*ast.CallExpression][]semantic.ArgumentMode
 	inputs       map[inputKey]*types.Type

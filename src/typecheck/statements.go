@@ -13,7 +13,11 @@ func (c *checker) statementsExpected(nodes []ast.Statement, expected *types.Type
 	result := types.UnitType
 	for i:=0;i<len(nodes);{
 		var current *types.Type
-		if end,decls:=ast.NominalForwardGroup(nodes,i);end>i{
+		first, _ := nodes[i].(*ast.LetStatement)
+		if count := c.result.Analysis.FunctionGroups[first]; count != 0 {
+			current = c.functionGroup(nodes[i:i+count], ret)
+			i += count
+		} else if end,decls:=ast.NominalForwardGroup(nodes,i);end>i{
 			if !c.prepareForwardImports(nodes[i:end]){return nil}
 			if c.nominalGroup(decls)==nil{return nil}
 			for j:=i;j<end;j++{
@@ -23,7 +27,16 @@ func (c *checker) statementsExpected(nodes []ast.Statement, expected *types.Type
 			i=end
 			continue
 		}else{
-			current=c.statementExpected(nodes[i],lastExpected(i,len(nodes),expected),ret)
+			// Check unreachable code, but don't include its returns in the join.
+			before := len(ret.values)
+			context := lastExpected(i, len(nodes), expected)
+			if result.Kind() == types.Never {
+				context = nil // an unreachable tail is not a result of this block
+			}
+			current = c.statementExpected(nodes[i], context, ret)
+			if result.Kind() == types.Never {
+				ret.values = ret.values[:before]
+			}
 			i++
 		}
 		if result.Kind()!=types.Never{result=current}
@@ -46,7 +59,21 @@ func (c *checker) blockExpected(node *ast.BlockStatement, expected *types.Type, 
 	if node == nil {
 		return types.UnitType
 	}
-	return c.note(node, c.statementsExpected(node.Statements, expected, ret))
+	value := c.statementsExpected(node.Statements, expected, ret)
+	// Expression tails already check their context. Other tails (including
+	// an empty block) produce a value too. Check it here, independently of
+	// diagnostics in earlier statements, without constraining a let binding's
+	// initializer to the enclosing function's return type.
+	if expected != nil && value.Kind() != types.Never {
+		var tail ast.Statement = node
+		if count := len(node.Statements); count != 0 {
+			tail = node.Statements[count-1]
+		}
+		if _, checked := tail.(*ast.ExpressionStatement); !checked {
+			c.require(value, expected, tail.Span())
+		}
+	}
+	return c.note(node, value)
 }
 
 func (c *checker) statementExpected(node ast.Statement, expected *types.Type, ret *returns) *types.Type {

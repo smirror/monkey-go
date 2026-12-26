@@ -67,6 +67,7 @@ func (l interpreterLowering) node(node ast.Node) (ast.Node, bool) {
 		name.Annotation = nil
 		out.Name = &name
 		out.ResolvedBinding = uint64(l.result.Analysis.Declarations[n.Name])
+		out.FunctionGroupSize = l.result.Analysis.FunctionGroups[n]
 		out.AssociatedOwner=l.result.associatedOwners[n]
 		return &out, true
 	case *ast.DestructureStatement:

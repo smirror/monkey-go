@@ -40,14 +40,20 @@ func(l interpreterLowering)lowerTensorZeros(n *ast.CallExpression,target *types.
 	return &out
 }
 func(c *checker)tensorRead(t *types.Type,indices []ast.Expression,ret *returns)*types.Type{
-	for _,index:=range indices{
-		if c.subscriptCoordinateExpected(index,true,types.I64,ret).Kind()==types.Never{return types.NoneType}
+	for i, index := range indices {
+		if c.subscriptCoordinateExpected(index, true, types.I64, ret).Kind() == types.Never {
+			c.checkUnreachable(indices[i+1:], types.I64, ret)
+			return types.NoneType
+		}
 	}
 	return c.join(t.Arguments()[0],types.NoneType)
 }
 func(c *checker)tensorWrite(t *types.Type,indices []ast.Expression,ret *returns)*types.Type{
-	for _,index:=range indices{
-		if c.expression(index,types.I64,ret).Kind()==types.Never{return types.NeverType}
+	for i, index := range indices {
+		if c.expression(index, types.I64, ret).Kind() == types.Never {
+			c.checkUnreachable(indices[i+1:], types.I64, ret)
+			return types.NeverType
+		}
 	}
 	return t.Arguments()[0]
 }

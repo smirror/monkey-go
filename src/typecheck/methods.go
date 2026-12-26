@@ -21,7 +21,7 @@ func (c *checker) memberCall(node *ast.CallExpression, field *ast.FieldExpressio
 	receiver := c.expression(field.Left, hint, ret)
 	c.needShape(receiver)
 	if receiver.Kind() == types.Never {
-		return receiver
+		return c.unreachableCall(node, ret)
 	}
 	if receiver == nil {
 		return nil
