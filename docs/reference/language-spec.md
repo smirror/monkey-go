@@ -139,7 +139,7 @@ type       = atom { "|" atom }
 atom       = primary { "?" }
 primary    = [ module "." ] name [ "[" type { "," type } "]" ]
            | "Tensor" "[" type "," rankLiteral "]"
-           | "dyn" contract
+           | "dyn" ( contract | "(" contract { "+" contract } ")" )
            | "[" type [ ";" ] "]"
            | "{" type ":" type "}"
            | "(" [ type [ "," [ type { "," type } [ "," ] ] ] ] ")"
@@ -483,7 +483,8 @@ unused argument is neither expanded nor executed. Repeated occurrences
 execute independently. Macro parameter annotations describe syntax.
 `name: ident` accepts only an identifier and can substitute a binding
 position. `value: expr` and plain `value` both accept an expression,
-including in quoted macros. Introduced names are hygienic, private to the
+including in quoted macros. Refer to a parameter by its name in the template;
+there is no `$name` parameter or substitution syntax. Introduced names are hygienic, private to the
 expansion; caller argument syntax keeps its context; free template names
 resolve at the top-level definition environment. Macro expansion does not
 create a function control boundary. Recursive expansion is bounded (32
@@ -926,7 +927,10 @@ An [empty impl on a built-in type](interface-constraints.md#explicit-implementat
 can register a matching `len` or `iter` operation in the contract's own module. A bare interface name
 is a bound. An explicit [dynamic interface](dynamic-interface.md) such as
 `dyn Reader` packages a value with its checked implementation. Use
-`T: Reader + Writer` for multiple [constraints](interface-constraints.md).
+`dyn (Reader + Writer)` to require both implementations at runtime. Distinct
+components with a method name in common are a type error, regardless of
+signature. Generic bounds use `T: Reader + Writer` and retain their existing
+[compatibility rules](interface-constraints.md).
 
 Generic nominal types use angle brackets: `struct Box<T> { value: T }` and
 `enum Choice<T> { Empty, Value(T) }`. See [named types](type-declarations.md)

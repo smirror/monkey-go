@@ -76,7 +76,7 @@ func (c *valueComparison) sameType(left, right Object) (bool, error) {
 }
 
 func (c *valueComparison) dynamicEquality(l, r *DynamicValue) (bool, error) {
-	if !l.contract.Includes(r.contract) || l.layout.ID() != r.layout.ID() {
+	if l.contract.ID() != r.contract.ID() || l.layout.ID() != r.layout.ID() {
 		return false, nil
 	}
 	return c.equal(l.value, r.value)

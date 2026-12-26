@@ -20,20 +20,39 @@ func (e *encoder) registerInputs(fn function) error {
 
 // Internal packs and checked witnesses form a finite sum of nominal payloads.
 func (e *encoder) dynamicVariants(contract *types.Interface) [][]*types.Type {
-	seen := make(map[types.ID]bool)
+	// Checking records one witness per nominal bound. Never combine
+	// evidence for two different concrete layouts into one payload.
+	seen := make(map[types.ID]map[types.ID]bool)
+	required := make(map[types.ID]bool)
+	for _, part := range contract.Components() {
+		required[part.ID()] = true
+	}
 	var variants [][]*types.Type
 	for _, w := range e.witnesses {
 		t := w.Argument
 		if t.NominalIdentity() == "" || !types.Concrete(t) {
 			continue
 		}
-		if !w.Contract.Includes(contract) || seen[t.ID()] {
+		if !required[w.Contract.ID()] {
 			continue
 		}
-		seen[t.ID()] = true
-		variants = append(variants, []*types.Type{t})
+		if completeWitness(seen, t.ID(), w.Contract.ID(), len(required)) {
+			variants = append(variants, []*types.Type{t})
+		}
 	}
 	return variants
+}
+
+// Report a receiver exactly once when its final required witness arrives.
+func completeWitness(seen map[types.ID]map[types.ID]bool, receiver, bound types.ID, count int) bool {
+	if seen[receiver] == nil {
+		seen[receiver] = make(map[types.ID]bool)
+	}
+	if seen[receiver][bound] {
+		return false
+	}
+	seen[receiver][bound] = true
+	return len(seen[receiver]) == count
 }
 
 func (e *encoder) packedExpression(node ast.Expression, env bindings) (term, error) {

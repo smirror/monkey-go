@@ -41,7 +41,7 @@ func (r typeRenderer) render(t *types.Type) string {
 	case types.Defined:
 		return t.DefinedName()
 	case types.Dynamic:
-		return "dyn "+t.DynamicContract().Name()
+		return t.DynamicContract().DynamicName()
 	case types.Function:
 		return r.function(t)
 	default:
@@ -114,7 +114,7 @@ func (c *checker) annotation(node *ast.TypeExpression) *types.Type {
 	case ast.NamedType:
 		typ = c.namedType(node)
 	case ast.DynamicType:
-		typ = types.DynamicInterface(c.interfaceNamed(node.Constraint))
+		typ = types.DynamicInterface(c.resolveConstraint(node.Constraint, types.IntersectDynamicInterfaces))
 	case ast.GroupedType:
 		typ = types.UnitType
 		if len(node.Arguments) == 1 {

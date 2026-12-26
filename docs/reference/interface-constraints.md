@@ -94,8 +94,10 @@ a single common type. Explicit type arguments follow the declaration order,
 and omitted type arguments are inferred. Use `fn<T: Reader>(T) -> i64`
 for a quantified callable annotation. The former anonymous bound spelling
 `x: impl Reader` is rejected; migrate to an explicit named binder.
-This does not change dynamic interface values (`dyn Reader`) or
-`impl Type: Reader` conformance declarations.
+For a [dynamic value](dynamic-interface.md#multiple-contracts), use `dyn Reader`
+or `dyn (Reader + Writer)`. Dynamic intersections reject any same-named
+method across different interfaces, even when the signatures match. Declare
+conformance separately with `impl Type: Reader` and `impl Type: Writer`.
 
 Generic bodies are checked using
 rigid variables, with only the methods guaranteed by the declared bound.

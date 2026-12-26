@@ -29,6 +29,32 @@ use the registered intrinsic directly. The [verifier](verification.md#checked-me
 can analyze internal dynamic choices with known nominal implementations. It
 rejects open-ended external dynamic inputs.
 
+## Multiple contracts
+
+Use `dyn (Reader + Writer)` when a value must support both interfaces at
+runtime. Unlike a generic parameter `T: Reader + Writer`, a dynamic type
+can store values of different concrete types in the same collection.
+
+```monkey
+interface Reader { read(self) -> i64 }
+interface Writer { write(self, n: i64) -> i64 }
+struct Cell { value: i64 }
+impl Cell: Reader { read(self) { self.value } }
+impl Cell: Writer { write(self, n) { self.value + n } }
+let cell: dyn (Reader + Writer) = Cell { value: 40 }
+cell.write(2) // 42
+cell.read()   // 40
+```
+
+Each component needs its own visible `impl`. A call dispatches to the
+implementation of the component declaring the method. Distinct components
+must not declare the same method name, **even with identical signatures**.
+This is a type error on the dynamic annotation, not a runtime choice.
+Generic bounds still allow identical requirements. Order and repetitions
+of the same nominal interface do not change the dynamic type. A value
+packed for both contracts can satisfy a generic bound requiring either.
+Use `dyn (lib.Reader + lib.Writer)` for imported contracts.
+
 ## Module and value boundaries
 
 ```monkey
