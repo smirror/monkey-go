@@ -74,6 +74,7 @@ type returnPaths struct {
 	collect   bool
 	explicit  *types.Type
 	locals    map[semantic.BindingID]localExit
+	targets   map[ast.Expression]int // one-based member index, zero if unknown
 	divergent []ast.Expression
 }
 
@@ -86,6 +87,7 @@ type localExit struct {
 func (p *returnPaths) bodyExits(body *ast.BlockStatement) *types.Type {
 	p.explicit = nil
 	p.locals = nil
+	p.targets = nil
 	tail := p.block(body)
 	return p.merge(p.explicit, tail)
 }
@@ -135,6 +137,9 @@ func (p *returnPaths) block(block *ast.BlockStatement) *types.Type {
 			if !n.Mutable {
 				if j, ok := p.member(n.Value); ok {
 					p.members[p.binding(n.Name)] = j
+				} else {
+					// New fallthrough paths can invalidate a previous alias.
+					delete(p.members, p.binding(n.Name))
 				}
 			}
 			if n.Name.Annotation != nil || !types.Equal(p.nodes[n.Value], p.nodes[n]) {
@@ -199,7 +204,10 @@ func (p *returnPaths) expression(expr ast.Expression) *types.Type {
 			}
 			return p.value(n) // no else: a normal exit yields Unit
 		}
-		return p.merge(left, p.block(n.Alternative))
+		right := p.block(n.Alternative)
+		p.mergeTarget(n, nil, n.Consequence, left)
+		p.mergeTarget(n, left, n.Alternative, right)
+		return p.merge(left, right)
 	case *ast.MatchExpression:
 		if p.expression(n.Subject) == nil {
 			return nil
@@ -207,12 +215,16 @@ func (p *returnPaths) expression(expr ast.Expression) *types.Type {
 		var normal *types.Type
 		for _, arm := range n.Arms {
 			if p.expression(arm.Guard) != nil {
-				normal = p.merge(normal, p.block(arm.Body))
+				value := p.block(arm.Body)
+				p.mergeTarget(n, normal, arm.Body, value)
+				normal = p.merge(normal, value)
 			}
 		}
 		return normal
 	case *ast.MacroExpansion:
-		return p.block(n.Body)
+		value := p.block(n.Body)
+		p.mergeTarget(n, nil, n.Body, value)
+		return value
 	}
 	if !p.operands(expr) {
 		// A strict parent cannot produce its declared type when an operand
@@ -282,13 +294,40 @@ func (p *returnPaths) elements(elements []ast.Expression) bool {
 	return true
 }
 
-func (p *returnPaths) member(expr ast.Expression) (int, bool) {
-	name, ok := expr.(*ast.Identifier)
-	if !ok {
-		return 0, false
+// A branch expression denotes one member only when all its normal exits
+// agree. A branch ending in return or a divergent call supplies no target.
+func (p *returnPaths) mergeTarget(expr ast.Expression, prior *types.Type, block *ast.BlockStatement, value *types.Type) {
+	if value.Kind() != types.Function || block == nil || len(block.Statements) == 0 {
+		if value != nil {
+			delete(p.targets, expr)
+		}
+		return
 	}
-	j, found := p.members[p.result.Analysis.References[name].Binding]
-	return j, found
+	var j int
+	var ok bool
+	switch tail := block.Statements[len(block.Statements)-1].(type) {
+	case *ast.ExpressionStatement:
+		j, ok = p.member(tail.Expression)
+	case *ast.LetStatement:
+		j, ok = p.members[p.binding(tail.Name)]
+	}
+	if !ok || (prior != nil && p.targets[expr] != j+1) {
+		delete(p.targets, expr)
+		return
+	}
+	if p.targets == nil {
+		p.targets = make(map[ast.Expression]int)
+	}
+	p.targets[expr] = j + 1
+}
+
+func (p *returnPaths) member(expr ast.Expression) (int, bool) {
+	if name, ok := expr.(*ast.Identifier); ok {
+		j, found := p.members[p.result.Analysis.References[name].Binding]
+		return j, found
+	}
+	target := p.targets[expr]
+	return target - 1, target != 0
 }
 
 func (p *returnPaths) callPaths(n *ast.CallExpression) bool {

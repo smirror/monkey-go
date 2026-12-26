@@ -47,10 +47,49 @@ func TestRecursiveReturnDiagnosticSites(t *testing.T) {
 	}
 }
 
+func TestRecursiveReturnIndependentSites(t *testing.T) {
+	const prefix = `fn take(x:Bool){0};`
+	const a = `fn a(n:i64){if n==0{1}else{take(b(take(a(0))))}};`
+	for _, tc := range []struct{ name, result, outer string }{
+		{"different", `"s"`, "cannot assign String to Bool"},
+		{"same", `1`, "cannot assign i64 to Bool"},
+		{"valid-outer", `true`, ""},
+	} {
+		b := `fn b(n:i64){if n>0{a(n-1)};` + tc.result + `};`
+		for order, decls := range []string{a + b, b + a} {
+			t.Run(tc.name+[]string{"/forward", "/reverse"}[order], func(t *testing.T) {
+				source := prefix + decls + `a(1)`
+				want := map[int]string{strings.Index(source, "a(0)"): "cannot assign i64 to Bool"}
+				if tc.outer != "" {
+					want[strings.Index(source, "b(take(")] = tc.outer
+				}
+				r := engine.AnalyzeTypes("nested.mk", source)
+				if r.Next != nil || len(r.Diagnostics) != len(want) {
+					t.Fatalf("want %v; got %+v", want, r.Diagnostics)
+				}
+				for _, d := range r.Diagnostics {
+					if d.Span.Source == nil || want[d.Span.Start.Offset] != d.Message {
+						t.Fatalf("unexpected diagnostic: %+v", d)
+					}
+					delete(want, d.Span.Start.Offset)
+				}
+			})
+		}
+	}
+}
+
 func TestRecursiveReturnAliases(t *testing.T) {
 	const a = `fn a(n:i64){if n==0{return 1};if n==1{b(n)};let again=b;again(n);true};`
 	const b = `fn b(n:i64){b(n);a(n)};`
+	const branch = `fn a(n:i64){if n==0{return 1};if n==1{b(n)};let again=if n==2{b}else{b};again(n);true};`
 	for _, tc := range []struct{ name, first, second, use, want, failure string }{
+		{"branch/base", branch, b, `a(0)`, "i64", ""},
+		{"branch/diverges", branch, b, `b(1)`, "Never", ""},
+		{"branch/downstream", branch, b, `a(0)+1`, "i64", ""},
+		{"branch/conflict", branch, b, `let x:Bool=a(0)`, "", "cannot assign i64 to Bool"},
+		{"branch/chain", `fn a(n:i64){if n==0{return 1};let y=b;let x=if n==1{let z=y;z}else{b};x(n);true};`, b, `a(0)`, "i64", ""},
+		{"branch/match", `fn a(n:i64){if n==0{return 1};let x=match n{1=>b,_=>b};x(n);true};`, b, `a(0)`, "i64", ""},
+		{"branch/early", `fn a(n:i64){let x=if n==0{return 1}else{b};x(n);true};`, b, `a(0)`, "i64", ""},
 		{"base", a, b, `a(0)`, "i64", ""},
 		{"diverges", a, b, `b(1)`, "Never", ""},
 		{"downstream", a, b, `a(0)+1`, "i64", ""},

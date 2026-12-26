@@ -279,27 +279,27 @@ type returnUse struct {
 	span     token.Span
 }
 
-// Uses are recorded inside out. Once a branch has failed its contextual
-// check, do not repeat that error on the block and its enclosing conditional.
+// Only an identical constraint at the same site can be a duplicate. A
+// nested argument and its parent can independently violate the same type.
 func (c *checker) checkReturnUses(uses []returnUse, unresolved map[types.ID]bool) {
-	var failed []returnUse
-nextUse:
-	for i := range uses {
-		use := &uses[i]
+	type site struct {
+		span     token.Span
+		from, to types.ID
+	}
+	var failed map[site]bool
+	for _, use := range uses {
 		if dependsOnFailed(use.from, unresolved) || dependsOnFailed(use.to, unresolved) {
 			continue
 		}
-		// Checks for sibling expressions may be interleaved with checks
-		// for their parents. Keep distinct sites even for identical types.
-		for _, child := range failed {
-			if use.span.Source == child.span.Source &&
-				use.span.Start.Offset <= child.span.Start.Offset && use.span.End.Offset >= child.span.End.Offset &&
-				types.Equal(c.solver.Resolve(use.to), c.solver.Resolve(child.to)) {
-				continue nextUse
-			}
+		key := site{use.span, c.solver.Resolve(use.from).ID(), c.solver.Resolve(use.to).ID()}
+		if failed[key] {
+			continue
 		}
 		if !c.require(use.from, use.to, use.span) {
-			failed = append(failed, *use)
+			if failed == nil {
+				failed = make(map[site]bool)
+			}
+			failed[key] = true
 		}
 	}
 }

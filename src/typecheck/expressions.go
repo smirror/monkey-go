@@ -23,12 +23,25 @@ func (c *checker) expression(node ast.Expression, expected *types.Type, ret *ret
 	if actual.Kind()==types.Quantified && typ.Kind()==types.Function {c.result.polymorphicSources[node]=actual;c.result.specializedValues[node]=typ}
 	typ=c.coerceDynamic(node,typ,wanted)
 	typ=c.coerceSequence(node,typ,wanted)
-	if expected != nil && len(c.result.Diagnostics) == before {
+	if expected != nil && len(c.result.Diagnostics) == before && !(c.returnUses != nil && checksBranchTails(node)) {
 		c.require(typ, expected, node.Span())
 	}
 	typ = c.solver.Resolve(typ)
 	c.checkRigidScope(typ, node.Span())
 	return c.note(node, typ)
+}
+
+// These expressions already check every value-producing block against the
+// same context. Defer the branch uses, not another use for their join. An
+// if without else instead produces Unit independently of the body value.
+func checksBranchTails(node ast.Expression) bool {
+	switch n := node.(type) {
+	case *ast.IfExpression:
+		return n.Alternative != nil
+	case *ast.MatchExpression, *ast.MacroExpansion:
+		return true
+	}
+	return false
 }
 
 func (c *checker) infer(node ast.Expression, expected *types.Type, ret *returns) *types.Type {
