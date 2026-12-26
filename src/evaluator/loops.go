@@ -44,20 +44,19 @@ func evalForInStatement(stmt *ast.ForInStatement, outer *object.Environment) obj
 	}
 
 	iter := iterable.Iterator()
+	var scope object.IterationScope
 	for {
 		element, more := iter.Next()
 		if !more {
 			return UNIT
 		}
 		if isEvaluationExit(element){return element}
-		env := object.NewEnclosedEnvironment(outer)
+		env := scope.Next(outer, stmt.Variable, element)
 		if stmt.Pattern != nil {
 			bound := bindDestructuredValue(stmt.Pattern, element, env, stmt.PatternMutable, stmt.ResolvedBindings)
 			if isEvaluationExit(bound) {
 				return withErrorSpan(bound, stmt.Pattern.Span())
 			}
-		} else {
-			env.DeclareSymbol(stmt.Variable.Symbol(), element, stmt.Variable.Mutable)
 		}
 		result, exit := evalLoopBody(stmt.Body, env, stmt.Label)
 		if exit {
@@ -69,12 +68,13 @@ func evalForInStatement(stmt *ast.ForInStatement, outer *object.Environment) obj
 // Each condition uses the outer scope. Each iteration has fresh local
 // bindings, matching for-in, so captured loop locals cannot change retroactively.
 func evalWhileStatement(stmt *ast.WhileStatement, outer *object.Environment) object.Object {
+	var scope object.IterationScope
 	for {
 		condition := eval(stmt.Condition, outer)
 		if isEvaluationExit(condition) {
 			return condition
 		}
-		env, exit := whileScope(stmt.Pattern, condition, outer)
+		env, exit := whileScope(stmt.Pattern, condition, outer, &scope)
 		if exit != nil {
 			return exit
 		}
@@ -84,11 +84,11 @@ func evalWhileStatement(stmt *ast.WhileStatement, outer *object.Environment) obj
 	}
 }
 
-func whileScope(pattern *ast.Pattern, subject object.Object, outer *object.Environment) (*object.Environment, object.Object) {
+func whileScope(pattern *ast.Pattern, subject object.Object, outer *object.Environment, scope *object.IterationScope) (*object.Environment, object.Object) {
 	if pattern == nil && !isTruthy(subject) {
 		return nil, UNIT
 	}
-	local := object.NewEnclosedEnvironment(outer)
+	local := scope.Next(outer, nil, nil)
 	if pattern == nil {
 		return local, nil
 	}

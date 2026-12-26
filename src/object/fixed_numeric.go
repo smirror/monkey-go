@@ -35,7 +35,29 @@ func NewFixedIntegerValue(typ *types.Type,value fixedint.Value) (*FixedInteger,b
 	return &FixedInteger{value:value,descriptor:typ},true
 }
 
-func (v *FixedInteger) Type() ObjectType { return ObjectType(strings.ToUpper(v.descriptor.String())) }
+func (v *FixedInteger) Type() ObjectType {
+	switch v.descriptor.ID() {
+	case "i8":
+		return "I8"
+	case "i16":
+		return "I16"
+	case "i32":
+		return "I32"
+	case "i128":
+		return "I128"
+	case "u8":
+		return "U8"
+	case "u16":
+		return "U16"
+	case "u32":
+		return "U32"
+	case "u64":
+		return "U64"
+	case "u128":
+		return "U128"
+	}
+	return ObjectType(strings.ToUpper(v.descriptor.String()))
+}
 func (v *FixedInteger) Inspect() string { return v.value.String() }
 func (v *FixedInteger) BigValue() *big.Int { return v.value.Big() }
 func (v *FixedInteger) Descriptor() *types.Type { return v.descriptor }

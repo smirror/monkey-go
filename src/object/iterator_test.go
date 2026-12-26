@@ -22,6 +22,9 @@ func TestRangeIterator(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			if n := IteratorCapacity(tt.rng.Iterator()); n != len(tt.want) {
+				t.Fatalf("capacity %d, want %d", n, len(tt.want))
+			}
 			got := collectRangeValues(tt.rng.Iterator())
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Fatalf("got %v, want %v", got, tt.want)
@@ -64,5 +67,29 @@ func TestArrayIterator(t *testing.T) {
 	}
 	if value, ok := it.Next(); ok || value != nil {
 		t.Fatalf("iterator should be exhausted: %v, %v", value, ok)
+	}
+}
+
+func TestIteratorCapacity(t *testing.T) {
+	items := (&Array{Elements: []Object{&Integer{}, &Integer{}}}).Iterator()
+	items.Next()
+	if IteratorCapacity(items) != 1 {
+		t.Fatal("array capacity includes consumed elements")
+	}
+	r := &Range{Start: math.MaxInt64, Stop: math.MinInt64, Step: -2}
+	if n := IteratorCapacity(r.Iterator()); n != 1<<16 {
+		t.Fatal("unbounded range reservation", n)
+	}
+	cursor := NewIteratorPlan(r).Take(9).Take(5).Iterator()
+	first, _ := cursor.Next()
+	if first.(*Integer).Value != math.MaxInt64 || IteratorCapacity(cursor) != 4 {
+		t.Fatal("reservation must respect the remaining take limits")
+	}
+	plan := NewIteratorPlan(r).Transform(func(Object) (Object, bool) {
+		t.Fatal("capacity query ran the callback")
+		return nil, false
+	})
+	if IteratorCapacity(plan.Take(10).Iterator()) != 0 {
+		t.Fatal("cannot predict how many elements a transform will yield")
 	}
 }

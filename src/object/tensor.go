@@ -34,12 +34,17 @@ func(t *Tensor)Inspect()string{
 
 // NewFilledTensor uses a single immutable numeric value for all initial
 // slots. A limit is supplied by the caller before allocating the buffer.
-func NewFilledTensor(shape []int,value Object,limit int)(*Tensor,bool){
-	size,ok:=shapeSize(shape)
-	if !ok||size>limit||!validMatrixValue(value){return nil,false}
-	data:=make([]Object,size)
-	for i:=range data{data[i]=value}
-	return &Tensor{denseStorage{shape:slices.Clone(shape),strides:rowMajorStrides(shape,size),size:size,data:data}},true
+func NewFilledTensor(shape []int, value Object, limit int) (*Tensor, bool) {
+	size, ok := shapeSize(shape)
+	if !ok || size > limit || !validMatrixValue(value) {
+		return nil, false
+	}
+	// A zero stride repeats the same value. With materializes before writing.
+	var data []Object
+	if size > 0 {
+		data = []Object{value}
+	}
+	return &Tensor{denseStorage{shape: slices.Clone(shape), strides: make([]int, len(shape)), size: size, data: data}}, true
 }
 
 // Len and FlatAt expose logical row-major traversal, never backing slots.

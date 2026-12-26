@@ -9,8 +9,8 @@ the baseline. No performance claim follows from adding a type or a VM opcode.
 ## Reproduce
 
 Use the Go version in go.mod. The in-process benchmarks work on supported
-Go platforms; fresh-process peak RSS collection currently requires Linux,
-Python 3 and GNU /usr/bin/time. No additional Python package is required.
+Go platforms; fresh-process peak RSS collection requires Python 3.9+ and
+/usr/bin/time on Linux (GNU) or macOS (BSD). No additional Python package is required.
 
 ```sh
 go test ./src/conformance -run '^TestPerformance'
@@ -26,7 +26,7 @@ python3 scripts/performance.py --output /tmp/monkey-perf-after \
 
 The script builds a standalone CLI (build time is excluded), checks exact
 process exit status/output, records wall-clock fresh-process time and
-samples maximum resident set size with GNU time separately. Each process
+samples maximum resident set size with /usr/bin/time separately. Each process
 is new; OS executable/file caches are deliberately warm. It is not a
 cold-disk or machine-boot benchmark. No network or external datasets are
 used. The output includes all samples, Go benchmark output, environment,
@@ -107,6 +107,13 @@ diagnostic or missing measurement is a CI failure; latency changes alone
 are not. Establish a stable-machine history before introducing a numeric
 regression threshold.
 
+The standard and paired runners check the required Go cases in
+`scripts/performance.py` and `scripts/performance_pairs.py` respectively.
+Update `REQUIRED_BENCHMARKS` when adding or renaming a required case. A
+missing case fails even when absent from every repetition on both sides.
+Only the paired `orc_process` and `z3_process` cases depend on optional
+executables; if measured, their rows must match across all runs.
+
 To compare two existing `measurements.json` artifacts without rerunning
 benchmarks, use the standalone comparator. A threshold is explicitly chosen
 by the operator (percentage units); report-only is the default. Incompatible
@@ -139,17 +146,196 @@ Keep semantics unchanged: no mandatory user-visible manual copies or
 ownership syntax. The correctness test checks both backends before timing.
 A checked compile error never counts as a timing sample.
 
-## Recorded baseline
+## Choosing a benchmark for a runtime change
 
-[Initial CI measurements (2026-12-07)](baselines/2026-12-07.md) preserve the
-measured environment, all observed medians/ranges, artifact and initial
-bottleneck hypotheses. Use a stable-machine rerun for optimization decisions.
+Use the smallest workload that exercises the change, then check its effect
+on a complete program. Keep the input and expected result identical across
+builds. The [paired procedure](#paired-investigation) describes how to run
+both versions.
 
-[Interpreter, VM, storage and integer experiments (2026-12-15)](baselines/2026-12-15.md) cover the expanded fixtures and adoption decisions.
+| Change | Workload | What to check |
+|---|---|---|
+| Parser or type checker | `short` in `parse`, `check` and `fresh_typed` | Separate setup cost from execution. Session declarations must not leak into the shared prelude. |
+| Loop bindings | `BenchmarkPipelineLoopScopes` and `closure_lazy_200` | Compare zero, one and 1,000 iterations. Captures and deferred arguments must keep their original bindings. |
+| Dynamic calls and numeric tags | `vm_dynamic_128` and `array_u8_build_scan_128` | Check parameter types and evaluation modes as well as the resulting numeric type. |
+| String splitting and builtin lookup | `strings_200` and `data_rows_300` | The row parser also converts integers and calls builtins. Use the string workload to isolate splitting. |
+| Immutable array growth | `BenchmarkRuntimeArrayStorage/large_append_4096/boxed/interp_execute` | Repeated `push` copies the prefix. Compare with `range(n).iter().collect()` only when no intermediate snapshot is observable. |
+| Filled tensors | `BenchmarkRuntimeArrayStorageDenseBroadcast` and `BenchmarkPipelineFilledReshape` | Measure construction and first write separately. A zero-stride view shares a scalar until a write materializes the logical elements. |
 
-[Closure lifetime and checked sessions (2026-12-16)](baselines/2026-12-16.md) compares live heap with allocation traffic.
+For VM calls, measure retained memory after a function returns, while its
+caller is still running. A smaller allocation count can hide references
+left in the caller's stack. Test both reuse and stack growth, and keep the
+module initializer's borrowed root slots intact.
 
-### Ordered dense arithmetic (#373)
+## Performance references
+
+Update the relevant topic in place when the implementation or measurement
+method changes. Keep raw samples and profiling logs in the experiment
+output, not in new date-stamped repository notes. Include the compared
+revisions, workload, limits and trade-offs with any published result.
+
+Historical references: [initial CI measurements](baselines/2026-12-07.md),
+[interpreter, VM, storage and integer experiments](baselines/2026-12-15.md),
+and [closure lifetime and checked sessions](baselines/2026-12-16.md).
+
+[VM call traces on failure](baselines/vm-call-traces.md) compares function calls,
+captures, conditional calls and an inline control on main and the performance branch.
+
+## Paired investigation
+
+Start with a clean revision and a representative slow command. Choose an
+unused experiment directory in WORK and a new report path in RESULTS.
+Keep Go caches and temporary output on the experiment volume. Run from
+the repository root with Bash. Set BASE to a trusted commit and use the
+same toolchain and flags for both builds. The example overlays the new
+benchmark files on both copies so older revisions run identical fixtures.
+
+```bash
+set -eu -o pipefail
+mkdir -p "$WORK/tmp"
+export TMPDIR="$WORK/tmp" GOCACHE="$WORK/cache" GOPATH="$WORK/go"
+export GOMAXPROCS=1 GOGC=100 GOMEMLIMIT=off GODEBUG=
+for side in before after; do
+  rev="$BASE"
+  if [ "$side" = after ]; then rev=HEAD; fi
+  mkdir "$WORK/$side"
+  git archive "$rev" | tar -x -C "$WORK/$side"
+  cp src/conformance/*benchmark*_test.go src/conformance/performance_workloads_test.go "$WORK/$side/src/conformance/"
+  (cd "$WORK/$side"
+   go test -count=1 ./...
+   go test -trimpath -c -o "$WORK/$side.test" ./src/conformance
+   go build -trimpath -buildvcs=false -o "$WORK/$side.cli" .)
+done
+python3 scripts/performance_pairs.py "$WORK/before" "$WORK/after" "$RESULTS"
+```
+
+Check both revisions for fixture compatibility before overlaying tests.
+The standard JSON comparison requires matching harness fingerprints.
+Rebuild both inputs when the benchmark or measurement script changes.
+Record the two commit IDs, tool versions, host and any local patch with
+the report. Run the two CLIs and test binaries only from trusted builds.
+The runner saves binary SHA-256s, raw output, samples and pairs.csv.
+It alternates AB and BA over 12 pairs. Each Go cell runs for a target
+75 ms per sample. CLI time and peak RSS use separate warm-cache launches.
+The large CLI rows cover a 100,000-step loop, an iterator taking 4,096
+elements and a 512×512 tensor reduction.
+
+The CSV gives each side's median and sample variance, followed by the
+median and third and tenth order statistics of the paired differences
+(after minus before, in the row's units). Under independent pairs this
+is a distribution-free 96.14% interval for the median difference. Treat
+intervals containing zero as inconclusive. This is a per-row interval.
+Recheck outliers and suspected regressions separately when surveying
+many rows. Never promote a noisy timing solely on a point estimate.
+
+The expanded suite includes lexing, checked matrix expressions, filled
+tensor reshaping, dense numeric kernels, iterator and storage controls.
+Loop scope cases cover zero, one and 1,000 iterations of both for and while.
+Bitwise cases run the same compound assignments on i64, u8 and u128
+in the interpreter and VM. Use a base with bitwise support for those rows.
+The filled construction row was previously called materialized.
+The JIT lower row includes bytecode compilation and IR generation.
+orc_process also launches lli for every operation. For the separate loop
+workload and native reuse, follow [the ORC measurement](../jit/README.md#measurement).
+Run BenchmarkORC on both revisions with the same pair order. Check that
+the generated loop IR matches before using the same repeat driver to
+measure initialization, parsing, compilation with the first call and
+100,000 calls to the compiled function. The driver excludes the Go process
+boundary. jit.Run still launches one child per invocation.
+
+SMT separates query generation, script
+serialization and a Z3 invocation including serialization. Go heap metrics
+exclude the LLVM and Z3 child heaps. Install lli and z3 on PATH for
+these optional rows and set MONKEY_REQUIRE_LLI=1 and MONKEY_REQUIRE_Z3=1
+for the corresponding correctness tests. Missing executables skip the
+external benchmarks. Confirm both rows are present before reporting them.
+
+For retained heap, keep this separate from the timed comparison. Run the
+same 12-pair order. This existing fixture holds eight independent roots
+across a forced GC and reports a signed heap delta per root. Interpret
+small values with care. Use a fresh process for each shape as a cross-check.
+
+```bash
+"$WORK/before.test" -test.run='^$' -test.cpu=1 -test.benchtime=1x \
+  -test.bench='^BenchmarkRuntimeArrayStorageRetainedViews$/^filled$'
+"$WORK/after.test" -test.run='^$' -test.cpu=1 -test.benchtime=1x \
+  -test.bench='^BenchmarkRuntimeArrayStorageRetainedViews$/^filled$'
+```
+
+## Optional fast-anything CLI
+
+Version 3.0.0 uses Node 24.14+ and a platform worker. Review package
+scripts, dependencies and project commands before installation. The
+worker can run commands with your permissions and stores private copies,
+profiles and output. Use disposable source and inputs. No credentials,
+live services, MCP registration, editor or global npm installation are
+needed. Keep FAST_ANYTHING_HOME outside the profiled directory.
+
+```bash
+export FAST_ANYTHING_HOME="$WORK/fast-home" npm_config_cache="$WORK/npm"
+npm install --prefix "$WORK/tools" --no-audit --no-fund --ignore-scripts @el4cteo/fast-anything@3.0.0
+fast="$WORK/tools/node_modules/.bin/fast-anything"
+mkdir "$WORK/probe"
+git archive "$BASE" | tar -x -C "$WORK/probe"
+cd "$WORK/probe"
+echo 'let mut sum=0; for i in range(500000) {sum+=i}; print(sum)' >loop.mk
+"$fast" scan --json -- go run . run --types loop.mk
+```
+
+The Go hook defers profile flushing until main returns. The production
+CLI calls os.Exit even on success, so the first scan may return
+workload evidence with an empty profile. In the disposable copy only,
+replace main's exit call with the following body and repeat the scan.
+
+```go
+if status := cli.Run(os.Args[1:], cli.Streams{
+    In: os.Stdin, Out: os.Stdout, Err: os.Stderr,
+}); status != 0 {
+    os.Exit(status)
+}
+```
+
+Check scan.level and scan.notes. The Go adapter profiles functions and
+verifies observable workload results. It cannot replay arbitrary Go calls.
+Use Go CPU and alloc_space profiles to choose a bottleneck. For example,
+run `"$fast" prepare --native --focus src/object/environment.go --json`,
+edit that file in the returned workspace and run
+`"$fast" verify --attempt a1 --runs 9 --json` using the actual attempt ID.
+go run includes launch overhead. Use the paired prebuilt binaries for
+phase-level decisions. Try competing designs in separate copies and keep
+only measured changes. Rerun conformance, engine parity, property and fuzz
+tests before acceptance. Profile the next largest remaining cost afresh.
+
+To exclude Go builds from the CLI comparison, put this `fast.toml` next
+to `loop.mk` in another disposable source copy with the same profiling
+entry point. The separate profile command lets the Go adapter instrument
+the source. Use the same prepare and verify steps as above.
+
+```toml
+[[workload]]
+name = "loop"
+run = ["./probe.exe", "run", "--types", "loop.mk"]
+warmup = 1
+timeout = "30s"
+
+[checks]
+build = ["go", "build", "-trimpath", "-buildvcs=false", "-o", "probe.exe", "."]
+test = ["go", "test", "-count=1", "./src/object", "./src/evaluator", "./src/conformance"]
+
+[proof]
+runs = 9
+```
+
+```bash
+"$fast" scan --json --workload loop --profile-command '["go","run",".","run","--types","loop.mk"]'
+```
+
+Check that the verification result lists both checks and exact stdout.
+The unconstrained `go run` experiment had no build or test checks. Neither
+run instruments arbitrary state or file writes in Go. Keep the CLI
+optional and avoid inputs with side effects.
+
+## Ordered dense arithmetic (#373)
 
 On an Apple M4 Pro, darwin/arm64, Go 1.27.5, the medians below compare
 the checked interpreter at f1eea68 with the i64 accumulator change.

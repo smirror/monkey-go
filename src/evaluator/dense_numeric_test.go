@@ -41,3 +41,14 @@ func TestDenseNumericRuntimeErrors(t *testing.T){
 		t.Run(tc.source,func(t *testing.T){checkOperatorError(t,tc.source,tc.want)})
 	}
 }
+
+func TestDenseI64PreservesFirstArithmeticFailure(t *testing.T) {
+	for _, tc := range []struct{ source, want string }{
+		{"[9223372036854775807,1,-1;].sum(1)", "integer overflow: 9223372036854775807 + 1"},
+		{"[9223372036854775807,1;].matmul([2;1])", "integer overflow: 9223372036854775807 * 2"},
+		{"[9223372036854775807,1;].matmul([1;1])", "integer overflow: 9223372036854775807 + 1"},
+		{"[1,2;].matmul([1;2.0])", "dense operands require the same primitive numeric type"},
+	} {
+		t.Run(tc.source, func(t *testing.T) { checkOperatorError(t, tc.source, tc.want) })
+	}
+}

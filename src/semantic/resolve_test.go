@@ -188,6 +188,22 @@ func TestNameAndMutationDiagnostics(t *testing.T) {
 	}
 }
 
+func TestReadOnlyAnalysisDoesNotExposeSnapshot(t *testing.T) {
+	first := accepted(t, "let x = 42", nil)
+	read := accepted(t, "x", first.Next)
+	clear(read.Bindings)
+	fork := accepted(t, "let y = x", read.Next)
+	if _, ok := fork.Next.Lookup("y"); !ok {
+		t.Fatal("missing new binding")
+	}
+	if _, ok := read.Next.Lookup("y"); ok {
+		t.Fatal("declaration leaked to previous snapshot")
+	}
+	if _, ok := read.Next.Lookup("x"); !ok {
+		t.Fatal("analysis exposed internal bindings")
+	}
+}
+
 func TestContractScope(t *testing.T) {
 	accepted(t, "fn f(x:i64)->i64 requires{x>0}{x}", nil)
 	accepted(t, "fn f(x:i64)->i64 requires{x>0} ensures(r){r==x}{x}", nil)

@@ -20,7 +20,15 @@ func (a *Array) ToTensor() (*Tensor,bool) {
 
 func validDenseArrayRange(base arrayStorage,offset,length int)bool {
 	// The packed primitive stores cannot contain nil, legacy Null or Error.
-	switch base.(type) {
+	switch store := base.(type) {
+	case *typedStorage[Object]:
+		for i := 0; i < length; i++ {
+			v, ok := store.values.At(int64(offset+i))
+			if !ok || !validMatrixValue(v) {
+				return false
+			}
+		}
+		return true
 	case *typedStorage[int64],*typedStorage[float64],*typedStorage[float32],*typedStorage[uint8]:
 		return true
 	}

@@ -68,6 +68,11 @@ func BenchmarkRuntimeArrayStorageRetainedViews(b *testing.B){
 			return view
 		}})
 	}
+	fixtures = append(fixtures, retentionFixture{"filled", func(n int) retentionRoot {
+		t, _ := object.NewFilledTensor([]int{1, retentionElements}, &object.Integer{Value: 1}, retentionElements)
+		view, _ := t.SliceAxis(1, 0, int64(n))
+		return view
+	}})
 	for _,f:=range fixtures{benchmarkRetentionFixture(b,f)}
 }
 func benchmarkRetentionFixture(b *testing.B,f retentionFixture){

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reproducible interpreter/VM benchmark and fresh-process measurements (Linux)."""
+"""Reproducible interpreter/VM benchmark and fresh-process measurements (Linux and macOS)."""
 
 import argparse
 import hashlib
@@ -16,9 +16,28 @@ ROOT = Path(__file__).resolve().parents[1]
 BENCH_FILES = (
     "src/conformance/performance_workloads_test.go",
     "src/conformance/performance_benchmarks_test.go",
+    "src/conformance/integer_calls_benchmark_test.go",
     "scripts/performance.py",
 )
 BENCH_UNITS = ("ns/op", "B/op", "allocs/op")
+
+# Independent of the observed Go output: a skipped subbenchmark emits no row.
+WORKLOADS = (
+    "vm_iterator_128", "vm_mixed_update_128", "vm_enum_match_128", "vm_dynamic_128",
+    "short", "array_literal_256", "divrem_1000", "arithmetic_1000", "strings_200",
+    "array_build_scan_256", "array_u8_build_scan_128", "array_mixed_scan_200",
+    "nested_updates_200", "closure_lazy_200", "macro", "data_rows_300",
+)
+PHASES = ("fresh_typed", "parse", "expand", "check", "lower", "interp_execute",
+          "vm_compile", "vm_execute", "vm_fresh")
+REQUIRED_BENCHMARKS = frozenset({
+    *(f"BenchmarkPerformanceWorkloads/{name}/{phase}" for name in WORKLOADS for phase in PHASES),
+    *(f"BenchmarkPerformanceIntegerCalls/{case}" for case in ("inline", "function", "capture", "branch")),
+    *(f"BenchmarkPerformanceSessions/{case}" for case in ("repl_repeat", "module_first_import", "module_cached_import")),
+    *(f"BenchmarkPerformanceREPLBatch/{engine}" for engine in ("interp", "vm")),
+    *(f"BenchmarkPerformanceModuleBatch/{engine}/{count}" for engine in ("interp", "vm") for count in (1, 32)),
+})
+
 ENV_OVERRIDES = {
     "GOMAXPROCS": "1",
     "GOGC": "100",
@@ -47,6 +66,8 @@ def fingerprint():
 
 
 def cpu_name():
+    if platform.system() == "Darwin":
+        return subprocess.check_output(["sysctl", "-n", "machdep.cpu.brand_string"], text=True).strip()
     for line in Path("/proc/cpuinfo").read_text().splitlines():
         if line.startswith("model name"):
             return line.split(":", 1)[1].strip()
@@ -76,11 +97,18 @@ def metadata(env, args):
     }
 
 
-def parse_benchmarks(output, repeats):
+def require_benchmarks(metrics, required):
+    missing = sorted(name for name in required
+                     if any(f"{name} {unit}" not in metrics for unit in BENCH_UNITS))
+    if missing:
+        raise ValueError("missing required benchmarks: " + ", ".join(missing))
+
+
+def parse_benchmarks(output, repeats, prefix="BenchmarkPerformance", *, required=REQUIRED_BENCHMARKS):
     metrics = {}
     for line in output.splitlines():
         fields = line.split()
-        if not fields or not fields[0].startswith("BenchmarkPerformance"):
+        if not fields or not fields[0].startswith(prefix):
             continue
         if len(fields) < 8 or not fields[1].isdigit():
             raise ValueError(f"invalid benchmark row: {line}")
@@ -90,6 +118,7 @@ def parse_benchmarks(output, repeats):
             if unit not in values:
                 raise ValueError(f"missing {unit}: {line}")
             metrics.setdefault(name + " " + unit, []).append(float(values[unit]))
+    require_benchmarks(metrics, required)
     if not metrics or any(len(samples) != repeats for samples in metrics.values()):
         raise ValueError("missing benchmark results or incomplete repetitions")
     return metrics
@@ -108,6 +137,16 @@ def checked_process(argv, env, expected, cwd):
             f"unexpected CLI outcome {argv!r}: exit={proc.returncode}, "
             f"stdout={proc.stdout!r}, stderr={proc.stderr!r}"
         )
+
+
+def peak_kib(output, darwin):
+    if not darwin:
+        return int(output.strip())
+    # BSD time reports bytes. GNU time's %M already reports KiB.
+    for line in output.splitlines():
+        if line.endswith("maximum resident set size"):
+            return int(line.split()[0]) // 1024
+    raise ValueError("missing maximum resident set size")
 
 
 def measure_processes(binary, directory, env, samples):
@@ -137,7 +176,13 @@ def measure_processes(binary, directory, env, samples):
         ("run_vm_module", ["run", "--engine=vm", "--module-root", ".", "entry.mk"], "42\n"),
         ("run_typed_module", ["run", "--types", "--module-root", ".", "entry.mk"], "42\n"),
     ]
+    return measure_cases(binary, directory, env, samples, cases)
+
+
+def measure_cases(binary, directory, env, samples, cases):
     metrics = {}
+    darwin = platform.system() == "Darwin"
+    flags_time = ["-l"] if darwin else ["-f", "%M"]
     rss_file = directory / "rss.txt"
     for name, flags, want in cases:
         argv = [str(binary), *flags]
@@ -151,10 +196,10 @@ def measure_processes(binary, directory, env, samples):
             # process from the wall-time measurement.
             rss_file.unlink(missing_ok=True)
             checked_process(
-                ["/usr/bin/time", "-f", "%M", "-o", str(rss_file), *argv],
+                ["/usr/bin/time", *flags_time, "-o", str(rss_file), *argv],
                 env, want, directory,
             )
-            rss.append(int(rss_file.read_text().strip()))
+            rss.append(peak_kib(rss_file.read_text(), darwin))
         metrics[f"CLI/{name} ms/process"] = elapsed
         metrics[f"CLI/{name} KiB/peak-RSS"] = rss
     return metrics
@@ -237,8 +282,8 @@ def main():
     args = parser.parse_args()
     if args.repeats < 3 or args.process_samples < 3:
         parser.error("at least three samples are required")
-    if platform.system() != "Linux" or not Path("/usr/bin/time").is_file():
-        parser.error("process RSS measurement requires Linux and GNU /usr/bin/time")
+    if platform.system() not in ("Linux", "Darwin") or not Path("/usr/bin/time").is_file():
+        parser.error("process RSS measurement requires Linux or macOS with /usr/bin/time")
     env = dict(os.environ, **ENV_OVERRIDES)
     meta = metadata(env, args)
     output = args.output.resolve()

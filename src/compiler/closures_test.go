@@ -10,6 +10,7 @@ import (
 func TestCompiledClosureAndLazyParity(t *testing.T){
 	for _,source:=range []string{
 		"let a=1; fn f(x:i64)->i64{x+a}; f(41)",
+		"fn g(x:i64){x+1}; fn f(a:i64,b:i64){a+g(b)}; (100, 20+f(10,11), g(1))",
 		"fn make(x:i64)->fn(i64)->i64{fn(y:i64)->i64{x+y}};let add=make(40);add(2)",
 		"let mut n=0;let inc=fn()->i64{n+=1;n};let read=fn()->i64{n};inc();inc();read()",
 		"fn make()->fn()->i64{let mut n=0;fn()->i64{n+=1;n}};let a=make();let b=make();a();a();b()+a()",

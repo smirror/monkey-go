@@ -39,7 +39,7 @@ type signature struct {
 // Next (including reconciliation after partial runtime failure).
 type State struct {
 	names      map[ast.Symbol]BindingID
-	builtins   map[string]BindingID
+	builtins   map[string]BindingID // immutable after NewState
 	bindings   map[BindingID]Binding
 	signatures map[BindingID]signature
 	typeShapes map[string]annotationShape
@@ -50,19 +50,20 @@ type State struct {
 }
 
 func NewState(options Options) *State {
+	names := slices.Clone(options.Builtins)
+	slices.Sort(names)
+	names = slices.Compact(names)
 	s := &State{
 		names:      make(map[ast.Symbol]BindingID),
-		builtins:   make(map[string]BindingID),
-		bindings:   make(map[BindingID]Binding),
-		signatures: make(map[BindingID]signature),
+		builtins:   make(map[string]BindingID, len(names)),
+		bindings:   make(map[BindingID]Binding, len(names)+len(options.Externals)),
+		signatures: make(map[BindingID]signature, len(names)),
 		typeShapes: make(map[string]annotationShape),
 		genericAliasShapes: make(map[string]*ast.TypeAliasStatement),
 		interfaceMethods:make(map[string]bool),
 		ids:        counters{frame: rootFrameID, scope: rootScopeID},
 	}
-	names := slices.Clone(options.Builtins)
-	slices.Sort(names)
-	for _, name := range slices.Compact(names) {
+	for _, name := range names {
 		s.addBuiltin(name)
 	}
 	for _, external := range options.Externals {
@@ -98,8 +99,6 @@ func (s *State) addExternal(external External) {
 func (s *State) copy() *State {
 	out := *s
 	out.names = maps.Clone(s.names)
-	out.bindings = maps.Clone(s.bindings)
-	out.builtins = maps.Clone(s.builtins)
 	out.signatures = maps.Clone(s.signatures)
 	out.typeShapes = maps.Clone(s.typeShapes)
 	out.genericAliasShapes = maps.Clone(s.genericAliasShapes)
@@ -123,7 +122,8 @@ func (s *State) Lookup(name string) (Binding, bool) {
 // binding IDs (closures may capture a shadowed cell), but expose only the
 // names installed by the runtime. Never invent a type for an unknown cell.
 func (s *State) WithExecutedBindings(visible map[ast.Symbol]uint64) (*State, error) {
-	next := s.copy()
+	// Only visibility changes. Resolve copies the snapshot before extending it.
+	next := *s
 	next.names = make(map[ast.Symbol]BindingID, len(visible))
 	for symbol, actual := range visible {
 		id := BindingID(actual)
@@ -133,7 +133,7 @@ func (s *State) WithExecutedBindings(visible map[ast.Symbol]uint64) (*State, err
 		}
 		next.names[symbol] = id
 	}
-	return next, nil
+	return &next, nil
 }
 
 func executedBindingMatches(binding Binding, symbol ast.Symbol) bool {

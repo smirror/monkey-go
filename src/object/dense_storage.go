@@ -69,6 +69,10 @@ func (s denseStorage) at(coords ...int64) (Object, bool) {
 }
 
 func (s denseStorage) flat(i int) Object {
+	// A filled or broadcast scalar has only one physical position.
+	if len(s.data) == 1 {
+		return s.data[0]
+	}
 	p := s.offset
 	for axis:=len(s.shape)-1; axis>=0; axis-- {
 		n:=s.shape[axis]
@@ -88,7 +92,11 @@ func (s denseStorage) reshape(shape []int) (denseStorage, bool) {
 	size,ok:=shapeSize(shape)
 	if !ok || size!=s.size {return denseStorage{},false}
 	out:=denseStorage{shape:slices.Clone(shape),strides:rowMajorStrides(shape,size),size:size}
-	if s.contiguous() {
+	if size > 1 && len(s.data) == 1 {
+		// Reshaping a repeated scalar keeps the zero-stride view.
+		clear(out.strides)
+		out.data = s.data
+	} else if s.contiguous() {
 		out.data=s.data
 		out.backing=s.backing
 		out.mode=s.mode

@@ -3,6 +3,7 @@ package builtin
 import (
 	"monkey-go/src/object"
 	"strings"
+	"unicode/utf8"
 )
 
 // Split returns substrings, retaining empty fields. An empty separator
@@ -12,7 +13,18 @@ func Split(args ...object.Object) object.Object {
 }
 
 func splitText(values []string) object.Object {
-	return stringArray(strings.Split(values[0], values[1]))
+	text, sep := values[0], values[1]
+	var count int
+	if sep == "" {
+		count = utf8.RuneCountInString(text)
+	} else {
+		count = strings.Count(text, sep) + 1
+	}
+	elements := make([]object.Object, 0, count)
+	for part := range strings.SplitSeq(text, sep) {
+		elements = append(elements, &object.String{Value: part})
+	}
+	return &object.Array{Elements: elements}
 }
 
 func stringArray(parts []string) *object.Array {

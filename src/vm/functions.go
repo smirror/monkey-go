@@ -2,7 +2,6 @@ package vm
 
 import (
 	"monkey-go/src/bytecode"
-	"monkey-go/src/diagnostic"
 	"monkey-go/src/object"
 	"monkey-go/src/types"
 )
@@ -12,7 +11,7 @@ type callFrame struct{
 	slots []object.Object
 	stack []object.Object
 	loops []loopFrame
-	trace *diagnostic.Frame
+	traced bool // report this call site on failure; skip thunks and callbacks
 	module uint32 // one-based module initializer, zero for an ordinary call
 }
 
@@ -123,24 +122,41 @@ func(m *machine) enterClosure(closure *compiledClosure,args []object.Object,trac
 		delayed:=isDeferredArgument(arg)
 		if delayed!=(len(fn.ByName)!=0&&fn.ByName[i]){return invalid("argument evaluation mode mismatch")}
 	}
-	locals:=make([]object.Object,fn.Slots)
-	copy(locals,args)
-	for i,cell:=range closure.captures{locals[int(fn.Arity)+i]=cell}
-	clear(args)
-	caller:=callFrame{pc:m.pc,slots:m.globals,stack:m.stack,loops:m.loops}
-	if traced{
-		pc:=m.pc-1
-		name:=m.program.CallNames[pc];if name==""{name="<anonymous>"}
-		frame:=diagnostic.Frame{Name:name}
-		if pc>=0&&pc<len(m.program.Spans){frame.Span=m.program.Spans[pc]}
-		caller.trace=&frame
+	// An inactive frame may hold a cleared slice from a sibling call.
+	var locals []object.Object
+	if i := len(m.calls); i < cap(m.calls) {
+		locals = m.calls[:i+1][i].slots
 	}
+	if cap(locals) < int(fn.Slots) {
+		locals = make([]object.Object, fn.Slots)
+	} else {
+		locals = locals[:fn.Slots]
+	}
+	// Move the common single argument without a bulk copy and clear.
+	if len(args) == 1 {
+		locals[0], args[0] = args[0], nil
+	} else {
+		copy(locals, args)
+		clear(args)
+	}
+	for i,cell:=range closure.captures{locals[int(fn.Arity)+i]=cell}
+	caller := callFrame{pc: m.pc, slots: m.globals, stack: m.stack, loops: m.loops, traced: traced}
 	m.calls=append(m.calls,caller)
 	m.pc=int(fn.Entry)
 	m.globals=locals
-	m.stack=nil
+	// Arguments have been copied. Only the unused tail may be overwritten by the callee.
+	m.stack = m.stack[len(m.stack):len(m.stack)]
 	m.loops=nil
 	return nil
+}
+
+// Small frames often have just one argument slot and one spare operand.
+func clearSlots(slots []object.Object) {
+	if len(slots) == 1 {
+		slots[0] = nil
+	} else {
+		clear(slots)
+	}
 }
 
 func(m *machine) returnFromCall()*object.Error{
@@ -149,7 +165,21 @@ func(m *machine) returnFromCall()*object.Error{
 	value:=values[0]
 	i:=len(m.calls)-1
 	caller:=m.calls[i]
-	m.calls[i]=callFrame{}
+	m.calls[i] = callFrame{}
+	if caller.module == 0 {
+		// Captures own cells. Module initializers borrow the root itself.
+		clearSlots(m.globals)
+		m.calls[i].slots = m.globals
+		// The callee may have popped temporaries or grown a new stack.
+		// Clear the original borrowed tail; push below replaces its first slot.
+		if tail := caller.stack[len(caller.stack):cap(caller.stack)]; len(tail) > 1 {
+			clearSlots(tail[1:])
+		}
+	}
+	// Keep only one free buffer, even after deep recursion.
+	if i+1 < cap(m.calls) {
+		m.calls[:i+2][i+1].slots = nil
+	}
 	m.calls=m.calls[:i]
 	m.pc=caller.pc
 	m.globals=caller.slots

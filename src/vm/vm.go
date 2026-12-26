@@ -115,8 +115,8 @@ func (m *machine) tracedFailure(failure *object.Error) Result {
 	out.Stack = m.macroFrames(append([]diagnostic.Frame(nil), failure.Stack...), m.pc-1)
 	for i := len(m.calls)-1; i >= 0; i-- {
 		caller := &m.calls[i]
-		if caller.trace != nil {
-			out.Stack = append(out.Stack, *caller.trace)
+		if caller.traced {
+			out.Stack = append(out.Stack, m.callSite(caller))
 		}
 		out.Stack = m.macroFrames(out.Stack, caller.pc-1)
 	}
@@ -131,6 +131,23 @@ func (m *machine) macroFrames(stack []diagnostic.Frame, pc int) []diagnostic.Fra
 		}
 	}
 	return stack
+}
+
+// The saved return PC points just past the call. Resolve the immutable
+// program metadata here so successful calls don't allocate trace frames.
+func (m *machine) callSite(caller *callFrame) diagnostic.Frame {
+	pc := caller.pc - 1
+	name := m.program.CallNames[pc]
+	if caller.module != 0 {
+		name = "import"
+	} else if name == "" {
+		name = "<anonymous>"
+	}
+	frame := diagnostic.Frame{Name: name}
+	if pc >= 0 && pc < len(m.program.Spans) {
+		frame.Span = m.program.Spans[pc]
+	}
+	return frame
 }
 
 func failureResult(failure *object.Error) Result {

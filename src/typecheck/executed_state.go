@@ -30,5 +30,7 @@ func (s *State) WithExecutedBindings(visible map[ast.Symbol]uint64) (*State, err
 	maps.DeleteFunc(associated,func(_ methodKey,id semantic.BindingID)bool{return !executed[id]})
 	impls := maps.Clone(s.impls)
 	maps.DeleteFunc(impls, func(_ implKey, impl implementation) bool { return !executed[impl.marker] })
-	return &State{ownedNominals:maps.Clone(s.ownedNominals),moduleImports:maps.Clone(s.moduleImports),impls: impls, names: names, bindings: maps.Clone(s.bindings), schemes: maps.Clone(s.schemes), declaredTypes: maps.Clone(s.declaredTypes), genericTypes: maps.Clone(s.genericTypes), genericAliases: maps.Clone(s.genericAliases), constants: maps.Clone(s.constants), methods: methods, associated:associated, interfaces:maps.Clone(s.interfaces)}, nil
+	next := *s
+	next.names, next.methods, next.associated, next.impls = names, methods, associated, impls
+	return &next, nil
 }
