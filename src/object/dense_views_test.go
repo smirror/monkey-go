@@ -35,6 +35,20 @@ func TestDensePermutation(t *testing.T){
 	}
 }
 
+func TestMatrixWindowStridesAndRetention(t *testing.T) {
+	base := denseTestTensor(t, []int{2,4}, 0,1,2,3,4,5,6,7)
+	m := (&Matrix{base.storage}).Transpose()
+	wide := m.Window(-3, math.MaxInt64, math.MinInt64, 2)
+	assertDenseValues(t, wide.ToTensor(), []int{3,2}, 1,5,2,6,3,7)
+	if &wide.storage.data[0] != &base.storage.data[0] { t.Fatal("large window not shared") }
+	tiny := wide.Window(1,3,-1,2)
+	assertDenseValues(t, tiny.ToTensor(), []int{2,1}, 6,7)
+	if len(tiny.storage.data)!=2 { t.Fatal("small window retained base") }
+	empty := wide.Window(3,1,0,1)
+	assertDenseValues(t, empty.ToTensor(), []int{0,1})
+	if len(empty.storage.data)!=0 { t.Fatal("empty window retained base") }
+}
+
 func TestDenseSliceSharingAndCompaction(t *testing.T){
 	base:=denseTestTensor(t,[]int{2,4},0,1,2,3,4,5,6,7)
 	wide,ok:=base.SliceAxis(-1,1,4)

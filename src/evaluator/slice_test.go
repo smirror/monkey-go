@@ -7,6 +7,10 @@ import (
 func TestEvalValueSlices(t *testing.T) {
 	for _, input := range []string{
 		"[1,2,3,4][1:3] == [2,3]",
+		`[[1,2]][0][:] == [1,2]`,
+		`[[1,2]][4][1/0:] == none()`,
+		`[1,2;3,4][:,1:] == [2;4]`,
+		`[1,2;3,4][1:,:1] == [3;]`,
 		"[1,2,3,4][-3:-1] == [2,3]",
 		"[1,2,3,4][:2] == [1,2]",
 		"[1,2,3,4][2:] == [3,4]",
@@ -29,6 +33,9 @@ func TestEvalSliceFailures(t *testing.T) {
 		{"[1,2][true:]", "slice endpoint must be i64"},
 		{"\"abc\"[:false]", "slice endpoint must be i64"},
 		{"[1,2][1/0:]", "division by zero"},
+		{"[1,2][:,:]", "two-axis slice requires Matrix, got *object.Array"},
+		{"[1;2][:,true:]", "slice endpoint must be i64"},
+		{"[1;2][1/0:,true:]", "division by zero"},
 		{"[1,2][:1/0]", "division by zero"},
 		{"missing[:]", "identifier not found: missing"},
 	} {

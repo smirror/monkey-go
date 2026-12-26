@@ -28,6 +28,8 @@ func (m *machine) coordinateOperation(inst bytecode.Instruction) *object.Error {
 		return m.startIndex(inst)
 	case bytecode.IndexGuard:
 		return m.guardIndex(inst.Arg)
+	case bytecode.SliceGuard:
+		return m.guardSlice(inst.Arg)
 	case bytecode.IndexAdvance:
 		return m.advanceIndex()
 	default:
@@ -84,6 +86,15 @@ func (c *indexCursor) absent() object.Object {
 		message = "matrix update index out of range"
 	}
 	return &object.Error{Kind: diagnostic.Runtime, Message: message}
+}
+
+// Leave the missing lookup on the stack and skip all endpoint code.
+func (m *machine) guardSlice(target uint32) *object.Error {
+	if len(m.stack) == 0 { return invalid("missing slice receiver") }
+	if value, ok := m.stack[len(m.stack)-1].(*object.Option); ok {
+		if _, present := value.Get(); !present { m.pc = int(target) }
+	}
+	return nil
 }
 
 func (m *machine) guardIndex(target uint32) *object.Error {

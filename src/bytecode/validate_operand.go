@@ -14,7 +14,7 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 		if inst.Arg >= p.slotLimit(pc) {
 			return fmt.Errorf("global slot out of bounds")
 		}
-	case Jump, JumpFalse, JumpTrue, IndexGuard:
+	case Jump, JumpFalse, JumpTrue, IndexGuard, SliceGuard:
 		if err:=validateForwardJump(inst.Arg,pc,count);err!=nil{return err}
 		return p.validateJumpRegion(pc,int(inst.Arg))
 	case JumpBack:

@@ -45,6 +45,21 @@ func (s denseStorage) sliceAxis(axis, start, stop int64) (denseStorage, bool) {
 	return out.compactSelection(), true
 }
 
+// Window clips both dimensions before compacting, so a small rectangle
+// never requires materializing the intermediate strip. Preserve strides
+// when the receiver is itself a transpose or a slice.
+func (m *Matrix) Window(rowStart, rowStop, colStart, colStop int64) *Matrix {
+	rows, cols := m.Shape()
+	r0, r1 := sequence.SliceBounds(rows, rowStart, rowStop)
+	c0, c1 := sequence.SliceBounds(cols, colStart, colStop)
+	out := m.storage
+	out.shape = []int{r1-r0, c1-c0}
+	out.size = out.shape[0]*out.shape[1] // bounded by the original size
+	if out.size == 0 { return &Matrix{emptyDense(out.shape)} }
+	out.offset += r0*out.strides[0] + c0*out.strides[1]
+	return &Matrix{out.compactSelection()}
+}
+
 func emptyDense(shape []int) denseStorage {
 	return denseStorage{shape: shape, strides: make([]int, len(shape))}
 }

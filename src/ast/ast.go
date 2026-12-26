@@ -529,7 +529,7 @@ type IndexExpression struct {
 	Token         token.Token // The [ token
 	Left          Expression
 	Index             Expression        // first coordinate; nil for type-only call syntax
-	AdditionalIndices []Expression      // remaining coordinates in the same brackets
+	AdditionalIndices []Expression      // remaining coordinates in the same lookup path
 	TypeArguments     []*TypeExpression // explicit arguments, mutually exclusive with Index
 }
 

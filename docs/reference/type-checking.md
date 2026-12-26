@@ -177,10 +177,14 @@ annotations where necessary. See [higher-rank callable types](higher-rank-types.
 [type declarations](type-declarations.md) for conversions and forward
 references in declaration groups.
 
-Comma-separated multidimensional subscripts traverse the element types of
+Comma-separated and consecutive subscripts traverse the element types of
 nested collections. A read returns the leaf type or None if any coordinate
 is absent. Indexed assignments check the stored element type rather than
-the optional read result. Consecutive subscripts are rejected in the parser.
+the optional read result. `a[i][j]` is checked as `a[i, j]`, not as a
+second lookup on the possibly absent result of `a[i]`. For `a: [[T]]`,
+`a[i][:]` returns `[T] | None`: a missing lookup skips the bounds.
+`m[lo:hi, left:right]` on `Matrix<T>` retains `Matrix<T>`, even for empty
+ranges. Each supplied bound must be `i64`.
 See [value updates](value-updates.md).
 
 Postfix `?` is checked only in a function with a known Option or Result

@@ -21,7 +21,7 @@ func TestTypedMultidimensionalSubscripts(t *testing.T) {
 	executeTypedWant(t, s, "matrix[0, 9]", "None")
 	executeTypedWant(t, s, "let tensor = [[[42]]]; tensor[0, 0, 0]", "42")
 	typedFailureWant(t, s, "matrix[0, true]", "cannot assign Bool to i64")
-	typedFailureWant(t, s, "matrix[0][1]", "comma-separated coordinates")
+	executeTypedWant(t, s, "matrix[0][1]", "99")
 }
 
 // A failed coordinate or right-hand operand must return from the function

@@ -248,10 +248,18 @@ func(c *compiler) explicitSpecialization(n *ast.IndexExpression){
 
 func (c *compiler) sliceExpression(n *ast.SliceExpression) {
 	c.expression(n.Left)
+	if n.Indexed() {
+		guard := c.emit(bytecode.SliceGuard, 0, n.Span())
+		defer c.patch(guard)
+	}
 	c.sliceBound(n.Start, 0, n.Span())
-	// Both Array and String clip positive bounds to the logical length.
 	c.sliceBound(n.Stop, math.MaxInt64, n.Span())
 	op, _ := bytecode.MemberCallOperand("slice", 3)
+	if cols := n.Columns; cols != nil {
+		c.sliceBound(cols.Start, 0, n.Span())
+		c.sliceBound(cols.Stop, math.MaxInt64, n.Span())
+		op, _ = bytecode.MemberCallOperand("matrixSlice", 5)
+	}
 	c.emit(bytecode.CollectionMember, op, n.Span())
 }
 

@@ -20,6 +20,7 @@ var collectionMembers = [...]MemberSpec{
 	{"format", 2}, {"use", 2},
 	{"remove", 2}, {"merge", 2},
 	{"enumerate", 1}, {"zip", 2}, {"flatMap", 2},
+	{"matrixSlice", 5}, // receiver, row start/stop, column start/stop
 }
 
 func CollectionMemberSpec(operand uint32) (MemberSpec, bool) {
