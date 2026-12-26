@@ -18,7 +18,7 @@ type Interface struct {
 	name string
 	id ID
 	methods []Requirement
-	components []*Interface // nonempty only for a generic bound intersection
+	components []*Interface // original nominal contracts of an intersection
 }
 
 var nextInterface atomic.Uint64

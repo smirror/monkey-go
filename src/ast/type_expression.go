@@ -15,7 +15,7 @@ const (
 	FunctionType
 	GroupedType
 	DynamicType
-	ConstraintIntersection // parser-only conjunction of named generic bounds
+	ConstraintIntersection // conjunction of named generic or dynamic bounds
 )
 
 type TypeParameter struct {
@@ -38,7 +38,7 @@ type TypeExpression struct {
 	Parameters []TypeParameter
 	TypeParameters []*TypeExpression // quantified callable binders
 	Result     *TypeExpression
-	Constraint *TypeExpression // only on quantified parameter declarations
+	Constraint *TypeExpression // generic parameter bound or dynamic contract
 }
 
 func (t *TypeExpression) TokenLiteral() string { return t.Token.Literal }
@@ -54,6 +54,7 @@ func (t *TypeExpression) String() string {
 	case GroupedType:
 		return "(" + typeStrings(t.Arguments, ", ") + ")"
 	case DynamicType:
+		if t.Constraint.Form == ConstraintIntersection { return "dyn (" + t.Constraint.String() + ")" }
 		return "dyn " + t.Constraint.String()
 	default:
 		return t.namedString()

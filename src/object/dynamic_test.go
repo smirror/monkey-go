@@ -15,6 +15,16 @@ func TestDynamicIntrinsicLayout(t *testing.T) {
 	if _, ok := PackDynamicValue(contract, types.IntRange, &Range{}); ok {t.Fatal("wrong contract")}
 }
 
+func checkDynamicPair(t *testing.T, first *types.Interface, signature *types.Type, record *Record, a *DynamicValue) {
+	t.Helper()
+	writer,_:=types.NewInterface("Writer",[]types.Requirement{{Name:"write",Signature:signature}})
+	both,_:=types.IntersectDynamicInterfaces(first,writer)
+	pair,_:=NewDynamicValue(both,record)
+	if pair.Inspect()!="dyn (Reader + Writer)(Number {value: 42})" { t.Fatal(pair.Inspect()) }
+	if equal,err:=EqualValues(pair,a);equal||err!=nil{t.Fatal("wider contract compared equal")}
+	if equal,err:=EqualValues(a,pair);equal||err!=nil{t.Fatal("narrower contract compared equal")}
+}
+
 func TestDynamicValueNominalEquality(t *testing.T){
 	signature,_:=types.Callable(nil,types.I64)
 	first,_:=types.NewInterface("Reader",[]types.Requirement{{Name:"read",Signature:signature}})
@@ -24,6 +34,7 @@ func TestDynamicValueNominalEquality(t *testing.T){
 	a,_:=NewDynamicValue(first,record)
 	b,_:=NewDynamicValue(first,record)
 	other,_:=NewDynamicValue(second,record)
+	checkDynamicPair(t, first, signature, record, a)
 	if equal,err:=EqualValues(a,b);!equal||err!=nil{t.Fatal("equal nominal packages differ")}
 	if equal,err:=EqualValues(a,other);equal||err!=nil{t.Fatal("contract identity erased")}
 	if got,ok:=NewDynamicValue(first,a);!ok||got!=a{t.Fatal("same contract double packed")}

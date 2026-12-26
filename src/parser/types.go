@@ -91,13 +91,9 @@ func (p *Parser) parseTypePrimaryQualified(qualified bool) *ast.TypeExpression {
 	var result *ast.TypeExpression
 	switch p.curToken.Type {
 	case token.IDENT:
-		if p.curToken.Literal=="dyn" && p.peekTokenIs(token.IDENT) {
-			open:=p.curToken
-			p.nextToken()
-			contract:=p.parseConstraintName()
-			if contract==nil{return nil}
-			result=&ast.TypeExpression{Token:open,Form:ast.DynamicType,Constraint:contract}
-		}else{result = p.parseNamedType(qualified)}
+		if p.dynamicTypeStart() {
+			result = p.parseDynamicType()
+		} else { result = p.parseNamedType(qualified) }
 	case token.LPAREN:
 		result = p.parseGroupedType()
 	case token.LBRACKET:
