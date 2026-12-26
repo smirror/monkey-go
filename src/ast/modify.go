@@ -169,14 +169,7 @@ func modifyExpressionChildren(node Expression, visit Modifier) Expression {
 func modifyAccessChildren(node Expression, visit Modifier) Expression {
 	switch n := node.(type) {
 	case *SliceExpression:
-		copyNode := *n
-		copyNode.Left = modifyExpression(n.Left, visit)
-		copyNode.Start = modifyExpression(n.Start, visit)
-		copyNode.Stop = modifyExpression(n.Stop, visit)
-		if cols := n.Columns; cols != nil {
-			copyNode.Columns = &SliceRange{Start: modifyExpression(cols.Start, visit), Stop: modifyExpression(cols.Stop, visit)}
-		}
-		return &copyNode
+		return modifySlice(n, visit)
 	case *IndexExpression:
 		copyNode := *n
 		copyNode.Left = modifyExpression(n.Left, visit)

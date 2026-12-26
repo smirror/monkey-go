@@ -26,7 +26,7 @@ func TestInvalidCoordinateState(t *testing.T) {
 	}
 }
 
-func TestSliceGuardAndWindow(t *testing.T) {
+func TestSliceGuard(t *testing.T) {
 	m := &machine{}
 	guard := bytecode.Instruction{Op: bytecode.SliceGuard, Arg: 9}
 	if m.coordinateOperation(guard) == nil {
@@ -36,12 +36,15 @@ func TestSliceGuardAndWindow(t *testing.T) {
 	if err := m.coordinateOperation(guard); err != nil || m.pc != 9 {
 		t.Fatal(err, m.pc)
 	}
-	zero, one := &object.Integer{}, &object.Integer{Value: 1}
-	matrix, _ := object.NewMatrix(1, 1, []object.Object{one})
-	m.stack[0], m.pc = matrix, 0
+	m.stack[0], m.pc = &object.Array{}, 0
 	if err := m.coordinateOperation(guard); err != nil || m.pc != 0 {
 		t.Fatal(err, m.pc)
 	}
+}
+
+func TestMatrixSliceOperands(t *testing.T) {
+	zero, one := &object.Integer{}, &object.Integer{Value: 1}
+	matrix, _ := object.NewMatrix(1, 1, []object.Object{one})
 	args := []object.Object{matrix, zero, one, zero, one}
 	if got := collectionValue("matrixSlice", args); got.Inspect() != "[1;]" {
 		t.Fatal(got)

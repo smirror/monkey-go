@@ -52,7 +52,10 @@ func (c *checker) slicePresent(node *ast.SliceExpression, receiver *types.Type, 
 		c.errorAt(node.Left.Span(), "cannot slice %s; expected Array or String", Display(receiver))
 		return nil
 	}
-	bounds := node.Bounds()
+	return c.sliceBounds(node.Bounds(), receiver, ret)
+}
+
+func (c *checker) sliceBounds(bounds []ast.Expression, receiver *types.Type, ret *returns) *types.Type {
 	for i, bound := range bounds {
 		if bound == nil {
 			continue

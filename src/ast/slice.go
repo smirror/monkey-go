@@ -29,6 +29,17 @@ func (s *SliceExpression) Bounds() []Expression {
 	return []Expression{s.Start, s.Stop}
 }
 
+func modifySlice(n *SliceExpression, visit Modifier) *SliceExpression {
+	out := *n
+	out.Left = modifyExpression(n.Left, visit)
+	out.Start = modifyExpression(n.Start, visit)
+	out.Stop = modifyExpression(n.Stop, visit)
+	if cols := n.Columns; cols != nil {
+		out.Columns = &SliceRange{Start: modifyExpression(cols.Start, visit), Stop: modifyExpression(cols.Stop, visit)}
+	}
+	return &out
+}
+
 func (s *SliceExpression) Indexed() bool {
 	_, ok := s.Left.(*IndexExpression)
 	return ok
