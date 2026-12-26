@@ -146,21 +146,37 @@ Keep semantics unchanged: no mandatory user-visible manual copies or
 ownership syntax. The correctness test checks both backends before timing.
 A checked compile error never counts as a timing sample.
 
-## Recorded baseline
+## Choosing a benchmark for a runtime change
 
-[Initial CI measurements (2026-12-07)](baselines/2026-12-07.md) preserve the
-measured environment, all observed medians/ranges, artifact and initial
-bottleneck hypotheses. Use a stable-machine rerun for optimization decisions.
+Use the smallest workload that exercises the change, then check its effect
+on a complete program. Keep the input and expected result identical across
+builds. The [paired procedure](#paired-investigation) describes how to run
+both versions.
 
-[Interpreter, VM, storage and integer experiments (2026-12-15)](baselines/2026-12-15.md) cover the expanded fixtures and adoption decisions.
+| Change | Workload | What to check |
+|---|---|---|
+| Parser or type checker | `short` in `parse`, `check` and `fresh_typed` | Separate setup cost from execution. Session declarations must not leak into the shared prelude. |
+| Loop bindings | `BenchmarkPipelineLoopScopes` and `closure_lazy_200` | Compare zero, one and 1,000 iterations. Captures and deferred arguments must keep their original bindings. |
+| Dynamic calls and numeric tags | `vm_dynamic_128` and `array_u8_build_scan_128` | Check parameter types and evaluation modes as well as the resulting numeric type. |
+| String splitting and builtin lookup | `strings_200` and `data_rows_300` | The row parser also converts integers and calls builtins. Use the string workload to isolate splitting. |
+| Immutable array growth | `BenchmarkRuntimeArrayStorage/large_append_4096/boxed/interp_execute` | Repeated `push` copies the prefix. Compare with `range(n).iter().collect()` only when no intermediate snapshot is observable. |
+| Filled tensors | `BenchmarkRuntimeArrayStorageDenseBroadcast` and `BenchmarkPipelineFilledReshape` | Measure construction and first write separately. A zero-stride view shares a scalar until a write materializes the logical elements. |
 
-[Closure lifetime and checked sessions (2026-12-16)](baselines/2026-12-16.md) compares live heap with allocation traffic.
+For VM calls, measure retained memory after a function returns, while its
+caller is still running. A smaller allocation count can hide references
+left in the caller's stack. Test both reuse and stack growth, and keep the
+module initializer's borrowed root slots intact.
 
-[Paired local measurements with fast-anything](baselines/2026-12-15-fast-anything.md)
-cover interpreter, VM, front end, storage, JIT and SMT, with paired intervals.
+## Performance references
 
-[Local runtime changes](baselines/2026-12-15-runtime.md) cover dynamic method checks,
-fixed-width tags, builtin lookup, splitting and the cost of repeated array copies.
+Update the relevant topic in place when the implementation or measurement
+method changes. Keep raw samples and profiling logs in the experiment
+output, not in new date-stamped repository notes. Include the compared
+revisions, workload, limits and trade-offs with any published result.
+
+Historical references: [initial CI measurements](baselines/2026-12-07.md),
+[interpreter, VM, storage and integer experiments](baselines/2026-12-15.md),
+and [closure lifetime and checked sessions](baselines/2026-12-16.md).
 
 [VM call traces on failure](baselines/vm-call-traces.md) compares function calls,
 captures, conditional calls and an inline control on main and the performance branch.
