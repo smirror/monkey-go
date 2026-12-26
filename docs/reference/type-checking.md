@@ -73,8 +73,9 @@ let add = fn(a: i64, b: i64) -> i64 { a + b };
   `a` returns `i64`, but `b` has result `Never` in either declaration order.
   Calls through immutable local aliases (`let again=b; again(n)`) preserve
   this behavior, including `let again=if n==2{b}else{b}` when all normal
-  branches select the same function. A mutable variable is not assumed to
-  keep its initial target.
+  branches select the same function. Fixed tuple projections like
+  `let again=(b,0)[0]` and immutable tuple destructuring also preserve the
+  target. A mutable variable is not assumed to keep its initial target.
   Reachability also applies within a function. With the same `b`, the body
   `if n==0{return 1}; b(n); true` returns only `i64`: the early return is
   reachable, but the call to `b` cannot reach the `Bool` tail. This holds

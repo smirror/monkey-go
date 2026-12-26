@@ -41,14 +41,16 @@ The new rule does not extend to methods, cross-module recursion or LSP state.
    Check the value of a non-expression block tail (such as `let result="x"`)
    against its expected type at the block boundary. This catches a return
    mismatch even after an earlier error, without rechecking a match arm.
-   Check each branch tail instead of registering its joined type again.
+   Check explicit returns and each normal tail against an annotation at
+   the exit site, not again at a branch join or local function boundary.
    Only identical constraints at the same source span are duplicates: an
    inner and outer argument can both independently fail a `Bool` context.
 4. Determine normal completion separately. Start with no known exits and
    follow the checked statement list, distinguishing fallthrough from an
    explicit return. Track immutable aliases such as `let again=b` by binding
    ID, including chains and branches whose normal exits all denote the
-   same function. A mutable binding need not keep its initial target. Combine the alternatives of a branch and respect lazy
+   same function. Track tuple elements separately, using the same static
+   position rules as tuple indexing and destructuring. A mutable binding need not keep its initial target. Combine the alternatives of a branch and respect lazy
    parameters. A call can prevent the next statement from executing even
    when its result is discarded, as in `let x=[n][0]; f(n); 42`. An index
    evaluates the collection and its coordinates in sequence; only a real
@@ -116,13 +118,13 @@ for `-test.bench` in the baseline binary.
 
 | revision | input | µs/op [min, max] | B/op | allocs/op | result |
 |---|---|---:|---:|---:|---|
-| baseline | independent64 | 786.40 [682.58, 847.02] | 753974 | 7339 | i64 |
-| baseline | ring64 | 169.40 [115.31, 188.60] | 206915 | 1273 | rejected before inference |
-| candidate | independent64 | 769.63 [502.12, 805.84] | 754024 | 7340 | i64 |
-| candidate | ring64 | 1344.53 [1321.21, 1497.25] | 1064240 | 10622 | i64 |
-| candidate | mixedTuple | 150.53 [86.98, 170.87] | 123311 | 1512 | i64 |
+| baseline | independent64 | 438.94 [418.80, 563.60] | 753986 | 7340 | i64 |
+| baseline | ring64 | 95.35 [94.33, 96.46] | 206915 | 1273 | rejected before inference |
+| candidate | independent64 | 436.57 [415.82, 466.87] | 754034 | 7340 | i64 |
+| candidate | ring64 | 727.27 [695.84, 739.44] | 1064239 | 10622 | i64 |
+| candidate | mixedTuple | 74.71 [74.36, 75.61] | 123310 | 1512 | i64 |
 
-The independent case has one more allocation and 50 more bytes per operation
+The independent case has the same allocation count and 48 more bytes per operation
 at the median. Time ranges overlap substantially, so the lower median does
 not establish a speedup. The ring now pays for checking all 64 bodies
 where the baseline stopped during resolution. To count reductions separately

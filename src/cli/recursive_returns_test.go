@@ -17,8 +17,12 @@ func TestRecursiveReturnEngineParity(t *testing.T) {
 	const eager = `fn a(n:i64){(if n==0{1}else{flag(b(n))},0)};`
 	const alias = `fn a(n:i64){if n==0{return 1};if n==1{b(n)};let again=b;again(n);true};`
 	const branch = `fn a(n:i64){if n==0{return 1};if n==1{b(n)};let again=if n==2{b}else{b};again(n);true};`
+	const productAlias = `fn a(n:i64){if n==0{return 1};let again=(b,0)[0];again(n);true};`
 	for _, tc := range []struct{ source, stdout, failure string }{
 		{even + odd + `print(isEven(42))`, "true\n", ""},
+		{productAlias + diverges + `print(a(0)+1)`, "2\n", ""},
+		{diverges + productAlias + `print(a(0)+1)`, "2\n", ""},
+		{`fn f(n:i64){fn inner(m:i64)->Bool{if m==0{f(0)}else{f(1)}};if n==0{1}else{f(n-1)}};f(1)`, "", "cannot assign i64 to Bool"},
 		{branch + diverges + `print(a(0)+1)`, "2\n", ""},
 		{diverges + branch + `print(a(0)+1)`, "2\n", ""},
 		{`fn take(x:Bool){0};fn a(n:i64){if n==0{1}else{take(b(take(a(0))))}};fn b(n:i64){if n>0{a(n-1)};"s"};a(1)`, "", "cannot assign String to Bool"},

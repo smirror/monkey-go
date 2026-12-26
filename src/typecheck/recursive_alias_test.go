@@ -78,11 +78,57 @@ func TestRecursiveReturnIndependentSites(t *testing.T) {
 	}
 }
 
+func TestRecursiveReturnLocalDiagnostics(t *testing.T) {
+	const prefix = `fn f(n:i64){fn inner(m:i64)->Bool{`
+	const suffix = `};if n==0{1}else{f(n-1)}};f(1)`
+	for _, tc := range []struct {
+		name, body string
+		sites      []string
+	}{
+		{"siblings", `if m==0{f(0)}else{f(1)}`, []string{"f(0)", "f(1)"}},
+		{"mixed", `if m==0{true}else{f(1)}`, []string{"f(1)"}},
+		{"match", `match m {0=>f(0),_=>f(1)}`, []string{"f(0)", "f(1)"}},
+		{"early", `if m==0{return f(0)};f(1)`, []string{"f(0)", "f(1)"}},
+		{"let", `let x=f(0)`, []string{"let x="}},
+		{"valid", `if m==0{true}else{false}`, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source := prefix + tc.body + suffix
+			if len(tc.sites) == 0 {
+				checkType(t, source, "i64")
+				return
+			}
+			r := engine.AnalyzeTypes("inner.mk", source)
+			if r.Next != nil || len(r.Diagnostics) != len(tc.sites) {
+				t.Fatalf("want one error per %v; got %+v", tc.sites, r.Diagnostics)
+			}
+			for i, site := range tc.sites {
+				d := r.Diagnostics[i]
+				if d.Message != "cannot assign i64 to Bool" || d.Span.Source == nil || d.Span.Start.Offset != strings.Index(source, site) {
+					t.Errorf("want mismatch at %s; got %+v", site, d)
+				}
+			}
+		})
+	}
+}
+
 func TestRecursiveReturnAliases(t *testing.T) {
 	const a = `fn a(n:i64){if n==0{return 1};if n==1{b(n)};let again=b;again(n);true};`
 	const b = `fn b(n:i64){b(n);a(n)};`
 	const branch = `fn a(n:i64){if n==0{return 1};if n==1{b(n)};let again=if n==2{b}else{b};again(n);true};`
+	const productAlias = `fn a(n:i64){if n==0{return 1};let again=(b,0)[0];again(n);true};`
 	for _, tc := range []struct{ name, first, second, use, want, failure string }{
+		{"product/base", productAlias, b, `a(0)`, "i64", ""},
+		{"product/diverges", productAlias, b, `b(1)`, "Never", ""},
+		{"product/matching", productAlias, b, `let x:i64=a(0);x`, "i64", ""},
+		{"product/downstream", productAlias, b, `a(0)+1`, "i64", ""},
+		{"product/conflict", productAlias, b, `let x:Bool=a(0)`, "", "cannot assign i64 to Bool"},
+		{"product/unknown", `fn a(n:i64){if n==0{return []};let again=(b,0)[0];again(n);true};`, b, `a(0)`, "", "cannot infer"},
+		{"product/negative", `fn a(n:i64){if n==0{return 1};let pair=(0,b);pair[-1](n);true};`, b, `a(0)`, "i64", ""},
+		{"product/chain", `fn a(n:i64){if n==0{return 1};let x=(0,(b,0));let y=x[1];y[0](n);true};`, b, `a(0)`, "i64", ""},
+		{"product/branch", `fn a(n:i64){if n==0{return 1};let x=if n==1{(b,1)}else{(b,2)};x[0](n);true};`, b, `a(0)`, "i64", ""},
+		{"product/destructure", `fn a(n:i64){if n==0{return 1};let (x,y)=(b,0);x(n);true};`, b, `a(0)`, "i64", ""},
+		{"product/other", `fn a(n:i64){let x=(b,fn(k:i64){k});x[1](n);true};`, b, `a(0)`, "Bool", ""},
 		{"branch/base", branch, b, `a(0)`, "i64", ""},
 		{"branch/diverges", branch, b, `b(1)`, "Never", ""},
 		{"branch/downstream", branch, b, `a(0)+1`, "i64", ""},

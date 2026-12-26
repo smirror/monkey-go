@@ -74,7 +74,8 @@ type returnPaths struct {
 	collect   bool
 	explicit  *types.Type
 	locals    map[semantic.BindingID]localExit
-	targets   map[ast.Expression]int // one-based member index, zero if unknown
+	aliases   map[semantic.BindingID]*returnTarget
+	targets   map[ast.Expression]*returnTarget
 	divergent []ast.Expression
 }
 
@@ -87,7 +88,7 @@ type localExit struct {
 func (p *returnPaths) bodyExits(body *ast.BlockStatement) *types.Type {
 	p.explicit = nil
 	p.locals = nil
-	p.targets = nil
+	p.aliases, p.targets = nil, nil
 	tail := p.block(body)
 	return p.merge(p.explicit, tail)
 }
@@ -131,16 +132,8 @@ func (p *returnPaths) block(block *ast.BlockStatement) *types.Type {
 			if last == nil {
 				break
 			}
-			// Binding IDs are unique even across shadowed scopes. Propagate
-			// the target during both the worklist and final collection, so
-			// a chain of immutable aliases behaves like a direct call.
 			if !n.Mutable {
-				if j, ok := p.member(n.Value); ok {
-					p.members[p.binding(n.Name)] = j
-				} else {
-					// New fallthrough paths can invalidate a previous alias.
-					delete(p.members, p.binding(n.Name))
-				}
+				p.bindTarget(n.Name, p.target(n.Value))
 			}
 			if n.Name.Annotation != nil || !types.Equal(p.nodes[n.Value], p.nodes[n]) {
 				last = p.value(n)
@@ -154,6 +147,9 @@ func (p *returnPaths) block(block *ast.BlockStatement) *types.Type {
 			}
 		case *ast.DestructureStatement:
 			last = p.expression(n.Value)
+			if last != nil && !n.Mutable {
+				p.bindPatternTarget(n.Pattern, p.target(n.Value))
+			}
 			if last != nil && n.Annotation != nil {
 				last = p.value(n)
 			}
@@ -294,42 +290,6 @@ func (p *returnPaths) elements(elements []ast.Expression) bool {
 	return true
 }
 
-// A branch expression denotes one member only when all its normal exits
-// agree. A branch ending in return or a divergent call supplies no target.
-func (p *returnPaths) mergeTarget(expr ast.Expression, prior *types.Type, block *ast.BlockStatement, value *types.Type) {
-	if value.Kind() != types.Function || block == nil || len(block.Statements) == 0 {
-		if value != nil {
-			delete(p.targets, expr)
-		}
-		return
-	}
-	var j int
-	var ok bool
-	switch tail := block.Statements[len(block.Statements)-1].(type) {
-	case *ast.ExpressionStatement:
-		j, ok = p.member(tail.Expression)
-	case *ast.LetStatement:
-		j, ok = p.members[p.binding(tail.Name)]
-	}
-	if !ok || (prior != nil && p.targets[expr] != j+1) {
-		delete(p.targets, expr)
-		return
-	}
-	if p.targets == nil {
-		p.targets = make(map[ast.Expression]int)
-	}
-	p.targets[expr] = j + 1
-}
-
-func (p *returnPaths) member(expr ast.Expression) (int, bool) {
-	if name, ok := expr.(*ast.Identifier); ok {
-		j, found := p.members[p.result.Analysis.References[name].Binding]
-		return j, found
-	}
-	target := p.targets[expr]
-	return target - 1, target != 0
-}
-
 func (p *returnPaths) callPaths(n *ast.CallExpression) bool {
 	if p.expression(n.Function) == nil {
 		return false
@@ -342,8 +302,14 @@ func (p *returnPaths) callPaths(n *ast.CallExpression) bool {
 			return false
 		}
 	}
-	if j, ok := p.member(n.Function); ok {
-		return p.group[j].canReturn
+	// Direct calls are the common case; no product descriptor is needed.
+	if name, ok := n.Function.(*ast.Identifier); ok {
+		if i, found := p.members[p.result.Analysis.References[name].Binding]; found {
+			return p.group[i].canReturn
+		}
+	}
+	if target := p.target(n.Function); target != nil && target.member != nil {
+		return target.member.canReturn
 	}
 	return true
 }

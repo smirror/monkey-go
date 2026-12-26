@@ -115,13 +115,11 @@ func (c *checker) bodyResult(node *ast.FunctionLiteral, shape functionShape) *ty
 }
 
 func (c *checker) functionBody(node *ast.FunctionLiteral, shape functionShape) *types.Type {
-	before := len(c.result.Diagnostics)
+	// Explicit results are checked at each return and normal block tail by
+	// bodyResult. Requiring their join again duplicates deferred diagnostics
+	// for local functions referring to an enclosing recursive result.
 	inferred := c.bodyResult(node, shape)
-	if shape.explicitResult {
-		if len(c.result.Diagnostics) == before {
-			c.require(inferred, shape.result, node.Body.Span())
-		}
-	} else if inferred != nil {
+	if !shape.explicitResult && inferred != nil {
 		if err := c.solver.Unify(shape.result, c.baseResult(shape.result, inferred)); err != nil {
 			c.errorAt(node.Span(), "incompatible inferred return type")
 		}
