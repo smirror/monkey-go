@@ -47,8 +47,11 @@ func (c *checker) callFunction(node *ast.CallExpression, fn *types.Type, ret *re
 		fn = c.instantiate(fn,node.Span())
 		c.note(node.Function, fn)
 	}
-	if fn.Kind() == types.Never || fn == nil {
-		return fn
+	if fn.Kind() == types.Never {
+		return c.unreachableCall(node, ret)
+	}
+	if fn == nil {
+		return nil
 	}
 	if fn.Kind() != types.Function {
 		c.needShape(fn)
@@ -60,13 +63,58 @@ func (c *checker) callFunction(node *ast.CallExpression, fn *types.Type, ret *re
 		return nil
 	}
 	modes := make([]semantic.ArgumentMode, len(params))
+	diverges := false
 	for i, param := range params {
 		modes[i] = parameterMode(param.ByName)
-		c.argument(node.Arguments[i], param.Type, modes[i], ret)
+		actual := c.argument(node.Arguments[i], param.Type, modes[i], ret)
+		// Still check later arguments and record the full call signature.
+		if modes[i] == semantic.Eager && actual.Kind() == types.Never {
+			diverges = true
+		}
 	}
 	c.result.CallModes[node] = modes
-	c.result.callSignatures[node]=fn
+	c.result.callSignatures[node] = fn
+	if diverges {
+		// Never is assignable without unification. After checking all other
+		// arguments, close only still-free, call-local specializations for
+		// these missing inputs. Never constrain a parameter of the caller.
+		if c.returnUses != nil {
+			for i, param := range params {
+				input := c.solver.Resolve(param.Type)
+				if modes[i] == semantic.Eager && c.nodes[node.Arguments[i]].Kind() == types.Never &&
+					input.Kind() == types.Variable && c.returnUses.fresh[input.ID()] {
+					if err := c.solver.Unify(input, types.NeverType); err != nil {
+						c.errorAt(node.Arguments[i].Span(), "cannot infer type for non-returning argument")
+					}
+				}
+			}
+		}
+		return types.NeverType
+	}
 	return c.solver.Resolve(fn.Arguments()[0])
+}
+
+// A non-returning callee has no parameter signature. Its arguments cannot
+// affect control flow, but their internal type errors must still be checked.
+func (c *checker) unreachableCall(node *ast.CallExpression, ret *returns) *types.Type {
+	c.result.CallModes[node] = make([]semantic.ArgumentMode, len(node.Arguments))
+	c.checkUnreachable(node.Arguments, nil, ret)
+	return types.NeverType
+}
+
+func (c *checker) checkUnreachable(exprs []ast.Expression, expected *types.Type, ret *returns) {
+	if len(exprs) == 0 {
+		return
+	}
+	local := &returns{expected: ret.expected, contract: ret.contract}
+	c.inFlow(c.flow, func() *types.Type {
+		for _, expr := range exprs {
+			if expr != nil {
+				c.expression(expr, expected, local)
+			}
+		}
+		return types.NeverType
+	})
 }
 
 // A directly called literal may use the actual argument types as context.

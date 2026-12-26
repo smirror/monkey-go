@@ -52,8 +52,58 @@ let add = fn(a: i64, b: i64) -> i64 { a + b };
   A result annotation of `i64` fixes both operands of `+`. With only `f64`
   as the result, mixed inputs are also possible and need more context.
   The checker rejects ambiguous or conflicting uses before executing any code.
-  Recursive calls use a provisional signature. A direct recursive alternative
-  can take its type from a base case. Recursive container types still fail.
+  Recursive calls use provisional monomorphic signatures. In a
+  [function group](language-spec.md#functions), a return annotation fixes
+  that function's result and its body must agree. For unannotated results,
+  the checker joins explicit returns and normal tail expressions. A cycle
+  of direct return alternatives takes the least union of its base cases:
+  `R = i64 | S`, `S = R` gives `i64` for both. A pure forwarding cycle with
+  no base case gives `Never` (this is not a termination check). An input
+  or captured value used as a base case retains its own type. Using a
+  recursive result as an argument or assigning it to a cell checks that
+  result after inference, not the other way around. For example,
+  `fn f(x,n:i64){if n==0{x}else{f(f(x,n-1),n-1)}}` preserves the type of `x`,
+  whereas `fn f(n:i64){f(f(n))}` has result `Never`, not `i64`.
+  A generic identity function preserves the recursive result dependency:
+  `fn id(x){x}; fn f(n:i64){if n==0{1}else{id(f(n-1))}}` returns `i64`.
+  Discarding the result of an unconditional recursive call does not make
+  the following statement reachable: `fn f(n:i64){let x=n;f(x);42}`
+  has result `Never`. This applies independently to each member of a group:
+  in `fn a(n:i64){if n==0{1}else{b(n)}}; fn b(n:i64){b(n);a(n)}`,
+  `a` returns `i64`, but `b` has result `Never` in either declaration order.
+  Calls through immutable local aliases (`let again=b; again(n)`) preserve
+  this behavior, including `let again=if n==2{b}else{b}` when all normal
+  branches select the same function. Fixed tuple projections like
+  `let again=(b,0)[0]` and immutable tuple destructuring also preserve the
+  target. A mutable variable is not assumed to keep its initial target.
+  Reachability also applies within a function. With the same `b`, the body
+  `if n==0{return 1}; b(n); true` returns only `i64`: the early return is
+  reachable, but the call to `b` cannot reach the `Bool` tail. This holds
+  inside composite values too: `(if n==0{1}else{b(n);true},0)` has type
+  `Tuple<i64,i64>`. Replacing `b(n);true` with `flag(b(n))` gives the same
+  result for `fn flag(x:i64){true}`: the argument must finish before `flag`
+  runs. A `lazy` parameter does not impose that requirement.
+  For `&&` and `||`, only a literal `true` or `false` on the left determines
+  whether the right operand must run (`true && f()`, `false || f()`) or is
+  skipped (`false && f()`, `true || f()`). Other left operands, including
+  named constants, allow both paths. A required non-returning operand makes
+  the expression `Never`; a skipped operand is still type-checked but cannot
+  contribute a return. For strict binary operations the other operand must
+  still support the operator: `spin()+1` has type `Never` when `spin()` never
+  returns, but `spin()+true` is a type error. If call modes, input types or
+  non-returning expression sites do not stabilize within four checking
+  passes, add an explicit annotation.
+  A non-returning callee cannot evaluate its arguments, but their internal
+  type errors are still checked. Calls whose results are discarded do not
+  equate the callers' return types.
+  An occurrence under a constructor on a result cycle, such as
+  `R = i64 | Array<R>`, is an infinite type, not `Never`. Use an explicitly
+  declared recursive enum or struct, construct its variants or fields and
+  annotate the result. Inferred recursive result identities over 64 KiB
+  are rejected rather than truncated. Annotate ambiguous parameters or
+  results when constraints do not determine a single signature. Mutually
+  recursive functions are not generalized independently; explicit generic
+  self-recursion still requires the same instantiation.
   Direct immutable function literals may generalize independent signature
   variables not captured from an outer environment. Uses instantiate fresh
   variables. Proven quantified callables survive immutable aliases and

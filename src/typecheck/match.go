@@ -98,9 +98,7 @@ func (c *checker) checkMatchArm(arm ast.MatchArm, matched []matchRegion, ctx mat
 	value, flow := c.inFlow(facts, func() *types.Type {
 		return c.checkGuardedBody(arm, ctx)
 	})
-	if ctx.expected != nil {
-		c.require(value, ctx.expected, arm.Body.Span())
-	}
+	// checkGuardedBody checks each arm's block against ctx.expected.
 	return flowBranch{typ: value, facts: flow}
 }
 

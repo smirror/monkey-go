@@ -32,8 +32,11 @@ runtime allocation. Captures are forwarded transitively through nested
 frames. Mutable, recursive and by-name bindings require cells; other
 captures can use values. Direct function-literal declarations prebind
 their own cell before resolving the body, supporting recursion and
-shadowing as the interpreter does. General forward references remain
-unsupported.
+shadowing as the interpreter does. Consecutive ordinary immutable function
+bindings may capture missing names from the same run. Shadowing starts a new
+run. `Analysis.FunctionGroups` records only runs that need forward cells;
+see [checked function scope](../../docs/reference/language-spec.md#functions).
+General forward references remain unsupported.
 
 Macro-private symbols retain origin; argument binders delegate to the
 caller as in the interpreter. Free hygienic names use the root fallback,

@@ -126,8 +126,13 @@ func (r *resolver) enterFrame(parent context, kind FrameKind, scopeKind ScopeKin
 }
 
 func (r *resolver) statements(nodes []ast.Statement, ctx context) {
-	for _, node := range nodes {
-		r.statement(node, ctx)
+	for i := 0; i < len(nodes); {
+		if count := r.functionGroup(nodes[i:], ctx); count != 0 {
+			i += count
+			continue
+		}
+		r.statement(nodes[i], ctx)
+		i++
 	}
 }
 

@@ -68,6 +68,11 @@ func (c *checker) namedFunction(node *ast.LetStatement, fn *ast.FunctionLiteral,
 		return c.namedGenericFunction(node, fn, expected)
 	}
 	shape := c.shape(fn, expected)
+	analysis := c.result.Analysis
+	frame := analysis.Frames[analysis.Functions[fn]]
+	if _, self := frame.Captures[c.binding(node.Name)]; self && !shape.explicitResult && expected == nil && !node.Mutable {
+		return c.recursiveFunctions([]recursiveFunction{{decl: node, fn: fn, shape: shape}})
+	}
 	provisional := functionType(shape.params, shape.result)
 	c.bind(node.Name, provisional) // Recursive references see this provisional signature.
 	typ := c.functionBody(fn, shape)
@@ -92,7 +97,7 @@ func (c *checker) function(node *ast.FunctionLiteral, expected *types.Type) *typ
 	return typ
 }
 
-func (c *checker) functionBody(node *ast.FunctionLiteral, shape functionShape) *types.Type {
+func (c *checker) bodyResult(node *ast.FunctionLiteral, shape functionShape) *types.Type {
 	for i, param := range node.Parameters {
 		c.bind(param, shape.params[i].Type)
 	}
@@ -106,10 +111,15 @@ func (c *checker) functionBody(node *ast.FunctionLiteral, shape functionShape) *
 	normal, _ := c.inFlow(c.flow, func() *types.Type {
 		return c.blockExpected(node.Body, ret.expected, ret)
 	})
-	inferred := c.join(append(ret.values, normal)...)
-	if shape.explicitResult {
-		c.require(inferred, shape.result, node.Body.Span())
-	} else if inferred != nil {
+	return c.join(append(ret.values, normal)...)
+}
+
+func (c *checker) functionBody(node *ast.FunctionLiteral, shape functionShape) *types.Type {
+	// Explicit results are checked at each return and normal block tail by
+	// bodyResult. Requiring their join again duplicates deferred diagnostics
+	// for local functions referring to an enclosing recursive result.
+	inferred := c.bodyResult(node, shape)
+	if !shape.explicitResult && inferred != nil {
 		if err := c.solver.Unify(shape.result, c.baseResult(shape.result, inferred)); err != nil {
 			c.errorAt(node.Span(), "incompatible inferred return type")
 		}

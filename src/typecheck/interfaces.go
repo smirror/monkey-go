@@ -37,6 +37,9 @@ func (c *checker) interfaceDeclaration(node *ast.InterfaceStatement) *types.Type
 func (c *checker) instantiate(poly *types.Type,span token.Span) *types.Type {
 	fn,replacements:=types.InstantiateWithBindings(poly)
 	if replacements==nil {return fn}
+	if c.returnUses != nil {
+		c.returnUses.trackInstantiation(replacements)
+	}
 	vars:=make(map[types.ID]*types.Type)
 	for _,v:=range poly.BoundVariables() {vars[v.ID()]=v}
 	c.addConstraintObligations(vars,replacements,span)

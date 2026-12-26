@@ -19,6 +19,8 @@ func (c *checker) conditional(node *ast.IfExpression, expected *types.Type, ret 
 		}
 		return types.UnitType
 	}
+	// blockExpected checks each branch's tail, including non-expression
+	// tails. Registering it again here duplicates deferred constraints.
 	left, leftFlow := c.inFlow(truth, func() *types.Type {
 		return c.blockExpected(node.Consequence, expected, ret)
 	})
@@ -28,10 +30,6 @@ func (c *checker) conditional(node *ast.IfExpression, expected *types.Type, ret 
 	c.afterBranches(node.Condition, flowBranch{left, leftFlow}, flowBranch{right, rightFlow})
 	if condition.Kind() == types.Never {
 		return condition
-	}
-	if expected != nil {
-		c.require(left, expected, node.Consequence.Span())
-		c.require(right, expected, node.Alternative.Span())
 	}
 	return c.join(left, right)
 }

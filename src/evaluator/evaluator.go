@@ -101,39 +101,49 @@ func nativeBoolToBooleanObject(input bool) object.Object {
 }
 
 func evalProgram(program *ast.Program, env *object.Environment) object.Object {
-	var result object.Object
-
-	for _, stmt := range program.Statements {
-		result = eval(stmt, env)
-
-		switch rt := result.(type) {
-		case *object.ReturnValue:
-			return rt.Value
-		case *object.Error:
-			return rt
-		case *loopControl:
-			return rt
-		}
-	}
-
-	return result
+	return unwrapReturnValue(evalStatements(program.Statements, env))
 }
 
 func evalBlockStatement(block *ast.BlockStatement, env *object.Environment) object.Object {
-	var result object.Object
-
-	for _, stmt := range block.Statements {
-		result = eval(stmt, env)
-
-		if isEvaluationExit(result) {
-			return result
-		}
-	}
-
+	result := evalStatements(block.Statements, env)
 	if result == nil {
 		return UNIT
 	}
 	return result
+}
+
+func evalStatements(nodes []ast.Statement, env *object.Environment) object.Object {
+	var result object.Object
+	for i := 0; i < len(nodes); i++ {
+		if n, ok := nodes[i].(*ast.LetStatement); ok && n.FunctionGroupSize > 0 {
+			end := i + n.FunctionGroupSize
+			result = declareFunctionGroup(nodes[i:end], env)
+			i = end - 1
+		} else {
+			result = eval(nodes[i], env)
+		}
+		if isEvaluationExit(result) {
+			return result
+		}
+	}
+	return result
+}
+
+// Only checked runs of immutable function literals reach here. Install all
+// the function objects before capturing, including in nested local scopes.
+func declareFunctionGroup(nodes []ast.Statement, env *object.Environment) object.Object {
+	functions := make([]*object.Function, len(nodes))
+	for i, stmt := range nodes {
+		n := stmt.(*ast.LetStatement)
+		fn := n.Value.(*ast.FunctionLiteral)
+		functions[i] = &object.Function{Parameters: fn.Parameters, Body: fn.Body, Signature: fn.CheckedSignature}
+		env.DeclareResolvedSymbol(n.Name.Symbol(), functions[i], false, n.ResolvedBinding)
+	}
+	for i, stmt := range nodes {
+		fn := stmt.(*ast.LetStatement).Value.(*ast.FunctionLiteral)
+		functions[i].Env = env.CaptureFunction(fn.LocalCaptures)
+	}
+	return functions[len(functions)-1]
 }
 
 func evalPrefixExpression(operator string, right object.Object) object.Object {
