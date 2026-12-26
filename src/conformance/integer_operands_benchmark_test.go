@@ -67,6 +67,9 @@ func TestIntegerOperandParity(t *testing.T) {
 	checkValue(t, `let mut n=0;fn next(){n+=1;n};(next()*3,next()+2,n)`, "(3, 4, 2)")
 	checkValue(t, `let x=9007199254740993;(x==9007199254740992,x!=9007199254740992,x>9007199254740992)`, "(false, true, true)")
 	checkValue(t, `let x:u8=127;(x+1,x>>2,5<<3,-9/2,-9%2)`, "(128, 31, 40, -4, -1)")
+}
+
+func TestIntegerOperandDiagnostics(t *testing.T) {
 	for _, tc := range []struct{ expr, message string }{
 		{"x/0", "division by zero"}, {"x%0", "modulo by zero"},
 		{"x+1", "integer overflow"}, {"x*2", "integer overflow"},
@@ -77,9 +80,14 @@ func TestIntegerOperandParity(t *testing.T) {
 			t.Fatalf("%s: %+v", source, got)
 		}
 		d := got.Diagnostics[0]
-		if !strings.Contains(d.Message, tc.message) || d.Column != strings.Index(source, tc.expr)+2 ||
-			len(d.Stack) != 2 || d.Stack[0].Name != "via" || d.Stack[1].Name != "fail" {
+		if !strings.Contains(d.Message, tc.message) || d.Column != strings.Index(source, tc.expr)+2 {
 			t.Fatalf("%s: %+v", source, d)
+		}
+		if len(d.Stack) != 2 {
+			t.Fatalf("%s: expected two frames, got %+v", source, d.Stack)
+		}
+		if d.Stack[0].Name != "via" || d.Stack[1].Name != "fail" {
+			t.Fatalf("%s: wrong call order: %+v", source, d.Stack)
 		}
 	}
 }

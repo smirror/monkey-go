@@ -14,17 +14,7 @@ import (
 func (m *machine) step(inst bytecode.Instruction, span token.Span) *object.Error {
 	switch inst.Op {
 	case bytecode.Constant:
-		literal := &m.program.Constants[inst.Arg]
-		if literal.Kind == types.Integer && literal.Descriptor == nil {
-			if handled, failure := m.integerOperand(literal.Integer); handled {
-				return failure
-			}
-		}
-		value, err := literal.Value()
-		if err != nil {
-			return invalid(err.Error())
-		}
-		return m.push(value)
+		return m.loadConstant(inst.Arg)
 	case bytecode.Pop:
 		_, failure := m.take(1)
 		return failure
@@ -162,6 +152,20 @@ func (m *machine) recordUpdateOperation(inst bytecode.Instruction)*object.Error{
 	case bytecode.RecordNew,bytecode.RecordField:return m.recordOperation(inst)
 	default:return m.mixedUpdateOperation(inst)
 	}
+}
+
+func (m *machine) loadConstant(index uint32) *object.Error {
+	literal := &m.program.Constants[index]
+	if literal.Kind == types.Integer && literal.Descriptor == nil {
+		if handled, failure := m.integerOperand(literal.Integer); handled {
+			return failure
+		}
+	}
+	value, err := literal.Value()
+	if err != nil {
+		return invalid(err.Error())
+	}
+	return m.push(value)
 }
 
 // Consume Constant + Binary without boxing a temporary i64. Preserve the
