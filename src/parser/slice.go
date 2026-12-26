@@ -5,18 +5,16 @@ import (
 	"monkey-go/src/token"
 )
 
-// A slice has a single half-open range. The colon is not an expression
-// operator, and cannot be mistaken for a generic type argument.
+// Each axis uses a half-open range. A second range is distinguished from
+// a missing stop by the comma; a bare coordinate is not a range.
 func (p *Parser) parseSlice(left ast.Expression, bracket token.Token, start ast.Expression) ast.Expression {
-	if _, indexed := left.(*ast.IndexExpression); indexed {
-		p.addError("cannot slice an indexed value directly; check for absence before slicing", bracket)
-	}
 	p.nextToken() // colon
 	node := &ast.SliceExpression{Token: bracket, Left: left, Start: start}
-	if !p.peekTokenIs(token.RBRACKET) {
+	node.Stop = p.sliceStop()
+	if p.peekTokenIs(token.COMMA) {
 		p.nextToken()
-		node.Stop = p.parseExpression(LOWEST)
-		if node.Stop == nil {
+		node.Columns = p.columnRange()
+		if node.Columns == nil {
 			return nil
 		}
 	}
@@ -24,4 +22,27 @@ func (p *Parser) parseSlice(left ast.Expression, bracket token.Token, start ast.
 		return nil
 	}
 	return node
+}
+
+func (p *Parser) sliceStop() ast.Expression {
+	if p.peekTokenIs(token.RBRACKET) || p.peekTokenIs(token.COMMA) {
+		return nil
+	}
+	p.nextToken()
+	return p.parseExpression(LOWEST)
+}
+
+func (p *Parser) columnRange() *ast.SliceRange {
+	var start ast.Expression
+	if !p.peekTokenIs(token.COLON) {
+		p.nextToken()
+		start = p.parseExpression(LOWEST)
+		if start == nil {
+			return nil
+		}
+	}
+	if !p.expectPeek(token.COLON) {
+		return nil
+	}
+	return &ast.SliceRange{Start: start, Stop: p.sliceStop()}
 }

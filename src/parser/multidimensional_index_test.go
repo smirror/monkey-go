@@ -37,7 +37,7 @@ func TestMultidimensionalIndexCoordinates(t *testing.T) {
 }
 
 func TestMalformedSubscriptsRejected(t *testing.T) {
-	for _, source := range []string{"matrix[]", "matrix[1,]", "matrix[,1]", "a[0][]", "a[0][1:]", "a[0][:]"} {
+	for _, source := range []string{"matrix[]", "matrix[1,]", "matrix[,1]", "a[0][]", "a[0][1::]", "m[:, :, :]", "m[:,]"} {
 		p := New(lexer.New(source))
 		p.ParseProgram()
 		if len(p.Errors()) == 0 {

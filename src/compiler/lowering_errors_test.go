@@ -121,6 +121,19 @@ func TestIndexedAssignmentLowering(t *testing.T) {
 	if c.instructions[len(c.instructions)-1].Op!=bytecode.UpdateCommit{t.Fatal("missing path commit")}
 }
 
+func TestIndexedMatrixSliceGuardsAllBounds(t *testing.T) {
+	c := testCompiler(t, `let a=[[1;2]];a[0][0:2,0:1]`)
+	c.statements(c.checked.Analysis.Program.Statements)
+	if c.failure!=nil { t.Fatal(c.failure) }
+	last := c.instructions[len(c.instructions)-1]
+	member,ok := bytecode.CollectionMemberSpec(last.Arg)
+	if !ok || member.Name!="matrixSlice" { t.Fatal(last) }
+	for _,inst := range c.instructions {
+		if inst.Op==bytecode.SliceGuard && int(inst.Arg)==len(c.instructions) { return }
+	}
+	t.Fatal("missing forward slice guard")
+}
+
 func TestValueSliceUsesClippedBounds(t *testing.T) {
 	c := testCompiler(t, "[1,2][:1]")
 	c.statements(c.checked.Analysis.Program.Statements)

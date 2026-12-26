@@ -153,6 +153,9 @@ callback adapter. Array first/last/rest/reverse and String operations use
 the same value functions as the interpreter. The internal slice entry
 consumes receiver, start and stop, in that order. Omitted endpoints become
 zero and the largest i64, clipped to element or code-point length.
+The matrixSlice entry consumes the Matrix and two start/stop pairs in axis
+order. SliceGuard after a lookup skips all bound evaluations and the slice
+instruction on absence, leaving None on the stack.
 Callback frames
 share the VM call-depth bound and preserve already evaluated by-name inputs.
 No AST evaluator fallback is used.

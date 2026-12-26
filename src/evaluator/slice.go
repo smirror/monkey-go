@@ -12,6 +12,25 @@ func evalSliceExpression(node *ast.SliceExpression, env *object.Environment) obj
 	if isEvaluationExit(receiver) {
 		return receiver
 	}
+	if node.Indexed() && missingSliceReceiver(receiver) {
+		return receiver
+	}
+	if node.Columns != nil {
+		return evalMatrixSlice(node, receiver, env)
+	}
+	return evalLinearSlice(node, receiver, env)
+}
+
+func missingSliceReceiver(receiver object.Object) bool {
+	opt, ok := receiver.(*object.Option)
+	if !ok {
+		return false
+	}
+	_, present := opt.Get()
+	return !present
+}
+
+func evalLinearSlice(node *ast.SliceExpression, receiver object.Object, env *object.Environment) object.Object {
 	length, ok := sliceLength(receiver)
 	if !ok {
 		return newError("cannot slice %T; expected Array or String", receiver)
@@ -24,7 +43,24 @@ func evalSliceExpression(node *ast.SliceExpression, env *object.Environment) obj
 	if failure != nil {
 		return failure
 	}
-	return ApplySlice(receiver,start,stop)
+	return ApplySlice(receiver, start, stop)
+}
+
+func evalMatrixSlice(node *ast.SliceExpression, receiver object.Object, env *object.Environment) object.Object {
+	matrix, ok := receiver.(*object.Matrix)
+	if !ok {
+		return newError("two-axis slice requires Matrix, got %T", receiver)
+	}
+	rows, cols := matrix.Shape()
+	bounds := [4]int64{0, int64(rows), 0, int64(cols)}
+	for i, expr := range node.Bounds() {
+		value, failure := evalSliceBound(expr, bounds[i], env)
+		if failure != nil {
+			return failure
+		}
+		bounds[i] = value
+	}
+	return matrix.Window(bounds[0], bounds[1], bounds[2], bounds[3])
 }
 
 // ApplySlice clips already evaluated endpoints in elements or Unicode code points.

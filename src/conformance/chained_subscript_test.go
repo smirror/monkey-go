@@ -27,7 +27,9 @@ func TestChainedSubscriptFailures(t *testing.T) {
 	for _, tc := range []struct{ source, message string }{
 		{`let mut a=[[0]];a[9][1/0]=1/0`, "array update index out of range"},
 		{`let a=[[0]];a[0][true]`, "cannot assign Bool to i64"},
-		{`let a=[[0]];a[0][:]`, "check for absence"},
+		{`let a=[0];a[0][:]`, "cannot slice"},
+		{`let a=[[0]];a[:, :]`, "two-axis slice requires Matrix"},
+		{`let m=[1;2];m[:,true:]`, "cannot assign Bool to i64"},
 	} {
 		got := compareChecked(t, tc.source)
 		if len(got.Diagnostics) != 1 || !strings.Contains(got.Diagnostics[0].Message, tc.message) {

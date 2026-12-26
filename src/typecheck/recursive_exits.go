@@ -285,7 +285,7 @@ func (p *returnPaths) operands(expr ast.Expression) bool {
 	case *ast.IndexExpression:
 		return p.expression(n.Left) != nil && p.expression(n.Index) != nil && p.elements(n.AdditionalIndices)
 	case *ast.SliceExpression:
-		return p.expression(n.Left) != nil && p.expression(n.Start) != nil && p.expression(n.Stop) != nil
+		return p.slicePaths(n)
 	case *ast.PropagateExpression:
 		// Propagation requires an explicitly annotated result, not inferred here.
 		return p.expression(n.Operand) != nil
@@ -307,6 +307,14 @@ func (p *returnPaths) skippedOperand(expr ast.Expression) {
 	explicit := p.explicit
 	p.expression(expr)
 	p.explicit = explicit
+}
+
+func (p *returnPaths) slicePaths(n *ast.SliceExpression) bool {
+	receiver := p.expression(n.Left)
+	if receiver == nil { return false }
+	if n.Indexed() && receiver.Kind() == types.None { return true }
+	optional := n.Indexed() && noneAlternative(receiver, true).Kind() == types.None
+	return p.elements(n.Bounds()) || optional
 }
 
 func (p *returnPaths) elements(elements []ast.Expression) bool {

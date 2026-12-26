@@ -771,7 +771,7 @@ Nominal types and contracts use their own declaration keywords:
 A type declaration is not a value binding; `type(value)` retains its builtin meaning.
 See [type declarations](type-declarations.md).
 
-### Array and String value slices
+### Array, String and Matrix value slices
 
 `a[start:stop]` selects a half-open interval of an Array or String.
 Both endpoints are optional: start defaults to zero, stop to the
@@ -799,9 +799,28 @@ covering at least half the original base, copies small ranges, and flattens
 nested views. Strings materialize their selected code points. Array storage
 policy defaults are unchanged.
 
-The interpreter in both modes and the checked VM support Array and String bracket slices.
+After a lookup, `a[i][:]` selects the entire row and `a[i][lo:hi]` selects
+part of it. If the lookup is absent, the result is None and neither bound
+runs. A present but empty slice is still an Array or String. This does not
+unwrap stored Option values.
+
+A Matrix accepts a pair of ranges in row, column order. Each range clips
+independently using the same rules. Both dimensions are preserved, even if
+either is zero. The result is a Matrix, not a nested Array.
+
+```monkey
+let rows = [[1, 2], [3, 4]]
+rows[1][:]      // [3, 4]
+rows[9][1/0:]   // None; the bound is skipped
+let m = [1, 2, 3; 4, 5, 6; 7, 8, 9]
+m[0:3, 0:3]     // all three rows and columns
+m[1:, :-1]      // [4, 5; 7, 8]
+m[:, 2:1]       // Matrix(3, 0)
+```
+
+The interpreter in both modes and the checked VM support these bracket slices.
 Array, Matrix and Tensor also expose `sliceAxis(axis,start,stop)`.
-Step syntax, slice assignment, multi-axis bracket slicing and constant
+Step syntax, mixed coordinate/range pairs, slice assignment and constant
 folding of bracket slices are unsupported. For the verifier's separate
 `sliceAxis` subset see [SMT verification](verification.md).
 
@@ -822,9 +841,8 @@ The last coordinate uses the ordinary direct-index contract.
 Array and HashMap update paths must have a mutable root binding. They
 rebuild the changed path, evaluate indices and RHS at most once, and return
 the new leaf value. See [value updates](value-updates.md) for failure and map
-insertion rules. A slice can precede an index path (`a[1:][0]`). A slice
-is not a coordinate: `a[i][:]` and `m[0:3, 0:3]` are not supported. Check
-that the row exists before slicing it.
+insertion rules. A slice can precede an index path (`a[1:][0]`) or follow
+one (`a[i][:]`). Use `m[r0:r1, c0:c1]` for a rectangular Matrix slice.
 
 ### Checked failure propagation
 

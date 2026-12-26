@@ -29,6 +29,14 @@ func TestSliceSyntaxAndSpan(t *testing.T) {
 	}
 	parseLocatedProgram(t, "a[lo:hi].len()")
 	parseLocatedProgram(t, "a[1:][0]")
+	parseLocatedProgram(t, "a[i][:]")
+	for _, source := range []string{"m[:,:]", "m[lo:hi,1:2]", "m[1:, :n]"} {
+		program := parseLocatedProgram(t, source)
+		node := program.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.SliceExpression)
+		checkSpanText(t,node.Span(),source)
+		if node.Columns == nil { t.Fatal("missing column range") }
+		checkSliceCopy(t,node)
+	}
 }
 
 func checkSliceCopy(t *testing.T, node *ast.SliceExpression) {

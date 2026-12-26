@@ -26,6 +26,36 @@ func TestInvalidCoordinateState(t *testing.T) {
 	}
 }
 
+func TestSliceGuardAndWindow(t *testing.T) {
+	m := &machine{}
+	guard := bytecode.Instruction{Op: bytecode.SliceGuard, Arg: 9}
+	if m.coordinateOperation(guard) == nil {
+		t.Fatal("missing receiver")
+	}
+	m.stack = []object.Object{&object.Option{}}
+	if err := m.coordinateOperation(guard); err != nil || m.pc != 9 {
+		t.Fatal(err, m.pc)
+	}
+	zero, one := &object.Integer{}, &object.Integer{Value: 1}
+	matrix, _ := object.NewMatrix(1, 1, []object.Object{one})
+	m.stack[0], m.pc = matrix, 0
+	if err := m.coordinateOperation(guard); err != nil || m.pc != 0 {
+		t.Fatal(err, m.pc)
+	}
+	args := []object.Object{matrix, zero, one, zero, one}
+	if got := collectionValue("matrixSlice", args); got.Inspect() != "[1;]" {
+		t.Fatal(got)
+	}
+	args[0] = zero
+	if _, ok := matrixSliceValue(args).(*object.Error); !ok {
+		t.Fatal("accepted integer receiver")
+	}
+	args[4] = matrix
+	if _, ok := matrixSliceValue(args).(*object.Error); !ok {
+		t.Fatal("accepted matrix bound")
+	}
+}
+
 func TestCoordinateUpdateErrors(t *testing.T) {
 	for _, source := range []string{
 		"let mut a=[1;];a[2,1/0]=0",

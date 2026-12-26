@@ -173,6 +173,9 @@ func modifyAccessChildren(node Expression, visit Modifier) Expression {
 		copyNode.Left = modifyExpression(n.Left, visit)
 		copyNode.Start = modifyExpression(n.Start, visit)
 		copyNode.Stop = modifyExpression(n.Stop, visit)
+		if cols := n.Columns; cols != nil {
+			copyNode.Columns = &SliceRange{Start: modifyExpression(cols.Start, visit), Stop: modifyExpression(cols.Stop, visit)}
+		}
 		return &copyNode
 	case *IndexExpression:
 		copyNode := *n

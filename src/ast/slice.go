@@ -5,29 +5,50 @@ import (
 	"strings"
 )
 
-// SliceExpression is distinct from a positional subscript and cannot form
-// an assignment path. Nil bounds denote omitted endpoints, not Unit.
+// A present range may omit either or both endpoints.
+type SliceRange struct{ Start, Stop Expression }
+
+// SliceExpression cannot form an assignment path. Columns is present only
+// for two-axis syntax, including the fully open m[:, :].
 type SliceExpression struct {
 	SourceLocation
-	Token token.Token
-	Left Expression
-	Start Expression
-	Stop Expression
+	Token   token.Token
+	Left    Expression
+	Start   Expression
+	Stop    Expression
+	Columns *SliceRange
 }
 
-func (s *SliceExpression) expressionNode() {}
+func (s *SliceExpression) expressionNode()      {}
 func (s *SliceExpression) TokenLiteral() string { return s.Token.Literal }
+
+func (s *SliceExpression) Bounds() []Expression {
+	if s.Columns != nil {
+		return []Expression{s.Start, s.Stop, s.Columns.Start, s.Columns.Stop}
+	}
+	return []Expression{s.Start, s.Stop}
+}
+
+func (s *SliceExpression) Indexed() bool {
+	_, ok := s.Left.(*IndexExpression)
+	return ok
+}
+
 func (s *SliceExpression) String() string {
 	var out strings.Builder
 	out.WriteString("(")
 	out.WriteString(s.Left.String())
 	out.WriteString("[")
-	if s.Start != nil {
-		out.WriteString(s.Start.String())
-	}
-	out.WriteString(":")
-	if s.Stop != nil {
-		out.WriteString(s.Stop.String())
+	for i, bound := range s.Bounds() {
+		if i == 2 {
+			out.WriteString(", ")
+		}
+		if i%2 == 1 {
+			out.WriteString(":")
+		}
+		if bound != nil {
+			out.WriteString(bound.String())
+		}
 	}
 	out.WriteString("])")
 	return out.String()
