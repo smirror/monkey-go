@@ -2,6 +2,7 @@ package ast_test
 
 import (
 	"monkey-go/src/ast"
+	"slices"
 	"testing"
 )
 
@@ -17,7 +18,7 @@ type UserId i64
 struct User { id: UserId }
 `).Statements
 	end, group := ast.NominalForwardGroup(nodes, 0)
-	if end != 5 || len(group) != 2 || group[0] != nodes[0] || group[1] != nodes[3] {
+	if end != 5 || !slices.Equal(group, []ast.Statement{nodes[0], nodes[3]}) {
 		t.Fatalf("expected First and Later through the literal import, got end=%d group=%v", end, group)
 	}
 	for _, start := range []int{-1, 1, 6, len(nodes)} {
@@ -26,7 +27,7 @@ struct User { id: UserId }
 		}
 	}
 	end, group = ast.NominalForwardGroup(nodes, 7)
-	if end != 8 || len(group) != 1 || group[0] != nodes[7] {
+	if end != 8 || !slices.Equal(group, nodes[7:]) {
 		t.Fatalf("separate User group: end=%d group=%v", end, group)
 	}
 }
