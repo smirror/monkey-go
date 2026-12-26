@@ -52,7 +52,14 @@ The new rule does not extend to methods, cross-module recursion or LSP state.
    removals are bounded by the number of members plus capture edges. This
    analysis is conservative about unknown constructs and does not try to
    prove arbitrary nontermination. Unreachable code is still checked.
-5. For a component of union edges every member must include all the others'
+5. Check the original equations for cycles through a constructor, even
+   in unreachable code. Only equations with a nested dependency need this
+   additional graph check. Then replace each non-returning equation with
+   `Never` and remove its outgoing edges **before** computing the solution
+   components. For example, `b(n); a(n)` in `b` cannot connect `a`'s result
+   to `b`. Discarding just the concrete terms of `b` would still let its
+   unreachable tail combine otherwise distinct results.
+6. For a component of union edges every member must include all the others'
    alternatives. Their joint least solution is therefore the union of the
    terms outside the cycle, starting at `Never`. Substitute the result once
    for each member, then check the deferred uses. This keeps `f(f(n))` at
@@ -60,9 +67,8 @@ The new rule does not extend to methods, cross-module recursion or LSP state.
    captured cell. Nested groups forward checks on still-open outer results.
    No iteration cap heuristic or speculative checker state
    is needed: there is exactly one reduction per inferred result component.
-   An occurrence under a constructor on a cycle would keep expanding; reject
-   it before substitution. Also reject finite expansions exceeding 64 KiB of
-   structural type identity. Neither case publishes an approximate result.
+   Reject finite expansions exceeding 64 KiB of structural type identity
+   rather than publishing an approximate result.
 
 ## Measurement
 
@@ -86,8 +92,8 @@ Apple M4 Pro, macOS 27.3.1, Go 1.27.5 darwin/arm64. Medians of five runs.
 |---|---|---:|---:|---:|---|
 | baseline | independent64 | 458.42 [447.10, 507.97] | 754001 | 7341 | i64 |
 | baseline | ring64 | 99.80 [97.43, 105.19] | 206915 | 1273 | rejected before inference |
-| candidate | independent64 | 380.84 [378.99, 385.37] | 754016 | 7341 | i64 |
-| candidate | ring64 | 609.07 [603.47, 614.50] | 1063125 | 10615 | i64 |
+| candidate | independent64 | 416.00 [412.05, 427.30] | 754016 | 7341 | i64 |
+| candidate | ring64 | 659.87 [658.63, 668.62] | 1063141 | 10616 | i64 |
 
 The independent case has the same median allocation count. These are separate
 runs, not evidence of a speedup. The ring now pays for checking all 64 bodies

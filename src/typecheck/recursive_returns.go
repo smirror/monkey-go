@@ -111,25 +111,48 @@ func (c *checker) solveReturns(group []recursiveFunction) map[types.ID]bool {
 		}
 	}
 	edges := make([][]int, len(group))
+	var nested map[int][]int
 	for i, f := range group {
 		if f.body == nil {
 			continue
 		}
-		for id := range types.FreeVariables(c.solver.Resolve(f.body)) {
-			if j, ok := vars[id]; ok {
+		for _, term := range returnTerms(c.solver.Resolve(f.body)) {
+			if j, ok := vars[term.ID()]; ok {
 				edges[i] = append(edges[i], j)
+				continue
+			}
+			for id := range types.FreeVariables(term) {
+				if j, ok := vars[id]; ok {
+					edges[i] = append(edges[i], j)
+					if nested == nil {
+						nested = make(map[int][]int)
+					}
+					nested[i] = append(nested[i], j)
+				}
 			}
 		}
 		slices.Sort(edges[i])
 	}
 	failed := make(map[types.ID]bool)
+	if len(nested) != 0 {
+		c.checkReturnGrowth(group, edges, nested, failed)
+	}
+	// A diverging body has equation R = Never. Remove its outgoing edges
+	// before forming solution components: even a single unreachable edge
+	// can otherwise join two unrelated sets of reachable alternatives.
+	for i, f := range group {
+		if !f.canReturn && !f.shape.explicitResult && f.body != nil {
+			group[i].body = types.NeverType
+			edges[i] = nil
+		}
+	}
 	components(edges, func(indices []int) {
 		if group[indices[0]].shape.explicitResult {
 			return
 		}
 		valid := true
 		for _, i := range indices {
-			if group[i].body == nil || dependsOnFailed(group[i].body, failed) {
+			if failed[group[i].shape.result.ID()] || group[i].body == nil || dependsOnFailed(group[i].body, failed) {
 				valid = false
 			}
 		}
@@ -141,6 +164,39 @@ func (c *checker) solveReturns(group []recursiveFunction) map[types.ID]bool {
 		}
 	})
 	return failed
+}
+
+func returnTerms(body *types.Type) []*types.Type {
+	if body.Kind() == types.Union {
+		return body.Arguments()
+	}
+	return []*types.Type{body}
+}
+
+// An edge under a constructor is invalid exactly when it belongs to a
+// cycle. Check the original equations, including unreachable code, before
+// replacing non-returning bodies with Never. Report once per growing SCC.
+func (c *checker) checkReturnGrowth(group []recursiveFunction, edges [][]int, nested map[int][]int, failed map[types.ID]bool) {
+	component := make([]int, len(group))
+	components(edges, func(indices []int) {
+		label := indices[0] + 1
+		for _, i := range indices {
+			component[i] = label
+		}
+		for _, i := range indices {
+			for _, j := range nested[i] {
+				if component[j] != label {
+					continue
+				}
+				name := group[i].decl.Name
+				c.errorAt(name.Span(), "incompatible inferred return type: growing recursive type in %s; declare a recursive enum or struct and annotate the return", name.Value)
+				for _, k := range indices {
+					failed[group[k].shape.result.ID()] = true
+				}
+				return
+			}
+		}
+	})
 }
 
 func dependsOnFailed(t *types.Type, failed map[types.ID]bool) bool {
@@ -167,25 +223,8 @@ func (c *checker) reduceReturns(group []recursiveFunction, indices []int) bool {
 	}
 	terms := []*types.Type{types.NeverType}
 	for _, i := range indices {
-		f := group[i]
-		body := c.solver.Resolve(f.body)
-		members := []*types.Type{body}
-		if body.Kind() == types.Union {
-			members = body.Arguments()
-		}
-		for _, term := range members {
-			if cycle[term.ID()] {
-				continue
-			}
-			for id := range types.FreeVariables(term) {
-				if cycle[id] {
-					c.errorAt(f.decl.Name.Span(), "incompatible inferred return type: growing recursive type in %s; declare a recursive enum or struct and annotate the return", f.decl.Name.Value)
-					return false
-				}
-			}
-			// Check nested self-reference even on a diverging path, but
-			// don't use an unreachable tail as positive result evidence.
-			if f.canReturn {
+		for _, term := range returnTerms(c.solver.Resolve(group[i].body)) {
+			if !cycle[term.ID()] {
 				terms = append(terms, term)
 			}
 		}

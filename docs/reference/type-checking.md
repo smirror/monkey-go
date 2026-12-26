@@ -68,7 +68,9 @@ let add = fn(a: i64, b: i64) -> i64 { a + b };
   `fn id(x){x}; fn f(n:i64){if n==0{1}else{id(f(n-1))}}` returns `i64`.
   Discarding the result of an unconditional recursive call does not make
   the following statement reachable: `fn f(n:i64){let x=n;f(x);42}`
-  has result `Never`.
+  has result `Never`. This applies independently to each member of a group:
+  in `fn a(n:i64){if n==0{1}else{b(n)}}; fn b(n:i64){b(n);a(n)}`,
+  `a` returns `i64`, but `b` has result `Never` in either declaration order.
   A non-returning callee cannot evaluate its arguments, but their internal
   type errors are still checked. Calls whose results are discarded do not
   equate the callers' return types.

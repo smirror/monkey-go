@@ -44,6 +44,41 @@ func TestRecursiveReturnForwarding(t *testing.T) {
 	}
 }
 
+func TestRecursiveReturnMixedComponents(t *testing.T) {
+	const a = `fn a(n:i64){if n==0{1}else{b(n)}};`
+	const b = `fn b(n:i64){b(n);a(n)};`
+	const bridge = `fn b(n:i64){b(n);c(n)};`
+	const c = `fn c(n:i64){if n==0{true}else{a(n)}};`
+	for _, tc := range []struct{ name, first, rest, use, want, failure string }{
+		{"base", a, b, `a(0)`, "i64", ""},
+		{"diverges", a, b, `b(1)`, "Never", ""},
+		{"matching", a, b, `let x:i64=a(0);x+1`, "i64", ""},
+		{"conflicting", a, b, `let x:Bool=a(0)`, "", "cannot assign i64 to Bool"},
+		{"unknown", `fn a(n:i64){if n==0{[]}else{b(n)}};`, b, `a(0)`, "", "cannot infer"},
+		{"argument", a, b, `b("bad")`, "", "cannot assign String to i64"},
+		{"downstream", a, b, `let x:Bool=b(1);42`, "Never", ""},
+		{"dead-error", a, b, `fn g(x:i64){x};b(1)(g("bad"))`, "", "cannot assign String to i64"},
+		{"bridge-source", a, bridge + c, `a(0)`, "i64", ""},
+		{"bridge-diverges", a, bridge + c, `b(1)`, "Never", ""},
+		{"bridge-user", a, bridge + c, `c(0)`, "Union<Bool,i64>", ""},
+		{"growth", a, `fn b(n:i64){b(n);[a(n)]};`, `a(0)`, "", "growing recursive type in b"},
+	} {
+		for order, decls := range []string{tc.first + tc.rest, tc.rest + tc.first} {
+			t.Run(tc.name+[]string{"/forward", "/reverse"}[order], func(t *testing.T) {
+				source := decls + tc.use
+				if tc.failure == "" {
+					checkType(t, source, tc.want)
+					return
+				}
+				r := engine.AnalyzeTypes("mixed.mk", source)
+				if r.Next != nil || len(r.Diagnostics) != 1 || !strings.Contains(r.Diagnostics[0].Message, tc.failure) {
+					t.Fatalf("want one %q; got %+v", tc.failure, r.Diagnostics)
+				}
+			})
+		}
+	}
+}
+
 func TestRecursiveReturnIndependentDiagnostics(t *testing.T) {
 	const bad = `let bad:Bool=1;`
 	const mismatch = "cannot assign i64 to Bool"
