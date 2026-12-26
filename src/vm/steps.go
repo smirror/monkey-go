@@ -7,17 +7,14 @@ import (
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/object"
 	"monkey-go/src/token"
+	"monkey-go/src/types"
 	"slices"
 )
 
 func (m *machine) step(inst bytecode.Instruction, span token.Span) *object.Error {
 	switch inst.Op {
 	case bytecode.Constant:
-		value, err := m.program.Constants[inst.Arg].Value()
-		if err != nil {
-			return invalid(err.Error())
-		}
-		return m.push(value)
+		return m.loadConstant(inst.Arg)
 	case bytecode.Pop:
 		_, failure := m.take(1)
 		return failure
@@ -155,6 +152,48 @@ func (m *machine) recordUpdateOperation(inst bytecode.Instruction)*object.Error{
 	case bytecode.RecordNew,bytecode.RecordField:return m.recordOperation(inst)
 	default:return m.mixedUpdateOperation(inst)
 	}
+}
+
+func (m *machine) loadConstant(index uint32) *object.Error {
+	literal := &m.program.Constants[index]
+	if literal.Kind == types.Integer && literal.Descriptor == nil {
+		if handled, failure := m.integerOperand(literal.Integer); handled {
+			return failure
+		}
+	}
+	value, err := literal.Value()
+	if err != nil {
+		return invalid(err.Error())
+	}
+	return m.push(value)
+}
+
+// Consume Constant + Binary without boxing a temporary i64. Preserve the
+// original push limit and attribute failures (including macro frames) to Binary.
+func (m *machine) integerOperand(right int64) (bool, *object.Error) {
+	n := len(m.stack)
+	if n == 0 || n >= bytecode.MaxStack {
+		return false, nil
+	}
+	left, ok := m.stack[n-1].(*object.Integer)
+	if !ok {
+		return false, nil
+	}
+	next, err := bytecode.Decode(m.program.Code, m.pc)
+	if err != nil || next.Op != bytecode.Binary {
+		return false, nil
+	}
+	op, _ := bytecode.BinarySymbol(next.Arg)
+	if token.IsBitwise(op) {
+		return false, nil
+	}
+	m.pc++
+	value := evaluator.ApplyIntegerBinary(op, left.Value, right)
+	if failure, ok := value.(*object.Error); ok {
+		return true, located(failure, m.program.Spans[m.pc-1])
+	}
+	m.stack[n-1] = value
+	return true, nil
 }
 
 func (m *machine) binary(inst bytecode.Instruction, span token.Span) *object.Error {

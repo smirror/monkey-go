@@ -181,6 +181,14 @@ and [closure lifetime and checked sessions](baselines/2026-12-16.md).
 [VM call traces on failure](baselines/vm-call-traces.md) compares function calls,
 captures, conditional calls and an inline control on main and the performance branch.
 
+`BenchmarkPipelineIntegerOperands` compares right-hand i64 literals with
+bindings, negative inputs and branches in both engines. Run it alongside
+`BenchmarkPerformanceIntegerCalls` to distinguish literal handling from
+call overhead. Only a literal consumed immediately by arithmetic or a
+comparison can bypass boxing. Do not share mutable integer objects across
+results, collections or executions. Check `TestIntegerOperandHostIsolation`
+and `TestIntegerOperandParity` when changing this path.
+
 ## Paired investigation
 
 Start with a clean revision and a representative slow command. Choose an

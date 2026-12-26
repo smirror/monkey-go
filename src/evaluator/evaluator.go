@@ -180,10 +180,10 @@ func evalInfixExpression(operator string, left, right object.Object) object.Obje
 	if operator == "==" || operator == "!=" {
 		return evalEqualityExpression(operator, left, right)
 	}
-	_, leftInt := left.(*object.Integer)
-	_, rightInt := right.(*object.Integer)
+	lhs, leftInt := left.(*object.Integer)
+	rhs, rightInt := right.(*object.Integer)
 	if leftInt && rightInt && !token.IsBitwise(operator) {
-		return evalIntegerInfixExpression(operator, left, right)
+		return ApplyIntegerBinary(operator, lhs.Value, rhs.Value)
 	}
 	if l,ok:=left.(object.DefinedValue);ok {
 		r,ok:=right.(object.DefinedValue)
@@ -207,7 +207,7 @@ func evalNonEqualityInfixExpression(operator string, left, right object.Object) 
 	}
 	switch left.Type() {
 	case object.INTEGER_OBJ:
-		return evalIntegerInfixExpression(operator, left, right)
+		return ApplyIntegerBinary(operator, left.(*object.Integer).Value, right.(*object.Integer).Value)
 	case object.STRING_OBJ:
 		return evalStringInfixExpression(operator, left, right)
 	default:
@@ -215,10 +215,9 @@ func evalNonEqualityInfixExpression(operator string, left, right object.Object) 
 	}
 }
 
-func evalIntegerInfixExpression(operator string, left, right object.Object) object.Object {
-	leftVal := left.(*object.Integer).Value
-	rightVal := right.(*object.Integer).Value
-
+// ApplyIntegerBinary shares checked i64 arithmetic and comparisons with
+// backends that already have scalar operands. Bitwise operations use bitwise.
+func ApplyIntegerBinary(operator string, leftVal, rightVal int64) object.Object {
 	switch operator {
 	case "+":
 		return evalIntegerAdd(leftVal, rightVal)
@@ -230,6 +229,10 @@ func evalIntegerInfixExpression(operator string, left, right object.Object) obje
 		return evalIntegerDivide(leftVal, rightVal)
 	case "%":
 		return evalIntegerModulo(leftVal, rightVal)
+	case "==":
+		return nativeBoolToBooleanObject(leftVal == rightVal)
+	case "!=":
+		return nativeBoolToBooleanObject(leftVal != rightVal)
 	default:
 		return evalIntegerComparison(operator, leftVal, rightVal)
 	}
@@ -296,6 +299,12 @@ func evalBinaryOperands(node *ast.InfixExpression, env *object.Environment) obje
 		return left
 	}
 
+	// A literal has no effects and cannot escape through a scalar operation.
+	if literal, ok := node.Right.(*ast.IntegerLiteral); ok {
+		if n, ok := left.(*object.Integer); ok && !token.IsBitwise(node.Operator) {
+			return ApplyIntegerBinary(node.Operator, n.Value, literal.Value)
+		}
+	}
 	right := eval(node.Right, env)
 	if isEvaluationExit(right) {
 		return right
