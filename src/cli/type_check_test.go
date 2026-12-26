@@ -97,3 +97,17 @@ func TestIntentionalPatternBindings(t *testing.T) {
 		assertCheckResult(t, []string{"check", "--types", writeProgram(t, src)}, ExitOK)
 	}
 }
+
+func TestTypedSelfWarning(t *testing.T) {
+	const decl = "struct Pt { x: i64 }\nimpl Pt { get(self: Pt) -> i64 { self.x } }\n"
+	path := writeProgram(t, decl+"print(Pt.get(Pt{x:42}))")
+	assertCheckResult(t, []string{"check", "--types", path}, ExitOK,
+		path+":2:15: warning:", "associated function 'Pt.get'", "instance method")
+	assertCheckResult(t, []string{"check", path}, ExitOK)
+	checkFileCommand(t, []string{"run", "--types", path}, "42\n")
+	checkFileCommand(t, []string{"run", "--engine=vm", path}, "42\n")
+
+	wrong := writeProgram(t, decl+"Pt{x:42}.get()")
+	assertCheckResult(t, []string{"check", "--types", wrong}, ExitFailure,
+		"warning:", "associated function 'Pt.get'", "type error: unknown field get")
+}

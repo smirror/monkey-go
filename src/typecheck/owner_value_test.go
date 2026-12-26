@@ -34,3 +34,30 @@ func TestAssociatedOwnerLowering(t *testing.T) {
 		}
 	}
 }
+
+func TestTypedSelfInAssociatedFunctions(t *testing.T) {
+	const src = `struct Box<T> { value: T }
+impl Box {
+    get(self: Box<T>) -> T { self.value }
+    set(mut self: Box<T>, v: T) -> T { self.value = v; self.value }
+    read(self) -> T { self.value }
+    from(box: Box<T>) -> T { box.value }
+    other(x: T, self: Box<T>) -> T { x }
+}
+fn ordinary(self: i64) { self }
+let b = Box<i64>{value: 1}
+Box.set(b, Box.get(b)) + b.read()`
+	result := engine.AnalyzeTypes("box.mk", src)
+	if len(result.Diagnostics) != 0 || result.Next == nil {
+		t.Fatalf("expected valid calls, got %+v", result.Diagnostics)
+	}
+	if len(result.Warnings) != 2 {
+		t.Fatalf("expected two typed self warnings, got %+v", result.Warnings)
+	}
+	for i, name := range []string{"Box.get", "Box.set"} {
+		w := result.Warnings[i]
+		if w.Span.Start.Line != i+3 || !strings.Contains(w.Message, name) {
+			t.Fatalf("expected warning for %s, got %+v", name, w)
+		}
+	}
+}
