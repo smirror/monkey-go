@@ -38,11 +38,16 @@ The new rule does not extend to methods, cross-module recursion or LSP state.
    `i64` with an integer base. The argument constraint does not erase the
    result dependency. An unrelated bad declaration does not suppress growth
    diagnostics: skip only equations or uses depending on failed results.
+   Check the value of a non-expression block tail (such as `let result="x"`)
+   against its expected type at the block boundary. This catches a return
+   mismatch even after an earlier error, without rechecking a match arm.
 4. Determine normal completion separately. Start with no known exits and
    follow the checked statement list, distinguishing fallthrough from an
    explicit return. Combine the alternatives of a branch and respect lazy
    parameters. A call can prevent the next statement from executing even
-   when its result is discarded, as in `let x=n; f(x); 42`. A newly reachable
+   when its result is discarded, as in `let x=[n][0]; f(n); 42`. An index
+   evaluates the collection and its coordinates in sequence; only a real
+   early exit in an operand can bypass the next statement. A newly reachable
    result wakes its callers. Each member changes at most once, so queue
    removals are bounded by the number of members plus capture edges. This
    analysis is conservative about unknown constructs and does not try to
@@ -81,8 +86,8 @@ Apple M4 Pro, macOS 27.3.1, Go 1.27.5 darwin/arm64. Medians of five runs.
 |---|---|---:|---:|---:|---|
 | baseline | independent64 | 458.42 [447.10, 507.97] | 754001 | 7341 | i64 |
 | baseline | ring64 | 99.80 [97.43, 105.19] | 206915 | 1273 | rejected before inference |
-| candidate | independent64 | 394.98 [383.70, 427.20] | 754016 | 7341 | i64 |
-| candidate | ring64 | 609.58 [607.53, 613.41] | 1063125 | 10615 | i64 |
+| candidate | independent64 | 380.84 [378.99, 385.37] | 754016 | 7341 | i64 |
+| candidate | ring64 | 609.07 [603.47, 614.50] | 1063125 | 10615 | i64 |
 
 The independent case has the same median allocation count. These are separate
 runs, not evidence of a speedup. The ring now pays for checking all 64 bodies

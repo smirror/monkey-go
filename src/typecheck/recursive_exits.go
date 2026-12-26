@@ -91,6 +91,15 @@ func (p returnPaths) block(block *ast.BlockStatement) exits {
 			return paths.then(p.expression(n.ReturnValue).then(returnsValue))
 		case *ast.BlockStatement:
 			paths = paths.then(p.block(n))
+		case *ast.ForInStatement:
+			paths = paths.then(p.loop(n.Iterable, n.Body))
+		case *ast.WhileStatement:
+			paths = paths.then(p.loop(n.Condition, n.Body))
+		case *ast.BreakStatement, *ast.ContinueStatement:
+			return paths & returnsValue
+		case *ast.StructStatement, *ast.EnumStatement, *ast.TypeAliasStatement,
+			*ast.MethodStatement, *ast.InterfaceStatement, *ast.ImplStatement:
+			// Declaring a type or method doesn't run its body.
 		default:
 			paths |= returnsValue
 		}
@@ -98,9 +107,16 @@ func (p returnPaths) block(block *ast.BlockStatement) exits {
 	return paths
 }
 
+func (p returnPaths) loop(input ast.Expression, body *ast.BlockStatement) exits {
+	// The input is mandatory, but the loop may take zero iterations.
+	return p.expression(input).then(continues | p.block(body)&returnsValue)
+}
+
 func (p returnPaths) expression(expr ast.Expression) exits {
 	switch n := expr.(type) {
-	case nil, *ast.Identifier, *ast.IntegerLiteral, *ast.Boolean, *ast.StringLiteral, *ast.FloatLiteral, *ast.UnitLiteral, *ast.FunctionLiteral:
+	case nil, *ast.Identifier, *ast.IntegerLiteral, *ast.Boolean, *ast.StringLiteral,
+		*ast.FloatLiteral, *ast.FixedLiteral, *ast.WideIntegerLiteral, *ast.UnitLiteral,
+		*ast.FunctionLiteral, *ast.MacroLiteral:
 		return continues
 	case *ast.PrefixExpression:
 		return p.expression(n.Right)
@@ -126,8 +142,34 @@ func (p returnPaths) expression(expr ast.Expression) exits {
 		return p.elements(n.Elements)
 	case *ast.MatrixLiteral:
 		return p.elements(n.Elements)
+	case *ast.EnumLiteral:
+		return p.elements(n.Elements)
+	case *ast.RecordLiteral:
+		paths := continues
+		for _, field := range n.Fields {
+			paths = paths.then(p.expression(field.Value))
+		}
+		return paths
+	case *ast.HashMapLiteral:
+		paths := continues
+		for _, pair := range n.Pairs {
+			paths = paths.then(p.expression(pair.Key)).then(p.expression(pair.Value))
+		}
+		return paths
 	case *ast.FieldExpression:
 		return p.expression(n.Left)
+	case *ast.IndexExpression:
+		return p.expression(n.Left).then(p.expression(n.Index)).then(p.elements(n.AdditionalIndices))
+	case *ast.SliceExpression:
+		return p.expression(n.Left).then(p.expression(n.Start)).then(p.expression(n.Stop))
+	case *ast.MacroExpansion:
+		return p.block(n.Body)
+	case *ast.PropagateExpression:
+		return p.expression(n.Operand).then(continues | returnsValue)
+	case *ast.DynamicExpression:
+		return p.expression(n.Value)
+	case *ast.SpecializedExpression:
+		return p.expression(n.Value)
 	}
 	return continues | returnsValue
 }
@@ -143,11 +185,12 @@ func (p returnPaths) elements(elements []ast.Expression) exits {
 func (p returnPaths) callPaths(n *ast.CallExpression) exits {
 	paths := p.expression(n.Function)
 	modes := p.result.CallModes[n]
-	if len(modes) != len(n.Arguments) {
-		return paths.then(continues | returnsValue)
-	}
 	for i, arg := range n.Arguments {
-		if modes[i] == semantic.Eager {
+		if i >= len(modes) || modes[i] == semantic.UnresolvedMode {
+			// A missing mode (e.g. during error recovery) can make an
+			// argument optional, but cannot invent a return in its caller.
+			paths = paths.then(continues | p.expression(arg)&returnsValue)
+		} else if modes[i] == semantic.Eager {
 			paths = paths.then(p.expression(arg))
 		}
 	}

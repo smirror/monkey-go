@@ -55,7 +55,21 @@ func (c *checker) blockExpected(node *ast.BlockStatement, expected *types.Type, 
 	if node == nil {
 		return types.UnitType
 	}
-	return c.note(node, c.statementsExpected(node.Statements, expected, ret))
+	value := c.statementsExpected(node.Statements, expected, ret)
+	// Expression tails already check their context. Other tails (including
+	// an empty block) produce a value too. Check it here, independently of
+	// diagnostics in earlier statements, without constraining a let binding's
+	// initializer to the enclosing function's return type.
+	if expected != nil && value.Kind() != types.Never {
+		var tail ast.Statement = node
+		if count := len(node.Statements); count != 0 {
+			tail = node.Statements[count-1]
+		}
+		if _, checked := tail.(*ast.ExpressionStatement); !checked {
+			c.require(value, expected, tail.Span())
+		}
+	}
+	return c.note(node, value)
 }
 
 func (c *checker) statementExpected(node ast.Statement, expected *types.Type, ret *returns) *types.Type {
