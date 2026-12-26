@@ -10,10 +10,7 @@ import(
 
 // ModuleSource carries the exact immutable checked snapshot, never a path
 // that the VM may independently open or recheck.
-type ModuleSource struct{
-	Layout *types.Type
-	Checked *typecheck.Result
-}
+type ModuleSource = typecheck.ModuleSnapshot
 
 type compiledModule struct{
 	index uint32
@@ -132,11 +129,7 @@ func(c *compiler) moduleExportValue(unit *compiledModule,field types.Field,value
 		id:=c.checked.Analysis.References[name].Binding
 		unit.exports[field.Name]=id
 		if field.Type.Kind()==types.Quantified{
-			if template:=unit.templates[id];template.fn==nil{
-				c.fail(name,"compiled generic export requires a named template")
-				return
-			}
-			if slot,ok:=c.slot(name);ok{c.emit(bytecode.Load,slot,name.Span())}
+			c.loadIdentifier(name,field.Type)
 			return
 		}
 	}
@@ -151,22 +144,8 @@ func(c *compiler) importedMethodTarget(method types.ModuleMethod)(callableTarget
 }
 
 func(unit *compiledModule) methodTarget(method types.ModuleMethod)(callableTarget,bool){
-	analysis:=unit.source.Checked.Analysis
-	for id,slot:=range unit.methods{
-		if analysis.Bindings[id].MethodName!=method.Name{continue}
-		full:=analysis.BindingTypes[id]
-		if !types.Equal(types.MethodReceiver(full),method.Receiver){continue}
-		if !matchingMethodSignature(full,method.Signature){continue}
-		return callableTarget{slot:slot,op:bytecode.LoadRootMethod,template:unit.templates[id]},true
-	}
-	return callableTarget{},false
-}
-
-func matchingMethodSignature(full,bound *types.Type)bool{
-	if full.Kind()==types.Quantified{return types.Equal(full,bound)}
-	if full.Kind()!=types.Function{return false}
-	params:=full.Parameters()
-	if len(params)==0{return false}
-	sig,err:=types.Callable(params[1:],full.Arguments()[0])
-	return err==nil && types.Equal(sig,bound)
+	id:=unit.source.Checked.Next.MethodBinding(method)
+	slot,ok:=unit.methods[id]
+	if !ok{return callableTarget{},false}
+	return callableTarget{slot:slot,op:bytecode.LoadRootMethod,template:unit.templates[id]},true
 }

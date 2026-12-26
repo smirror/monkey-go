@@ -9,7 +9,7 @@ func TestLocalAssociatedConstantReferences(t *testing.T) {
 	s := NewSession(Options{Typed:true})
 	executeTypedWant(t,s,"struct P{x:i64}; impl P { const A:i64=40; const B=P.A+2; }; const C=P.B; C","42")
 	executeTypedWant(t,s,"alias Other=P; const D=Other.A+2; D","42")
-	executeTypedWant(t,s,"struct Box[T]{value:T}; impl Box { const N:i64=21; }; const E=Box[i64].N+Box[Bool].N; E","42")
+	executeTypedWant(t,s,"struct Box<T>{value:T}; impl Box { const N:i64=21; }; const E=Box<i64>.N+Box<Bool>.N; E","42")
 	executeTypedWant(t,s,"fn local()->i64{const v=P.A+2;v};local()","42")
 	executeTypedWant(t,s,"const yes=if false{1/0}else{P.B};yes","42")
 	// Host mutation cannot alter the folded snapshot.

@@ -183,3 +183,18 @@ func TestIndependentMacrosDoNotShareExpansionDepth(t *testing.T) {
 	expanded := expandMacroProgram(t, input, object.NewEnvironment())
 	testIntegerObject(t, Eval(expanded, object.NewEnvironment()), 7)
 }
+
+func TestContractMacroScope(t *testing.T) {
+	program := parseMacroProgram(t, "fn f(x:i64)->i64 requires{x>0} ensures(r){r==x}{r}")
+	fn := program.Statements[0].(*ast.LetStatement).Value.(*ast.FunctionLiteral)
+	walker := macroSyntaxWalker{rewrite: func(node ast.Node, scope macroScope) (ast.Node, bool) {
+		if id, ok := node.(*ast.Identifier); ok && !scope[id.Symbol()] {
+			return &ast.Identifier{Value: "free"}, false
+		}
+		return node, true
+	}}
+	got := walker.walk(fn).(*ast.FunctionLiteral)
+	if got.Contract.String() != fn.Contract.String() || got.Body.String() != "free" {
+		t.Fatal(got)
+	}
+}

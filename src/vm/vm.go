@@ -28,13 +28,17 @@ type Options struct {
 	Args []string
 	Stdin *programio.Lines
 	Files fileio.Access
+	// CallI64 grants std:host calls to this session and its imports.
+	CallI64 builtin.I64Host
 }
 
 type machine struct {
 	stdout io.Writer
 	arguments *object.Builtin
 	input object.BuiltinFunction
+	stdin *programio.Lines
 	files fileio.Access
+	host builtin.I64Host
 	program *bytecode.Program
 	globals []object.Object
 	stack []object.Object
@@ -54,8 +58,18 @@ func RunWithOptions(program *bytecode.Program, options Options) Result {
 	if err := program.Validate(); err != nil {
 		return failureResult(invalid(err.Error()))
 	}
-	m := machine{program: program, globals: make([]object.Object, program.Slots), stdout: options.Stdout, arguments: evaluator.ProgramArgsBuiltin(options.Args),input:sessionInput(options), files:options.Files}
+	m := newMachine(options)
+	m.program = program
+	m.globals = make([]object.Object, program.Slots)
 	return m.run()
+}
+
+func newMachine(options Options) *machine {
+	return &machine{
+		stdout: options.Stdout, arguments: evaluator.ProgramArgsBuiltin(options.Args),
+		input: sessionInput(options), stdin: options.Stdin, files: options.Files,
+		host: options.CallI64,
+	}
 }
 
 func (m *machine) run() Result {
@@ -94,13 +108,29 @@ func (m *machine) halt() Result {
 	}
 }
 
-// Trace only entered user functions. Argument evaluation and thunk forcing
-// do not manufacture source call sites; the enclosing user call still traces.
-func(m *machine) tracedFailure(failure *object.Error)Result{
-	out:=*failure
-	out.Stack=append([]diagnostic.Frame(nil),failure.Stack...)
-	for i:=len(m.calls)-1;i>=0;i--{if frame:=m.calls[i].trace;frame!=nil{out.Stack=append(out.Stack,*frame)}}
+// The failing instruction can be inside a callback. The active pc and
+// each saved return pc point just past the instruction in that frame.
+func (m *machine) tracedFailure(failure *object.Error) Result {
+	out := *failure
+	out.Stack = m.macroFrames(append([]diagnostic.Frame(nil), failure.Stack...), m.pc-1)
+	for i := len(m.calls)-1; i >= 0; i-- {
+		caller := &m.calls[i]
+		if caller.trace != nil {
+			out.Stack = append(out.Stack, *caller.trace)
+		}
+		out.Stack = m.macroFrames(out.Stack, caller.pc-1)
+	}
 	return failureResult(&out)
+}
+
+func (m *machine) macroFrames(stack []diagnostic.Frame, pc int) []diagnostic.Frame {
+	sites := m.program.MacroSites
+	for i := len(sites)-1; i >= 0; i-- {
+		if sites[i].Start <= pc && pc < sites[i].End {
+			stack = append(stack, sites[i].Frame)
+		}
+	}
+	return stack
 }
 
 func failureResult(failure *object.Error) Result {

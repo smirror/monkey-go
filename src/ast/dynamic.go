@@ -7,6 +7,7 @@ import "monkey-go/src/types"
 type DynamicExpression struct {
 	SourceLocation
 	Value Expression
+	Source *types.Type // closed by specialization before packing erased builtins
 	Target *types.Type
 }
 func (d *DynamicExpression) expressionNode(){}

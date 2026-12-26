@@ -27,7 +27,7 @@ func (s *StructStatement) String() string {
 		fields[i] = field.Name.Literal + ": " + field.Type.String()
 	}
 	name := s.Name.Literal
-	if len(s.TypeParameters) != 0 { name += "[" + typeStrings(s.TypeParameters, ", ") + "]" }
+	if len(s.TypeParameters) != 0 { name += "<" + typeStrings(s.TypeParameters, ", ") + ">" }
 	return "struct " + name + " {" + strings.Join(fields, ", ") + "}"
 }
 

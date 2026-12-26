@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"monkey-go/src/ast"
+	"monkey-go/src/builtin"
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/evaluator"
 	"monkey-go/src/object"
@@ -19,6 +20,7 @@ type checkedModule struct {
 	program *ast.Program
 	checked *typecheck.Result
 	layout *types.Type
+	exportNames []string
 	constants map[associatedConstantKey]ast.Expression
 }
 
@@ -44,10 +46,9 @@ func (g *moduleGraph) stage() *moduleGraph {
 }
 
 func (g *moduleGraph) importer(importer modulePath) typecheck.ImportResolver {
-	if g.options.Source==nil {return nil}
 	return func(name string,site token.Span)(*types.Type,[]diagnostic.Diagnostic) {
-		resolved,ok:=resolveModulePath(importer,name)
-		if !ok {return nil,moduleReports(site,"invalid module path: %q",name)}
+		resolved, err := g.options.resolve(importer, name)
+		if err != nil {return nil,moduleReports(site,"%s",err)}
 		if g.loading[resolved] || resolved==modulePath(g.options.Entry) {
 			return nil,moduleReports(site,"cyclic module import: %s",resolved)
 		}
@@ -70,6 +71,7 @@ func moduleReports(site token.Span,format string,args ...any) []diagnostic.Diagn
 }
 
 func importReports(reports []diagnostic.Diagnostic,site token.Span) []diagnostic.Diagnostic {
+	if site.Source==nil {return reports}
 	out:=slices.Clone(reports)
 	for i,report:=range out {
 		if report.Span.Source==nil {out[i].Span=site}
@@ -79,23 +81,25 @@ func importReports(reports []diagnostic.Diagnostic,site token.Span) []diagnostic
 }
 
 func (g *moduleGraph) check(name modulePath) (*checkedModule,[]diagnostic.Diagnostic) {
-	source,failure:=g.options.Source.ReadText(string(name))
+	source,failure:=g.options.checkedSource(name)
 	if failure!="" {return nil,moduleReports(token.Span{},"cannot import %s: %s",name,failure)}
 	if err:=validateModuleSource(source);err!=nil {return nil,moduleReports(token.Span{},"%s",err.Message)}
 	parsed,reports:=prepare(string(name),source,object.NewEnvironment())
 	if len(reports)!=0 {return nil,reports}
 	program,names,reports:=moduleExportProgram(parsed.(*ast.Program))
 	if len(reports)!=0 {return nil,reports}
-	checked:=typecheck.CheckModuleWithDependencies(program,newTypeState(),g.dependencies(name))
+	checked:=typecheck.CheckModuleWithDependencies(program,moduleTypeState(name),g.dependencies(name))
 	if len(checked.Diagnostics)!=0 {return nil,checked.Diagnostics}
-	layout,reports:=moduleLayout(name,names,checked,program)
+	layout,reports:=moduleLayout(name,names,checked)
 	if len(reports)!=0 {return nil,reports}
 	executable,err:=typecheck.LowerInterpreter(checked)
 	if err!=nil {return nil,moduleReports(program.Span(),"module lowering: %s",err)}
-	return &checkedModule{program:executable,checked:checked,layout:layout,constants:g.moduleConstants(checked.Next,layout)},nil
+	return &checkedModule{program:executable,checked:checked,layout:layout,exportNames:names,constants:g.moduleConstants(checked.Next,layout)},nil
 }
 
-func moduleLayout(name modulePath,names []string,checked *typecheck.Result,program *ast.Program) (*types.Type,[]diagnostic.Diagnostic) {
+func moduleLayout(name modulePath,names []string,checked *typecheck.Result) (*types.Type,[]diagnostic.Diagnostic) {
+	// Export identities belong to the checked tree after expression expansion.
+	program := checked.Analysis.Program
 	typ,site:=checked.Type,program.Span()
 	if len(names)==0 && !types.Equal(typ,types.UnitType) ||
 		len(names)!=0 && typ.Kind()!=types.Tuple {
@@ -126,6 +130,9 @@ func (l *moduleLoader) evaluateChecked(name modulePath) object.Object {
 	plan:=l.checked.plans[name]
 	if plan==nil {return moduleError("typed import has no checked source snapshot: %s",name)}
 	env:=l.environment(name)
+	for fn := range builtin.ModuleFunctionsWithHost(string(name), l.runtime.Files, l.host) {
+		env.Set(fn.Name, fn.Value)
+	}
 	finish:=env.BeginNominalMethodTransaction()
 	committed:=false
 	defer func(){finish(committed)}()

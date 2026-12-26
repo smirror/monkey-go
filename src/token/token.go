@@ -12,13 +12,18 @@ type Token struct {
 
 const (
 	ILLEGAL = "ILLEGAL"
+	COMMENT = "COMMENT" // returned only by NextTokenWithComments
 	EOF     = "EOF"
 
 	// 演算子＋リテラル
-	IDENT  = "IDENT"  // add, foobar, x, y, ...
-	INT    = "INT"    // 1234567890
-	FLOAT  = "FLOAT"  // 3.14, 1e3
-	STRING = "STRING" // Unicode
+	IDENT         = "IDENT"  // add, foobar, x, y, ...
+	INT           = "INT"    // 1234567890
+	FLOAT         = "FLOAT"  // 3.14, 1e3
+	STRING        = "STRING" // Unicode
+	INTERP_START  = "INTERP_START"
+	INTERP_MIDDLE = "INTERP_MIDDLE"
+	INTERP_END    = "INTERP_END"
+	FORMAT_SPEC   = "FORMAT_SPEC"
 
 	// 演算子
 	ASSIGN     = "="

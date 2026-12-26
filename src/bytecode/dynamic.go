@@ -32,8 +32,17 @@ func(plan DynamicPackPlan) Valid()bool{
 	switch plan.Layout.Kind(){
 	case types.Struct,types.Enum,types.Defined:
 		return !plan.Layout.IsModuleNamespace() && len(plan.Contract.Methods())<MaxStack
-	default:return false
+	default:return types.ValidIntrinsicImpl(plan.Layout, plan.Contract)
 	}
+}
+
+// Intrinsic implementations use the closed operation table, so only
+// nominal receivers push closures before DynamicPack.
+func (plan DynamicPackPlan) WitnessMethods() []types.Requirement {
+	if types.IntrinsicReceiver(plan.Layout) {
+		return nil
+	}
+	return plan.Contract.Methods()
 }
 
 func(p *Program) validateDynamicInstruction(inst Instruction)error{

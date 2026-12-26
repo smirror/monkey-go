@@ -12,6 +12,8 @@ func TestReferenceExamples(t *testing.T) {
 	}{
 		{"dense-tensor", "### Choosing a union member", "true"},
 		{"ref-types", "# Shared state and value semantics", "(1, 2, 1)"},
+		{"hashmap-order", "# HashMap literal evaluation and enumeration", "(231425, [(1, 4), (2, 5)])"},
+		{"struct-patterns", "## Execution engines", "(42, 40)"},
 		{"intrinsic-methods", "# Intrinsic receiver methods", "([(a, 1), (b, 2)], [3, 4], Some(6))"},
 		{"standard-library", "### String predicates", "[src/main.mk]"},
 		{"pattern-matching", "## Match guards", "42"},

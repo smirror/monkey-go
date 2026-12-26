@@ -8,7 +8,6 @@ import (
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/engine"
 	"monkey-go/src/fileio"
-	"monkey-go/src/programio"
 	"monkey-go/src/repl"
 	"os"
 	"os/user"
@@ -20,7 +19,7 @@ const (
 	ExitUsage   = 2
 )
 
-const usage = "Usage: monkey [repl [--engine=interp|vm] [--types] [--module-root DIR] | run [--engine=interp|vm] [--types] [--module-root DIR] [--fs-root DIR] [--fs-write] <file> [args...] | check [--types] [--module-root DIR] <file> | verify --function NAME [options] <file> | help]\n"
+const usage = "Usage: monkey [repl [--engine=interp|vm] [--types] [--module-root DIR] | run [--engine=interp|vm] [--types] [--module-root DIR] [--fs-root DIR] [--fs-write] <file> [args...] | check [--types] [--modules] [--module-root DIR] <file> | verify --function NAME [options] <file> | fmt [--check|--diff|--write] <file>... | test [--engine=interp|vm] [--module-root DIR] [--fs-root DIR] [--fs-write] <file|dir>... | help]\n"
 
 // Streams separates the process boundary from the command implementation.
 // Callers supply non-nil readers and writers.
@@ -37,10 +36,12 @@ func Run(args []string, streams Streams) int {
 	switch args[0] {
 	case "repl":
 		return runREPL(args[1:], streams)
-	case "run":
-		return runFile(args[1:], streams)
+	case "run", "test":
+		return runFile(args[0], args[1:], streams)
 	case "check":
 		return runCheck(args[1:], streams)
+	case "fmt":
+		return runFormat(args[1:], streams)
 	case "verify":
 		return runVerify(args[1:], streams)
 	case "help", "-h", "--help":
@@ -96,6 +97,7 @@ type fileExecution struct {
 	vm         bool
 	checkOnly  bool
 	checkTypes bool
+	inspect    bool
 	typed      bool
 	files      fileio.Access
 	modules    engine.ModuleOptions
@@ -105,17 +107,19 @@ func runCheck(args []string, streams Streams) int {
 	flags:=flag.NewFlagSet("check",flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	typed:=flags.Bool("types",false,"check types")
+	inspect:=flags.Bool("modules",false,"report checked imports and public signatures")
 	path:=flags.String("module-root","","grant module source loading")
 	if err:=flags.Parse(args);err!=nil {return usageError(streams.Err,err.Error())}
 	if flags.NArg()!=1 {
 		if flags.NArg()==0 {return usageError(streams.Err,"missing source file")}
 		return usageError(streams.Err,"check takes exactly one source file")
 	}
-	if *path!="" && !*typed {return usageError(streams.Err,"check --module-root requires --types")}
+	checkTypes:=*typed || *inspect
+	if *path!="" && !checkTypes {return usageError(streams.Err,"check --module-root requires --types or --modules")}
 	modules,root,err:=moduleGrant(*path,flags.Arg(0))
 	if err!=nil {return ioFailure(streams.Err,err)}
 	defer closeRoot(root)
-	return executeFile(flags.Args(),streams,fileExecution{checkOnly:true,checkTypes:*typed,modules:modules})
+	return executeFile(flags.Args(),streams,fileExecution{checkOnly:true,checkTypes:checkTypes,inspect:*inspect,modules:modules})
 }
 
 func executeFile(args []string, streams Streams, mode fileExecution) int {
@@ -135,19 +139,12 @@ func executeFile(args []string, streams Streams, mode fileExecution) int {
 func processSource(args []string, source string, streams Streams, mode fileExecution) int {
 	if mode.checkOnly {
 		if mode.checkTypes {
-			result := engine.NewTypeSessionWithModules(mode.modules).Analyze(args[0], source)
-			return reportDiagnostics(streams.Err, result.Diagnostics)
+			return mode.checkSource(args[0], source, streams)
 		}
 		return reportDiagnostics(streams.Err, engine.Check(args[0], source))
 	}
-	if mode.vm {
-		return executeVM(args, source, streams, mode)
-	}
-	session := engine.NewSession(engine.Options{
-		Stdout: streams.Out, Args: args[1:], Files: mode.files,
-		Stdin: programio.NewLines(streams.In), Modules: mode.modules, Typed: mode.typed,
-	})
-	result := session.Execute(args[0], source)
+	execute := mode.executor(args[1:], streams)
+	result := execute(args[0], source)
 	return reportDiagnostics(streams.Err, result.Diagnostics)
 }
 

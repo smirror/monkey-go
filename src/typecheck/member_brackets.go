@@ -5,57 +5,53 @@ import (
 	"monkey-go/src/types"
 )
 
-// Commit only the chosen alternative's diagnostics and captures. The
-// other syntax is not part of execution or generic capture analysis.
-func (c *checker) chooseMemberBracket(index *ast.IndexExpression, typeArguments bool) bool {
-	alternatives:=c.result.Analysis.MemberBrackets[index]
-	if alternatives==nil {return true}
-	reports:=alternatives.ValueDiagnostics
-	if typeArguments {reports=alternatives.TypeDiagnostics}
-	if len(reports)!=0 {
-		c.result.Diagnostics=append(c.result.Diagnostics,reports...)
-		return false
+func (c *checker) memberBracketCall(node *ast.CallExpression, index *ast.IndexExpression, ret *returns) *types.Type {
+	field := index.Left.(*ast.FieldExpression)
+	if c.tensorZerosMember(field) {
+		return c.tensorZerosCall(node, index, ret)
 	}
-	if !typeArguments {alternatives.InstallValueCaptures(c.result.Analysis)}
-	return true
-}
-
-func (c *checker) memberBracketCall(node *ast.CallExpression,index *ast.IndexExpression,ret *returns) *types.Type {
-	// A member's actual checked type determines whether brackets specialize
-	// a callable or index a collection. Evaluate/check that receiver once.
-	field,ok:=index.Left.(*ast.FieldExpression)
-	if !ok{return nil}
-	if c.tensorZerosMember(field){return c.tensorZerosCall(node,index,ret)}
-	if c.tensorNarrowMember(field){return c.tensorNarrowCall(node,index,ret)}
+	if c.tensorNarrowMember(field) {
+		return c.tensorNarrowCall(node, index, ret)
+	}
 	if qualifier, chosen := c.typeMemberQualifier(field); chosen {
 		if typ, ok := c.associatedMember(field, qualifier); ok {
-			if typ == nil || !c.chooseMemberBracket(index, true) { return nil }
+			if typ == nil {
+				return nil
+			}
 			fn := c.specializeScheme(index, schemeFromQuantified(typ), false)
-			if fn == nil { return nil }
+			if fn == nil {
+				return nil
+			}
 			c.result.Analysis.TypeApplications[index] = true
 			c.note(index, fn)
 			return c.callFunction(node, fn, ret)
 		}
 	}
-	owner:=c.expression(field.Left,nil,ret)
-	if owner.Kind()==types.Never||owner==nil{return owner}
-	if id,method:=c.lookupMethod(owner,field.Name.Literal);id!=0||method.Signature!=nil{
-		if !c.chooseMemberBracket(index,true){return nil}
-		if id!=0{return c.userMethodCall(node,field,owner,id,index,ret)}
-		return c.importedMethodCall(node,field,owner,method,index,ret)
+	owner := c.expression(field.Left, nil, ret)
+	if owner.Kind() == types.Never || owner == nil {
+		return owner
 	}
-	_,receiver,present:=owner.FieldIndex(field.Name.Literal)
-	if !present{c.errorAt(field.Name.Span,"unknown field %s on %s",field.Name.Literal,Display(owner));return nil}
-	c.note(field,receiver)
-	if receiver.Kind()==types.Function || receiver.Kind()==types.Quantified {
-		if !c.chooseMemberBracket(index,true) {return nil}
-		fn:=c.specializeScheme(index,schemeFromQuantified(receiver),false)
-		if fn==nil {return nil}
-		c.result.Analysis.TypeApplications[index]=true
-		c.note(index,fn)
-		return c.callFunction(node,fn,ret)
+	if id, method := c.lookupMethod(owner, field.Name.Literal); id != 0 || method.Signature != nil {
+		if id != 0 {
+			return c.userMethodCall(node, field, owner, id, index, ret)
+		}
+		return c.importedMethodCall(node, field, owner, method, index, ret)
 	}
-	if !c.chooseMemberBracket(index,false) {return nil}
-	fn:=c.note(index,c.subscriptCollection(index,receiver,ret))
-	return c.callFunction(node,fn,ret)
+	_, receiver, present := owner.FieldIndex(field.Name.Literal)
+	if !present {
+		c.errorAt(field.Name.Span, "unknown field %s on %s", field.Name.Literal, Display(owner))
+		return nil
+	}
+	c.note(field, receiver)
+	if receiver.Kind() == types.Function || receiver.Kind() == types.Quantified {
+		fn := c.specializeScheme(index, schemeFromQuantified(receiver), false)
+		if fn == nil {
+			return nil
+		}
+		c.result.Analysis.TypeApplications[index] = true
+		c.note(index, fn)
+		return c.callFunction(node, fn, ret)
+	}
+	c.errorAt(index.Span(), "type-only arguments require a generic call or declared type member")
+	return nil
 }

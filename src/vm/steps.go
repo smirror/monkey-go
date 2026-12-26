@@ -42,10 +42,8 @@ func (m *machine) step(inst bytecode.Instruction, span token.Span) *object.Error
 		return m.push(evaluator.PrintValues(m.stdout, values))
 	case bytecode.Arguments:
 		return m.push(m.arguments.Fn())
-	case bytecode.MakeTemplate:
-		return m.makeTemplate(inst.Arg)
-	case bytecode.Specialize:
-		return m.specialize(inst.Arg)
+	case bytecode.BindOwner,bytecode.ResolveGeneric,bytecode.MakeTemplate,bytecode.Specialize:
+		return m.genericStep(inst)
 	case bytecode.CallValue:
 		return m.callValue(inst.Arg)
 	case bytecode.Reserve:
@@ -131,6 +129,8 @@ func (m *machine) operation(inst bytecode.Instruction, span token.Span) *object.
 
 func (m *machine) collectionOperation(inst bytecode.Instruction) *object.Error {
 	switch inst.Op {
+	case bytecode.Sequence:
+		return m.sequenceCall(inst.Arg)
 	case bytecode.CollectionMember:
 		return m.collectionMember(inst.Arg)
 	case bytecode.Destructure:
@@ -139,10 +139,12 @@ func (m *machine) collectionOperation(inst bytecode.Instruction) *object.Error {
 		return m.checkHashKey()
 	case bytecode.HashMap:
 		return m.hashMap(inst.Arg)
+	case bytecode.Matrix:
+		return m.matrix(inst.Arg)
 	case bytecode.Array, bytecode.Tuple:
 		return m.sequence(inst)
 	default:
-		return m.recordUpdateOperation(inst)
+		return m.coordinateOperation(inst)
 	}
 }
 
@@ -184,6 +186,19 @@ func (m *machine) unary(op bytecode.Opcode, span token.Span) *object.Error {
 	return m.push(evaluator.ApplyUnary("-", values[0], span))
 }
 
+func (m *machine) matrix(arg uint32) *object.Error {
+	rows, cols := bytecode.MatrixShape(arg)
+	values, failure := m.take(rows * cols)
+	if failure != nil {
+		return failure
+	}
+	matrix, ok := object.NewMatrix(int(rows), int(cols), values)
+	if !ok {
+		return invalid("matrix requires ordinary non-null elements")
+	}
+	return m.push(matrix)
+}
+
 func (m *machine) sequence(inst bytecode.Instruction) *object.Error {
 	values, failure := m.take(inst.Arg)
 	if failure != nil {
@@ -198,9 +213,13 @@ func (m *machine) sequence(inst bytecode.Instruction) *object.Error {
 }
 
 func (m *machine) nominalOperation(inst bytecode.Instruction)*object.Error{
+	if inst.Op == bytecode.NumericParser {
+		return m.push(builtin.NumericParser(m.program.TypeTargets[inst.Arg]))
+	}
 	if inst.Op==bytecode.LoadRootMethod{return m.loadRootMethod(inst.Arg)}
+	if inst.Op==bytecode.InputStream{return m.push(builtin.InputStream(m.stdin)())}
 	if inst.Op==bytecode.Input{return m.readInput(inst.Arg)}
-	return m.fileOrModuleOperation(inst)
+	return m.hostOrModuleOperation(inst)
 }
 
 func(m *machine) readInput(count uint32)*object.Error{

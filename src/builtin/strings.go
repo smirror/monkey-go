@@ -27,6 +27,14 @@ func splitText(values []string) object.Object {
 	return &object.Array{Elements: elements}
 }
 
+func stringArray(parts []string) *object.Array {
+	elements := make([]object.Object, len(parts))
+	for i, part := range parts {
+		elements[i] = &object.String{Value: part}
+	}
+	return &object.Array{Elements: elements}
+}
+
 // Replace replaces all non-overlapping occurrences of old with replacement.
 func Replace(args ...object.Object) object.Object {
 	return applyStrings("replace", 3, args, replaceText)
@@ -78,6 +86,11 @@ func stringArgumentError(name string, position int, value object.Object) object.
 }
 
 func Contains(args ...object.Object) object.Object {
+	if len(args) == 2 {
+		if table, ok := args[0].(*object.HashMap); ok {
+			return hashContains(table, args[1])
+		}
+	}
 	return stringPredicate("contains", args, strings.Contains)
 }
 

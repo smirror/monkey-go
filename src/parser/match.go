@@ -70,6 +70,10 @@ func (p *Parser) parseMatchArmBody() *ast.BlockStatement {
 	if value == nil {
 		return nil
 	}
+	return p.expressionBlock(start, value)
+}
+
+func (p *Parser) expressionBlock(start token.Span, value ast.Expression) *ast.BlockStatement {
 	stmt := &ast.ExpressionStatement{Token: token.Token{Span: start}, Expression: value}
 	p.locate(stmt, start)
 	body := &ast.BlockStatement{Token: token.Token{Span: start}, Statements: []ast.Statement{stmt}}
@@ -101,16 +105,22 @@ func (p *Parser) parsePatternAtom(pattern *ast.Pattern) bool {
 
 func (p *Parser) parseNamedPattern(pattern *ast.Pattern) bool {
 	if p.structPatternStart(){return p.parseStructPattern(pattern)}
-	if p.peekTokenIs(token.DOT) || p.peekTokenIs(token.LBRACKET) {
+	if p.peekTokenIs(token.DOT) || p.peekTokenIs(token.LT) {
 		return p.parseEnumPattern(pattern)
 	}
-	switch p.curToken.Literal {
+	name := p.patternTag()
+	switch name {
 	case "_":
 		pattern.Kind = ast.WildcardPattern
 	case "None":
 		pattern.Kind = ast.NonePattern
+		if p.peekTokenIs(token.LPAREN) {
+			p.addError("use 'None' without parentheses in a pattern", p.curToken)
+			p.nextToken()
+			return p.expectPeek(token.RPAREN)
+		}
 	case "Some", "Ok", "Err":
-		return p.parseTaggedPattern(pattern)
+		return p.parseTaggedPattern(pattern, name)
 	default:
 		pattern.Kind = ast.BindingPattern
 		pattern.Name = identifier(p.curToken)
@@ -118,10 +128,27 @@ func (p *Parser) parseNamedPattern(pattern *ast.Pattern) bool {
 	return true
 }
 
-func (p *Parser) parseTaggedPattern(pattern *ast.Pattern) bool {
+// Recover with the corresponding tag so the rest of the arm still parses.
+func (p *Parser) patternTag() string {
+	name := p.curToken.Literal
+	if !p.peekTokenIs(token.LPAREN) {
+		return name
+	}
+	if name == "none" {
+		return "None"
+	}
+	tag := map[string]string{"some": "Some", "ok": "Ok", "err": "Err"}[name]
+	if tag == "" {
+		return name
+	}
+	p.addError("use '"+tag+"' instead of '"+name+"' in a pattern", p.curToken)
+	return tag
+}
+
+func (p *Parser) parseTaggedPattern(pattern *ast.Pattern, name string) bool {
 	pattern.Kind = map[string]ast.PatternKind{
 		"Some": ast.SomePattern, "Ok": ast.OkPattern, "Err": ast.ErrPattern,
-	}[pattern.Token.Literal]
+	}[name]
 	if !p.expectPeek(token.LPAREN) {
 		return false
 	}

@@ -4,6 +4,7 @@ import(
 	"bytes"
 	"strings"
 	"monkey-go/src/vm"
+	"monkey-go/src/bytecode"
 	"testing"
 )
 
@@ -25,24 +26,28 @@ func fail(t *testing.T,s *Session,source,expected string){
 func TestPersistentVMClosuresAndShadowing(t *testing.T){
 	s:=NewSession(vm.Options{})
 	want(t,s,"let mut n=40","40")
-	want(t,s,"let read=fn()->i64{n}","<compiled function>")
+	want(t,s,"let read=fn()->i64{n}","fn(){\nn\n}")
 	want(t,s,"n+=2","42")
 	want(t,s,"read()","42")
 	want(t,s,`let n="shadow"`,"shadow")
 	want(t,s,"read()","42")
-	want(t,s,"let make=fn(x:i64)->fn(i64)->i64{fn(y:i64){x+y}}","<compiled function>")
-	want(t,s,"let f=make(40)","<compiled function>")
+	want(t,s,"let make=fn(x:i64)->fn(i64)->i64{fn(y:i64){x+y}}","fn(x){\nfn(y)(x + y)\n}")
+	want(t,s,"let f=make(40)","fn(y){\n(x + y)\n}")
 	want(t,s,"f(2)","42")
 }
 
 func TestPersistentVMGenericSpecialization(t *testing.T){
 	s:=NewSession(vm.Options{})
-	want(t,s,"fn id[T](x:T)->T{x}","<compiled function>")
+	want(t,s,"fn id<T>(x:T)->T{x}","fn(x){\nx\n}")
 	want(t,s,"id(42)","42")
 	want(t,s,"id(true)","true")
 	want(t,s,"id(7)","7")
-	want(t,s,"let f:fn(i64)->i64=id","<compiled function>")
+	want(t,s,"let f:fn(i64)->i64=id","fn(x){\nx\n}")
 	want(t,s,"f(42)","42")
+}
+
+func oversizedMatrix() string {
+	return "["+strings.Repeat("1,",bytecode.MaxStack)+"1;]"
 }
 
 func TestPersistentVMNoReplayAndFailures(t *testing.T){
@@ -50,7 +55,7 @@ func TestPersistentVMNoReplayAndFailures(t *testing.T){
 	s:=NewSession(vm.Options{Stdout:&out})
 	want(t,s,"let mut n=1;print(n);n","1")
 	fail(t,s,"n=9;print(n);let wrong:i64=true","cannot assign")
-	fail(t,s,"n=9;print(n);[1,2][:1]","unsupported")
+	fail(t,s,"n=9;print(n);"+oversizedMatrix(),"oversized matrix")
 	want(t,s,"n","1")
 	fail(t,s,"n=2;print(n);let installed=42;1/0;let missing=3","division by zero")
 	want(t,s,"installed+n","44")
@@ -75,7 +80,7 @@ func TestPersistentVMIteratorAndMacro(t *testing.T){
 	want(t,s,"n","4")
 	want(t,s,"let twice=macro(x){x+x}; ()","()")
 	want(t,s,"twice(21)","42")
-	fail(t,s,"let twice=macro(x){0}; [1,2][:1]","unsupported")
+	fail(t,s,"let twice=macro(x){0}; "+oversizedMatrix(),"oversized matrix")
 	want(t,s,"twice(21)","42")
 }
 

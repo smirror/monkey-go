@@ -5,6 +5,16 @@ import(
 	"testing"
 )
 
+func TestDynamicIntrinsicLayout(t *testing.T) {
+	sig, _ := types.Callable(nil, types.I64)
+	contract, _ := types.NewInterface("Sized", []types.Requirement{{Name:"len", Signature:sig}})
+	text := &String{Value:"雪"}
+	value, ok := PackDynamicValue(contract, types.Text, text)
+	if !ok || value.Value() != text {t.Fatal("lost original value")}
+	if _, ok := PackDynamicValue(contract, types.Text, &Integer{}); ok {t.Fatal("wrong representation")}
+	if _, ok := PackDynamicValue(contract, types.IntRange, &Range{}); ok {t.Fatal("wrong contract")}
+}
+
 func TestDynamicValueNominalEquality(t *testing.T){
 	signature,_:=types.Callable(nil,types.I64)
 	first,_:=types.NewInterface("Reader",[]types.Requirement{{Name:"read",Signature:signature}})

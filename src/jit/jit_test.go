@@ -7,6 +7,7 @@ import (
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/engine"
 	"monkey-go/src/object"
+	"monkey-go/src/typecheck"
 	"monkey-go/src/vm"
 	"os"
 	"os/exec"
@@ -48,15 +49,27 @@ func TestLowerScalarSubset(t *testing.T) {
 			t.Fatalf("%s: %v %s", source, err, ir)
 		}
 	}
-	for _, source := range []string{"let x=[42];x", "fn id[T](x:T)->T{x};id(42)", "fn unused(lazy x:i64)->i64{x};unused(42)", "for i in range(1,3){i}", "for i in range(1){break;}", "fn f(x:i64)->i64{x};f", "[42]", "1.5+2.0", "~1", "1 << 2", "let y=1;fn f(x:i64)->i64{x+y};f(42)", "1+true"} {
+	for _, source := range []string{"let x=[42];x", "fn id<T>(x:T)->T{x};id(42)", "fn unused(lazy x:i64)->i64{x};unused(42)", "for i in range(1,3){i}", "for i in range(1){break;}", "fn f(x:i64)->i64{x};f", "[42]", "1.5+2.0", "~1", "1 << 2", "let y=1;fn f(x:i64)->i64{x+y};f(42)", "1+true"} {
 		if _, err := Lower(engine.AnalyzeTypes("jit.mk", source)); err == nil {
 			t.Fatalf("accepted unsupported %s", source)
 		}
 	}
 }
 
-func TestORCInterpreterVMParity(t *testing.T) {
+type nativeRunner func(context.Context, *typecheck.Result) (object.Object, error)
+
+func orcRunner(t *testing.T) nativeRunner {
 	lli := lliForTest(t)
+	return func(ctx context.Context, checked *typecheck.Result) (object.Object, error) {
+		return Run(ctx, lli, checked)
+	}
+}
+
+func TestORCInterpreterVMParity(t *testing.T) {
+	checkScalarCases(t, orcRunner(t))
+}
+
+func checkScalarCases(t *testing.T, run nativeRunner) {
 	for _, source := range scalarCases {
 		t.Run(source, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -66,7 +79,7 @@ func TestORCInterpreterVMParity(t *testing.T) {
 			if len(reports) != 0 {
 				t.Fatal(reports)
 			}
-			native, err := Run(ctx, lli, checked)
+			native, err := run(ctx, checked)
 			stack := vm.Run(program)
 			interpreted := engine.NewSession(engine.Options{Typed: true}).Execute("jit.mk", source)
 			if err != nil {
@@ -81,7 +94,10 @@ func TestORCInterpreterVMParity(t *testing.T) {
 }
 
 func TestORCArithmeticFaults(t *testing.T) {
-	lli := lliForTest(t)
+	checkArithmeticFaults(t, orcRunner(t))
+}
+
+func checkArithmeticFaults(t *testing.T, run nativeRunner) {
 	for _, tc := range []struct {
 		source  string
 		want    error
@@ -99,7 +115,7 @@ func TestORCArithmeticFaults(t *testing.T) {
 	} {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		checked := engine.AnalyzeTypes("jit.mk", tc.source)
-		_, err := Run(ctx, lli, checked)
+		_, err := run(ctx, checked)
 		cancel()
 		if !errors.Is(err, tc.want) || !strings.HasPrefix(err.Error(), "jit.mk:1:") {
 			t.Fatalf("%s: %v", tc.source, err)
@@ -152,7 +168,7 @@ func compareNative(t *testing.T, native object.Object, others ...object.Object) 
 			t.Fatal("missing scalar result")
 		}
 		if native.Type() != other.Type() || native.Inspect() != other.Inspect() {
-			t.Fatalf("JIT %v interpreter or VM %v", native, other)
+			t.Fatalf("native %v interpreter or VM %v", native, other)
 		}
 	}
 }

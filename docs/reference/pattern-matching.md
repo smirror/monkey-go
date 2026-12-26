@@ -1,13 +1,13 @@
 # Pattern matching
 
 ```monkey
-let item: Option[i64] = [1, 2].get(0);
+let item: Option<i64> = [1, 2].get(0);
 match item {
     Option.Some(value) => value + 1,
     Option.None => 0,
 };
 
-let result: Result[i64, String] = Result.Err("not found");
+let result: Result<i64, String> = Result.Err("not found");
 match result {
     Result.Ok(value) => value,
     Result.Err(message) => { print(message); 0 },
@@ -20,6 +20,27 @@ block; its value is the match result. Return, break, continue and runtime
 diagnostics propagate. Supported patterns are Option.Some(p), Option.None, Result.Ok(p), Result.Err(p),
 _, a bare binding identifier, scalar literals, and fixed-length tuple
 patterns. Nested tags and tuples are supported.
+
+Use `none()` to construct an empty Option and `None` or `Option.None` to
+match it. In `match some(1) { none => 0 }` the lowercase name `none`
+binds the entire subject, so the arm matches and returns 0.
+
+`check --types` and the language server warn about an unused `none`
+binding at the top of a match arm when `None` can still reach that arm.
+Use `None` to match absence and `_` to match any remaining value.
+A reference to the binding in a guard, body or closure makes its use
+explicit. This warning leaves the exit status and runtime behavior unchanged.
+
+| Construct a value | Match the tag |
+|---|---|
+| `some(x)` | `Some(x)` |
+| `none()` | `None` |
+| `ok(x)` | `Ok(x)` |
+| `err(e)` | `Err(e)` |
+
+The qualified forms in the examples above remain valid. Lowercase
+constructor calls in a pattern are syntax errors, including in `if let`
+and `while let`.
 
 Static coverage partitions Option and Result tags and unions recursively,
 rejecting missing cases and unreachable/incompatible arms. A Result arm
@@ -50,7 +71,54 @@ or wildcard. Duplicate or impossible literal arms are diagnosed. Arbitrary
 expressions in patterns are not allowed.
 
 The keyword match is reserved. Guards and [named Struct patterns](struct-patterns.md)
-are supported; if-let shorthand is not supported.
+are supported.
+
+## Conditional binding
+
+Use `if let` for a single pattern and `while let` to repeat on success.
+
+```monkey
+let xs = [20, 22];
+if let Some(first) = xs.get(0) { print(first) }
+let mut i = 0;
+let mut sum = 0;
+while let Some(x) = xs.get(i) {
+    sum += x;
+    i += 1;
+}
+(sum, i)
+```
+
+```monkey
+fn valueOrZero(item: Option<i64>) -> i64 {
+    if let Some(x) = item { x } else { 0 }
+}
+(valueOrZero(some(42)), valueOrZero(none()))
+```
+
+`if let P = e { yes } else { no }` is a two-arm match on `e` with a
+wildcard fallback. An `else if` or `else if let` places the
+next conditional inside that fallback. Both blocks have their own scope. Without `else`,
+the expression returns Unit on either normal path. A failed match skips
+the success block. A plain `if` keeps its existing surrounding scope.
+
+`while let P = e { body }` evaluates `e` once per test, including the
+final failed test, in the surrounding scope. Only the body sees the new
+immutable bindings. Each iteration gives closures fresh bindings. A failed
+test or `break` finishes with Unit. A `continue` starts the next test.
+Labels on the loop apply to the body. Exits from the subject still target
+the enclosing context. Neither form rolls back effects. Errors, `return`,
+`?` and transfers to outer loops propagate as usual.
+
+Use existing match patterns, including nested products and tags. A bare
+binder or wildcard always succeeds and is rejected. Typed execution also
+rejects patterns that cannot match or that cover every possible value of
+the subject. Use an ordinary binding for unconditional decomposition.
+For additional tests after binding, use a [match guard](#match-guards).
+
+Both engines support these forms. Bounded verification uses the existing
+pure match subset for `if let` and the [loop bound](verification.md#bounded-loops-and-local-state)
+for `while let`.
 
 ## Tuple patterns
 
@@ -93,7 +161,7 @@ Their dedicated runtime representations and absence semantics are unchanged.
 ## Match guards
 
 ```monkey
-let v: Option[i64] = some(42)
+let v: Option<i64> = some(42)
 match v { Option.Some(n) if n > 0 => n, Option.Some(_) => 0, Option.None => -1 }
 ```
 

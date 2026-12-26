@@ -12,7 +12,7 @@ func TestPersistentMachineReusesClosures(t *testing.T){
  runtime:=NewSession(Options{})
  for _,tc:=range []struct{source,want string}{
   {"let mut x=40","40"},
-  {"fn read()->i64{x}","<compiled function>"},
+  {"fn read()->i64{x}","fn(){\nx\n}"},
   {"x+=2","42"},
   {"read()","42"},
  }{
@@ -49,4 +49,19 @@ func assertPersistentResult(t *testing.T,result Result,want string,failed bool){
  }
  if len(result.Diagnostics)!=0{t.Fatal(result)}
  if result.Value.Inspect()!=want{t.Fatal(result.Value)}
+}
+
+func TestRecursiveMacroFrames(t *testing.T) {
+	checked := engine.AnalyzeTypes("rec.mk", `macro via(x){x}
+		fn f(n:i64)->i64{if n==0 {via(1/n)}else{via(f(n-1))}}
+		f(2)`)
+	program, reports := compiler.Compile(checked)
+	if len(reports) != 0 { t.Fatal(reports) }
+	result := Run(program)
+	if len(result.Diagnostics) != 1 { t.Fatal(result) }
+	stack := result.Diagnostics[0].Stack
+	if len(stack) != 6 { t.Fatal(stack) }
+	for i, frame := range stack {
+		if frame.Name != [2]string{"via", "f"}[i%2] { t.Fatal(stack) }
+	}
 }

@@ -15,8 +15,9 @@ Duplicate field names and binders are errors. Let destructuring accepts
 only irrefutable patterns; runtime installation is atomic. Match guards
 do not cover unmatched regions. The SMT subset supports named fields of closed supported nominal layouts,
 including nested patterns, union alternatives and immutable destructuring.
-Mutable destructuring, shared-state effects/control transfers in guards, recursive layouts and unsupported
-field types remain explicit verification boundaries.
+The verifier supports [recursive nominal layouts](verification.md#recursive-nominal-layout-boundary)
+through products and sums. Cycles through collections, mutable destructuring
+and effects or control transfers in guards remain outside that subset.
 
 An irrefutable struct binding may also be used in for-in:
 
@@ -39,7 +40,20 @@ patterns as let are supported. Refutable patterns are rejected.
 The checked VM supports concrete nominal record construction, field reads,
 structural equality and irrefutable struct patterns in let and Array for-in.
 Initializers keep source evaluation order; storage uses checked layout order.
-Generic records use the concrete checked layout. Field-only updates (including nested and compound updates) preserve value
-semantics and evaluate the RHS after capturing the old path. Indexed/mixed
-updates, user-defined methods, match expressions, module values and native JIT are not supported by
-this VM subset.
+Generic records use the concrete checked layout. Mixed field and index updates
+capture the original path before evaluating the right-hand side. The VM also
+supports checked methods, match guards and records exported by modules.
+The native JIT subset excludes records.
+
+```monkey
+struct Row { cells: [i64] }
+method Row.firstValue(self) { self.cells.get(0).unwrapOr(0) }
+let mut row = Row { cells: [40] }
+let before = row
+row.cells[0] += 2
+let value = match row {
+    Row { cells } if cells.len() == 1 => row.firstValue(),
+    _ => 0,
+};
+(value, before.firstValue()) // (42, 40)
+```

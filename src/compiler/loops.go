@@ -58,6 +58,7 @@ func(c *compiler) endLoop(node ast.Statement,loop *compiledLoop,exit int){
 func(c *compiler) whileLoop(node *ast.WhileStatement){
 	loop:=c.beginLoop(node,nil);if loop==nil{return}
 	c.expression(node.Condition)
+	if node.Pattern != nil { c.patternTest(node.Pattern) }
 	exit:=c.emit(bytecode.JumpFalse,0,node.Condition.Span())
 	c.block(node.Body)
 	c.endLoop(node,loop,exit)

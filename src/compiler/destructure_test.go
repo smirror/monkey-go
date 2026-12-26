@@ -33,8 +33,8 @@ func TestVMDestructureLoops(t *testing.T) {
 		`let mut f=fn(){0}; let mut g=fn(){0}; for (a,b) in [(1,2),(3,4)]{if a==1{f=fn(){a+b}}else{g=fn(){a+b}}}; (f(),g())`,
 		`let mut calls=0; fn items(){calls+=1;[(1,2),(3,4)]};let mut total=0; outer:for (a,b) in items(){for i in [0]{if a==1{continue outer};total+=a+b;break outer}}; (total,calls)`,
 		`let a=42; for (a,b) in [(1,2)]{a+b}; a`,
-		`let items:Array[(i64,i64)]=[]; let mut total=0; for (a,b) in items{total+=a+b}; total`,
-		`fn sum(items:Array[(i64,i64)])->i64{let mut total=0;for (a,b) in items{total+=a+b};total};sum([(20,22)])`,
+		`let items:Array<(i64,i64)>=[]; let mut total=0; for (a,b) in items{total+=a+b}; total`,
+		`fn sum(items:Array<(i64,i64)>)->i64{let mut total=0;for (a,b) in items{total+=a+b};total};sum([(20,22)])`,
 	} {
 		t.Run(source,func(t *testing.T){assertDestructureParity(t,source)})
 	}

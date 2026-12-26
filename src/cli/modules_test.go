@@ -19,6 +19,44 @@ func putModule(t *testing.T, dir, name, source string) string {
 	return path
 }
 
+func TestStandardLibraryWithoutFileGrants(t *testing.T) {
+	const source=`let s=import("std:seq");print(s.fold(range(4).iter(),0,fn(a,n){a+n}));print(read_file("seq.mk"))`
+	main := putModule(t,t.TempDir(),"main.mk",source)
+	checkFileCommand(t, []string{"check","--types",main}, "")
+	for _, flag := range []string{"--types","--engine=vm"} {
+		checkFileCommand(t, []string{"run",flag,main}, "6\nErr(permission_denied)\n")
+		input:=`let opt=import("std:option")
+opt.andThen(some(21),fn(x){some(x*2)})
+opt==import("std:option")
+exit
+`
+		out, reports := assertTypedCommand(t, []string{"repl",flag}, input, ExitOK)
+		if reports!="" || !strings.Contains(out,">> Some(42)\n>> true\n") {
+			t.Fatalf("%s: %s %s",flag,out,reports)
+		}
+	}
+	checkModuleFailure(t, []string{"run",main}, "standard modules require static checking")
+}
+
+func TestStandardDataFormatsWithoutFileGrants(t *testing.T) {
+	const source = `let csv=import("std:csv")
+let json=import("std:json")
+let bytes=import("std:bytes")
+fn digest(text:String)->Result<String,String> {
+    let rows=csv.decode(text)?
+    let data=rows.map(fn(row){json.Value.List(row.map(fn(cell){json.Value.Text(cell)}))})
+    let encoded=json.encode(json.Value.List(data))?
+    bytes.sha256(bytes.encodeUTF8(encoded)?)
+}
+print(digest("id,name\r\n01,\"Lima, Perú\"\r\n"))
+print(read_file("main.mk"))`
+	main := putModule(t, t.TempDir(), "main.mk", source)
+	checkFileCommand(t, []string{"check", "--types", main}, "")
+	for _, flag := range []string{"--types", "--engine=vm"} {
+		checkFileCommand(t, []string{"run", flag, main}, "Ok(def3179db9d5b64b4adbea738253bca4328d053b1268df013d567be9872217c6)\nErr(permission_denied)\n")
+	}
+}
+
 func TestRunModuleProject(t *testing.T) {
 	dir := t.TempDir()
 	putModule(t, dir, "common.mk", "let n = 40; {\"n\": n}")

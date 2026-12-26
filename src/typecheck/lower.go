@@ -42,7 +42,7 @@ func (l interpreterLowering) node(node ast.Node) (ast.Node, bool) {
 			inner:=l
 			inner.skipDynamic=node
 			value:=ast.Rewrite(node,inner.node).(ast.Expression)
-			out:=&ast.DynamicExpression{Value:value,Target:packed.target}
+			out:=&ast.DynamicExpression{Value:value,Source:packed.source,Target:packed.target}
 			ast.SetSpan(out,node.Span())
 			return out,false
 		}
@@ -52,7 +52,7 @@ func (l interpreterLowering) node(node ast.Node) (ast.Node, bool) {
 			inner:=l
 			inner.skipSpecialization=node
 			value:=ast.Rewrite(node,inner.node).(ast.Expression)
-			out:=&ast.SpecializedExpression{Value:value,Signature:sig}
+			out:=&ast.SpecializedExpression{Value:value,Signature:sig,Owner:l.result.AssociatedLayout(expr)}
 			ast.SetSpan(out,node.Span())
 			return out,false
 		}
@@ -102,6 +102,7 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 	switch n := node.(type) {
 	case *ast.FunctionLiteral:
 		out:=eraseFunctionAnnotations(n)
+		out.LocalCaptures = l.localCaptures(n)
 		out.CheckedSignature=l.result.functionTemplates[n]
 		if out.CheckedSignature==nil {out.CheckedSignature=l.result.Analysis.Types[n]}
 		return out, true
@@ -130,25 +131,9 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 		if index, ok := n.Function.(*ast.IndexExpression); ok && l.result.Analysis.TypeApplications[index] {
 			field, _ = index.Left.(*ast.FieldExpression)
 		}
-		if field != nil && l.result.associatedValues[field] != 0 {
-			out:=*n
-			out.Function=l.associatedIdentifier(field,l.result.associatedValues[field])
-			out.CheckedSignature=l.result.callSignatures[n]
-			out.Arguments=make([]ast.Expression,len(n.Arguments))
-			for i,arg:=range n.Arguments{out.Arguments[i]=ast.Rewrite(arg,l.node).(ast.Expression)}
-			return &out,false
-		}
-		if field!=nil&&l.result.importedAssociated[field]!=""{
-			out:=*n
-			callee:=*field;callee.AssociatedOwner=l.result.importedAssociated[field]
-			out.Function=&callee
-			out.CheckedSignature=l.result.callSignatures[n]
-			out.Arguments=make([]ast.Expression,len(n.Arguments))
-			for i,arg:=range n.Arguments{out.Arguments[i]=ast.Rewrite(arg,l.node).(ast.Expression)}
-			return &out,false
-		}
+		if out:=l.associatedCall(n, field);out!=nil{return out,false}
 		if out:=l.lowerTensorMember(n);out!=nil{return out,false}
-		if target:=l.result.numericParseTargets[n];target!=nil{
+		if target:=l.result.NumericParser(field);target!=nil{
 			out:=*n
 			out.NumericParseTarget=target
 			// A type qualifier is not a value expression. Only lower the
@@ -164,7 +149,7 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 			return &out,true
 		}
 		if field, ok := n.Function.(*ast.FieldExpression); ok && l.result.Analysis.TypeMembers[field] {
-			if tag:=ast.TaggedConstructor(field); tag!="" {
+			if tag:=ast.BuiltinConstructor(field); tag!="" {
 				out:=*n
 				out.BuiltinTarget=tag
 				out.Function=ast.Modify(field,func(node ast.Node) ast.Node{return node}).(ast.Expression)
@@ -223,6 +208,7 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 func eraseFunctionAnnotations(node *ast.FunctionLiteral) *ast.FunctionLiteral {
 	out := *node
 	out.ReturnType = nil
+	out.Contract = nil
 	out.TypeParameters = nil
 	out.Parameters = make([]*ast.Identifier, len(node.Parameters))
 	for i, param := range node.Parameters {
@@ -231,4 +217,12 @@ func eraseFunctionAnnotations(node *ast.FunctionLiteral) *ast.FunctionLiteral {
 		out.Parameters[i] = &copy
 	}
 	return &out
+}
+// FunctionDisplay erases annotations and renders the checked body before
+// compilation. Bytecode only retains the printable text.
+
+func (r *Result) FunctionDisplay(fn *ast.FunctionLiteral) string {
+	lower := interpreterLowering{result: r}
+	body := ast.Rewrite(fn.Body, lower.node).(*ast.BlockStatement)
+	return ast.FunctionDisplay(eraseFunctionAnnotations(fn).Parameters, body)
 }

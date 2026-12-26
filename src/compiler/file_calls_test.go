@@ -1,6 +1,7 @@
 package compiler
 
 import (
+	"maps"
 	"testing"
 
 	"monkey-go/src/bytecode"
@@ -13,7 +14,7 @@ func TestFileCallsHaveFixedStackArity(t *testing.T) {
 	if len(reports) != 0 {
 		t.Fatal(reports)
 	}
-	ops := fileInstructions(t, p)
+	ops := sessionInstructions(t, p)
 	if len(ops) != 2 {
 		t.Fatal(ops)
 	}
@@ -22,7 +23,7 @@ func TestFileCallsHaveFixedStackArity(t *testing.T) {
 	}
 }
 
-func fileInstructions(t *testing.T, p *bytecode.Program) []bytecode.Opcode {
+func sessionInstructions(t *testing.T, p *bytecode.Program) []bytecode.Opcode {
 	t.Helper()
 	var ops []bytecode.Opcode
 	for pc := 0; pc < len(p.Code)/bytecode.InstructionWidth; pc++ {
@@ -30,9 +31,36 @@ func fileInstructions(t *testing.T, p *bytecode.Program) []bytecode.Opcode {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if inst.Op == bytecode.ReadFile || inst.Op == bytecode.WriteFile {
+		switch inst.Op {
+		case bytecode.ReadFile, bytecode.WriteFile, bytecode.ReadBytes, bytecode.WriteBytes, bytecode.HostCallI64:
 			ops = append(ops, inst.Op)
 		}
 	}
 	return ops
+}
+
+func TestPrivateSessionCalls(t *testing.T) {
+	analysis := engine.NewTypeSession()
+	checked := analysis.Analyze("test.mk", `let fs=import("std:fs");fs.readBytes("a");import("std:host").callI64("echo",42)`)
+	if len(checked.Diagnostics) != 0 {
+		t.Fatal(checked.Diagnostics)
+	}
+	var c Session
+	program, reports := c.CompileWithModules(checked, analysis.CheckedModules())
+	if len(reports) != 0 {
+		t.Fatal(reports)
+	}
+	seen := map[bytecode.Opcode]int{}
+	for _, op := range sessionInstructions(t, program) {
+		seen[op]++
+	}
+	want := map[bytecode.Opcode]int{bytecode.ReadBytes: 1, bytecode.WriteBytes: 1, bytecode.HostCallI64: 1}
+	if !maps.Equal(seen, want) {
+		t.Fatal(seen)
+	}
+	for _, name := range []string{"fsReadBytes", "fsWriteBytes", "hostCallI64"} {
+		if _, ok := bytecode.BuiltinOperand(name); ok {
+			t.Fatal("capability in value table", name)
+		}
+	}
 }

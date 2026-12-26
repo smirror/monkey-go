@@ -39,7 +39,7 @@ func (n *ImplStatement) String() string {
 		items[i] = method.Name.Literal + strings.TrimPrefix(method.Function.String(), "fn")
 	}
 	prefix:="impl"
-	if len(n.ReceiverParameters)>0{prefix+="["+typeStrings(n.ReceiverParameters,", ")+"]"}
+	if len(n.ReceiverParameters)>0{prefix+="<"+typeStrings(n.ReceiverParameters,", ")+">"}
 	return prefix+" " + n.Receiver.String() + ": " + n.Contract.String() + " {" + strings.Join(items, "; ") + "}"
 }
 
@@ -59,7 +59,7 @@ func modifyImpl(n *ImplStatement, visit Modifier) *ImplStatement {
 
 func inherentCallableString(name string, fn *FunctionLiteral) string {
 	if len(fn.TypeParameters) != 0 {
-		name += "[" + typeStrings(fn.TypeParameters, ", ") + "]"
+		name += "<" + typeStrings(fn.TypeParameters, ", ") + ">"
 	}
 	params := make([]string, len(fn.Parameters))
 	for i, p := range fn.Parameters {

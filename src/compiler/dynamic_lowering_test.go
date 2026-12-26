@@ -8,9 +8,10 @@ import(
 
 func TestCheckedDynamicLowering(t *testing.T){
 	for _,source:=range []string{
+		`interface Size{len(self)->i64};impl String:Size{};let s:dyn Size="雪";s.len()`,
 		`interface R{read(self)->i64};struct P{x:i64};impl P:R{read(self){self.x}};let r:dyn R=P{x:42};r.read()`,
-		`interface R{read(self)->i64};struct P[T]{x:T};impl P[i64]:R{read(self){self.x}};fn make[T:R](x:T)->dyn R{x};make(P[i64]{x:42}).read()`,
-		`interface R{read(self)->i64};struct P{x:i64};impl P:R{read(self){self.x}};let r:dyn R=P{x:42};let a:Array[dyn R]=[r];a.map(fn(v){v.read()})`,
+		`interface R{read(self)->i64};struct P<T>{x:T};impl P<i64>:R{read(self){self.x}};fn make<T:R>(x:T)->dyn R{x};make(P<i64>{x:42}).read()`,
+		`interface R{read(self)->i64};struct P{x:i64};impl P:R{read(self){self.x}};let r:dyn R=P{x:42};let a:Array<dyn R>=[r];a.map(fn(v){v.read()})`,
 	}{
 		t.Run(source,func(t *testing.T){
 			c:=testCompiler(t,source)

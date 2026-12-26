@@ -24,13 +24,18 @@ type queuedFunction struct{
 
 func(c *compiler) functionValue(fn *ast.FunctionLiteral){
 	typ:=c.nodeType(fn)
+	if poly:=c.checked.FunctionTemplate(fn);poly.Kind()==types.Quantified{
+		c.declareGenericTemplate(fn,fn,0)
+		if typ.Kind()==types.Function{c.resolveGeneric(types.Substitute(poly,c.substitution),typ,fn)}
+		return
+	}
 	if typ.Kind()!=types.Function||!types.Concrete(typ)||len(fn.TypeParameters)!=0{
 		c.fail(fn,"unsupported compiled expression: function requires a monomorphic signature");return
 	}
-	c.queueFunction(queuedFunction{node:fn,frame:c.checked.Analysis.Functions[fn],params:fn.Parameters,body:fn.Body})
+	c.queueFunction(queuedFunction{node:fn,frame:c.checked.Analysis.Functions[fn],params:fn.Parameters,body:fn.Body}, typ, c.checked.FunctionDisplay(fn))
 }
 
-func(c *compiler) queueFunction(q queuedFunction){
+func (c *compiler) queueFunction(q queuedFunction, signature *types.Type, display string) {
 	frame:=c.checked.Analysis.Frames[q.frame]
 	if frame==nil||len(c.queued)>=bytecode.MaxSlots{c.fail(q.node,"invalid or excessive function frames");return}
 	q.captures=slices.Sorted(maps.Keys(frame.Captures))
@@ -49,6 +54,7 @@ func(c *compiler) queueFunction(q queuedFunction){
 	index:=uint32(len(c.queued))
 	c.queued=append(c.queued,q)
 	c.program.Functions=append(c.program.Functions,bytecode.Function{
+		Signature: signature, Display: display,
 		Arity:uint32(len(q.params)),Captures:sources,ByName:modes,Thunk:q.expr!=nil,
 	})
 	c.emit(bytecode.MakeClosure,index,q.node.Span())
@@ -89,7 +95,7 @@ func(c *compiler) compileQueued(){
 func(c *compiler) callValue(n *ast.CallExpression){
 	if c.constructorCall(n) {return}
 	if c.methodCall(n) {return}
-	if c.collectionMember(n) || c.directBuiltinCall(n) {return}
+	if c.sequenceCall(n) || c.collectionMember(n) || c.directBuiltinCall(n) {return}
 	c.callCheckedValue(n)
 }
 
@@ -102,7 +108,7 @@ func(c *compiler) directBuiltinCall(n *ast.CallExpression)bool{
 				c.moduleImport(n);return true
 			case "range":
 				c.rangeCall(n); return true
-			case "print", "args", "input", "read_file", "write_file":
+			case "print", "args", "input", "inputStream", "readFile", "writeFile", "input_stream", "read_file", "write_file", "fsReadBytes", "fsWriteBytes", "hostCallI64":
 				c.sessionBuiltinCall(n,b.Symbol.Name); return true
 			}
 		}
@@ -123,7 +129,7 @@ func(c *compiler) callCheckedValue(n *ast.CallExpression){
 		frame:=info.Arguments[i].Frame
 		f:=c.checked.Analysis.Frames[frame]
 		if f==nil||(f.Kind!=semantic.DeferredFrame&&f.Kind!=semantic.CandidateFrame){c.fail(arg,"missing delayed argument frame");return}
-		c.queueFunction(queuedFunction{node:arg,frame:frame,expr:arg})
+		c.queueFunction(queuedFunction{node:arg,frame:frame,expr:arg}, nil, "")
 	}
 	pc:=c.emit(bytecode.CallValue,uint32(len(params)),n.Span())
 	name:="<anonymous>"

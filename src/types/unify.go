@@ -11,6 +11,7 @@ import (
 type Solver struct {
 	bindings map[ID]*Type
 	rigid    map[ID]bool
+	unions   [][2]*Type // equality obligations local to one Unify trial
 }
 
 func (s *Solver) Unify(left, right *Type) error {
@@ -24,6 +25,12 @@ func (s *Solver) Unify(left, right *Type) error {
 	if err := trial.unify(left, right); err != nil {
 		return err
 	}
+	for _, pair := range trial.unions {
+		a, b := trial.Resolve(pair[0]), trial.Resolve(pair[1])
+		if !Equal(a, b) {
+			return mismatch(a, b)
+		}
+	}
 	s.bindings = trial.bindings
 	return nil
 }
@@ -33,14 +40,17 @@ func (s *Solver) unify(left, right *Type) error {
 	if Equal(left, right) {
 		return nil
 	}
-	if left.Kind() == Variable && !s.IsRigid(left.ID()) {
+	if s.canBind(left) {
 		return s.bind(left, right)
 	}
-	if right.Kind() == Variable && !s.IsRigid(right.ID()) {
+	if s.canBind(right) {
 		return s.bind(right, left)
 	}
+	if left.Kind()==Quantified && right.Kind()==Quantified {
+		return s.unifyQuantified(left,right)
+	}
 	if !sameShape(left, right) {
-		return mismatch(left, right)
+		return s.unmatched(left, right)
 	}
 	if err := s.unifyArguments(left.args, right.args); err != nil {
 		return err
@@ -48,14 +58,21 @@ func (s *Solver) unify(left, right *Type) error {
 	return s.unifyParameters(left.params, right.params)
 }
 
-// A union is unordered; pairing sorted members containing variables is
-// unsound. Until union-specific constraint solving is implemented, only
-// identical resolved unions unify (or bind a whole type variable).
+// A union is unordered. Other positions (e.g. a parameter of fn(T)->T|None)
+// may settle its variables. Compare after substitution, never pair members.
+func (s *Solver) unmatched(left, right *Type) error {
+	if left.Kind() == Union || right.Kind() == Union {
+		s.unions = append(s.unions, [2]*Type{left, right})
+		return nil
+	}
+	return mismatch(left, right)
+}
+
 func sameShape(left, right *Type) bool {
 	switch left.Kind() {
 	case Struct, Enum:
 		return left.nominal != nil && right.nominal != nil && left.nominal.id == right.nominal.id && len(left.args) == len(right.args)
-	case Array, HashMap, Option, Result, Tuple, Matrix, Tensor, Iterator, Function:
+	case Array, HashMap, Option, Result, Tuple, Matrix, Tensor, Iterator, Stream, Function:
 		return sameStructuralShape(left, right)
 	default:
 		return false
@@ -92,6 +109,10 @@ func (s *Solver) unifyParameters(left, right []Parameter) error {
 		}
 	}
 	return nil
+}
+
+func (s *Solver) canBind(t *Type)bool{
+	return t.Kind()==Variable && !s.IsRigid(t.ID())
 }
 
 func (s *Solver) bind(variable, value *Type) error {

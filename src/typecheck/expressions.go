@@ -13,7 +13,7 @@ func (c *checker) expression(node ast.Expression, expected *types.Type, ret *ret
 	wanted := c.solver.Resolve(expected)
 	actual:=c.infer(node,wanted,ret)
 	typ := c.specializeForContext(actual, wanted,node.Span())
-	if actual.Kind()==types.Quantified && typ.Kind()==types.Function {c.result.specializedValues[node]=typ}
+	if actual.Kind()==types.Quantified && typ.Kind()==types.Function {c.result.polymorphicSources[node]=actual;c.result.specializedValues[node]=typ}
 	typ=c.coerceDynamic(node,typ,wanted)
 	typ=c.coerceSequence(node,typ,wanted)
 	if expected != nil {
@@ -96,6 +96,9 @@ func (c *checker) collectionExpression(node ast.Expression, expected *types.Type
 func (c *checker) callableOrMacro(node ast.Expression, expected *types.Type, ret *returns) *types.Type {
 	switch n := node.(type) {
 	case *ast.CallExpression:
+		if ret != nil && ret.contract {
+			return c.contractCall(n, expected, ret)
+		}
 		return c.call(n, expected, ret)
 	case *ast.FunctionLiteral:
 		return c.function(n, expected)
@@ -123,10 +126,5 @@ func (c *checker) prefix(node *ast.PrefixExpression, expected *types.Type, ret *
 	if node.Operator == "!" && right.Kind()!=types.Defined {
 		return types.Bool
 	}
-	operation, err := types.Unary(node.Operator, right)
-	if err != nil {
-		c.errorAt(node.Span(), "operator %s is not defined for %s", node.Operator, Display(right))
-		return nil
-	}
-	return operation.Result
+	return c.valueUnary(node, right)
 }

@@ -21,7 +21,7 @@ func TestLiteralFitting(t *testing.T) {
 	} {
 		t.Run(source, func(t *testing.T) { checkType(t, source, "f64") })
 	}
-	checkType(t, "let a: Array[f64] = [1, -2, 3.0]; a", "Array[f64]")
+	checkType(t, "let a: Array<f64> = [1, -2, 3.0]; a", "Array<f64>")
 }
 
 func TestNumericFittingRejectsNonLiteralsAndRounding(t *testing.T) {

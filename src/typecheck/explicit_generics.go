@@ -18,7 +18,13 @@ func (c *checker) namedGenericFunction(node *ast.LetStatement, fn *ast.FunctionL
 		c.errorAt(node.Name.Span(), "explicit generic functions cannot have a monomorphic binding annotation")
 		return nil
 	}
-	typ := c.checkExplicitGeneric(fn, node.Name, !node.Mutable)
+	inherited := 0
+	if node.AssociatedType != nil {
+		if family := c.genericTypes[node.AssociatedType.Token.Literal]; family != nil {
+			inherited = len(family.Parameters())
+		}
+	}
+	typ := c.checkExplicitGeneric(fn, node.Name, !node.Mutable, inherited)
 	if expected != nil {
 		c.require(typ, expected, node.Name.Span())
 		c.bind(node.Name, expected)
@@ -29,7 +35,7 @@ func (c *checker) namedGenericFunction(node *ast.LetStatement, fn *ast.FunctionL
 
 // Check the definition once with rigid type parameters. Only after the
 // body is valid do we construct a first-class quantified callable.
-func (c *checker) checkExplicitGeneric(fn *ast.FunctionLiteral, binder *ast.Identifier, remember bool) *types.Type {
+func (c *checker) checkExplicitGeneric(fn *ast.FunctionLiteral, binder *ast.Identifier, remember bool, inherited int) *types.Type {
 	outerBindings := maps.Clone(c.bindings)
 	restore := c.enterTypeParameterScope()
 	defer restore()
@@ -51,7 +57,7 @@ func (c *checker) checkExplicitGeneric(fn *ast.FunctionLiteral, binder *ast.Iden
 	if !c.noRigidEscape(fn, outerBindings, ids) {
 		return nil
 	}
-	poly := c.quantify(fn.TypeParameters, vars, typ)
+	poly := c.quantifyMember(fn.TypeParameters, vars, typ, inherited)
 	if poly == nil {
 		return nil
 	}
@@ -137,21 +143,34 @@ func (c *checker) enterTypeParameterScope() func() {
 	}
 }
 
+func (c *checker) parameterConstraint(param *ast.TypeExpression, duplicate bool) (*types.Interface, bool) {
+	// A forwarding closure owns a private type scope. A caller's type of
+	// the same name cannot collide with its already checked binder.
+	if bound, generated := c.methodBounds[param]; generated {
+		return bound.resolve(c), true
+	}
+	name := param.Token.Literal
+	if duplicate || c.reservedParameterName(name) {
+		c.errorAt(param.Span(), "invalid or reserved type parameter name %s", name)
+		return nil, false
+	}
+	if param.Constraint == nil {
+		return nil, true
+	}
+	constraint := c.genericConstraint(param.Constraint)
+	return constraint, constraint != nil
+}
+
 func (c *checker) declareTypeParameters(parameters []*ast.TypeExpression) []*types.Type {
 	var vars []*types.Type
 	seen := make(map[string]bool)
 	for _, parameter := range parameters {
 		name := parameter.Token.Literal
-		if seen[name] || c.reservedParameterName(name) {
-			c.errorAt(parameter.Span(), "invalid or reserved type parameter name %s", name)
+		constraint, ok := c.parameterConstraint(parameter, seen[name])
+		if !ok {
 			continue
 		}
 		seen[name] = true
-		var constraint *types.Interface
-		if parameter.Constraint!=nil {
-			constraint=c.genericConstraint(parameter.Constraint)
-			if constraint==nil {continue}
-		}
 		typ := c.solver.NewConstrainedRigidVariable(name,constraint)
 		c.typeNames[name] = typ
 		c.activeRigids[typ.ID()] = true
@@ -171,17 +190,21 @@ func variableIDs(vars []*types.Type) []types.ID {
 }
 
 func (c *checker) quantify(parameters []*ast.TypeExpression, vars []*types.Type, typ *types.Type) *types.Type {
+	return c.quantifyMember(parameters, vars, typ, 0)
+}
+
+func (c *checker) quantifyMember(parameters []*ast.TypeExpression, vars []*types.Type, typ *types.Type, inherited int) *types.Type {
 	if typ == nil {
 		return nil
 	}
 	free := types.FreeVariables(typ)
 	for i, variable := range vars {
-		if free[variable.ID()] == nil {
+		if i >= inherited && free[variable.ID()] == nil {
 			c.errorAt(parameters[i].Span(), "type parameter %s must occur in the function signature", parameters[i].Token.Literal)
 			return nil
 		}
 	}
-	poly, err := types.Quantify(vars, typ)
+	poly, err := types.QuantifyMember(vars, typ, inherited)
 	if err != nil {
 		c.errorAt(parameters[0].Span(), "%s", err.Error())
 		return nil

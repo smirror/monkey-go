@@ -74,14 +74,32 @@ func evalWhileStatement(stmt *ast.WhileStatement, outer *object.Environment) obj
 		if isEvaluationExit(condition) {
 			return condition
 		}
-		if !isTruthy(condition) {
-			return UNIT
+		env, exit := whileScope(stmt.Pattern, condition, outer, &scope)
+		if exit != nil {
+			return exit
 		}
-		env := scope.Next(outer, nil, nil)
 		if result, exit := evalLoopBody(stmt.Body, env, stmt.Label); exit {
 			return result
 		}
 	}
+}
+
+func whileScope(pattern *ast.Pattern, subject object.Object, outer *object.Environment, scope *object.IterationScope) (*object.Environment, object.Object) {
+	if pattern == nil && !isTruthy(subject) {
+		return nil, UNIT
+	}
+	local := scope.Next(outer, nil, nil)
+	if pattern == nil {
+		return local, nil
+	}
+	matched, failure := matchArmValue(pattern, subject, local)
+	if failure != nil {
+		return nil, failure
+	}
+	if !matched {
+		return nil, UNIT
+	}
+	return local, nil
 }
 
 // A continue finishes the current body; a break finishes this loop. A return

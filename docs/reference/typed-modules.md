@@ -11,7 +11,7 @@ fn add(x: i64) -> i64 {
     OFFSET + x
 }
 
-fn identity[T](x: T) { x }
+fn identity<T>(x: T) { x }
 
 {"add": add, "identity": identity, "name": "math"}
 ```
@@ -21,15 +21,71 @@ fn identity[T](x: T) { x }
 let math = import("math.mk")
 print(math.add(2))           // 42
 print(math.identity("text")) // text
-print(math.identity[u8](42)) // 42
+print(math.identity<u8>(42)) // 42
 print(math.name)             // math
 ```
 
 ```sh
 ./monkey check --types --module-root . main.mk
 ./monkey run --types --module-root . main.mk
+./monkey run --engine=vm --module-root . main.mk
 ./monkey repl --types --module-root .
+./monkey repl --engine=vm --module-root .
 ```
+
+## Inspecting a project
+
+```sh
+./monkey check --modules --module-root . main.mk
+```
+
+`--modules` implies `--types`. It reports the entry and every checked
+dependency, including embedded modules, on standard output. A failed
+check reports diagnostics on standard error and produces no list. No
+initializer runs and the checker has no program I/O grants. Without a
+module root the checker can still inspect embedded imports. Entry names
+are relative to the module root or use the basename when there is no root.
+
+- Each `entry` or `module` line names a source and gives the SHA-256 of
+  the bytes analyzed, including comments and line endings. Modules appear
+  once, dependencies before importers.
+- Indented `import` lines list direct dependencies by normalized logical
+  path, sorted and deduplicated per source. A repeated import, an import
+  inside a function or one introduced by macro expansion uses the same
+  resolution rules as a checked run. Shadowing the builtin with a local
+  function introduces no dependency.
+- Indented `export` lines describe the final export map in source order,
+  including type-only entries. For example the math module above exports
+  `add: fn(i64)->i64`, `identity: fn<T>(T)->T` and `name: String`. A
+  parenthesized type after a public type name describes its target. This
+  is a signature index. It omits initializer values and member bodies.
+
+### Local dependencies and reproducibility
+
+For a small project, keep dependencies in the same reviewed tree. For
+example, `app/bill.mk` can import `../vendor/unit-v1/scale.mk` and
+`../vendor/unit-v2/scale.mk` using different immutable names. The distinct
+paths select the versions. Loading the same normalized path twice shares
+one namespace. The directory name alone does not authenticate the code.
+
+Use the entry and explicit import paths as the manifest. For each entry,
+review a report and commit it alongside the pinned Monkey version.
+Generate another file on a clean checkout and compare the two in CI.
+
+```sh
+./monkey check --modules --module-root . app/main.mk > current.modules &&
+    diff -u app.modules current.modules
+```
+
+Keep the approved `app.modules` separate from generated output. A change
+to a private implementation or an embedded source also changes the hash.
+Repeat the check for test entries with their own dependencies. Only the
+reachable sources are covered. Keep the tree unchanged between checking
+and running. This comparison does not verify the executable or lock files
+at runtime. The CLI never installs dependencies or reads a manifest
+implicitly. A separate package file and lock resolver would be useful
+if independent projects need version selection, aliases shared across
+roots or distribution. There is no registry or network lookup.
 
 ## Export and import contract
 
@@ -42,7 +98,9 @@ print(math.name)             // math
   HashMap. Export expressions are evaluated once in source order.
 - An import must call the resolved builtin with exactly one string literal
   path. A shadowing user function named import is an ordinary function.
-  Paths are relative to the defining source's logical location, never the
+  [Embedded modules](standard-library.md#embedded-monkey-modules) use fixed
+  `std:` names and the same checked export, snapshot and cache rules.
+  File paths are relative to the defining source's logical location, never the
   diagnostic filename or process working directory. The existing rooted
   module-source capability, UTF-8 and size checks, and depth bound apply.
 - Use dot access for fields and calls. Missing/private fields and wrong
@@ -66,7 +124,7 @@ is the public name, which may differ from the declaration name.
 ```monkey
 // geometry.mk
 struct Point { x: i64, y: i64 }
-struct Box[T] { value: T }
+struct Box<T> { value: T }
 enum Event { Idle, Move(Point) }
 alias Count = i64
 
@@ -78,7 +136,7 @@ fn sum(p: Point) { p.x + p.y }
 // main.mk
 let geo = import("geometry.mk")
 let p: geo.Point = geo.Point { x: 20, y: 22 }
-let boxed: geo.Box[u8] = geo.Box { value: 42 }
+let boxed: geo.Box<u8> = geo.Box { value: 42 }
 alias Position = geo.Point
 
 let event = geo.Event.Move(p)
@@ -97,10 +155,10 @@ by renaming one. Type annotations and record constructors can refer to
 qualified generic families and infer construction arguments as usual.
 Qualified enum patterns use the same type syntax. Enum construction can
 infer a generic layout with `geo.Choice.Value(x)` or specify it directly
-with `geo.Choice[u8].Value(x)` and `geo.Choice[u8].Empty`. A public
-explicitly generic function also accepts `math.identity[u8](42)`.
+with `geo.Choice<u8>.Value(x)` and `geo.Choice<u8>.Empty`. A public
+explicitly generic function also accepts `math.identity<u8>(42)`.
 Qualified type arguments may themselves contain public types, for example
-`math.identity[geo.Box[u8]](boxed)`. The checker chooses type arguments
+`math.identity<geo.Box<u8>>(boxed)`. The checker chooses type arguments
 from the checked callable or exported nominal type, rather than interpreting
 ordinary collection subscripts as type arguments. Only the selected
 interpretation is executed.
@@ -116,8 +174,8 @@ qualified annotations.
 
 ```monkey
 // reader.mk
-interface Reader { read(self) -> i64; }
-fn double[T: Reader](x: T) { x.read()*2 }
+interface Reader { read(self) -> i64 }
+fn double<T: Reader>(x: T) { x.read()*2 }
 {"Reader": Reader, "double": double}
 ```
 
@@ -139,12 +197,14 @@ let numbers = import("numbers.mk")
 let n = numbers.Number { value: 21 }
 print(n.read())       // 21
 print(api.double(n))  // 42
+let reader: dyn api.Reader = n
+print(reader.read())  // 21
 
 struct Local { value: i64 }
 impl Local: api.Reader {
     read(self) { self.value }
 }
-fn read[T: api.Reader](x: T) { x.read() }
+fn read<T: api.Reader>(x: T) { x.read() }
 print(api.double(Local { value: 21 })) // 42
 ```
 
@@ -164,8 +224,13 @@ concrete applications. The methods of an unexported receiver are private.
 Successfully initialized imports remain active across REPL submissions
 and shadowing; a failed initialization does not activate them.
 
-Dependency modules may define methods and impls only for nominal types
-they declare themselves, including concrete applications of their own
+For [built-in receivers](interface-constraints.md#explicit-implementations-on-builtins),
+an empty impl belongs to the module that declares the contract. A public
+contract carries these registrations with it. They install no executable
+methods in the importing module.
+
+Dependency modules may define nominal methods and implementations only on
+types they declare themselves, including concrete applications of their own
 generic families. This prevents competing cross-module method definitions.
 The entry program may extend types from an explicitly imported defining
 module (not just a re-export), with the same duplicate-method and impl
@@ -186,9 +251,10 @@ and import call chain. A failed check discards newly staged dependency
 plans and does not execute any part of the entry program.
 
 A successful submission pins each normalized dependency's checked source
-and namespace identity for that session. The interpreter initializes the
-exact checked executable on first runtime import, with the same explicit
-host capabilities as the entry program. Successful initialization happens
+and namespace identity for that session. The interpreter lowers the
+snapshot and the VM compiles its initialization code. Both initialize
+it on first runtime import with the same explicit host capabilities as
+the entry program. Successful initialization happens
 once per logical path. A failed initialization is not cached as a value;
 it may be retried using the pinned checked executable. Files edited after
 a successful check are not silently re-read; start a new session for a
@@ -200,7 +266,7 @@ The default ungranted analysis API still rejects typed imports.
 
 Unchecked modules continue to return ordinary HashMaps and use
 `lib["member"]` access, preserving the existing dynamic-mode behavior.
-Compiler/VM support for modules is a later backend task.
+The VM uses the checked namespace and reports unsupported code at compilation.
 
 An exported scalar type (including a defined scalar or transparent alias)
 can be used directly as a conversion target, for example `lib.UserId(42)`.
@@ -215,13 +281,14 @@ The template is checked metadata, not a runtime value or a new nominal type.
 
 ```monkey
 // lib.mk
-alias Pair[T] = (T,T)
+alias Pair<T> = (T,T)
 {"Pair": Pair}
 ```
 
 ```monkey
+// main.mk
 let lib = import("lib.mk")
-let pair: lib.Pair[i64] = (20,22)
+let pair: lib.Pair<i64> = (20,22)
 pair[0] + pair[1] // 42
 ```
 

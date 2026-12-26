@@ -25,6 +25,6 @@ func (m *MethodStatement) TokenLiteral() string { return m.Token.Literal }
 func (m *MethodStatement) String() string {
 	// Reuse the ordinary function syntax, with a qualified declaration name.
 	prefix:="method"
-	if len(m.ReceiverParameters)>0{prefix+="["+typeStrings(m.ReceiverParameters,", ")+"]"}
+	if len(m.ReceiverParameters)>0{prefix+="<"+typeStrings(m.ReceiverParameters,", ")+">"}
 	return prefix+" " + m.Receiver.String() + "." + m.Name.Literal + strings.TrimPrefix(m.Function.String(), "fn")
 }

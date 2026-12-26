@@ -11,7 +11,6 @@ func(c *checker)tensorZerosMember(field *ast.FieldExpression)bool{
 	return ok&&name.Value=="Tensor"&&field.Name.Literal=="zeros"&&c.result.Analysis.TypeMembers[field]
 }
 func(c *checker)tensorZerosCall(node *ast.CallExpression,index *ast.IndexExpression,ret *returns)*types.Type{
-	if !c.chooseMemberBracket(index,true){return nil}
 	if len(index.TypeArguments)!=1{
 		c.errorAt(index.Span(),"Tensor.zeros requires exactly one numeric type argument");return nil
 	}
@@ -51,4 +50,11 @@ func(c *checker)tensorWrite(t *types.Type,indices []ast.Expression,ret *returns)
 		if c.expression(index,types.I64,ret).Kind()==types.Never{return types.NeverType}
 	}
 	return t.Arguments()[0]
+}
+// TensorConstructor looks up a resolved type member, never its spelling.
+func(r *Result) TensorConstructor(call *ast.CallExpression)(string,*types.Type){
+	if !canLower(r){return "",nil}
+	if target:=r.tensorZerosTargets[call];target!=nil{return "zeros",target}
+	if target:=r.tensorNarrowTargets[call];target!=nil{return "narrow",target}
+	return "",nil
 }

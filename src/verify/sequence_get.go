@@ -14,6 +14,7 @@ func (e *encoder) sequenceGetMethod(n ast.Node, receiver term, args []term, t *t
 	if !types.Equal(vector.typ.Arguments()[0],types.I64) {
 		return term{},unsupported(n,"coordinate array must contain i64")
 	}
+	if receiver.typ.Kind()==types.Tensor{return e.tensorVectorGet(n,receiver,vector,t)}
 	rank,known:=receiver.typ.SequenceRank()
 	if !known { return term{},unsupported(n,"unknown sequence rank") }
 	coords:=make([]term,rank)

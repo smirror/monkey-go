@@ -26,7 +26,7 @@ func MatrixShape(args ...object.Object) object.Object {
 }
 
 func MatrixToArray(args ...object.Object) object.Object {
-	return matrixUnary("to_array", args, func(matrix *object.Matrix) object.Object {
+	return matrixUnary("toArray", args, func(matrix *object.Matrix) object.Object {
 		return matrix.ToArray()
 	})
 }
@@ -44,7 +44,7 @@ func matrixUnary(name string, args []object.Object, apply func(*object.Matrix) o
 // Explicit conversion is fallible: a ragged array is still a
 // valid Array, so shape mismatch is a recoverable error, not a diagnostic.
 func ArrayToMatrix(args ...object.Object) object.Object {
-	return arrayUnary("to_matrix", args, arrayToMatrix)
+	return arrayUnary("toMatrix", args, arrayToMatrix)
 }
 
 func arrayToMatrix(array *object.Array) object.Object {
@@ -54,7 +54,7 @@ func arrayToMatrix(array *object.Array) object.Object {
 	for value, present := it.Next(); present; value, present = it.Next() {
 		row, ok := value.(*object.Array)
 		if !ok {
-			return runtimeError("to_matrix requires an array of arrays")
+			return runtimeError("toMatrix requires an array of arrays")
 		}
 		if columns < 0 {
 			columns = row.Len()

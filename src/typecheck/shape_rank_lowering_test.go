@@ -7,8 +7,8 @@ import (
 
 func TestShapeRankCheckedLowering(t *testing.T){
 	for _,source:=range []string{
-		"Tensor.zeros[i64]([2,3,4])",
-		"let shape=[2,3]; Tensor.zeros[i64](shape)",
+		"Tensor.zeros<i64>([2,3,4])",
+		"let shape=[2,3]; Tensor.zeros<i64>(shape)",
 		"[1,2].reshape([2,1])",
 		"[1,2].broadcastTo([2,2])",
 		"let s=[2,2]; [1,2].broadcastTo(s)",

@@ -7,8 +7,8 @@ import (
 )
 
 func TestInterfaceAndBoundSyntax(t *testing.T) {
-	source:="interface Reader { read(self) -> i64; scale(self, p1: i64) -> i64; };"
-	program:=parseLocatedProgram(t,source+" let read=fn[T: Reader](x:T)->i64{x.read()};")
+	source:="interface Reader { read(self) -> i64, scale(self, p1: i64) -> i64 };"
+	program:=parseLocatedProgram(t,source+" let read=fn<T: Reader>(x:T)->i64{x.read()};")
 	d:=program.Statements[0].(*ast.InterfaceStatement)
 	if d.Name.Literal!="Reader" || len(d.Methods)!=2 || d.Methods[0].Signature.String()!="fn() -> i64" || d.Methods[1].Signature.String()!="fn(i64) -> i64" {
 		t.Fatal("interface signature not preserved")
@@ -20,23 +20,31 @@ func TestInterfaceAndBoundSyntax(t *testing.T) {
 		t.Fatal("constraint not preserved")
 	}
 	checkSpanText(t,bound.Span(),"T: Reader")
-	program=parseLocatedProgram(t,"let f: fn[T: Reader](T)->i64 = none()")
-	if got:=program.Statements[0].(*ast.LetStatement).Name.Annotation.String();got!="fn[T: Reader](T) -> i64" {
+	program=parseLocatedProgram(t,"let f: fn<T: Reader>(T)->i64 = none()")
+	if got:=program.Statements[0].(*ast.LetStatement).Name.Annotation.String();got!="fn<T: Reader>(T) -> i64" {
+		t.Fatal(got)
+	}
+}
+
+func TestInterfaceMethodSeparators(t *testing.T) {
+	const source = "interface Reader {read(self) -> i64, scale(self, p1: i64) -> i64}"
+	program := parseLocatedProgram(t, source)
+	if got := program.Statements[0].String(); got != source {
 		t.Fatal(got)
 	}
 }
 
 func TestMalformedInterfaceSyntax(t *testing.T) {
 	for _,source:=range []string{
-		"interface I { method read()->i64; }",
-		"interface I { fn read()->i64; }",
+		"interface I { method read()->i64 }",
+		"interface I { fn read()->i64 }",
 		"interface I { read(self) }",
 		"interface I { read(self) -> i64 {42} }",
-		"interface I { read[T](self,x:T)->T; }",
+		"interface I { read<T>(self,x:T)->T }",
 		"interface I { read( }",
 		"interface I { a(self)->i64 b(self)->i64 }",
-		"interface I { a(self)->i64;",
-		"fn[T:]() {}",
+		"interface I { a(self)->i64,",
+		"fn<T:>() {}",
 	} {
 		p:=New(lexer.New(source));p.ParseProgram()
 		if len(p.Diagnostics())==0 {t.Fatalf("accepted %q",source)}

@@ -9,7 +9,7 @@ import (
 func (p *Parser) parseNamedCallableDeclaration() ast.Statement {
 	open := p.curToken
 	var receiverParams []*ast.TypeExpression
-	if open.Literal=="method"&&p.peekTokenIs(token.LBRACKET){
+	if open.Literal=="method"&&p.peekTokenIs(token.LT){
 		var ok bool
 		receiverParams,ok=p.parseGenericParameterNames()
 		if !ok{return nil}
@@ -32,12 +32,16 @@ func (p *Parser) parseNamedCallableDeclaration() ast.Statement {
 func (p *Parser) parseDeclaredFunction(open token.Token) *ast.FunctionLiteral {
 	header, ok := p.parseCallableHeader(token.FUNCTION)
 	if !ok { return nil }
+	var contract *ast.Contract
+	if open.Type == token.FUNCTION {
+		contract = p.parseContract(header)
+	}
 	body := p.parseCallableBody()
 	if body == nil { return nil }
 	fnToken := open
 	fnToken.Type, fnToken.Literal = token.FUNCTION, "fn"
 	fn := &ast.FunctionLiteral{Token: fnToken, TypeParameters: header.typeParams,
-		Parameters: header.params, ReturnType: header.result, Body: body}
+		Parameters: header.params, ReturnType: header.result, Contract: contract, Body: body}
 	p.locate(fn, open.Span)
 	if p.peekTokenIs(token.SEMICOLON) { p.nextToken() }
 	return fn

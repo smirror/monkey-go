@@ -12,7 +12,7 @@ func TestNominalRecordTypes(t *testing.T){
 		{"struct Empty{}; Empty{}","Empty"},
 		{"struct P{x:i64}; let f=fn(p:P)->i64{p.x}; f(P{x:42})","i64"},
 		{"struct P{x:i64}; struct Q{x:i64}; P{x:1}==Q{x:1}","Bool"},
-		{"struct P{xs:Array[i64]}; let p=P{xs:[]}; p.xs","Array[i64]"},
+		{"struct P{xs:Array<i64>}; let p=P{xs:[]}; p.xs","Array<i64>"},
 		{"struct P{x:i64}; let f=fn()->i64{P{x:if (true){return 42;} else {0}}; 0}; f()","i64"},
 	}{
 		t.Run(tc.source,func(t *testing.T){checkType(t,tc.source,tc.want)})
@@ -49,9 +49,9 @@ func TestRecordFieldUpdateTypes(t *testing.T) {
 		{"struct P{x:f64}; let mut p=P{x:1}; p.x=42", "f64"},
 		{"struct P{x:i64}; struct Q{p:P}; let mut q=Q{p:P{x:1}}; q.p.x+=2; q", "Q"},
 		{"struct P{x:i64}; let mut a=[P{x:1}]; a[0].x=42", "i64"},
-		{"struct P{xs:Array[i64]}; let mut p=P{xs:[1]}; p.xs[0]=42", "i64"},
+		{"struct P{xs:Array<i64>}; let mut p=P{xs:[1]}; p.xs[0]=42", "i64"},
 		{"struct P{x:i64}; let mut m=[P{x:1};]; m[0,0].x=42", "i64"},
-		{"struct P{x:i64}; let mut h:HashMap[String,P]={}; h[\"p\"]=P{x:1}; h[\"p\"].x=42", "i64"},
+		{"struct P{x:i64}; let mut h:HashMap<String,P>={}; h[\"p\"]=P{x:1}; h[\"p\"].x=42", "i64"},
 		{"struct P{x:i64}; let f=fn(mut p:P)->P{p.x+=1;p}; f(P{x:1})", "P"},
 		{"struct P{x:i64}; alias Alias=P; let mut p:Alias=P{x:1}; p.x=42", "i64"},
 	} {

@@ -11,6 +11,7 @@ Use the following topic references for more detailed examples and rules.
 
 - [Language specification](./language-spec.md)
 - [Typed execution](./typed-execution.md)
+- [Source tools](./source-tools.md) and [editor support](./source-tools.md#editor-support)
 - [Static type checking](./type-checking.md)
 - [SMT verification](./verification.md)
 - [Typed modules](./typed-modules.md)
@@ -24,6 +25,7 @@ Use the following topic references for more detailed examples and rules.
 - [Dense Matrix and Tensor](./dense-tensor.md)
 - [HashMap ordering](./hashmap-order.md)
 - [Lazy Iterator](./iterator.md)
+- [One-shot Stream](../design/stream-boundary.md)
 - [Type aliases and structs](./type-declarations.md)
 - [Enums](./enum-types.md)
 - [Value updates](./value-updates.md)

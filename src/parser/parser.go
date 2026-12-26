@@ -64,7 +64,8 @@ var precedences = map[token.TokenType]int{
 }
 
 type Parser struct {
-	l *lexer.Lexer
+	angles []int
+	l      *lexer.Lexer
 
 	errors      []string
 	diagnostics []Diagnostic
@@ -86,6 +87,8 @@ func prefixParseFn(t token.TokenType) func(*Parser) ast.Expression {
 		return (*Parser).parseFloatLiteral
 	case token.STRING:
 		return (*Parser).parseStringLiteral
+	case token.INTERP_START:
+		return (*Parser).parseInterpolatedString
 	case token.COMPLEMENT, token.BANG, token.MINUS:
 		return (*Parser).parsePrefixExpression
 	case token.TRUE, token.FALSE:
@@ -178,7 +181,9 @@ func (p *Parser) parseStatementNode() ast.Statement {
 		}
 		return p.parseExpressionStatement()
 	case token.MACRO:
-		if p.peekTokenIs(token.IDENT) { return p.parseNamedMacroDeclaration() }
+		if p.peekTokenIs(token.IDENT) {
+			return p.parseNamedMacroDeclaration()
+		}
 		return p.parseExpressionStatement()
 	case token.RETURN:
 		return p.parseReturnStatement()
@@ -197,8 +202,10 @@ func (p *Parser) parseContextualStatement() ast.Statement {
 	if p.curTokenIs(token.IDENT) && p.curToken.Literal == "method" && p.receiverDeclarationStart() {
 		return p.parseNamedCallableDeclaration()
 	}
-	if p.curTokenIs(token.IDENT) && p.curToken.Literal == "impl" && p.receiverDeclarationStart() {
-		return p.parseImplDeclaration()
+	if p.curTokenIs(token.IDENT) && p.curToken.Literal == "impl" {
+		if declaration, ok := p.tryImpl(); ok {
+			return declaration
+		}
 	}
 	if p.typeAliasStart() {
 		return p.parseTypeAlias()
@@ -316,6 +323,16 @@ func (p *Parser) parseExpression(precedence int) ast.Expression {
 	p.locate(leftExp, start)
 
 	for {
+		if p.peekTokenIs(token.LT) && precedence < INDEX {
+			switch leftExp.(type) {
+			case *ast.Identifier, *ast.FieldExpression:
+				if candidate := p.tryTypeArgumentCall(leftExp); candidate != nil {
+					leftExp = candidate
+					p.locate(leftExp, start)
+					continue
+				}
+			}
+		}
 		next, ok := precedences[p.peekToken.Type]
 		if !ok || next <= precedence {
 			return leftExp
@@ -353,19 +370,15 @@ func (p *Parser) parseFloatLiteral() ast.Expression {
 }
 
 func (p *Parser) parserIntegerLiteral() ast.Expression {
-	lit := &ast.IntegerLiteral{Token: p.curToken}
-
-	value, err := strconv.ParseInt(p.curToken.Literal, 0, 64)
+	value, err := strconv.ParseInt(p.integerText(), 0, 64)
 	if err != nil {
-		if wide:=parseWideInteger(p.curToken);wide!=nil {
+		if wide := parseWideInteger(p.curToken); wide != nil {
 			return wide
 		}
-		msg := fmt.Sprintf("could not parse %q as integer", p.curToken.Literal)
-		p.addError(msg, p.curToken)
+		p.addError(fmt.Sprintf("could not parse %q as integer", p.curToken.Literal), p.curToken)
 		return nil
 	}
-	lit.Value = value
-	return lit
+	return &ast.IntegerLiteral{Token: p.curToken, Value: value}
 }
 
 func (p *Parser) parsePrefixExpression() ast.Expression {
@@ -429,11 +442,11 @@ func (p *Parser) parseGroupedExpression() ast.Expression {
 func (p *Parser) parseIfExpression() ast.Expression {
 	expression := &ast.IfExpression{Token: p.curToken}
 
-	// Parentheses, when present, are ordinary expression grouping, just
-	// as in while/match. No separate parenthesized condition grammar.
-	p.nextToken()
-	expression.Condition = p.parseBlockHeader()
-	if expression.Condition == nil { return nil }
+	pattern, condition := p.parseConditionalHeader()
+	expression.Condition = condition
+	if expression.Condition == nil {
+		return nil
+	}
 
 	if !p.expectPeek(token.LBRACE) {
 		return nil
@@ -443,16 +456,34 @@ func (p *Parser) parseIfExpression() ast.Expression {
 
 	if p.peekTokenIs(token.ELSE) {
 		p.nextToken()
+		expression.Alternative = p.parseElseBranch()
+		if expression.Alternative == nil {
+			return nil
+		}
+	}
 
+	if pattern != nil {
+		return conditionalMatch(expression, pattern, p.curToken)
+	}
+	return expression
+}
+
+func (p *Parser) parseElseBranch() *ast.BlockStatement {
+	if !p.peekTokenIs(token.IF) {
 		if !p.expectPeek(token.LBRACE) {
 			return nil
 		}
-
-		expression.Alternative = p.parseBlockStatement()
+		return p.parseBlockStatement()
 	}
-
-	return expression
-
+	p.nextToken()
+	start := p.curToken.Span
+	// A following operator belongs to the entire chain.
+	nested := p.parseIfExpression()
+	if nested == nil {
+		return nil
+	}
+	p.locate(nested, start)
+	return p.expressionBlock(start, nested)
 }
 
 func (p *Parser) parseBlockStatement() *ast.BlockStatement {
@@ -470,26 +501,14 @@ func (p *Parser) parseBlockStatement() *ast.BlockStatement {
 }
 
 func (p *Parser) parseFunctionExpression() ast.Expression {
-	return p.parseCallableLiteral()
-}
-
-func (p *Parser) parseMacroLiteral() ast.Expression {
-	return p.parseCallableLiteral()
-}
-
-// Functions and macros share their parameter-list and block syntax.
-func (p *Parser) parseCallableLiteral() ast.Expression {
 	literalToken := p.curToken
-	header, ok := p.parseCallableHeader(literalToken.Type)
+	header, ok := p.parseCallableHeader(token.FUNCTION)
 	if !ok {
 		return nil
 	}
 	body := p.parseCallableBody()
 	if body == nil {
 		return nil
-	}
-	if literalToken.Type == token.MACRO {
-		return &ast.MacroLiteral{Token: literalToken, Parameters: header.params, Body: body}
 	}
 	return &ast.FunctionLiteral{Token: literalToken, TypeParameters: header.typeParams,
 		Parameters: header.params, ReturnType: header.result, Body: body}
@@ -565,15 +584,20 @@ func (p *Parser) parseParameterAnnotation(ident *ast.Identifier, callable token.
 		p.nextToken() // colon
 		p.nextToken()
 		ident.Annotation = p.parseCallableParameterType()
-		if ident.Annotation != nil { return ident }
+		if ident.Annotation != nil {
+			return ident
+		}
 		return nil
 	}
 	p.nextToken()
 	if !p.expectPeek(token.IDENT) {
 		return nil
 	}
+	if p.curToken.Literal == "expr" {
+		return ident
+	}
 	if p.curToken.Literal != "ident" {
-		p.addError(fmt.Sprintf("unknown macro parameter annotation %q: expected ident", p.curToken.Literal), p.curToken)
+		p.addError(fmt.Sprintf("unknown macro parameter annotation %q: expected ident or expr", p.curToken.Literal), p.curToken)
 		return nil
 	}
 	ident.IdentifierParameter = true
@@ -623,12 +647,6 @@ func (p *Parser) parseExpressionList(end token.TokenType) []ast.Expression {
 func (p *Parser) parseIndexExpression(left ast.Expression) ast.Expression {
 	if _, chained := left.(*ast.IndexExpression); chained {
 		p.addError("chained subscripts are not supported; use comma-separated coordinates in one pair of brackets", p.curToken)
-	}
-	switch left.(type) {
-	case *ast.Identifier, *ast.FieldExpression:
-		if candidate := p.tryTypeArgumentCall(left); candidate != nil {
-			return candidate
-		}
 	}
 	return p.parseValueIndex(left)
 }
@@ -684,9 +702,13 @@ func (p *Parser) parseHashMapLiteral() ast.Expression {
 		p.nextToken()
 		value := p.parseExpression(LOWEST)
 
-		if key == nil { return nil }
-		if value == nil { return nil }
-		hashMap.Pairs = append(hashMap.Pairs, ast.HashLiteralPair{Key:key, Value:value})
+		if key == nil {
+			return nil
+		}
+		if value == nil {
+			return nil
+		}
+		hashMap.Pairs = append(hashMap.Pairs, ast.HashLiteralPair{Key: key, Value: value})
 
 		if !p.peekTokenIs(token.RBRACE) && !p.expectPeek(token.COMMA) {
 			return nil

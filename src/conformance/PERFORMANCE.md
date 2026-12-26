@@ -1,8 +1,8 @@
 # Performance measurement
 
 The benchmark inputs are fixed source programs with exact expected output
-and runtime value types. They exercise the checked interpreter first;
-only the subset already supported by bytecode v1 is compared with the VM.
+and runtime value types. Every fixed source workload runs on both the
+checked interpreter and the VM. Session measurements below identify their backend.
 Do not change a workload's size or expected result silently: that changes
 the baseline. No performance claim follows from adding a type or a VM opcode.
 
@@ -46,14 +46,14 @@ uploads these files as an artifact.
 | vm_mixed_update_128 | nested record updates | both |
 | vm_enum_match_128 | enum matching | both |
 | vm_dynamic_128 | dynamic dispatch | both |
-| strings_200 | trim/split/length 200 times | typed interpreter |
-| array_build_scan_256 | value-preserving repeated push, then sum | typed interpreter |
-| array_u8_build_scan_128 | fixed-width array build and widening scan | typed interpreter |
+| strings_200 | trim/split/length 200 times | both |
+| array_build_scan_256 | value-preserving repeated push, then sum | both |
+| array_u8_build_scan_128 | fixed-width array build and widening scan | both |
 | array_mixed_scan_200 | union-valued array and equality | both |
-| nested_updates_200 | repeated path updates, verify original unchanged | typed interpreter |
+| nested_updates_200 | repeated path updates, verify original unchanged | both |
 | closure_lazy_200 | captured function, skipped failing lazy argument | both |
 | macro | hygienic expansion and arithmetic | both |
-| data_rows_300 | split rows, safe lookup, conversion, aggregate | typed interpreter |
+| data_rows_300 | split rows, safe lookup, conversion, aggregate | both |
 | repl_repeat | repeat a call in one prepared typed session | typed interpreter |
 | module_first_import | fresh session, check and initialize module | typed interpreter |
 | module_cached_import | same checked/initialized module in one session | typed interpreter |
@@ -136,8 +136,8 @@ go tool pprof -top -alloc_space /tmp/monkey-memory.pprof
 These profiles identify allocation/copy and CPU hotspots before considering
 contiguous arrays, representation changes or arithmetic specialization.
 Keep semantics unchanged: no mandatory user-visible manual copies or
-ownership syntax. Keep an interpreter-only workload when the VM cannot compile its complete
-source. A checked compile error never counts as a timing sample.
+ownership syntax. The correctness test checks both backends before timing.
+A checked compile error never counts as a timing sample.
 
 ## Recorded baseline
 
@@ -146,6 +146,8 @@ measured environment, all observed medians/ranges, artifact and initial
 bottleneck hypotheses. Use a stable-machine rerun for optimization decisions.
 
 [Interpreter, VM, storage and integer experiments (2026-12-15)](baselines/2026-12-15.md) cover the expanded fixtures and adoption decisions.
+
+[Closure lifetime and checked sessions (2026-12-16)](baselines/2026-12-16.md) compares live heap with allocation traffic.
 
 [Paired local measurements with fast-anything](baselines/2026-12-15-fast-anything.md)
 cover interpreter, VM, front end, storage, JIT and SMT, with paired intervals.
@@ -306,3 +308,28 @@ Check that the verification result lists both checks and exact stdout.
 The unconstrained `go run` experiment had no build or test checks. Neither
 run instruments arbitrary state or file writes in Go. Keep the CLI
 optional and avoid inputs with side effects.
+
+## Ordered dense arithmetic (#373)
+
+On an Apple M4 Pro, darwin/arm64, Go 1.27.5, the medians below compare
+the checked interpreter at f1eea68 with the i64 accumulator change.
+The timed loop includes input construction. Both existing fixtures use
+zero-filled i64 tensors. They measure the kernel plus runtime overhead.
+The vector fixture uses repeated nonzero elements.
+
+| Fixture | Before ns/op | After ns/op | Before B/op | After B/op | Before allocs/op | After allocs/op |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| sum 64×64, axis 0 | 170364 | 24839 | 104424 | 71656 | 4215 | 119 |
+| matmul 16×16 | 329211 | 38484 | 89864 | 24368 | 8517 | 328 |
+| 4 transposed 8×8 products | — | 24724 | — | 19336 | — | 327 |
+| vector product, 64 entries | — | 4757 | — | 9984 | — | 117 |
+
+```sh
+go test ./src/conformance -run '^$' -bench 'BenchmarkRuntimeArrayStorageDenseNumeric' -benchmem -count=5 -cpu=1 -benchtime=200ms
+```
+
+The specialized path keeps the running i64 value unboxed, preserving
+the scalar multiply and add checks separately. Other element types keep
+their ordered scalar operations. All storage modes use the same logical
+indexing, including for transposed and broadcast views. These figures
+support local specialization only. Storage defaults remain unchanged.

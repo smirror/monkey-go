@@ -42,16 +42,16 @@ type retentionFixture struct{
 // after retaining independent roots; report a signed delta per root. Noise
 // from the Go runtime may dominate tiny/empty roots, so do not make an
 // absolute byte-count assertion. No global fixture holds a base alive.
-func liveHeapPerRoot(create func()retentionRoot)float64{
+func liveHeapPerRoot[T any](create func()T, count int)float64{
 	var before,after runtime.MemStats
 	runtime.GC()
 	runtime.ReadMemStats(&before)
-	roots:=make([]retentionRoot,retentionRoots)
+	roots:=make([]T,count)
 	for i:=range roots{roots[i]=create()}
 	runtime.GC()
 	runtime.ReadMemStats(&after)
 	runtime.KeepAlive(roots)
-	return float64(int64(after.HeapAlloc)-int64(before.HeapAlloc))/retentionRoots
+	return float64(int64(after.HeapAlloc)-int64(before.HeapAlloc))/float64(count)
 }
 
 func BenchmarkRuntimeArrayStorageRetainedViews(b *testing.B){
@@ -86,7 +86,7 @@ func benchmarkRetentionFixture(b *testing.B,f retentionFixture){
 			for b.Loop(){root=create()}
 			if root.Len()!=tc.n{b.Fatal("retention fixture length mismatch")}
 			root=nil
-			b.ReportMetric(liveHeapPerRoot(create),"retained-B/root")
+			b.ReportMetric(liveHeapPerRoot(create,retentionRoots),"retained-B/root")
 		})
 	}
 }

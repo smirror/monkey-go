@@ -10,7 +10,7 @@ import (
 // Type grammar in annotations, aliases and explicit type arguments:
 // type = atom { "|" atom }
 // atom = primary { "?" }
-// primary = [ module "." ] name [ "[" type { "," type } "]" ]
+// primary = [ module "." ] name [ "<" type { "," type } ">" ]
 //
 //	| "[" type [ ";" ] "]" | "{" type ":" type "}"
 //	| "(" [ type [ "," [ type { "," type } [ "," ] ] ] ] ")"
@@ -124,14 +124,18 @@ func (p *Parser) parseNamedType(qualified bool) *ast.TypeExpression {
 		if !p.expectPeek(token.IDENT) { return nil }
 		named.Token = p.curToken
 	}
-	if !p.peekTokenIs(token.LBRACKET) {
+	if p.peekTokenIs(token.LBRACKET) {
+		p.legacyGeneric()
+		return nil
+	}
+	if !p.peekTokenIs(token.LT) {
 		return named
 	}
 	return p.parseNamedTypeArguments(named)
 }
 
 func (p *Parser) parseNamedTypeArguments(named *ast.TypeExpression) *ast.TypeExpression {
-	p.nextToken()
+	p.openAngle()
 	for {
 		p.nextToken()
 		arg := p.parseType()
@@ -147,7 +151,7 @@ func (p *Parser) parseNamedTypeArguments(named *ast.TypeExpression) *ast.TypeExp
 			return p.parseFixedSequenceRank(named)
 		}
 	}
-	if !p.expectPeek(token.RBRACKET) {
+	if !p.closeAngle() {
 		return nil
 	}
 	return named
@@ -262,12 +266,12 @@ func (p *Parser) hasFixedSequenceRank(named *ast.TypeExpression) bool {
 // Other fixed ranks retain a value parameter on the named type syntax.
 func (p *Parser) parseFixedSequenceRank(named *ast.TypeExpression) *ast.TypeExpression {
 	p.nextToken()
-	rank, err := strconv.ParseUint(p.curToken.Literal, 0, 64)
+	rank, err := strconv.ParseUint(p.integerText(), 0, 64)
 	if err != nil || rank > types.MaxSourceTensorRank {
 		p.addError("invalid Tensor rank literal: expected rank 0..64", p.curToken)
 		return nil
 	}
-	if !p.expectPeek(token.RBRACKET) { return nil }
+	if !p.closeAngle() { return nil }
 	switch rank {
 	case 1:
 		return shorthandType(named.Token, "Array", named.Arguments[0])

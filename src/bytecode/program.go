@@ -16,6 +16,7 @@ type Program struct {
 	Constants []Literal
 	Spans []token.Span
 	CallNames map[int]string // optional source spelling for entered call frames
+	MacroSites []MacroSite
 	Slots uint32
 	Functions []Function
 	Templates []Template
@@ -35,6 +36,7 @@ func (p *Program) Validate() error {
 		return err
 	}
 	count := len(p.Code)/InstructionWidth
+	if err:=p.validateMacroSites(count);err!=nil{return err}
 	if err:=p.validateFunctions(count);err!=nil{return err}
 	if err:=p.validateModules(count);err!=nil{return err}
 	for pc,name:=range p.CallNames{

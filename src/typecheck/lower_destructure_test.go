@@ -8,7 +8,7 @@ import (
 )
 
 func TestLowerDestructurePreservesEveryBindingIdentity(t *testing.T) {
-	checked := engine.AnalyzeTypes("lower.mk", "let (x,(y,_)): Tuple[f64,Tuple[String,Bool]]=(42,(\"text\",true));")
+	checked := engine.AnalyzeTypes("lower.mk", "let (x,(y,_)): Tuple<f64,Tuple<String,Bool>>=(42,(\"text\",true));")
 	if len(checked.Diagnostics) != 0 {
 		t.Fatal(checked.Diagnostics)
 	}

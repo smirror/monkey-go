@@ -6,12 +6,12 @@ import (
 )
 
 func TestBareRecordLiteralSyntax(t *testing.T) {
-	p := parseLocatedProgram(t, "let p=lib.Box[Array[i64]]{value:[42]}; p.value")
+	p := parseLocatedProgram(t, "let p=lib.Box<Array<i64>>{value:[42]}; p.value")
 	v := p.Statements[0].(*ast.LetStatement).Value.(*ast.RecordLiteral)
-	if v.Type.String() != "lib.Box[Array[i64]]" || len(v.Fields) != 1 {
+	if v.Type.String() != "lib.Box<Array<i64>>" || len(v.Fields) != 1 {
 		t.Fatal(v)
 	}
-	checkSpanText(t, v.Span(), "lib.Box[Array[i64]]{value:[42]}")
+	checkSpanText(t, v.Span(), "lib.Box<Array<i64>>{value:[42]}")
 }
 
 func TestRecordBracesDoNotConsumeControlBodies(t *testing.T) {

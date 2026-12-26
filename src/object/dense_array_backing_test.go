@@ -24,6 +24,9 @@ func checkArrayTensorSnapshot(t *testing.T,a *Array,tensor *Tensor) {
 	matrix,_:=tensor.Reshape([]int{2,2})
 	view,_:=matrix.Transpose([]int64{1,0})
 	assertDenseValues(t,view,[]int{2,2},1,3,2,4)
+	lanes,ok:=view.Reduction(1,4)
+	if !ok {t.Fatal("reduction failed")}
+	if got,valid:=lanes.At(0,1);!valid||got.Inspect()!="3"{t.Fatal("wrong transposed lane")}
 	changed,_:=matrix.With(&Integer{99},0,1)
 	assertDenseValues(t,changed,[]int{2,2},1,99,3,4)
 	assertDenseValues(t,matrix,[]int{2,2},1,2,3,4)

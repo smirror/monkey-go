@@ -57,6 +57,9 @@ func (c *checker) parameterType(param *ast.Identifier, expected *types.Type) *ty
 	if expected != nil {
 		return expected
 	}
+	if input := c.inferredParameter(param); input != nil {
+		return input
+	}
 	return types.FreshVariable()
 }
 
@@ -82,7 +85,7 @@ func (c *checker) namedFunction(node *ast.LetStatement, fn *ast.FunctionLiteral,
 
 func (c *checker) function(node *ast.FunctionLiteral, expected *types.Type) *types.Type {
 	if len(node.TypeParameters) != 0 {
-		return c.checkExplicitGeneric(node, nil, false)
+		return c.checkExplicitGeneric(node, nil, false, 0)
 	}
 	typ:=c.functionBody(node,c.shape(node,expected))
 	c.result.functionTemplates[node]=typ
@@ -92,6 +95,9 @@ func (c *checker) function(node *ast.FunctionLiteral, expected *types.Type) *typ
 func (c *checker) functionBody(node *ast.FunctionLiteral, shape functionShape) *types.Type {
 	for i, param := range node.Parameters {
 		c.bind(param, shape.params[i].Type)
+	}
+	if node.Contract != nil {
+		c.checkContract(node.Contract, shape.result)
 	}
 	ret := &returns{}
 	if shape.explicitResult {
@@ -104,11 +110,37 @@ func (c *checker) functionBody(node *ast.FunctionLiteral, shape functionShape) *
 	if shape.explicitResult {
 		c.require(inferred, shape.result, node.Body.Span())
 	} else if inferred != nil {
-		if err := c.solver.Unify(shape.result, inferred); err != nil {
+		if err := c.solver.Unify(shape.result, c.baseResult(shape.result, inferred)); err != nil {
 			c.errorAt(node.Span(), "incompatible inferred return type")
 		}
 	}
 	typ := c.solver.Resolve(functionType(shape.params, shape.result))
 	c.checkRigidScope(typ, node.Span())
 	return c.note(node, typ)
+}
+
+func (c *checker) checkContract(contract *ast.Contract, result *types.Type) {
+	if contract.Requires != nil {
+		c.blockExpected(contract.Requires, types.Bool, &returns{contract: true})
+	}
+	if contract.Ensures != nil {
+		c.bind(contract.Result, result)
+		c.blockExpected(contract.Ensures, types.Bool, &returns{contract: true})
+	}
+}
+
+// The least solution of R = A | R is A. Nested occurrences (e.g. Array<R>)
+// must still pass the solver's occurs check.
+func (c *checker) baseResult(result, inferred *types.Type) *types.Type {
+	result = c.solver.Resolve(result)
+	if result.Kind() != types.Variable || inferred.Kind() != types.Union {
+		return inferred
+	}
+	members := inferred.Arguments()
+	for i, member := range members {
+		if types.Equal(result, member) {
+			return c.join(append(members[:i], members[i+1:]...)...)
+		}
+	}
+	return inferred
 }

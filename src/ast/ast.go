@@ -320,6 +320,7 @@ type WhileStatement struct {
 	SourceLocation
 	Token     token.Token // while
 	Label     LoopLabel
+	Pattern   *Pattern // optional while let, tested against Condition
 	Condition Expression
 	Body      *BlockStatement
 }
@@ -329,6 +330,9 @@ func (ws *WhileStatement) TokenLiteral() string { return ws.Token.Literal }
 func (ws *WhileStatement) String() string {
 	var out bytes.Buffer
 	out.WriteString(ws.Label.prefix() + "while ")
+	if ws.Pattern != nil {
+		out.WriteString("let " + ws.Pattern.String() + " = ")
+	}
 	if ws.Condition != nil {
 		out.WriteString(ws.Condition.String())
 	}
@@ -364,12 +368,24 @@ type FunctionLiteral struct {
 	TypeParameters []*TypeExpression // declared names, separate from value parameters
 	Parameters     []*Identifier
 	ReturnType     *TypeExpression
+	Contract       *Contract
 	Body           *BlockStatement
 	CheckedSignature *types.Type // lowered callable template; nil in unchecked syntax
+	LocalCaptures []Symbol // immutable selection on a checked function; nil keeps dynamic lookup
 }
 
 func (fl *FunctionLiteral) expressionNode()      {}
 func (fl *FunctionLiteral) TokenLiteral() string { return fl.Token.Literal }
+// FunctionDisplay is the runtime representation shared by both engines.
+
+func FunctionDisplay(parameters []*Identifier, body *BlockStatement) string {
+	params := make([]string, len(parameters))
+	for i, p := range parameters {
+		params[i] = p.ParameterString()
+	}
+	return "fn(" + strings.Join(params, ",") + "){\n" + body.String() + "\n}"
+}
+
 func (fl *FunctionLiteral) String() string {
 	var out bytes.Buffer
 
@@ -380,12 +396,17 @@ func (fl *FunctionLiteral) String() string {
 
 	out.WriteString(fl.TokenLiteral())
 	if len(fl.TypeParameters) != 0 {
-		out.WriteString("[" + typeStrings(fl.TypeParameters, ", ") + "]")
+		out.WriteString("<" + typeStrings(fl.TypeParameters, ", ") + ">")
 	}
 	out.WriteString("(")
 	out.WriteString(strings.Join(params, ", "))
 	out.WriteString(")")
 	out.WriteString(annotationString(" -> ", fl.ReturnType))
+	if fl.Contract != nil {
+		out.WriteString(fl.Contract.String())
+		out.WriteString(" { " + fl.Body.String() + " }")
+		return out.String()
+	}
 	out.WriteString(fl.Body.String())
 
 	return out.String()
@@ -441,10 +462,10 @@ type CallExpression struct {
 	ConstrainedMethod bool // checked constrained/imported method, resolved by nominal receiver identity
 	ConversionTarget *types.Type // checked static scalar conversion, no runtime receiver
 	NumericParseTarget *types.Type // checked Type.parse call, no runtime receiver
-	TensorZerosTarget *types.Type // checked numeric Tensor.zeros[T], no runtime receiver
+	TensorZerosTarget *types.Type // checked numeric Tensor.zeros<T>, no runtime receiver
 	TensorRankResult *types.Type // inferred constructor result
 	TensorNarrowTarget *types.Type // checked explicit Tensor rank conversion
-	BuiltinTarget string // checked Option/Result tag, independent of lexical value bindings
+	BuiltinTarget string // checked builtin constructor, independent of lexical value bindings
 	CheckedSignature *types.Type // checked callable instance, including receiver for methods
 }
 
@@ -505,7 +526,7 @@ type IndexExpression struct {
 	Left          Expression
 	Index             Expression        // first coordinate; nil for type-only call syntax
 	AdditionalIndices []Expression      // remaining coordinates in the same brackets
-	TypeArguments     []*TypeExpression // candidate before a named/member call or member access
+	TypeArguments     []*TypeExpression // explicit arguments, mutually exclusive with Index
 }
 
 func (ie *IndexExpression) expressionNode()      {}
@@ -515,15 +536,14 @@ func (ie *IndexExpression) String() string {
 
 	out.WriteString("(")
 	out.WriteString(ie.Left.String())
+	if ie.Index == nil {
+		return out.String() + "<" + typeStrings(ie.TypeArguments, ", ") + ">)"
+	}
 	out.WriteString("[")
-	if ie.Index != nil {
-		out.WriteString(ie.Index.String())
-		for _, index := range ie.AdditionalIndices {
-			out.WriteString(", ")
-			out.WriteString(index.String())
-		}
-	} else {
-		out.WriteString(typeStrings(ie.TypeArguments, ", "))
+	out.WriteString(ie.Index.String())
+	for _, index := range ie.AdditionalIndices {
+		out.WriteString(", ")
+		out.WriteString(index.String())
 	}
 	out.WriteString("])")
 

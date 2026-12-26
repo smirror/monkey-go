@@ -1,4 +1,4 @@
-// Package diagnostic formats structured language errors without evaluating code.
+// Package diagnostic formats structured language errors and warnings without evaluating code.
 package diagnostic
 
 import (
@@ -14,6 +14,7 @@ import (
 type Kind string
 
 const (
+	Warning Kind = "warning"
 	Syntax  Kind = "syntax"
 	Runtime Kind = "runtime"
 	Macro   Kind = "macro"
@@ -45,14 +46,16 @@ func Write(out io.Writer, d Diagnostic) error {
 // excerpts mark the range inline without relying on terminal cell widths.
 func Format(d Diagnostic) string {
 	var out strings.Builder
-	kind := string(d.Kind)
-	if kind != "" {
-		kind += " "
+	label := "error"
+	if d.Kind == Warning {
+		label = "warning"
+	} else if d.Kind != "" {
+		label = string(d.Kind) + " error"
 	}
 	if where := location(d.Span); where != "" {
 		out.WriteString(where + ": ")
 	}
-	out.WriteString(kind + "error: " + displayText(d.Message) + "\n")
+	out.WriteString(label + ": " + displayText(d.Message) + "\n")
 	out.WriteString(excerpt(d.Span))
 	for _, frame := range d.Stack {
 		out.WriteString("  at " + displayText(frame.Name))

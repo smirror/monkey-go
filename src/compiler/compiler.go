@@ -38,6 +38,8 @@ type compiler struct {
 	genericTemplates map[semantic.BindingID]genericTemplate
 	methodSlots map[semantic.BindingID]uint32
 	instances map[genericInstance]uint32
+	available []genericTemplate
+	demands []genericDemand
 	failure *diagnostic.Diagnostic
 }
 
@@ -90,6 +92,22 @@ func (c *compiler) emit(op bytecode.Opcode, arg uint32, span token.Span) int {
 	return index
 }
 
+// Only the inline block runs inside this expansion. Function and thunk
+// bodies are compiled later and carry their own call sites.
+func (c *compiler) macroExpansion(n *ast.MacroExpansion) {
+	if n.Call == nil || n.Call.Function == nil {
+		c.fail(n, "missing macro call site")
+		return
+	}
+	index := len(c.program.MacroSites)
+	c.program.MacroSites = append(c.program.MacroSites, bytecode.MacroSite{
+		Start: len(c.instructions),
+		Frame: diagnostic.Frame{Name: n.Call.Function.String(), Span: n.Call.Span()},
+	})
+	c.block(n.Body)
+	c.program.MacroSites[index].End = len(c.instructions)
+}
+
 func (c *compiler) patch(index int) {
 	c.instructions[index].Arg = uint32(len(c.instructions))
 }
@@ -104,4 +122,15 @@ func (c *compiler) fail(node ast.Node, format string, args ...any) {
 	if c.failure == nil {
 		c.failure = &diagnostic.Diagnostic{Kind: DiagnosticKind, Message: fmt.Sprintf(format, args...), Span: node.Span()}
 	}
+}
+
+func (c *compiler) typeTarget(target *types.Type) uint32 {
+	for i, t := range c.program.TypeTargets {
+		if types.Equal(t, target) {
+			return uint32(i)
+		}
+	}
+	i := uint32(len(c.program.TypeTargets))
+	c.program.TypeTargets = append(c.program.TypeTargets, target)
+	return i
 }

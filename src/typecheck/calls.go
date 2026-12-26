@@ -10,13 +10,13 @@ func (c *checker) call(node *ast.CallExpression, expected *types.Type, ret *retu
 	if c.result.Analysis.TypeCalls[node] { return c.typeConversion(node,ret) }
 	if index, ok := node.Function.(*ast.IndexExpression); ok {
 		if c.result.Analysis.TypeApplications[index] {return c.explicitCall(node,index,ret)}
-		if c.result.Analysis.MemberBrackets[index]!=nil {return c.memberBracketCall(node,index,ret)}
+		if c.result.Analysis.MemberBrackets[index] {return c.memberBracketCall(node,index,ret)}
 	}
 	if field, ok := node.Function.(*ast.FieldExpression); ok {
 		return c.memberCall(node, field, expected, ret)
 	}
 	if name := c.builtinName(node.Function); name != "" {
-		if name=="import" && c.imports!=nil {
+		if name == "import" {
 			return c.staticImport(node)
 		}
 		return c.builtinCall(name, node, expected, ret)
@@ -34,7 +34,7 @@ func (c *checker) builtinName(expr ast.Expression) string {
 		return ""
 	}
 	binding := c.result.Analysis.Bindings[c.result.Analysis.References[name].Binding]
-	if binding.Kind == semantic.BuiltinBinding {
+	if binding.Kind == semantic.BuiltinBinding && c.bindings[binding.ID] == nil {
 		return binding.Symbol.Name
 	}
 	return ""
@@ -43,14 +43,16 @@ func (c *checker) builtinName(expr ast.Expression) string {
 func (c *checker) callFunction(node *ast.CallExpression, fn *types.Type, ret *returns) *types.Type {
 	fn = c.solver.Resolve(fn)
 	if fn.Kind() == types.Quantified {
+		c.result.polymorphicSources[node.Function]=fn
 		fn = c.instantiate(fn,node.Span())
 		c.note(node.Function, fn)
 	}
-	if fn.Kind() == types.Never {
+	if fn.Kind() == types.Never || fn == nil {
 		return fn
 	}
 	if fn.Kind() != types.Function {
-		c.errorAt(node.Function.Span(), "cannot call %s; annotate callable parameters", Display(fn))
+		c.needShape(fn)
+		c.errorAt(node.Function.Span(), "cannot call %s%s", Display(fn), callHint(fn))
 		return nil
 	}
 	params := fn.Parameters()

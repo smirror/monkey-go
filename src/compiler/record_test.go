@@ -16,10 +16,10 @@ func TestVMRecordValues(t *testing.T) {
 		`struct P{x:i64}; let a=P{x:42}; let mut b=a; b=P{x:0}; (a.x,b.x)`,
 		`struct P{x:i64}; P{x:42}==P{x:42}`,
 		`struct P{x:i64}; P{x:42}!=P{x:41}`,
-		`struct Box[T]{value:T}; Box[i64]{value:42}.value`,
-		`struct Box[T]{value:T}; fn wrap[T](x:T)->Box[T]{Box[T]{value:x}}; wrap(42).value`,
+		`struct Box<T>{value:T}; Box<i64>{value:42}.value`,
+		`struct Box<T>{value:T}; fn wrap<T>(x:T)->Box<T>{Box<T>{value:x}}; wrap(42).value`,
 		`struct Inner{x:i64}; struct Outer{p:Inner}; Outer{p:Inner{x:42}}.p.x`,
-		`struct Node{value:i64,children:Array[Node]}; Node{value:42,children:[]}.value`,
+		`struct Node{value:i64,children:Array<Node>}; Node{value:42,children:[]}.value`,
 	} {
 		t.Run(source,func(t *testing.T){assertDestructureParity(t,source)})
 	}
@@ -31,7 +31,7 @@ func TestVMStructPatterns(t *testing.T) {
 		`struct P{x:i64,y:i64}; let P{x}=P{x:42,y:0}; x`,
 		`struct P{x:i64,y:i64}; let mut P{x,y}=P{x:20,y:22}; x+=1; x+y`,
 		`struct P{x:i64}; let (P{x},y)=(P{x:20},22); x+y`,
-		`struct Box[T]{value:T}; let Box[i64]{value}=Box[i64]{value:42}; value`,
+		`struct Box<T>{value:T}; let Box<i64>{value}=Box<i64>{value:42}; value`,
 		`struct P{x:i64,y:i64}; let mut total=0; for P{x,y} in [P{x:20,y:22}]{total+=x+y};total`,
 		`struct P{x:i64,y:i64}; let mut total=0; for mut P{x,y} in [P{x:20,y:22}]{x+=1;total+=x+y};total`,
 		`struct P{x:i64}; let mut f=fn(){0}; let mut g=fn(){0};for P{x} in [P{x:1},P{x:2}]{if x==1{f=fn(){x}}else{g=fn(){x}}}; (f(),g())`,

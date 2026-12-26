@@ -122,7 +122,27 @@ func (r *resolver) function(node *ast.FunctionLiteral, ctx context) {
 		id := r.declare(declaration{name: param, kind: ParameterBinding, mutable: param.Mutable}, local)
 		r.recordAnnotatedSignature(id, param.Annotation)
 	}
+	if node.Contract != nil {
+		r.contract(node.Contract, local)
+	}
 	r.block(node.Body, local)
+}
+
+func (r *resolver) contract(c *ast.Contract, local context) {
+	if local.scope.outer.info.ID != rootScopeID {
+		r.errorAt(c.Span(), "contracts require a top-level function")
+		return
+	}
+	local.contract = true
+	r.block(c.Requires, local)
+	if c.Ensures == nil {
+		return
+	}
+	// The result has no slot in the executable function.
+	post := r.enterFrame(local, FunctionFrame, FunctionScope)
+	post.contract = true
+	r.declare(declaration{name: c.Result, kind: ParameterBinding}, post)
+	r.block(c.Ensures, post)
 }
 
 func (r *resolver) functionSignature(node *ast.FunctionLiteral) signature {

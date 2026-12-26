@@ -14,10 +14,18 @@ var operations = map[string]string{
 	"reverse": "reverse",
 	"keys": "keys",
 	"entries": "entries",
+	"remove": "remove",
+	"merge": "merge",
 	"values": "values",
 	"map": "map",
 	"iter": "iter",
+	"enumerate": "enumerate",
+	"zip": "zip",
+	"flatMap": "flatMap",
 	"collect": "collect",
+	"next": "next",
+	"close": "close",
+	"use": "use",
 	"take": "take",
 	"filter": "filter",
 	"sort": "sort",
@@ -39,6 +47,7 @@ var operations = map[string]string{
 	"sub": "dense_sub",
 	"mul": "dense_mul",
 	"div": "dense_div",
+	"format": "format",
 	"contains": "contains",
 	"startsWith": "startsWith",
 	"endsWith": "endsWith",
@@ -75,5 +84,12 @@ func DenseNumeric(op string)bool{
 	switch op {
 	case "dense_sum","dense_min","dense_max","dense_matmul","dense_add","dense_sub","dense_mul","dense_div":return true
 	default:return false
+	}
+}
+// TypedSequence operations restore the physical representation of the checked result.
+func TypedSequence(op string)bool{
+	switch op{
+	case "reshape","broadcast_to":return true
+	default:return DenseNumeric(op)
 	}
 }

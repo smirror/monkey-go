@@ -49,7 +49,7 @@ func TestRecordKeywordsRemainContextual(t *testing.T) {
 
 func TestRemovedRecordPrefixRejected(t *testing.T) {
 	for _, source := range []string{
-		"new P{x:42}", "new lib.P{x:42}", "new Box[i64]{value:42}",
+		"new P{x:42}", "new lib.P{x:42}", "new Box<i64>{value:42}",
 		"let p=new P{x:42}", "match new P{x:42} { _=>0 }", "new P",
 	} {
 		t.Run(source,func(t *testing.T){

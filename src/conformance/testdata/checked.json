@@ -1,0 +1,427 @@
+{
+  "array-direct-index": [
+    {
+      "diagnostics": [
+        {
+          "kind": "type",
+          "message": "operator + is not defined for Union<None,i64> and i64; handle None with match before using this value",
+          "file": "case.mk",
+          "line": 1,
+          "column": 1
+        }
+      ],
+      "migrate": "[10, 20, 30].get(-1).unwrapOr(0) + 1"
+    }
+  ],
+  "array-missing": [
+    {
+      "diagnostics": [
+        {
+          "kind": "type",
+          "message": "cannot infer type; annotate the array element type",
+          "file": "case.mk",
+          "line": 1,
+          "column": 1
+        }
+      ],
+      "migrate": "let xs: Array<i64> = []; xs[0]"
+    }
+  ],
+  "present-none": [
+    {
+      "diagnostics": [
+        {
+          "kind": "type",
+          "message": "cannot infer type; annotate the array element type",
+          "file": "case.mk",
+          "line": 1,
+          "column": 36
+        }
+      ],
+      "migrate": "let xs: Array<None> = []; [none()].get(0) == some(none()) && xs.get(0) == none()"
+    }
+  ],
+  "rest-empty": [
+    {
+      "diagnostics": [
+        {
+          "kind": "type",
+          "message": "cannot infer type; annotate the array element type",
+          "file": "case.mk",
+          "line": 1,
+          "column": 1
+        }
+      ],
+      "migrate": "let xs: Array<i64> = []; xs.rest()"
+    }
+  ],
+  "first-empty": [
+    {
+      "diagnostics": [
+        {
+          "kind": "type",
+          "message": "cannot infer type; annotate the array element type",
+          "file": "case.mk",
+          "line": 1,
+          "column": 1
+        }
+      ],
+      "migrate": "let xs: Array<i64> = []; xs.first()"
+    }
+  ],
+  "truthiness": [
+    {
+      "diagnostics": [
+        {
+          "kind": "type",
+          "message": "cannot assign i64 to Bool",
+          "file": "case.mk",
+          "line": 1,
+          "column": 2
+        },
+        {
+          "kind": "type",
+          "message": "cannot assign None to Bool",
+          "file": "case.mk",
+          "line": 1,
+          "column": 17
+        },
+        {
+          "kind": "type",
+          "message": "cannot assign Result<Never,i64> to Bool",
+          "file": "case.mk",
+          "line": 1,
+          "column": 37
+        }
+      ],
+      "migrate": "fn truth(x){ x != false && x != () }; truth(0) && truth(none()) && truth(err(1))"
+    }
+  ],
+  "short-circuit": [
+    {
+      "diagnostics": [
+        {
+          "kind": "semantic",
+          "message": "identifier not found: missing",
+          "file": "case.mk",
+          "line": 1,
+          "column": 10
+        }
+      ],
+      "migrate": "false && (1 / 0 == 0) || true"
+    }
+  ],
+  "dynamic-binding": [
+    {
+      "diagnostics": [
+        {
+          "kind": "type",
+          "message": "cannot assign String to i64",
+          "file": "case.mk",
+          "line": 1,
+          "column": 20
+        }
+      ],
+      "migrate": "let mut x: i64 | String = 1; x = \"text\"; type(x)"
+    }
+  ],
+  "stable-sort": [
+    {
+      "diagnostics": [
+        {
+          "kind": "type",
+          "message": "operator < is not defined for Union<None,String,i64> and Union<None,String,i64>; handle None with match before using this value",
+          "file": "case.mk",
+          "line": 1,
+          "column": 48
+        }
+      ],
+      "migrate": "[(1,\"a\"), (0,\"b\"), (1,\"c\")].sort(fn(a,b){a[0] < b[0]}).map(fn(t){[t[0],t[1]]})"
+    }
+  ],
+  "unicode-diagnostic": [
+    {
+      "diagnostics": [
+        {
+          "kind": "type",
+          "message": "operator + is not defined for String and i64",
+          "file": "case.mk",
+          "line": 1,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "unknown-identifier": [
+    {
+      "diagnostics": [
+        {
+          "kind": "semantic",
+          "message": "identifier not found: missing",
+          "file": "case.mk",
+          "line": 1,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "invalid-index-type": [
+    {
+      "diagnostics": [
+        {
+          "kind": "type",
+          "message": "cannot assign Bool to i64",
+          "file": "case.mk",
+          "line": 1,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "result-recovery": [
+    {
+      "diagnostics": [
+        {
+          "kind": "semantic",
+          "message": "identifier not found: missing",
+          "file": "case.mk",
+          "line": 1,
+          "column": 26
+        }
+      ],
+      "migrate": "let r: Result<i64,String> = err(\"x\"); r.andThen(fn(x){ok(1/x)}).orElse(fn(e){ok(e+\"!\")})"
+    }
+  ],
+  "module-default-denied": [
+    {
+      "diagnostics": [
+        {
+          "kind": "type",
+          "message": "module loading is disabled; supply a module source",
+          "file": "case.mk",
+          "line": 1,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "module-relative-cache": [
+    {
+      "diagnostics": [
+        {
+          "kind": "type",
+          "message": "cannot index module common.mk; access module exports with .name",
+          "file": "app/lib.mk",
+          "line": 1,
+          "column": 64,
+          "stack": [
+            {
+              "name": "import",
+              "file": "app/main.mk",
+              "line": 1,
+              "column": 11
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "diagnostics": [
+        {
+          "kind": "semantic",
+          "message": "identifier not found: lib",
+          "file": "next.mk",
+          "line": 1,
+          "column": 23
+        }
+      ]
+    },
+    {
+      "diagnostics": [
+        {
+          "kind": "semantic",
+          "message": "identifier not found: lib",
+          "file": "next.mk",
+          "line": 1,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "module-initialization-error": [
+    {
+      "diagnostics": [
+        {
+          "kind": "type",
+          "message": "typed module must end with a literal export map",
+          "file": "lib.mk",
+          "line": 1,
+          "column": 1,
+          "stack": [
+            {
+              "name": "import",
+              "file": "case.mk",
+              "line": 1,
+              "column": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "module-missing": [
+    {
+      "diagnostics": [
+        {
+          "kind": "type",
+          "message": "cannot import missing.mk: not_found",
+          "file": "case.mk",
+          "line": 1,
+          "column": 1,
+          "stack": [
+            {
+              "name": "import",
+              "file": "case.mk",
+              "line": 1,
+              "column": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "unit-option-distinction": [
+    {
+      "diagnostics": [
+        {
+          "kind": "type",
+          "message": "cannot infer type; annotate the array element type",
+          "file": "case.mk",
+          "line": 1,
+          "column": 28
+        }
+      ],
+      "migrate": "let xs: Array<Unit> = []; [()].get(0) == some(()) && xs.get(0) == none() && () != none()"
+    }
+  ],
+  "fresh-loop-capture": [
+    {
+      "diagnostics": [
+        {
+          "kind": "type",
+          "message": "cannot call Union<None,fn()->i64>; handle None with match before using this value",
+          "file": "case.mk",
+          "line": 1,
+          "column": 67
+        },
+        {
+          "kind": "type",
+          "message": "cannot call Union<None,fn()->i64>; handle None with match before using this value",
+          "file": "case.mk",
+          "line": 1,
+          "column": 83
+        },
+        {
+          "kind": "type",
+          "message": "cannot call Union<None,fn()->i64>; handle None with match before using this value",
+          "file": "case.mk",
+          "line": 1,
+          "column": 98
+        }
+      ],
+      "migrate": "let mut fs = []; for i in [1,2,3] { fs = fs.push(fn(){i}); } fn read(n:i64) { fs.get(n).unwrapOr(fn(){0})() }; read(0)*100 + read(1)*10 + read(2)"
+    }
+  ],
+  "immutable-assignment": [
+    {
+      "diagnostics": [
+        {
+          "kind": "semantic",
+          "message": "cannot assign to immutable binding: x",
+          "file": "case.mk",
+          "line": 1,
+          "column": 12
+        }
+      ]
+    }
+  ],
+  "immutable-compound": [
+    {
+      "diagnostics": [
+        {
+          "kind": "semantic",
+          "message": "cannot assign to immutable binding: x",
+          "file": "case.mk",
+          "line": 1,
+          "column": 12
+        }
+      ]
+    }
+  ],
+  "label-continue-from-iterable": [
+    {
+      "diagnostics": [
+        {
+          "kind": "semantic",
+          "message": "identifier not found: missing",
+          "file": "case.mk",
+          "line": 1,
+          "column": 102
+        }
+      ],
+      "migrate": "let mut n = 0; outer: for i in [1,2] { for j in if true { n += i; continue outer; } else { [0] } { 1 / 0; } n += 100; } n"
+    }
+  ],
+  "annotated-let-not-unchecked": [
+    {
+      "value": {
+        "type": "INTEGER",
+        "inspect": "42"
+      }
+    }
+  ],
+  "annotated-function-not-unchecked": [
+    {
+      "value": {
+        "type": "INTEGER",
+        "inspect": "1"
+      }
+    }
+  ],
+  "annotated-result-not-unchecked": [
+    {
+      "value": {
+        "type": "FUNCTION",
+        "inspect": "fn(){\n\n}"
+      }
+    }
+  ],
+  "match-nested-option": [
+    {
+      "diagnostics": [
+        {
+          "kind": "type",
+          "message": "unreachable or incompatible match pattern: Some(Some(x))",
+          "file": "case.mk",
+          "line": 1,
+          "column": 22
+        }
+      ],
+      "migrate": "let o: Option<Option<i64>> = some(none()); match o { Some(Some(x)) => x, Some(None) => 42, None => 0 }"
+    }
+  ],
+  "match-result-payload": [
+    {
+      "diagnostics": [
+        {
+          "kind": "type",
+          "message": "unreachable or incompatible match pattern: Ok(v)",
+          "file": "case.mk",
+          "line": 1,
+          "column": 20
+        }
+      ],
+      "migrate": "let r: Result<i64,String> = err(\"bad\"); match r { Ok(v) => v, Err(e) => e }"
+    }
+  ]
+}

@@ -3,6 +3,7 @@ package compiler_test
 import (
 	"bytes"
 	"monkey-go/src/compiler"
+	"monkey-go/src/bytecode"
 	"monkey-go/src/engine"
 	"monkey-go/src/object"
 	"monkey-go/src/vm"
@@ -45,13 +46,13 @@ func TestCheckedBytecodeMatchesInterpreter(t *testing.T) {
 		"false && (1 / 0 == 1)", "true || (1 / 0 == 1)", "true && false", "false || true",
 		"return 42; 7", "if (true) { return 42; }; 0", "return;",
 		"let flag = true; 1 + if (flag) { return 42; } else { 2 }",
-		"[1, 2, 3]", "let xs: Array[i64] = []; xs", "[1, 2][-1]", "\"日本\"[1]", "[1][10]",
+		"[1, 2, 3]", "let xs: Array<i64> = []; xs", "[1, 2][-1]", "\"日本\"[1]", "[1][10]",
 		`let h = {1: 20, 2: 22}; h[2]`,
 		`let h = {1: 20, 1: 42}; h[1]`,
 		`let h = {"日本": 42}; h["日本"]`,
 		`let h = {true: 42, false: 0}; h[true]`,
 		`let h = {1: 42}; h[2]`,
-		`let h: HashMap[i64, i64] = {}; h[1]`,
+		`let h: HashMap<i64, i64> = {}; h[1]`,
 		`let h = {2: [1, 42], 1: [2, 3]}; h`,
 		`let h = {1: 20, 2: 22}; let mut other = h; other = {1: 42}; h[1]`,
 		`let mut n = 0; let h = {(n = n + 1): (n = n + 1), (n = n + 1): (n = n + 1)}; h[3]`,
@@ -102,7 +103,7 @@ func TestCheckedBytecodeRuntimeErrors(t *testing.T) {
 }
 
 func TestCompilerRejectsUnsupportedAndUncheckedSource(t *testing.T) {
-	for _, source := range []string{"1 + true", "fn[T](x: T) -> T { x }", "[1,2][:1]"} {
+	for _, source := range []string{"1 + true", "fn<T>(x: T) -> T { 1 }", "["+strings.Repeat("1,",bytecode.MaxStack)+"1;]"} {
 		t.Run(source, func(t *testing.T) {
 			if p, reports := compiler.Compile(engine.AnalyzeTypes("vm.mk", source)); p != nil || len(reports) == 0 {
 				t.Fatal("unsupported source compiled")
@@ -153,10 +154,10 @@ func TestCheckedConstantPoolUsesFoldedInitializers(t *testing.T) {
 
 func TestFixedWidthAndWideLiteralBackendParity(t *testing.T) {
 	for _,source:=range []string{
-		"let x:i32=42; x","let x:f32=0.1; x","const x:u8=42; x","const a:Array[u8]=[1,2]; a","u32(42)",
+		"let x:i32=42; x","let x:f32=0.1; x","const x:u8=42; x","const a:Array<u8>=[1,2]; a","u32(42)",
 		"let x:u64=18446744073709551615; x",
 		"const x:i128=-170141183460469231731687303715884105728; x",
-		"const a:Array[u128]=[18446744073709551616]; a",
+		"const a:Array<u128>=[18446744073709551616]; a",
 		"-9223372036854775808","let x:f64=18446744073709551616; x",
 	} {
 		checked:=engine.AnalyzeTypes("fixed.mk",source)

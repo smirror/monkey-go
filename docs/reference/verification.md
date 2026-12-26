@@ -1,7 +1,7 @@
 # SMT verification
 
 Install Z3 and make `z3` available on PATH. The optional verifier uses
-ordinary Monkey functions as specifications and sends SMT-LIB to Z3.
+inline clauses or separate predicate functions and sends SMT-LIB to Z3.
 Running, checking and building Monkey do not require Z3.
 
 ## Verify arithmetic safety
@@ -20,6 +20,22 @@ The verifier checks every valid input of the declared parameter types.
 This example fails because a smaller a can underflow when subtracting b.
 
 ## Preconditions and postconditions
+
+```text
+fn withdraw(balance: u64, amount: u64) -> u64
+    requires { amount <= balance }
+    ensures(result) { result + amount == balance }
+{ balance - amount }
+```
+
+```sh
+./monkey verify --function withdraw program.mk
+```
+
+See [function syntax](language-spec.md#functions) for the inline expression
+subset. For reusable predicates or specifications with helper calls, select ordinary
+functions by name in the entry file. The following program has the same
+proof obligations.
 
 ```monkey
 fn allowed(balance: u64, amount: u64) {
@@ -45,14 +61,44 @@ return Bool. The precondition must itself be safe for all inputs. For
 every input satisfying it, the selected function and postcondition must
 finish without arithmetic errors, and the postcondition must be true.
 
-The guarantee is conditional on the supplied precondition. A precondition
-that is never true makes the implication vacuous; satisfiability of the
-precondition is not a separate check. Calling the function at runtime
-does not enforce or assume the contract: callers must establish the
-precondition independently.
+You may provide one clause inline and the other by flag. Specifying the
+same clause twice is an error. With `--prove`, a Bool result must also be
+true. Only the selected function contributes a contract. Calls, including
+calls into granted modules, expand the checked bodies without assuming
+their contracts. Callers must establish preconditions independently.
+Neither the interpreter nor the VM evaluates a clause.
 
-Use `--prove` to prove a Bool-returning function always returns true,
-optionally under a precondition.
+After a successful proof, additional solver queries share the remaining
+`--timeout` budget. They use the selected function's input and result types
+even when an external predicate accepts a wider union.
+
+- `requires: satisfiable` means that at least one valid input satisfies the
+  precondition. An **empty domain** makes the proof vacuous. In that case
+  the CLI skips the postcondition probe.
+- `ensures: unconstrained` means that the postcondition is safe and true
+  for every input and arbitrary result, independent of both the body and
+  the precondition. `ensures: checked` only rules out that particular
+  weakness. A predicate can still be too weak for the intended behavior.
+- An inconclusive probe reports **unknown**. These observations leave the
+  main proof status and exit code unchanged. `--emit-smt` exports only the
+  main query and skips the probes.
+
+## Checking an Option result
+
+```text
+fn lookup(x: i64) -> Option<i64>
+    ensures(r) {
+        r.isSome() == (x >= -3 && x < 3) &&
+        (r.unwrapOr(-1) == 0) == (x == -2 || x == 1)
+    }
+{ [10, 0, 30].get(x) }
+```
+
+Run `./monkey verify --function lookup program.mk`. The first comparison
+checks exactly which indices are present. The second checks which ones
+store zero. Together they distinguish `Some(0)` from `None`. They leave
+the other two values unspecified. The fallback in `unwrapOr` is eager,
+so `r.unwrapOr(1 / 0)` fails verification even when `r` holds a value.
 
 ## CI
 
@@ -80,8 +126,8 @@ uses the existing rounded i64-to-f64 promotion. Other mixed-width arithmetic
 remain unsupported without explicit conversion. Numeric and boolean inputs can
 be explicitly converted to supported integers and floats; integer conversion
 truncates toward zero and checks the target range, float conversion uses
-IEEE round-to-nearest ties-to-even and rejects non-finite results. String
-parsing conversions are unsupported.
+IEEE round-to-nearest ties-to-even and rejects non-finite results. Symbolic string parsing is outside this subset. See [concrete generic calls](#concrete-generic-calls)
+for numeric `parse` on literal inputs.
 SMT queries involving floats can be more expensive; unknown and timeout
 remain non-proofs.
 
@@ -101,11 +147,31 @@ must round-trip through the corresponding right shift to rule out overflow.
 A reachable invalid shift is a counterexample even when its result is unused.
 
 Unbounded recursion and loops, escaping references, nonlocal mutation, I/O,
-dynamic calls, open generic targets and other unsupported expressions are
+calls through unknown function values, open generic targets and other unsupported expressions are
 rejected, including in unreachable branches. Verification is for the selected
 function under its input assumptions, not for module initialization, arbitrary
 callers or the entire program. The current backend trusts the translation
 and Z3's result; it is not an independently checked proof certificate.
+
+### Expanded macros
+
+Verification uses the checked body of an [expanded macro](language-spec.md#explicit-expression-splices).
+Both template forms support value expressions and immutable local bindings.
+The same arithmetic safety obligations apply to every executed statement,
+even if the macro discards its value. An unused argument does not appear in
+the expanded code.
+
+```monkey
+macro twice(x) quote { let x = 2; x * unquote(x) }
+fn fits(x: i64) { x >= -4611686018427387904 && x <= 4611686018427387903 }
+fn same(x: i64) { twice(x) == x + x }
+```
+
+Save this as `double.mk`. Run
+`monkey verify --function same --prove --requires fits double.mk` to prove
+the equality where the result fits in i64. Omitting `--requires fits`
+exposes overflow. Effects, control transfers, and bindings exported from
+a macro for use by later code are outside this subset.
 
 ## Bounded recursion
 
@@ -134,12 +200,17 @@ ignored. Contract calls are subject to the same bound.
 ## Bounded loops and local state
 
 Use `--max-loop-iterations N` (1–32 per loop invocation) to enable
-`while` with a pure Bool condition, and `for ... in range(...)` over the
-resolved builtin with one to three i64 arguments. Range arguments are
+`while` with a pure Bool condition, `while let` with a pure subject and
+a supported match pattern, and `for ... in range(...)` over the resolved
+builtin with one to three i64 arguments. A successful `while let` test
+at the cutoff fails the proof. A mismatch skips body obligations while
+retaining the subject's safety obligation. [Conditional binding](pattern-matching.md#conditional-binding)
+with `if let` inherits the expression match restrictions, including the
+restriction on state updates inside match arms. Range arguments are
 computed once; signed steps and runtime zero-step errors are modeled.
 Local `let mut` value bindings and assignment statements (`=`,
 integer `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=`, `<<=`, `>>=`) are enabled in the function and loop bodies.
-Array, Matrix and Struct paths rebuild their containers inside-out, retaining
+Array, Matrix, Tensor and Struct paths rebuild their containers inside-out, retaining
 copied values, with bounds and integer-overflow safety checks. Array iteration
 captures a snapshot of the iterable, with the same cutoff obligation as range.
 Only existing local value cells may be updated. Nested loops consume the
@@ -183,29 +254,70 @@ Supported operations include record construction and field access, tuple
 literals, constant and dynamic tuple indices, enum construction, and pure
 match arms over enum/tuple patterns (including bindings, wildcards and
 supported scalar literals). Branches, calls and contracts can pass or return
-these closed values. Open type parameters,
-arbitrary methods and escaping references
-are not yet supported. Unsupported syntax fails rather than approximating a
-value. Aggregate queries use ALL; solver unknown/timeouts remain non-proofs.
+these closed values. Method calls need a [known implementation](#checked-methods-and-modules).
+Open type parameters and unsupported syntax produce diagnostics. Aggregate queries use ALL; solver unknown/timeouts remain non-proofs.
 
-## Array, Matrix, Option and direct indexing
+## Array, Matrix, Tensor, Option and direct indexing
 
 Arrays use SMT sequences with their actual length, rather than a finite
 prefix of the input. Symbolic input lengths are constrained to i64 range
 and every in-bounds payload is constrained recursively (quantified SMT).
-Matrix layouts carry positive row/column dimensions and row-major sequence
+Matrix layouts carry nonnegative row/column dimensions and row-major sequence
 data with length equal to their product. No input length cap is assumed.
 Solver unknown/timeout is not a proof.
 
 Literals, Array len/push/rest/first/last/get, Matrix shape/get, and direct
 single Array or two-coordinate Matrix reads are supported. Negative indices
 count from the end. Direct reads produce the checked T | None; get returns
-Option[T] and eagerly evaluates both Matrix coordinates, whereas a direct
+Option&lt;T> and eagerly evaluates both Matrix coordinates, whereas a direct
 Matrix read skips the column on an absent row. Some/None construction,
 matching, isSome and unwrapOr preserve present vs absent tags. Closed unions and stored Option values are supported by the tagged
-encoding below. Callbacks and shape conversions remain unsupported. HashMap support is described below. Equality of floating payload
+encoding below. HashMap support is described below. Equality of floating payload
 sequences uses element-wise fp.eq (signed zero); other arrays use exact
 sequence equality.
+
+Tensor layouts store the shape and logical row-major data as two sequences.
+Rank is the shape length. A fixed rank adds an equality constraint. A
+recursive volume function checks all dimensions and the exact product
+in mathematical integers, including zero axes and scalar shape [] with
+volume one. The element validity predicate checks the entire data sequence.
+A solver timeout or unknown result leaves the property unresolved.
+
+Rank, size, shape, flatten, zeros, narrow, checked rank widening (including
+tagged payloads), reshape, get and direct reads support dynamic rank.
+Zeros enforces the runtime allocation limit. Reshape keeps element order
+and returns the exact error payload for invalid dimensions or size.
+A direct read checks rank before evaluating coordinates and skips the
+remaining coordinates on the first miss. Get evaluates every argument.
+The existing bounded stateful verification mode also models snapshot
+updates and includes rank and bounds failures in its safety obligations.
+
+### Operations with known shapes
+
+Array and Matrix literals may contain symbolic elements. Literal shapes
+passed to zeros and successful reshape/broadcastTo calls also make their
+dimensions known. For these inputs the verifier expands transpose,
+sliceAxis, Matrix.toArray, map with an eager function literal, axis
+sum/min/max, add/sub/mul/div and matmul into logical element operations.
+It handles vector products, explicit batches, zero inner dimensions and
+empty reduction axes. The SMT query checks every multiplication and
+addition in the same order as the scalar implementation. In particular,
+a final sum in range cannot erase an earlier overflow.
+
+```monkey
+fn identity(x:i64) {
+    let m = [x,2;3,4]
+    m.matmul([1,0;0,1]).unwrapOr([0;]) == m
+}
+```
+
+Axes, bounds and permutations must be literals. These operations share
+the query expansion budget with calls and control flow. A missing shape,
+excessive expansion, an unknown callback or a nonlocal capture used by
+a callback produces a verification diagnostic. The verifier never
+truncates a view or contraction. Invalid axes are safety failures.
+Recoverable shape errors keep the runtime Result payload, and unwrapOr
+evaluates its fallback even when the result is known to be Ok.
 
 ## Concrete generic calls
 
@@ -213,17 +325,23 @@ The selected verification function remains monomorphic. Its checked direct calls
 to top-level generic functions may use inferred or explicit type arguments.
 The encoder specializes the checked body using the call's concrete signature,
 with separate substitutions at each call. Only supported concrete types and
-operations are admitted; dynamic dispatch and constrained method calls without a concrete local witness are
-still rejected. A proof covers the reachable specializations, not every
+operations are admitted. A constrained method call needs a concrete
+checked witness. A proof covers the reachable specializations, not every
 possible instantiation of a generic function.
+
+Direct calls to local associated functions use the checked declaration
+and owner type arguments. The verifier expands checked constants, including
+generic associated constants, in their declaration scope. A direct numeric
+`parse` on a string literal contributes the corresponding `Result`, including
+invalid syntax and overflow. A symbolic input to `parse`, an unavailable
+body or an unknown callback remains a diagnostic.
 
 ## Local value effects
 
 Mutable local value updates in bounded loops and statement-level conditionals
 use the explicit loop/state option. Captured mutable state and external I/O
-remain unsupported. Public Ref operations have been removed; the old reference
-effects option is temporarily retained during internal cleanup but has no
-source-level Ref operations to verify.
+remain unsupported. The former public `Ref` operations, their heap model
+and the dedicated verifier flag have been removed. See [shared state](ref-types.md).
 
 ## Result values
 
@@ -247,22 +365,25 @@ are rejected even when unreachable, rather than assumed safe.
 
 ## HashMap values
 
-HashMap with a single fixed-width integer or Bool key type and supported
+HashMap with a single fixed-width integer, Bool or String key type and supported
 payload type is modeled by an SMT array of explicit Option entries. An
 absent entry differs from a present None payload. All out-of-domain
 integer keys are constrained to absence, and every present payload obeys
 its recursively checked type constraints. The same-width keys follow
 interpreter hash identity, not a positional index. Symbolic maps use their
-whole finite key domain, not a fixed prefix; the representation may
+whole key domain, not a fixed prefix; the representation may
 include maps larger than practical memory, a conservative overapproximation.
 
-Literals, equality, direct lookup and get, and mutable local value-path
-updates are supported. A final plain assignment can insert a missing key;
+Literals, equality, direct lookup, `get`, `contains`, `remove`, `merge`
+and mutable local value-path updates are supported. Membership tests the
+outer tag. Removal stores absence at the selected key. A merge selects
+the right entry wherever it is present, including a stored `None`.
+A final plain assignment can insert a missing key;
 compound and intermediate updates require existing keys. Old snapshots
 remain unchanged. Literal key/value pairs use sequential stores in source order, including
 last-writer-wins on duplicate (possibly symbolic) keys. The supported
 literal expressions are pure. keys(), values(), entries(), iteration and
-string/union keys remain unsupported. Queries using
+union key types remain unsupported. Queries using
 quantifiers can time out; unknown is never a successful proof.
 
 ## Closed unions
@@ -284,7 +405,8 @@ Array/Map comparisons recursively use semantic equality when payloads
 contain unions. Distinct nominal identities stay distinct. Generic calls
 can specialize to supported closed union descriptors. Union-receiver
 method dispatch, arbitrary open types, widening invariant collection
-representations, string values and unsupported effects remain rejected.
+representations and unsupported effects remain rejected. String equality
+uses the same byte sequences as [defined values](#defined-values).
 
 ## Bounded loop control
 
@@ -307,7 +429,8 @@ select a runtime field and widen to the checked union, with negative
 positions and out-of-range None. Tuple get keeps an explicit outer Option.
 Multi-coordinate reads over supported Array, Tuple and HashMap values
 unwrap only the lookup's outer Option before proceeding; a nested Matrix
-consumes its final two coordinates. Absent intermediate slots skip all
+consumes its final two coordinates. A nested Tensor consumes its remaining
+coordinates according to runtime rank. Absent intermediate slots skip all
 later coordinates, including their runtime error obligations. A statically
 absent tuple position skips coordinates the checker has not annotated.
 Stored Option payloads are not implicitly unwrapped. Unsupported receiver
@@ -332,30 +455,52 @@ is implied.
 ### Defined values
 
 Closed independent types whose base has a supported SMT representation
-(including integer, Bool, f32/f64 and acyclic composite values) retain
+(including integer, Bool, String, f32/f64 and supported composite values) retain
 their nominal source identity while reusing the base's SMT sort. Explicit
 immediate-base wrapping and unwrapping preserve the checked value; tagged
 and union widening uses the ordinary checked encoding. Defined integer
 and float arithmetic retains nominal results, checked overflow and IEEE
 rounding. Equality requires the same nominal identity and uses the
 payload's semantic equality, including floating signed zeros in arrays.
-Closed integer/Bool-based defined HashMap keys are supported; different
-nominal key types occupy disjoint key domains even when their SMT sorts
-coincide. String, callable wrappers, unsupported composite bases and
-recursive layouts still fail closed.
+Integer, Bool and String keys retain their nominal identity in HashMap.
+Different nominal key types occupy disjoint domains even when their SMT
+sorts coincide. String literals, concatenation and equality use sequences
+of bytes so all UTF-8 characters survive translation. Each literal byte
+counts against the expression expansion budget. Parsing and Unicode string
+methods are outside this encoding.
+
+Callable, Range and Iterator parameters can be compared by identity and
+wrapped or unwrapped. An identity token carries no information about a
+function's result, captured state or effects. A call through an unknown
+parameter still produces an unsupported-call diagnostic.
 
 ### Recursive nominal layout boundary
 
-The typed interpreter supports recursive non-generic nominal types and
-finite recursive generic nominal types. This
-verification backend still registers finite, acyclic SMT layouts only.
-A recursive layout is rejected explicitly when its registration revisits
-an active type identity, rather than unfolding it indefinitely or claiming
-a proof. Bounded recursion of functions over acyclic values is unchanged.
+Direct and mutual recursion through products and sums use a single group
+of SMT datatypes per cycle, including closed generic instances. Recursive
+predicates check the validity and equality of field values at every depth.
+The equality encoding preserves IEEE signed-zero equality. A cycle through
+collection storage (such as `struct Tree { children: Array<Tree> }`) is
+rejected during translation. An array **of** recursive lists is supported
+when the list itself has a direct element and tail. Function recursion
+still requires an explicit bound. A timeout or unknown solver result
+never establishes a proof.
 
-Pure Bool match guards use ordered conditional selection: an unsuccessful pattern skips its guard; a false guard continues; a failing guard on a matched pattern fails safety rather than falling through. Named Struct selectors and immutable destructuring are supported for supported nonrecursive layouts. Effectful guard state changes and control transfers outside the supported expression subset remain diagnostics.
+Pure Bool match guards use ordered conditional selection: an unsuccessful pattern skips its guard; a false guard continues; a failing guard on a matched pattern fails safety rather than falling through. Named Struct selectors and immutable destructuring are available for supported layouts. Effectful guard state changes and control transfers outside the supported expression subset remain diagnostics.
 
-### Checked local methods
+### Checked methods and modules
+
+[Embedded modules](standard-library.md#embedded-monkey-modules) need no
+file grant. The `std:bytes` byte-order functions use ordinary Monkey
+arithmetic. The verifier can prove `b.readU32LE(b.u32LE(x)) == some(x)`
+for every `u32` and likewise for big-endian order.
+
+The [time module](standard-library.md#dates-and-times) implements arithmetic
+in Monkey. The verifier checks whether adding a signed duration stays in
+range for all pairs of `i64` inputs. It also proves that adding the
+difference between any two valid instants to the first recovers the second.
+Private Go primitives for calendar conversion, regular expressions, math,
+text encoding, checksums and data formats have no SMT model.
 
 A direct call to a local nominal method (including a method defined in an
 explicit impl) may be verified using its exact checked binding. Generic
@@ -363,6 +508,28 @@ receiver and method-local binders must specialize to concrete types. The
 receiver is evaluated once before eager arguments; the same safety and
 recursion checks used for direct functions apply. Concrete constrained calls can additionally expand the exact local method
 identified by a checked conformance witness. The verifier does not infer
-implementations from method names. Missing, ambiguous, or imported
-witnesses are rejected. Dynamic dispatch, mutable parameters, unsupported
-captures and unsupported layouts still fail closed.
+implementations from method names. Missing or ambiguous witnesses,
+mutable parameters, unsupported captures and unsupported layouts produce
+diagnostics. Selecting a [bound method value](user-methods.md#bound-method-values)
+creates a closure and is outside the verifier's first-order subset.
+Use a direct method call when the receiver and implementation are known.
+
+`verify --module-root DIR --function f --prove FILE` grants reads of
+module source under DIR. Verification uses the same checked module
+snapshots as the compiler and never runs initializers. The proof assumes
+the immutable root imports and declarations have completed. It covers
+direct exported functions and constants, associated members, methods
+and constrained calls, including when the caller supplies the concrete
+witness for a generic defined by a dependency. Calls that would load a
+module inside the target function remain unsupported.
+
+The verifier rejects calls through built-in interface implementations and
+packing a built-in receiver into `dyn`. This restriction leaves the existing
+support for direct collection operations unchanged.
+
+For internal `dyn` values the verifier encodes a tagged choice of concrete
+payloads from checked nominal conformance witnesses. It evaluates the receiver
+and arguments once and tests the safety obligation of the selected
+method. An external `dyn` parameter, including one nested in a record or
+array, can have implementations beyond the checked program. The verifier
+rejects such an input instead of assuming a closed set of callers.

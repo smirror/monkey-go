@@ -23,7 +23,7 @@ func TestQualifiedScalarTypes(t *testing.T){
 	for _,tc:=range []struct{source,want string}{
 		{`lib.Id(42)`,"Id"},
 		{`lib.Byte(255)`,"u8"},
-		{`lib.Id.parse("42")`,"Result[Id,String]"},
+		{`lib.Id.parse("42")`,"Result<Id,String>"},
 		{`lib.f(1/0)`,"i64"},
 		{`fn make(n:u8)->lib.Id{lib.Id(n)};make(42)`,"Id"},
 	}{
@@ -81,8 +81,8 @@ func TestQualifiedConstantRejectsNonTypeCalls(t *testing.T){
 
 func TestQualifiedCompositeConversionTypes(t *testing.T){
 	s:=engine.NewTypeSessionWithModules(engine.ModuleOptions{Source:scalarModuleSource{
-		"base.mk":`alias Raw=Array[i64];type List=Raw;{"Raw":Raw,"List":List}`,
+		"base.mk":`alias Raw=Array<i64>;type List=Raw;{"Raw":Raw,"List":List}`,
 	}})
 	r:=s.Analyze("main.mk",`let lib=import("base.mk");let a=lib.List([1,2]);lib.Raw(a)`)
-	if r.Next==nil||typecheck.Display(r.Type)!="Array[i64]"{t.Fatal(r.Diagnostics,typecheck.Display(r.Type))}
+	if r.Next==nil||typecheck.Display(r.Type)!="Array<i64>"{t.Fatal(r.Diagnostics,typecheck.Display(r.Type))}
 }

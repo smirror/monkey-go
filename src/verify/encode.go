@@ -113,9 +113,45 @@ func (e *encoder) block(block *ast.BlockStatement, env bindings, tailReturn, all
 }
 
 func (e *encoder) expression(node ast.Expression, env bindings) (term, error) {
-	value,err:=e.expressionValue(node,env)
+	value,err:=e.packedExpression(node,env)
 	if err==nil && e.propagation!=nil {e.propagation.require(e,value.safe)}
 	return value,err
+}
+
+func checkedLiteral(node ast.Expression, typ *types.Type) (term, bool, error) {
+	switch n := node.(type) {
+	case *ast.Boolean:
+		return term{strconv.FormatBool(n.Value), "true", typ}, true, nil
+	case *ast.UnitLiteral:
+		return term{"true", "true", typ}, true, nil
+	}
+	if definedScalar(typ) {
+		value, ok := definedLiteral(node, typ)
+		return value, ok, nil
+	}
+	if typ.Kind() == types.Float {
+		value, ok := floatLiteralTerm(node, typ)
+		return value, ok, nil
+	}
+	if typ.Kind() != types.Integer {
+		return term{}, false, nil
+	}
+	value, ok := literalfit.IntegerValue(node)
+	if !ok {
+		return term{}, false, nil
+	}
+	if !types.IntegerFitsBig(typ, value) {
+		return term{}, true, unsupported(node, "integer literal out of range")
+	}
+	return term{numeral(value), "true", typ}, true, nil
+}
+
+func (e *encoder) identifier(n *ast.Identifier,typ *types.Type,env bindings)(term,error){
+	ref:=e.analysis.References[n]
+	if decl:=e.constants[ref.Binding];decl!=nil{return e.checkedConstant(decl,typ)}
+	t,ok:=env[ref.Binding]
+	if !ok||ref.Use!=semantic.Read{return term{},unsupported(n,"nonlocal or unsupported binding")}
+	return e.refine(n,t,typ)
 }
 
 func (e *encoder) expressionValue(node ast.Expression, env bindings) (term, error) {
@@ -123,31 +159,16 @@ func (e *encoder) expressionValue(node ast.Expression, env bindings) (term, erro
 	if e.budget < 0 { return term{}, unsupported(node, "expression expansion limit exceeded") }
 	typ := e.nodeType(node)
 	if err := e.register(typ); err != nil { return term{}, unsupported(node, err.Error()) }
-	if definedScalar(typ) {
-		if literal,ok:=definedLiteral(node,typ);ok{return literal,nil}
-	}
-	if typ.Kind()==types.Float {
-		e.usesFloat=true
-		if literal,ok:=floatLiteralTerm(node,typ);ok {return literal,nil}
-	}
-	if value, ok := literalfit.IntegerValue(node); ok && typ.Kind() == types.Integer {
-		if !types.IntegerFitsBig(typ, value) { return term{}, unsupported(node, "integer literal out of range") }
-		return term{numeral(value), "true", typ}, nil
+	if literal, ok, err := checkedLiteral(node, typ); ok {
+		return literal, err
 	}
 	switch n := node.(type) {
 	case *ast.PropagateExpression:
 		return e.propagate(n,typ,env)
-	case *ast.Boolean:
-		return term{strconv.FormatBool(n.Value), "true", typ}, nil
-	case *ast.UnitLiteral:
-		return term{"true","true",typ},nil
+	case *ast.StringLiteral:
+		return e.textLiteral(n, typ)
 	case *ast.Identifier:
-		ref := e.analysis.References[n]
-		t, ok := env[ref.Binding]
-		if !ok || ref.Use != semantic.Read {
-			return term{}, unsupported(n, "nonlocal or unsupported binding")
-		}
-		return e.refine(n,t,typ)
+		return e.identifier(n,typ,env)
 	case *ast.PrefixExpression:
 		return e.prefix(n, typ, env)
 	case *ast.InfixExpression:
@@ -156,6 +177,32 @@ func (e *encoder) expressionValue(node ast.Expression, env bindings) (term, erro
 		return e.conditional(n, typ, env,false)
 	case *ast.CallExpression:
 		return e.call(n, typ, env)
+	case *ast.MatchExpression:
+		return e.match(n, typ, env)
+	case *ast.FunctionLiteral:
+		return term{}, unsupported(n, "first-class closures and bound method values")
+	case *ast.MacroExpansion:
+		return e.macroValue(n, typ, env)
+	default:
+		return e.compositeExpression(node, typ, env)
+	}
+}
+
+// Use the checked body as an expression block. Do not give it a return
+// boundary or let it grant stateful operations to the surrounding expression.
+func (e *encoder) macroValue(n *ast.MacroExpansion, typ *types.Type, env bindings) (term, error) {
+	if len(n.Body.Statements) == 0 {
+		return term{"true", "true", types.UnitType}, nil
+	}
+	value, err := e.block(n.Body, maps.Clone(env), false, false)
+	if err != nil {
+		return term{}, err
+	}
+	return e.widen(n, value, typ)
+}
+
+func (e *encoder) compositeExpression(node ast.Expression, typ *types.Type, env bindings) (term, error) {
+	switch n := node.(type) {
 	case *ast.RecordLiteral:
 		return e.record(n, typ, env)
 	case *ast.TupleLiteral:
@@ -170,8 +217,6 @@ func (e *encoder) expressionValue(node ast.Expression, env bindings) (term, erro
 		return e.mapLiteral(n,typ,env)
 	case *ast.MatrixLiteral:
 		return e.matrixLiteral(n,typ,env)
-	case *ast.MatchExpression:
-		return e.match(n, typ, env)
 	default:
 		return term{}, unsupported(node, fmt.Sprintf("expression %T", node))
 	}
@@ -246,25 +291,8 @@ func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings) (te
 		if typ.Kind()==types.Defined || (len(n.Arguments)==1 && e.nodeType(n.Arguments[0]).Kind()==types.Defined){return e.definedConversion(n,typ,env)}
 		return e.numericConversion(n,typ,env)
 	}
-	if id:=e.analysis.MethodCalls[n];id!=0 {
-		return e.checkedMethodCall(n,id,typ,env)
-	}
-	if contract:=e.analysis.ConstraintCalls[n];contract!=nil {
-		id,err:=e.checkedConstraintWitness(n,contract)
-		if err!=nil{return term{},err}
-		return e.checkedMethodCall(n,id,typ,env)
-	}
-	if e.analysis.ImportedMethodCalls[n].Signature!=nil {
-		return term{},unsupported(n,"imported method call")
-	}
-	if field,ok:=n.Function.(*ast.FieldExpression);ok {
-		if e.analysis.TypeMembers[field] {
-			if tag:=ast.TaggedConstructor(field);tag!="" {return e.tag(n,tag,n.Arguments,typ,env)}
-			if typ.Kind()==types.Enum {return e.enumValue(field,n.Arguments,typ,env)}
-			return term{},unsupported(n,"unsupported type member call")
-		}
-		return e.collectionMethod(n,field,typ,env)
-	}
+	if op,target:=e.checked.TensorConstructor(n);target!=nil{return e.tensorConstructor(n,op,env)}
+	if field:=e.callField(n);field!=nil{return e.fieldCall(n,field,env)}
 	name, ok := n.Function.(*ast.Identifier)
 	if index,explicit:=n.Function.(*ast.IndexExpression);explicit && e.analysis.TypeApplications[index] {
 		name,ok=index.Left.(*ast.Identifier)
@@ -278,8 +306,12 @@ func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings) (te
 		if len(n.Arguments)==1&&e.nodeType(n.Arguments[0]).Kind()==types.Defined{return e.definedConversion(n,typ,env)}
 		return e.numericConversion(n,typ,env)
 	}
-	fn, ok := e.functions[e.analysis.References[name].Binding]
-	if !ok { return term{}, unsupported(n, "builtin, dynamic or local function call") }
+	return e.directCall(n,e.functions[e.analysis.References[name].Binding],env)
+}
+
+func(e *encoder)directCall(n *ast.CallExpression,fn function,env bindings)(term,error){
+	if fn.node==nil { return term{}, unsupported(n, "builtin, dynamic or local function call") }
+	typ:=e.nodeType(n)
 	var args []term
 	for _, arg := range n.Arguments {
 		t, err := e.expression(arg, env)

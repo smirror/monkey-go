@@ -25,7 +25,11 @@ func (c *checker) assignable(from, to *types.Type) bool {
 		return c.assignPayloads(from.Arguments(), to.Arguments())
 	}
 	if !types.Concrete(from) || !types.Concrete(to) {
-		return c.solver.Unify(from, to) == nil
+		if c.solver.Unify(from, to) != nil {
+			return false
+		}
+		c.solveOperators()
+		return true
 	}
 	return false
 }

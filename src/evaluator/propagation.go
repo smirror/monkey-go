@@ -13,6 +13,11 @@ func evalPropagation(node *ast.PropagateExpression,env *object.Environment)objec
 	if isEvaluationExit(value){
 		return value
 	}
+	return ApplyPropagation(value)
+}
+
+// ApplyPropagation preserves the original failure tag on an early return.
+func ApplyPropagation(value object.Object)object.Object{
 	switch tagged:=value.(type){
 	case *object.Option:
 		payload,ok:=tagged.Get()

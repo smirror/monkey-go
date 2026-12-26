@@ -21,8 +21,8 @@ func TestCheckTypedModulesWithoutExecuting(t *testing.T) {
 
 func TestCheckedModuleRootAndExplicitGenericProject(t *testing.T) {
 	dir:=t.TempDir()
-	putModule(t,dir,"lib.mk",`print("init"); enum Choice[T]{Empty,Value(T)}; fn id[T](x:T){x}; {"Choice":Choice,"id":id}`)
-	main:=putModule(t,dir,"app/main.mk",`let lib=import("../lib.mk"); let v=lib.id[lib.Choice[u8]](lib.Choice[u8].Value(42)); print(match v{lib.Choice[u8].Empty=>0,lib.Choice[u8].Value(x)=>i64(x)})`)
+	putModule(t,dir,"lib.mk",`print("init"); enum Choice<T>{Empty,Value(T)}; fn id<T>(x:T){x}; {"Choice":Choice,"id":id}`)
+	main:=putModule(t,dir,"app/main.mk",`let lib=import("../lib.mk"); let v=lib.id<lib.Choice<u8>>(lib.Choice<u8>.Value(42)); print(match v{lib.Choice<u8>.Empty=>0,lib.Choice<u8>.Value(x)=>i64(x)})`)
 	code,out,errOut:=invoke([]string{"check","--types","--module-root",dir,main},"")
 	if code!=ExitOK || out!="" || errOut!="" {t.Fatalf("check: %d %q %q",code,out,errOut)}
 	checkFileCommand(t,[]string{"run","--types","--module-root",dir,main},"init\n42\n")

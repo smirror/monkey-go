@@ -32,6 +32,17 @@ func TestInputBalanceIgnoresStringsAndComments(t *testing.T) {
 		input string
 		want  bool
 	}{
+		{`f"line {1 +`, true},
+		{`f"outer {f"inner {1}"`, true},
+		{`f"{{{1}}}"`, false},
+		{`f"{1} bad } text"`, false},
+		{`f"{1}\q"`, false},
+		{`f"{1:bad"`, false},
+		{`if true { @`, true},
+		{`(@`, true},
+		{`["\q",`, true},
+		{`@ /*`, true},
+		{`f"outer {f"{1}\q"}"`, false},
 		{"for i in range(3) {\n", true},
 		{"for i in range(3) {\n i;\n}\n", false},
 		{"for i in [\n1, 2] { }\n", false},
@@ -42,6 +53,24 @@ func TestInputBalanceIgnoresStringsAndComments(t *testing.T) {
 	for _, tt := range tests {
 		if got := needsMoreInput(tt.input); got != tt.want {
 			t.Errorf("needsMoreInput(%q) = %v, want %v", tt.input, got, tt.want)
+		}
+	}
+}
+
+func TestInvalidBlockRemainsOneSubmission(t *testing.T) {
+	for _, line := range []string{
+		"@", `"\q"`, `f"{1} bad } more"`, `f"{1:{bad}"`, `f"outer {f"{2}\q"}"`,
+		`f"{1:{"}"}"`, `f"{1:bad { "}" }"`, `f"bad } {"}"}"`, `f"\q{"}"}"`, `f"{1} \q{ "}" }"`,
+		`f"bad } {if true { "}" } else { "}" }}"`, `f"bad } { {"}": 1}.len() }"`,
+	} {
+		input := "if true {\n" + line + "\nprint(7331)\n}\n42\nexit\n"
+		var out, errors bytes.Buffer
+		StartWithErrorWriter(strings.NewReader(input), &out, &errors)
+		if strings.Contains(out.String(), "7331") || !strings.Contains(out.String(), "42\n") {
+			t.Errorf("line %q split a submission or lost its successor: %q", line, out.String())
+		}
+		if !strings.Contains(errors.String(), "syntax error") {
+			t.Errorf("missing error for %q", line)
 		}
 	}
 }

@@ -20,9 +20,9 @@ func TestIntrinsicMethodChainsAndIsolation(t *testing.T) {
 
 func TestReceiverMethodEvaluationAndPropagation(t *testing.T) {
 	s := NewSession(Options{Typed: true})
-	executeTypedWant(t, s, "let mut n=0; let make=fn()->Array[i64]{n+=1; [42]}; let index=fn()->i64{n=n*10+2;0}; make().get(index()).unwrapOr(0)", "42")
+	executeTypedWant(t, s, "let mut n=0; let make=fn()->Array<i64>{n+=1; [42]}; let index=fn()->i64{n=n*10+2;0}; make().get(index()).unwrapOr(0)", "42")
 	executeTypedWant(t, s, "n", "12")
-	executeTypedWant(t, s, "let f=fn(x:Option[i64])->Option[i64]{[42].get(x?)}; f(none())", "None")
+	executeTypedWant(t, s, "let f=fn(x:Option<i64>)->Option<i64>{[42].get(x?)}; f(none())", "None")
 	executeTypedWant(t, s, "f(some(0))", "Some(42)")
 }
 
@@ -33,7 +33,9 @@ func TestIntrinsicMethodsAreNotFreeFunctions(t *testing.T) {
 			{"get([1],0)", "get"}, {"len([1])", "len"},
 			{"map([1],fn(x){x})", "map"}, {"to_array([1;])", "to_array"},
 			{"write_ref(1,2)", "write_ref"}, {"is_some(none())", "is_some"},
-			{"let f=get;", "get"},
+			{"let f=get;", "get"}, {"let f=contains;", "contains"},
+			{"let f=remove;", "remove"}, {"let f=merge;", "merge"},
+			{"let f=zip;", "zip"}, {"let f=enumerate;", "enumerate"}, {"let f=flatMap;", "flatMap"},
 		} {
 			typedFailureWant(t, s, tc.source, "identifier not found: "+tc.name)
 		}

@@ -67,7 +67,7 @@ func (p *Parser) tryRecordLiteral() (ast.Expression, bool) {
 		return nil, false
 	}
 	switch p.peekToken.Type {
-	case token.DOT, token.LBRACKET, token.LBRACE:
+	case token.DOT, token.LT, token.LBRACE:
 	default:
 		return nil, false
 	}

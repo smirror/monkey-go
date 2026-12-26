@@ -1,6 +1,9 @@
 package ast
 
-import "maps"
+import (
+	"maps"
+	"slices"
+)
 
 // Modifier transforms AST nodes. Modify traverses children before their parents
 // and copies nodes so reusable macro definitions are not mutated.
@@ -39,6 +42,8 @@ func copyChildren(node Node, visit Modifier) Node {
 		copyNode := *n
 		copyNode.Statements = modifyNodes(n.Statements, visit)
 		return &copyNode
+	case *Contract:
+		return n.copy(visit)
 	case *TypeExpression:
 		return modifyTypeChildren(n, visit)
 	case *Pattern:
@@ -72,15 +77,14 @@ func modifyStatementChildren(node Statement, visit Modifier) Statement {
 		if n.Variable != nil {
 			copyNode.Variable = copyIdentifier(n.Variable, visit)
 		}
-		if n.Pattern != nil {
-			copyNode.Pattern = visit(n.Pattern).(*Pattern)
-		}
+		copyNode.Pattern = copyPattern(n.Pattern, visit)
 		copyNode.ResolvedBindings = maps.Clone(n.ResolvedBindings)
 		copyNode.Iterable = modifyExpression(n.Iterable, visit)
 		copyNode.Body = modifyBlock(n.Body, visit)
 		return &copyNode
 	case *WhileStatement:
 		copyNode := *n
+		copyNode.Pattern = copyPattern(n.Pattern, visit)
 		copyNode.Condition = modifyExpression(n.Condition, visit)
 		copyNode.Body = modifyBlock(n.Body, visit)
 		return &copyNode
@@ -200,7 +204,9 @@ func modifyLiteralChildren(node Expression, visit Modifier) Expression {
 			copyNode.TypeParameters = modifyNodes(n.TypeParameters, visit)
 		}
 		copyNode.Parameters = copyIdentifiers(n.Parameters, visit)
+		copyNode.LocalCaptures = slices.Clone(n.LocalCaptures)
 		copyNode.ReturnType = modifyType(n.ReturnType, visit)
+		copyNode.Contract = modifyContract(n.Contract, visit)
 		copyNode.Body = modifyBlock(n.Body, visit)
 		return &copyNode
 	case *MacroLiteral:
@@ -293,6 +299,13 @@ func modifyExpression(node Expression, visit Modifier) Expression {
 		return nil
 	}
 	return visit(node).(Expression)
+}
+
+func modifyContract(node *Contract, visit Modifier) *Contract {
+	if node == nil {
+		return nil
+	}
+	return visit(node).(*Contract)
 }
 
 func modifyBlock(node *BlockStatement, visit Modifier) *BlockStatement {

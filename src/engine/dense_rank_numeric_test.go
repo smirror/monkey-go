@@ -9,6 +9,6 @@ func TestTypedDenseRankNumeric(t *testing.T){
 	executeTypedWant(t,s,`[1,2;3,4].add([10,20]).isOk()`,"false")
 	executeTypedWant(t,s,`[1,2].sum(0).get([])`,"Some(3)")
 	executeTypedWant(t,s,`[1,2;3,4].sum(1)`,"[3, 7]")
-	executeTypedWant(t,s,`let m=[1,2;3,4]; let t:Tensor[i64]=m; m.add(t)`,"Ok(Tensor(shape=[2 2], values=[2, 4, 6, 8]))")
-	typedFailureWant(t,s,`[1,2].matmul([1;2])`,"rank-two")
+	executeTypedWant(t,s,`let m=[1,2;3,4]; let t:Tensor<i64>=m; m.add(t)`,"Ok(Tensor(shape=[2 2], values=[2, 4, 6, 8]))")
+	executeTypedWant(t,s,`[1,2].matmul([1;2])`,"Ok([5])")
 }

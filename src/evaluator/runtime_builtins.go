@@ -34,18 +34,18 @@ type RuntimeOptions struct {
 }
 
 func NewRuntimeEnvironmentWithOptions(options RuntimeOptions) *object.Environment {
-	env:=object.NewEnvironmentWithBuiltins(map[string]*object.Builtin{
+	functions := map[string]*object.Builtin{
 		"print": {
 			Fn: func(values ...object.Object) object.Object {
 				return writePrint(options.Out, values)
 			},
 		},
 		"args":       newArgsBuiltin(options.Args),
-		"read_file":  {Fn: builtin.ReadFile(options.Files)},
-		"write_file": {Fn: builtin.WriteFile(options.Files)},
 		"input":      {Fn: builtin.Input(options.Stdin, options.Out)},
 		"import":     {Fn: builtin.Import(options.Import), TraceCall: true},
-	})
+	}
+	builtin.RegisterIO(functions, options.Files, options.Stdin)
+	env := object.NewEnvironmentWithBuiltins(functions)
 	env.SetExperimentalArrayStorage(options.ExperimentalArrayStorage)
 	return env
 }

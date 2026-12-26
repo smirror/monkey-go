@@ -19,8 +19,11 @@ func (e *encoder) mapOption(t *types.Type)layout{
 func (e *encoder) registerMap(t *types.Type)error{
 	args:=t.Arguments()
 	key:=types.ScalarBase(args[0])
-	if !types.Concrete(t) || (key.Kind()!=types.Integer && key.Kind()!=types.Boolean){
-		return fmt.Errorf("HashMap requires a closed integer or Bool key type")
+	if !types.Concrete(t) { return fmt.Errorf("open HashMap type") }
+	switch key.Kind() {
+	case types.Integer, types.Boolean, types.String:
+	default:
+		return fmt.Errorf("HashMap requires a closed integer, String or Bool key type")
 	}
 	if err:=e.register(args[0]);err!=nil{return err}
 	opt:=e.mapOptionType(t)
@@ -46,7 +49,7 @@ func (e *encoder) validMap(t *types.Type,value string)(string,error){
 	return e.quantifyMapKey(t,func(k string)(string,error){
 		entry:=app("select",value,k)
 		valid,err:=e.valid(opt,entry);if err!=nil{return "",err}
-		if key.Kind()==types.Boolean{return valid,nil}
+		if key.Kind()!=types.Integer{return valid,nil}
 		return app("ite",inRange(k,key),valid,l.test(0,entry)),nil
 	})
 }
@@ -88,4 +91,47 @@ func (e *encoder) mapLookup(n ast.Node,receiver term,coords []term,t *types.Type
 		return e.result(t,entry,safe),nil
 	}
 	return e.lookupValue(n,t,args[1],l.test(1,entry),l.field(1,0,entry),safe,false)
+}
+
+func (e *encoder) mapMethod(n *ast.CallExpression, receiver term, args []term, t *types.Type) (term, error) {
+	name := e.callField(n).Name.Literal
+	if name == "get" {
+		return e.mapLookup(n, receiver, args, t, true)
+	}
+	if len(args) != 1 {
+		return term{}, unsupported(n, "unsupported collection method "+name)
+	}
+	arg := args[0]
+	if name == "merge" && types.Equal(arg.typ, receiver.typ) {
+		return e.mergeMaps(receiver, arg)
+	}
+	safe := all(receiver.safe, arg.safe)
+	if !types.Equal(arg.typ, receiver.typ.Arguments()[0]) {
+		return term{}, unsupported(n, "HashMap key type mismatch")
+	}
+	l := e.mapOption(receiver.typ)
+	switch name {
+	case "contains":
+		return e.result(t, l.test(1, app("select", receiver.value, arg.value)), safe), nil
+	case "remove":
+		return e.result(t, app("store", receiver.value, arg.value, l.ctor(0)), safe), nil
+	}
+	return term{}, unsupported(n, "unsupported collection method "+name)
+}
+
+// Constrain a fresh array pointwise. Z3 4.13 can return unknown when
+// comparing lambda arrays, even for a Bool key and a simple counterexample.
+func (e *encoder) mergeMaps(left, right term) (term, error) {
+	e.next++
+	name := "merged" + strconv.Itoa(e.next)
+	rule, err := e.quantifyMapKey(left.typ, func(key string) (string, error) {
+		r := app("select", right.value, key)
+		entry := app("ite", e.mapOption(left.typ).test(1, r), r, app("select", left.value, key))
+		return app("=", app("select", name, key), entry), nil
+	})
+	if err != nil {
+		return term{}, err
+	}
+	fmt.Fprintf(&e.out, "(declare-const %s %s)\n(assert %s)\n", name, e.sort(left.typ), rule)
+	return e.result(left.typ, name, all(left.safe, right.safe)), nil
 }

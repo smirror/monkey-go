@@ -43,7 +43,10 @@ func (c *checker) valueBinary(node *ast.InfixExpression, operator string, left, 
 	}
 	op, err := types.Binary(operator, left, right)
 	if err != nil {
-		c.errorAt(node.Span(), "operator %s is not defined for %s and %s; annotate ambiguous operands", operator, Display(left), Display(right))
+		if c.openOperand(left) || c.openOperand(right) {
+			return c.delayBinary(node, operator, left, right)
+		}
+		c.errorAt(node.Span(), "operator %s is not defined for %s and %s%s", operator, Display(left), Display(right), operatorHint(left, right))
 		return nil
 	}
 	return c.recordOperation(node, op)

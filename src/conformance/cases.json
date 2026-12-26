@@ -81,6 +81,26 @@
         "file": "case.mk",
         "source": "010",
         "want": {
+          "diagnostics": [
+            {
+              "kind": "syntax",
+              "message": "leading zeros are not allowed in integer literals. Use '0o10' for octal or '10' for decimal",
+              "file": "case.mk",
+              "line": 1,
+              "column": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "explicit-octal-literal",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "0o10",
+        "want": {
           "value": {
             "type": "INTEGER",
             "inspect": "8"
@@ -699,6 +719,21 @@
           "value": {
             "type": "INTEGER",
             "inspect": "21"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "macro-explicit-splice",
+    "steps": [
+      {
+        "file": "case.mk",
+        "source": "macro offset(x) quote { fn(x) { x + unquote(x) } }; let x = 12; let add = offset(x + 1); add(29)",
+        "want": {
+          "value": {
+            "type": "INTEGER",
+            "inspect": "42"
           }
         }
       }

@@ -71,9 +71,10 @@ func TestMissingCheckedOperator(t *testing.T) {
 }
 
 func TestCompileStopsAfterFailure(t *testing.T) {
-	c := testCompiler(t, "fn[T](x:T)->T{x}; 1")
+	c := testCompiler(t, "fn<T>(x:T)->T{x}; 1")
+	c.checked.Analysis.Frames=nil
 	c.statements(c.checked.Analysis.Program.Statements)
-	assertLoweringFailure(t, c, "unsupported compiled expression")
+	assertLoweringFailure(t, c, "invalid compiled generic template")
 	if len(c.instructions) != 0 {
 		t.Fatal("lowered statements after compile failure")
 	}
@@ -102,10 +103,15 @@ func TestFinishRejectsInvalidBytecode(t *testing.T) {
 	}
 }
 
-func TestMatrixLiteralRequiresInterpreter(t *testing.T) {
+func TestMatrixLiteralShape(t *testing.T) {
 	c := testCompiler(t, "[1,2;3,4]")
 	c.statements(c.checked.Analysis.Program.Statements)
-	assertLoweringFailure(t, c, "unsupported compiled expression")
+	want := bytecode.Instruction{Op: bytecode.Matrix, Arg: bytecode.MatrixOperand(2, 2)}
+	if got := c.instructions[len(c.instructions)-1]; got != want {
+		t.Fatal(got)
+	}
+	c.matrixLiteral(&ast.MatrixLiteral{Rows: 1, Columns: 2})
+	assertLoweringFailure(t, c, "invalid or oversized matrix literal")
 }
 
 func TestIndexedAssignmentLowering(t *testing.T) {
@@ -115,10 +121,13 @@ func TestIndexedAssignmentLowering(t *testing.T) {
 	if c.instructions[len(c.instructions)-1].Op!=bytecode.UpdateCommit{t.Fatal("missing path commit")}
 }
 
-func TestValueSliceRequiresInterpreter(t *testing.T) {
+func TestValueSliceUsesClippedBounds(t *testing.T) {
 	c := testCompiler(t, "[1,2][:1]")
 	c.statements(c.checked.Analysis.Program.Statements)
-	assertLoweringFailure(t, c, "unsupported compiled expression: value slice")
+	if c.failure!=nil{t.Fatal(c.failure)}
+	last:=c.instructions[len(c.instructions)-1]
+	member,ok:=bytecode.CollectionMemberSpec(last.Arg)
+	if last.Op!=bytecode.CollectionMember || !ok || member.Name!="slice" || member.Arity!=3 {t.Fatal(last)}
 }
 
 func TestInvalidStructPatternLayout(t *testing.T) {

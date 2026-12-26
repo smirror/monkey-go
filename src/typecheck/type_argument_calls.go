@@ -4,6 +4,7 @@ import (
 	"monkey-go/src/ast"
 	"monkey-go/src/semantic"
 	"monkey-go/src/types"
+	"slices"
 )
 
 func (c *checker) explicitCall(node *ast.CallExpression, index *ast.IndexExpression, ret *returns) *types.Type {
@@ -33,8 +34,8 @@ func (c *checker) specializeScheme(index *ast.IndexExpression,s scheme,recursive
 		return nil
 	}
 	// All explicit binders are named and have one source declaration order.
-	replacements := c.explicitReplacements(index, s.vars)
-	if replacements == nil { return nil }
+	replacements := make(map[types.ID]*types.Type, len(s.vars))
+	if !c.bindTypeArguments(index, s.vars, replacements, "type arguments") { return nil }
 	if recursive && !preservesInstantiation(replacements) {
 		c.errorAt(index.Span(), "recursive calls must preserve the current type arguments")
 		return nil
@@ -55,20 +56,25 @@ func (c *checker) explicitScheme(id semantic.BindingID) (scheme, bool) {
 	return schemeFromQuantified(c.solver.Resolve(c.bindings[id])), false
 }
 
-func (c *checker) explicitReplacements(index *ast.IndexExpression, variables []types.ID) map[types.ID]*types.Type {
-	if len(index.TypeArguments) != len(variables) {
-		c.errorAt(index.Span(), "wrong number of type arguments: got %d, want %d", len(index.TypeArguments), len(variables))
-		return nil
+func methodLocals(poly *types.Type, receiverArgs map[types.ID]*types.Type) []*types.Type {
+	return slices.DeleteFunc(poly.BoundVariables(), func(v *types.Type) bool {
+		return receiverArgs[v.ID()] != nil
+	})
+}
+
+func (c *checker) bindTypeArguments(index *ast.IndexExpression, variables []types.ID, replacements map[types.ID]*types.Type, kind string) bool {
+	if len(index.TypeArguments) != len(variables) || len(variables) == 0 {
+		c.errorAt(index.Span(), "wrong number of %s: got %d, want %d", kind, len(index.TypeArguments), len(variables))
+		return false
 	}
-	replacements := make(map[types.ID]*types.Type, len(variables))
 	for i, arg := range index.TypeArguments {
 		typ := c.annotation(arg)
 		if typ == nil {
-			return nil
+			return false
 		}
 		replacements[variables[i]] = typ
 	}
-	return replacements
+	return true
 }
 
 func preservesInstantiation(replacements map[types.ID]*types.Type) bool {

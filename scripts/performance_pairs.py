@@ -41,7 +41,7 @@ def measure_cli(binary, directory, env):
     cases = []
     for name, source, want in [
         ("large_loop", "let mut s=0;for i in range(100000){s+=i};print(s)", "4999950000"),
-        ("tensor", "print(Tensor.zeros[i64]([512,512]).sum(0).shape())", "[512]"),
+        ("tensor", "print(Tensor.zeros<i64>([512,512]).sum(0).shape())", "[512]"),
         ("iterator", "print(range(5000).iter().map(fn(x){x+1}).take(4096).collect().len())", "4096"),
     ]:
         filename = name + ".mk"

@@ -2,6 +2,7 @@ package evaluator
 
 import (
 	"monkey-go/src/ast"
+	"monkey-go/src/builtin"
 	"monkey-go/src/object"
 	"monkey-go/src/types"
 )
@@ -31,9 +32,9 @@ func evalRecordLiteral(node *ast.RecordLiteral, env *object.Environment) object.
 
 func evalRecordField(node *ast.FieldExpression, env *object.Environment) object.Object {
 	if node.AssociatedOwner!=""{return evalAssociated(node,env)}
-	if node.NumericParseTarget!=nil{return numericParseCallable(node.NumericParseTarget)}
-	if target:=uncheckedNumericParse(node,env);target!=nil{return numericParseCallable(target)}
-	if tag:=uncheckedTaggedMember(node,env);tag!="" {return evalTagConstructor(tag,nil,env)}
+	if node.NumericParseTarget!=nil{return builtin.NumericParser(node.NumericParseTarget)}
+	if target:=uncheckedNumericParse(node,env);target!=nil{return builtin.NumericParser(target)}
+	if tag:=uncheckedConstructor(node,env);tag!="" {return evalBuiltinConstructor(tag,nil,env)}
 	value := eval(node.Left, env)
 	if isEvaluationExit(value) {
 		return value

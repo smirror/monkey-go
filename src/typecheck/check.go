@@ -61,8 +61,10 @@ func (s *State) Lookup(name string) (*types.Type, bool) {
 
 type Result struct {
 	Analysis    *semantic.Analysis
+	Imports     map[*ast.CallExpression]*types.Type // resolved static imports, including forward references
 	Type        *types.Type
 	Diagnostics []diagnostic.Diagnostic
+	Warnings    []diagnostic.Diagnostic // Non-fatal, separate from the execution gate.
 	Operations  map[*ast.InfixExpression]types.Operation
 	CallModes   map[*ast.CallExpression][]semantic.ArgumentMode
 	Quantified  map[semantic.BindingID][]types.ID
@@ -70,9 +72,11 @@ type Result struct {
 	constants map[semantic.BindingID]ast.Expression
 	functionTemplates map[*ast.FunctionLiteral]*types.Type
 	specializedValues map[ast.Expression]*types.Type
+	polymorphicSources map[ast.Expression]*types.Type
 	callSignatures map[*ast.CallExpression]*types.Type
-	numericParseTargets map[*ast.CallExpression]*types.Type
+	methodValues map[*ast.FieldExpression]*types.Type // checked signature without self
 	numericParseValues map[*ast.FieldExpression]*types.Type
+	associatedLayouts map[*ast.FieldExpression]*types.Type
 	associatedValues map[*ast.FieldExpression]semantic.BindingID
 	importedAssociated map[*ast.FieldExpression]types.ID
 	associatedOwners map[*ast.LetStatement]types.ID
@@ -82,9 +86,10 @@ type Result struct {
 }
 
 type checker struct {
+	usedNoneBindings map[semantic.BindingID]bool
+	methodBounds map[*ast.TypeExpression]methodBound
 	imports ImportResolver
 	importedConstant AssociatedConstantResolver
-	precheckedImports map[*ast.CallExpression]*types.Type
 	moduleDefinition bool
 	ownedNominals map[types.ID]bool
 	moduleImports map[types.ID]*types.Type
@@ -101,6 +106,9 @@ type checker struct {
 	nodes              map[ast.Node]*types.Type
 	order              []ast.Node
 	solver             types.Solver
+	pendingOperators   []pendingOperator
+	inputShapes        map[inputKey]*types.Type
+	requiredShapes     map[types.ID]bool
 	generalized        map[types.ID]bool
 	flow               flowFacts
 	constants          map[semantic.BindingID]ast.Expression
@@ -112,6 +120,7 @@ type checker struct {
 }
 
 type returns struct {
+	contract bool
 	expected *types.Type
 	values   []*types.Type
 }
@@ -143,11 +152,11 @@ func CheckModuleWithDependencies(program *ast.Program, previous *State, dependen
 	return checkWithImports(program,previous,dependencies,true)
 }
 
-func checkMemberPass(program *ast.Program, previous *State, dependencies ModuleDependencies,moduleDefinition bool,modes map[*ast.CallExpression][]semantic.ArgumentMode) *Result {
+func (r *memberModeReconciliation) checkPass(program *ast.Program, previous *State, dependencies ModuleDependencies, moduleDefinition bool) *Result {
 	if previous == nil || previous.names == nil {
 		previous = NewState(semantic.Options{})
 	}
-	analysis := semantic.ResolveWithCallModes(program, previous.names, modes)
+	analysis := semantic.ResolveWithCallModes(program, previous.names, r.hints)
 	result := &Result{
 		Analysis: analysis, Diagnostics: slices.Clone(analysis.Diagnostics),
 		Operations: make(map[*ast.InfixExpression]types.Operation),
@@ -155,9 +164,10 @@ func checkMemberPass(program *ast.Program, previous *State, dependencies ModuleD
 		Quantified: make(map[semantic.BindingID][]types.ID),
 		functionTemplates:make(map[*ast.FunctionLiteral]*types.Type),
 		specializedValues:make(map[ast.Expression]*types.Type),
+		polymorphicSources:make(map[ast.Expression]*types.Type),
 		callSignatures:make(map[*ast.CallExpression]*types.Type),
-		numericParseTargets:make(map[*ast.CallExpression]*types.Type),
 		numericParseValues:make(map[*ast.FieldExpression]*types.Type),
+		associatedLayouts:make(map[*ast.FieldExpression]*types.Type),
 		associatedValues:make(map[*ast.FieldExpression]semantic.BindingID),
 		importedAssociated:make(map[*ast.FieldExpression]types.ID),
 		associatedOwners:make(map[*ast.LetStatement]types.ID),
@@ -169,6 +179,7 @@ func checkMemberPass(program *ast.Program, previous *State, dependencies ModuleD
 		return result
 	}
 	c := &checker{
+		inputShapes: r.inputs, methodBounds: r.methodBounds,
 		imports: dependencies.Import, importedConstant:dependencies.AssociatedConstant, moduleDefinition:moduleDefinition,
 		ownedNominals:cloneOrMake(previous.ownedNominals),
 		moduleImports:cloneOrMake(previous.moduleImports),
@@ -189,9 +200,12 @@ func checkMemberPass(program *ast.Program, previous *State, dependencies ModuleD
 	ret := &returns{}
 	normal := c.statements(program.Statements, ret)
 	result.Type = c.join(append(ret.values, normal)...)
+	c.finishOperators()
 	c.finish()
 	if len(result.Diagnostics) == 0 {
 		c.commit()
+	} else {
+		c.learnShapes()
 	}
 	return result
 }
@@ -225,8 +239,8 @@ func (c *checker) read(name *ast.Identifier) *types.Type {
 	if narrowed := c.flow[id]; narrowed != nil {
 		return narrowed
 	}
-	typ := c.bindings[id]
-	if typ == nil {
+	typ, known := c.bindings[id]
+	if !known {
 		c.errorAt(name.Span(), "no static type for %s", name.Value)
 	}
 	return c.solver.Resolve(typ)
@@ -242,7 +256,7 @@ func (c *checker) finish() {
 	for _, node := range c.order {
 		resolved := c.solver.Resolve(c.nodes[node])
 		if c.hasUnbound(resolved) {
-			c.errorAt(node.Span(), "cannot infer type; provide an annotation")
+			c.errorAt(node.Span(), "cannot infer type; %s", inferenceHint(resolved))
 			return
 		}
 		if !validHashKeys(resolved) {
@@ -259,6 +273,7 @@ func (c *checker) finish() {
 		c.schemes[id] = scheme
 	}
 	for fn,typ:=range c.result.functionTemplates{c.result.functionTemplates[fn]=c.solver.Resolve(typ)}
+	for expr,typ:=range c.result.polymorphicSources{c.result.polymorphicSources[expr]=c.solver.Resolve(typ)}
 	for expr,typ:=range c.result.specializedValues{c.result.specializedValues[expr]=c.solver.Resolve(typ)}
 	for call,typ:=range c.result.callSignatures{c.result.callSignatures[call]=c.solver.Resolve(typ)}
 	for call,typ:=range c.result.tensorNarrowTargets{c.result.tensorNarrowTargets[call]=c.solver.Resolve(typ)}
@@ -328,11 +343,31 @@ func functionType(params []types.Parameter, result *types.Type) *types.Type {
 	return fn
 }
 
+// PolymorphicSource retains a quantified result before contextual instantiation.
+func (r *Result) PolymorphicSource(expr ast.Expression) *types.Type {
+	if !canLower(r){return nil}
+	return r.polymorphicSources[expr]
+}
+
+// FunctionTemplate preserves the binders of a generic literal even when
+// its context selects a monomorphic function at the same source location.
+func (r *Result) FunctionTemplate(fn *ast.FunctionLiteral) *types.Type {
+	if !canLower(r){return nil}
+	return r.functionTemplates[fn]
+}
+
 // CallSignature returns the checked full callable signature, including an
 // explicit receiver for user methods and interface calls.
 func (r *Result) CallSignature(node *ast.CallExpression) *types.Type {
 	if !canLower(r) {return nil}
 	return r.callSignatures[node]
+}
+
+// AssociatedLayout identifies an owner selected independently of a callable signature.
+func (r *Result) AssociatedLayout(site ast.Node) *types.Type {
+	if !canLower(r){return nil}
+	field, _ := site.(*ast.FieldExpression)
+	return r.associatedLayouts[field]
 }
 
 // AssociatedReference exposes exact checked identities without resolving a

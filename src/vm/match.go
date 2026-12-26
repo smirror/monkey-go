@@ -3,12 +3,14 @@ package vm
 import(
 	"monkey-go/src/bytecode"
 	"monkey-go/src/object"
+	"monkey-go/src/evaluator"
 )
 
 func(m *machine) matchOperation(inst bytecode.Instruction)*object.Error{
 	switch inst.Op{
 	case bytecode.EnumNew:return m.newEnum(inst.Arg)
 	case bytecode.MatchPattern:return m.matchPattern(inst.Arg)
+	case bytecode.Propagate:return m.propagate()
 	case bytecode.MatchFail:return invalid("non-exhaustive match")
 	default:return invalid("unsupported instruction")
 	}
@@ -106,4 +108,26 @@ func(s *matchExecution) result(value object.Object,success bool)bool{
 	if ok!=success{return false}
 	s.pending=append(s.pending,payload)
 	return true
+}
+
+func (m *machine) propagate() *object.Error {
+	if len(m.calls) == 0 {
+		return invalid("propagation requires a function boundary")
+	}
+	if len(m.stack) == 0 {
+		return invalid("stack underflow: propagation requires a value")
+	}
+	i := len(m.stack) - 1
+	result := evaluator.ApplyPropagation(m.stack[i])
+	switch tagged := result.(type) {
+	case *object.ReturnValue:
+		// The original tag is still on top. Return drops intermediate
+		// operands and loop markers in the current function only.
+		return m.returnFromCall()
+	case *object.Error:
+		return tagged
+	default:
+		m.stack[i] = result
+		return nil
+	}
 }

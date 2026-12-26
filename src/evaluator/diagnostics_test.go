@@ -72,6 +72,23 @@ func checkDiagnosticFrames(t *testing.T, err *object.Error) {
 	}
 }
 
+func TestOnlyCheckedMethodsNameTheirFieldInTraces(t *testing.T) {
+	call := ast.CallExpression{Function: &ast.FieldExpression{Name: token.Token{Literal: "read"}}}
+	for _, tc := range []struct {
+		method   string
+		contract bool
+		want     string
+	}{
+		{"", false, "<anonymous>"},
+		{"private", false, "read"},
+		{"", true, "read"},
+	} {
+		call.ResolvedMethod, call.ConstrainedMethod = tc.method, tc.contract
+		err := runtimeError(t, withCallFrame(newError("failed"), &call))
+		checkFrameNames(t, err.Stack, []string{tc.want})
+	}
+}
+
 func TestRuntimeStackOnlyIncludesEnteredFunctions(t *testing.T) {
 	tests := []struct {
 		name, source string

@@ -19,7 +19,7 @@ func (a *Array) At(index int64) (Object, bool) {
 }
 
 // CopyElements is a shallow, independent boxed snapshot for host or bulk
-// operations. Explicit Ref objects and nested values keep their identities.
+// operations. Nested values and captured closures remain shared.
 func (a *Array) CopyElements() []Object {
 	if a.storage!=nil {return a.storage.Copy()}
 	return slices.Clone(a.Elements)

@@ -9,8 +9,8 @@ import (
 
 func TestRecursiveLayoutIsRejected(t *testing.T){
 	for _,source:=range []string{
-		`enum List{Nil,Cons(i64,List)}; fn f(xs:List)->Bool{xs==xs}`,
-		`struct Tree{children:Array[Tree]}; fn f(xs:Tree)->Bool{xs==xs}`,
+		`enum List{Nil,Cons(i64,Array<List>)}; fn f(xs:List)->Bool{xs==xs}`,
+		`struct Tree{children:Array<Tree>}; fn f(xs:Tree)->Bool{xs==xs}`,
 	}{
 		checked:=engine.AnalyzeTypes("recursive.mk",source)
 		if len(checked.Diagnostics)!=0{t.Fatal(checked.Diagnostics)}

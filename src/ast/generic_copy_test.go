@@ -7,7 +7,7 @@ import (
 )
 
 func TestGenericParameterCopy(t *testing.T) {
-	program := parseModifyProgram(t, "fn[T](x: T) -> T { x }")
+	program := parseModifyProgram(t, "fn<T>(x: T) -> T { x }")
 	original := program.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.FunctionLiteral)
 	copied := ast.Modify(program, func(n ast.Node) ast.Node {
 		if typ, ok := n.(*ast.TypeExpression); ok {

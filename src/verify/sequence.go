@@ -4,13 +4,14 @@ import (
 	"fmt"
 	"monkey-go/src/ast"
 	"monkey-go/src/types"
+	"slices"
 	"strconv"
 )
 
 func (e *encoder) widen(n ast.Node,value term,target *types.Type)(term,error){
 	if types.Equal(value.typ,target){return value,nil}
 	if err:=e.register(target);err!=nil{return term{},unsupported(n,err.Error())}
-	if !types.Assignable(value.typ,target){return term{},unsupported(n,"unsupported type widening")}
+	if !types.Assignable(value.typ,target){return e.widenTensor(n,value,target)}
 	if value.typ.Kind()==types.Never{return term{e.placeholder(target),"false",target},nil}
 	if value.typ.Kind()==types.Union{return e.convertUnion(n,value,target,false)}
 	if target.Kind()==types.Union{return e.intoUnion(n,value,target,false)}
@@ -66,13 +67,23 @@ func (e *encoder) validMatrix(t *types.Type,value string)(string,error){
 	return all(inRange(rows,types.I64),inRange(cols,types.I64),app(">=",rows,"0"),app(">=",cols,"0"),app("=",app("*",rows,cols),app("seq.len",data)),valid),nil
 }
 
-func semanticEqualityRequired(t *types.Type)bool {
-	if t.Kind()==types.Defined{return semanticEqualityRequired(t.DefinedBase())}
-	if t.Kind()==types.Float || t.Kind()==types.Union {return true}
-	for _,child:=range t.Arguments(){if semanticEqualityRequired(child){return true}}
-	for _,field:=range t.Fields(){if semanticEqualityRequired(field.Type){return true}}
-	for _,variant:=range t.Variants(){for _,payload:=range variant.Payload{if semanticEqualityRequired(payload){return true}}}
-	return false
+func semanticEqualityRequired(t *types.Type) bool {
+	seen := make(map[types.ID]bool)
+	var visit func(*types.Type) bool
+	visit = func(t *types.Type) bool {
+		t = types.ScalarBase(t)
+		if seen[t.ID()] { return false }
+		seen[t.ID()] = true
+		if t.Kind() == types.Float || t.Kind() == types.Union { return true }
+		if slices.ContainsFunc(t.Arguments(), visit) { return true }
+		for _, field := range t.Fields() {
+			if visit(field.Type) { return true }
+		}
+		return slices.ContainsFunc(t.Variants(), func(v types.Variant) bool {
+			return slices.ContainsFunc(v.Payload, visit)
+		})
+	}
+	return visit(t)
 }
 
 func (e *encoder) equalSequence(t *types.Type,a,b string)(string,error){
@@ -94,9 +105,8 @@ func (e *encoder) sequenceLiteral(n ast.Node,array *types.Type,items []ast.Expre
 		units=append(units,app("seq.unit",value.value))
 		safety=append(safety,value.safe)
 	}
-	value:=app("as seq.empty",e.sort(array))
-	if len(units)==1 {value=units[0]} else if len(units)>1 {value=app("seq.++",units...)}
-	return e.result(array,value,all(safety...)),nil
+	out := e.result(array, sequenceUnits(e.sort(array),units), all(safety...))
+	return e.shaped(out, []int{len(items)}), nil
 }
 
 func (e *encoder) arrayLiteral(n *ast.ArrayLiteral,t *types.Type,env bindings)(term,error){
@@ -106,7 +116,8 @@ func (e *encoder) matrixLiteral(n *ast.MatrixLiteral,t *types.Type,env bindings)
 	if t.Kind()!=types.Matrix || !n.ValidShape(){return term{},unsupported(n,"matrix literal shape")}
 	l:=e.layouts[t.ID()]
 	data,err:=e.sequenceLiteral(n,l.variants[0][2],n.Elements,env);if err!=nil {return term{},err}
-	return e.result(t,l.construct(0,[]string{strconv.Itoa(n.Rows),strconv.Itoa(n.Columns),data.value}),data.safe),nil
+	out := e.result(t,l.construct(0,[]string{strconv.Itoa(n.Rows),strconv.Itoa(n.Columns),data.value}),data.safe)
+	return e.shaped(out, []int{n.Rows,n.Columns}), nil
 }
 
 func (e *encoder) tag(n ast.Node,tag string,items []ast.Expression,t *types.Type,env bindings)(term,error){
@@ -146,6 +157,14 @@ func (e *encoder) lookupValue(n ast.Node,t,element *types.Type,present,value,saf
 	return e.result(t,app("ite",present,found.value,absent.value),all(safe,app("ite",present,found.safe,absent.safe))),nil
 }
 
+func (e *encoder) arrayItem(receiver term, p string) string {
+	// Bound seq.nth even on dead branches. Modulo leaves every present index unchanged.
+	if shape := e.knownShapes[receiver.value]; len(shape) == 1 && shape[0] > 0 {
+		p = app("mod", p, strconv.Itoa(shape[0]))
+	}
+	return app("seq.nth", receiver.value, p)
+}
+
 func (e *encoder) collectionLookup(n ast.Node,receiver term,coords []term,t *types.Type,eager bool)(term,error){
 	if receiver.typ.Kind()==types.HashMap{return e.mapLookup(n,receiver,coords,t,eager)}
 	for _,coord:=range coords {if !types.Equal(coord.typ,types.I64){return term{},unsupported(n,"coordinates must be i64")}}
@@ -153,37 +172,26 @@ func (e *encoder) collectionLookup(n ast.Node,receiver term,coords []term,t *typ
 	case types.Array:
 		if len(coords)!=1 {return term{},unsupported(n,"array lookup arity")}
 		p,present:=position(app("seq.len",receiver.value),coords[0].value)
-		return e.lookupValue(n,t,receiver.typ.Arguments()[0],present,app("seq.nth",receiver.value,p),all(receiver.safe,coords[0].safe),eager)
-	case types.Matrix:
-		if len(coords)!=2 {return term{},unsupported(n,"matrix lookup arity")}
-		l:=e.layouts[receiver.typ.ID()]
-		rows,cols,data:=l.field(0,0,receiver.value),l.field(0,1,receiver.value),l.field(0,2,receiver.value)
-		row,rowPresent:=position(rows,coords[0].value)
-		col,colPresent:=position(cols,coords[1].value)
-		colSafe:=coords[1].safe
-		if !eager {colSafe=app("=>",rowPresent,colSafe)}
-		index:=app("+",app("*",row,cols),col)
-		return e.lookupValue(n,t,receiver.typ.Arguments()[0],all(rowPresent,colPresent),app("seq.nth",data,index),all(receiver.safe,coords[0].safe,colSafe),eager)
+		return e.lookupValue(n,t,receiver.typ.Arguments()[0],present,e.arrayItem(receiver,p),all(receiver.safe,coords[0].safe),eager)
+	case types.Tensor, types.Matrix:
+		p := e.tensorAddress(receiver, coords, eager)
+		return e.lookupValue(n, t, receiver.typ.Arguments()[0], p.present, p.item(), p.safe, eager)
 	default:return term{},unsupported(n,"unsupported collection lookup")
 	}
 }
 
 func (e *encoder) collectionMethod(n *ast.CallExpression,field *ast.FieldExpression,t *types.Type,env bindings)(term,error){
-	if e.analysis.MethodCalls[n]!=0 || e.analysis.ConstraintCalls[n]!=nil || e.analysis.ImportedMethodCalls[n].Receiver!=nil {
-		return term{},unsupported(n,"user or constrained method call")
-	}
 	receiver,err:=e.expression(field.Left,env);if err!=nil {return term{},err}
+	if field.Name.Literal=="map" {
+		return e.tensorMap(n,receiver,t)
+	}
 	var args []term
 	for _,expr:=range n.Arguments {value,err:=e.expression(expr,env);if err!=nil {return term{},err};args=append(args,value)}
 	switch receiver.typ.Kind(){
 	case types.HashMap:
-		if field.Name.Literal=="get" {return e.collectionLookup(n,receiver,args,t,true)}
-	case types.Array:
-		if field.Name.Literal=="get" {return e.sequenceGetMethod(n,receiver,args,t)}
-		return e.arrayMethod(n,field.Name.Literal,receiver,args,t)
-	case types.Matrix:
-		if field.Name.Literal=="get" {return e.sequenceGetMethod(n,receiver,args,t)}
-		return e.sequenceMetadata(n,field.Name.Literal,receiver,t)
+		return e.mapMethod(n,receiver,args,t)
+	case types.Array, types.Matrix, types.Tensor:
+		return e.sequenceMethod(n, receiver, args, t)
 	case types.Tuple:
 		if field.Name.Literal=="get" && len(args)==1 {
 			return e.tupleLookup(n,receiver,n.Arguments[0],args[0],t,true)

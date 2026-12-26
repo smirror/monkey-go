@@ -6,7 +6,7 @@ func TestCommonSequenceShape(t *testing.T) {
 	for _, typed := range []bool{false, true} {
 		s := NewSession(Options{Typed: typed})
 		if typed {
-			executeTypedWant(t,s,`let empty:Array[i64]=[]; empty.shape()`,"[0]")
+			executeTypedWant(t,s,`let empty:Array<i64>=[]; empty.shape()`,"[0]")
 		} else {
 			executeTypedWant(t,s,`[].shape()`,"[0]")
 		}

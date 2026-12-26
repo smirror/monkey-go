@@ -14,7 +14,7 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 		if inst.Arg >= p.slotLimit(pc) {
 			return fmt.Errorf("global slot out of bounds")
 		}
-	case Jump, JumpFalse, JumpTrue:
+	case Jump, JumpFalse, JumpTrue, IndexGuard:
 		if err:=validateForwardJump(inst.Arg,pc,count);err!=nil{return err}
 		return p.validateJumpRegion(pc,int(inst.Arg))
 	case JumpBack:
@@ -28,16 +28,23 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 		return p.validateRecordPath(inst.Arg,p.slotLimit(pc))
 	case RecordNew, RecordField:
 		return p.validateRecordOperand(inst)
+	case IndexStart,UpdateDense:
+		if !validLiteralCount(inst.Arg){return fmt.Errorf("invalid coordinate count")}
+	case Sequence:
+		_,_,err:=p.SequenceOperation(inst.Arg)
+		return err
 	case CollectionMember:
 		if _,ok:=CollectionMemberSpec(inst.Arg); !ok { return fmt.Errorf("unknown collection member") }
 	case Destructure:
 		return p.validatePatternOperand(inst.Arg, p.slotLimit(pc))
-	case Convert:
-		if uint64(inst.Arg)>=uint64(len(p.TypeTargets)){return fmt.Errorf("conversion target index out of bounds")}
+	case Convert, NumericParser, ResolveGeneric:
+		return p.validateTypeTarget(inst)
 	case BuiltinValue:
 		if _,ok:=BuiltinName(inst.Arg);!ok{return fmt.Errorf("unknown compiled builtin")}
-	case MakeTemplate:
+	case BindOwner,MakeTemplate:
 		if uint64(inst.Arg)>=uint64(len(p.Templates)){return fmt.Errorf("template index out of bounds")}
+		if (inst.Op==BindOwner)!=(p.Templates[inst.Arg].Parent!=0){return fmt.Errorf("invalid owner binding")}
+		if inst.Op==BindOwner{return nil}
 		for _,slot:=range p.Templates[inst.Arg].Captures{if slot>=p.slotLimit(pc){return fmt.Errorf("template capture slot out of bounds")}}
 	case Call, MakeClosure, Specialize:
 		if uint64(inst.Arg)>=uint64(len(p.Functions)){return fmt.Errorf("function index out of bounds")}
@@ -54,20 +61,12 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 		return p.validateExit(inst.Op,pc)
 	case Range:
 		if inst.Arg<1||inst.Arg>3{return fmt.Errorf("invalid range argument count")}
-	case HashMap:
-		if inst.Arg > MaxStack/2 {
-			return fmt.Errorf("hash map operand exceeds stack limit")
-		}
 	case Print:
 		if inst.Arg > MaxStack { return fmt.Errorf("print arity exceeds stack limit") }
-	case Tuple:
-		if inst.Arg == 0 || inst.Arg > MaxStack {
-			return fmt.Errorf("tuple operand must be between 1 and stack limit")
-		}
 	case Array:
-		if inst.Arg > MaxStack {
-			return fmt.Errorf("array operand exceeds stack limit")
-		}
+		if inst.Arg > MaxStack { return fmt.Errorf("array operand exceeds stack limit") }
+	case HashMap, Tuple, Matrix:
+		return validateCollectionSize(inst)
 	default:
 		return p.validateMatchInstruction(inst,pc)
 	}
@@ -76,6 +75,10 @@ func (p *Program) validateOperand(inst Instruction, pc, count int) error {
 
 func(p *Program) validateMatchInstruction(inst Instruction,pc int)error{
 	switch inst.Op{
+	case Propagate:
+		i:=p.functionAt(pc)
+		if i<0 || p.Functions[i].Thunk {return fmt.Errorf("propagation requires a function boundary")}
+		return nil
 	case EnumNew:return p.validateEnumOperand(inst.Arg)
 	case MatchPattern:return p.validateMatchOperand(inst.Arg,p.slotLimit(pc))
 	default:return p.validateSessionInstruction(inst,pc)

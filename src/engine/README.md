@@ -5,8 +5,31 @@ and checks types without evaluating the program. Existing `monkey check`
 remains syntax/macro-only. Static semantic/type errors use the existing
 source-located diagnostic format and failure exit code; syntax/macro errors
 retain their usage exit code. No program output, input or data-file operations are performed. By default
-only the entry source is read; `--types --module-root DIR` additionally
-grants dependency source reads without executing modules.
+only the entry source is read from disk. `--types --module-root DIR`
+additionally grants dependency source reads without executing modules.
+
+For a [project report](../../docs/reference/typed-modules.md#inspecting-a-project),
+use `Result.Imports` for direct import sites and `CheckedModules` for the
+transitive graph. Each namespace supplies its logical `ModulePath()`.
+`TypeSession.ModuleExports(layout)` returns public signatures and source
+locations from the same accepted tree. It does not reload any source.
+Use `TypeSession.AnalyzeModule(path)` to check a library with its final
+export map and private declarations. Like an ordinary import, a successful
+check pins the source in that session. The [editor server](../../docs/reference/source-tools.md#editor-support)
+starts a fresh session for each affected document after an edit.
+
+Checked sessions include [standard modules](../../docs/reference/standard-library.md#embedded-monkey-modules).
+Only the defining module sees its private primitives. Static analysis
+receives their signatures without file grants. The VM shares capability-free
+builtin objects with the interpreter. For [binary files](../../docs/reference/standard-library.md#binary-files),
+it executes dedicated instructions using the current session's Files grant.
+The interpreter binds the same grant inside `std:fs`. No imported module
+can acquire a host grant through its type signature.
+A literal import selects an embedded source without calling `ModuleSource`.
+Compilation uses the same per-session snapshots as file modules. For the
+lower-level VM API, pass `TypeSession.CheckedModules()` to
+`compiler.Session.CompileWithModules`. See the [standard library](../../docs/reference/standard-library.md#embedded-monkey-modules)
+for the exported signatures.
 
 Go hosts can use `engine.AnalyzeTypes(filename, source)` for one source unit,
 or `engine.NewTypeSession()` to analyze multiple submissions:

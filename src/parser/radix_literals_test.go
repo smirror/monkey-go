@@ -9,7 +9,7 @@ import (
 
 func TestRadixLiteralValuesAndSpans(t *testing.T) {
 	for _,tc:=range []struct{source string; want int64}{
-		{"0x2a",42},{"0X_2A",42},{"0b10_1010",42},{"0B101010",42},{"0o52",42},{"052",42},{"0_52",42},{"1_000_000",1000000},
+		{"0x2a",42},{"0X_2A",42},{"0b10_1010",42},{"0B101010",42},{"0o52",42},{"0O_52",42},{"0",0},{"1_000_000",1000000},
 	} {
 		p:=parseLocatedProgram(t,tc.source)
 		n:=p.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.IntegerLiteral)
@@ -26,6 +26,32 @@ func TestRadixLiteralValuesAndSpans(t *testing.T) {
 		n:=p.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.WideIntegerLiteral)
 		if n.Magnitude!="340282366920938463463374607431768211455" {t.Fatal(source,n.Magnitude)}
 		checkSpanText(t,n.Span(),source)
+	}
+}
+
+func TestLeadingZeroIntegerDiagnostics(t *testing.T) {
+	wide := "03" + strings.Repeat("7", 42)
+	for _, tt := range []struct{ source, literal, hint string }{
+		{"010", "010", "'0o10' for octal or '10' for decimal"},
+		{"-0_10", "0_10", "'0o10' for octal or '10' for decimal"},
+		{"00", "00", "Use '0'"},
+		{"const n = 07_77", "07_77", "'0o777'"},
+		{"match x { 052 => 42, _ => 0 }", "052", "'0o52'"},
+		{`f"{010}"`, "010", "'0o10'"},
+		{"alias T = Tensor<i64,010>", "010", "'0o10'"},
+		{"Tensor.narrow<Tensor<i64,01>>(x)", "01", "'0o1'"},
+		{"let x:u128 = " + wide, wide, "'0o" + wide[1:] + "'"},
+		{"0_09", "0_09", "Use '9' for decimal"},
+	} {
+		t.Run(tt.source, func(t *testing.T) {
+			p := New(lexer.New(tt.source))
+			p.ParseProgram()
+			got := p.Diagnostics()
+			if len(got) != 1 || !strings.Contains(got[0].Message, tt.hint) {
+				t.Fatalf("want %q, got %+v", tt.hint, got)
+			}
+			checkSpanText(t, got[0].Span, tt.literal)
+		})
 	}
 }
 

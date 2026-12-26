@@ -6,16 +6,20 @@ use such a name. A free function with the same name does not intercept a method 
 
 | Receiver | Methods |
 | --- | --- |
-| Array | len(), iter(), first(), last(), rest(), push(value), reverse(), filter(fn), sort([less]), toMatrix() |
-| String | get(i), len(), contains(text), startsWith(prefix), endsWith(suffix), split(sep), replace(old, new), trim(), upper(), lower() |
+| Array | len(), iter(), first(), last(), rest(), push(value), reverse(), filter(fn), sort([less]) |
+| Array of Arrays | toMatrix() |
+| [Primitive integers, floats, Bool, String](standard-library.md#scalar-formatting) | format(spec) |
+| String | get(i), len(), iter(), contains(text), startsWith(prefix), endsWith(suffix), split(sep), replace(old, new), trim(), upper(), lower() |
 | Tuple | get(i), len() |
-| HashMap | get(key), len(), keys(), values(), entries() |
+| [HashMap](hashmap-order.md) | get(key), contains(key), remove(key), merge(other), len(), keys(), values(), entries() |
 | Range | iter() |
-| Iterator | map(fn), filter(fn), take(n), collect() |
+| [Iterator](iterator.md) | map(fn), filter(fn), take(n), enumerate(), zip(other), flatMap(fn), collect() |
+| [Stream](../design/stream-boundary.md) | map(fn), filter(fn), take(n), next(), collect(), use(fn), close() |
 | Array, Matrix, Tensor | get(coordinates), shape(), rank(), size(), map(fn), flatten(), reshape(shape), transpose(axes), sliceAxis(axis, start, stop), broadcastTo(shape) |
 | Matrix | transpose(), toArray() |
-| Numeric Array, Matrix, Tensor | sum(axis), min(axis), max(axis), add(other), sub(other), mul(other), div(other) |
-| Numeric Matrix and Tensor (rank two) | matmul(other) |
+| Numeric Array, Matrix, Tensor | add(other), sub(other), mul(other), div(other) |
+| Numeric Array, Matrix, Tensor with an axis | sum(axis), min(axis), max(axis) |
+| Numeric Array, Matrix, Tensor (nonzero rank) | matmul(other) |
 | Option / None | isSome(), unwrapOr(fallback) |
 | Result | isOk(), errorValue(), unwrapOr(fallback), andThen(fn), orElse(fn) |
 
@@ -33,16 +37,17 @@ shape requirements and [iterators](iterator.md) for lazy evaluation.
 A call evaluates the receiver once before its eager arguments. Intrinsic
 typing uses the existing operation rules, including contextual callbacks,
 Option/Result narrowing and Matrix shape checks.
-`shape()` returns `Array[i64]` for Array, Matrix and Tensor. Array shape contains
+`shape()` returns `Array<i64>` for Array, Matrix and Tensor. Array shape contains
 one length, including `[0]` for an empty array; nested arrays are not flattened.
 `flatten()` produces rank one without recursively flattening nested elements.
 Value-returning operations do not mutate the receiver (e.g. push returns a
 new Array).
 
-Methods are not first-class bound values. To pass an operation
-as a callback, use an explicit function, e.g. fn(x) { x.len() }.
-Record callable fields retain their field values; where a field shares an
-intrinsic name and takes by-name arguments, read it into a binding first.
+Direct intrinsic operations do not create bound method values. To pass an
+operation as a callback, use an explicit function, e.g. `fn(x) { x.len() }`.
+A method selected through an explicit interface contract can be bound.
+A callable field on a record follows its own signature, including lazy
+parameters, even when its name matches an intrinsic.
 User-defined methods on nominal types are described in [user-defined methods](user-methods.md).
 
 The same dot syntax qualifies type members, including Enum variants and numeric conversions;

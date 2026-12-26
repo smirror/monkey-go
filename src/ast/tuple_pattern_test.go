@@ -5,6 +5,18 @@ import (
 	"testing"
 )
 
+func TestWhileLetCopy(t *testing.T) {
+	program := parseModifyProgram(t, "while let Some(v) = item { v }")
+	loop := program.Statements[0].(*ast.WhileStatement)
+	copy := ast.Modify(loop, func(n ast.Node) ast.Node { return n }).(*ast.WhileStatement)
+	if copy.Pattern.Payload.Name == loop.Pattern.Payload.Name {
+		t.Fatal("copied loop shares binder")
+	}
+	if copy.String() != "while let Some(v) = item {v}" {
+		t.Fatal(copy.String())
+	}
+}
+
 func TestTuplePatternCopyAndBinders(t *testing.T) {
 	program := parseModifyProgram(t, "match t { ((x,), Some(y), _) => x }")
 	p := program.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.MatchExpression).Arms[0].Pattern

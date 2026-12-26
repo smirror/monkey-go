@@ -76,7 +76,7 @@ func substituteQuantified(t *Type, replacements map[ID]*Type) *Type {
 		delete(local, variable.ID())
 	}
 	body := avoidCapture(t.args[0], bound, local)
-	result, _ := Quantify(bound, Substitute(body, local))
+	result, _ := QuantifyMember(bound, Substitute(body, local), t.ownerArity)
 	return result
 }
 

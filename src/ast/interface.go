@@ -32,7 +32,7 @@ func (n *InterfaceStatement) String() string {
 		}
 		items[i]=m.Name.Literal+"("+strings.Join(params,", ")+") -> "+m.Signature.Result.String()
 	}
-	return "interface "+n.Name.Literal+" {"+strings.Join(items,"; ")+"}"
+	return "interface "+n.Name.Literal+" {"+strings.Join(items,", ")+"}"
 }
 
 func modifyInterface(n *InterfaceStatement,visit Modifier) *InterfaceStatement {

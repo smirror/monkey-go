@@ -4,6 +4,7 @@ import (
 	"strings"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"testing"
 )
 
@@ -25,11 +26,16 @@ func TestVerifyRejectsInvalidOrUnsupportedSource(t *testing.T) {
 	if code!=ExitUsage {t.Fatal(code)}
 }
 
-func TestVerifyExitStatusWithZ3(t *testing.T) {
+func requireZ3(t *testing.T) {
+	t.Helper()
 	if _, err := exec.LookPath("z3"); err != nil {
 		if os.Getenv("MONKEY_REQUIRE_Z3") == "1" { t.Fatal(err) }
 		t.Skip("optional z3 executable not installed")
 	}
+}
+
+func TestVerifyExitStatusWithZ3(t *testing.T) {
+	requireZ3(t)
 	for _, tc := range []struct{ source, want string; code int }{
 		{"fn f(x:u8){x-x}", "f: verified", ExitOK},
 		{"fn f(x:u8){x+1}", "f: failed", ExitFailure},
@@ -39,4 +45,16 @@ func TestVerifyExitStatusWithZ3(t *testing.T) {
 			t.Fatalf("%d %q %q",code,out,errOut)
 		}
 	}
+}
+func TestVerifySourceOnlyModuleGrant(t *testing.T){
+	path:=writeProgram(t,`let lib=import("lib.mk");fn f(x:i64){lib.id(x)==x}`)
+	dir:=filepath.Dir(path)
+	source:=`print("side effect");fn id<T>(x:T)->T{x};{"id":id}`
+	if err:=os.WriteFile(filepath.Join(dir,"lib.mk"),[]byte(source),0600);err!=nil{t.Fatal(err)}
+	args:=[]string{"verify","--function","f","--emit-smt","--prove"}
+	if code,_,_:=invoke(append(args,path),"");code==ExitOK{t.Fatal("ungranted source loaded")}
+	if code,_,_:=invoke(append(args,"--module-root",t.TempDir(),path),"");code==ExitOK{t.Fatal("accepted entry outside grant")}
+	code,out,errOut:=invoke(append(args,"--module-root",dir,path),"")
+	if code!=ExitOK||errOut!=""{t.Fatal(code,errOut)}
+	if strings.Contains(out,"side effect")||!strings.Contains(out,"(check-sat)"){t.Fatal(out)}
 }

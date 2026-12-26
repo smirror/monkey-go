@@ -8,10 +8,7 @@ import(
 
 // CheckedModuleSnapshot is the accepted, immutable analysis used by another
 // backend. The source provider is not exposed to the runtime.
-type CheckedModuleSnapshot struct{
-	Layout *types.Type
-	Checked *typecheck.Result
-}
+type CheckedModuleSnapshot = typecheck.ModuleSnapshot
 
 // CheckedModules returns dependencies before their importers. Each
 // snapshot is shared read-only with the compiler, like TypeSession.Analyze.

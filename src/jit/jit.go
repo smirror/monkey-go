@@ -63,10 +63,10 @@ func Run(ctx context.Context, lli string, checked *typecheck.Result) (object.Obj
 	if err := os.WriteFile(path, []byte(ir), 0600); err != nil {
 		return nil, err
 	}
-	return runIR(ctx, lli, path, program)
+	return runNative(ctx, exec.CommandContext(ctx, lli, "--jit-kind=orc", path), program)
 }
-func runIR(ctx context.Context, lli, path string, program *bytecode.Program) (object.Object, error) {
-	cmd := exec.CommandContext(ctx, lli, "--jit-kind=orc", path)
+
+func runNative(ctx context.Context, cmd *exec.Cmd, program *bytecode.Program) (object.Object, error) {
 	out, err := cmd.Output()
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
@@ -78,7 +78,7 @@ func runIR(ctx context.Context, lli, path string, program *bytecode.Program) (ob
 			if fault != nil {
 				return nil, sourceFault(program, string(out), fault)
 			}
-			return nil, fmt.Errorf("lli: %w: %s", err, strings.TrimSpace(string(exited.Stderr)))
+			return nil, fmt.Errorf("%s: %w: %s", filepath.Base(cmd.Path), err, strings.TrimSpace(string(exited.Stderr)))
 		}
 		return nil, err
 	}

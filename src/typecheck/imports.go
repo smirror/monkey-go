@@ -1,12 +1,32 @@
 package typecheck
 
 import (
+	"maps"
 	"monkey-go/src/ast"
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/semantic"
 	"monkey-go/src/token"
 	"monkey-go/src/types"
+	"slices"
 )
+
+// NewModuleState adds typed primitives only to this module's lexical scope.
+func NewModuleState(prelude []string, signatures map[string]*types.Type) *State {
+	names := slices.Concat(prelude, slices.Collect(maps.Keys(signatures)))
+	state := NewState(semantic.Options{Builtins: names})
+	for name, typ := range signatures {
+		binding, _ := state.names.Lookup(name)
+		state.bindings[binding.ID] = typ
+	}
+	return state
+}
+
+// ModuleSnapshot pairs a namespace with its accepted source unit.
+// Consumers receive no source provider or runtime capabilities.
+type ModuleSnapshot struct{
+	Layout *types.Type
+	Checked *Result
+}
 
 // ImportResolver returns a checked namespace descriptor, or located
 // diagnostics from a dependency. It is invoked only for the resolved import
@@ -23,7 +43,11 @@ type ModuleDependencies struct {
 }
 
 func (c *checker) staticImport(node *ast.CallExpression) *types.Type {
-	if cached:=c.precheckedImports[node];cached!=nil{return cached}
+	if c.imports == nil {
+		c.errorAt(node.Span(), "module loading is disabled; supply a module source")
+		return nil
+	}
+	if cached:=c.result.Imports[node];cached!=nil{return cached}
 	if !c.arity(node,1,1) {return nil}
 	path,ok:=node.Arguments[0].(*ast.StringLiteral)
 	if !ok {
@@ -42,8 +66,8 @@ func (c *checker) staticImport(node *ast.CallExpression) *types.Type {
 	c.note(path,types.Text)
 	c.note(node.Function,functionType([]types.Parameter{{Type:types.Text}},namespace))
 	c.result.CallModes[node]=[]semantic.ArgumentMode{semantic.Eager}
-	if c.precheckedImports==nil{c.precheckedImports=make(map[*ast.CallExpression]*types.Type)}
-	c.precheckedImports[node]=namespace
+	if c.result.Imports==nil{c.result.Imports=make(map[*ast.CallExpression]*types.Type)}
+	c.result.Imports[node]=namespace
 	return namespace
 }
 

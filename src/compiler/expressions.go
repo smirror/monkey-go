@@ -1,6 +1,7 @@
 package compiler
 
 import (
+	"math"
 	"monkey-go/src/ast"
 	"monkey-go/src/bytecode"
 	"monkey-go/src/literalfit"
@@ -10,18 +11,21 @@ import (
 
 func (c *compiler) expression(node ast.Expression) {
 	if c.packDynamic(node){return}
-	if containsUnsupportedTensor(c.nodeType(node)){
-		c.fail(node,"unsupported compiled expression: Tensor requires interpreter")
+	if c.widenSequence(node){return}
+	c.expressionValue(node)
+	switch node.(type){
+	case *ast.Identifier,*ast.FieldExpression,*ast.FunctionLiteral:
 		return
 	}
-	c.expressionValue(node)
+	if poly:=c.checked.PolymorphicSource(node);poly!=nil{
+		c.resolveGeneric(types.Substitute(poly,c.substitution),c.nodeType(node),node)
+	}
 }
 
 func (c *compiler) expressionValue(node ast.Expression) {
 	typ:=c.nodeType(node)
-	if typ.Kind()==types.Defined {
-		if !types.ScalarConversionTarget(types.ScalarBase(typ)){c.fail(node,"defined composite values require interpreter");return}
-		if c.definedLiteral(node,typ){return}
+	if typ.Kind() == types.Defined && c.definedLiteral(node, typ) {
+		return
 	}
 	if fixed,ok:=node.(*ast.FixedLiteral);ok{c.fixedLiteral(fixed);return}
 	if types.FixedNumeric(typ)&&literalfit.NumericLiteral(node){
@@ -80,6 +84,8 @@ func (c *compiler) collection(node ast.Expression) {
 	switch n := node.(type) {
 	case *ast.ArrayLiteral:
 		c.sequenceLiteral(n.Elements, bytecode.Array, n.Span())
+	case *ast.MatrixLiteral:
+		c.matrixLiteral(n)
 	case *ast.TupleLiteral:
 		c.tupleLiteral(n)
 	case *ast.HashMapLiteral:
@@ -90,7 +96,7 @@ func (c *compiler) collection(node ast.Expression) {
 		}
 		c.emit(bytecode.HashMap, uint32(len(n.Pairs)), n.Span())
 	case *ast.SliceExpression:
-		c.fail(n, "unsupported compiled expression: value slice")
+		c.sliceExpression(n)
 	case *ast.IndexExpression:
 		c.indexExpression(n)
 	default:
@@ -165,6 +171,17 @@ func (c *compiler) sequenceLiteral(elements []ast.Expression, op bytecode.Opcode
 	c.emit(op, uint32(len(elements)), span)
 }
 
+func (c *compiler) matrixLiteral(n *ast.MatrixLiteral) {
+	if !n.ValidShape() || len(n.Elements) > bytecode.MaxStack {
+		c.fail(n, "invalid or oversized matrix literal")
+		return
+	}
+	for _, item := range n.Elements {
+		c.expression(item)
+	}
+	c.emit(bytecode.Matrix, bytecode.MatrixOperand(n.Rows, n.Columns), n.Span())
+}
+
 func (c *compiler) tupleLiteral(node *ast.TupleLiteral) {
 	if node.ModuleExports {
 		c.moduleExportTuple(node)
@@ -178,8 +195,8 @@ func(c *compiler) indexExpression(n *ast.IndexExpression){
 		c.explicitSpecialization(n)
 		return
 	}
-	if len(n.AdditionalIndices)!=0{
-		c.fail(n,"unsupported compiled expression: multidimensional subscript")
+	if len(n.AdditionalIndices)!=0||c.nodeType(n.Left).Kind()==types.Tensor{
+		c.readCoordinates(n)
 		return
 	}
 	c.expression(n.Left)
@@ -196,4 +213,21 @@ func(c *compiler) explicitSpecialization(n *ast.IndexExpression){
 	default:
 		c.fail(n,"compiled explicit specialization requires a named function")
 	}
+}
+
+func (c *compiler) sliceExpression(n *ast.SliceExpression) {
+	c.expression(n.Left)
+	c.sliceBound(n.Start, 0, n.Span())
+	// Both Array and String clip positive bounds to the logical length.
+	c.sliceBound(n.Stop, math.MaxInt64, n.Span())
+	op, _ := bytecode.MemberCallOperand("slice", 3)
+	c.emit(bytecode.CollectionMember, op, n.Span())
+}
+
+func (c *compiler) sliceBound(bound ast.Expression, fallback int64, span token.Span) {
+	if bound == nil {
+		c.constant(bytecode.Literal{Kind: types.Integer, Integer: fallback}, span)
+		return
+	}
+	c.expression(bound)
 }

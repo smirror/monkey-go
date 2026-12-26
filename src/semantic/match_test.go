@@ -43,6 +43,25 @@ func TestMatchBinderCanBeCaptured(t *testing.T) {
 	}
 }
 
+func TestWhilePatternScope(t *testing.T) {
+	result := accepted(t, "let x=some(1); while let Some(x)=x { x }; x", nil)
+	loop := result.Program.Statements[1].(*ast.WhileStatement)
+	binder := result.Bindings[result.Declarations[loop.Pattern.Payload.Name]]
+	if binder.Kind != semantic.IterationBinding || binder.Mutable {
+		t.Fatal(binder)
+	}
+	read := loop.Body.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.Identifier)
+	if result.References[read].Binding != binder.ID {
+		t.Fatal("body did not resolve the pattern")
+	}
+	outer := declarationAt(t, result, 0)
+	for _, use := range []ast.Expression{loop.Condition, expressionAt(result, 2)} {
+		if result.References[use.(*ast.Identifier)].Binding != outer.ID {
+			t.Fatal("binder escaped the loop body")
+		}
+	}
+}
+
 func TestMatchBinderDoesNotEscape(t *testing.T) {
 	result := analyze(t, "match some(1) { Some(x) => x, None => 0 }; x", nil)
 	if result.Next != nil {

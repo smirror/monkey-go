@@ -8,8 +8,8 @@ import (
 	"monkey-go/src/token"
 )
 
-// A linear receiver pattern can bind parameters under nested nominal or
-// supported structural constructors. All declared binders must occur once.
+// A repeated binder requires equal type arguments at every occurrence.
+// Every declared binder must participate in the receiver pattern.
 func(c *checker) validateGenericReceiver(layout *types.Type,vars []*types.Type,span token.Span)bool{
 	if len(vars)==0{
 		if types.Concrete(layout){return true}
@@ -17,7 +17,7 @@ func(c *checker) validateGenericReceiver(layout *types.Type,vars []*types.Type,s
 	}
 	patternVars,ok:=types.ReceiverPatternVariables(layout)
 	if !ok{
-		c.errorAt(span,"generic receiver requires distinct binders in constructor patterns");return false
+		c.errorAt(span,"generic receiver requires a supported constructor pattern");return false
 	}
 	remaining:=make(map[types.ID]bool,len(vars))
 	for _,v:=range vars{remaining[v.ID()]=true}
@@ -102,16 +102,11 @@ func(c *checker) methodInstance(poly,receiver *types.Type,index *ast.IndexExpres
 	body:=poly.Arguments()[0]
 	sub,ok:=types.ReceiverArguments(types.MethodReceiver(poly),receiver)
 	if !ok{c.errorAt(node.Span(),"generic method receiver mismatch");return nil}
-	recursive:=false
-	if id!=0{_,recursive=c.activeGenericCalls[id]}
-	var locals []*types.Type
-	for _,v:=range poly.BoundVariables(){if sub[v.ID()]==nil{locals=append(locals,v)}}
-	if index!=nil{
-		if len(index.TypeArguments)!=len(locals)||len(locals)==0{
-			c.errorAt(index.Span(),"wrong number of method type arguments: got %d, want %d",len(index.TypeArguments),len(locals));return nil
-		}
-		for i,v:=range locals{
-			typ:=c.annotation(index.TypeArguments[i]);if typ==nil{return nil};sub[v.ID()]=typ
+	_, recursive := c.activeGenericCalls[id]
+	locals := methodLocals(poly, sub)
+	if index != nil {
+		if !c.bindTypeArguments(index, variableIDs(locals), sub, "method type arguments") {
+			return nil
 		}
 	}else{
 		for _,v:=range locals{
@@ -121,9 +116,7 @@ func(c *checker) methodInstance(poly,receiver *types.Type,index *ast.IndexExpres
 	if recursive&&!preservesInstantiation(sub){
 		c.errorAt(node.Span(),"recursive method calls must preserve the current type arguments");return nil
 	}
-	vars:=make(map[types.ID]*types.Type)
-	for _,v:=range poly.BoundVariables(){vars[v.ID()]=v}
-	c.addConstraintObligations(vars,sub,node.Span())
+	c.addConstraintObligations(types.FreeVariables(body), sub, node.Span())
 	return types.Substitute(body,sub)
 }
 

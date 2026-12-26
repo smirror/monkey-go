@@ -13,7 +13,7 @@ import (
 type valueSlot struct {
 	parent term
 	field int
-	position,rows,cols,data string
+	position string
 }
 
 func (s valueSlot) replace(e *encoder,v term)term {
@@ -29,12 +29,10 @@ func (s valueSlot) replace(e *encoder,v term)term {
 		opt:=e.mapOption(p.typ)
 		value:=app("store",p.value,s.position,opt.construct(1,[]string{v.value}))
 		return term{e.define(e.sort(p.typ),value),"true",p.typ}
-	case types.Array:
-		return term{e.define(e.sort(p.typ),sequenceReplace(p.value,s.position,v.value)),"true",p.typ}
-	case types.Matrix:
-		l:=e.layouts[p.typ.ID()]
-		value:=l.construct(0,[]string{s.rows,s.cols,sequenceReplace(s.data,s.position,v.value)})
-		return term{e.define(e.sort(p.typ),value),"true",p.typ}
+	case types.Array,types.Tensor,types.Matrix:
+		m:=e.sequenceLayout(p)
+		data:=sequenceReplace(m.data,s.position,v.value)
+		return e.sameShape(e.result(p.typ,e.packSequence(p.typ,m.shape,data),"true"),p)
 	default:
 		panic("unvalidated value update slot")
 	}
@@ -60,17 +58,12 @@ func (e *encoder) captureValuePath(path ast.AssignmentPath,root term,env binding
 			indices:=n.Indices()
 			for i:=0;i<len(indices);i++{
 				if err:=e.charge();err!=nil{return term{},nil,err}
-				if current.typ.Kind()==types.Matrix{
-					if len(indices)-i!=2{return term{},nil,unsupported(n,"matrix update requires two coordinates")}
-					a,err:=e.expression(indices[i],env);if err!=nil{return term{},nil,err}
-					b,err:=e.expression(indices[i+1],env);if err!=nil{return term{},nil,err}
-					if !types.Equal(a.typ,types.I64)||!types.Equal(b.typ,types.I64){return term{},nil,unsupported(n,"matrix coordinates must be i64")}
-					l:=e.layouts[current.typ.ID()]
-					rows,cols,data:=l.field(0,0,current.value),l.field(0,1,current.value),l.field(0,2,current.value)
-					row,rowOK:=position(rows,a.value);col,colOK:=position(cols,b.value)
-					p:=e.define("Int",app("+",app("*",row,cols),col))
-					slots=append(slots,valueSlot{parent:current,position:p,rows:rows,cols:cols,data:data})
-					current=term{app("seq.nth",data,p),all(current.safe,a.safe,rowOK,b.safe,colOK),current.typ.Arguments()[0]}
+				if current.typ.Kind()==types.Tensor || current.typ.Kind()==types.Matrix {
+					coords,err:=e.tensorCoordinates(indices[i:],env)
+					if err!=nil{return term{},nil,err}
+					p:=e.tensorAddress(current,coords,false)
+					slots=append(slots,valueSlot{parent:current,position:p.offset})
+					current=term{p.item(),all(p.safe,p.present),current.typ.Arguments()[0]}
 					break
 				}
 				if current.typ.Kind()==types.HashMap {

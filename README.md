@@ -42,6 +42,7 @@ Run or check a `.mk` source file:
 ./monkey run --types program.mk
 ./monkey run --engine=vm program.mk
 ./monkey repl --types
+./monkey repl --engine=vm
 ```
 
 For example, save the following as `program.mk`:
@@ -51,17 +52,40 @@ let message = "Hello, Monkey!";
 print(message);
 ```
 
-`run` executes the file; `check` parses and expands macros without evaluating it. The optional `--types` flag enables static checking (and typed execution for `run` and `repl`). `run --engine=vm` explicitly selects the experimental checked VM file backend; the interpreter remains the default. Running without a subcommand starts the REPL. See [typed execution](docs/reference/typed-execution.md) for details.
+The interpreter remains the default for `run` and `repl`. Use `--types` to enable static checking or `--engine=vm` to select the experimental VM, which always checks. Plain `check` parses and expands macros. Neither check mode runs the program. Running without a subcommand starts the REPL. See [typed execution and migration](docs/reference/typed-execution.md) for current defaults, diagnostics and the planned transition.
+
+### Formatting
+
+Use `./monkey fmt program.mk` to preview, `./monkey fmt --diff program.mk`
+to see changed lines, and `./monkey fmt --write program.mk` to apply them.
+For CI, `./monkey fmt --check src/engine/stdlib/*.mk` lists files that need
+[formatting](docs/reference/source-tools.md#formatting).
 
 ### Runtime permissions and arguments
 
-File and module access are disabled by default. Explicitly grant directories as needed:
+Checked code can use [embedded Monkey modules](docs/reference/standard-library.md#embedded-monkey-modules)
+for sequences, [search](docs/reference/standard-library.md#searching-iterators),
+[Option and Result](docs/reference/standard-library.md#option-and-result-transformations),
+assertions, math, byte conversion, checksums, CSV, JSON,
+[regular expressions](docs/reference/standard-library.md#regular-expressions)
+and [dates and times](docs/reference/standard-library.md#dates-and-times).
+For example, `import("std:math").sqrt(4.0)` returns `Ok(2.0)`. External
+file and module access requires an explicit directory grant. For binary files,
+use [std:fs](docs/reference/standard-library.md#binary-files) with a file grant.
 
 ```sh
 ./monkey run --fs-root ./data program.mk
 ./monkey run --fs-root ./data --fs-write program.mk
 ./monkey run --module-root . main.mk
+./monkey check --modules --module-root . main.mk
 ```
+
+[Check a project](docs/reference/typed-modules.md#inspecting-a-project) with
+`--modules` to list imports, source hashes and public signatures without
+running module initializers. For diagnostics, type information, definitions
+and member completion while editing, install the separate
+[Monkey language server](docs/reference/source-tools.md#editor-support)
+with `go install ./cmd/monkey-lsp`.
 
 `--fs-root` grants program file reads; `--fs-write` additionally allows writes. `--module-root` independently grants module loading. Grants are not a process sandbox; only use trusted, dedicated directories.
 
@@ -80,6 +104,7 @@ Standard input is available to CLI programs. For syntax, module behavior, built-
 ```
 
 Verify integer safety and optional function contracts using Z3. See [SMT verification](docs/reference/verification.md).
+Write [inline contracts](src/parser/CONTRACTS.md) with `requires` and `ensures`. The [scalar compiler experiments](src/verify/README.md) compare generated code with checked expressions.
 
 ## Documentation
 
@@ -126,9 +151,23 @@ if len(result.Diagnostics) == 0 {
 }
 ```
 
-Import `monkey-go/src/engine` and `os` (and `fmt` for this example). Sessions retain their bindings across calls and must be accessed serially. Host integrations can explicitly grant file, module, or standard-input capabilities through engine options; access is denied by default where applicable. See the [engine package documentation](src/engine/README.md) for related semantics.
+Import `monkey-go/src/engine` and `os` (and `fmt` for this example). Sessions retain their bindings across calls and must be accessed serially. Host integrations can explicitly grant file, module, or standard-input capabilities through engine options; access is denied by default where applicable. For static checking, set `Typed: true`. See [Go embedding options](docs/reference/typed-execution.md#embedding-in-go) for checked interpreter and VM sessions and the [engine package documentation](src/engine/README.md) for analysis-only sessions.
+
+## Embedding in C and C++
+
+The optional [C API](src/embedding/README.md) runs the checked interpreter or VM in a persistent session. The [C sample](src/embedding/testdata/host.c) registers a callback and calls a Monkey function. The [C++ sample](src/embedding/testdata/host.cpp) covers lifetime, threads and exceptions. Neither engine requires LLVM.
+
+[Lean, Haskell, Rust and Zig examples](src/embedding/README.md#additional-hosts) use the same C API to call Monkey and receive callbacks in the host language.
 
 ## Testing
+
+Run the [Monkey tests](docs/reference/source-tools.md#running-tests)
+for the embedded standard library in either checked engine.
+
+```sh
+./monkey test src/engine/stdlib
+./monkey test --engine=vm src/engine/stdlib
+```
 
 Run the Go test suite:
 

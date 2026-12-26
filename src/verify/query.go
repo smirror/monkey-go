@@ -5,7 +5,6 @@ package verify
 import (
 	"fmt"
 	"monkey-go/src/ast"
-	"monkey-go/src/semantic"
 	"monkey-go/src/typecheck"
 	"monkey-go/src/types"
 	"strings"
@@ -38,21 +37,29 @@ type term struct {
 }
 
 type function struct {
+	unit *proofUnit
 	node *ast.FunctionLiteral
 	typ  *types.Type
 }
 
 type encoder struct {
-	analysis *semantic.Analysis
-	functions map[semantic.BindingID]function
+	*proofUnit
+	units []*proofUnit
+	witnesses []checkedWitness
+	declaringInputs bool
+	unpacked ast.Expression
+	payloadType *types.Type
 	active map[*ast.FunctionLiteral]int
 	maxRecursionDepth int
 	maxLoopIterations int
 	out strings.Builder
 	next, budget int
 	usesFloat, usesBits bool
+	tensorFunctions bool
+	knownShapes map[string][]int
 	layouts map[types.ID]layout
-	registering map[types.ID]bool
+	registering map[types.ID]int
+	pending []pendingLayout
 	substitution map[types.ID]*types.Type
 	propagation *propagationFlow
 	controlResult *types.Type
@@ -63,41 +70,60 @@ type encoder struct {
 // their declarations have been reached. Every call and arithmetic operation
 // is modeled, including failures in intermediate expressions.
 func Build(checked *typecheck.Result, options Options) (Query, error) {
-	if checked == nil || checked.Next == nil || len(checked.Diagnostics) != 0 ||
-		checked.Analysis == nil || checked.Analysis.Next == nil || checked.Analysis.Program == nil {
-		return Query{}, fmt.Errorf("verification requires successful static analysis")
+	return BuildWithModules(checked,options,nil)
+}
+
+// BuildWithModules expands checked dependency bodies under the same
+// assumption that declarations and module initialization have completed.
+func BuildWithModules(checked *typecheck.Result, options Options, snapshots []typecheck.ModuleSnapshot) (Query, error) {
+	e, err := newEncoder(checked,options,snapshots)
+	if err != nil { return Query{},err }
+	return e.build(options)
+}
+
+func newEncoder(checked *typecheck.Result, options Options, snapshots []typecheck.ModuleSnapshot) (*encoder,error) {
+	if !acceptedUnit(checked){
+		return nil, fmt.Errorf("verification requires successful static analysis")
 	}
-	if options.Function == "" {
-		return Query{}, fmt.Errorf("a verification function is required")
-	}
-	if options.MaxRecursionDepth < 0 || options.MaxRecursionDepth > 32 {
-		return Query{}, fmt.Errorf("max recursion depth must be between 0 and 32")
-	}
-	if options.MaxLoopIterations < 0 || options.MaxLoopIterations > 32 {
-		return Query{}, fmt.Errorf("max loop iterations must be between 0 and 32")
-	}
+	if err:=options.validate();err!=nil{return nil,err}
 	e := encoder{
-		analysis: checked.Analysis, functions: make(map[semantic.BindingID]function),
+		proofUnit:newProofUnit(checked),
+		knownShapes: make(map[string][]int),
 		active: make(map[*ast.FunctionLiteral]int), budget: 4096,
 		maxRecursionDepth: options.MaxRecursionDepth,
 		maxLoopIterations: options.MaxLoopIterations,
 	}
-	e.collectFunctions()
+	if err:=e.linkModules(snapshots);err!=nil{return nil,err}
+	return &e,nil
+}
+
+func(options Options)validate()error{
+	if options.Function == "" {
+		return fmt.Errorf("a verification function is required")
+	}
+	if options.MaxRecursionDepth < 0 || options.MaxRecursionDepth > 32 {
+		return fmt.Errorf("max recursion depth must be between 0 and 32")
+	}
+	if options.MaxLoopIterations < 0 || options.MaxLoopIterations > 32 {
+		return fmt.Errorf("max loop iterations must be between 0 and 32")
+	}
+	return nil
+}
+
+func(e *encoder)build(options Options)(Query,error){
 	target, err := e.lookup(options.Function)
 	if err != nil { return Query{}, err }
 	args, inputs, err := e.declareInputs(target)
 	if err != nil { return Query{}, err }
-	pre, err := e.precondition(options.Requires, args)
+	pre, err := e.precondition(target, options, args)
 	if err != nil { return Query{}, err }
 	body, err := e.apply(target, args)
 	if err != nil { return Query{}, err }
-	post, err := e.postcondition(options, args, body)
+	post, err := e.postcondition(target, options, args, body)
 	if err != nil { return Query{}, err }
 	bad := app("or", app("not", pre.safe), app("and", pre.value,
 		app("not", app("and", body.safe, post.safe, post.value))))
-	fmt.Fprintf(&e.out, "(assert %s)\n", bad)
-	header := "(set-logic "+e.logic()+")\n(set-option :produce-models true)\n"
-	return Query{SMTLIB: header+e.out.String(), Inputs: inputs}, nil
+	return e.query(bad, inputs), nil
 }
 
 func (e *encoder) logic() string {
@@ -110,15 +136,16 @@ func (e *encoder) logic() string {
 	return "QF_NIA"
 }
 
-func (e *encoder) collectFunctions() {
+func (e *proofUnit) collectFunctions() {
 	add:=func(binding *ast.Identifier,fn *ast.FunctionLiteral){
 		id:=e.analysis.Declarations[binding]
-		if id!=0{e.functions[id]=function{fn,e.analysis.BindingTypes[id]}}
+		if id!=0{e.functions[id]=function{e,fn,e.analysis.BindingTypes[id]}}
 	}
 	for _,stmt:=range e.analysis.Program.Statements{
 		switch decl:=stmt.(type){
 		case *ast.LetStatement:
-			if decl.Mutable||decl.Constant{continue}
+			if decl.Constant{e.constants[e.analysis.Declarations[decl.Name]]=decl;continue}
+			if decl.Mutable{continue}
 			if fn,ok:=decl.Value.(*ast.FunctionLiteral);ok{add(decl.Name,fn)}
 		case *ast.MethodStatement:
 			add(decl.Binding,decl.Function)
@@ -169,6 +196,7 @@ func (e *encoder) signature(fn function) error {
 }
 
 func (e *encoder) declareInputs(fn function) ([]term, []Input, error) {
+	if err:=e.registerInputs(fn);err!=nil{return nil,nil,err}
 	if err := e.signature(fn); err != nil { return nil, nil, err }
 	var args []term
 	var inputs []Input
@@ -184,14 +212,14 @@ func (e *encoder) declareInputs(fn function) ([]term, []Input, error) {
 	return args, inputs, nil
 }
 
-func (e *encoder) precondition(name string, args []term) (term, error) {
-	if name == "" { return term{"true", "true", types.Bool}, nil }
-	fn, err := e.lookup(name)
+func (e *encoder) precondition(target function, options Options, args []term) (term, error) {
+	fn, err := e.condition(target, options, false)
 	if err != nil { return term{}, err }
+	if fn.node == nil { return term{"true", "true", types.Bool}, nil }
 	return e.predicate(fn, args)
 }
 
-func (e *encoder) postcondition(options Options, args []term, body term) (term, error) {
+func (e *encoder) postcondition(target function, options Options, args []term, body term) (term, error) {
 	result := term{"true", "true", types.Bool}
 	if options.Prove {
 		if !types.Equal(body.typ, types.Bool) {
@@ -199,9 +227,9 @@ func (e *encoder) postcondition(options Options, args []term, body term) (term, 
 		}
 		result.value = body.value
 	}
-	if options.Ensures == "" { return result, nil }
-	fn, err := e.lookup(options.Ensures)
+	fn, err := e.condition(target, options, true)
 	if err != nil { return term{}, err }
+	if fn.node == nil { return result, nil }
 	postArgs := append(append([]term(nil), args...), body)
 	post, err := e.predicate(fn, postArgs)
 	if err != nil { return term{}, err }

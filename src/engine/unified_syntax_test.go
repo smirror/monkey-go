@@ -5,23 +5,23 @@ import "testing"
 func TestUnifiedSyntaxEndToEnd(t *testing.T) {
 	s:=NewSession(Options{Typed:true})
 	executeTypedWant(t,s,`
-interface Reader { read(self) -> i64; }
+interface Reader { read(self) -> i64 }
 struct Number { value:i64 }
 enum Signal { Empty, Value(i64) }
 impl Number: Reader { read(self){self.value} }
 impl Signal: Reader { read(self){match self{Signal.Empty=>0,Signal.Value(n)=>n}} }
-fn compare[A:Reader,B:Reader](a:A,b:B){a.read()==b.read()}
+fn compare<A:Reader,B:Reader>(a:A,b:B){a.read()==b.read()}
 macro twice(x){x+x}
 let n=Number{value:twice(21)}
 compare(n,Signal.Value(42))
 `,"true")
-	executeTypedWant(t,s,"struct Box[T] { value:T }; method Box[i64].double(self){self.value*2}; Box{value:21}.double()","42")
-	executeTypedWant(t,s,"fn keep[T,R:Reader](x:T,reader:R)->T{x}; keep[String,Number](\"text\",n)","text")
-	executeTypedWant(t,s,"fn read[R:Reader](x:R){x.read()}; let f:fn[R:Reader](R)->i64=read; f(Signal.Value(42))","42")
+	executeTypedWant(t,s,"struct Box<T> { value:T }; method Box<i64>.double(self){self.value*2}; Box{value:21}.double()","42")
+	executeTypedWant(t,s,"fn keep<T,R:Reader>(x:T,reader:R)->T{x}; keep<String,Number>(\"text\",n)","text")
+	executeTypedWant(t,s,"fn read<R:Reader>(x:R){x.read()}; let f:fn<R:Reader>(R)->i64=read; f(Signal.Value(42))","42")
 	executeTypedWant(t,s,"let a=Option.Some(42); match a{Option.Some(v)=>v,Option.None=>0}","42")
-	executeTypedWant(t,s,"let r:Result[i64,String]=Result.Err(\"bad\"); match r{Result.Ok(v)=>v,Result.Err(_)=>42}","42")
+	executeTypedWant(t,s,"let r:Result<i64,String>=Result.Err(\"bad\"); match r{Result.Ok(v)=>v,Result.Err(_)=>42}","42")
 	executeTypedWant(t,s,"let x=[42][0]; if x!=Option.None{x}else{0}","42")
-	executeTypedWant(t,s,"fn f(x:Option[i64])->Option[i64]{let n=x?;Option.Some(n+1)}; (f(Option.Some(41)),f(Option.None))","(Some(42), None)")
+	executeTypedWant(t,s,"fn f(x:Option<i64>)->Option<i64>{let n=x?;Option.Some(n+1)}; (f(Option.Some(41)),f(Option.None))","(Some(42), None)")
 	executeTypedWant(t,s,"let some=fn(x:i64){0}; Option.Some(42).unwrapOr(0)","42")
 	executeTypedWant(t,s,"(i64(\"42\"),String(42),u8(255),f32(0.5))","(42, 42, 255, 0.5)")
 	executeTypedWant(t,s,"alias Byte=u8; Byte(42)","42")
@@ -53,7 +53,7 @@ func TestStandardTagShortConstructors(t *testing.T) {
 			if options.Typed { executeTypedWant(t,s,tc.source,tc.want) } else {assertValue(t,s.Execute("tags.mk",tc.source),tc.want)}
 		}
 		if options.Typed {
-			executeTypedWant(t,s,"let r:Result[i64,String]=ok(42); match r{Result.Ok(v)=>v,Result.Err(_)=>0}","42")
+			executeTypedWant(t,s,"let r:Result<i64,String>=ok(42); match r{Result.Ok(v)=>v,Result.Err(_)=>0}","42")
 		}
 	}
 }

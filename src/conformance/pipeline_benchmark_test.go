@@ -150,7 +150,7 @@ func BenchmarkPipelineBitwise(b *testing.B) {
 		{"i64", "INTEGER"}, {"u8", "U8"}, {"u128", "U128"},
 	} {
 		source := "let mut x:" + tc.width + "=5; for i in range(128){x^=3;x|=2;x&=15;x<<=1;x>>=1};x"
-		w := performanceWorkload{tc.width, source, tc.kind, "7", true}
+		w := performanceWorkload{name: tc.width, source: source, kind: tc.kind, want: "7"}
 		b.Run(tc.width, func(b *testing.B) { benchmarkPerformanceWorkload(b, w) })
 	}
 }

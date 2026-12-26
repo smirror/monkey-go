@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"monkey-go/src/builtin"
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/evaluator"
 	"monkey-go/src/fileio"
@@ -32,6 +33,7 @@ const maxModuleDepth = 64
 type moduleLoader struct {
 	options ModuleOptions
 	runtime evaluator.RuntimeOptions
+	host builtin.I64Host
 	ready   map[modulePath]object.Object
 	loading map[modulePath]bool
 	checked *moduleGraph // non-nil only in typed sessions
@@ -49,10 +51,8 @@ func newModuleLoader(options ModuleOptions, runtime evaluator.RuntimeOptions) *m
 
 func (l *moduleLoader) environment(importer modulePath) *object.Environment {
 	options := l.runtime
-	if l.options.Source != nil {
-		options.Import = func(name string) object.Object {
-			return l.load(importer, name)
-		}
+	options.Import = func(name string) object.Object {
+		return l.load(importer, name)
 	}
 	env:=evaluator.NewRuntimeEnvironmentWithOptions(options)
 	if l.checked!=nil {
@@ -62,9 +62,15 @@ func (l *moduleLoader) environment(importer modulePath) *object.Environment {
 }
 
 func (l *moduleLoader) load(importer modulePath, name string) object.Object {
-	resolved, ok := resolveModulePath(importer, name)
-	if !ok {
-		return moduleError("invalid module path: %q", name)
+	if _, standard := standardSources[modulePath(name)]; standard && l.checked == nil {
+		return moduleError("standard modules require static checking (use --types or --engine=vm)")
+	}
+	if l.checked == nil && l.options.Source == nil {
+		return moduleError("module loading is disabled")
+	}
+	resolved, err := l.options.resolve(importer, name)
+	if err != nil {
+		return moduleError("%s", err)
 	}
 	if cached, ok := l.ready[resolved]; ok {
 		return cached

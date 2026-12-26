@@ -1,6 +1,11 @@
 package evaluator
 
-import "monkey-go/src/object"
+import (
+	"unicode/utf8"
+
+	"monkey-go/src/object"
+	"monkey-go/src/builtin"
+)
 
 func init(){
 	builtins["iter"]=&object.Builtin{Fn:iteratorStart}
@@ -13,8 +18,24 @@ func iteratorStart(args ...object.Object)object.Object{
 	switch source:=args[0].(type){
 	case *object.Array:return object.NewIteratorPlan(source)
 	case *object.Range:return object.NewIteratorPlan(source)
-	default:return newError("iter requires Array or Range")
+	case *object.String:return object.NewIteratorPlan(stringUnits(source.Value))
+	default:return newError("iter requires Array, Range or String")
 	}
+}
+
+// Wrap only explicit .iter() calls. Bare strings are not for-in sources.
+type stringUnits string
+
+func (s stringUnits) Iterator() object.Iterator { return &s }
+
+func (s *stringUnits) Next() (object.Object, bool) {
+	text := string(*s)
+	if len(text) == 0 {
+		return nil, false
+	}
+	_, size := utf8.DecodeRuneInString(text)
+	*s = (*s)[size:]
+	return &object.String{Value: text[:size]}, true
 }
 
 func isLazyIteratorReceiver(args []object.Object)bool{
@@ -39,17 +60,19 @@ func lazyIteratorCallback(filter bool,args []object.Object)object.Object{
 
 func iteratorTake(args ...object.Object)object.Object{
 	if len(args)!=2{return newError("take requires one count")}
-	plan,ok:=args[0].(*object.IteratorPlan)
-	if !ok{return newError("take requires Iterator")}
 	count,ok:=args[1].(*object.Integer)
 	if !ok||count.Value<0{return newError("take requires a nonnegative i64")}
+	if stream,ok:=args[0].(*builtin.Stream);ok{return stream.Take(count.Value)}
+	plan,ok:=args[0].(*object.IteratorPlan)
+	if !ok{return newError("take requires Iterator or Stream")}
 	return plan.Take(count.Value)
 }
 
 func iteratorCollect(args ...object.Object)object.Object{
 	if len(args)!=1{return newError("collect requires one receiver")}
+	if stream,ok:=args[0].(*builtin.Stream);ok{return stream.Collect()}
 	plan,ok:=args[0].(*object.IteratorPlan)
-	if !ok{return newError("collect requires Iterator")}
+	if !ok{return newError("collect requires Iterator or Stream")}
 	var values []object.Object
 	cursor:=plan.Iterator()
 	if n := object.IteratorCapacity(cursor); n > 0 {

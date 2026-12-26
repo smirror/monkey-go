@@ -70,6 +70,20 @@ const (
 	ReadFile
 	WriteFile
 	Complement
+	Matrix
+	NumericParser
+	BindOwner
+	ResolveGeneric
+	InputStream
+	Sequence
+	IndexStart
+	IndexGuard
+	IndexAdvance
+	UpdateDense
+	Propagate
+	ReadBytes
+	WriteBytes
+	HostCallI64
 )
 
 type Instruction struct {
@@ -102,14 +116,14 @@ func Decode(data []byte, pc int) (Instruction, error) {
 
 func (i Instruction) validate() error {
 	switch i.Op {
-	case Constant, Load, Store, Jump, JumpFalse, JumpTrue, Array, HashMap, JumpBack, LoopEnter, LoopReset, LoopLeave, Range, ForEnter, ForNext, Call, Convert, Bind, Reserve, MakeClosure, CallValue, MakeTemplate, Specialize, BuiltinValue, Print, Tuple, Destructure, RecordNew, RecordField, RecordCapture, RecordCommit, CollectionMember, LoadRootMethod, EnumNew, MatchPattern, DynamicPack, DynamicResolve, UpdateBegin, UpdateField, UpdateIndex, UpdateCommit, Input, ModuleImport, ModuleFinish, LoadRootValue:
+	case Constant, Load, Store, Jump, JumpFalse, JumpTrue, Array, Matrix, HashMap, JumpBack, LoopEnter, LoopReset, LoopLeave, Range, ForEnter, ForNext, Call, Convert, Bind, Reserve, MakeClosure, CallValue, MakeTemplate, Specialize, BuiltinValue, Print, Tuple, Destructure, RecordNew, RecordField, RecordCapture, RecordCommit, CollectionMember, LoadRootMethod, EnumNew, MatchPattern, DynamicPack, DynamicResolve, UpdateBegin, UpdateField, UpdateIndex, UpdateCommit, Input, ModuleImport, ModuleFinish, LoadRootValue, NumericParser, BindOwner, ResolveGeneric, Sequence, IndexStart, IndexGuard, UpdateDense:
 		return nil
 	case Binary:
 		if _, ok := BinarySymbol(i.Arg); ok {
 			return nil
 		}
 		return fmt.Errorf("unknown binary operator %d", i.Arg)
-	case Pop, Negate, Not, Index, Halt, Return, CheckHashKey, Arguments, MatchFail, ReadFile, WriteFile, Complement:
+	case Pop, Negate, Not, Index, Halt, Return, CheckHashKey, Arguments, MatchFail, ReadFile, WriteFile, ReadBytes, WriteBytes, HostCallI64, Complement, InputStream, IndexAdvance, Propagate:
 		if i.Arg == 0 {
 			return nil
 		}
@@ -117,6 +131,15 @@ func (i Instruction) validate() error {
 	default:
 		return fmt.Errorf("unknown opcode %d", i.Op)
 	}
+}
+
+// Both dimensions fit in 16 bits because a literal fits on the VM stack.
+func MatrixOperand(rows, cols int) uint32 {
+	return uint32(rows)<<16 | uint32(cols)
+}
+
+func MatrixShape(arg uint32) (uint32, uint32) {
+	return arg >> 16, arg & 0xffff
 }
 
 var binarySymbols = [...]string{"+", "-", "*", "/", "%", "==", "!=", "<", ">", "<=", ">=", "&", "|", "^", "<<", ">>"}

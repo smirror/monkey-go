@@ -14,6 +14,17 @@ func MemberTypeQualifier(field *FieldExpression) (*Identifier, []*TypeExpression
 	return nil, nil
 }
 
+// BuiltinConstructor identifies built-in calls on a resolved type qualifier.
+// Iterator.unfold has no free-function spelling or pattern counterpart.
+func BuiltinConstructor(field *FieldExpression) string {
+	if field.Name.Literal == "unfold" {
+		if owner, _ := MemberTypeQualifier(field); owner != nil && owner.Value == "Iterator" {
+			return "Iterator.unfold"
+		}
+	}
+	return TaggedConstructor(field)
+}
+
 // ModuleTypeQualifier extracts the candidate module name, exported type
 // name and any explicit arguments. It does not resolve either namespace.
 func ModuleTypeQualifier(field *FieldExpression) (*Identifier,*TypeExpression) {

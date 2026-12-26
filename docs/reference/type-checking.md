@@ -2,17 +2,21 @@
 
 Use `--types` with `check`, `run` or `repl` to check source before execution.
 Ordinary `check` checks syntax and macro expansion only. See [typed execution](typed-execution.md).
+`check --types` reports [pattern warnings](pattern-matching.md) on standard
+error for the entry file and its checked imports. Warnings alone do not
+cause a nonzero exit status. The language server shows warnings in the
+corresponding open document.
 
 ```monkey
 let name: String = "Monkey";
-let xs: Array[i64] = [1, 2];
+let xs: Array<i64> = [1, 2];
 let add = fn(a: i64, b: i64) -> i64 { a + b };
 ```
 
 ## Core rules
 
-- Annotation syntax uses square brackets (Python style): `let xs: Array[i64] = []`,
-  `let m: HashMap[String, i64] = {}`, `fn(x: i64) -> i64 { x }`. Unannotated
+- Annotation syntax uses angle brackets: `let xs: Array<i64> = []`,
+  `let m: HashMap<String, i64> = {}`, `fn(x: i64) -> i64 { x }`. Unannotated
   literals infer i64, f64, Bool, String or Unit. A direct integer literal,
   including unary minus on a literal, may fit a supported expected integer
   type within range or a float type when exactly representable. Decimal
@@ -26,30 +30,49 @@ let add = fn(a: i64, b: i64) -> i64 { a + b };
   result. Return types are joined with normal completion, conservatively
   checking unreachable syntax too. The current name resolver's conservative
   path-dependent binding rules remain in force.
-- Tuples have fixed-length positional types, written `Tuple[i64, String]`.
+- Tuples have fixed-length positional types, written `Tuple<i64, String>`.
   A comma distinguishes a tuple literal from grouping; singleton tuples use
   `(x,)` and empty parentheses remain Unit. Destructuring let supports
   nested tuples, wildcards and Unit with irrefutable shape checking. See [tuple types](tuple-types.md).
 - Arrays infer a common element type or a union. HashMap keys/values are
-  inferred separately; keys must be hashable (supported integers, Bool, String and unions
-  of these). Empty collections need an expected type or subsequent type
+  inferred separately; keys must be hashable (integers, Bool, String, their defined
+  types and unions of hashable keys). Empty collections need an expected type or subsequent type
   constraints. Mutable collections are invariant. Non-destructive push may
   return a widened array. No implicit conversion or deep copying is required.
 - Array, String and HashMap direct indexing returns T | None, even for
-  literal indices; get() returns Option[T]. Fixed tuple literal positions
+  literal indices; get() returns Option&lt;T>. Fixed tuple literal positions
   can be resolved exactly; computed positions include None. Some(None) is distinct from absence. No implicit unwrapping.
   Immutable Option/Result payloads can widen; ok/err without context use
   Never for the inactive tag's payload. unwrapOr() joins fallback and payload.
 - Function parameters infer from an expected callable signature, direct
-  argument types, annotations or equality constraints. Unresolved arithmetic
-  overloads require annotation rather than guessing i64. Recursion uses a
-  provisional signature and may require explicit result/parameter types.
-  Direct immutable function literals may generalize unresolved signature
+  argument types, annotations or equality constraints. Overloaded arithmetic,
+  bitwise and ordering expressions can use later calls in the same submission.
+  For example, `fn add(x,y){ x+y }; add(1,2.5)` infers `fn(i64,f64)->f64`.
+  Operands of one pending overload share a single signature across all uses.
+  A result annotation of `i64` fixes both operands of `+`. With only `f64`
+  as the result, mixed inputs are also possible and need more context.
+  The checker rejects ambiguous or conflicting uses before executing any code.
+  Recursive calls use a provisional signature. A direct recursive alternative
+  can take its type from a base case. Recursive container types still fail.
+  Direct immutable function literals may generalize independent signature
   variables not captured from an outer environment. Uses instantiate fresh
   variables. Proven quantified callables survive immutable aliases and
   annotated higher-rank boundaries. Mutable cells are not implicitly generalized.
   Higher-order callbacks use input types as contextual parameter types.
   By-name arguments check their deferred result, including local returns.
+- When a receiver, iterable, match subject or callable needs more context,
+  a later call in the same submission can supply its type. For example,
+  `fn size(xs){xs.len()}; size([1,2]); size(["a"])` only requires an array
+  constructor. Sorting without a comparator also needs the element type.
+  `fn apply(f){f(1)}; apply(fn(x){x})` uses the supplied callable's arity
+  and evaluation modes. The checker rechecks the original submission before
+  committing any bindings, using up to four passes per tree including
+  argument-mode resolution. When type information identifies
+  [bound methods](user-methods.md#bound-method-values), the checker expands
+  them to closures and checks the expanded tree from the same initial state.
+  Neither phase executes user code. Annotate parameters for ambiguous receivers, conflicting
+  calls, or definitions that need to stand alone in a REPL submission.
+  Explicit generic binders stay rigid.
 - Builtin signatures are checked without executing callbacks or I/O. Computed
   import paths, general overloaded builtin values/aliases (except contextual unary int/float/string conversions), broad overload solving
   and full definite-return analysis are not supported.
@@ -89,17 +112,19 @@ Contradictory branches are still checked.
 ## Additional type rules
 
 Types include Bool, String, Unit, None, Never, Range, numeric types,
-Array[T], HashMap[K,V], Option[T], Result[T,E], Tuple[T, ...], Matrix[T],
-Tensor[T], function signatures, unions, and declared nominal types. Never
+Array&lt;T>, HashMap&lt;K,V>, Option&lt;T>, Result&lt;T,E>, Tuple&lt;T, ...>, Matrix&lt;T>,
+Tensor&lt;T>, Tensor&lt;T,N>, Iterator&lt;T>, Stream&lt;T>, dynamic interfaces,
+function signatures, unions and declared nominal types. Never
 denotes an expression with no normal result. Unions flatten nested unions,
 deduplicate members, and omit Never. Assignability supports identical
-types, widening to a containing union, Never, and None to Option[T].
+types, widening to a containing union, Never, and None to Option&lt;T>.
 Mutable containers are invariant. General overload
 solving and automatic higher-rank inference are not supported; use explicit
 annotations where necessary. See [higher-rank callable types](higher-rank-types.md).
 
-Type aliases are closed, declaration-ordered, top-level compile-time names;
-see [type declarations](type-declarations.md).
+Top-level aliases expand transparently. Generic aliases require explicit
+type arguments. See [type declarations](type-declarations.md) for forward
+references in declaration groups and rejection of alias cycles.
 
 Comma-separated multidimensional subscripts traverse the element types of
 nested collections. A read returns the leaf type or None if any coordinate
@@ -114,10 +139,10 @@ See [failure propagation](failure-propagation.md).
 Shared lexical state is available through closures capturing mutable bindings.
 See [shared state](ref-types.md).
 
-Matrix[T] is a separate invariant structural constructor with runtime
-shape. Its two integer coordinates yield T | None, and its mutable-root
+`Matrix<T>` is another spelling of `Tensor<T, 2>` with an
+invariant element type and runtime shape. Its two integer coordinates yield T | None, and its mutable-root
 element assignments check T. Rectangular literals infer their element type
-or receive a contextual Matrix[T] annotation. See [matrix types](matrix-types.md).
+or receive a contextual Matrix&lt;T> annotation. See [matrix types](matrix-types.md).
 
 Assignment paths may traverse record fields as well as indexed storage.
 The checker uses the declared field type, not a nullable intermediate
@@ -142,15 +167,15 @@ collision is a diagnostic in member expressions. See
 [member access](member-access.md).
 
 User-defined method declarations use ordinary function body checking
-with an inferred nominal receiver type and a closed monomorphic
-signature. There is no implicit receiver update. See
+with a nominal receiver. Generic receivers and method-local type arguments
+are specialized for checked calls. There is no implicit receiver update. See
 [user-defined methods](user-methods.md).
 
 ## Interface constraints
 
 Closed nominal interface contracts may constrain quantified type parameters
-with `T: InterfaceName`. Generic bodies are checked against the contract;
-all inferred or explicit instantiations require an explicit implementation
+with `T: InterfaceName` or `T: Reader + Writer`. Generic bodies are checked against the contract.
+All inferred or explicit instantiations require an explicit implementation
 visible at that site. Bounds remain in effect through higher-order
 specialization. See [interface constraints](interface-constraints.md).
 

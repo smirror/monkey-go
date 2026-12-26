@@ -5,7 +5,6 @@ import(
 	"reflect"
 	"slices"
 	"monkey-go/src/bytecode"
-	"monkey-go/src/evaluator"
 	"monkey-go/src/object"
 )
 
@@ -15,7 +14,7 @@ import(
 type Session struct{machine *machine}
 
 func NewSession(options Options)*Session{
-	return &Session{machine:&machine{stdout:options.Stdout,arguments:evaluator.ProgramArgsBuiltin(options.Args),input:sessionInput(options), files:options.Files}}
+	return &Session{machine: newMachine(options)}
 }
 
 // Append executes only the newly appended root region. False means the
@@ -54,13 +53,13 @@ func extendsProgram(old,next *bytecode.Program)bool{
 	if old==nil{return true}
 	if len(next.Code)<=len(old.Code) || next.Slots<old.Slots{return false}
 	if !bytes.HasPrefix(next.Code,old.Code){return false}
-	return sameProgramTables(old,next) && sameCallNames(old,next)
+	return sameProgramTables(old,next) && sameCallNames(old,next) && extendsMacroSites(old,next)
 }
 
 func sameProgramTables(old,next *bytecode.Program)bool{
 	checks:=[]bool{
 		samePrefix(old.Constants,next.Constants),samePrefix(old.Spans,next.Spans),
-		samePrefix(old.Functions,next.Functions),samePrefix(old.Templates,next.Templates),
+		samePrefix(old.Functions,next.Functions),extendsTemplates(old.Templates,next.Templates),
 		samePrefix(old.TypeTargets,next.TypeTargets),samePrefix(old.Patterns,next.Patterns),
 		samePrefix(old.Records,next.Records),samePrefix(old.RecordPaths,next.RecordPaths),
 		samePrefix(old.Enums,next.Enums),samePrefix(old.Matches,next.Matches),
@@ -75,9 +74,36 @@ func samePrefix[T any](old,next []T)bool{
 	return len(next)>=len(old) && reflect.DeepEqual(old,next[:len(old)])
 }
 
+func extendsMacroSites(old, next *bytecode.Program) bool {
+	if !samePrefix(old.MacroSites, next.MacroSites) {
+		return false
+	}
+	n := len(old.MacroSites)
+	return len(next.MacroSites) == n || next.MacroSites[n].Start >= len(old.Spans)
+}
+
 func sameCallNames(old,next *bytecode.Program)bool{
 	for pc,name:=range old.CallNames{if next.CallNames[pc]!=name{return false}}
 	limit:=len(old.Code)/bytecode.InstructionWidth
 	for pc,name:=range next.CallNames{if pc<limit && old.CallNames[pc]!=name{return false}}
+	return true
+}
+// Later uses can add a specialization of an earlier closure. Existing
+// dispatch entries and the template itself must stay byte-for-byte stable.
+func extendsTemplates(old,next []bytecode.Template)bool{
+	if len(next)<len(old){return false}
+	for i,a:=range old{
+		b:=next[i]
+		if !extendsInstances(a,b){return false}
+		a.Instances,b.Instances=nil,nil
+		if !reflect.DeepEqual(a,b){return false}
+	}
+	return true
+}
+
+func extendsInstances(old,next bytecode.Template)bool{
+	for key,index:=range old.Instances{
+		if got,ok:=next.Instances[key];!ok||got!=index{return false}
+	}
 	return true
 }

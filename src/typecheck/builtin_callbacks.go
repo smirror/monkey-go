@@ -13,6 +13,8 @@ func (c *checker) callbackBuiltin(call *builtinInvocation) *types.Type {
 		return c.mapCollection(call)
 	case "filter":
 		return c.filterCollection(call)
+	case "use":
+		return c.useStream(call)
 	default:
 		return c.arrayCallback(call)
 	}
@@ -24,7 +26,7 @@ func (c *checker) mapCollection(call *builtinInvocation) *types.Type {
 	value:=c.builtinArg(call,0,nil)
 	kind:=value.Kind()
 	if !supportsMapCollection(kind){
-		c.errorAt(call.node.Arguments[0].Span(),"map requires Array, Matrix, Tensor or Iterator")
+		c.errorAt(call.node.Arguments[0].Span(),"map requires Array, Matrix, Tensor, Iterator or Stream")
 		return nil
 	}
 	element:=value.Arguments()[0]
@@ -83,7 +85,7 @@ func allNumeric(t *types.Type) bool {
 func (c *checker) resultChain(call *builtinInvocation) *types.Type {
 	value := c.builtinArg(call, 0, nil)
 	if value.Kind() != types.Result {
-		c.errorAt(call.node.Span(), "%s requires Result", call.name)
+		c.errorAt(call.node.Span(), "%s requires Result", call.sourceName())
 		return nil
 	}
 	args := value.Arguments()
@@ -93,7 +95,7 @@ func (c *checker) resultChain(call *builtinInvocation) *types.Type {
 	}
 	mapped := c.callbackResult(call, []*types.Type{args[index]}, nil)
 	if mapped.Kind() != types.Result {
-		c.errorAt(call.node.Span(), "%s callback must return Result", call.name)
+		c.errorAt(call.node.Span(), "%s callback must return Result", call.sourceName())
 		return nil
 	}
 	output := mapped.Arguments()
@@ -135,6 +137,7 @@ func (c *checker) contextualCallback(fn *ast.FunctionLiteral, input []*types.Typ
 func (c *checker) checkCallback(call *builtinInvocation, fn *types.Type, input []*types.Type, wanted *types.Type) *types.Type {
 	span := call.node.Arguments[1].Span()
 	if fn.Kind() == types.Quantified {
+		c.result.polymorphicSources[call.node.Arguments[1]]=fn
 		fn = c.instantiate(fn,span)
 		call.args[1] = fn
 		c.note(call.node.Arguments[1], fn)
@@ -156,7 +159,7 @@ func (c *checker) checkCallback(call *builtinInvocation, fn *types.Type, input [
 
 func supportsMapCollection(kind types.Kind)bool{
 	switch kind{
-	case types.Array,types.Matrix,types.Tensor,types.Iterator:return true
+	case types.Array,types.Matrix,types.Tensor,types.Iterator,types.Stream:return true
 	default:return false
 	}
 }

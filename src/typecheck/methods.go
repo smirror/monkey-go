@@ -19,17 +19,15 @@ func (c *checker) memberCall(node *ast.CallExpression, field *ast.FieldExpressio
 		hint = methodReceiverHint(op, expected)
 	}
 	receiver := c.expression(field.Left, hint, ret)
+	c.needShape(receiver)
 	if receiver.Kind() == types.Never {
 		return receiver
 	}
 	if receiver == nil {
 		return nil
 	}
-	if receiver.Kind()==types.Dynamic {
-		return c.constrainedMethodCall(node,field,receiver,receiver.DynamicContract(),ret)
-	}
-	if receiver.Constraint()!=nil && c.solver.IsRigid(receiver.ID()) {
-		return c.constrainedMethodCall(node,field,receiver,receiver.Constraint(),ret)
+	if contract := c.methodContract(receiver); contract != nil {
+		return c.constrainedMethodCall(node, field, receiver, contract, ret)
 	}
 	if id,method:=c.lookupMethod(receiver,field.Name.Literal);id!=0||method.Signature!=nil{
 		if id!=0{return c.userMethodCall(node,field,receiver,id,nil,ret)}
@@ -76,6 +74,22 @@ func (c *checker) recordMemberCall(node *ast.CallExpression, field *ast.FieldExp
 	return c.callFunction(node, fn, ret)
 }
 
+// Contract observations cannot dispatch to a user-defined method of the same name.
+func (c *checker) contractCall(node *ast.CallExpression, expected *types.Type, ret *returns) *types.Type {
+	field := ast.ContractOptionMethod(node)
+	if field == nil || c.result.Analysis.TypeMembers[field] {
+		c.errorAt(node.Span(), "contract calls require an Option value")
+		return nil
+	}
+	receiver := c.expression(field.Left, nil, ret)
+	if receiver.Kind() != types.Option && receiver.Kind() != types.None {
+		c.errorAt(field.Left.Span(), "contract calls require an Option value")
+		return nil
+	}
+	op, _ := methods.Operation(field.Name.Literal)
+	return c.intrinsicMethodCall(node, field, op, receiver, expected, ret)
+}
+
 func (c *checker) intrinsicMethodCall(node *ast.CallExpression, field *ast.FieldExpression, op string, receiver, expected *types.Type, ret *returns) *types.Type {
 	// Reuse the existing builtin typing rules with the receiver in slot 0.
 	// This synthetic call is never evaluated or added to the checked AST;
@@ -93,17 +107,17 @@ func (c *checker) intrinsicMethodCall(node *ast.CallExpression, field *ast.Field
 	args := make([]*types.Type, len(synthetic.Arguments))
 	args[0] = receiver
 	call := &builtinInvocation{name: op, node: &synthetic, expected: expected, ret: ret, args: args, receiverChecked: true}
+	before := len(c.result.Diagnostics)
 	result := c.checkBuiltin(call)
+	if len(c.result.Diagnostics) != before {
+		c.needElements(receiver)
+	}
 	params := make([]types.Parameter, len(node.Arguments))
 	for i := range params {
 		params[i].Type = c.solver.Resolve(call.args[i+1])
 	}
 	c.note(field, functionType(params, result))
-	if sequenceResultMethod(op){c.result.callSignatures[node]=functionType(append([]types.Parameter{{Type:receiver}},params...),result)}
+	if methods.TypedSequence(op){c.result.callSignatures[node]=functionType(append([]types.Parameter{{Type:receiver}},params...),result)}
 	c.result.CallModes[node] = make([]semantic.ArgumentMode, len(params))
 	return result
-}
-
-func sequenceResultMethod(op string)bool{
-	return methods.DenseNumeric(op)||op=="reshape"||op=="broadcast_to"
 }

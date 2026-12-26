@@ -8,6 +8,12 @@ import (
 // Register after initialization: callback invocation re-enters Eval, which
 // itself resolves builtins. The runtime registry retains stable identities.
 func init() {
+	builtins["use"] = &object.Builtin{Fn: func(args ...object.Object) object.Object {
+		return builtin.StreamUse(resolveCallback, args...)
+	}}
+	builtins["flatMap"] = &object.Builtin{Fn: func(args ...object.Object) object.Object {
+		return builtin.FlatMap(resolveCallback, args...)
+	}}
 	builtins["map"] = &object.Builtin{Fn: func(args ...object.Object) object.Object {
 		if isLazyIteratorReceiver(args){return lazyIteratorCallback(false,args)}
 		return builtin.Map(resolveCallback, args...)

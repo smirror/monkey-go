@@ -9,7 +9,7 @@ let a = [[1, 2]];
 let mut b = a;
 b[0, 0] = 99;
 // a is [[1, 2]], b is [[99, 2]]
-let mut counts: HashMap[String, i64] = {};
+let mut counts: HashMap<String, i64> = {};
 counts["new"] = 1;
 counts["new"] += 2;
 ```

@@ -24,11 +24,13 @@ func (c *checker) implDeclaration(node *ast.ImplStatement) *types.Type {
 	vars:=c.declareTypeParameters(node.ReceiverParameters)
 	if len(vars)!=len(node.ReceiverParameters){return nil}
 	layout := c.annotation(node.Receiver)
+	if types.IntrinsicReceiver(layout) {
+		return c.intrinsicImpl(node, layout)
+	}
 	if !c.validMethodOwner(layout,node.Receiver.Span(),"impl") {return nil}
 	if !c.validateGenericReceiver(layout,vars,node.Receiver.Span()){return nil}
 	contract:=c.interfaceNamed(node.Contract)
 	if contract==nil {return nil}
-	key := implKey{types.MethodReceiverKey(layout), contract.ID()}
 	if c.implConflict(layout,contract) {
 		c.errorAt(node.Span(), "duplicate impl of %s for %s", contract.Name(), Display(layout))
 		return nil
@@ -43,36 +45,81 @@ func (c *checker) implDeclaration(node *ast.ImplStatement) *types.Type {
 			return nil
 		}
 	}
+	return c.registerNominalImpl(node, layout, contract)
+}
+
+func (c *checker) registerNominalImpl(node *ast.ImplStatement, layout *types.Type, contract *types.Interface) *types.Type {
 	// Allow reuse of a previously declared method if it has the exact
 	// signature. Explicit registration is still required per contract.
-	witness := make(map[string]semantic.BindingID)
-	foreign:=make(map[string]types.ModuleMethod)
+	impl := implementation{receiver: layout, contract: contract,
+		methods: make(map[string]semantic.BindingID), importedMethods: make(map[string]types.ModuleMethod)}
 	for _, requirement := range contract.Methods() {
-		id,method:=c.lookupMethod(layout,requirement.Name)
-		var bound *types.Type
-		if id!=0 {
-			fn:=c.solver.Resolve(c.bindings[id])
-			bound=boundMethodSignature(types.BindReceiverOnly(fn,layout))
-			if !c.addReceiverObligations(types.MethodReceiver(fn),layout,node.Span()){return nil}
-			witness[requirement.Name]=id
-		} else if method.Signature!=nil {
-			bound=types.ModuleBoundMethod(method,layout)
-			if !c.addReceiverObligations(method.Receiver,layout,node.Span()){return nil}
-			foreign[requirement.Name]=method
-		}
-		if bound==nil {
-			c.errorAt(node.Span(),"%s does not satisfy interface %s: missing method %s",Display(layout),contract.Name(),requirement.Name)
-			return nil
-		}
-		if !types.Equal(bound,requirement.Signature) {
-			c.errorAt(node.Span(),"%s does not satisfy interface %s: method %s has %s, expected %s",Display(layout),contract.Name(),requirement.Name,Display(bound),Display(requirement.Signature))
+		if !c.bindWitness(node, impl, requirement) {
 			return nil
 		}
 	}
+	return c.registerImpl(node, impl)
+}
+
+func (c *checker) bindWitness(node *ast.ImplStatement, impl implementation, req types.Requirement) bool {
+	id, method := c.lookupMethod(impl.receiver, req.Name)
+	var bound, template *types.Type
+	switch {
+	case id != 0:
+		fn := c.solver.Resolve(c.bindings[id])
+		bound = boundMethodSignature(types.BindReceiverOnly(fn, impl.receiver))
+		template = types.MethodReceiver(fn)
+		impl.methods[req.Name] = id
+	case method.Signature != nil:
+		bound = types.ModuleBoundMethod(method, impl.receiver)
+		template = method.Receiver
+		impl.importedMethods[req.Name] = method
+	}
+	if template != nil && !c.addReceiverObligations(template, impl.receiver, node.Span()) {
+		return false
+	}
+	if bound == nil {
+		c.errorAt(node.Span(), "%s does not satisfy interface %s: missing method %s", Display(impl.receiver), impl.contract.Name(), req.Name)
+		return false
+	}
+	if !types.Equal(bound, req.Signature) {
+		c.errorAt(node.Span(), "%s does not satisfy interface %s: method %s has %s, expected %s", Display(impl.receiver), impl.contract.Name(), req.Name, Display(bound), Display(req.Signature))
+		return false
+	}
+	return true
+}
+
+func (c *checker) registerImpl(node *ast.ImplStatement, impl implementation) *types.Type {
+	key := implKey{types.MethodReceiverKey(impl.receiver), impl.contract.ID()}
 	c.bind(node.Binding, types.UnitType)
+	impl.marker = c.binding(node.Binding)
 	c.impls = maps.Clone(c.impls)
-	c.impls[key] = implementation{marker:c.binding(node.Binding),methods:witness,importedMethods:foreign,receiver:layout,contract:contract}
+	c.impls[key] = impl
 	return types.UnitType
+}
+
+func (c *checker) intrinsicImpl(node *ast.ImplStatement, receiver *types.Type) *types.Type {
+	contract := c.interfaceNamed(node.Contract)
+	if contract == nil {
+		return nil
+	}
+	if node.Contract.Qualifier.Literal != "" {
+		c.errorAt(node.Contract.Span(), "only the module declaring %s can register a builtin impl", contract.Name())
+		return nil
+	}
+	if len(node.Methods) != 0 || len(node.ReceiverParameters) != 0 {
+		c.errorAt(node.Span(), "builtin impl requires a concrete receiver and an empty body")
+		return nil
+	}
+	if !types.ValidIntrinsicImpl(receiver, contract) {
+		c.errorAt(node.Span(), "%s has no matching intrinsic methods for %s", Display(receiver), contract.Name())
+		return nil
+	}
+	if _, exists := c.impls[implKey{receiver.ID(), contract.ID()}]; exists {
+		c.errorAt(node.Span(), "duplicate impl of %s for %s", contract.Name(), Display(receiver))
+		return nil
+	}
+	return c.registerImpl(node, implementation{receiver:receiver, contract:contract})
 }
 
 func(c *checker) implConflict(receiver *types.Type,contract *types.Interface)bool{

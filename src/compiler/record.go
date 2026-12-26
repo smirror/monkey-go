@@ -23,7 +23,10 @@ func (c *compiler) recordPlan(site ast.Node, layout *types.Type, fields []string
 func (c *compiler) recordExpression(node ast.Expression) {
 	switch n := node.(type) {
 	case *ast.MacroExpansion:
-		c.block(n.Body)
+		c.macroExpansion(n)
+	case *ast.PropagateExpression:
+		c.expression(n.Operand)
+		c.emit(bytecode.Propagate,0,n.Span())
 	case *ast.MatchExpression:
 		c.matchExpression(n)
 	case *ast.RecordLiteral:
@@ -51,6 +54,10 @@ func (c *compiler) recordLiteral(node *ast.RecordLiteral) {
 }
 
 func (c *compiler) recordField(node *ast.FieldExpression) {
+	if target := c.checked.NumericParser(node); target != nil {
+		c.emit(bytecode.NumericParser, c.typeTarget(target), node.Span())
+		return
+	}
 	if c.associatedField(node,c.nodeType(node)){return}
 	if c.checked.Analysis.TypeMembers[node] {
 		if c.constructor(node,nil,node.Span()){return}
@@ -62,12 +69,18 @@ func (c *compiler) recordField(node *ast.FieldExpression) {
 		if !c.moduleField(node,layout,c.nodeType(node)){c.fail(node,"compiled module member is unavailable")}
 		return
 	}
+	c.projectField(node,layout)
+}
+
+func (c *compiler) projectField(node *ast.FieldExpression,layout *types.Type){
 	index, ok := c.recordPlan(node, layout, []string{node.Name.Literal})
 	if !ok {
 		return
 	}
 	c.expression(node.Left)
 	c.emit(bytecode.RecordField, index, node.Span())
+	_,poly,_:=layout.FieldIndex(node.Name.Literal)
+	if poly.Kind()==types.Quantified && c.nodeType(node).Kind()==types.Function{c.resolveGeneric(poly,c.nodeType(node),node)}
 }
 
 func (c *compiler) structPatternStep(p *ast.Pattern) (bytecode.PatternStep, bool) {

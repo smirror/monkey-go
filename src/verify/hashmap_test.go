@@ -24,11 +24,11 @@ func TestHashMapVerification(t *testing.T){
 		{"missing intermediate","fn f(){let mut m={1:[2]}; m[2,0]=3; true}",verify.Failed,true},
 		{"missing compound","fn f(){let mut m={1:2}; m[2]+=1; true}",verify.Failed,true},
 		{"symbolic key lookup","fn f(k:i64){let m={k:42}; m.get(k).unwrapOr(0)==42}",verify.Verified,false},
-		{"symbolic key domain","fn f(m:HashMap[u8,u8],k:u8){match m.get(k){Option.None=>true,Option.Some(v)=>v<=255}}",verify.Verified,false},
-		{"symbolic map reflexivity","fn f(m:HashMap[Bool,i64]){m==m}",verify.Verified,false},
-		{"empty","fn f(){let m:HashMap[i64,i64]={}; m.get(0)==none()}",verify.Verified,true},
-		{"stored none","fn f(){let m:HashMap[i64,Option[i64]]={1:none()}; m.get(1).isSome() && !m.get(2).isSome()}",verify.Verified,true},
-		{"signed zero","fn f(){let a:HashMap[i64,f32]={1:0.0}; let b:HashMap[i64,f32]={1:-0.0}; a==b}",verify.Verified,true},
+		{"symbolic key domain","fn f(m:HashMap<u8,u8>,k:u8){match m.get(k){Option.None=>true,Option.Some(v)=>v<=255}}",verify.Verified,false},
+		{"symbolic map reflexivity","fn f(m:HashMap<Bool,i64>){m==m}",verify.Verified,false},
+		{"empty","fn f(){let m:HashMap<i64,i64>={}; m.get(0)==none()}",verify.Verified,true},
+		{"stored none","fn f(){let m:HashMap<i64,Option<i64>>={1:none()}; m.get(1).isSome() && !m.get(2).isSome()}",verify.Verified,true},
+		{"signed zero","fn f(){let a:HashMap<i64,f32>={1:0.0}; let b:HashMap<i64,f32>={1:-0.0}; a==b}",verify.Verified,true},
 		{"duplicate winner","fn f(){let m={1:2,1:3}; let n=m.get(1).unwrapOr(0); n==2 || n==3}",verify.Verified,true},
 		{"symbolic last wins","fn f(k:i64,j:i64){let m={k:2,j:3}; k!=j || m.get(k).unwrapOr(0)==3}",verify.Verified,false},
 		{"duplicate last wins","fn f(){let m={1:2,1:3}; m.get(1).unwrapOr(0)==3}",verify.Verified,true},
@@ -51,5 +51,26 @@ func TestOrderedHashQueryWithoutSolver(t *testing.T) {
 	script:=q.Script()
 	if strings.Count(script,"(store ")!=2 || strings.Contains(script,"(declare-const mr") {
 		t.Fatalf("literal did not use sequential stores: %s",script)
+	}
+}
+
+func TestHashMapValueMethods(t *testing.T) {
+	for source, want := range map[string]verify.Status{
+		`fn f(m:{i64:i64?}, k:i64){m.contains(k)==m.get(k).isSome()}`: verify.Verified,
+		`fn f(m:{i64:i64?}, k:i64, j:i64){
+			let u=m.remove(k)
+			!u.contains(k) && (k==j || u.get(j)==m.get(j))
+		}`: verify.Verified,
+		`fn f(a:{i64:i64?},b:{i64:i64?},k:i64){
+			let c=a.merge(b)
+			if b.contains(k){c.get(k)==b.get(k)}else{c.get(k)==a.get(k)}
+		}`: verify.Verified,
+		`fn f(a:{String:i64?}){a.merge({"x":none()}).get("x")==some(none())}`: verify.Verified,
+		`fn f(a:{Bool:i64},b:{Bool:i64}){a.merge(b)==b.merge(a)}`: verify.Failed,
+		`fn f(x:i64){{0:1}.merge({0:1/x}).contains(0)}`: verify.Failed,
+	} {
+		t.Run(source, func(t *testing.T) {
+			checkQuery(t, build(t, source, verify.Options{Function: "f", Prove: true}), want)
+		})
 	}
 }

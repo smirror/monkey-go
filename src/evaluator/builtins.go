@@ -12,6 +12,7 @@ var builtins = map[string]*object.Builtin{
 	"int":         {Fn: builtin.Int},
 	"float":       {Fn: builtin.Float},
 	"string":      {Fn: builtin.String},
+	"format":      {Fn: builtin.Format},
 	"contains":    {Fn: builtin.Contains},
 	"startsWith":  {Fn: builtin.StartsWith},
 	"endsWith":    {Fn: builtin.EndsWith},
@@ -28,8 +29,8 @@ var builtins = map[string]*object.Builtin{
 	"err":         {Fn: builtin.Err},
 	"is_ok":       {Fn: builtin.IsOK},
 	"error_value": {Fn: builtin.ErrorValue},
-	"read_file":   {Fn: builtin.ReadFile(fileio.Access{})},
-	"write_file":  {Fn: builtin.WriteFile(fileio.Access{})},
+	"next": {Fn: builtin.StreamNext},
+	"close": {Fn: builtin.StreamClose},
 	"input":       {Fn: builtin.Input(nil, os.Stdout)},
 	"import":      {Fn: builtin.Import(nil), TraceCall: true},
 	"get":         {Fn: builtin.Get},
@@ -46,6 +47,10 @@ var builtins = map[string]*object.Builtin{
 	"reverse":     {Fn: builtin.Reverse},
 	"keys":        {Fn: builtin.Keys},
 	"entries": {Fn: builtin.Entries},
+	"enumerate": {Fn: builtin.Enumerate},
+	"zip": {Fn: builtin.Zip},
+	"remove": {Fn: builtin.Remove},
+	"merge": {Fn: builtin.Merge},
 	"values":      {Fn: builtin.Values},
 	"range": {Fn: builtin.Range},
 	"len": {
@@ -92,4 +97,8 @@ var builtins = map[string]*object.Builtin{
 			return writePrint(os.Stdout, args)
 		},
 	},
+}
+
+func init() {
+	builtin.RegisterIO(builtins, fileio.Access{}, nil)
 }

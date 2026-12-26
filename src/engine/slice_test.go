@@ -22,8 +22,8 @@ func TestValueSliceInterpreterParity(t *testing.T) {
 
 func TestTypedSliceDiagnosticsAndPropagation(t *testing.T) {
 	s := NewSession(Options{Typed: true})
-	executeTypedWant(t, s, "let xs:Array[i64]=[][:]; xs", "[]")
-	executeTypedWant(t, s, "let f=fn(x:Option[i64])->Option[Array[i64]]{some([1,2,3][x?:])}; f(none())", "None")
+	executeTypedWant(t, s, "let xs:Array<i64>=[][:]; xs", "[]")
+	executeTypedWant(t, s, "let f=fn(x:Option<i64>)->Option<Array<i64>>{some([1,2,3][x?:])}; f(none())", "None")
 	executeTypedWant(t, s, "f(some(1))", "Some([2, 3])")
 	executeTypedWant(t, s, "let f=fn()->i64{[1,2][if(true){return 42}else{0}:];0}; f()", "42")
 	typedFailureWant(t, s, "[1,2][true:]", "cannot assign Bool to i64")

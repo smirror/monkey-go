@@ -33,8 +33,12 @@ const (
 )
 
 const MaxTextBytes = 16 * 1024 * 1024
+const MaxBinaryBytes = 1 << 20
 
-func localPath(name string) (string, Failure) {
+func (a Access) localPath(name string, granted bool) (string, Failure) {
+	if a.Root == nil || !granted {
+		return "", Denied
+	}
 	// Accept only slash-separated relative paths, not an OS-specific path.
 	if !validRelativePath(name) {
 		return "", InvalidPath
@@ -66,6 +70,23 @@ func failureCode(err error) Failure {
 	default:
 		return IOFailure
 	}
+}
+
+// Reject special files before opening them, then check the actual handle
+// before reading or truncating it. A FIFO must not wait for another endpoint.
+func (a Access) openRegular(path string, flags int) (*os.File, Failure) {
+	if info, err := a.Root.Stat(path); err == nil && !info.Mode().IsRegular() {
+		return nil, NotRegular
+	}
+	file, err := a.Root.OpenFile(path, flags|nonblock, 0600)
+	if err != nil {
+		return nil, failureCode(err)
+	}
+	if problem := regularFile(file); problem != "" {
+		_ = file.Close()
+		return nil, problem
+	}
+	return file, ""
 }
 
 func regularFile(file *os.File) Failure {

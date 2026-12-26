@@ -32,6 +32,6 @@ func TestResultMisuse(t *testing.T) {
 	assertError(t, Err(intIndex(1), intIndex(2)), "wrong number of arguments to `err`. got=2, want=1")
 	assertError(t, Ok(&object.Null{}), "ok requires an ordinary non-null value")
 	assertError(t, Err(runtimeError("diagnostic")), "err requires an ordinary non-null value")
-	assertError(t, IsOK(None()), "argument to `is_ok` must be RESULT, got OPTION")
-	assertError(t, ErrorValue(None()), "argument to `error_value` must be RESULT, got OPTION")
+	assertError(t, IsOK(None()), "argument to `isOk` must be RESULT, got OPTION")
+	assertError(t, ErrorValue(None()), "argument to `errorValue` must be RESULT, got OPTION")
 }

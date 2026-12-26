@@ -102,3 +102,10 @@ func taggedSequenceWidenCompatible(solver *types.Solver,actual,expected *types.T
 	}
 	return changed
 }
+// SequenceCoercion is the physical rank widening selected before lowering.
+func (r *Result) SequenceCoercion(expr ast.Expression)(source,target *types.Type) {
+	if !canLower(r){return nil,nil}
+	p:=r.dynamicCoercions[expr]
+	if p.target.Kind()==types.Dynamic{return nil,nil}
+	return p.source,p.target
+}

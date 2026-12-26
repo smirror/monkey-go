@@ -29,7 +29,7 @@ func TestStructuredExitsZ3(t *testing.T){
 		{"nested return and break","fn g(c:Bool)->i64{outer: for i in range(3){for j in range(3){if c{return 5}else{break outer}}}; 7}; fn f(c:Bool){g(c)==(if c{5}else{7})}","f(false)",1,verify.Verified,"true",false},
 		{"outer cutoff still checked","fn f(){outer: for i in range(4){while true{continue outer}}; true}","f()",3,verify.Failed,"true",false},
 		{"false return property","fn f(c:Bool){if c{return false}; true}","f(true)",0,verify.Failed,"false",false},
-		{"tagged return","fn g(c:Bool)->Result[i64,Bool]{if c{return err(true)}; ok(9)}; fn f(c:Bool){let r=g(c); if c{r.errorValue().unwrapOr(false)}else{r.unwrapOr(0)==9}}","f(true)",0,verify.Verified,"true",false},
+		{"tagged return","fn g(c:Bool)->Result<i64,Bool>{if c{return err(true)}; ok(9)}; fn f(c:Bool){let r=g(c); if c{r.errorValue().unwrapOr(false)}else{r.unwrapOr(0)==9}}","f(true)",0,verify.Verified,"true",false},
 	}{
 		t.Run(tc.name,func(t *testing.T){
 			rt:=engine.NewSession(engine.Options{Typed:true}).Execute("structured.mk",tc.source+"; "+tc.run)

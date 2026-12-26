@@ -31,7 +31,7 @@ func (e *EnumStatement) String() string {
 		}
 	}
 	name := e.Name.Literal
-	if len(e.TypeParameters) != 0 { name += "[" + typeStrings(e.TypeParameters, ", ") + "]" }
+	if len(e.TypeParameters) != 0 { name += "<" + typeStrings(e.TypeParameters, ", ") + ">" }
 	return "enum " + name + " {" + strings.Join(variants, ", ") + "}"
 }
 

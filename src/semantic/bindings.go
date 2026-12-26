@@ -95,6 +95,10 @@ func (r *resolver) reference(name *ast.Identifier, use Use, ctx context) {
 		return
 	}
 	b := r.result.Bindings[id]
+	if ctx.contract && b.Kind != ParameterBinding {
+		r.errorAt(name.Span(), "contract cannot reference %s outside its parameters", name.Value)
+		return
+	}
 	if use != Read && !b.Mutable {
 		r.errorAt(name.Span(), "cannot assign to immutable binding: %s", name.Value)
 	}
@@ -126,12 +130,7 @@ func (r *resolver) capture(b Binding, frame FrameID) {
 	for frame != b.Frame && frame != 0 {
 		f := r.result.Frames[frame]
 		capture:=Capture{Binding:b.ID,ByCell:b.Mutable || b.Recursive || b.ByName}
-		if r.bracketCaptures!=nil {
-			if r.bracketCaptures[frame]==nil {r.bracketCaptures[frame]=make(map[BindingID]Capture)}
-			r.bracketCaptures[frame][b.ID]=capture
-		} else {
-			f.Captures[b.ID]=capture
-		}
+		f.Captures[b.ID]=capture
 		frame = f.Parent
 	}
 }

@@ -29,6 +29,14 @@ jobs:
       - name: Build
         run: go build -v ./...
 
+      - name: Check Monkey library formatting
+        run: go run . fmt --check src/engine/stdlib/*.mk
+
+      - name: Run Monkey library tests
+        run: |
+          go run . test --engine=interp src/engine/stdlib
+          go run . test --engine=vm src/engine/stdlib
+
       - name: Run coverage
         run: go test -race -coverprofile=coverage.out -covermode=atomic ./...
 
@@ -53,10 +61,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - directory: src/bytecode
+            target: FuzzInstructionCodec
           - directory: src/lexer
             target: FuzzLexer
           - directory: src/parser
             target: FuzzParser
+          - directory: src/formatter
+            target: FuzzFormat
           - directory: src/evaluator
             target: FuzzIntegerArithmetic
           - directory: src/builtin

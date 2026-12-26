@@ -36,14 +36,35 @@ func TestBuildContractQuery(t *testing.T) {
 	}
 }
 
+func TestBoundMethodVerificationBoundary(t *testing.T) {
+	checked := engine.AnalyzeTypes("bound.mk", "struct P{x:i64};method P.value(self){self.x};fn f(p:P){let read=p.value;read()==p.x}")
+	if len(checked.Diagnostics) != 0 { t.Fatal(checked.Diagnostics) }
+	_, err := verify.Build(checked, verify.Options{Function:"f", Prove:true})
+	if err == nil || !strings.Contains(err.Error(), "bound method values") {
+		t.Fatalf("expected explicit bound method diagnostic, got %v", err)
+	}
+}
+
 func TestRejectUnsupportedVerification(t *testing.T) {
 	for _, tc := range []struct{source string; options verify.Options}{
 		{"fn f(x:String){i64(x)}",verify.Options{Function:"f"}},
 		{"let mut n=1; fn f(x:i64){n+x}",verify.Options{Function:"f"}},
 		{"fn f(x:i64){let mut n=x; n+=1; n}",verify.Options{Function:"f"}},
+		{"fn f(it:Iterator<i64>){it.zip(it).enumerate()}",verify.Options{Function:"f"}},
+		{"fn f(x:i64){Iterator.unfold(x,fn(n){some((n,n+1))})}",verify.Options{Function:"f"}},
+		{"fn f(x:String){x.iter()}",verify.Options{Function:"f"}},
+		{"fn f(m:{i64:i64}){m.entries()}",verify.Options{Function:"f"}},
+		{`fn f(x:i64){f"value={x}"}`,verify.Options{Function:"f"}},
+		{"fn f(){input_stream().next()}",verify.Options{Function:"f"}},
+		{"fn f(x:Stream<String>){x.close()}",verify.Options{Function:"f"}},
+		{"fn f(){input_stream().use(fn(x){x.next()})}",verify.Options{Function:"f"}},
+		{`macro pass(x) quote {unquote(x)};fn f(n:i64){pass(print(n))}`,verify.Options{Function:"f"}},
+		{`macro set(x){x+=1};fn f(n:i64){let mut i=n;set(i);i}`,verify.Options{Function:"f",MaxLoopIterations:1}},
+		{`macro expose(name:ident,value){let name=value;name};fn f(x:i64){expose(saved,x);saved==x}`,verify.Options{Function:"f",Prove:true}},
+		{`macro leave(){return true};fn f()->Bool{leave();false}`,verify.Options{Function:"f",Prove:true}},
 		{"fn f(x:i64){print(x); x}",verify.Options{Function:"f"}},
 		{"fn f(x:i64)->i64{f(x)}",verify.Options{Function:"f"}},
-		{"fn f[T](x:T){x}",verify.Options{Function:"f"}},
+		{"fn f<T>(x:T){x}",verify.Options{Function:"f"}},
 		{"fn f(x:i64){x}",verify.Options{Function:"f",Prove:true}},
 		{"fn f(x:i64){x}; fn pre(x:Bool){x}",verify.Options{Function:"f",Requires:"pre"}},
 		{"fn f(x:i64){x}; let f=1",verify.Options{Function:"f"}},

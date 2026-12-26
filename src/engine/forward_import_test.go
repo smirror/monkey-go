@@ -9,7 +9,7 @@ func TestForwardNominalsAcrossLiteralImport(t *testing.T){
 		"bad.mk":`struct Point{x:i64};1/0;{"Point":Point}`,
 	}
 	s:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:files}})
-	executeTypedWant(t,s,`struct A{next:Option[B],point:lib.Point};let lib=import("lib.mk");struct B{parent:Option[A]};A{next:none(),point:lib.Point{x:42}}.point.x`,"42")
+	executeTypedWant(t,s,`struct A{next:Option<B>,point:lib.Point};let lib=import("lib.mk");struct B{parent:Option<A>};A{next:none(),point:lib.Point{x:42}}.point.x`,"42")
 	executeTypedWant(t,s,`struct C{point:later.Point};let later=import("lib.mk");C{point:later.Point{x:43}}.point.x`,"43")
 	typedFailureWant(t,s,`struct D{p:future.Point};future;let future=import("lib.mk");D{p:future.Point{x:1}}`,"identifier not found")
 	typedFailureWant(t,s,`struct E{p:amb.Point};let amb=import("lib.mk");let amb=import("other.mk");E{p:amb.Point{x:"x"}}`,"ambiguous forward module qualifier")

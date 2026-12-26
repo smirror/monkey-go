@@ -11,8 +11,8 @@ import (
 func TestRebuildMixedPathsWithoutMutatingAliases(t *testing.T) {
 	for _, source := range []string{
 		`struct P{x:i64};let mut a=[P{x:20}];let old=a;a[0].x+=22;(a,old)`,
-		`struct P{a:Array[i64]};let mut p=P{a:[20]};let old=p;p.a[-1]+=22;(p,old)`,
-		`let mut h:HashMap[String,i64]={};h["x"]=40;let old=h;h["x"]+=2;(h,old)`,
+		`struct P{a:Array<i64>};let mut p=P{a:[20]};let old=p;p.a[-1]+=22;(p,old)`,
+		`let mut h:HashMap<String,i64>={};h["x"]=40;let old=h;h["x"]+=2;(h,old)`,
 		`let mut a=[20,1];fn rhs(){a=[100,100];22};a[0]+=rhs();a`,
 	} {
 		t.Run(source, func(t *testing.T) {

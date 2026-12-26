@@ -1,6 +1,7 @@
 package bytecode
 
 import (
+	"bytes"
 	"math"
 	"monkey-go/src/token"
 	"monkey-go/src/types"
@@ -9,6 +10,9 @@ import (
 
 func TestInstructionRoundTrip(t *testing.T) {
 	instructions := []Instruction{{Constant, 0}, {Store, 1}, {Load, 1}, {Binary, 0}, {Negate, 0}, {Not, 0}, {Pop, 0}, {Jump, 12}, {JumpFalse, 12}, {JumpTrue, 12}, {Array, 2}, {Tuple, 2}, {Destructure, 0}, {Index, 0}, {Halt, 0}, {Return, 0}, {CheckHashKey, 0}, {HashMap, 2}}
+	for op := Constant; op <= HostCallI64; op++ {
+		instructions = append(instructions, Instruction{Op: op})
+	}
 	encoded, err := Encode(instructions)
 	if err != nil {
 		t.Fatal(err)
@@ -21,8 +25,16 @@ func TestInstructionRoundTrip(t *testing.T) {
 	}
 }
 
+func TestVersionOneEncoding(t *testing.T) {
+	got, err := Encode([]Instruction{{Constant, 0x12345678}, {Halt, 0}})
+	want := []byte{1, 0x78, 0x56, 0x34, 0x12, 13, 0, 0, 0, 0}
+	if err != nil || !bytes.Equal(got, want) {
+		t.Fatalf("v1 encoding: %x %v", got, err)
+	}
+}
+
 func TestInvalidInstructions(t *testing.T) {
-	for _, inst := range []Instruction{{0, 0}, {Binary, 999}, {Halt, 1}, {CheckHashKey, 1}} {
+	for _, inst := range []Instruction{{0, 0}, {Binary, 999}, {Halt, 1}, {CheckHashKey, 1}, {InputStream, 1}, {ReadBytes, 1}, {WriteBytes, 1}, {HostCallI64, 1}} {
 		if _, err := Encode([]Instruction{inst}); err == nil {
 			t.Fatal("accepted invalid instruction")
 		}
@@ -122,4 +134,24 @@ func TestProgramRejectsUnknownOpcode(t *testing.T) {
 	if err := p.Validate(); err == nil {
 		t.Fatal("accepted unknown opcode")
 	}
+}
+
+func FuzzInstructionCodec(f *testing.F) {
+	f.Add([]byte{byte(Constant), 0, 0, 0, 0}, 0)
+	f.Add([]byte{byte(Pop), 0, 0, 0, 0, byte(Load), 0x78, 0x56, 0x34, 0x12}, 1)
+	f.Add([]byte{byte(Halt)}, -1)
+	f.Fuzz(func(t *testing.T, data []byte, pc int) {
+		inst, err := Decode(data, pc)
+		if err != nil {
+			return
+		}
+		encoded, err := Encode([]Instruction{inst})
+		if err != nil {
+			t.Fatal(err)
+		}
+		start := pc * InstructionWidth
+		if !bytes.Equal(data[start:start+InstructionWidth], encoded) {
+			t.Fatalf("changed bytes at pc %d: %x", pc, encoded)
+		}
+	})
 }

@@ -6,22 +6,22 @@ import (
 	"strings"
 )
 
-func displayQuantified(typ *types.Type, outer map[types.ID]string) string {
-	names := cloneOrMake(outer)
+func (r typeRenderer) quantified(typ *types.Type) string {
+	r.names = cloneOrMake(r.names)
 	used := make(map[string]bool)
-	for _, name := range names {
+	for _, name := range r.names {
 		used[name] = true
 	}
 	bound := typ.BoundVariables()
 	rendered := make([]string, len(bound))
 	for i, variable := range bound {
 		name := uniqueTypeParameterName(variable, i, used)
-		names[variable.ID()] = name
+		r.names[variable.ID()] = name
 		rendered[i] = name
 		if bound:=variable.Constraint();bound!=nil {rendered[i]+=":"+bound.Name()}
 	}
-	body := displayType(typ.Arguments()[0], names)
-	return "fn[" + strings.Join(rendered, ",") + "]" + strings.TrimPrefix(body, "fn")
+	body := r.render(typ.Arguments()[0])
+	return "fn<" + strings.Join(rendered, ",") + ">" + strings.TrimPrefix(body, "fn")
 }
 
 func uniqueTypeParameterName(variable *types.Type, index int, used map[string]bool) string {

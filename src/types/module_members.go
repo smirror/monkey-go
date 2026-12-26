@@ -15,7 +15,7 @@ type ModuleMethod struct {
 	Signature *Type
 }
 
-// ModuleImpl records the explicitly checked nominal conformance.
+// ModuleImpl records an explicitly checked conformance.
 type ModuleImpl struct {
 	Receiver *Type
 	Contract *Interface
@@ -70,6 +70,23 @@ func ExportsNominal(exported map[string]ExportedType,receiver *Type) bool {
 	return false
 }
 
+// Intrinsic implementations travel with their exported contract. They do
+// not add any method or carry any executable code across modules.
+func ExportsImpl(exported map[string]ExportedType, impl ModuleImpl) bool {
+	if ExportsNominal(exported, impl.Receiver) {
+		return true
+	}
+	if !ValidIntrinsicImpl(impl.Receiver, impl.Contract) {
+		return false
+	}
+	for _, entry := range exported {
+		if entry.Contract == impl.Contract {
+			return true
+		}
+	}
+	return false
+}
+
 // ModuleBoundMethod returns the receiver-specialized contract signature.
 // A method with additional method-local binders cannot satisfy a closed
 // interface requirement.
@@ -94,12 +111,39 @@ func ExportsAssociatedOwner(exported map[string]ExportedType,id ID)bool{
 	return false
 }
 
+func (t *Type) validAssociated(member ModuleAssociated) bool {
+	if Concrete(member.Type) {
+		return ExportsAssociatedOwner(t.moduleTypes, member.Owner)
+	}
+	for _, entry := range t.moduleTypes {
+		if associatedExportOwner(entry) != member.Owner {continue}
+		family := entry.Generic
+		if entry.Alias != nil {family = entry.Alias.Target().nominal}
+		if entry.Closed != nil {family = entry.Closed.nominal}
+		if family != nil && family.allowsConstant(member.Type) {return true}
+	}
+	return false
+}
+
+func (n *Nominal) allowsConstant(typ *Type) bool {
+	if typ.Kind() == Function || typ.Kind() == Quantified {return false}
+	return availableQuantified(typ, withBoundVariables(nil,n.parameters))
+}
+
+// SpecializeConstant fixes the owner parameters of a checked constant type.
+func (t *Type) SpecializeConstant(typ *Type) *Type {
+	if t == nil || t.nominal == nil || !t.nominal.allowsConstant(typ) {return nil}
+	sub:=make(map[ID]*Type,len(t.args))
+	for i,p:=range t.nominal.parameters {sub[p.ID()]=t.args[i]}
+	return Substitute(typ,sub)
+}
+
 func (t *Type) validateModuleMembers(members ModuleMembers) error {
 	type methodKey struct {receiver ID;name string}
 	associated:=make(map[methodKey]bool)
 	for _,member:=range members.Associated{
 		key:=methodKey{member.Owner,member.Name}
-		if !ExportsAssociatedOwner(t.moduleTypes,member.Owner)||member.Name==""||!Concrete(member.Type)||associated[key]{return fmt.Errorf("invalid public associated member %s",member.Name)}
+		if !t.validAssociated(member)||member.Name==""||associated[key]{return fmt.Errorf("invalid public associated member %s",member.Name)}
 		associated[key]=true
 	}
 	methods:=make(map[methodKey]ModuleMethod)
@@ -117,19 +161,24 @@ func (t *Type) validateModuleMembers(members ModuleMembers) error {
 		}
 		methods[key]=m
 	}
+	return t.validateModuleImpls(members)
+}
+
+func (t *Type) validateModuleImpls(members ModuleMembers) error {
 	type implKey struct {receiver,contract ID}
 	seen:=make(map[implKey]ModuleImpl)
 	for _,impl:=range members.Impls {
-		if impl.Contract==nil||!t.ExposesNominal(impl.Receiver){return fmt.Errorf("invalid public implementation")}
+		if impl.Contract==nil||!ExportsImpl(t.moduleTypes, impl){return fmt.Errorf("invalid public implementation")}
 		key:=implKey{MethodReceiverKey(impl.Receiver),impl.Contract.ID()}
 		if seen[key].Contract!=nil{return fmt.Errorf("duplicate public implementation")}
 		for _,old:=range seen{
 			if old.Contract.ID()==impl.Contract.ID()&&ReceiverTemplatesOverlap(old.Receiver,impl.Receiver){return fmt.Errorf("overlapping public implementation")}
 		}
 		seen[key]=impl
+		if IntrinsicReceiver(impl.Receiver) {continue}
 		for _,required:=range impl.Contract.Methods(){
 			var method ModuleMethod
-			for _,candidate:=range methods{
+			for _,candidate:=range members.Methods{
 				if candidate.Name!=required.Name{continue}
 				if _,matches:=ReceiverArguments(candidate.Receiver,impl.Receiver);matches{method=candidate;break}
 			}

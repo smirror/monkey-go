@@ -1,8 +1,8 @@
 # Language specification
 
 This reference describes the current Monkey language and its observable behavior.
-Examples use the interpreter; typed-only features require `--types` (see
-[typed execution](typed-execution.md)).
+Run checked examples with `run --types` or `run --engine=vm`. The default
+interpreter skips static checking. See [typed execution](typed-execution.md).
 
 ## 1. Source, tokens and syntax
 
@@ -10,7 +10,7 @@ Examples use the interpreter; typed-only features require `--types` (see
 // A line comment
 /* A block comment */
 let message = "Hello, Monkey!";
-let pair: Tuple[i64, String] = (42, message); // typed execution
+let pair: Tuple<i64, String> = (42, message); // typed execution
 ```
 
 Source spans preserve the original source snapshot. A span is a half-open range
@@ -18,10 +18,13 @@ with zero-based UTF-8 byte offsets, one-based lines and rune columns. CRLF is a
 single line break; lone CR and LF also start a line. Tabs count as one column.
 Malformed tokens, incomplete strings/comments and parser errors are syntax
 diagnostics, and a submission with any syntax diagnostics MUST NOT evaluate.
+The REPL keeps collecting a multiline block after a lexical error until
+its delimiters close. It rejects the entire submission before accepting
+the next one.
 
 Identifiers start with an ASCII letter or underscore; subsequent characters may
 also be ASCII digits.
-Reserved words are fn, macro, let, true, false, if, else, return, for, in, while,
+Reserved words are fn, macro, let, const, true, false, if, else, return, for, in, while,
 break, continue and match. lazy, ident and mut are contextual modifiers/annotations, not
 reserved globally. null is an ordinary identifier, not a literal. The
 empty parenthesized expression () is the Unit literal, including whitespace
@@ -33,11 +36,46 @@ syntax inside a block comment has no effect. Double-quoted strings decode
 backslash-n, backslash-t, backslash-r, escaped backslash and escaped double
 quote. Unknown escapes are syntax errors. Raw newlines are accepted.
 
-Integer tokens contain ASCII digits. Ordinary integer literals default to i64;
-leading-zero forms use octal (010 is 8, 08 is invalid). `int("010")`
-instead parses decimal 10.
-Explicit `0x`, `0b` and `0o` prefixes and `_` digit separators are accepted
-in source literals. String conversions retain their decimal grammar.
+An `f` immediately followed by a double quote starts an interpolated string.
+Use a separator if an identifier `f` and a string begin consecutive statements.
+Ordinary strings keep literal braces. In an interpolated string, `{{` and `}}`
+produce one literal brace each. A single `{` starts a nonempty expression.
+The matching `}` ends it. When a field starts with a HashMap literal, insert
+a space between the opening braces, as in `f"{ {"key": 42}.len() }"`.
+Nested expressions can contain records, comments, slices, strings and
+other interpolations. A top-level colon in a field starts
+a literal format specifier. It ends at `}` and cannot contain a brace,
+double quote or line break. There is no second round of escape processing.
+
+```monkey
+let id = 42;
+let owner = "猫";
+f"{{{owner}}} id={id:04x}" // "{猫} id=002a"
+```
+
+The parser lowers each field to `expression.format("spec")` and joins the
+parts with String addition, starting with a String even for a lone field.
+Omitting the specifier passes `""`. The resulting program evaluates each
+field and its method once in source order. A failure stops later fields.
+Lowering happens before macro expansion. Each expression keeps its original
+source span, and a format diagnostic can point to the colon and specifier.
+There is no lookup of a global `format` or `string`. See
+[scalar formatting](standard-library.md#scalar-formatting) for supported
+formats and user methods.
+
+Integer literals use ASCII digits and default to i64. Decimal integers are
+either `0` or start with a nonzero digit. Use `0x` for hexadecimal, `0b`
+for binary and `0o` for octal. Uppercase prefixes also work. For example,
+`42`, `0x2A`, `0b101010` and `0o52` have the same value.
+
+Leading zeros in unprefixed integer literals are a syntax error, including
+`00`, `010`, `0_10` and `08`. To preserve the old octal value of `010` or
+`0_10`, write `0o10` (eight). Write `10` for decimal ten. This applies to
+literal patterns and Tensor ranks. Replace `Tensor<i64,010>` with
+`Tensor<i64,0o10>` or `Tensor<i64,8>` to keep rank 8.
+
+Decimal floats and string conversions are unchanged. `010.5` evaluates to
+10.5, `int("010")` returns 10 and `i64.parse("010")` returns `Ok(10)`.
 A negative sign is a unary operator. See [fixed-width numbers](fixed-numeric.md)
 for wide integer literals and contextual fitting.
 
@@ -47,10 +85,15 @@ are decimal. Overflowing or invalid literals are syntax diagnostics.
 
 The for syntax is '[label:] for [mut] binding in expression { statements }'.
 A binding is an identifier or an irrefutable tuple/struct pattern. A
-while loop may also have a label. while takes an
-ordinary expression, optionally parenthesized. if also takes an ordinary expression,
-with a block and optional else block. Parentheses are ordinary grouping
-and are not required for either condition. Function parameters are
+while loop may also have a label. Both if and while accept an ordinary
+expression or `let pattern = expression` before the block. Parentheses
+are optional expression grouping. Only if accepts an optional else branch.
+An `else` may introduce a block, another `if`, or another `if let`.
+For example, `if a { 1 } else if b { 2 } else { 3 }` is shorthand for
+`if a { 1 } else { if b { 2 } else { 3 } }`. The same scope rules apply,
+and an operator after the chain applies to the whole expression.
+
+Function parameters are
 comma-separated identifiers, optionally prefixed with lazy, mut, or lazy mut
 (in that order for a mutable by-name parameter). Function and macro
 bodies use braces. A named function declaration uses `fn name(parameters) { ... }`;
@@ -76,19 +119,22 @@ a function may specify its result after ->. The separate type grammar is:
 type       = atom { "|" atom }
 atom       = primary { "?" }
 primary    = [ module "." ] name [ "[" type { "," type } "]" ]
+           | "Tensor" "[" type "," rankLiteral "]"
+           | "dyn" contract
            | "[" type [ ";" ] "]"
            | "{" type ":" type "}"
            | "(" [ type [ "," [ type { "," type } [ "," ] ] ] ] ")"
            | "fn" [ "[" typeParameter { "," typeParameter } "]" ] "(" [ parameter { "," parameter } ] ")" "->" type
 parameter  = [ "lazy" ] type
-typeParameter = name [ ":" name ]
+typeParameter = name [ ":" contract { "+" contract } ]
+contract   = [ module "." ] name
 ```
 
 Examples: i64, [i64?], {String: [i64?]}, (i64, Bool), i64 | None,
 fn(lazy i64) -> String, (fn(i64) -> i64) | None.
 The collection and Option shorthand is normalized to the existing named type
-constructors: `[T]` = `Array[T]`, `[T;]` = `Matrix[T]`, `{K: V}` = `HashMap[K,V]`,
-`(A, B)` = `Tuple[A,B]`, `T?` = `Option[T]`.
+constructors: `[T]` = `Array<T>`, `[T;]` = `Matrix<T>`, `{K: V}` = `HashMap<K,V>`,
+`(A, B)` = `Tuple<A,B>`, `T?` = `Option<T>`.
 Both spellings are valid; there is no new runtime type or nullable reference.
 `[T;]` denotes a rectangular rank-two Matrix, not a fixed-length Array.
 `[[T]]` remains an Array of Arrays. `[T; N]` is not a type annotation.
@@ -97,35 +143,35 @@ Postfix `?` binds more tightly than union: `T? | U` differs from `(T | U)?`.
 Repeated suffixes nest Option rather than flattening it. A function result
 consumes a full type expression, so `fn()->T?` returns Option while
 `(fn()->T)?` is an optional callable. In value expressions `?` is still
-propagation. Type shorthand in explicit type arguments retains the existing
-value-index alternative whenever the bracket contents are also an expression.
-`Tensor[T, 1]` and `Tensor[T, 2]` normalize to Array and Matrix respectively. Fixed ranks range from 0 through 64. `Tensor[T]` has runtime rank. `rank()` and `size()` are available for Array, Matrix and
+propagation. Likewise, `fn(i64) -> i64 | None` returns a union, while
+`(fn(i64) -> i64) | None` is a union of a function and `None`. Editor
+hover text and module signatures use `|` and retain these parentheses.
+`Tensor<T, 1>` and `Tensor<T, 2>` normalize to Array and Matrix respectively. Fixed ranks range from 0 through 64. `Tensor<T>` has runtime rank. `rank()` and `size()` are available for Array, Matrix and
 Tensor. The latter counts logical elements, including broadcast repetitions.
-Square brackets introduce
-type arguments in annotation contexts and distinct type parameter names after
-the fn keyword, as in `fn[T](x: T) -> T { x }`. Ordinary indexing/array literals
-retain their meaning. Explicit type argument calls use `f[T](x)`; lexical
-resolution distinguishes known callable bindings from ordinary value indexing.
-Quantified callable types such as `fn[T](T) -> T` may occur in annotations.
+Angle brackets delimit type parameters and arguments. For example,
+`fn id<T>(x: T) -> T { x }` declares a generic function and `id<i64>(42)`
+selects its type argument. Use `fs[i](42)` to call an indexed value.
+Quantified callable types such as `fn<T>(T) -> T` may occur in annotations.
 A type parameter may have a named [interface bound](interface-constraints.md),
-for example `fn[T: Reader](T) -> i64`.
-See [explicit generic declarations](explicit-generics.md). Angle-bracket type arguments are not
-accepted; ordinary >=, ||, and comparison expressions keep their meaning.
+for example `fn<T: Reader>(T) -> i64`.
+See [explicit generic declarations](explicit-generics.md).
 Type names are not value identifiers; macro identifier parameters do not
-substitute type names. Macro parameter : ident remains a syntax annotation,
-not a type.
+substitute type names. Macro parameters use `: ident` and `: expr` to
+describe the syntax they accept in both execution modes.
 
-Unchecked execution rejects annotated declarations and function literals.
+Unchecked execution rejects type annotations on declarations and function literals.
 Use typed execution to check types before evaluating. Plain check parses
 and expands macros only; check --types also checks names and types.
 See [static type checking](type-checking.md).
 
 ### Tagged match expressions
 
-A match evaluates its subject once and tries comma-separated arms in source
-order. Each arm is pattern => expression or pattern => { statements }.
-Patterns are Option.Some(p), Option.None, Result.Ok(p), Result.Err(p), _, or an immutable identifier
-binding. Tag patterns can nest. Every arm has its own lexical scope.
+A match evaluates its subject once and tries arms in source order.
+Separate arms with commas, including after a block (`pattern => { statements }`).
+A line break cannot replace a comma. The final comma remains optional.
+Tag patterns include `Option.Some(p)`, `Option.None`, `Result.Ok(p)`,
+`Result.Err(p)` and user-defined Enum variants. They can nest and can use
+`_` to ignore a value or an identifier to bind it immutably. Every arm has its own lexical scope.
 A matching arm contributes its normal value to the match expression;
 return, loop control and diagnostics propagate. The unchecked interpreter
 reports an unmatched subject as a runtime diagnostic. Static analysis
@@ -137,7 +183,11 @@ Named Struct patterns select fields by name. An optional Bool guard
 (`pattern if condition => expression`) runs after binding the pattern.
 A false guard continues to the next arm. Guarded arms do not count
 toward exhaustive coverage.
-See [pattern matching](pattern-matching.md).
+A [conditional binding](pattern-matching.md#conditional-binding) uses
+one refutable pattern. `if let` has match-arm scopes and an implicit
+wildcard fallback. Omitting else discards the successful branch's value.
+`while let` creates a fresh set of bindings for each successful test and
+stops on mismatch. Neither form takes a guard.
 
 ## 2. Evaluation and operators
 
@@ -161,7 +211,7 @@ Precedence, highest first:
 
 | Level | Syntax | Associativity |
 |---|---|---|
-| Subscript | a[i], a[i, j] | Left |
+| Subscript, member access, propagation | `a[i]`, `a[i, j]`, `x.field`, `x?` | Left |
 | Call | f(args) | Left |
 | Prefix | !, unary -, ~ | Prefix |
 | Multiplicative | *, /, % | Left |
@@ -200,9 +250,11 @@ Booleans and Strings compare contents; no normalization or case folding;
 different nonnumeric types compare unequal. Arrays and tuples compare elements in order, within the same value kind;
 HashMaps compare the same key set and recursively equal associated values,
 regardless of insertion or iteration order. Options and Results compare tags
-and recursively equal payloads. Functions, builtins and Range retain identity;
-closure state is not traversed. != negates ==. No implicit unwrapping of
-Option or Result. Hashability is unchanged (Integer, Boolean, String only).
+and recursively equal payloads. Equality of matrices and tensors includes
+their shapes. Functions, builtins, Range, Iterator and Stream retain identity.
+Closure state is not traversed. != negates ==. No implicit unwrapping of
+Option or Result. Hashable keys are integers, Booleans, Strings and
+[defined types](type-declarations.md) based on these kinds.
 Host-injected cyclic containers are compared by visited object pairs; they do
 not cause unbounded traversal. Host objects must be valid and not mutated
 concurrently during equality. Non-finite numeric payload comparisons diagnose
@@ -239,14 +291,14 @@ declaration cannot redirect the store. Failure or a control-flow exit
 prevents the store but does not roll back earlier side effects. The %= operator
 uses the integer remainder rules of %, including the zero-divisor error.
 
-if selects only one branch; a branch block executes in the surrounding scope
+An ordinary if selects only one branch. Its block executes in the surrounding scope
 (not an implicit new lexical scope). With else, it returns the selected
 branch's last evaluated statement. Without else, it discards ordinary body
 results and returns Unit on either condition; all control-flow exits still
 propagate. false and Unit are falsey; all other ordinary values are truthy,
 including zero, empty strings, empty collections, None and Err. Tests of
 presence/success use explicit predicates rather than truthiness. The opt-in
-static analysis requires Bool for if/while conditions, ! and logical operands;
+static analysis requires Bool for ordinary if/while conditions, ! and logical operands;
 the compatibility-mode runtime retains existing truthiness.
 
 for evaluates its iterable once in the outer scope, then iterates Array,
@@ -258,10 +310,15 @@ bindings (immutable by default; for mut makes every bound leaf mutable).
 Tuple and struct patterns follow the same irrefutability, duplicate-name and
 shape rules as let; decomposition is atomic and failure is not a filter.
 For example, `for (key, value) in table.entries() { ... }` binds both
-components. The interpreter supports product bindings; bounded SMT supports
-immutable Array iteration with product patterns, and the VM rejects
-product binding until its aggregate support is implemented. Each
-while condition executes in the outer scope; its body also creates a fresh
+components. Both the interpreter and VM support product bindings.
+An [Iterator](iterator.md) starts a fresh cursor for each traversal.
+[`enumerate`, `zip` and `flatMap`](iterator.md#combining-iterators) are lazy.
+Indices restart at zero, pairs pull the left side first, and each inner
+iterator is drained before the next outer element is requested.
+A [Stream](../design/stream-boundary.md) is consumed explicitly and cannot
+be passed to `for-in`.
+Bounded SMT supports immutable Array iteration with product patterns.
+Each while condition executes in the outer scope; its body also creates a fresh
 child scope per iteration. Assignments to mutable outer bindings remain
 visible. Body-local names do not persist into the next iteration. Both loops discard
 body results and return Unit on normal completion or break.
@@ -309,8 +366,8 @@ fn add(a, b) { a + b }
 let alias = add;
 alias(20, 22); // 42
 
-fn identity[T](x: T) -> T { x } // typed execution
-identity[i64](42); // 42
+fn identity<T>(x: T) -> T { x } // typed execution
+identity<i64>(42); // 42
 ```
 
 A named function declares an immutable binding at the point of declaration.
@@ -322,15 +379,40 @@ Anonymous function literals remain expressions; use `let mut name = fn(...)`
 for a reassignable function-valued binding. Named functions do not introduce
 forward declarations or implicit hoisting.
 
+A top-level named function with an explicit result type, no type parameters
+and explicitly typed, immutable, eager parameters may carry
+[verification clauses](verification.md) before its body.
+
+```text
+fn inc(x: i64) -> i64
+    requires { x < 9223372036854775807 }
+    ensures(r) { r - 1 == x }
+{ x + 1 }
+```
+
+Both clauses are optional and may appear once, in that order. Each holds a
+single `Bool` expression built from the parameters, numeric and boolean
+literals, parentheses and prefix or infix operators. On an [Option parameter
+or result](verification.md#checking-an-option-result), the built-in methods
+`isSome()` and `unwrapOr(fallback)` are allowed. The fallback must itself
+be a pure expression in this subset. Other calls and assignments are
+excluded. Only the postcondition sees the extra result binding, which
+must have a different name from every parameter. The words `requires` and
+`ensures` remain identifiers elsewhere. Static analysis checks the clauses.
+Execution erases them and preserves all runtime checks.
+
 Functions are first-class closures over the lexical bindings visible when
 created. Mutable captured cells are shared; later declarations, including
 REPL submissions, cannot change their identity or introduce previously
 unbound names into that capture. Named functions and direct let/let mut function-literal
 declarations support self-recursion; general forward references and mutual
 recursion without prior mutable bindings are not provided at this stage.
-Each call creates a child scope with exact-arity parameters. Parameters are
-immutable unless prefixed with mut. Normal arguments are evaluated before
-the body; by-name arguments capture the caller's expression and visible
+Each user-defined function takes a fixed number of positional arguments.
+Parameter names and local mutability do not affect function type identity.
+The ordered parameter types, by-name modes and result type do. Each call
+creates a child scope. Parameters are immutable unless prefixed with mut.
+Normal arguments evaluate once, left to right, before the body.
+By-name arguments capture the caller's expression and visible
 cells at their argument position, evaluate on every read, never memoize,
 and do not execute when unused. Declarations during a deferred evaluation
 remain in that deferred environment; updates to captured mutable cells are
@@ -351,7 +433,7 @@ twice(3 + 1); // 8
 ```
 
 ```monkey
-macro remember(name: ident, value) { let name = value; name + 1; };
+macro remember(name: ident, value: expr) { let name = value; name + 1; };
 remember(saved, 40); // 41
 saved; // 40
 ```
@@ -360,9 +442,10 @@ Top-level macro name(parameters) { ... } definitions are registered
 before runtime evaluation and removed from the executable program. Macro
 calls are expanded as syntax templates, outside-in, before evaluation; an
 unused argument is neither expanded nor executed. Repeated occurrences
-execute independently. Parameters marked name: ident accept identifier
-syntax and can explicitly substitute binding positions. Other parameters
-substitute expressions. Introduced names are hygienic, private to the
+execute independently. Macro parameter annotations describe syntax.
+`name: ident` accepts only an identifier and can substitute a binding
+position. `value: expr` and plain `value` both accept an expression,
+including in quoted macros. Introduced names are hygienic, private to the
 expansion; caller argument syntax keeps its context; free template names
 resolve at the top-level definition environment. Macro expansion does not
 create a function control boundary. Recursive expansion is bounded (32
@@ -376,8 +459,55 @@ Mutability of introduced declarations and parameter/loop binders survives
 expansion. Assignments, including explicit identifier parameters, respect
 mutability at the resolved runtime binding. See macro hygiene tests for
 shadowing and source-location contracts.
-Macros are syntax templates; quotation and AST transformation are not
-supported.
+### Explicit expression splices
+
+Write `quote` immediately after a macro's parameter list to mark each
+insertion explicitly. In the example `x` belongs to the returned function,
+while `unquote(x)` inserts the caller's expression even under that binder.
+
+```monkey
+macro offset(x) quote {
+    fn(x) { x + unquote(x) }
+}
+let x = 12
+let add = offset(x + 1)
+add(29) // 42
+```
+
+The `let name = macro(...)` spelling accepts the same marker. Quotation
+covers the whole block, including nested functions, loops and arrays.
+
+```monkey
+let sum = macro(items) quote {
+    let mut total = 0
+    for items in unquote(items) {
+        total += items
+    }
+    total
+}
+sum([10, 20, 12]) // 42
+```
+
+Inside that block only a direct `unquote(parameter)` call splices syntax.
+The argument must name a macro parameter. Arbitrary computations, nested
+macro definitions and `: ident` parameters are syntax errors in this form.
+Use the ordinary template form for explicit caller bindings. Outside a
+quoted body, `quote` and `unquote` remain ordinary names. Argument syntax
+inserted from the caller is never reinterpreted as an unquote directive.
+
+The parser gives parameters and their explicit splices a private syntax
+context. Expansion then uses the usual template machinery. Each insertion
+copies the original expression and its source location. Splicing twice
+can therefore execute an effect twice, and splicing inside a returned
+function defers the effect until the function runs. Expansion cannot call
+runtime functions, inspect values or perform I/O. The resulting code is
+subject to the usual name, type and [constant](constants.md) checks.
+
+Both template forms share the depth limit above and a cumulative limit
+of 65,536 syntax-node visits during template substitution and argument
+copying per expansion pass. These checks also bound repeated duplication
+across distinct macros. Exceeding either limit produces a macro diagnostic
+before execution. The next submission gets a fresh budget.
 
 ## 5. Values and collections
 
@@ -397,8 +527,8 @@ String length/indexing count UTF-8 decoding units, not grapheme clusters.
 Negative Integer indices count from the end (-1 is last). Indexing returns a
 one-unit String directly, preserving its bytes. Array indices use the same
 negative-index convention and return the actual element. HashMap subscripting
-uses hashable Boolean, Integer and String keys; negative integer keys are
-ordinary keys. Floats and other values cannot be keys. For all three,
+uses the key's hash identity. Negative integers are ordinary keys. Defined
+keys retain their nominal identity. Floats cannot be keys. For all three,
 absence returns None, and index type misuse produces a diagnostic.
 Stored Options/Results are returned as-is, not automatically unwrapped.
 collection.get(index) returns Some(value) or None, distinguishing a present
@@ -418,10 +548,14 @@ values are passed even to by-name callback parameters. Known user-function
 arity is validated even for empty input. Sort is stable, requires all finite
 numbers or all Strings without a comparator, and otherwise accepts a
 two-argument Boolean strict-weak-order comparator. Mixed numeric sort uses
-exact numeric comparison. String sort is lexicographic byte order. keys
-and values share canonical ordering: Boolean (false first), signed Integer,
-String (byte lexicographic), in that type order. Hash display/pair evaluation
-order is not specified.
+exact numeric comparison. String sort is lexicographic byte order. `keys()`,
+`values()` and `entries()` enumerate the same [canonical key order](hashmap-order.md).
+Hash literals evaluate pairs in source order, even when keys repeat.
+The printed representation does not specify an enumeration order.
+[HashMap membership and updates](hashmap-order.md#membership-removal-and-merging)
+use the same key identity. `contains` tests presence, `remove` drops the
+key, and `merge` prefers the right entry. Both map operations preserve
+the original values.
 
 ## 6. Explicit absence, recoverable failure and diagnostics
 
@@ -449,7 +583,9 @@ Err unchanged. result.orElse(fn) calls one only on Err, preserving Ok.
 Arguments are eager, callback bodies conditional; callable type and known
 arity are checked even on inactive branches. Callback diagnostics propagate
 unchanged. In typed functions, postfix `?` can propagate Option/Result failure.
-See [failure propagation](failure-propagation.md). There is no try/catch.
+See [failure propagation](failure-propagation.md) and the checked
+[Option and Result transformations](standard-library.md#option-and-result-transformations).
+There is no try/catch.
 
 Runtime diagnostics stop the current submission and propagate through
 functions, loops, operators, macros and builtin callbacks. They carry
@@ -462,7 +598,7 @@ not roll back earlier executed statements or registered macro definitions.
 A parse failure prevents runtime evaluation and macro registration.
 
 There is no `null` literal. Empty submissions have no result, distinct from Unit.
-Direct indexing returns a value or None, not a uniform Option[T].
+Direct indexing returns a value or None, not a uniform Option&lt;T>.
 
 ## 7. Host capabilities and standard library
 
@@ -476,7 +612,8 @@ independent; the host serializes calls to the same session. Empty or
 comment-only input has no language value (host nil is distinct from Unit).
 Source parsing and macro expansion precede evaluation. Plain check performs
 only parsing and expansion, and check --types also checks types. Neither
-executes user expressions. run --types and repl --types check before execution.
+executes user expressions. Both `run --types` and `repl --types` check before execution.
+Selecting `--engine=vm` always checks. See [execution modes and migration](typed-execution.md).
 CLI run emits explicit print output, not the last expression; REPL displays
 the last value, and reports diagnostics separately. args returns a fresh
 array of program arguments, excluding the source filename. print uses the
@@ -485,13 +622,17 @@ session's writer and yields Unit; output failure is an IO diagnostic.
 For numeric and string conversions, string methods, and other built-in
 operations, see [standard library](standard-library.md).
 
-read_file and write_file require explicit session-owned rooted file grants.
+`readFile` and `writeFile` require explicit session-owned rooted file grants.
+The compatibility names `read_file` and `write_file` use the same grants and return types.
+User declarations can shadow each spelling independently.
 Read/write are independent; zero grants deny. Only relative localized slash
 paths within the trusted root are accepted, UTF-8 regular-file text only,
 at most 16 MiB per operation. Read returns Ok(text); write returns Ok(byte
 count). Recoverable failures return Err(stable code), never raw OS paths or
-error strings. File writes are non-atomic. This capability is not a complete
-process sandbox; see [standard library](standard-library.md) for permissions and failure codes.
+error strings. [Binary file operations](standard-library.md#binary-files)
+in `std:fs` use the same grants with a 1 MiB limit, preserve arbitrary bytes
+as `[u8]` and require checked execution. Writes are non-atomic. Grant only a
+trusted, dedicated directory.
 
 input() / input(prompt) uses the session's single shared line reader. It
 returns Ok(Some(line)) for a line, including empty lines, Ok(None) at EOF,
@@ -502,7 +643,17 @@ Prompt output has no added newline. A nil input capability denies input.
 REPL source and program input consume the same stream sequentially, but
 only the source collector interprets commands or multiline syntax.
 
+[inputStream()](../design/stream-boundary.md) returns a one-shot Stream&lt;String>.
+The compatibility spelling `input_stream()` uses the same session input.
+Aliases share progress. A terminal operation releases the lease on EOF,
+a take limit or failure. Explicit close ends incremental consumption early.
+Use `stream.use(fn(lines) { lines.next() })` to release the input when
+the callback exits, including on a diagnostic.
+
 ## 8. Module loading
+
+This example uses the unchecked interpreter. For checked execution use
+[typed module exports](typed-modules.md) and dot access.
 
 ```monkey
 // math.mk
@@ -516,8 +667,12 @@ let math = import("math.mk");
 print(math["add"](20, 22)); // 42
 ```
 
-import(path) is an ordinary runtime builtin, not a keyword. It requires an
-explicit host-owned module-source capability, independent of file-I/O grants.
+In checked code, `import(path)` accepts exactly the
+[embedded module names](standard-library.md#embedded-monkey-modules)
+listed in the standard library reference.
+The reserved `std:` prefix
+never resolves to a host file. Loading a file module requires an explicit
+host-owned module-source capability, independent of file-I/O grants.
 Source loading is rooted, relative, UTF-8, regular-file text limited to
 16 MiB for the filesystem adapter. Relative .mk paths are normalized from
 the importing module's logical directory; the result MUST stay within the
@@ -528,7 +683,7 @@ resolve relative to the root.
 
 Modules evaluate with independent runtime and macro environments, but the
 same explicitly granted I/O capabilities and original program arguments.
-Their returned HashMap is the public namespace, containing only String
+In unchecked mode the returned HashMap is the public namespace, containing only String
 keys and non-null ordinary values. Other bindings are private. Exported
 closures retain module scope and resolve imports relative to their defining
 module, even when called later in another source unit. Missing members
@@ -550,10 +705,10 @@ are source dependencies rather than general file-read Results. A syntax
 or macro failure in an imported module retains its first diagnostic and
 source location; runtime failures retain their original source and stack.
 Direct import call sites add frames; callback-invoked imports use the
-ordinary callback diagnostic contract. check only parses/expands the supplied
-source and does not load imports. There is no package registry, reload mechanism, static dependency
-resolution or cross-module macro export. Checked execution supports literal-path imports with a statically checked,
-immutable export namespace and dot access. See [typed modules](typed-modules.md).
+ordinary callback diagnostic contract. Plain `check` only parses and
+expands the supplied source. With `--types` the checker resolves granted
+literal-path imports and checks an immutable export namespace. Checked
+code uses dot access. See [typed modules](typed-modules.md).
 The ordinary unchecked HashMap module rules above remain unchanged.
 
 ## 9. Additional language features
@@ -564,10 +719,11 @@ portable program guarantees.
 
 ### Type alias declarations
 
-`alias Name = Type` introduces a top-level transparent type alias in checked
-source. `type Name = Base` introduces a distinct numeric nominal type in the
-current implementation. Migrate old aliases from type to alias; see
-[type declarations](type-declarations.md) for the supported base types,
+`alias Name = Type` introduces a transparent alias in checked source.
+Generic aliases such as `alias Rows<T> = [[T]]` require explicit arguments.
+`type Name = Base` introduces a distinct nominal identity, including for
+closed composite and callable bases. Migrate old aliases from `type` to
+`alias`. See [type declarations](type-declarations.md) for supported bases,
 operations and conversion rules.
 Nominal types and contracts use their own declaration keywords:
 `struct Name { ... }`, `enum Name { ... }` and `interface Name { ... }`.
@@ -602,9 +758,11 @@ covering at least half the original base, copies small ranges, and flattens
 nested views. Strings materialize their selected code points. Array storage
 policy defaults are unchanged.
 
-Bracket slice syntax covers Array and String in the typed and compatibility
-interpreters. Array, Matrix and Tensor expose sliceAxis(axis,start,stop). Step syntax, slice assignment, multi-axis bracket slicing,
-constant folding, VM and SMT slicing are not yet supported.
+The interpreter in both modes and the checked VM support Array and String bracket slices.
+Array, Matrix and Tensor also expose `sliceAxis(axis,start,stop)`.
+Step syntax, slice assignment, multi-axis bracket slicing and constant
+folding of bracket slices are unsupported. For the verifier's separate
+`sliceAxis` subset see [SMT verification](verification.md).
 
 ### Subscripts and indexed value updates
 
@@ -645,7 +803,7 @@ Each row must have the same nonzero width. `[1, 2;]` is a one-row Matrix;
 
 Receiver operations use method syntax exclusively; the former free-function
 names are not registered as language builtins. For example, `xs.get(i)`,
-`xs.map(f)`, `m.toArray()`, `r.read()`, and `option.unwrapOr(fallback)`.
+`xs.map(f)`, `m.toArray()`, `table.entries()` and `option.unwrapOr(fallback)`.
 The receiver and eager arguments are evaluated once, left to right.
 A user-defined function with a matching name does not intercept a method.
 See [intrinsic methods](intrinsic-methods.md).
@@ -684,10 +842,19 @@ rather than silently choosing one. See [member access](member-access.md).
 ### User-defined methods
 
 `method Point.distance(self, other: Point) -> f64 { ... }` declares a
-method on an existing nominal Struct, Enum or defined numeric type, called exclusively with
-`point.distance(other)`. The explicit receiver is a value parameter.
+method on an existing Struct, Enum or defined type. Use `point.distance(other)`
+to call it or `point.distance` to capture the receiver once in a fresh
+[bound method value](user-methods.md#bound-method-values). Its signature
+omits the receiver and retains method-local type parameters.
 `mut self` changes only the local value; callers replace their value
 explicitly if desired. See [user-defined methods](user-methods.md).
+
+### Type members
+
+An inherent `impl Type { ... }` block can declare associated functions
+and constants. Access them through the type, for example `Point.origin()`
+or `Point.DEFAULT_X`. An associated function can be passed as a value. See
+[member access](member-access.md) for generic owners and module exports.
 
 ### Fixed-width numeric values
 
@@ -700,20 +867,27 @@ exact comparisons, and constant expressions.
 
 ### Explicit interface constraints
 
-`interface Reader { read(self) -> i64; }` declares a method contract.
-`fn[T: Reader](x: T) -> i64 { x.read() }` checks the generic body against
+`interface Reader { read(self) -> i64 }` declares a method contract.
+Separate signatures with commas, as in `interface Pair { left(self) -> i64, right(self) -> i64 }`.
+Omit the separator after the last signature. See the
+[interface migration example](interface-constraints.md#contract-and-syntax).
+`fn<T: Reader>(x: T) -> i64 { x.read() }` checks the generic body against
 that contract, and each type argument must provide the required methods.
-A Struct, Enum or defined numeric type satisfies the contract through an explicit
+A Struct, Enum or defined type satisfies the contract through an explicit
 `impl Type: Interface { ... }` block. Within the contract and implementation
-block, the enclosing declaration supplies the method owner. Matching methods alone are not conformance. Interface names are bounds,
-not first-class runtime types. See [interface constraints](interface-constraints.md).
+block, the enclosing declaration supplies the method owner. Matching methods alone do not establish conformance.
+An [empty impl on a built-in type](interface-constraints.md#explicit-implementations-on-builtins)
+can register a matching `len` or `iter` operation in the contract's own module. A bare interface name
+is a bound. An explicit [dynamic interface](dynamic-interface.md) such as
+`dyn Reader` packages a value with its checked implementation. Use
+`T: Reader + Writer` for multiple [constraints](interface-constraints.md).
 
-Generic nominal types use square brackets: `struct Box[T] { value: T }` and
-`enum Choice[T] { Empty, Value(T) }`. See [named types](type-declarations.md)
+Generic nominal types use angle brackets: `struct Box<T> { value: T }` and
+`enum Choice<T> { Empty, Value(T) }`. See [named types](type-declarations.md)
 and [enum types](enum-types.md) for construction and inference rules.
 
 Use named generic parameters for interface bounds, for example
-`fn read[T: Reader](value: T) { value.read() }`. Use distinct named parameters
+`fn read<T: Reader>(value: T) { value.read() }`. Use distinct named parameters
 for independently inferred arguments. See [interface constraints](interface-constraints.md).
 
 ### Standard tag constructor aliases

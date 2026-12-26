@@ -8,6 +8,27 @@ import (
 	"monkey-go/src/types"
 )
 
+// Check every initializer once under rigid binders, also across REPL inputs.
+// Publish its type with the declaration's stable family parameter identities.
+func (c *checker) ownerConstant(node *ast.LetStatement, ret *returns, family *types.Nominal) *types.Type {
+	defer c.enterTypeParameterScope()()
+	params := family.Parameters()
+	sub := make(map[types.ID]*types.Type, len(params))
+	for _, p := range params {
+		name := p.VariableName()
+		rigid := c.solver.NewRigidVariable(name)
+		c.typeNames[name] = rigid
+		c.activeRigids[rigid.ID()] = true
+		c.generalized[rigid.ID()] = true
+		sub[rigid.ID()] = p
+	}
+	actual := c.constantDeclaration(node, ret)
+	if actual != nil {
+		c.bindings[c.binding(node.Name)] = types.Substitute(actual, sub)
+	}
+	return actual
+}
+
 func (c *checker) constantDeclaration(node *ast.LetStatement, ret *returns) *types.Type {
 	if node.Mutable {
 		c.errorAt(node.Span(), "const binding cannot be mutable")
@@ -31,7 +52,7 @@ func (c *checker) constantDeclaration(node *ast.LetStatement, ret *returns) *typ
 	if len(c.result.Diagnostics) != before || actual == nil {
 		return nil
 	}
-	if !types.Concrete(actual) {
+	if !c.resolvedConstant(node,actual) {
 		c.errorAt(node.Span(), "cannot infer const type; provide an annotation")
 		return nil
 	}
@@ -43,6 +64,11 @@ func (c *checker) constantDeclaration(node *ast.LetStatement, ret *returns) *typ
 	c.bind(node.Name, actual)
 	c.constants[c.binding(node.Name)] = folded
 	return actual
+}
+
+func(c *checker)resolvedConstant(node *ast.LetStatement,actual *types.Type)bool{
+	if node.AssociatedType!=nil{return c.inferredGenericSignatureIsClosed(actual)}
+	return types.Concrete(actual)
 }
 
 // ConstantInitializer returns a private copy of the checked, already folded

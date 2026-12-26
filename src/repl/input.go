@@ -45,13 +45,16 @@ func nextREPLSource(lines *programio.Lines, out io.Writer, input *strings.Builde
 func needsMoreInput(source string) bool {
 	l := lexer.New(source)
 	var balance inputBalance
-	for tok := l.NextToken(); tok.Type != token.EOF; tok = l.NextToken() {
+	for {
+		tok := l.NextToken()
 		if tok.Incomplete {
 			return true
 		}
+		if tok.Type == token.EOF {
+			return balance.needsMore()
+		}
 		balance.trackDelimiter(tok.Type)
 	}
-	return balance.needsMore()
 }
 
 type inputBalance struct {

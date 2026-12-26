@@ -3,6 +3,7 @@ package evaluator
 import (
 	"monkey-go/src/ast"
 	"monkey-go/src/object"
+	"monkey-go/src/types"
 )
 
 func evalMethodDeclaration(node *ast.MethodStatement, env *object.Environment) object.Object {
@@ -35,13 +36,16 @@ func evalUserMethod(node *ast.CallExpression, receiver object.Object, env *objec
 // ordinary receiver lookup or global free-function fallback is introduced.
 func evalConstrainedMethod(node *ast.CallExpression,field *ast.FieldExpression,receiver object.Object,env *object.Environment) object.Object {
 	if packed,ok:=receiver.(*object.DynamicValue);ok {return evalDynamicMethod(node,field,packed,env)}
+	if types.IntrinsicReceiver(types.MethodReceiver(node.CheckedSignature)) {
+		return evalIntrinsicMember(node, field.Name.Literal, receiver, env)
+	}
 	fn,ok:=env.LookupNominalMethod(receiver,field.Name.Literal)
 	if !ok {return newError("checked interface method %s is not available",field.Name.Literal)}
 	return applyUserMethod(node,receiver,fn,env)
 }
 
 func applyUserMethod(node *ast.CallExpression,receiver object.Object,fn *object.Function,env *object.Environment) object.Object {
-	specialized:=specializeCallable(fn,node.CheckedSignature)
+	specialized:=specializeCallable(fn,node.CheckedSignature,nil)
 	if isEvaluationExit(specialized){return specialized}
 	fn=specialized.(*object.Function)
 	if len(fn.Parameters)==0 {

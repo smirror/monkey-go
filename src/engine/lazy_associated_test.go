@@ -15,9 +15,9 @@ func TestLazyAssociatedFunctionCalls(t *testing.T) {
 
 func TestLazyAssociatedExportAndSpecialization(t *testing.T){
 	s:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:memoryModules{
-		"lib.mk":`struct Box[T]{value:T};impl Box { skip(lazy x:T,other:T)->T{other} force[U](value:T,lazy x:U)->U{x} };{"Box":Box}`,
+		"lib.mk":`struct Box<T>{value:T};impl Box { skip(lazy x:T,other:T)->T{other} force<U>(value:T,lazy x:U)->U{x} };{"Box":Box}`,
 	}}})
-	executeTypedWant(t,s,`let lib=import("lib.mk");lib.Box[i64].skip(1/0,42)`,"42")
-	executeTypedWant(t,s,`let mut n=0;lib.Box[Bool].force[i64](true,n+=1)*10+n`,"11")
-	executeTypedWant(t,s,`alias B=lib.Box[i64];let f:fn(lazy i64,i64)->i64=B.skip;f(1/0,42)`,"42")
+	executeTypedWant(t,s,`let lib=import("lib.mk");lib.Box<i64>.skip(1/0,42)`,"42")
+	executeTypedWant(t,s,`let mut n=0;lib.Box<Bool>.force<i64>(true,n+=1)*10+n`,"11")
+	executeTypedWant(t,s,`alias B=lib.Box<i64>;let f:fn(lazy i64,i64)->i64=B.skip;f(1/0,42)`,"42")
 }
