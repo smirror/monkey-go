@@ -56,11 +56,15 @@ func (c *checker) markReturnPaths(group []recursiveFunction) []ast.Expression {
 	// callees settled, collect each reachable explicit return and normal tail.
 	paths.collect = true
 	for i, f := range group {
-		group[i].reachable = types.NeverType
-		if f.canReturn {
-			// Even a failed outer expression can become well typed once
-			// an impossible operand alternative has been removed.
-			group[i].reachable = paths.bodyExits(f.fn.Body)
+		if f.shape.explicitResult {
+			continue
+		}
+		// Collect strict expression sites even in a body with no exits. A
+		// provisional comparison result, for example, must not force Bool
+		// on an enclosing operator when the comparison never completes.
+		group[i].reachable = paths.bodyExits(f.fn.Body)
+		if !f.canReturn {
+			group[i].reachable = types.NeverType
 		}
 	}
 	return paths.divergent
@@ -241,10 +245,12 @@ func (p *returnPaths) operands(expr ast.Expression) bool {
 		return p.expression(n.Right) != nil
 	case *ast.InfixExpression:
 		if p.expression(n.Left) == nil {
+			p.skippedOperand(n.Right)
 			return false
 		}
 		switch rightEvaluation(n) {
 		case rightSkipped:
+			p.skippedOperand(n.Right)
 			return true
 		case rightRequired:
 			return p.expression(n.Right) != nil
@@ -289,6 +295,18 @@ func (p *returnPaths) operands(expr ast.Expression) bool {
 		return p.expression(n.Value) != nil
 	}
 	return true
+}
+
+// Skipped syntax is type-checked too. Discover Never sites inside it so a
+// provisional result cannot leak into overload resolution, but never export
+// its explicit returns or let it affect the normal-completion worklist.
+func (p *returnPaths) skippedOperand(expr ast.Expression) {
+	if !p.collect {
+		return
+	}
+	explicit := p.explicit
+	p.expression(expr)
+	p.explicit = explicit
 }
 
 func (p *returnPaths) elements(elements []ast.Expression) bool {

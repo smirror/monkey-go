@@ -23,12 +23,32 @@ func (c *checker) expression(node ast.Expression, expected *types.Type, ret *ret
 	if actual.Kind()==types.Quantified && typ.Kind()==types.Function {c.result.polymorphicSources[node]=actual;c.result.specializedValues[node]=typ}
 	typ=c.coerceDynamic(node,typ,wanted)
 	typ=c.coerceSequence(node,typ,wanted)
-	if expected != nil && len(c.result.Diagnostics) == before && (c.returnUses == nil || !checksBranchTails(node)) {
+	if expected != nil && c.checkExpressionResult(node, before) {
 		c.require(typ, expected, node.Span())
 	}
 	typ = c.solver.Resolve(typ)
 	c.checkRigidScope(typ, node.Span())
 	return c.note(node, typ)
+}
+
+func (c *checker) checkExpressionResult(node ast.Expression, before int) bool {
+	if c.returnUses != nil && checksBranchTails(node) {
+		return false
+	}
+	if len(c.result.Diagnostics) == before {
+		return true
+	}
+	// A known signature fixes a call's result independently of argument
+	// errors. Likewise, an if without an else yields Unit on fallthrough,
+	// independently of errors in its body. Avoid rechecking branch joins.
+	switch n := node.(type) {
+	case *ast.CallExpression:
+		return c.result.callSignatures[n] != nil
+	case *ast.IfExpression:
+		return n.Alternative == nil
+	default:
+		return false
+	}
 }
 
 // These expressions already check every value-producing block against the
