@@ -16,13 +16,13 @@ func(m scalarModuleSource)ReadText(name string)(string,fileio.Failure){
 }
 func newScalarTypeSession()*engine.TypeSession{
 	return engine.NewTypeSessionWithModules(engine.ModuleOptions{Source:scalarModuleSource{
-		"lib.mk":`type Id=u8;alias Byte=u8;struct Point{x:i64};fn f(lazy x:i64){42};{"Id":Id,"Byte":Byte,"Point":Point,"f":f}`,
+		"lib.mk":`type Id u8;type Byte u8;struct Point{x:i64};fn f(lazy x:i64){42};{"Id":Id,"Byte":Byte,"Point":Point,"f":f}`,
 	}})
 }
 func TestQualifiedScalarTypes(t *testing.T){
 	for _,tc:=range []struct{source,want string}{
 		{`lib.Id(42)`,"Id"},
-		{`lib.Byte(255)`,"u8"},
+		{`lib.Byte(255)`,"Byte"},
 		{`lib.Id.parse("42")`,"Result<Id,String>"},
 		{`lib.f(1/0)`,"i64"},
 		{`fn make(n:u8)->lib.Id{lib.Id(n)};make(42)`,"Id"},
@@ -68,7 +68,7 @@ func TestQualifiedConstantRejectsNonTypeCalls(t *testing.T){
 		`const a=lib.f(1)`,
 		`let mut m=lib;const a=m.Id(42)`,
 		`const a=import("lib.mk").Id(42)`,
-		`const a=lib.Byte(42)`,
+		`const a=lib.f(lib.Byte(42))`,
 	}{
 		t.Run(source,func(t *testing.T){
 			r:=newScalarTypeSession().Analyze("main.mk",`let lib=import("lib.mk");`+source)
@@ -81,8 +81,8 @@ func TestQualifiedConstantRejectsNonTypeCalls(t *testing.T){
 
 func TestQualifiedCompositeConversionTypes(t *testing.T){
 	s:=engine.NewTypeSessionWithModules(engine.ModuleOptions{Source:scalarModuleSource{
-		"base.mk":`alias Raw=Array<i64>;type List=Raw;{"Raw":Raw,"List":List}`,
+		"base.mk":`type List Array<i64>;{"List":List}`,
 	}})
-	r:=s.Analyze("main.mk",`let lib=import("base.mk");let a=lib.List([1,2]);lib.Raw(a)`)
+	r:=s.Analyze("main.mk",`let lib=import("base.mk");let a=lib.List([1,2]);underlying(a)`)
 	if r.Next==nil||typecheck.Display(r.Type)!="Array<i64>"{t.Fatal(r.Diagnostics,typecheck.Display(r.Type))}
 }

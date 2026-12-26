@@ -66,7 +66,7 @@ func (c *compiler) statement(node ast.Statement) {
 		c.methodDeclaration(n)
 	case *ast.ImplStatement:
 		c.implDeclaration(n)
-	case *ast.TypeAliasStatement, *ast.StructStatement, *ast.InterfaceStatement, *ast.EnumStatement:
+	case *ast.TypeStatement, *ast.StructStatement, *ast.InterfaceStatement, *ast.EnumStatement:
 		c.constant(bytecode.Literal{Kind:types.Unit},n.Span())
 	case *ast.ReturnStatement:
 		if n.ReturnValue == nil {

@@ -59,16 +59,15 @@ an arithmetic operation with a known non-default operand may fit that
 operand's width. Computed expressions and variables do not change width
 implicitly, including widening.
 
-Use the destination type name directly: Type(value) for every supported
-numeric width and String(value) for scalar formatting. The standard
-functions int(value), float(value) and string(value) are equivalent to
-i64(value), f64(value) and String(value), respectively. Inputs may be supported integers/floats, Bool or decimal
-String. Integer conversions truncate finite floats toward zero and
+Use the destination type name directly for every supported numeric width.
+`int(value)` is equivalent to `i64(value)` and `float(value)` to `f64(value)`.
+Use `string(value)` for scalar formatting. Numeric conversions accept
+supported integers/floats, Bool or decimal String. Integer conversions truncate finite floats toward zero and
 check the target range. Decimal integer strings require integer syntax.
 f32 conversions round to nearest even and reject nonfinite results;
-decimal text is parsed directly. i64(), f64() and String() accept all
+decimal text is parsed directly. `i64()`, `f64()` and `string()` accept all
 implemented widths, retaining their existing targets. i64() rejects
-values outside i64. Closed scalar aliases can also name conversion targets
+values outside i64. Independent scalar types can also name conversion targets
 in checked source. A bare type name is not a first-class function value. Positional indices and range() still require i64.
 
 ## Arithmetic and equality
@@ -150,11 +149,10 @@ signed zero. Integer overflow never wraps.
 A wrong argument type or count is a diagnostic, not a recoverable
 parsing failure. Existing `int`, `float`, and `T(value)` remain strict
 and retain their diagnostics. Primitive type names work in ordinary and
-typed execution; transparent aliases (including exported module aliases)
-require static checking. Independent numeric types, including chains of independent numeric types,
+typed execution. Independent numeric types, including chains of independent numeric types,
 provide the same member in typed execution. Parsing first validates and
 converts to the primitive numeric base, then wraps all nominal layers.
-For example, `type Score = u8; Score.parse("42")` returns `Ok(Score(42))`. The associated member is also a first-class eager callable with type
+For example, `type Score u8; Score.parse("42")` returns `Ok(Score(42))`. The associated member is also a first-class eager callable with type
 `fn(String)->Result<T,String>`: `let parse=i64.parse; parse("42")` or
 `["1","bad"].map(i64.parse)`. It does not add a free-function alias or
 String.parseInt/parseFloat.

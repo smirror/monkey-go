@@ -5,7 +5,7 @@ import "testing"
 func TestNumericTypeParseSignatures(t *testing.T){
 	checkType(t,`i64.parse("1")`,"Result<i64,String>")
 	checkType(t,`u128.parse("1")`,"Result<u128,String>")
-	checkType(t,`alias Small=f32; Small.parse("1")`,"Result<f32,String>")
+	checkType(t,`f32.parse("1")`,"Result<f32,String>")
 	checkType(t,`enum E{parse(i64)}; E.parse(42)`,"E")
 	reject(t,`i64.parse(1)`,"cannot assign i64 to String")
 	reject(t,`i64.parse()`,"wrong number of arguments")
@@ -18,9 +18,9 @@ func TestNumericTypeParseSignatures(t *testing.T){
 }
 
 func TestDefinedNumericParseSignatures(t *testing.T){
-	checkType(t,`type Score=u8; Score.parse("1")`,"Result<Score,String>")
-	checkType(t,`type Score=u8;type Verified=Score;Verified.parse("1")`,"Result<Verified,String>")
-	reject(t,`type Score=u8;Score.parse(1)`,"cannot assign")
-	checkType(t,`type Score=u8;Score.parse`,"fn(String)->Result<Score,String>")
-	reject(t,`type Label=String;Label.parse("x")`,"qualified variant requires a declared enum")
+	checkType(t,`type Score u8; Score.parse("1")`,"Result<Score,String>")
+	checkType(t,`type Score u8;type Verified Score;Verified.parse("1")`,"Result<Verified,String>")
+	reject(t,`type Score u8;Score.parse(1)`,"cannot assign")
+	checkType(t,`type Score u8;Score.parse`,"fn(String)->Result<Score,String>")
+	reject(t,`type Label String;Label.parse("x")`,"qualified variant requires a declared enum")
 }

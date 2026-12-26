@@ -29,6 +29,9 @@ type Expression interface {
 type Program struct {
 	SourceLocation
 	Statements []Statement
+	// Exports lists explicit top-level export names in declaration order.
+	// Only the module loader materializes the public namespace.
+	Exports []token.Token
 }
 
 func (p *Program) TokenLiteral() string {

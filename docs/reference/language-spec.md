@@ -37,7 +37,7 @@ named `mut`, whereas `let mut x = 42` makes `x` mutable.
 | Words | Special use | Ordinary use |
 | --- | --- | --- |
 | `struct`, `enum`, `interface` | Declare a named record, enumeration or interface | `let struct = 42` |
-| `alias`, `type` | Declare a transparent alias or a distinct type | `type(x)` calls a function |
+| `type` | Declare a distinct type: `type UserId i64` | `type(x)` calls a function |
 | `method`, `impl` | Introduce a method or implementation with a receiver type | `fn impl<T>(x: T) { x }; impl<i64>(42)` |
 | `mut`, `lazy` | Modify bindings or parameters (`lazy` marks a by-name parameter) | `fn(lazy, mut) { lazy + mut }` |
 | `dyn` | Introduce a dynamic interface type such as `dyn Reader` | `let dyn = 42` |
@@ -154,7 +154,8 @@ fn(lazy i64) -> String, (fn(i64) -> i64) | None.
 The collection and Option shorthand is normalized to the existing named type
 constructors: `[T]` = `Array<T>`, `[T;]` = `Matrix<T>`, `{K: V}` = `HashMap<K,V>`,
 `(A, B)` = `Tuple<A,B>`, `T?` = `Option<T>`.
-Both spellings are valid; there is no new runtime type or nullable reference.
+`Tensor<T,1>` and `Tensor<T,2>` also resolve to `Array<T>` and `Matrix<T>`,
+respectively. These spellings do not introduce new runtime types or nullable references.
 `[T;]` denotes a rectangular rank-two Matrix, not a fixed-length Array.
 `[[T]]` remains an Array of Arrays. `[T; N]` is not a type annotation.
 `()` denotes Unit, `(T)` groups, and `(T,)` denotes a singleton tuple.
@@ -689,13 +690,16 @@ the callback exits, including on a diagnostic.
 
 ## 8. Module loading
 
+A module can mark named top-level declarations with the contextual word
+`export` or provide a final literal export map, but not both.
+`export fn add(a, b) { a + b }` publishes `add` just like a private declaration followed
+by `{"add": add}`. Ordinary identifiers named `export` remain valid.
 This example uses the unchecked interpreter. For checked execution use
 [typed module exports](typed-modules.md) and dot access.
 
 ```monkey
 // math.mk
-let add = fn(a, b) { a + b };
-{"add": add}
+export fn add(a, b) { a + b }
 ```
 
 ```monkey
@@ -754,14 +758,14 @@ The following features have focused reference pages. HashMap display order,
 host timing and allocation, and unspecified evaluation order are not
 portable program guarantees.
 
-### Type alias declarations
+### Independent type declarations
 
-`alias Name = Type` introduces a transparent alias in checked source.
-Generic aliases such as `alias Rows<T> = [[T]]` require explicit arguments.
-`type Name = Base` introduces a distinct nominal identity, including for
-closed composite and callable bases. Migrate old aliases from `type` to
-`alias`. See [type declarations](type-declarations.md) for supported bases,
-operations and conversion rules.
+`type Name Base` introduces a distinct nominal identity in checked source,
+including for closed composite and callable bases. The `=` form, transparent
+aliases and generic independent declarations are not supported. A typed
+value does not convert implicitly to or from its base. `underlying(x)`
+explicitly returns the immediate base value. See [type declarations](type-declarations.md)
+for migration, supported bases, operations and conversion rules.
 Nominal types and contracts use their own declaration keywords:
 `struct Name { ... }`, `enum Name { ... }` and `interface Name { ... }`.
 A type declaration is not a value binding; `type(value)` retains its builtin meaning.

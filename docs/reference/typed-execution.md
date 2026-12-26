@@ -59,7 +59,7 @@ bytecode limits before running the submission.
 | A match arm is unreachable | Remove it, or declare the intended wider input, for example `let r: Result<i64,String> = err("bad")`. |
 | An overload or receiver is ambiguous | Supply an argument type, a callable signature or a determining use in the same submission. |
 | Module lookup by string | Grant a module root, end the module with a literal export map, and use `lib.add(2)`. A missing export is a static error. |
-| Annotations or named types fail in unchecked mode | Select checked execution. For transparent aliases use `alias`. The `type` keyword creates a distinct type. |
+| Annotations or named types fail in unchecked mode | Select checked execution. `type Name Base` creates a distinct type. |
 
 Use tuples to keep heterogeneous fields at known positions. This stable
 sort preserves the order of records with the same key.

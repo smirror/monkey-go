@@ -5,6 +5,22 @@ import(
 	"monkey-go/src/types"
 )
 
+// The immediate base can be structural (e.g. a tuple or function) and
+// need not have a callable name. Lower this like any other explicit cast.
+func (c *checker) underlyingConversion(node *ast.CallExpression, ret *returns) *types.Type {
+	if !c.arity(node, 1, 1) {
+		return nil
+	}
+	input := c.solver.Resolve(c.expression(node.Arguments[0], nil, ret))
+	if input.Kind() != types.Defined {
+		c.errorAt(node.Span(), "underlying requires an independent type, got %s", Display(input))
+		return nil
+	}
+	base := input.DefinedBase()
+	c.note(node.Function, base)
+	return base
+}
+
 func definedConversionHint(expr ast.Expression,target *types.Type)*types.Type{
 	if fitsDefinedLiteral(expr,target){return target.DefinedBase()}
 	base:=target.DefinedBase()

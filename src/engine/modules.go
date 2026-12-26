@@ -108,12 +108,17 @@ func (l *moduleLoader) evaluate(name modulePath) object.Object {
 	if err := validateModuleSource(source); err != nil {
 		return err
 	}
-	program, reports := prepare(string(name), source, object.NewEnvironment())
+	program, reports := prepareModule(name, source)
 	if len(reports) != 0 {
 		// The existing evaluator carries one diagnostic; preserve the first
 		// report's source and frames instead of replacing them with a string.
 		report := reports[0]
 		return &object.Error{Kind: report.Kind, Message: report.Message, Span: report.Span, Stack: report.Stack}
+	}
+	if len(program.Exports) != 0 {
+		if site, found := moduleReturn(program); found {
+			return &object.Error{Kind: diagnostic.Runtime, Message: "module cannot return before its declared exports", Span: site}
+		}
 	}
 	return moduleExports(evaluator.Eval(program, l.environment(name)))
 }

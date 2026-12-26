@@ -13,7 +13,7 @@ func TestVMEnumMatchParity(t *testing.T){
 		`enum E{Idle,Pair(i64,i64)}; match E.Idle{E.Idle=>42,E.Pair(a,b)=>a+b}`,
 		`enum E{Idle,Pair(i64,i64)}; let mut n=0;fn next(){n+=1;n};match E.Pair(next(),next()){E.Idle=>0,E.Pair(a,b)=>a*10+b+n}`,
 		`enum E{A(i64)};enum F{A(i64)};E.A(42)==F.A(42)`,
-		`enum E{A(i64)};alias Alias=E;Alias.A(42)==E.A(42)`,
+		`enum E{A(i64)};E.A(42)==E.A(42)`,
 		`enum E<T>{Empty,Value(T)};fn wrap<T>(x:T)->E<T>{E<T>.Value(x)};match wrap(42){E<i64>.Empty=>0,E<i64>.Value(x)=>x}`,
 		`enum E{Idle,Pair(i64,i64)};match some(E.Pair(20,22)){None=>0,Some(E.Idle)=>0,Some(E.Pair(a,b))=>a+b}`,
 		`let v:Option<i64>=Option.Some(42);match v{None=>0,Some(x)=>x}`,

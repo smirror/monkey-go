@@ -149,9 +149,6 @@ func (c *checker) namedType(node *ast.TypeExpression) *types.Type {
 		}
 		return typ
 	}
-	if alias, ok := c.genericAliases[name]; ok {
-		return c.applyAlias(node, alias)
-	}
 	if declaration := c.genericTypes[name]; declaration != nil {
 		return c.applyNominal(node, declaration, c.annotationArguments(node.Arguments))
 	}
@@ -183,9 +180,6 @@ func (c *checker) qualifiedAnnotation(node *ast.TypeExpression) *types.Type {
 	}
 	if entry.Generic != nil {
 		return c.applyNominal(node, entry.Generic, c.annotationArguments(node.Arguments))
-	}
-	if entry.Alias != nil {
-		return c.applyAlias(node, aliasTemplate{params: entry.Alias.Parameters(), target: entry.Alias.Target()})
 	}
 	return c.declaredAnnotation(node, entry.Closed)
 }

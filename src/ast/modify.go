@@ -100,8 +100,8 @@ func modifyDeclarationChildren(node Statement, visit Modifier) Statement {
 	switch n := node.(type) {
 	case *DestructureStatement:
 		return modifyDestructure(n, visit)
-	case *TypeAliasStatement:
-		return modifyTypeAlias(n, visit)
+	case *TypeStatement:
+		return modifyTypeStatement(n, visit)
 	case *StructStatement:
 		return modifyStruct(n, visit)
 	case *EnumStatement:

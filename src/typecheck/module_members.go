@@ -96,7 +96,7 @@ func (c *checker) validMethodOwner(layout *types.Type,span token.Span,kind strin
 
 // PublicModuleMembers publishes signatures and explicit conformances only
 // for exported receiver types, including concrete applications of a public
-// generic family and re-exported closed aliases. No lexical IDs cross units.
+// generic family. No lexical IDs cross units.
 func (s *State) PublicModuleMembers(exported map[string]types.ExportedType) types.ModuleMembers {
 	methods:=make(map[methodKey]types.ModuleMethod)
 	associated:=make(map[methodKey]types.ModuleAssociated)
