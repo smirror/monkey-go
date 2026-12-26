@@ -54,13 +54,13 @@ the same enum. The parser has no uppercase/lowercase naming heuristic.
 
 The Rust-style `::` separator is not accepted. Instance methods use the
 same dot syntax; see [user-defined methods](user-methods.md).
-Scalar conversions use the destination type name directly, such as
-`i32(value)`, `u128(value)`, `f32(value)`, `i64(value)`, and `String(value)`.
-The standard lowercase conversion functions `int(value)`, `float(value)`
-and `string(value)` are equivalent to `i64(value)`, `f64(value)` and
-`String(value)`, respectively.
-A bare call first resolves ordinary lexical value bindings; when there is
-no visible value, a scalar type name or closed scalar alias names a conversion.
+Numeric conversions use the destination type name directly, such as
+`i32(value)`, `u128(value)` or `f32(value)`. The standard functions
+`int(value)` and `float(value)` are equivalent to `i64(value)` and
+`f64(value)`, respectively. Use `string(value)` for text; `String` names
+the type, not a built-in conversion.
+A bare call first resolves ordinary lexical value bindings. When there is
+no visible value, a numeric type name or closed scalar alias can name a conversion.
 Type-qualified `.from(...)` is not a scalar conversion form.
 
 Interface-constrained generic receivers use the same member-call syntax

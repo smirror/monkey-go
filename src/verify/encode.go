@@ -287,7 +287,7 @@ func (e *encoder) conditional(n *ast.IfExpression, typ *types.Type, env bindings
 }
 
 func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings) (term, error) {
-	if e.analysis.TypeCalls[n] {
+	if e.analysis.TypeCalls[n] || e.checked.PreludeConversion(n) != nil {
 		if typ.Kind()==types.Defined || (len(n.Arguments)==1 && e.nodeType(n.Arguments[0]).Kind()==types.Defined){return e.definedConversion(n,typ,env)}
 		return e.numericConversion(n,typ,env)
 	}
@@ -301,10 +301,6 @@ func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings) (te
 	binding:=e.analysis.Bindings[e.analysis.References[name].Binding]
 	if binding.Kind==semantic.BuiltinBinding && (binding.Symbol.Name=="none" || binding.Symbol.Name=="some" || binding.Symbol.Name=="ok" || binding.Symbol.Name=="err") {
 		return e.tag(n,binding.Symbol.Name,n.Arguments,typ,env)
-	}
-	if binding.Kind==semantic.BuiltinBinding && (binding.Symbol.Name=="int" || binding.Symbol.Name=="float") {
-		if len(n.Arguments)==1&&e.nodeType(n.Arguments[0]).Kind()==types.Defined{return e.definedConversion(n,typ,env)}
-		return e.numericConversion(n,typ,env)
 	}
 	return e.directCall(n,e.functions[e.analysis.References[name].Binding],env)
 }

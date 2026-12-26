@@ -6,7 +6,6 @@ import (
 	"monkey-go/src/ast"
 	"monkey-go/src/bytecode"
 	"monkey-go/src/literalfit"
-	"monkey-go/src/semantic"
 	"monkey-go/src/token"
 	"monkey-go/src/types"
 )
@@ -74,15 +73,12 @@ func(c *compiler) primitiveLiteral(node ast.Expression,t *types.Type)bool{
 }
 
 func(c *compiler) conversionCall(n *ast.CallExpression)bool{
-	target:=n.ConversionTarget
-	if target==nil&&c.checked.Analysis.TypeCalls[n]{target=c.nodeType(n.Function)}
-	if target==nil{
-		if name,ok:=n.Function.(*ast.Identifier);ok{
-			binding:=c.checked.Analysis.Bindings[c.checked.Analysis.References[name].Binding]
-			if binding.Kind==semantic.BuiltinBinding{
-				switch binding.Symbol.Name{case "int":target=types.I64;case "float":target=types.F64;case "string":target=types.Text}
-			}
-		}
+	target := n.ConversionTarget
+	if target == nil && c.checked.Analysis.TypeCalls[n] {
+		target = c.nodeType(n.Function)
+	}
+	if target == nil {
+		target = c.checked.PreludeConversion(n)
 	}
 	if target==nil{return false}
 	if len(n.Arguments) != 1 || !types.ConversionTarget(target) {

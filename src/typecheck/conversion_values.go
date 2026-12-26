@@ -2,8 +2,24 @@ package typecheck
 
 import (
 	"monkey-go/src/ast"
+	"monkey-go/src/semantic"
 	"monkey-go/src/types"
 )
+
+// PreludeConversion returns the destination of a direct call to a standard
+// conversion function. Resolve by binding, not spelling: a local int or
+// string is an ordinary callable, as are conversions passed as values.
+func (r *Result) PreludeConversion(call *ast.CallExpression) *types.Type {
+	name, ok := call.Function.(*ast.Identifier)
+	if !ok {
+		return nil
+	}
+	binding := r.Analysis.Bindings[r.Analysis.References[name].Binding]
+	if binding.Kind != semantic.BuiltinBinding {
+		return nil
+	}
+	return conversionTarget(binding.Symbol.Name)
+}
 
 // Builtin conversions are overloaded operations, not unconditionally
 // polymorphic values. Resolve one concrete eager callable signature
