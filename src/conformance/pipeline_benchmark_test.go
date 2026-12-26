@@ -8,6 +8,7 @@ import (
 	"monkey-go/src/lexer"
 	"monkey-go/src/object"
 	"monkey-go/src/token"
+	"monkey-go/src/typecheck"
 	"monkey-go/src/verify"
 	"os/exec"
 	"testing"
@@ -19,14 +20,18 @@ func BenchmarkPipelineLexer(b *testing.B) {
 		b.Run(w.name, func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
-				l := lexer.NewWithFilename("bench.mk", w.source)
-				for tok := l.NextToken(); tok.Type != token.EOF; tok = l.NextToken() {
-					if tok.Type == token.ILLEGAL {
-						b.Fatal(tok)
-					}
-				}
+				lexWorkload(b, w.source)
 			}
 		})
+	}
+}
+
+func lexWorkload(b *testing.B, source string) {
+	l := lexer.NewWithFilename("bench.mk", source)
+	for tok := l.NextToken(); tok.Type != token.EOF; tok = l.NextToken() {
+		if tok.Type == token.ILLEGAL {
+			b.Fatal(tok)
+		}
 	}
 }
 
@@ -60,20 +65,24 @@ func BenchmarkPipelineJIT(b *testing.B) {
 		}
 	})
 	b.Run("orc_process", func(b *testing.B) {
-		lli, err := exec.LookPath("lli")
-		if err != nil {
-			b.Skip(err)
-		}
-		for b.Loop() {
-			ctx, cancel := context.WithTimeout(b.Context(), 10*time.Second)
-			value, err := jit.Run(ctx, lli, checked)
-			cancel()
-			if err != nil {
-				b.Fatal(err)
-			}
-			requirePerformanceValue(b, value, "INTEGER", "42")
-		}
+		benchmarkORCProcess(b, checked)
 	})
+}
+
+func benchmarkORCProcess(b *testing.B, checked *typecheck.Result) {
+	lli, err := exec.LookPath("lli")
+	if err != nil {
+		b.Skip(err)
+	}
+	for b.Loop() {
+		ctx, cancel := context.WithTimeout(b.Context(), 10*time.Second)
+		value, err := jit.Run(ctx, lli, checked)
+		cancel()
+		if err != nil {
+			b.Fatal(err)
+		}
+		requirePerformanceValue(b, value, "INTEGER", "42")
+	}
 }
 
 func BenchmarkPipelineSMT(b *testing.B) {
@@ -96,18 +105,22 @@ func BenchmarkPipelineSMT(b *testing.B) {
 		}
 	})
 	b.Run("z3_process", func(b *testing.B) {
-		if _, err := exec.LookPath("z3"); err != nil {
-			b.Skip(err)
-		}
-		for b.Loop() {
-			ctx, cancel := context.WithTimeout(b.Context(), 10*time.Second)
-			result, err := verify.Solve(ctx, q)
-			cancel()
-			if err != nil || result.Status != verify.Verified {
-				b.Fatal(result, err)
-			}
-		}
+		benchmarkZ3Process(b, q)
 	})
+}
+
+func benchmarkZ3Process(b *testing.B, q verify.Query) {
+	if _, err := exec.LookPath("z3"); err != nil {
+		b.Skip(err)
+	}
+	for b.Loop() {
+		ctx, cancel := context.WithTimeout(b.Context(), 10*time.Second)
+		result, err := verify.Solve(ctx, q)
+		cancel()
+		if err != nil || result.Status != verify.Verified {
+			b.Fatal(result, err)
+		}
+	}
 }
 
 func BenchmarkPipelineFilledReshape(b *testing.B) {

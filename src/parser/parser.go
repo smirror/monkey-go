@@ -81,18 +81,8 @@ func prefixParseFn(t token.TokenType) func(*Parser) ast.Expression {
 	switch t {
 	case token.IDENT:
 		return (*Parser).parseIdentifier
-	case token.INT:
-		return (*Parser).parserIntegerLiteral
-	case token.FLOAT:
-		return (*Parser).parseFloatLiteral
-	case token.STRING:
-		return (*Parser).parseStringLiteral
-	case token.INTERP_START:
-		return (*Parser).parseInterpolatedString
 	case token.COMPLEMENT, token.BANG, token.MINUS:
 		return (*Parser).parsePrefixExpression
-	case token.TRUE, token.FALSE:
-		return (*Parser).parseBoolean
 	case token.LPAREN:
 		return (*Parser).parseGroupedExpression
 	case token.IF:
@@ -103,6 +93,22 @@ func prefixParseFn(t token.TokenType) func(*Parser) ast.Expression {
 		return (*Parser).parseFunctionExpression
 	case token.MACRO:
 		return (*Parser).parseMacroLiteral
+	}
+	return literalParseFn(t)
+}
+
+func literalParseFn(t token.TokenType) func(*Parser) ast.Expression {
+	switch t {
+	case token.INT:
+		return (*Parser).parserIntegerLiteral
+	case token.FLOAT:
+		return (*Parser).parseFloatLiteral
+	case token.STRING:
+		return (*Parser).parseStringLiteral
+	case token.INTERP_START:
+		return (*Parser).parseInterpolatedString
+	case token.TRUE, token.FALSE:
+		return (*Parser).parseBoolean
 	case token.LBRACKET:
 		return (*Parser).parseArrayLiteral
 	case token.LBRACE:
@@ -316,48 +322,49 @@ func (p *Parser) parseExpression(precedence int) ast.Expression {
 		p.noPrefixParseFnError(p.curToken.Type)
 		return nil
 	}
-	leftExp := prefix(p)
-	if leftExp == nil {
-		return nil
-	}
-	p.locate(leftExp, start)
-
-	for {
+	left := prefix(p)
+	for left != nil {
+		p.locate(left, start)
 		if p.peekTokenIs(token.LT) && precedence < INDEX {
-			switch leftExp.(type) {
-			case *ast.Identifier, *ast.FieldExpression:
-				if candidate := p.tryTypeArgumentCall(leftExp); candidate != nil {
-					leftExp = candidate
-					p.locate(leftExp, start)
-					continue
-				}
+			if candidate := p.typeArgumentSuffix(left); candidate != nil {
+				left = candidate
+				continue
 			}
 		}
 		next, ok := precedences[p.peekToken.Type]
 		if !ok || next <= precedence {
-			return leftExp
+			return left
 		}
 		p.nextToken()
-		switch p.curToken.Type {
-		case token.LPAREN:
-			leftExp = p.parseCallExpression(leftExp)
-		case token.LBRACKET:
-			leftExp = p.parseIndexExpression(leftExp)
-		case token.DOT:
-			leftExp = p.parseFieldExpression(leftExp)
-		case token.QUESTION:
-			leftExp = p.parsePropagation(leftExp)
-		default:
-			if next == ASSIGN_PREC {
-				next-- // Assignment associates to the right.
-			}
-			leftExp = p.parseInfixExpressionWithPrecedence(leftExp, next)
-		}
-		if leftExp == nil {
-			return nil
-		}
-		p.locate(leftExp, start)
+		left = p.parseExpressionSuffix(left, next)
 	}
+	return nil
+}
+
+// Only named callees can turn a prospective less-than into type arguments.
+func (p *Parser) typeArgumentSuffix(left ast.Expression) *ast.IndexExpression {
+	switch left.(type) {
+	case *ast.Identifier, *ast.FieldExpression:
+		return p.tryTypeArgumentCall(left)
+	}
+	return nil
+}
+
+func (p *Parser) parseExpressionSuffix(left ast.Expression, precedence int) ast.Expression {
+	switch p.curToken.Type {
+	case token.LPAREN:
+		return p.parseCallExpression(left)
+	case token.LBRACKET:
+		return p.parseIndexExpression(left)
+	case token.DOT:
+		return p.parseFieldExpression(left)
+	case token.QUESTION:
+		return p.parsePropagation(left)
+	}
+	if precedence == ASSIGN_PREC {
+		precedence-- // Assignment associates to the right.
+	}
+	return p.parseInfixExpressionWithPrecedence(left, precedence)
 }
 
 func (p *Parser) parseFloatLiteral() ast.Expression {
