@@ -2,6 +2,7 @@
 import argparse
 import csv
 import hashlib
+from itertools import product
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,20 @@ import performance as perf
 
 BENCH = "^(BenchmarkPerformance|BenchmarkInterpreter|BenchmarkPipeline|BenchmarkRuntimeArrayStorage(Dense|Iterator|TensorBridge|Slice))"
 ROUNDS = 12
+
+
+def collection_benchmarks():
+    engines = ("interp", "vm")
+    # A full read consumes exactly n, not every combination of n and limit.
+    rows = product(("inline", "split", "int", "callback"), (30, 300), engines)
+    arrays = product(("with", "push"), (16, 1024), ("true", "false"), ("ends", "all"), engines)
+    return {
+        *(f"BenchmarkPipelineCollectionCosts/{op}/{n}/{limit}/{engine}"
+          for op, n, engine in rows for limit in (8, n)),
+        *(f"BenchmarkPipelineCollectionCosts/{op}/{n}/alias_{alias}/{read}/{engine}"
+          for op, n, alias, read, engine in arrays),
+    }
+
 
 # The external orc_process (lli) and z3_process rows may be skipped. If
 # measured, they must still occur on both sides in every round.
@@ -24,12 +39,7 @@ REQUIRED_BENCHMARKS = perf.REQUIRED_BENCHMARKS | {
     "BenchmarkPipelineFilledReshape",
     *(f"BenchmarkPipelineLoopScopes/{loop}/{n}" for loop in ("while", "for") for n in (0, 1, 1000)),
     *(f"BenchmarkPipelineBitwise/{width}/{phase}" for width in ("i64", "u8", "u128") for phase in perf.PHASES),
-    *(f"BenchmarkPipelineCollectionCosts/{op}/{n}/{limit}/{engine}"
-      for op in ("inline", "split", "int", "callback") for n in (30, 300)
-      for limit in (8, n) for engine in ("interp", "vm")),
-    *(f"BenchmarkPipelineCollectionCosts/{op}/{n}/alias_{alias}/{read}/{engine}"
-      for op in ("with", "push") for n in (16, 1024) for alias in ("true", "false")
-      for read in ("ends", "all") for engine in ("interp", "vm")),
+    *collection_benchmarks(),
     *(f"BenchmarkRuntimeArrayStorageSlice/{mode}/{case}" for mode in STORAGE_MODES
       for case in ("wide_3072", "tiny_16", "full_4096")),
     *(f"BenchmarkRuntimeArrayStorageTensorBridge/{mode}/{n}" for mode in STORAGE_MODES for n in (16, 4096)),
