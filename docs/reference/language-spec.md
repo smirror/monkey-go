@@ -938,4 +938,7 @@ The standard prelude provides `some(value)`, `none()`, `ok(value)` and
 `err(value)` as short constructors equivalent to `Option.Some(value)`,
 `Option.None`, `Result.Ok(value)` and `Result.Err(value)`. Qualified
 constructors remain available even when a short name is shadowed.
-Both forms reuse the same tag representations.
+Both forms reuse the same tag representations. Use the qualified forms
+when construction and matching should use the same name. Bare `Some`,
+`None`, `Ok` and `Err` denote tags in patterns, not built-in constructors
+in expressions. See [constructing and matching tags](pattern-matching.md#constructing-and-matching-tags).

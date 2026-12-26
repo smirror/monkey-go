@@ -101,9 +101,23 @@ func (p *Parser) parseEnumPattern(pattern *ast.Pattern) bool {
 	if !ok {
 		return false
 	}
-	if typ.Qualifier.Literal=="" && (typ.Token.Literal=="Option" || typ.Token.Literal=="Result") {
-		return p.parseQualifiedTagPattern(pattern,typ,variant)
+	if typ.Qualifier.Literal == "" {
+		if kind, known := ast.TagPatternKind(typ.Token.Literal, variant.Literal); known {
+			return p.parseQualifiedTagPattern(pattern, typ, variant, kind)
+		}
+		// Consume the payload as an ordinary enum pattern after a bad tag.
+		// Otherwise its closing parenthesis and the next arm cause more errors.
+		switch typ.Token.Literal {
+		case "Option":
+			p.addError("unknown Option pattern tag; use 'Option.Some' or 'Option.None'", variant)
+		case "Result":
+			p.addError("unknown Result pattern tag; use 'Result.Ok' or 'Result.Err'", variant)
+		}
 	}
+	return p.parseVariantPattern(pattern, typ, variant)
+}
+
+func (p *Parser) parseVariantPattern(pattern *ast.Pattern, typ *ast.TypeExpression, variant token.Token) bool {
 	pattern.Kind = ast.EnumPattern
 	pattern.EnumType = typ
 	pattern.Variant = variant
@@ -117,25 +131,25 @@ func (p *Parser) parseEnumPattern(pattern *ast.Pattern) bool {
 	})
 }
 
-func (p *Parser) parseQualifiedTagPattern(pattern *ast.Pattern, typ *ast.TypeExpression, variant token.Token) bool {
-	if len(typ.Arguments)!=0 {
-		p.addError("Option and Result patterns use an unparameterized tag qualifier",variant)
-		return false
+func (p *Parser) parseQualifiedTagPattern(pattern *ast.Pattern, typ *ast.TypeExpression, variant token.Token, kind ast.PatternKind) bool {
+	if len(typ.Arguments) != 0 {
+		tag := typ.Token.Literal + "." + variant.Literal
+		p.addError("use '"+tag+"' without type arguments in a pattern", variant)
 	}
-	kind,ok:=ast.TagPatternKind(typ.Token.Literal,variant.Literal)
-	if !ok {p.addError("unknown Option/Result pattern tag",variant);return false}
-	pattern.Token=variant
-	pattern.Kind=kind
-	pattern.EnumType=typ // retain the qualified source spelling for display/copy
-	if kind==ast.NonePattern {
+	pattern.Token = variant
+	pattern.Kind = kind
+	pattern.EnumType = typ // retain the qualified source spelling for display/copy
+	if kind == ast.NonePattern {
 		if p.peekTokenIs(token.LPAREN) {
 			p.nextToken()
 			return p.expectPeek(token.RPAREN)
 		}
 		return true
 	}
-	if !p.expectPeek(token.LPAREN) {return false}
+	if !p.expectPeek(token.LPAREN) {
+		return false
+	}
 	p.nextToken()
-	pattern.Payload=p.parsePattern()
-	return pattern.Payload!=nil && p.expectPeek(token.RPAREN)
+	pattern.Payload = p.parsePattern()
+	return pattern.Payload != nil && p.expectPeek(token.RPAREN)
 }

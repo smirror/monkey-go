@@ -21,9 +21,36 @@ diagnostics propagate. Supported patterns are Option.Some(p), Option.None, Resul
 _, a bare binding identifier, scalar literals, and fixed-length tuple
 patterns. Nested tags and tuples are supported.
 
-Use `none()` to construct an empty Option and `None` or `Option.None` to
-match it. In `match some(1) { none => 0 }` the lowercase name `none`
-binds the entire subject, so the arm matches and returns 0.
+## Constructing and matching tags
+
+Use the qualified spelling when you want the same tag name in expressions
+and patterns. The argument in an expression supplies a value; the argument
+in a pattern tests or binds the payload.
+
+| Qualified expression | Qualified pattern | Short expression | Short pattern |
+|---|---|---|---|
+| `Option.Some(42)` | `Option.Some(x)` | `some(42)` | `Some(x)` |
+| `Option.None` | `Option.None` | `none()` | `None` |
+| `Result.Ok(42)` | `Result.Ok(x)` | `ok(42)` | `Ok(x)` |
+| `Result.Err("bad")` | `Result.Err(e)` | `err("bad")` | `Err(e)` |
+
+Short expressions are ordinary prelude calls. If a local function named
+`some` shadows the prelude function, use `Option.Some(42)` to construct a
+value. In expressions `Some`, `None`, `Ok` and `Err` are ordinary names,
+not additional constructors. For example, `fn Some(x) { x + 1 }` makes
+`Some(41)` return the integer 42, not an Option.
+
+In checked code, `Option<i64>.Some(42)` can specify the type at construction.
+Match it with `Option.Some(x)`, not `Option<i64>.Some(x)`: the subject
+already supplies the type. This rule is specific to Option and Result;
+a user-defined enum pattern can include type arguments.
+
+Prefer `Option.None` without parentheses. `Option.None()` is accepted in
+both positions for compatibility, but the short pattern is `None`, never
+`None()`. Lowercase constructor calls in a pattern are syntax errors,
+including in `if let` and `while let`. A bare lowercase name is a binding:
+in `match some(1) { none => 0 }` it binds the entire subject, so the arm
+matches and returns 0.
 
 `check --types` and the language server warn about an unused `none`
 binding at the top of a match arm when `None` can still reach that arm.
@@ -31,16 +58,7 @@ Use `None` to match absence and `_` to match any remaining value.
 A reference to the binding in a guard, body or closure makes its use
 explicit. This warning leaves the exit status and runtime behavior unchanged.
 
-| Construct a value | Match the tag |
-|---|---|
-| `some(x)` | `Some(x)` |
-| `none()` | `None` |
-| `ok(x)` | `Ok(x)` |
-| `err(e)` | `Err(e)` |
-
-The qualified forms in the examples above remain valid. Lowercase
-constructor calls in a pattern are syntax errors, including in `if let`
-and `while let`.
+## Coverage
 
 Static coverage partitions Option and Result tags and unions recursively,
 rejecting missing cases and unreachable/incompatible arms. A Result arm
@@ -153,10 +171,8 @@ Payload positions can contain nested tagged, literal, tuple, enum or
 binding patterns. Coverage checks all inhabited variants and combinations of payload patterns. See
 [enum types](enum-types.md).
 
-Option and Result use the same qualified tag spelling for construction and
-patterns. In patterns the qualifier is the unparameterized `Option` or
-`Result`: it denotes the tag, not an exact nominal runtime type argument.
-Their dedicated runtime representations and absence semantics are unchanged.
+Unlike a nominal enum, [Option and Result](#constructing-and-matching-tags)
+use a tag qualifier without type arguments in patterns.
 
 ## Match guards
 
