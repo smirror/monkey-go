@@ -23,6 +23,8 @@ func TestRecursiveReturns(t *testing.T) {
 	}
 	checkType(t, `fn down(n:i64){if n==0{0}else{down(n-1)}};down(3)`, "i64")
 	checkType(t, `fn spin(){spin()};spin()`, "Never")
+	checkType(t, `fn f(x,n:i64){if n==0{x}else{f(f(x,n-1),n-1)}};f(42,1)`, "i64")
+	checkType(t, `fn f(x,n:i64){if n==0{x}else{f(f(x,n-1),n-1)}};f("base",1)`, "String")
 	checkType(t, `fn f(n:i64){if n==0{return 1};return f(n-1);return "dead"};f(3)`, "i64")
 	checkType(t, returnRing(64, true), "i64")
 }
@@ -49,6 +51,14 @@ func TestRecursiveReturnErrors(t *testing.T) {
 		{`fn f<T>(x:T)->T{f<i64>(1)}`, "recursive calls must preserve"},
 		{`fn a(x){b([x])};fn b(x){a(x)}`, "cannot assign"},
 		{`fn a(n:i64){b("wrong")};fn b(n:i64){a(n)}`, "cannot assign"},
+		{`fn spin(){spin()};fn g(x:i64){x};spin()(g("bad"))`, "cannot assign String to i64"},
+		{`fn spin(){spin()};fn g(x:i64){x};spin().map(g("bad"))`, "cannot assign String to i64"},
+		{`fn spin(){spin()};fn g(x:i64){x};spin()[0,g("bad")]`, "cannot assign String to i64"},
+		{`fn spin(){spin()};fn g(x:i64){x};spin()[:g("bad")]`, "cannot assign String to i64"},
+		{`fn spin(){spin()};fn g(x:i64){x};[1][spin():g("bad")]`, "cannot assign String to i64"},
+		{`fn spin(){spin()};fn g(x:i64){x};[[1]][spin(),g("bad")]`, "cannot assign String to i64"},
+		{`fn spin(){spin()};fn g(x:i64){x};[1;2][spin(),g("bad")]`, "cannot assign String to i64"},
+		{`fn spin(){spin()};fn g(x:i64){x};Tensor.zeros<i64>([2,2])[spin(),g("bad")]`, "cannot assign String to i64"},
 		{`fn a(){b()};let x=1;fn b(){a()}`, "identifier not found: b"},
 	} {
 		r := engine.AnalyzeTypes("recursive.mk", tc.source)

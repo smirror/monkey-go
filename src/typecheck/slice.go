@@ -9,7 +9,11 @@ import (
 // Context can supply the element type of a fresh array literal.
 func (c *checker) sliceExpression(node *ast.SliceExpression, expected *types.Type, ret *returns) *types.Type {
 	receiver := c.expression(node.Left, sliceReceiverHint(node.Left, expected), ret)
-	if receiver == nil || receiver.Kind() == types.Never {
+	if receiver == nil {
+		return nil
+	}
+	if receiver.Kind() == types.Never {
+		c.checkUnreachable([]ast.Expression{node.Start, node.Stop}, types.I64, ret)
 		return receiver
 	}
 	switch receiver.Kind() {
@@ -30,11 +34,13 @@ func sliceReceiverHint(node ast.Expression, expected *types.Type) *types.Type {
 }
 
 func (c *checker) sliceBounds(node *ast.SliceExpression, receiver *types.Type, ret *returns) *types.Type {
-	for _, bound := range []ast.Expression{node.Start, node.Stop} {
+	bounds := []ast.Expression{node.Start, node.Stop}
+	for i, bound := range bounds {
 		if bound == nil {
 			continue
 		}
 		if value := c.expression(bound, types.I64, ret); value.Kind() == types.Never {
+			c.checkUnreachable(bounds[i+1:], types.I64, ret)
 			return value
 		}
 	}

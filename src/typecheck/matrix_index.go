@@ -13,6 +13,7 @@ func (c *checker) matrixRead(matrix *types.Type, indices []ast.Expression, optio
 	row := c.subscriptCoordinate(indices[0], optionalRow, ret)
 	c.require(row, types.I64, indices[0].Span())
 	if row.Kind() == types.Never {
+		c.checkUnreachable(indices[1:], types.I64, ret)
 		if optionalRow {
 			return types.NoneType
 		}

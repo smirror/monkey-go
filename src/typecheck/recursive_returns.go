@@ -154,6 +154,14 @@ func (c *checker) reduceReturns(group []recursiveFunction, indices []int) {
 		}
 	}
 	result, _ := types.Join(terms...)
+	if result.Kind() == types.Never {
+		// Passing a recursive result as an argument may already have unified
+		// its variable with an input. R = R then constrains that input, not
+		// just a closed cycle: leave it open for the caller to instantiate.
+		if input := c.recursiveInput(group, cycle); input != nil {
+			result = input
+		}
+	}
 	if len(result.ID()) > maxRecursiveReturnBytes {
 		name := group[indices[0]].decl.Name
 		c.errorAt(name.Span(), "recursive return type too large for %s; add a return annotation", name.Value)
@@ -166,4 +174,17 @@ func (c *checker) reduceReturns(group []recursiveFunction, indices []int) {
 			return
 		}
 	}
+}
+
+func (c *checker) recursiveInput(group []recursiveFunction, cycle map[types.ID]bool) *types.Type {
+	for _, f := range group {
+		for _, param := range f.shape.params {
+			for id, input := range types.FreeVariables(c.solver.Resolve(param.Type)) {
+				if cycle[id] {
+					return input
+				}
+			}
+		}
+	}
+	return nil
 }

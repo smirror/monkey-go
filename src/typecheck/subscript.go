@@ -19,12 +19,13 @@ func (c *checker) subscriptCollection(node *ast.IndexExpression,collection *type
 		return c.matrixRead(collection, node.Indices(), false, node, ret)
 	}
 	if collection.Kind()==types.Tensor{return c.tensorRead(collection,node.Indices(),ret)}
+	if collection.Kind() == types.Never {
+		c.checkUnreachable(node.Indices(), nil, ret)
+		return collection
+	}
 	if len(node.AdditionalIndices) == 0 {
 		index := c.expression(node.Index, c.hashKeyHint(collection,node.Index), ret)
 		return c.positionalIndexType(collection, index, indexSite{syntax: node.Index, span: node.Span()})
-	}
-	if collection.Kind() == types.Never {
-		return collection
 	}
 	indices := node.Indices()
 	for i, coordinate := range indices {
@@ -34,6 +35,7 @@ func (c *checker) subscriptCollection(node *ast.IndexExpression,collection *type
 		if collection.Kind()==types.Tensor{return c.tensorRead(collection,indices[i:],ret)}
 		index := c.subscriptCoordinateExpected(coordinate, i != 0, c.hashKeyHint(collection,coordinate), ret)
 		if index.Kind() == types.Never {
+			c.checkUnreachable(indices[i+1:], nil, ret)
 			if i == 0 {
 				return index
 			}

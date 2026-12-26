@@ -54,6 +54,19 @@ func (c *compiler) expressionValue(node ast.Expression) {
 	case *ast.FunctionLiteral:
 		c.functionValue(n)
 	case *ast.CallExpression:
+		// The checker still visits unreachable arguments for diagnostics.
+		// Only the non-returning callee/receiver can execute, and there is
+		// no callable signature to lower for the outer operation.
+		if typ.Kind() == types.Never {
+			if field, ok := n.Function.(*ast.FieldExpression); ok && c.nodeType(field.Left).Kind() == types.Never {
+				c.expression(field.Left)
+				return
+			}
+			if c.nodeType(n.Function).Kind() == types.Never {
+				c.expression(n.Function)
+				return
+			}
+		}
 		if !c.conversionCall(n){c.callValue(n)}
 	default:
 		c.collection(node)
@@ -96,8 +109,16 @@ func (c *compiler) collection(node ast.Expression) {
 		}
 		c.emit(bytecode.HashMap, uint32(len(n.Pairs)), n.Span())
 	case *ast.SliceExpression:
+		if c.nodeType(n.Left).Kind() == types.Never {
+			c.expression(n.Left)
+			return
+		}
 		c.sliceExpression(n)
 	case *ast.IndexExpression:
+		if c.nodeType(n.Left).Kind() == types.Never {
+			c.expression(n.Left)
+			return
+		}
 		c.indexExpression(n)
 	default:
 		c.recordExpression(node)

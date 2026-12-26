@@ -58,8 +58,12 @@ let add = fn(a: i64, b: i64) -> i64 { a + b };
   the checker joins explicit returns and normal tail expressions. A cycle
   of direct return alternatives takes the least union of its base cases:
   `R = i64 | S`, `S = R` gives `i64` for both. A pure forwarding cycle with
-  no base case gives `Never` (this is not a termination check). Calls whose
-  results are discarded do not equate the callers' return types.
+  no base case gives `Never` (this is not a termination check). An input
+  variable shared with a recursive result remains constrained by the caller:
+  `fn f(x,n:i64){if n==0{x}else{f(f(x,n-1),n-1)}}` preserves the type of `x`.
+  A non-returning callee cannot evaluate its arguments, but their internal
+  type errors are still checked. Calls whose results are discarded do not
+  equate the callers' return types.
   An occurrence under a constructor on a result cycle, such as
   `R = i64 | Array<R>`, is an infinite type, not `Never`. Use an explicitly
   declared recursive enum or struct, construct its variants or fields and
