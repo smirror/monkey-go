@@ -71,6 +71,8 @@ let add = fn(a: i64, b: i64) -> i64 { a + b };
   has result `Never`. This applies independently to each member of a group:
   in `fn a(n:i64){if n==0{1}else{b(n)}}; fn b(n:i64){b(n);a(n)}`,
   `a` returns `i64`, but `b` has result `Never` in either declaration order.
+  Calls through immutable local aliases (`let again=b; again(n)`) preserve
+  this behavior. A mutable variable is not assumed to keep its initial target.
   Reachability also applies within a function. With the same `b`, the body
   `if n==0{return 1}; b(n); true` returns only `i64`: the early return is
   reachable, but the call to `b` cannot reach the `Bool` tail. This holds

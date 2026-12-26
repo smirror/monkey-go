@@ -282,19 +282,24 @@ type returnUse struct {
 // Uses are recorded inside out. Once a branch has failed its contextual
 // check, do not repeat that error on the block and its enclosing conditional.
 func (c *checker) checkReturnUses(uses []returnUse, unresolved map[types.ID]bool) {
-	var failed *returnUse
+	var failed []returnUse
+nextUse:
 	for i := range uses {
 		use := &uses[i]
 		if dependsOnFailed(use.from, unresolved) || dependsOnFailed(use.to, unresolved) {
 			continue
 		}
-		if failed != nil && use.span.Source == failed.span.Source &&
-			use.span.Start.Offset <= failed.span.Start.Offset && use.span.End.Offset >= failed.span.End.Offset &&
-			types.Equal(c.solver.Resolve(use.to), c.solver.Resolve(failed.to)) {
-			continue
+		// Checks for sibling expressions may be interleaved with checks
+		// for their parents. Keep distinct sites even for identical types.
+		for _, child := range failed {
+			if use.span.Source == child.span.Source &&
+				use.span.Start.Offset <= child.span.Start.Offset && use.span.End.Offset >= child.span.End.Offset &&
+				types.Equal(c.solver.Resolve(use.to), c.solver.Resolve(child.to)) {
+				continue nextUse
+			}
 		}
 		if !c.require(use.from, use.to, use.span) {
-			failed = use
+			failed = append(failed, *use)
 		}
 	}
 }

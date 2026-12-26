@@ -41,9 +41,14 @@ The new rule does not extend to methods, cross-module recursion or LSP state.
    Check the value of a non-expression block tail (such as `let result="x"`)
    against its expected type at the block boundary. This catches a return
    mismatch even after an earlier error, without rechecking a match arm.
+   Each conditional branch checks its own tail. Deferred checks retain the
+   failing source spans so sibling errors are reported separately and their
+   enclosing conditional does not report the same error again.
 4. Determine normal completion separately. Start with no known exits and
    follow the checked statement list, distinguishing fallthrough from an
-   explicit return. Combine the alternatives of a branch and respect lazy
+   explicit return. Track immutable aliases such as `let again=b` by binding
+   ID, including alias chains, without assuming a mutable binding keeps its
+   initial target. Combine the alternatives of a branch and respect lazy
    parameters. A call can prevent the next statement from executing even
    when its result is discarded, as in `let x=[n][0]; f(n); 42`. An index
    evaluates the collection and its coordinates in sequence; only a real
@@ -98,22 +103,27 @@ select `-bench '^BenchmarkRecursiveReturns$/^(independent64|ring64)$'`:
 `mixedTuple` is a separate candidate-only check of the extra pass.
 
 ```sh
-GOMAXPROCS=1 GOGC=100 GOMEMLIMIT=off go test ./src/typecheck -run '^$' \
-  -bench '^BenchmarkRecursiveReturns$' -benchtime=100ms -cpu=1 -count=5
+export GOMAXPROCS=1 GOGC=100 GOMEMLIMIT=off
+# Build once in each tree with a separate output path.
+go test -c -o "$binary" ./src/typecheck
+"$binary" -test.run='^$' -test.bench='^BenchmarkRecursiveReturns$' \
+  -test.benchtime=100ms -test.cpu=1
 ```
 
-Apple M4 Pro, macOS 27.3.1, Go 1.27.5 darwin/arm64. Medians of five runs.
+Apple M4 Pro, macOS 27.3.1, Go 1.27.5 darwin/arm64. Medians of five paired
+runs, alternating which binary starts first. Use the baseline filter above
+for `-test.bench` in the baseline binary.
 
 | revision | input | µs/op [min, max] | B/op | allocs/op | result |
 |---|---|---:|---:|---:|---|
-| baseline | independent64 | 458.42 [447.10, 507.97] | 754001 | 7341 | i64 |
-| baseline | ring64 | 99.80 [97.43, 105.19] | 206915 | 1273 | rejected before inference |
-| candidate | independent64 | 424.11 [417.39, 443.82] | 754048 | 7341 | i64 |
-| candidate | ring64 | 676.09 [663.52, 754.14] | 1064285 | 10622 | i64 |
-| candidate | mixedTuple | 71.47 [70.65, 75.13] | 123310 | 1512 | i64 |
+| baseline | independent64 | 428.12 [427.64, 459.51] | 753986 | 7340 | i64 |
+| baseline | ring64 | 94.98 [93.29, 104.48] | 206915 | 1273 | rejected before inference |
+| candidate | independent64 | 433.73 [432.64, 464.49] | 754034 | 7340 | i64 |
+| candidate | ring64 | 727.58 [712.44, 880.63] | 1064239 | 10622 | i64 |
+| candidate | mixedTuple | 74.84 [72.12, 76.04] | 123310 | 1512 | i64 |
 
-The independent case has the same median allocation count. These are separate
-runs, not evidence of a speedup. The ring now pays for checking all 64 bodies
+The independent case has the same median allocation count and a 1.3% higher
+median time; the observed ranges overlap. The ring now pays for checking all 64 bodies
 where the baseline stopped during resolution. To count reductions separately
 from timing, run the benchmark once per case with `-benchtime=1x -count=1
 -covermode=count -coverprofile=...` and `-bench '^BenchmarkRecursiveReturns$/^ring64$'`

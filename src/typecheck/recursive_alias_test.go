@@ -1,0 +1,82 @@
+package typecheck_test
+
+import (
+	"strings"
+	"testing"
+
+	"monkey-go/src/engine"
+)
+
+func TestRecursiveReturnDiagnosticSites(t *testing.T) {
+	const prefix = `fn take(x:Bool){0};fn f(n:i64){if n==0{1}else{take(`
+	const suffix = `)}};f(2)`
+	for _, tc := range []struct {
+		name, arg string
+		sites     []string
+	}{
+		{"siblings", `if n==1{f(0)}else{f(n-1)}`, []string{"f(0)", "f(n-1)"}},
+		{"left", `if n==1{f(0)}else{true}`, []string{"f(0)"}},
+		{"right", `if n==1{true}else{f(n-1)}`, []string{"f(n-1)"}},
+		{"identical", `if n==1{f(0)}else{f(0)}`, []string{"f(0)", "f(0)"}},
+		{"nested", `if n==1{f(0)}else{if n==2{f(1)}else{f(n-1)}}`, []string{"f(0)", "f(1)", "f(n-1)"}},
+		{"match", `match n {1=>f(0),2=>f(1),_=>f(n-1)}`, []string{"f(0)", "f(1)", "f(n-1)"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source := prefix + tc.arg + suffix
+			r := engine.AnalyzeTypes("sites.mk", source)
+			if r.Next != nil || len(r.Diagnostics) != len(tc.sites) {
+				t.Fatalf("want one diagnostic per %v; got %+v", tc.sites, r.Diagnostics)
+			}
+			want := make(map[int]bool)
+			offset := len(prefix)
+			for _, site := range tc.sites {
+				start := strings.Index(source[offset:], site)
+				if start < 0 {
+					t.Fatalf("missing test site %q", site)
+				}
+				want[offset+start] = true
+				offset += start + len(site)
+			}
+			for _, d := range r.Diagnostics {
+				if d.Message != "cannot assign i64 to Bool" || d.Span.Source == nil || !want[d.Span.Start.Offset] {
+					t.Errorf("unexpected or duplicate diagnostic: %+v", d)
+				}
+				delete(want, d.Span.Start.Offset)
+			}
+		})
+	}
+}
+
+func TestRecursiveReturnAliases(t *testing.T) {
+	const a = `fn a(n:i64){if n==0{return 1};if n==1{b(n)};let again=b;again(n);true};`
+	const b = `fn b(n:i64){b(n);a(n)};`
+	for _, tc := range []struct{ name, first, second, use, want, failure string }{
+		{"base", a, b, `a(0)`, "i64", ""},
+		{"diverges", a, b, `b(1)`, "Never", ""},
+		{"downstream", a, b, `a(0)+1`, "i64", ""},
+		{"matching", a, b, `let x:i64=a(0);x`, "i64", ""},
+		{"conflict", a, b, `let x:Bool=a(0)`, "", "cannot assign i64 to Bool"},
+		{"unknown", `fn a(n:i64){if n==0{return []};let again=b;again(n);true};`, b, `a(0)`, "", "cannot infer"},
+		{"chain", `fn a(n:i64){if n==0{return 1};let x=b;let y=x;y(n);true};`, b, `a(0)`, "i64", ""},
+		{"tuple", `fn a(n:i64){let x=b;(if n==0{1}else{x(n);true},0)};`, b, `a(0)[0]+1`, "i64", ""},
+		{"self", `fn a(n:i64){let x=a;x(n);true};`, ``, `a(0)`, "Never", ""},
+		{"shadow", `fn a(n:i64){let x=b;if n==0{let x=fn(k:i64){k};x(n);true}else{x(n);0}};`, b, `a(0)`, "Bool", ""},
+		{"mutable", `fn a(n:i64){let mut x=b;x=fn(k:i64){k};x(n);true};`, `fn b(n:i64){if n==0{0}else{a(n);0}};`, `a(0)`, "Bool", ""},
+		{"wake", `fn a(n:i64){let x=b;x(n);true};`, `fn b(n:i64){if n==0{1}else{a(n);0}};`, `a(0)`, "Bool", ""},
+		{"wrong-arg", `fn a(n:i64){if n==0{return 1};let x=b;x("bad");true};`, b, `a(0)`, "", "cannot assign String to i64"},
+	} {
+		for order, decls := range []string{tc.first + tc.second, tc.second + tc.first} {
+			t.Run(tc.name+[]string{"/forward", "/reverse"}[order], func(t *testing.T) {
+				source := decls + tc.use
+				if tc.failure == "" {
+					checkType(t, source, tc.want)
+					return
+				}
+				r := engine.AnalyzeTypes("alias.mk", source)
+				if r.Next != nil || len(r.Diagnostics) != 1 || !strings.Contains(r.Diagnostics[0].Message, tc.failure) {
+					t.Fatalf("want one %q; got %+v", tc.failure, r.Diagnostics)
+				}
+			})
+		}
+	}
+}

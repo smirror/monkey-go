@@ -129,6 +129,14 @@ func (p *returnPaths) block(block *ast.BlockStatement) *types.Type {
 			if last == nil {
 				break
 			}
+			// Binding IDs are unique even across shadowed scopes. Propagate
+			// the target during both the worklist and final collection, so
+			// a chain of immutable aliases behaves like a direct call.
+			if !n.Mutable {
+				if j, ok := p.member(n.Value); ok {
+					p.members[p.binding(n.Name)] = j
+				}
+			}
 			if n.Name.Annotation != nil || !types.Equal(p.nodes[n.Value], p.nodes[n]) {
 				last = p.value(n)
 			} else if p.collect && !n.Mutable && !types.Equal(last, p.nodes[n]) {
@@ -274,6 +282,15 @@ func (p *returnPaths) elements(elements []ast.Expression) bool {
 	return true
 }
 
+func (p *returnPaths) member(expr ast.Expression) (int, bool) {
+	name, ok := expr.(*ast.Identifier)
+	if !ok {
+		return 0, false
+	}
+	j, found := p.members[p.result.Analysis.References[name].Binding]
+	return j, found
+}
+
 func (p *returnPaths) callPaths(n *ast.CallExpression) bool {
 	if p.expression(n.Function) == nil {
 		return false
@@ -286,10 +303,8 @@ func (p *returnPaths) callPaths(n *ast.CallExpression) bool {
 			return false
 		}
 	}
-	if name, ok := n.Function.(*ast.Identifier); ok {
-		if j, found := p.members[p.result.Analysis.References[name].Binding]; found {
-			return p.group[j].canReturn
-		}
+	if j, ok := p.member(n.Function); ok {
+		return p.group[j].canReturn
 	}
 	return true
 }

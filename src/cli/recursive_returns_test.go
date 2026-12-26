@@ -15,8 +15,12 @@ func TestRecursiveReturnEngineParity(t *testing.T) {
 	const product = `fn a(n:i64){(if n==0{1}else{b(n);true},0)};`
 	const flag = `fn flag(x:i64){true};`
 	const eager = `fn a(n:i64){(if n==0{1}else{flag(b(n))},0)};`
+	const alias = `fn a(n:i64){if n==0{return 1};if n==1{b(n)};let again=b;again(n);true};`
 	for _, tc := range []struct{ source, stdout, failure string }{
 		{even + odd + `print(isEven(42))`, "true\n", ""},
+		{alias + diverges + `print(a(0)+1)`, "2\n", ""},
+		{diverges + alias + `print(a(0)+1)`, "2\n", ""},
+		{`fn take(x:Bool){0};fn f(n:i64){if n==0{1}else{take(if n==1{f(0)}else{f(n-1)})}};f(2)`, "", "cannot assign i64 to Bool"},
 		{flag + eager + diverges + `print(a(0)[0]+1)`, "2\n", ""},
 		{flag + diverges + eager + `print(a(0)[0]+1)`, "2\n", ""},
 		{`fn flag(lazy x:i64){true};` + eager + diverges + `print(a(1)[0])`, "true\n", ""},
