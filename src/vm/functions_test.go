@@ -43,6 +43,33 @@ func TestSiblingLocalsAndModuleRoot(t *testing.T) {
 	}
 }
 
+func TestSingleArgumentReleasesStackAndLocal(t *testing.T) {
+	m := machine{program: &bytecode.Program{Functions: []bytecode.Function{{Arity: 1, Slots: 1}}}}
+	fn := &compiledClosure{}
+	arg := &object.Integer{Value: 42}
+	backing := []object.Object{fn, arg}
+	m.stack = backing
+	if err := m.callValue(1); err != nil {
+		t.Fatal(err)
+	}
+	if m.globals[0] != arg || backing[1] != nil {
+		t.Fatal("argument not moved into local slot")
+	}
+	locals := m.globals
+	if err := m.push(&object.Array{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.push(m.globals[0]); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.returnFromCall(); err != nil {
+		t.Fatal(err)
+	}
+	if len(m.stack) != 1 || m.stack[0] != arg || backing[1] != nil || locals[0] != nil {
+		t.Fatal("wrong result or retained operand/local after return")
+	}
+}
+
 func TestReturnReleasesBorrowedStack(t *testing.T) {
 	for _, tc := range []struct {
 		name string

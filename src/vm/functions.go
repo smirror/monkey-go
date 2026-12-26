@@ -132,9 +132,14 @@ func(m *machine) enterClosure(closure *compiledClosure,args []object.Object,trac
 	} else {
 		locals = locals[:fn.Slots]
 	}
-	copy(locals,args)
+	// Move the common single argument without a bulk copy and clear.
+	if len(args) == 1 {
+		locals[0], args[0] = args[0], nil
+	} else {
+		copy(locals, args)
+		clear(args)
+	}
 	for i,cell:=range closure.captures{locals[int(fn.Arity)+i]=cell}
-	clear(args)
 	caller := callFrame{pc: m.pc, slots: m.globals, stack: m.stack, loops: m.loops, traced: traced}
 	m.calls=append(m.calls,caller)
 	m.pc=int(fn.Entry)
@@ -143,6 +148,15 @@ func(m *machine) enterClosure(closure *compiledClosure,args []object.Object,trac
 	m.stack = m.stack[len(m.stack):len(m.stack)]
 	m.loops=nil
 	return nil
+}
+
+// Small frames often have just one argument slot and one spare operand.
+func clearSlots(slots []object.Object) {
+	if len(slots) == 1 {
+		slots[0] = nil
+	} else {
+		clear(slots)
+	}
 }
 
 func(m *machine) returnFromCall()*object.Error{
@@ -154,12 +168,12 @@ func(m *machine) returnFromCall()*object.Error{
 	m.calls[i] = callFrame{}
 	if caller.module == 0 {
 		// Captures own cells. Module initializers borrow the root itself.
-		clear(m.globals)
+		clearSlots(m.globals)
 		m.calls[i].slots = m.globals
 		// The callee may have popped temporaries or grown a new stack.
 		// Clear the original borrowed tail; push below replaces its first slot.
 		if tail := caller.stack[len(caller.stack):cap(caller.stack)]; len(tail) > 1 {
-			clear(tail[1:])
+			clearSlots(tail[1:])
 		}
 	}
 	// Keep only one free buffer, even after deep recursion.

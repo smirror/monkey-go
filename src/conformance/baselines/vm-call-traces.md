@@ -186,3 +186,38 @@ run with `performance_pairs.BENCH` covered all 157 standard and 249 paired
 required cases, plus `BenchmarkPipelineSMT/z3_process`; `lli` was absent.
 Removing the `IntegerCalls/capture` lines produced `missing required
 benchmarks: BenchmarkPerformanceIntegerCalls/capture` in both parsers.
+
+## Small calls after merging `18d3f86`
+
+Keep the borrowed-stack cleanup on both sides. Compare `41e3929` with
+only `src/vm/functions.go` changed (Git blobs `a0c3aa9` → `0e83922`).
+Move a sole argument directly into its local slot and clear single-slot
+slices with a nil assignment. Larger slices still use bulk clearing. In
+particular, do not limit cleanup to the length of the callee's final stack.
+`TestSingleArgumentReleasesStackAndLocal` checks the argument, result and
+both cleared slots; the existing tests also cover stack growth.
+
+Use the same machine, environment, prebuilt flags, 75 ms integer-call
+command and 12 AB/BA pairs as above. The before build overlays the merged
+`functions.go` on the candidate tree. Compare only within this run, not
+against absolute times in earlier tables. Times are medians [min, max];
+intervals are for paired differences. Allocation metrics were identical
+across all runs on both sides.
+
+| Case | Before ns/op | After ns/op | Paired Δ interval (ns/op) | B/op | allocs/op |
+|---|---:|---:|---:|---:|---:|
+| inline | 70,995 [69,136, 75,653] | 70,936.5 [69,439, 91,173] | [-1,995, 2,805] | 24,496 | 3,015 |
+| function | 134,245 [129,750, 138,310] | 118,732.5 [115,648, 126,220] | [-17,782, -10,832] | 24,752 | 3,020 |
+| capture | 123,516.5 [120,422, 126,830] | 117,313.5 [112,107, 120,679] | [-9,020, -4,086] | 16,816 | 2,023 |
+| branch | 195,828.5 [189,021, 203,734] | 191,696 [183,473, 198,821] | [-8,289, 499] | 48,776 | 6,023 |
+
+Function and capture medians fell 11.6% and 5.0%. Inline and branch
+intervals include zero. The 400,000-element probe above measured 560 B
+[560, 576] during `print` and 16 B [16, 16] after execution on both sides.
+
+A separate VM microcheck repeatedly pushed a closure and one integer onto
+an empty preallocated stack, called `callValue(1)`, pushed local 0 and
+returned via `returnFromCall` (one slot, no captures). Over 12 pairs the
+median fell from 27.04 to 21.40 ns/op at capacity 2, and from 303.95 to
+298.75 ns/op at capacity 4,096, with no allocations. The large-capacity
+case still pays for clearing the entire borrowed tail.
