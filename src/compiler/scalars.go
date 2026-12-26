@@ -73,14 +73,13 @@ func(c *compiler) primitiveLiteral(node ast.Expression,t *types.Type)bool{
 }
 
 func(c *compiler) conversionCall(n *ast.CallExpression)bool{
-	target := n.ConversionTarget
-	if target == nil && c.checked.Analysis.TypeCalls[n] {
-		target = c.nodeType(n.Function)
-	}
+	target := c.checked.ConversionTarget(n)
 	if target == nil {
-		target = c.checked.PreludeConversion(n)
+		return false
 	}
-	if target==nil{return false}
+	if len(c.substitution) != 0 {
+		target = types.Substitute(target, c.substitution)
+	}
 	if len(n.Arguments) != 1 || !types.ConversionTarget(target) {
 		c.fail(n, "unsupported compiled conversion")
 		return true

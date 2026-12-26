@@ -15,6 +15,9 @@ func TestDefinedConstantTypes(t *testing.T){
 		{`type Name=String;type Safe=Name;const a:Safe="a";const b=a+"b";b`,"Safe"},
 		{`type Name=String;const a:Array<Name>=["a","b"];a`,"Array<Name>"},
 		{`type Flag=Bool;const a:Flag=true;const b=Bool(a);b`,"Bool"},
+		{`type Name=String;const x=Name("a");const s=string(x);s`,"String"},
+		{`type Id=i64;const x=Id(42);const i=int(x);i`,"i64"},
+		{`type Score=f64;const x=Score(1.5);const f=float(x);f`,"f64"},
 		{`type Amount=f32;const a:Amount=1.25;const b=a*2;b`,"Amount"},
 		{`type Id=i64;const a=Id(1);const b=a==1;b`,"Bool"},
 	}{
@@ -29,6 +32,9 @@ func TestDefinedConstantRejections(t *testing.T){
 		{`type Id=i64;const a=if false{Id(print(1))}else{Id(1)}`,"not allowed in a constant expression"},
 		{`type Id=i64;let Id=fn(x:i64){x};const a=Id(1)`,"not allowed in a constant expression"},
 		{`const a=i64(42)`,"not allowed in a constant expression"},
+		{`const a=int(42)`,"not allowed in a constant expression"},
+		{`const a=string(42)`,"not allowed in a constant expression"},
+		{`type Name=String;fn string(x:Name){x};const s=string(Name("a"))`,"not allowed in a constant expression"},
 		{`const a=if false{i64(42)}else{1}`,"not allowed in a constant expression"},
 		{`type A=i64;type B=i64;const x=A(1);const y=B(x)`,"cannot convert"},
 	}{

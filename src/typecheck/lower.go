@@ -144,11 +144,7 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 			for i,arg:=range n.Arguments{out.Arguments[i]=ast.Rewrite(arg,l.node).(ast.Expression)}
 			return &out,false
 		}
-		target := l.result.PreludeConversion(n)
-		if l.result.Analysis.TypeCalls[n] {
-			target = l.result.Analysis.Types[n.Function]
-		}
-		if target != nil {
+		if target := l.result.ConversionTarget(n); target != nil {
 			out := *n
 			out.ConversionTarget = target
 			return &out, true

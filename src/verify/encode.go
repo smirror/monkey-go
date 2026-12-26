@@ -287,7 +287,7 @@ func (e *encoder) conditional(n *ast.IfExpression, typ *types.Type, env bindings
 }
 
 func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings) (term, error) {
-	if e.analysis.TypeCalls[n] || e.checked.PreludeConversion(n) != nil {
+	if e.checked.ConversionTarget(n) != nil {
 		if typ.Kind()==types.Defined || (len(n.Arguments)==1 && e.nodeType(n.Arguments[0]).Kind()==types.Defined){return e.definedConversion(n,typ,env)}
 		return e.numericConversion(n,typ,env)
 	}

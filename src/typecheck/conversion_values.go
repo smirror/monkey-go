@@ -6,10 +6,16 @@ import (
 	"monkey-go/src/types"
 )
 
-// PreludeConversion returns the destination of a direct call to a standard
-// conversion function. Resolve by binding, not spelling: a local int or
-// string is an ordinary callable, as are conversions passed as values.
-func (r *Result) PreludeConversion(call *ast.CallExpression) *types.Type {
+// ConversionTarget unifies checked type calls and direct calls to their
+// prelude equivalents. A local int or string is an ordinary callable, as
+// are conversions passed as values. The caller handles generic substitution.
+func (r *Result) ConversionTarget(call *ast.CallExpression) *types.Type {
+	if call.ConversionTarget != nil {
+		return call.ConversionTarget
+	}
+	if r.Analysis.TypeCalls[call] {
+		return r.Analysis.Types[call.Function]
+	}
 	name, ok := call.Function.(*ast.Identifier)
 	if !ok {
 		return nil
