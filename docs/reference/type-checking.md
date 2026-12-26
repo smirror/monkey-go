@@ -177,10 +177,11 @@ Top-level aliases expand transparently. Generic aliases require explicit
 type arguments. See [type declarations](type-declarations.md) for forward
 references in declaration groups and rejection of alias cycles.
 
-Comma-separated multidimensional subscripts traverse the element types of
+Comma-separated and consecutive subscripts traverse the element types of
 nested collections. A read returns the leaf type or None if any coordinate
 is absent. Indexed assignments check the stored element type rather than
-the optional read result. Consecutive subscripts are rejected in the parser.
+the optional read result. `a[i][j]` is checked as `a[i, j]`, not as a
+second lookup on the possibly absent result of `a[i]`.
 See [value updates](value-updates.md).
 
 Postfix `?` is checked only in a function with a known Option or Result

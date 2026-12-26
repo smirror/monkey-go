@@ -3,7 +3,6 @@ package parser
 import (
 	"monkey-go/src/ast"
 	"monkey-go/src/lexer"
-	"strings"
 	"testing"
 )
 
@@ -16,6 +15,10 @@ func TestMultidimensionalIndexCoordinates(t *testing.T) {
 		{"matrix[i, j]", 2},
 		{"tensor[i, j+1, -k]", 3},
 		{"[[1, 2]][0, 1]", 2},
+		{"matrix[i][j]", 2},
+		{"tensor[0, 1][2]", 3},
+		{"tensor[0][1, 2]", 3},
+		{"(matrix[0])[1]", 2},
 	} {
 		t.Run(tc.source, func(t *testing.T) {
 			program := parseLocatedProgram(t, tc.source)
@@ -33,17 +36,8 @@ func TestMultidimensionalIndexCoordinates(t *testing.T) {
 	}
 }
 
-func TestChainedSubscriptsRejected(t *testing.T) {
-	for _, source := range []string{"matrix[i][j]", "matrix[0][0] = 99", "tensor[0, 1][2]", "(matrix[0])[1]"} {
-		t.Run(source, func(t *testing.T) {
-			p := New(lexer.New(source))
-			p.ParseProgram()
-			if !strings.Contains(strings.Join(p.Errors(), "\n"), "comma-separated coordinates") {
-				t.Fatalf("missing chained-subscript diagnostic: %v", p.Errors())
-			}
-		})
-	}
-	for _, source := range []string{"matrix[]", "matrix[1,]", "matrix[,1]"} {
+func TestMalformedSubscriptsRejected(t *testing.T) {
+	for _, source := range []string{"matrix[]", "matrix[1,]", "matrix[,1]", "a[0][]", "a[0][1:]", "a[0][:]"} {
 		p := New(lexer.New(source))
 		p.ParseProgram()
 		if len(p.Errors()) == 0 {

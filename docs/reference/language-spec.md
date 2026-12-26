@@ -803,11 +803,13 @@ folding of bracket slices are unsupported. For the verifier's separate
 
 ### Subscripts and indexed value updates
 
-A single pair of brackets contains one or more comma-separated coordinates:
-`array[i]`, `matrix[i, j]`, `tensor[i, j, k]`. Consecutive value subscripts
-such as `matrix[i][j]` are syntax errors. Nested array literals remain valid;
-a single subscript may still retrieve a row from a nested Array. A distinct
-rectangular Matrix requires exactly two coordinates.
+Commas and consecutive brackets describe the same coordinate path:
+`a[i][j]`, `(a[i])[j]` and `a[i, j]` are equivalent. The forms can mix,
+as in `rows[i][key, j]`. For nested Arrays and HashMaps, consecutive
+brackets show the nesting. For rectangular data, prefer `m[i, j]` and
+`t[i, j, k]`. A Matrix still requires exactly two coordinates; `m[i][j]`
+does not fetch or allocate an intermediate row. A nested Array, by
+contrast, supports `a[i]` on its own.
 
 For reads, the receiver is evaluated once, followed by the coordinates in
 order. Each intermediate lookup must be present; absence returns None without
@@ -816,7 +818,9 @@ The last coordinate uses the ordinary direct-index contract.
 Array and HashMap update paths must have a mutable root binding. They
 rebuild the changed path, evaluate indices and RHS at most once, and return
 the new leaf value. See [value updates](value-updates.md) for failure and map
-insertion rules. Range/slice selectors (for example `matrix[0:3, 0:3]`) are not supported.
+insertion rules. A slice can precede an index path (`a[1:][0]`). A slice
+is not a coordinate: `a[i][:]` and `m[0:3, 0:3]` are not supported. Check
+that the row exists before slicing it.
 
 ### Checked failure propagation
 
