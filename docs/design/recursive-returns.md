@@ -32,11 +32,22 @@ The new rule does not extend to methods, cross-module recursion or LSP state.
    declared results. Defer assignability checks involving open return variables
    until their equations are solved. A use of `f(n)` as an argument or the
    right side of an assignment is not itself evidence for what `f` returns.
-   Check even unreachable code but exclude explicit returns after an
-   unconditional exit. Also detect a cycle of mandatory calls at function
-   entry (including strict binary operands and discarded initializers).
-   This conservative check does not try to prove arbitrary nontermination.
-4. For a component of union edges every member must include all the others'
+   A fresh type variable at a polymorphic call site is different: bind it
+   to the symbolic argument so that `id(f())` still returns `R`. Thus a
+   forwarding cycle through `id` infers `Never` without a base case, or
+   `i64` with an integer base. The argument constraint does not erase the
+   result dependency. An unrelated bad declaration does not suppress growth
+   diagnostics: skip only equations or uses depending on failed results.
+4. Determine normal completion separately. Start with no known exits and
+   follow the checked statement list, distinguishing fallthrough from an
+   explicit return. Combine the alternatives of a branch and respect lazy
+   parameters. A call can prevent the next statement from executing even
+   when its result is discarded, as in `let x=n; f(x); 42`. A newly reachable
+   result wakes its callers. Each member changes at most once, so queue
+   removals are bounded by the number of members plus capture edges. This
+   analysis is conservative about unknown constructs and does not try to
+   prove arbitrary nontermination. Unreachable code is still checked.
+5. For a component of union edges every member must include all the others'
    alternatives. Their joint least solution is therefore the union of the
    terms outside the cycle, starting at `Never`. Substitute the result once
    for each member, then check the deferred uses. This keeps `f(f(n))` at
@@ -70,8 +81,8 @@ Apple M4 Pro, macOS 27.3.1, Go 1.27.5 darwin/arm64. Medians of five runs.
 |---|---|---:|---:|---:|---|
 | baseline | independent64 | 458.42 [447.10, 507.97] | 754001 | 7341 | i64 |
 | baseline | ring64 | 99.80 [97.43, 105.19] | 206915 | 1273 | rejected before inference |
-| candidate | independent64 | 403.74 [402.38, 412.92] | 754016 | 7341 | i64 |
-| candidate | ring64 | 653.53 [639.29, 665.00] | 1062036 | 10612 | i64 |
+| candidate | independent64 | 394.98 [383.70, 427.20] | 754016 | 7341 | i64 |
+| candidate | ring64 | 609.58 [607.53, 613.41] | 1063125 | 10615 | i64 |
 
 The independent case has the same median allocation count. These are separate
 runs, not evidence of a speedup. The ring now pays for checking all 64 bodies
@@ -80,4 +91,6 @@ from timing, run the benchmark once per case with `-benchtime=1x -count=1
 -covermode=count -coverprofile=...` and `-bench '^BenchmarkRecursiveReturns$/^ring64$'`
 (or `independent64`). The profile recorded 64 parameter bindings in `bodyResult`
 for both, **0 vs 1** entries into `reduceReturns`, and **0 vs 64** unifications
-in its final loop. No repeated visits to function bodies were needed.
+in its final loop. The separate `markReturnPaths` pass processed **0 vs 126**
+queue entries, with **0 vs 64** changes to `canReturn`. It reads checked
+syntax and does not repeat type checking or emit provisional diagnostics.

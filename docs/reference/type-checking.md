@@ -64,6 +64,11 @@ let add = fn(a: i64, b: i64) -> i64 { a + b };
   result after inference, not the other way around. For example,
   `fn f(x,n:i64){if n==0{x}else{f(f(x,n-1),n-1)}}` preserves the type of `x`,
   whereas `fn f(n:i64){f(f(n))}` has result `Never`, not `i64`.
+  A generic identity function preserves the recursive result dependency:
+  `fn id(x){x}; fn f(n:i64){if n==0{1}else{id(f(n-1))}}` returns `i64`.
+  Discarding the result of an unconditional recursive call does not make
+  the following statement reachable: `fn f(n:i64){let x=n;f(x);42}`
+  has result `Never`.
   A non-returning callee cannot evaluate its arguments, but their internal
   type errors are still checked. Calls whose results are discarded do not
   equate the callers' return types.

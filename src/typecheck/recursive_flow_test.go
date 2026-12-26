@@ -1,0 +1,73 @@
+package typecheck_test
+
+import (
+	"strings"
+	"testing"
+
+	"monkey-go/src/engine"
+)
+
+func TestRecursiveReturnForwarding(t *testing.T) {
+	const id = `fn id(x){x};`
+	const countdown = `fn f(n:i64){if n==0{1}else{id(f(n-1))}};`
+	const first = `fn a(n:i64){let x=n;let y=x-1;b(y);42};`
+	const second = `fn b(n:i64){let z=n;a(z);true};`
+	for _, tc := range []struct{ name, source, want string }{
+		{"identity/no-base", id + `fn f(){id(f())};f()`, "Never"},
+		{"identity/base", id + countdown + `f(2)`, "i64"},
+		{"identity/downstream", id + countdown + `f(2)+1`, "i64"},
+		{"identity/nested", id + `fn f(n:i64){if n==0{"ok"}else{id(id(f(n-1)))}};f(2)`, "String"},
+		{"identity/mutual", id + `fn a(n:i64){id(b(n))};fn b(n:i64){if n==0{true}else{id(a(n-1))}};a(2)`, "Bool"},
+		{"identity/other-parameter", `fn pick(x,y){y};fn f(n:i64){if n==0{1}else{pick(true,f(n-1))}};f(2)`, "i64"},
+		{"strict/direct", `fn f(n:i64){let x=n;f(x);42};f(1)`, "Never"},
+		{"strict/mutual", first + second + `a(1)`, "Never"},
+		{"strict/reversed", second + first + `a(1)`, "Never"},
+		{"strict/ordinary-call", id + `fn f(n:i64){let x=id(n);f(x);42};f(1)`, "Never"},
+		{"strict/initializer", `fn f(n:i64){let z=[n];f(n);42};f(1)`, "Never"},
+		{"strict/branch", `fn f(n:i64){let x=if n==0{1}else{n};f(x);42};f(1)`, "Never"},
+		{"strict/all-branches", `fn f(n:i64){if n==0{f(n)}else{f(n-1)};42};f(1)`, "Never"},
+		{"strict/separate-targets", `fn a(n:i64){if n==0{b(n)}else{c(n-1)};42};fn b(n:i64){a(n)};fn c(n:i64){a(n)};a(1)`, "Never"},
+		{"strict/one-open", `fn f(n:i64){if n==0{f(n)}else{n};42};f(1)`, "i64"},
+		{"strict/early-return", `fn f(n:i64){let x=n;if x==0{return true};f(x-1);42};f(1)`, "Union<Bool,i64>"},
+		{"strict/by-name", `fn skip(lazy n:i64){1};fn f(n:i64){let x=n;skip(f(x));42};f(1)`, "i64"},
+	} {
+		t.Run(tc.name, func(t *testing.T) { checkType(t, tc.source, tc.want) })
+	}
+}
+
+func TestRecursiveReturnIndependentDiagnostics(t *testing.T) {
+	const bad = `let bad:Bool=1;`
+	const mismatch = "cannot assign i64 to Bool"
+	const growth = "growing recursive type"
+	for _, tc := range []struct {
+		name, source string
+		messages     []string
+	}{
+		{"direct", `fn f(n:i64){` + bad + `if n==0{0}else{[f(n-1)]}}`, []string{mismatch, growth}},
+		{"mutual", `fn a(){` + bad + `b()};fn b(){[a()]}`, []string{mismatch, growth}},
+		{"mutual-reversed", `fn b(){[a()]};fn a(){` + bad + `b()}`, []string{mismatch, growth}},
+		{"argument", `fn f(n:i64){` + bad + `if n==0{true}else{f(f(n-1))}}`, []string{mismatch, "cannot assign Bool to i64"}},
+		{"identity-conflict", `fn id(x){x};fn f(n:i64){if n==0{1}else{id(f(n-1))}};let y:Bool=f(2)`, []string{mismatch}},
+		{"identity-unknown", `fn id(x){x};fn f(n:i64){if n==0{[]}else{id(f(n-1))}};f(2)`, []string{"cannot infer"}},
+		{"identity-growth", `fn id(x){x};fn f(n:i64){if n==0{0}else{[id(f(n-1))]}}`, []string{growth}},
+		{"generic-growth", `fn wrap(x){[x]};fn f(){wrap(f())}`, []string{growth}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := engine.AnalyzeTypes("returns.mk", tc.source)
+			if r.Next != nil || len(r.Diagnostics) != len(tc.messages) {
+				t.Fatalf("want %v; got %+v", tc.messages, r.Diagnostics)
+			}
+			for _, message := range tc.messages {
+				count := 0
+				for _, d := range r.Diagnostics {
+					if strings.Contains(d.Message, message) && d.Span.Source != nil {
+						count++
+					}
+				}
+				if count != 1 {
+					t.Errorf("want one %q; got %+v", message, r.Diagnostics)
+				}
+			}
+		})
+	}
+}

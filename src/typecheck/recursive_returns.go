@@ -49,10 +49,11 @@ func (c *checker) functionGroup(nodes []ast.Statement, ret *returns) *types.Type
 }
 
 type recursiveFunction struct {
-	decl  *ast.LetStatement
-	fn    *ast.FunctionLiteral
-	shape functionShape
-	body  *types.Type
+	decl      *ast.LetStatement
+	fn        *ast.FunctionLiteral
+	shape     functionShape
+	body      *types.Type
+	canReturn bool
 }
 
 func (c *checker) recursiveFunctions(group []recursiveFunction) *types.Type {
@@ -66,7 +67,6 @@ func (c *checker) recursiveFunctions(group []recursiveFunction) *types.Type {
 	c.returnUses = uses
 	// Collect symbolic return equations once. Do not rerun the checker or
 	// publish speculative Never signatures, diagnostics or specializations.
-	before := len(c.result.Diagnostics)
 	for i := range group {
 		f := &group[i]
 		if !f.shape.explicitResult {
@@ -74,13 +74,11 @@ func (c *checker) recursiveFunctions(group []recursiveFunction) *types.Type {
 		}
 	}
 	c.returnUses = uses.outer
-	if len(c.result.Diagnostics) == before {
-		c.excludeUnreachableTails(group)
-		c.solveReturns(group)
-	}
-	if len(c.result.Diagnostics) == before {
-		c.checkReturnUses(uses.pending)
-	}
+	// A bad local declaration need not invalidate an independent return
+	// equation. Only suppress constraints that depend on a failed result.
+	c.markReturnPaths(group)
+	failed := c.solveReturns(group)
+	c.checkReturnUses(uses.pending, failed)
 	for _, f := range group {
 		if f.shape.explicitResult {
 			c.functionBody(f.fn, f.shape)
@@ -105,7 +103,7 @@ func (c *checker) recursiveFunctions(group []recursiveFunction) *types.Type {
 // of union edges every member reaches every other, so their least solution
 // is the join of all non-cycle terms, starting with Never. This takes one
 // reduction per component rather than repeated substitution of growing types.
-func (c *checker) solveReturns(group []recursiveFunction) {
+func (c *checker) solveReturns(group []recursiveFunction) map[types.ID]bool {
 	vars := make(map[types.ID]int)
 	for i, f := range group {
 		if t := c.solver.Resolve(f.shape.result); !f.shape.explicitResult && t.Kind() == types.Variable {
@@ -124,19 +122,43 @@ func (c *checker) solveReturns(group []recursiveFunction) {
 		}
 		slices.Sort(edges[i])
 	}
-	before := len(c.result.Diagnostics)
+	failed := make(map[types.ID]bool)
 	components(edges, func(indices []int) {
-		if group[indices[0]].body != nil && len(c.result.Diagnostics) == before {
-			c.reduceReturns(group, indices)
+		if group[indices[0]].shape.explicitResult {
+			return
+		}
+		valid := true
+		for _, i := range indices {
+			if group[i].body == nil || dependsOnFailed(group[i].body, failed) {
+				valid = false
+			}
+		}
+		if valid && c.reduceReturns(group, indices) {
+			return
+		}
+		for _, i := range indices {
+			failed[group[i].shape.result.ID()] = true
 		}
 	})
+	return failed
+}
+
+func dependsOnFailed(t *types.Type, failed map[types.ID]bool) bool {
+	if len(failed) != 0 {
+		for id := range types.FreeVariables(t) {
+			if failed[id] {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // Bound expansion across a chain of otherwise finite equations, e.g. each
 // result duplicating the next one in a tuple. Never publish a truncated type.
 const maxRecursiveReturnBytes = 64 << 10
 
-func (c *checker) reduceReturns(group []recursiveFunction, indices []int) {
+func (c *checker) reduceReturns(group []recursiveFunction, indices []int) bool {
 	cycle := make(map[types.ID]bool)
 	for _, i := range indices {
 		if t := c.solver.Resolve(group[i].shape.result); t.Kind() == types.Variable {
@@ -158,25 +180,30 @@ func (c *checker) reduceReturns(group []recursiveFunction, indices []int) {
 			for id := range types.FreeVariables(term) {
 				if cycle[id] {
 					c.errorAt(f.decl.Name.Span(), "incompatible inferred return type: growing recursive type in %s; declare a recursive enum or struct and annotate the return", f.decl.Name.Value)
-					return
+					return false
 				}
 			}
-			terms = append(terms, term)
+			// Check nested self-reference even on a diverging path, but
+			// don't use an unreachable tail as positive result evidence.
+			if f.canReturn {
+				terms = append(terms, term)
+			}
 		}
 	}
 	result, _ := types.Join(terms...)
 	if len(result.ID()) > maxRecursiveReturnBytes {
 		name := group[indices[0]].decl.Name
 		c.errorAt(name.Span(), "recursive return type too large for %s; add a return annotation", name.Value)
-		return
+		return false
 	}
 	for _, i := range indices {
 		f := group[i]
 		if err := c.solver.Unify(f.shape.result, result); err != nil {
 			c.errorAt(f.decl.Name.Span(), "incompatible inferred return type for %s", f.decl.Name.Value)
-			return
+			return false
 		}
 	}
+	return true
 }
 
 // A use requires assignability, not equality with the result. In particular
@@ -186,6 +213,7 @@ func (c *checker) reduceReturns(group []recursiveFunction, indices []int) {
 type returnUses struct {
 	outer     *returnUses
 	variables map[types.ID]bool
+	fresh     map[types.ID]bool
 	pending   []returnUse
 }
 
@@ -196,10 +224,13 @@ type returnUse struct {
 
 // Uses are recorded inside out. Once a branch has failed its contextual
 // check, do not repeat that error on the block and its enclosing conditional.
-func (c *checker) checkReturnUses(uses []returnUse) {
+func (c *checker) checkReturnUses(uses []returnUse, unresolved map[types.ID]bool) {
 	var failed *returnUse
 	for i := range uses {
 		use := &uses[i]
+		if dependsOnFailed(use.from, unresolved) || dependsOnFailed(use.to, unresolved) {
+			continue
+		}
 		if failed != nil && use.span.Source == failed.span.Source &&
 			use.span.Start.Offset <= failed.span.Start.Offset && use.span.End.Offset >= failed.span.End.Offset &&
 			types.Equal(c.solver.Resolve(use.to), c.solver.Resolve(failed.to)) {
@@ -208,6 +239,15 @@ func (c *checker) checkReturnUses(uses []returnUse) {
 		if !c.require(use.from, use.to, use.span) {
 			failed = use
 		}
+	}
+}
+
+func (uses *returnUses) trackInstantiation(replacements map[types.ID]*types.Type) {
+	if uses.fresh == nil {
+		uses.fresh = make(map[types.ID]bool)
+	}
+	for _, variable := range replacements {
+		uses.fresh[variable.ID()] = true
 	}
 }
 
@@ -222,6 +262,14 @@ func (c *checker) deferReturnUse(from, to *types.Type, span token.Span) bool {
 		for id := range types.FreeVariables(c.solver.Resolve(t)) {
 			for scope := c.returnUses; scope != nil; scope = scope.outer {
 				if scope.variables[id] {
+					// An unbound specialization variable belongs to this call,
+					// unlike a declared parameter or captured cell. Bind it TO
+					// the symbolic argument so id(f()) still returns R, without
+					// fixing R to the type of a use site such as f(f(n)).
+					input := c.solver.Resolve(to)
+					if c.returnUses.fresh[input.ID()] && c.solver.Unify(input, from) == nil {
+						return true
+					}
 					// Replay at the innermost boundary first. If the use still
 					// depends on an outer result, require will defer it again.
 					c.returnUses.pending = append(c.returnUses.pending, returnUse{from, to, span})

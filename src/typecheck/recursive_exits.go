@@ -7,82 +7,157 @@ import (
 	"monkey-go/src/types"
 )
 
-// A result can be discarded or consumed by an operator. In that case the
-// return equations alone cannot see that every way out first requires a
-// recursive call to finish. Find cycles of mandatory calls separately. Only
-// follow a strict prefix: don't look through a branch, thunk or constructor.
-func (c *checker) excludeUnreachableTails(group []recursiveFunction) {
-	positions := make(map[semantic.BindingID]int, len(group))
+// Return types alone miss calls whose values are discarded. Compute a
+// separate least fixed point for normal completion. No body is type-checked
+// again: a newly reachable exit only wakes callers that depended on it.
+// Unknown constructs conservatively allow a return; this isn't a general
+// termination test.
+func (c *checker) markReturnPaths(group []recursiveFunction) {
+	paths := returnPaths{checker: c, members: make(map[semantic.BindingID]int), group: group}
+	var queue []int
 	for i, f := range group {
 		if !f.shape.explicitResult {
-			positions[c.binding(f.decl.Name)] = i
+			paths.members[c.binding(f.decl.Name)] = i
+			queue = append(queue, i)
 		}
 	}
-	edges := make([][]int, len(group))
-	for i, f := range group {
-		if f.shape.explicitResult || len(f.fn.Body.Statements) == 0 {
+	users := make([][]int, len(group))
+	queued := make([]bool, len(group))
+	for _, i := range queue {
+		queued[i] = true
+		a := c.result.Analysis
+		for id := range a.Frames[a.Functions[group[i].fn]].Captures {
+			if j, ok := paths.members[id]; ok {
+				users[j] = append(users[j], i)
+			}
+		}
+	}
+	for len(queue) != 0 {
+		i := queue[0]
+		queue = queue[1:]
+		queued[i] = false
+		if paths.block(group[i].fn.Body) == 0 {
 			continue
 		}
-		var expr ast.Expression
-		switch n := f.fn.Body.Statements[0].(type) {
+		group[i].canReturn = true
+		for _, j := range users[i] {
+			if !queued[j] && !group[j].canReturn {
+				queued[j] = true
+				queue = append(queue, j)
+			}
+		}
+	}
+}
+
+type returnPaths struct {
+	*checker
+	members map[semantic.BindingID]int
+	group   []recursiveFunction
+}
+
+// Zero means no exit. An explicit return escapes the surrounding sequence;
+// only a fallthrough path can reach its next statement.
+type exits uint8
+
+const (
+	continues exits = 1 << iota
+	returnsValue
+)
+
+func (e exits) then(next exits) exits {
+	if e&continues == 0 {
+		return e
+	}
+	return e&returnsValue | next
+}
+
+func (p returnPaths) block(block *ast.BlockStatement) exits {
+	paths := continues
+	if block == nil {
+		return paths
+	}
+	for _, stmt := range block.Statements {
+		if paths&continues == 0 {
+			break
+		}
+		switch n := stmt.(type) {
 		case *ast.ExpressionStatement:
-			expr = n.Expression
-		case *ast.ReturnStatement:
-			expr = n.ReturnValue
+			paths = paths.then(p.expression(n.Expression))
 		case *ast.LetStatement:
-			expr = n.Value
-		}
-		if j, ok := positions[c.strictCallee(expr)]; ok {
-			edges[i] = []int{j}
-		}
-	}
-	components(edges, func(indices []int) {
-		i := indices[0]
-		if len(indices) == 1 && (len(edges[i]) == 0 || edges[i][0] != i) {
-			return
-		}
-		for _, j := range indices {
-			group[j].body = types.NeverType
-		}
-	})
-}
-
-func (c *checker) strictCallee(expr ast.Expression) semantic.BindingID {
-	switch n := expr.(type) {
-	case *ast.CallExpression:
-		name, ok := n.Function.(*ast.Identifier)
-		if !ok {
-			return 0
-		}
-		// An argument can itself exit the enclosing function before the
-		// callee is entered. Only use simple, exit-free arguments as proof.
-		for _, arg := range n.Arguments {
-			if !simpleOperand(arg) {
-				return 0
-			}
-		}
-		return c.result.Analysis.References[name].Binding
-	case *ast.InfixExpression:
-		if token.IsStrictBinary(n.Operator) {
-			if simpleOperand(n.Left) {
-				return c.strictCallee(n.Right)
-			}
-			return c.strictCallee(n.Left)
+			paths = paths.then(p.expression(n.Value))
+		case *ast.DestructureStatement:
+			paths = paths.then(p.expression(n.Value))
+		case *ast.ReturnStatement:
+			return paths.then(p.expression(n.ReturnValue).then(returnsValue))
+		case *ast.BlockStatement:
+			paths = paths.then(p.block(n))
+		default:
+			paths |= returnsValue
 		}
 	}
-	return 0
+	return paths
 }
 
-// In particular, do not look through a block that may return from the
-// enclosing function before the next operand or the call is reached.
-func simpleOperand(expr ast.Expression) bool {
+func (p returnPaths) expression(expr ast.Expression) exits {
 	switch n := expr.(type) {
-	case *ast.Identifier, *ast.IntegerLiteral, *ast.Boolean, *ast.StringLiteral, *ast.FloatLiteral, *ast.UnitLiteral:
-		return true
+	case nil, *ast.Identifier, *ast.IntegerLiteral, *ast.Boolean, *ast.StringLiteral, *ast.FloatLiteral, *ast.UnitLiteral, *ast.FunctionLiteral:
+		return continues
 	case *ast.PrefixExpression:
-		return simpleOperand(n.Right)
+		return p.expression(n.Right)
 	case *ast.InfixExpression:
-		return token.IsStrictBinary(n.Operator) && simpleOperand(n.Left) && simpleOperand(n.Right)
+		right := p.expression(n.Right)
+		if token.IsLogical(n.Operator) {
+			right |= continues
+		}
+		return p.expression(n.Left).then(right)
+	case *ast.IfExpression:
+		return p.expression(n.Condition).then(p.block(n.Consequence) | p.block(n.Alternative))
+	case *ast.MatchExpression:
+		var branches exits
+		for _, arm := range n.Arms {
+			branches |= p.expression(arm.Guard).then(p.block(arm.Body))
+		}
+		return p.expression(n.Subject).then(branches)
+	case *ast.CallExpression:
+		return p.callPaths(n)
+	case *ast.TupleLiteral:
+		return p.elements(n.Elements)
+	case *ast.ArrayLiteral:
+		return p.elements(n.Elements)
+	case *ast.MatrixLiteral:
+		return p.elements(n.Elements)
+	case *ast.FieldExpression:
+		return p.expression(n.Left)
 	}
-	return false
+	return continues | returnsValue
+}
+
+func (p returnPaths) elements(elements []ast.Expression) exits {
+	paths := continues
+	for _, element := range elements {
+		paths = paths.then(p.expression(element))
+	}
+	return paths
+}
+
+func (p returnPaths) callPaths(n *ast.CallExpression) exits {
+	paths := p.expression(n.Function)
+	modes := p.result.CallModes[n]
+	if len(modes) != len(n.Arguments) {
+		return paths.then(continues | returnsValue)
+	}
+	for i, arg := range n.Arguments {
+		if modes[i] == semantic.Eager {
+			paths = paths.then(p.expression(arg))
+		}
+	}
+	if name, ok := n.Function.(*ast.Identifier); ok {
+		if j, found := p.members[p.result.Analysis.References[name].Binding]; found && !p.group[j].canReturn {
+			return paths.then(0)
+		}
+	}
+	if p.nodes[n].Kind() == types.Never {
+		return paths.then(0)
+	}
+	return paths
 }
