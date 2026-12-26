@@ -38,10 +38,17 @@ func (c *checker) checkExpressionResult(node ast.Expression, before int) bool {
 	if len(c.result.Diagnostics) == before {
 		return true
 	}
-	// Once a call has a signature, its result constraint is independent of
-	// argument errors. Keep suppressing cascades from failed expressions.
-	call, ok := node.(*ast.CallExpression)
-	return ok && c.result.callSignatures[call] != nil
+	// A known signature fixes a call's result independently of argument
+	// errors. Likewise, an if without an else yields Unit on fallthrough,
+	// independently of errors in its body. Avoid rechecking branch joins.
+	switch n := node.(type) {
+	case *ast.CallExpression:
+		return c.result.callSignatures[n] != nil
+	case *ast.IfExpression:
+		return n.Alternative == nil
+	default:
+		return false
+	}
 }
 
 // These expressions already check every value-producing block against the

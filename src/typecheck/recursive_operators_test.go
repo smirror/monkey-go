@@ -61,6 +61,19 @@ func TestRecursiveReturnGenericEquality(t *testing.T) {
 	checkBoolAdditionError(t, `fn f(){let x:i64=(f()+1)+true;x};f()`)
 }
 
+func TestRecursiveReturnIndependentUnitResult(t *testing.T) {
+	for _, mode := range []string{"", "lazy "} {
+		source := `fn take(` + mode + `x:Bool){0};take(if true{let bad:i64="s"})`
+		r := engine.AnalyzeTypes("unit.mk", source)
+		if r.Next != nil || len(r.Diagnostics) != 2 ||
+			r.Diagnostics[0].Message != "cannot assign String to i64" ||
+			r.Diagnostics[1].Message != "cannot assign Unit to Bool" ||
+			r.Diagnostics[1].Span.Start.Offset != strings.Index(source, "if true") {
+			t.Errorf("%s: expected an initializer error and an independent Unit mismatch, got %+v", source, r.Diagnostics)
+		}
+	}
+}
+
 func TestRecursiveReturnCallDiagnosticSites(t *testing.T) {
 	for _, source := range []string{
 		`fn foo(n:i64)->i64{1};false && foo("bad")`,
