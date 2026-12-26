@@ -75,8 +75,11 @@ let add = fn(a: i64, b: i64) -> i64 { a + b };
   `if n==0{return 1}; b(n); true` returns only `i64`: the early return is
   reachable, but the call to `b` cannot reach the `Bool` tail. This holds
   inside composite values too: `(if n==0{1}else{b(n);true},0)` has type
-  `Tuple<i64,i64>`. If call modes, input types or non-returning call sites
-  do not stabilize within four checking passes, add an explicit annotation.
+  `Tuple<i64,i64>`. Replacing `b(n);true` with `flag(b(n))` gives the same
+  result for `fn flag(x:i64){true}`: the argument must finish before `flag`
+  runs. A `lazy` parameter does not impose that requirement. If call modes,
+  input types or non-returning expression sites do not stabilize within
+  four checking passes, add an explicit annotation.
   A non-returning callee cannot evaluate its arguments, but their internal
   type errors are still checked. Calls whose results are discarded do not
   equate the callers' return types.

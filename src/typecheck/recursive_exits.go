@@ -8,17 +8,17 @@ import (
 )
 
 // A mixed component can hide a non-returning call inside a tuple, a
-// polymorphic argument or any other expression. Reconcile call sites in a
+// polymorphic argument or any other expression. Reconcile strict parents in a
 // fresh checker so the ordinary rules construct all enclosing types and
 // specializations from live operands. No type variables cross passes.
 type recursiveExitHints struct {
-	known, found map[*ast.CallExpression]bool
+	known, found map[ast.Expression]bool
 }
 
 // Compute the least fixed point for normal completion. A newly reachable
 // exit only wakes callers that depended on it. This pass reads checked syntax;
 // it neither type-checks a body again nor emits provisional diagnostics.
-func (c *checker) markReturnPaths(group []recursiveFunction) []*ast.CallExpression {
+func (c *checker) markReturnPaths(group []recursiveFunction) []ast.Expression {
 	paths := returnPaths{checker: c, members: make(map[semantic.BindingID]int), group: group}
 	var queue []int
 	for i, f := range group {
@@ -74,7 +74,7 @@ type returnPaths struct {
 	collect   bool
 	explicit  *types.Type
 	locals    map[semantic.BindingID]localExit
-	divergent []*ast.CallExpression
+	divergent []ast.Expression
 }
 
 type localExit struct {
@@ -207,6 +207,12 @@ func (p *returnPaths) expression(expr ast.Expression) *types.Type {
 		return p.block(n.Body)
 	}
 	if !p.operands(expr) {
+		// A strict parent cannot produce its declared type when an operand
+		// cannot finish. Record the whole chain, not just the recursive leaf.
+		// Recompute from operands, never from this expression's prior hint.
+		if p.collect {
+			p.divergent = append(p.divergent, expr)
+		}
 		return nil
 	}
 	return p.value(expr)
@@ -282,9 +288,6 @@ func (p *returnPaths) callPaths(n *ast.CallExpression) bool {
 	}
 	if name, ok := n.Function.(*ast.Identifier); ok {
 		if j, found := p.members[p.result.Analysis.References[name].Binding]; found {
-			if !p.group[j].canReturn && p.collect {
-				p.divergent = append(p.divergent, n)
-			}
 			return p.group[j].canReturn
 		}
 	}

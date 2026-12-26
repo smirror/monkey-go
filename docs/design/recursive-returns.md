@@ -74,10 +74,13 @@ The new rule does not extend to methods, cross-module recursion or LSP state.
    For instance, `(if n==0{1}else{b(n);true},0)` must use `i64` in the first
    position if `b` never returns. Do not try to repair just the outer type:
    operators, container elements and generic specializations may already
-   have used the stale union. Pass the divergent call sites (not types) to
-   the existing call-mode reconciliation loop. Rebuild from the original
-   state, checking each call and its arguments before using `Never` at that
-   site. Growth errors must not be erased by this substitution. Only a pass
+   have used the stale union. Pass the non-returning expression sites (not
+   types) to the existing call-mode reconciliation loop. Include enclosing
+   strict operands: `flag(b(n))` cannot return `Bool` if eager evaluation of
+   `b(n)` never finishes. A by-name argument or the right side of a logical
+   operator need not execute. Rebuild from the original state, checking all
+   operands before using `Never` at each confirmed site. Growth errors
+   must not be erased by this substitution. Only a pass
    that independently confirms the same sites can publish a result. The
    existing four-pass limit rejects instability rather than approximating.
 
@@ -105,9 +108,9 @@ Apple M4 Pro, macOS 27.3.1, Go 1.27.5 darwin/arm64. Medians of five runs.
 |---|---|---:|---:|---:|---|
 | baseline | independent64 | 458.42 [447.10, 507.97] | 754001 | 7341 | i64 |
 | baseline | ring64 | 99.80 [97.43, 105.19] | 206915 | 1273 | rejected before inference |
-| candidate | independent64 | 443.73 [438.65, 454.32] | 754048 | 7341 | i64 |
-| candidate | ring64 | 727.07 [714.51, 762.81] | 1064285 | 10622 | i64 |
-| candidate | mixedTuple | 75.64 [73.22, 77.76] | 123166 | 1512 | i64 |
+| candidate | independent64 | 424.11 [417.39, 443.82] | 754048 | 7341 | i64 |
+| candidate | ring64 | 676.09 [663.52, 754.14] | 1064285 | 10622 | i64 |
+| candidate | mixedTuple | 71.47 [70.65, 75.13] | 123310 | 1512 | i64 |
 
 The independent case has the same median allocation count. These are separate
 runs, not evidence of a speedup. The ring now pays for checking all 64 bodies

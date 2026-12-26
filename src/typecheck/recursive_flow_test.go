@@ -122,6 +122,33 @@ func TestRecursiveReturnCompositePaths(t *testing.T) {
 	}
 }
 
+func TestRecursiveReturnStrictOperands(t *testing.T) {
+	const flag = `fn flag(x:i64){true};`
+	const b = `fn b(n:i64){b(n);a(n)};`
+	for _, tc := range []struct{ name, helpers, expr, use, want string }{
+		{"tuple", flag, `flag(b(n))`, `a(0)`, "Tuple<i64,i64>"},
+		{"diverges", flag, `flag(b(n))`, `b(1)`, "Never"},
+		{"matching", flag, `flag(b(n))`, `let x:i64=a(0)[0];x`, "i64"},
+		{"downstream", flag, `flag(b(n))`, `a(0)[0]+1`, "i64"},
+		{"untyped-parameter", `fn flag(x){true};`, `flag(b(n))`, `a(0)`, "Tuple<i64,i64>"},
+		{"alias", flag + `let g=flag;`, `g(b(n))`, `a(0)`, "Tuple<i64,i64>"},
+		{"nested", flag + `fn name(x:Bool){"ok"};`, `name(flag(b(n)))`, `a(0)`, "Tuple<i64,i64>"},
+		{"second", `fn pick(x:Bool,y:i64){x};`, `pick(true,b(n))`, `a(0)`, "Tuple<i64,i64>"},
+		{"direct", ``, `(fn(x:i64){true})(b(n))`, `a(0)`, "Tuple<i64,i64>"},
+		{"array", flag, `[flag(b(n))]`, `a(0)`, "Tuple<i64,i64>"},
+		{"hash", flag, `{"x":flag(b(n))}`, `a(0)`, "Tuple<i64,i64>"},
+		{"lazy", `fn flag(lazy x:i64){true};`, `flag(b(n))`, `a(0)`, "Tuple<Union<Bool,i64>,i64>"},
+		{"short-circuit", flag, `n==1 || flag(b(n))`, `a(0)`, "Tuple<Union<Bool,i64>,i64>"},
+	} {
+		a := `fn a(n:i64){(if n==0{1}else{` + tc.expr + `},0)};`
+		for order, decls := range []string{a + b, b + a} {
+			t.Run(tc.name+[]string{"/forward", "/reverse"}[order], func(t *testing.T) {
+				checkType(t, tc.helpers+decls+tc.use, tc.want)
+			})
+		}
+	}
+}
+
 func TestRecursiveReturnIndependentDiagnostics(t *testing.T) {
 	const bad = `let bad:Bool=1;`
 	const mismatch = "cannot assign i64 to Bool"
@@ -131,6 +158,15 @@ func TestRecursiveReturnIndependentDiagnostics(t *testing.T) {
 		messages     []string
 	}{
 		{"direct", `fn f(n:i64){` + bad + `if n==0{0}else{[f(n-1)]}}`, []string{mismatch, growth}},
+		// Unlike flag(b(n)), directly embedding b's result in a constructor
+		// forms a structural cycle that must still be rejected before pruning.
+		{"strict-array-growth", `fn a(n:i64){(if n==0{1}else{[b(n)]},0)};fn b(n:i64){b(n);a(n)}`, []string{growth}},
+		{"strict-array-growth-reverse", `fn b(n:i64){b(n);a(n)};fn a(n:i64){(if n==0{1}else{[b(n)]},0)}`, []string{growth}},
+		{"strict-hash-growth", `fn a(n:i64){(if n==0{1}else{{"x":b(n)}},0)};fn b(n:i64){b(n);a(n)}`, []string{growth}},
+		{"strict-hash-growth-reverse", `fn b(n:i64){b(n);a(n)};fn a(n:i64){(if n==0{1}else{{"x":b(n)}},0)}`, []string{growth}},
+		{"strict-conflict", `fn flag(x:i64){true};fn a(n:i64){(if n==0{1}else{flag(b(n))},0)};fn b(n:i64){b(n);a(n)};let y:Bool=a(0)[0]`, []string{mismatch}},
+		{"strict-unknown", `fn flag(x:i64){true};fn a(n:i64){(if n==0{[]}else{flag(b(n))},0)};fn b(n:i64){b(n);a(n)};a(0)`, []string{"cannot infer"}},
+		{"strict-later-error", `fn flag(x:i64,y:Bool){true};fn a(n:i64){(if n==0{1}else{flag(b(n),1)},0)};fn b(n:i64){b(n);a(n)};a(0)`, []string{mismatch}},
 		{"composite-conflict", `fn a(n:i64){(if n==0{1}else{b(n);true},0)};fn b(n:i64){b(n);a(n)};let x:Bool=a(0)[0]`, []string{mismatch}},
 		{"composite-unknown", `fn a(n:i64){(if n==0{[]}else{b(n);true},0)};fn b(n:i64){b(n);a(n)};a(0)`, []string{"cannot infer"}},
 		{"composite-bad-arg", `fn a(n:i64){(if n==0{1}else{b("bad");true},0)};fn b(n:i64){b(n);a(n)};a(0)`, []string{"cannot assign String to i64"}},

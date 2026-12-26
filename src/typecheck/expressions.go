@@ -12,7 +12,13 @@ func (c *checker) expression(node ast.Expression, expected *types.Type, ret *ret
 	}
 	wanted := c.solver.Resolve(expected)
 	before := len(c.result.Diagnostics)
-	actual:=c.infer(node,wanted,ret)
+	actual := c.infer(node, wanted, ret)
+	// Check all operands first, including diagnostics in unreachable syntax.
+	// Apply confirmed non-completion before the parent uses the result for
+	// construction, contextual specialization or assignability.
+	if actual != nil && c.exitHints.known[node] {
+		actual = types.NeverType
+	}
 	typ := c.specializeForContext(actual, wanted,node.Span())
 	if actual.Kind()==types.Quantified && typ.Kind()==types.Function {c.result.polymorphicSources[node]=actual;c.result.specializedValues[node]=typ}
 	typ=c.coerceDynamic(node,typ,wanted)

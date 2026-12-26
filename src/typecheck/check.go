@@ -206,7 +206,7 @@ func (r *memberModeReconciliation) checkPass(program *ast.Program, previous *Sta
 	c.finish()
 	r.exits.found = c.exitHints.found
 	if !maps.Equal(r.exits.known, r.exits.found) {
-		// A provisional pass supplies call sites, not published types or
+		// A provisional pass supplies expression sites, not published types or
 		// inferred parameter shapes from unreachable alternatives.
 		return result
 	}

@@ -25,13 +25,7 @@ func (c *checker) call(node *ast.CallExpression, expected *types.Type, ret *retu
 		return c.directCall(node, fn, expected, ret)
 	}
 	fn := c.expression(node.Function, nil, ret)
-	result := c.callFunction(node, fn, ret)
-	// Always check the callee and arguments. A confirmed divergent call
-	// contributes no value to its enclosing expression, at any depth.
-	if result != nil && c.exitHints.known[node] {
-		return types.NeverType
-	}
-	return result
+	return c.callFunction(node, fn, ret)
 }
 
 func (c *checker) builtinName(expr ast.Expression) string {
@@ -69,12 +63,34 @@ func (c *checker) callFunction(node *ast.CallExpression, fn *types.Type, ret *re
 		return nil
 	}
 	modes := make([]semantic.ArgumentMode, len(params))
+	diverges := false
 	for i, param := range params {
 		modes[i] = parameterMode(param.ByName)
-		c.argument(node.Arguments[i], param.Type, modes[i], ret)
+		actual := c.argument(node.Arguments[i], param.Type, modes[i], ret)
+		// Still check later arguments and record the full call signature.
+		if modes[i] == semantic.Eager && actual.Kind() == types.Never {
+			diverges = true
+		}
 	}
 	c.result.CallModes[node] = modes
-	c.result.callSignatures[node]=fn
+	c.result.callSignatures[node] = fn
+	if diverges {
+		// Never is assignable without unification. After checking all other
+		// arguments, close only still-free, call-local specializations for
+		// these missing inputs. Never constrain a parameter of the caller.
+		if c.returnUses != nil {
+			for i, param := range params {
+				input := c.solver.Resolve(param.Type)
+				if modes[i] == semantic.Eager && c.nodes[node.Arguments[i]].Kind() == types.Never &&
+					input.Kind() == types.Variable && c.returnUses.fresh[input.ID()] {
+					if err := c.solver.Unify(input, types.NeverType); err != nil {
+						c.errorAt(node.Arguments[i].Span(), "cannot infer type for non-returning argument")
+					}
+				}
+			}
+		}
+		return types.NeverType
+	}
 	return c.solver.Resolve(fn.Arguments()[0])
 }
 

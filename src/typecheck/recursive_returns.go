@@ -83,10 +83,10 @@ func (c *checker) recursiveFunctions(group []recursiveFunction) *types.Type {
 	// must not erase the constructor cycle that made this group ill typed.
 	if !growing && len(divergent) != 0 {
 		if c.exitHints.found == nil {
-			c.exitHints.found = make(map[*ast.CallExpression]bool)
+			c.exitHints.found = make(map[ast.Expression]bool)
 		}
-		for _, call := range divergent {
-			c.exitHints.found[call] = true
+		for _, expr := range divergent {
+			c.exitHints.found[expr] = true
 		}
 	}
 	c.checkReturnUses(uses.pending, failed)
