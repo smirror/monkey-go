@@ -6,6 +6,16 @@ import (
 	"testing"
 )
 
+func TestStringTypeIsNotAConversion(t *testing.T) {
+	assertDiagnostic(t, `String(42)`, "use string(value)")
+	result := accepted(t, `fn String(x) { x }; String(42)`, nil)
+	call := expressionAt(result, 1).(*ast.CallExpression)
+	if result.TypeCalls[call] {
+		t.Fatal("a user-defined String must resolve as a value")
+	}
+	accepted(t, `i64(42); f64(42)`, nil)
+}
+
 func TestTypeAliasPreservesCallableModes(t *testing.T) {
 	result := accepted(t, "alias F = fn<T>(lazy T)->T; let mut f: F = fn<U>(lazy x: U)->U { x }; f<i64>(42)", nil)
 	call := expressionAt(result, 2).(*ast.CallExpression)

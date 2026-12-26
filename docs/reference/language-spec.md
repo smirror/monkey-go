@@ -154,7 +154,8 @@ fn(lazy i64) -> String, (fn(i64) -> i64) | None.
 The collection and Option shorthand is normalized to the existing named type
 constructors: `[T]` = `Array<T>`, `[T;]` = `Matrix<T>`, `{K: V}` = `HashMap<K,V>`,
 `(A, B)` = `Tuple<A,B>`, `T?` = `Option<T>`.
-Both spellings are valid; there is no new runtime type or nullable reference.
+`Tensor<T,1>` and `Tensor<T,2>` also resolve to `Array<T>` and `Matrix<T>`,
+respectively. These spellings do not introduce new runtime types or nullable references.
 `[T;]` denotes a rectangular rank-two Matrix, not a fixed-length Array.
 `[[T]]` remains an Array of Arrays. `[T; N]` is not a type annotation.
 `()` denotes Unit, `(T)` groups, and `(T,)` denotes a singleton tuple.

@@ -7,7 +7,7 @@ func TestDefinedConstantsAcrossSubmissions(t *testing.T){
 	executeTypedWant(t,s,`type Count=u8;const a:Count=20;const b=Count(22);const total=a+b;total`,"Count(42)")
 	executeTypedWant(t,s,`const raw=u8(total);raw`,"42")
 	executeTypedWant(t,s,`const xs:Array<Count>=[a,b];let mut ys=xs;ys[0]=1;(xs,ys)`,"([Count(20), Count(22)], [Count(1), Count(22)])")
-	executeTypedWant(t,s,`type Label=String;type Safe=Label;const x:Safe="a";const y=Safe("b");const z=x+y;(z,String(Label(z)))`,"(Safe(Label(ab)), ab)")
+	executeTypedWant(t,s,`type Label=String;type Safe=Label;const x:Safe="a";const y=Safe("b");const z=x+y;(z,string(Label(z)))`,"(Safe(Label(ab)), ab)")
 	executeTypedWant(t,s,`type Flag=Bool;const f:Flag=true;const g=Bool(f);const n=if g{1}else{1/0};n`,"1")
 	typedFailureWant(t,s,`const total=Count(255)+1`,"constant evaluation: integer overflow")
 	executeTypedWant(t,s,"total","Count(42)")

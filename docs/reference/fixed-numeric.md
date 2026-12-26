@@ -59,14 +59,13 @@ an arithmetic operation with a known non-default operand may fit that
 operand's width. Computed expressions and variables do not change width
 implicitly, including widening.
 
-Use the destination type name directly: Type(value) for every supported
-numeric width and String(value) for scalar formatting. The standard
-functions int(value), float(value) and string(value) are equivalent to
-i64(value), f64(value) and String(value), respectively. Inputs may be supported integers/floats, Bool or decimal
-String. Integer conversions truncate finite floats toward zero and
+Use the destination type name directly for every supported numeric width.
+`int(value)` is equivalent to `i64(value)` and `float(value)` to `f64(value)`.
+Use `string(value)` for scalar formatting. Numeric conversions accept
+supported integers/floats, Bool or decimal String. Integer conversions truncate finite floats toward zero and
 check the target range. Decimal integer strings require integer syntax.
 f32 conversions round to nearest even and reject nonfinite results;
-decimal text is parsed directly. i64(), f64() and String() accept all
+decimal text is parsed directly. `i64()`, `f64()` and `string()` accept all
 implemented widths, retaining their existing targets. i64() rejects
 values outside i64. Closed scalar aliases can also name conversion targets
 in checked source. A bare type name is not a first-class function value. Positional indices and range() still require i64.
