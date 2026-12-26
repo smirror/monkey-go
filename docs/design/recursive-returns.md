@@ -54,11 +54,13 @@ The new rule does not extend to methods, cross-module recursion or LSP state.
    prove arbitrary nontermination. Unreachable code is still checked.
 5. Check the original equations for cycles through a constructor, even
    in unreachable code. Only equations with a nested dependency need this
-   additional graph check. Then replace each non-returning equation with
-   `Never` and remove its outgoing edges **before** computing the solution
-   components. For example, `b(n); a(n)` in `b` cannot connect `a`'s result
-   to `b`. Discarding just the concrete terms of `b` would still let its
-   unreachable tail combine otherwise distinct results.
+   additional graph check. Once normal completion is known, collect the
+   reachable result terms from checked syntax. Keep explicit returns separate
+   from fallthrough: in `if n==0{return 1}; b(n); true`, a non-returning `b`
+   leaves only `1`, not `true`. A branch with no fallthrough cannot contribute
+   a tail or enable a later return. A function with no exits gets `Never`.
+   Rebuild dependencies for changed equations **before** computing solution
+   components. Otherwise an unreachable tail could combine distinct results.
 6. For a component of union edges every member must include all the others'
    alternatives. Their joint least solution is therefore the union of the
    terms outside the cycle, starting at `Never`. Substitute the result once
@@ -92,8 +94,8 @@ Apple M4 Pro, macOS 27.3.1, Go 1.27.5 darwin/arm64. Medians of five runs.
 |---|---|---:|---:|---:|---|
 | baseline | independent64 | 458.42 [447.10, 507.97] | 754001 | 7341 | i64 |
 | baseline | ring64 | 99.80 [97.43, 105.19] | 206915 | 1273 | rejected before inference |
-| candidate | independent64 | 416.00 [412.05, 427.30] | 754016 | 7341 | i64 |
-| candidate | ring64 | 659.87 [658.63, 668.62] | 1063141 | 10616 | i64 |
+| candidate | independent64 | 452.10 [423.81, 475.40] | 754016 | 7341 | i64 |
+| candidate | ring64 | 712.70 [708.13, 724.58] | 1064253 | 10622 | i64 |
 
 The independent case has the same median allocation count. These are separate
 runs, not evidence of a speedup. The ring now pays for checking all 64 bodies
@@ -103,5 +105,6 @@ from timing, run the benchmark once per case with `-benchtime=1x -count=1
 (or `independent64`). The profile recorded 64 parameter bindings in `bodyResult`
 for both, **0 vs 1** entries into `reduceReturns`, and **0 vs 64** unifications
 in its final loop. The separate `markReturnPaths` pass processed **0 vs 126**
-queue entries, with **0 vs 64** changes to `canReturn`. It reads checked
-syntax and does not repeat type checking or emit provisional diagnostics.
+queue entries, with **0 vs 64** changes to `canReturn` and **0 vs 64** final
+collections of reachable exits. These traversals read checked syntax; they
+do not repeat type checking or emit provisional diagnostics.

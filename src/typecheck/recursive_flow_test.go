@@ -47,6 +47,7 @@ func TestRecursiveReturnForwarding(t *testing.T) {
 func TestRecursiveReturnMixedComponents(t *testing.T) {
 	const a = `fn a(n:i64){if n==0{1}else{b(n)}};`
 	const b = `fn b(n:i64){b(n);a(n)};`
+	const partial = `fn a(n:i64){if n==0{return 1};b(n);true};`
 	const bridge = `fn b(n:i64){b(n);c(n)};`
 	const c = `fn c(n:i64){if n==0{true}else{a(n)}};`
 	for _, tc := range []struct{ name, first, rest, use, want, failure string }{
@@ -58,6 +59,23 @@ func TestRecursiveReturnMixedComponents(t *testing.T) {
 		{"argument", a, b, `b("bad")`, "", "cannot assign String to i64"},
 		{"downstream", a, b, `let x:Bool=b(1);42`, "Never", ""},
 		{"dead-error", a, b, `fn g(x:i64){x};b(1)(g("bad"))`, "", "cannot assign String to i64"},
+		{"partial/base", partial, b, `a(0)`, "i64", ""},
+		{"partial/diverges", partial, b, `b(1)`, "Never", ""},
+		{"partial/downstream", partial, b, `a(0)+1`, "i64", ""},
+		{"partial/matching", partial, b, `let x:i64=a(0);x`, "i64", ""},
+		{"partial/conflict", partial, b, `let x:Bool=a(0)`, "", "cannot assign i64 to Bool"},
+		{"partial/unknown", `fn a(n:i64){if n==0{return []};b(n);true};`, b, `a(0)`, "", "cannot infer"},
+		{"partial/explicit", `fn a(n:i64){if n==0{return 1};b(n);return true};`, b, `a(0)`, "i64", ""},
+		{"partial/if", `fn a(n:i64){if n==0{1}else{b(n);true}};`, b, `a(0)`, "i64", ""},
+		{"partial/return-if", `fn a(n:i64){return if n==0{1}else{b(n);true}};`, b, `a(0)`, "i64", ""},
+		{"partial/match", `fn a(n:i64){match n {0=>1,_=>{b(n);true}}};`, b, `a(0)`, "i64", ""},
+		{"partial/initializer", `fn a(n:i64){let x=if n==0{return 1}else{b(n)};true};`, b, `a(0)`, "i64", ""},
+		{"partial/binding", `fn a(n:i64){let x=if n==0{1}else{b(n);true};x};`, b, `a(0)+1`, "i64", ""},
+		{"partial/nested", `fn a(n:i64){if n==0{return 1};if true{b(n)};true};`, b, `a(0)`, "i64", ""},
+		{"partial/strict-order", `fn a(n:i64){if n==0{return 1};(b(n),if n>0{return true}else{0});false};`, b, `a(0)`, "i64", ""},
+		{"partial/dead-error", `fn a(n:i64){if n==0{return 1};b(n);let x:Bool=1};`, b, `a(0)`, "", "cannot assign i64 to Bool"},
+		{"partial/live-tail", `fn a(n:i64){if n==0{return 1};if n>1{b(n)};true};`, b, `a(1)`, "Union<Bool,i64>", ""},
+		{"partial/live-call", partial, `fn b(n:i64){if n==1{0}else{a(n)}};`, `a(1)`, "Union<Bool,i64>", ""},
 		{"bridge-source", a, bridge + c, `a(0)`, "i64", ""},
 		{"bridge-diverges", a, bridge + c, `b(1)`, "Never", ""},
 		{"bridge-user", a, bridge + c, `c(0)`, "Union<Bool,i64>", ""},

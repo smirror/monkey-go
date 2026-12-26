@@ -11,8 +11,11 @@ const odd = `fn isOdd(n:i64){if n==0{false}else{isEven(n-1)}};`
 func TestRecursiveReturnEngineParity(t *testing.T) {
 	const base = `fn a(n:i64){if n==0{1}else{b(n)}};`
 	const diverges = `fn b(n:i64){b(n);a(n)};`
+	const partial = `fn a(n:i64){if n==0{return 1};b(n);true};`
 	for _, tc := range []struct{ source, stdout, failure string }{
 		{even + odd + `print(isEven(42))`, "true\n", ""},
+		{partial + diverges + `print(a(0)+1)`, "2\n", ""},
+		{diverges + partial + `print(a(0)+1)`, "2\n", ""},
 		{base + diverges + `fn unused()->Bool{b(1)};print(a(0)+1)`, "2\n", ""},
 		{diverges + base + `fn unused()->Bool{b(1)};print(a(0)+1)`, "2\n", ""},
 		{base + diverges + `fn g(x:i64){x};b(1)(g("bad"))`, "", "cannot assign String to i64"},

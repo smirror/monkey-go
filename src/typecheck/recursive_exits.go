@@ -7,11 +7,9 @@ import (
 	"monkey-go/src/types"
 )
 
-// Return types alone miss calls whose values are discarded. Compute a
-// separate least fixed point for normal completion. No body is type-checked
-// again: a newly reachable exit only wakes callers that depended on it.
-// Unknown constructs conservatively allow a return; this isn't a general
-// termination test.
+// Compute the least fixed point for normal completion. A newly reachable
+// exit only wakes callers that depended on it. This pass reads checked syntax;
+// it neither type-checks a body again nor emits provisional diagnostics.
 func (c *checker) markReturnPaths(group []recursiveFunction) {
 	paths := returnPaths{checker: c, members: make(map[semantic.BindingID]int), group: group}
 	var queue []int
@@ -36,7 +34,7 @@ func (c *checker) markReturnPaths(group []recursiveFunction) {
 		i := queue[0]
 		queue = queue[1:]
 		queued[i] = false
-		if paths.block(group[i].fn.Body) == 0 {
+		if paths.bodyExits(group[i].fn.Body) == nil {
 			continue
 		}
 		group[i].canReturn = true
@@ -47,93 +45,172 @@ func (c *checker) markReturnPaths(group []recursiveFunction) {
 			}
 		}
 	}
+	// The first exit found by the worklist need not be the last. With all
+	// callees settled, collect each reachable explicit return and normal tail.
+	paths.collect = true
+	for i, f := range group {
+		if f.body == nil {
+			continue
+		}
+		group[i].reachable = types.NeverType
+		if f.canReturn {
+			group[i].reachable = paths.bodyExits(f.fn.Body)
+		}
+	}
 }
 
 type returnPaths struct {
 	*checker
-	members map[semantic.BindingID]int
-	group   []recursiveFunction
+	members  map[semantic.BindingID]int
+	group    []recursiveFunction
+	collect  bool
+	explicit *types.Type
+	locals   map[semantic.BindingID]localExit
 }
 
-// Zero means no exit. An explicit return escapes the surrounding sequence;
-// only a fallthrough path can reach its next statement.
-type exits uint8
+type localExit struct {
+	checked, reachable *types.Type
+}
 
-const (
-	continues exits = 1 << iota
-	returnsValue
-)
+// A nil path has no fallthrough. Explicit returns accumulate separately:
+// a return in one branch cannot make the next statement reachable in another.
+func (p *returnPaths) bodyExits(body *ast.BlockStatement) *types.Type {
+	p.explicit = nil
+	p.locals = nil
+	tail := p.block(body)
+	return p.merge(p.explicit, tail)
+}
 
-func (e exits) then(next exits) exits {
-	if e&continues == 0 {
-		return e
+func (p *returnPaths) merge(a, b *types.Type) *types.Type {
+	if a == nil {
+		return b
 	}
-	return e&returnsValue | next
+	if b == nil || !p.collect || types.Equal(a, b) {
+		return a
+	}
+	return p.join(a, b)
 }
 
-func (p returnPaths) block(block *ast.BlockStatement) exits {
-	paths := continues
+func (p *returnPaths) value(node ast.Node) *types.Type {
+	t := p.nodes[node]
+	if t.Kind() == types.Never {
+		return nil
+	}
+	if t == nil {
+		// Some syntax (e.g. a type used as a callee) has no value entry.
+		return types.UnitType
+	}
+	return t
+}
+
+func (p *returnPaths) block(block *ast.BlockStatement) *types.Type {
+	last := types.UnitType
 	if block == nil {
-		return paths
+		return last
 	}
 	for _, stmt := range block.Statements {
-		if paths&continues == 0 {
+		if last == nil {
 			break
 		}
 		switch n := stmt.(type) {
 		case *ast.ExpressionStatement:
-			paths = paths.then(p.expression(n.Expression))
+			last = p.expression(n.Expression)
 		case *ast.LetStatement:
-			paths = paths.then(p.expression(n.Value))
+			last = p.expression(n.Value)
+			if last == nil {
+				break
+			}
+			if n.Name.Annotation != nil || !types.Equal(p.nodes[n.Value], p.nodes[n]) {
+				last = p.value(n)
+			} else if p.collect && !n.Mutable && !types.Equal(last, p.nodes[n]) {
+				// A local alias must not reintroduce a discarded branch. Keep
+				// contextual specializations and flow-narrowed reads intact.
+				if p.locals == nil {
+					p.locals = make(map[semantic.BindingID]localExit)
+				}
+				p.locals[p.binding(n.Name)] = localExit{p.nodes[n], last}
+			}
 		case *ast.DestructureStatement:
-			paths = paths.then(p.expression(n.Value))
+			last = p.expression(n.Value)
+			if last != nil && n.Annotation != nil {
+				last = p.value(n)
+			}
 		case *ast.ReturnStatement:
-			return paths.then(p.expression(n.ReturnValue).then(returnsValue))
+			value := p.expression(n.ReturnValue)
+			p.explicit = p.merge(p.explicit, value)
+			return nil
 		case *ast.BlockStatement:
-			paths = paths.then(p.block(n))
+			last = p.block(n)
 		case *ast.ForInStatement:
-			paths = paths.then(p.loop(n.Iterable, n.Body))
+			last = p.loop(n.Iterable, n.Body)
 		case *ast.WhileStatement:
-			paths = paths.then(p.loop(n.Condition, n.Body))
+			last = p.loop(n.Condition, n.Body)
 		case *ast.BreakStatement, *ast.ContinueStatement:
-			return paths & returnsValue
-		case *ast.StructStatement, *ast.EnumStatement, *ast.TypeAliasStatement,
-			*ast.MethodStatement, *ast.InterfaceStatement, *ast.ImplStatement:
-			// Declaring a type or method doesn't run its body.
+			return nil
 		default:
-			paths |= returnsValue
+			// Declaring a type or method doesn't run its body.
+			last = p.value(stmt)
 		}
 	}
-	return paths
+	return last
 }
 
-func (p returnPaths) loop(input ast.Expression, body *ast.BlockStatement) exits {
-	// The input is mandatory, but the loop may take zero iterations.
-	return p.expression(input).then(continues | p.block(body)&returnsValue)
+func (p *returnPaths) loop(input ast.Expression, body *ast.BlockStatement) *types.Type {
+	if p.expression(input) == nil {
+		return nil
+	}
+	p.block(body) // possible returns, but zero iterations are also possible
+	return types.UnitType
 }
 
-func (p returnPaths) expression(expr ast.Expression) exits {
+func (p *returnPaths) expression(expr ast.Expression) *types.Type {
 	switch n := expr.(type) {
-	case nil, *ast.Identifier, *ast.IntegerLiteral, *ast.Boolean, *ast.StringLiteral,
-		*ast.FloatLiteral, *ast.FixedLiteral, *ast.WideIntegerLiteral, *ast.UnitLiteral,
-		*ast.FunctionLiteral, *ast.MacroLiteral:
-		return continues
-	case *ast.PrefixExpression:
-		return p.expression(n.Right)
-	case *ast.InfixExpression:
-		right := p.expression(n.Right)
-		if token.IsLogical(n.Operator) {
-			right |= continues
+	case nil:
+		return types.UnitType
+	case *ast.Identifier:
+		if local, ok := p.locals[p.result.Analysis.References[n].Binding]; ok && types.Equal(p.nodes[n], local.checked) {
+			return local.reachable
 		}
-		return p.expression(n.Left).then(right)
 	case *ast.IfExpression:
-		return p.expression(n.Condition).then(p.block(n.Consequence) | p.block(n.Alternative))
-	case *ast.MatchExpression:
-		var branches exits
-		for _, arm := range n.Arms {
-			branches |= p.expression(arm.Guard).then(p.block(arm.Body))
+		if p.expression(n.Condition) == nil {
+			return nil
 		}
-		return p.expression(n.Subject).then(branches)
+		left := p.block(n.Consequence)
+		if n.Alternative == nil {
+			if left == nil && definitelyExits(n.Condition, types.NeverType) {
+				return nil
+			}
+			return p.value(n) // no else: a normal exit yields Unit
+		}
+		return p.merge(left, p.block(n.Alternative))
+	case *ast.MatchExpression:
+		if p.expression(n.Subject) == nil {
+			return nil
+		}
+		var normal *types.Type
+		for _, arm := range n.Arms {
+			if p.expression(arm.Guard) != nil {
+				normal = p.merge(normal, p.block(arm.Body))
+			}
+		}
+		return normal
+	case *ast.MacroExpansion:
+		return p.block(n.Body)
+	}
+	if !p.operands(expr) {
+		return nil
+	}
+	return p.value(expr)
+}
+
+// Walk operands in evaluation order. Short-circuiting here also prevents
+// collecting explicit returns from later operands of a non-returning call.
+func (p *returnPaths) operands(expr ast.Expression) bool {
+	switch n := expr.(type) {
+	case *ast.PrefixExpression:
+		return p.expression(n.Right) != nil
+	case *ast.InfixExpression:
+		return p.expression(n.Left) != nil && (p.expression(n.Right) != nil || token.IsLogical(n.Operator))
 	case *ast.CallExpression:
 		return p.callPaths(n)
 	case *ast.TupleLiteral:
@@ -145,62 +222,59 @@ func (p returnPaths) expression(expr ast.Expression) exits {
 	case *ast.EnumLiteral:
 		return p.elements(n.Elements)
 	case *ast.RecordLiteral:
-		paths := continues
 		for _, field := range n.Fields {
-			paths = paths.then(p.expression(field.Value))
+			if p.expression(field.Value) == nil {
+				return false
+			}
 		}
-		return paths
 	case *ast.HashMapLiteral:
-		paths := continues
 		for _, pair := range n.Pairs {
-			paths = paths.then(p.expression(pair.Key)).then(p.expression(pair.Value))
+			if p.expression(pair.Key) == nil || p.expression(pair.Value) == nil {
+				return false
+			}
 		}
-		return paths
 	case *ast.FieldExpression:
-		return p.expression(n.Left)
+		return p.expression(n.Left) != nil
 	case *ast.IndexExpression:
-		return p.expression(n.Left).then(p.expression(n.Index)).then(p.elements(n.AdditionalIndices))
+		return p.expression(n.Left) != nil && p.expression(n.Index) != nil && p.elements(n.AdditionalIndices)
 	case *ast.SliceExpression:
-		return p.expression(n.Left).then(p.expression(n.Start)).then(p.expression(n.Stop))
-	case *ast.MacroExpansion:
-		return p.block(n.Body)
+		return p.expression(n.Left) != nil && p.expression(n.Start) != nil && p.expression(n.Stop) != nil
 	case *ast.PropagateExpression:
-		return p.expression(n.Operand).then(continues | returnsValue)
+		// Propagation requires an explicitly annotated result, not inferred here.
+		return p.expression(n.Operand) != nil
 	case *ast.DynamicExpression:
-		return p.expression(n.Value)
+		return p.expression(n.Value) != nil
 	case *ast.SpecializedExpression:
-		return p.expression(n.Value)
+		return p.expression(n.Value) != nil
 	}
-	return continues | returnsValue
+	return true
 }
 
-func (p returnPaths) elements(elements []ast.Expression) exits {
-	paths := continues
+func (p *returnPaths) elements(elements []ast.Expression) bool {
 	for _, element := range elements {
-		paths = paths.then(p.expression(element))
+		if p.expression(element) == nil {
+			return false
+		}
 	}
-	return paths
+	return true
 }
 
-func (p returnPaths) callPaths(n *ast.CallExpression) exits {
-	paths := p.expression(n.Function)
+func (p *returnPaths) callPaths(n *ast.CallExpression) bool {
+	if p.expression(n.Function) == nil {
+		return false
+	}
 	modes := p.result.CallModes[n]
 	for i, arg := range n.Arguments {
 		if i >= len(modes) || modes[i] == semantic.UnresolvedMode {
-			// A missing mode (e.g. during error recovery) can make an
-			// argument optional, but cannot invent a return in its caller.
-			paths = paths.then(continues | p.expression(arg)&returnsValue)
-		} else if modes[i] == semantic.Eager {
-			paths = paths.then(p.expression(arg))
+			p.expression(arg) // possibly eager during error recovery
+		} else if modes[i] == semantic.Eager && p.expression(arg) == nil {
+			return false
 		}
 	}
 	if name, ok := n.Function.(*ast.Identifier); ok {
-		if j, found := p.members[p.result.Analysis.References[name].Binding]; found && !p.group[j].canReturn {
-			return paths.then(0)
+		if j, found := p.members[p.result.Analysis.References[name].Binding]; found {
+			return p.group[j].canReturn
 		}
 	}
-	if p.nodes[n].Kind() == types.Never {
-		return paths.then(0)
-	}
-	return paths
+	return true
 }

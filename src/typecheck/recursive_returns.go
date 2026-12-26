@@ -52,7 +52,8 @@ type recursiveFunction struct {
 	decl      *ast.LetStatement
 	fn        *ast.FunctionLiteral
 	shape     functionShape
-	body      *types.Type
+	body      *types.Type // complete equation for structural growth checks
+	reachable *types.Type // only reachable exits contribute to the solution
 	canReturn bool
 }
 
@@ -137,14 +138,20 @@ func (c *checker) solveReturns(group []recursiveFunction) map[types.ID]bool {
 	if len(nested) != 0 {
 		c.checkReturnGrowth(group, edges, nested, failed)
 	}
-	// A diverging body has equation R = Never. Remove its outgoing edges
-	// before forming solution components: even a single unreachable edge
-	// can otherwise join two unrelated sets of reachable alternatives.
+	// Reachability can remove individual alternatives even in a function
+	// that returns normally. Rebuild affected edges before SCC reduction.
 	for i, f := range group {
-		if !f.canReturn && !f.shape.explicitResult && f.body != nil {
-			group[i].body = types.NeverType
-			edges[i] = nil
+		if f.body == nil || types.Equal(f.body, f.reachable) {
+			continue
 		}
+		group[i].body = f.reachable
+		edges[i] = nil
+		for id := range types.FreeVariables(c.solver.Resolve(f.reachable)) {
+			if j, ok := vars[id]; ok {
+				edges[i] = append(edges[i], j)
+			}
+		}
+		slices.Sort(edges[i])
 	}
 	components(edges, func(indices []int) {
 		if group[indices[0]].shape.explicitResult {
