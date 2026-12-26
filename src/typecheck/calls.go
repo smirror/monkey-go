@@ -161,11 +161,9 @@ func (c *checker) argument(expr ast.Expression, expected *types.Type, mode seman
 	normal, _ := c.inFlow(c.flow, func() *types.Type {
 		return c.expression(expr, expected, local)
 	})
-	actual := c.join(append(local.values, normal)...)
-	if expected != nil {
-		c.require(actual, expected, expr.Span())
-	}
-	return actual
+	// The expression and each explicit return already checked their own
+	// expected type. Joining them must not report the same mismatch again.
+	return c.join(append(local.values, normal)...)
 }
 
 func (c *checker) arity(node *ast.CallExpression, minimum, maximum int) bool {

@@ -89,6 +89,13 @@ func (c *checker) recursiveFunctions(group []recursiveFunction) *types.Type {
 			c.exitHints.found[expr] = true
 		}
 	}
+	// A failed equation has no operand type to resolve. Do not turn the
+	// same growth error into an ambiguous overload at each dependent use.
+	if len(failed) != 0 {
+		c.pendingOperators = slices.DeleteFunc(c.pendingOperators, func(p pendingOperator) bool {
+			return dependsOnVariables(p.left, failed) || dependsOnVariables(p.right, failed)
+		})
+	}
 	c.checkReturnUses(uses.pending, failed)
 	for _, f := range group {
 		if f.shape.explicitResult {

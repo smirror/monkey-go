@@ -13,6 +13,7 @@ func TestRecursiveReturnDelayedOperators(t *testing.T) {
 		`let x:i64=f()+1;x`, `let x:i64=1+f();x`, `let x:i64=(f()+1)*2;x`,
 		`let x:i64=-f();x`, `let x:Bool=f()<1;x`, `let x:i64=f()<1;x`, `let x:i64=f()==1;x`,
 		`-(f()<1)`, `(f()<1)+1`, `let x:Bool=-(f()+1);x`,
+		`f()+(f()<1)`, `(f()<1)+f()`, `f()+(1+(f()<1))`,
 	} {
 		t.Run(body, func(t *testing.T) {
 			checkType(t, `fn f(){`+body+`};f()`, "Never")
@@ -24,11 +25,29 @@ func TestRecursiveReturnDelayedOperators(t *testing.T) {
 			}
 		})
 	}
+	checkType(t, `fn f(){f()+(if true{return 1}else{f()})};f()`, "Never")
 	checkType(t, `fn f(n:i64){if n==0{1}else{let x:i64=f(n-1)+1;x}};f(1)+1`, "i64")
 	checkType(t, `fn f(n:i64){if n==0{1}else{-f(n-1)}};f(1)`, "i64")
 	reject(t, `fn f(){f()<true};f()`, "operator < is not defined for Bool")
 	reject(t, `fn f(n:i64){if n==0{true}else{-f(n-1)}};f(1)`, "operator - is not defined for Bool")
 	reject(t, `fn f(n:i64){if n==0{1}else{let x:Bool=f(n-1)+1;1}};f(1)`, "cannot assign i64 to Bool")
+}
+
+func TestRecursiveReturnFailedOverloads(t *testing.T) {
+	for _, source := range []string{`fn f(){[-f()]}`, `fn f(){[~f()]}`, `fn f(){[-g()]};fn g(){f()}`, `fn g(){f()};fn f(){[-g()]}`} {
+		r := engine.AnalyzeTypes("growth.mk", source)
+		if r.Next != nil || len(r.Diagnostics) != 1 || !strings.Contains(r.Diagnostics[0].Message, "growing recursive type") {
+			t.Errorf("%s: expected just the growth error, got %+v", source, r.Diagnostics)
+		}
+	}
+}
+
+func TestRecursiveReturnIndependentOverload(t *testing.T) {
+	r := engine.AnalyzeTypes("independent.mk", `fn f(x){-x;[-f(x)]}`)
+	if len(r.Diagnostics) != 2 || !strings.Contains(r.Diagnostics[0].Message, "growing recursive type") ||
+		!strings.Contains(r.Diagnostics[1].Message, "cannot infer operand types for -") {
+		t.Fatalf("want growth and independent ambiguous operand, got %+v", r.Diagnostics)
+	}
 }
 
 func TestRecursiveReturnGenericEquality(t *testing.T) {
@@ -45,6 +64,7 @@ func TestRecursiveReturnGenericEquality(t *testing.T) {
 func TestRecursiveReturnCallDiagnosticSites(t *testing.T) {
 	for _, source := range []string{
 		`fn foo(n:i64)->i64{1};false && foo("bad")`,
+		`fn foo(n:i64)->i64{1};fn take(lazy x:Bool){0};take(foo("bad"))`,
 		`fn foo(n:i64){1};true || foo("bad")`,
 		`fn foo(n:i64){false && foo("bad");1};foo(0)`,
 		`fn foo(n:i64){true || foo("bad");1};foo(0)`,
@@ -53,8 +73,8 @@ func TestRecursiveReturnCallDiagnosticSites(t *testing.T) {
 	} {
 		arg := strings.Index(source, `"bad"`)
 		want := map[int]string{
-			arg:                                      "cannot assign String to i64",
-			strings.LastIndex(source[:arg], " ") + 1: "cannot assign i64 to Bool",
+			arg: "cannot assign String to i64",
+			strings.LastIndexAny(source[:arg-1], " (") + 1: "cannot assign i64 to Bool",
 		}
 		r := engine.AnalyzeTypes("call.mk", source)
 		if r.Next != nil || len(r.Diagnostics) != len(want) {
