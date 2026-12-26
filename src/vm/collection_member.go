@@ -7,14 +7,26 @@ import (
 	"monkey-go/src/object"
 )
 
-func (m *machine) collectionMember(operand uint32)*object.Error{
-	spec,ok:=bytecode.CollectionMemberSpec(operand)
-	if !ok {return invalid("unknown collection member")}
-	values,failure:=m.take(spec.Arity)
-	if failure!=nil {return failure}
-	// Callbacks can re-enter the machine, so do not retain a stack view.
-	args:=append([]object.Object(nil),values...)
-	return m.push(m.collectionResult(spec.Name,args))
+func (m *machine) collectionMember(operand uint32) *object.Error {
+	spec, ok := bytecode.CollectionMemberSpec(operand)
+	if !ok {
+		return invalid("unknown collection member")
+	}
+	values, failure := m.take(spec.Arity)
+	if failure != nil {
+		return failure
+	}
+	// Only synchronous operations that neither retain arguments nor invoke
+	// Monkey code may borrow popped operands. Even collect can run callbacks.
+	switch spec.Name {
+	case "len", "get", "push", "unwrapOr", "split":
+		result := collectionValue(spec.Name, values)
+		clear(values)
+		return m.push(result)
+	}
+	args := append([]object.Object(nil), values...)
+	clear(values)
+	return m.push(m.collectionResult(spec.Name, args))
 }
 
 func (m *machine) collectionResult(name string,args []object.Object)object.Object{

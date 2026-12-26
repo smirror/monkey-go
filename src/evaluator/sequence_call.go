@@ -9,7 +9,7 @@ import (
 )
 
 func evalSequenceMember(node *ast.CallExpression, op string, receiver object.Object, env *object.Environment) object.Object {
-	args := evalArguments(node.Arguments, nil, env)
+	args := memberArguments(receiver, node.Arguments, env)
 	if len(args) == 1 && isEvaluationExit(args[0]) {
 		return args[0]
 	}
@@ -17,7 +17,7 @@ func evalSequenceMember(node *ast.CallExpression, op string, receiver object.Obj
 	if node.CheckedSignature.Kind() == types.Function {
 		target = node.CheckedSignature.Arguments()[0]
 	}
-	return ApplySequence(op, target, append([]object.Object{receiver}, args...))
+	return ApplySequence(op, target, args)
 }
 
 // ApplySequence uses evaluated values and the checked destination, including

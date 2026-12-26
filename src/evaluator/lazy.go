@@ -28,7 +28,21 @@ func (a *deferredArgument) force() object.Object {
 // The bounds check preserves the existing arity/error handling for bad calls;
 // arguments without a matching parameter retain eager evaluation.
 func evalArguments(expressions []ast.Expression, parameters []*ast.Identifier, env *object.Environment) []object.Object {
-	var result []object.Object
+	if len(expressions) == 0 {
+		return nil
+	}
+	return appendArguments(make([]object.Object, 0, len(expressions)), expressions, parameters, env)
+}
+
+// The receiver is already evaluated. A control-flow exit replaces the whole
+// argument list, including the receiver, just as in an ordinary call.
+func memberArguments(receiver object.Object, expressions []ast.Expression, env *object.Environment) []object.Object {
+	args := make([]object.Object, 1, 1+len(expressions))
+	args[0] = receiver
+	return appendArguments(args, expressions, nil, env)
+}
+
+func appendArguments(result []object.Object, expressions []ast.Expression, parameters []*ast.Identifier, env *object.Environment) []object.Object {
 	for i, expression := range expressions {
 		if i < len(parameters) && parameters[i].ByName {
 			result = append(result, &deferredArgument{expression: expression, env: env.Capture()})

@@ -47,6 +47,27 @@ func TestCollectionRuntimePipelines(t *testing.T){
 	}
 }
 
+func TestCollectionMemberReleasesOperands(t *testing.T) {
+	caller := &object.Integer{Value: 7}
+	for _, name := range []string{"split", "contains"} {
+		operand, _, ok := bytecode.CollectionMemberOperand(name)
+		if !ok {
+			t.Fatal(name)
+		}
+		backing := []object.Object{caller, &object.String{Value: "a,b"}, &object.String{Value: ","}}
+		m := machine{stack: backing}
+		if err := m.collectionMember(operand); err != nil {
+			t.Fatal(err)
+		}
+		if len(m.stack) != 2 || m.stack[0] != caller {
+			t.Fatalf("%s: damaged caller stack", name)
+		}
+		if backing[2] != nil {
+			t.Fatalf("%s: retained argument beyond result", name)
+		}
+	}
+}
+
 func TestCollectionRuntimeInvalidOperands(t *testing.T){
 	p:=programForTest(t,bytecode.Instruction{Op:bytecode.CollectionMember,Arg:99},bytecode.Instruction{Op:bytecode.Halt})
 	assertVMFailure(t,p,"unknown collection member")

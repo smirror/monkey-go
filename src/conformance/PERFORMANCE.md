@@ -158,9 +158,20 @@ both versions.
 | Parser or type checker | `short` in `parse`, `check` and `fresh_typed` | Separate setup cost from execution. Session declarations must not leak into the shared prelude. |
 | Loop bindings | `BenchmarkPipelineLoopScopes` and `closure_lazy_200` | Compare zero, one and 1,000 iterations. Captures and deferred arguments must keep their original bindings. |
 | Dynamic calls and numeric tags | `vm_dynamic_128` and `array_u8_build_scan_128` | Check parameter types and evaluation modes as well as the resulting numeric type. |
-| String splitting and builtin lookup | `strings_200` and `data_rows_300` | The row parser also converts integers and calls builtins. Use the string workload to isolate splitting. |
+| String splitting and builtin lookup | `strings_200`, `data_rows_300` and `BenchmarkPipelineCollectionCosts` | The row parser combines splitting, safe lookup and conversion. Compare individual operations before attributing its cost. |
 | Immutable array growth | `BenchmarkRuntimeArrayStorage/large_append_4096/boxed/interp_execute` | Repeated `push` copies the prefix. Compare with `range(n).iter().collect()` only when no intermediate snapshot is observable. |
 | Filled tensors | `BenchmarkRuntimeArrayStorageDenseBroadcast` and `BenchmarkPipelineFilledReshape` | Measure construction and first write separately. A zero-stride view shares a scalar until a write materializes the logical elements. |
+
+`BenchmarkPipelineCollectionCosts` runs prepared programs on both engines.
+For 30 and 300 rows, compare the first eight with all rows. `split` includes
+reading the field count, `int` converts a decimal string, and `callback`
+uses a lazy map with the same arithmetic as `inline`. These are whole loops,
+not additive estimates of primitive costs. For 16 and 1,024 elements, compare
+128 replacements (`with`) or appends (`push`) with and without an observable
+alias, reading both ends or summing the result. Construction is included.
+Profile CPU and `alloc_space` separately; do not infer permission to mutate
+a snapshot from the absence of a source-level alias. VM members that can
+run callbacks or retain their arguments need a copy of the operand slice.
 
 For VM calls, measure retained memory after a function returns, while its
 caller is still running. A smaller allocation count can hide references

@@ -42,9 +42,9 @@ func evalIntrinsicMember(node *ast.CallExpression,op string,receiver object.Obje
 	if !ok {
 		return newError("unimplemented method %s", op)
 	}
-	args := evalArguments(node.Arguments, nil, env)
+	args := memberArguments(receiver, node.Arguments, env)
 	if len(args) == 1 && isEvaluationExit(args[0]) {
 		return args[0]
 	}
-	return function.Fn(append([]object.Object{receiver}, args...)...)
+	return function.Fn(args...)
 }
