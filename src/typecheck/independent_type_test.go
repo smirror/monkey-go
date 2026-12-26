@@ -12,6 +12,8 @@ func TestIndependentTypes(t *testing.T) {
 	checkType(t, `type X Option<i64>; type Y X; let x=Y(X(none())); underlying(x)`, "X")
 	checkType(t, `type X i64; type(42)`, "String")
 	checkType(t, `type X i64;`, "Unit")
+	checkType(t, `type Id i64; const id:Id=42; const n=underlying(id); n`, "i64")
+	checkType(t, `type Id i64; impl Id { get(self)->i64 { underlying(self) } }; Id(42).get()`, "i64")
 }
 
 func TestIndependentTypeErrors(t *testing.T) {
@@ -28,6 +30,8 @@ func TestIndependentTypeErrors(t *testing.T) {
 		{`type UserId i64; let n:i64=1; let u:UserId=n`, "cannot assign i64 to UserId"},
 		{`type UserId i64; let u:UserId=1; let n:i64=u`, "cannot assign UserId to i64"},
 		{`underlying(42)`, "underlying requires an independent type"},
+		{`underlying()`, "wrong number of arguments"},
+		{`let underlying=fn(x:i64){x};const n=underlying(42)`, "not allowed in a constant expression"},
 	} {
 		reject(t, tc.source, tc.message)
 	}
