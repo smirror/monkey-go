@@ -123,61 +123,81 @@ func (p *returnPaths) block(block *ast.BlockStatement) *types.Type {
 	if block == nil {
 		return last
 	}
-	for _, stmt := range block.Statements {
+	for i, stmt := range block.Statements {
+		last = p.statementPath(stmt)
 		if last == nil {
+			// A dead suffix cannot reopen a path or add a return. Still visit
+			// its syntax once after convergence, in order, to preserve aliases.
+			if p.collect {
+				exits := p.explicit
+				for _, dead := range block.Statements[i+1:] {
+					p.statementPath(dead)
+				}
+				p.explicit = exits
+			}
 			break
 		}
-		switch n := stmt.(type) {
-		case *ast.ExpressionStatement:
-			last = p.expression(n.Expression)
-		case *ast.LetStatement:
-			last = p.expression(n.Value)
-			if last == nil {
-				break
-			}
-			if !n.Mutable {
-				p.bindTarget(n.Name, p.target(n.Value))
-			}
-			if n.Name.Annotation != nil || !types.Equal(p.nodes[n.Value], p.nodes[n]) {
-				last = p.value(n)
-			} else if p.collect && !n.Mutable && !types.Equal(last, p.nodes[n]) {
-				// A local alias must not reintroduce a discarded branch. Keep
-				// contextual specializations and flow-narrowed reads intact.
-				if p.locals == nil {
-					p.locals = make(map[semantic.BindingID]localExit)
-				}
-				p.locals[p.binding(n.Name)] = localExit{p.nodes[n], last}
-			}
-		case *ast.DestructureStatement:
-			last = p.expression(n.Value)
-			if last != nil && !n.Mutable {
-				p.bindPatternTarget(n.Pattern, p.target(n.Value))
-			}
-			if last != nil && n.Annotation != nil {
-				last = p.value(n)
-			}
-		case *ast.ReturnStatement:
-			value := p.expression(n.ReturnValue)
-			p.explicit = p.merge(p.explicit, value)
-			return nil
-		case *ast.BlockStatement:
-			last = p.block(n)
-		case *ast.ForInStatement:
-			last = p.loop(n.Iterable, n.Body)
-		case *ast.WhileStatement:
-			last = p.loop(n.Condition, n.Body)
-		case *ast.BreakStatement, *ast.ContinueStatement:
-			return nil
-		default:
-			// Declaring a type or method doesn't run its body.
-			last = p.value(stmt)
+	}
+	return last
+}
+
+func (p *returnPaths) statementPath(stmt ast.Statement) *types.Type {
+	switch n := stmt.(type) {
+	case *ast.ExpressionStatement:
+		return p.expression(n.Expression)
+	case *ast.LetStatement:
+		return p.letPath(n)
+	case *ast.DestructureStatement:
+		last := p.expression(n.Value)
+		if last != nil && !n.Mutable {
+			p.bindPatternTarget(n.Pattern, p.target(n.Value))
 		}
+		if last != nil && n.Annotation != nil {
+			return p.value(n)
+		}
+		return last
+	case *ast.ReturnStatement:
+		value := p.expression(n.ReturnValue)
+		p.explicit = p.merge(p.explicit, value)
+		return nil
+	case *ast.BlockStatement:
+		return p.block(n)
+	case *ast.ForInStatement:
+		return p.loop(n.Iterable, n.Body)
+	case *ast.WhileStatement:
+		return p.loop(n.Condition, n.Body)
+	case *ast.BreakStatement, *ast.ContinueStatement:
+		return nil
+	default:
+		return p.value(stmt)
+	}
+}
+
+func (p *returnPaths) letPath(n *ast.LetStatement) *types.Type {
+	last := p.expression(n.Value)
+	if last == nil {
+		return nil
+	}
+	if !n.Mutable {
+		p.bindTarget(n.Name, p.target(n.Value))
+	}
+	if n.Name.Annotation != nil || !types.Equal(p.nodes[n.Value], p.nodes[n]) {
+		return p.value(n)
+	}
+	// A local alias must not reintroduce a discarded branch. Keep contextual
+	// specializations and flow-narrowed reads intact.
+	if p.collect && !n.Mutable && !types.Equal(last, p.nodes[n]) {
+		if p.locals == nil {
+			p.locals = make(map[semantic.BindingID]localExit)
+		}
+		p.locals[p.binding(n.Name)] = localExit{p.nodes[n], last}
 	}
 	return last
 }
 
 func (p *returnPaths) loop(input ast.Expression, body *ast.BlockStatement) *types.Type {
 	if p.expression(input) == nil {
+		p.detachedBlock(body)
 		return nil
 	}
 	p.block(body) // possible returns, but zero iterations are also possible
@@ -192,8 +212,13 @@ func (p *returnPaths) expression(expr ast.Expression) *types.Type {
 		if local, ok := p.locals[p.result.Analysis.References[n].Binding]; ok && types.Equal(p.nodes[n], local.checked) {
 			return local.reachable
 		}
+	case *ast.FunctionLiteral:
+		p.detachedBlock(n.Body)
+		return p.value(n)
 	case *ast.IfExpression:
 		if p.expression(n.Condition) == nil {
+			p.detachedBlock(n.Consequence)
+			p.detachedBlock(n.Alternative)
 			return nil
 		}
 		left := p.block(n.Consequence)
@@ -208,16 +233,16 @@ func (p *returnPaths) expression(expr ast.Expression) *types.Type {
 		p.mergeTarget(n, left, n.Alternative, right)
 		return p.merge(left, right)
 	case *ast.MatchExpression:
-		if p.expression(n.Subject) == nil {
-			return nil
-		}
+		reachable := p.expression(n.Subject) != nil
 		var normal *types.Type
 		for _, arm := range n.Arms {
-			if p.expression(arm.Guard) != nil {
-				value := p.block(arm.Body)
-				p.mergeTarget(n, normal, arm.Body, value)
-				normal = p.merge(normal, value)
+			if !p.nextOperand(reachable, arm.Guard) {
+				p.detachedBlock(arm.Body)
+				continue
 			}
+			value := p.block(arm.Body)
+			p.mergeTarget(n, normal, arm.Body, value)
+			normal = p.merge(normal, value)
 		}
 		return normal
 	case *ast.MacroExpansion:
@@ -269,23 +294,29 @@ func (p *returnPaths) operands(expr ast.Expression) bool {
 	case *ast.EnumLiteral:
 		return p.elements(n.Elements)
 	case *ast.RecordLiteral:
+		live := true
 		for _, field := range n.Fields {
-			if p.expression(field.Value) == nil {
-				return false
-			}
+			live = p.nextOperand(live, field.Value)
 		}
+		return live
 	case *ast.HashMapLiteral:
+		live := true
 		for _, pair := range n.Pairs {
-			if p.expression(pair.Key) == nil || p.expression(pair.Value) == nil {
-				return false
-			}
+			live = p.nextOperand(live, pair.Key)
+			live = p.nextOperand(live, pair.Value)
 		}
+		return live
 	case *ast.FieldExpression:
 		return p.expression(n.Left) != nil
 	case *ast.IndexExpression:
-		return p.expression(n.Left) != nil && p.expression(n.Index) != nil && p.elements(n.AdditionalIndices)
+		live := p.nextOperand(p.expression(n.Left) != nil, n.Index)
+		for _, index := range n.AdditionalIndices {
+			live = p.nextOperand(live, index)
+		}
+		return live
 	case *ast.SliceExpression:
-		return p.expression(n.Left) != nil && p.expression(n.Start) != nil && p.expression(n.Stop) != nil
+		live := p.nextOperand(p.expression(n.Left) != nil, n.Start)
+		return p.nextOperand(live, n.Stop)
 	case *ast.PropagateExpression:
 		// Propagation requires an explicitly annotated result, not inferred here.
 		return p.expression(n.Operand) != nil
@@ -309,26 +340,49 @@ func (p *returnPaths) skippedOperand(expr ast.Expression) {
 	p.explicit = explicit
 }
 
-func (p *returnPaths) elements(elements []ast.Expression) bool {
-	for _, element := range elements {
-		if p.expression(element) == nil {
-			return false
-		}
+func (p *returnPaths) detachedBlock(block *ast.BlockStatement) {
+	if p.collect && block != nil {
+		exits := p.explicit
+		p.block(block)
+		p.explicit = exits
 	}
-	return true
+}
+
+// The remaining operands still need Never hints even when an earlier
+// operand prevents execution. Only a live path can contribute exits.
+func (p *returnPaths) nextOperand(live bool, expr ast.Expression) bool {
+	if !live {
+		p.skippedOperand(expr)
+		return false
+	}
+	return p.expression(expr) != nil
+}
+
+func (p *returnPaths) elements(elements []ast.Expression) bool {
+	live := true
+	for _, element := range elements {
+		live = p.nextOperand(live, element)
+	}
+	return live
 }
 
 func (p *returnPaths) callPaths(n *ast.CallExpression) bool {
-	if p.expression(n.Function) == nil {
-		return false
-	}
+	live := p.expression(n.Function) != nil
 	modes := p.result.CallModes[n]
 	for i, arg := range n.Arguments {
-		if i >= len(modes) || modes[i] == semantic.UnresolvedMode {
+		switch {
+		case !live:
+			p.skippedOperand(arg)
+		case i >= len(modes) || modes[i] == semantic.UnresolvedMode:
 			p.expression(arg) // possibly eager during error recovery
-		} else if modes[i] == semantic.Eager && p.expression(arg) == nil {
-			return false
+		case modes[i] == semantic.Eager:
+			live = p.expression(arg) != nil
+		default:
+			p.skippedOperand(arg) // a lazy argument has its own return scope
 		}
+	}
+	if !live {
+		return false
 	}
 	// Direct calls are the common case; no product descriptor is needed.
 	if name, ok := n.Function.(*ast.Identifier); ok {
