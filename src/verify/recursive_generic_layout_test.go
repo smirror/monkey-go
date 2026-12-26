@@ -10,7 +10,7 @@ func TestRecursiveLayouts(t *testing.T) {
 		source string
 		want   verify.Status
 	}{
-		{`enum List{Nil,Cons(i64,List)};type Wrapped=List;fn f(xs:Wrapped){Wrapped(List(xs))==xs}`, verify.Verified},
+		{`enum List{Nil,Cons(i64,List)};type Wrapped List;fn f(xs:Wrapped){Wrapped(List(xs))==xs}`, verify.Verified},
 		{`enum List<T>{Nil,Cons(T,List<T>)};fn f(xs:List<i64>){xs==xs}`, verify.Verified},
 		{`enum List{Nil,Cons(u8,List)};fn f(xs:List){match xs{List.Nil=>true,List.Cons(n,_)=>n<=255}}`, verify.Verified},
 		{`enum List{Nil,Cons(u8,List)};fn f(xs:List){match xs{List.Nil=>true,List.Cons(n,_)=>n<255}}`, verify.Failed},

@@ -62,7 +62,7 @@ An implementation may reuse already declared instance methods with exact
 matching signatures, so `impl Type: Interface {}` can explicitly register
 a complete existing method set. All requirements must be fulfilled;
 extra method declarations in the block and duplicate implementations are
-errors. Type aliases share the same nominal identity. A type has one instance
+errors. A type has one instance
 method per name; multiple contracts may reuse it but cannot install competing
 definitions. A matching method alone never implies conformance.
 
@@ -136,8 +136,7 @@ let runtime: dyn Rows = range(4);
 ```
 
 `impl [i64]: Rows {}` and `impl Array<i64>: Rows {}` register the same
-receiver. A second declaration is an error, as is a second spelling through
-an alias. This registration does not cover `Array<String>`. A defined type
+receiver. A second declaration is an error. This registration does not cover `Array<String>`. A defined type
 retains its own identity. A built-in impl cannot add a method, replace one
 or bind receiver type parameters. Use a named type for custom behavior.
 
@@ -159,7 +158,7 @@ arguments of a comparator. For a named type the second argument can also
 appear explicitly in the contract.
 
 ```monkey
-type Score = i64
+type Score i64
 interface Rank { less(self, other: Score) -> Bool }
 impl Score: Rank {
     less(self, other) { i64(self) < i64(other) }

@@ -8,10 +8,10 @@ import (
 
 func TestModuleExports(t *testing.T) {
 	const lib = `interface Read { get(self)->i64 }
-alias Count = i64
-type OrderId = i64
+type Count i64
+type OrderId i64
 struct Pair<T> { value:T }
-alias List<T> = [T]
+type List [i64]
 enum Box<K,V> { Empty, Full(K,V) }
 fn id<T>(v:T) -> T { v }
 let secret = 40
@@ -38,7 +38,7 @@ func checkExportDetails(t *testing.T, got []ModuleExport, lib string) {
 	for _, e := range got {
 		signatures = append(signatures, e.Signature)
 	}
-	want := []string{"interface Read", "type Count (i64)", "type OrderId", "type Box<K,V>", "type Pair<T>", "alias List<T> = Array<T>", "identifier: fn<T>(T)->T", "answer: i64", "item: None | i64"}
+	want := []string{"interface Read", "type Count", "type OrderId", "type Box<K,V>", "type Pair<T>", "type List", "identifier: fn<T>(T)->T", "answer: i64", "item: None | i64"}
 	if !slices.Equal(signatures, want) {
 		t.Fatal(signatures)
 	}
@@ -52,10 +52,10 @@ func checkExportDetails(t *testing.T, got []ModuleExport, lib string) {
 
 func TestDeclaredModuleExportSites(t *testing.T) {
 	const lib = `export interface Read { get(self)->i64 }
-export alias Count = i64
-export type OrderId = i64
+export type Count i64
+export type OrderId i64
 export struct Pair<T> { value:T }
-export alias List<T> = [T]
+export type List [i64]
 export enum Box<K,V> { Empty, Full(K,V) }
 export fn id<T>(v:T) -> T { v }
 let private = 1

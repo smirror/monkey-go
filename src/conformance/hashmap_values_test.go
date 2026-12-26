@@ -18,7 +18,7 @@ func TestHashMapValueMethods(t *testing.T) {
 }
 
 func TestHashKeyIdentity(t *testing.T) {
-	checkValue(t, `type User=i64;type Order=i64
+	checkValue(t, `type User i64;type Order i64
  let user=User(1);let order=Order(1);let m={user:"u",order:"o",1:"plain"};
  (m.contains(user),m.remove(order).values(),m.remove(user).contains(order))`, "(true, [plain, u], true)")
 	checkValue(t, `let m:{u128:String}={18446744073709551617:"a",1:"b"};
@@ -48,7 +48,7 @@ func TestHashMapValueRejections(t *testing.T) {
 		`{1:2}.remove("key")`, `{"x":2}.contains(42)`, `{1:2}.merge({true:2})`,
 		`{1:2}.merge({1:false})`, `{1:2}.merge(1)`, `{1:2}.remove([])`,
 		`[1].remove(0)`, `[1].merge([2])`, `{1:2}.merge()`, `{1:2}.contains(1,2)`,
-		`type Key=i64;let m:{Key:i64}={1:2};let k:i64=1;m.contains(k)`,
+		`type Key i64;let m:{Key:i64}={1:2};let k:i64=1;m.contains(k)`,
 		`let m:{u8:i64}={1:1};m.remove(256)`,
 	} {
 		out := compareChecked(t, "print(1);"+source)

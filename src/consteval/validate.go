@@ -51,13 +51,21 @@ func ValidateConversions(expr ast.Expression,lookup Lookup,conversion Conversion
 }
 
 func ValidateReferences(expr ast.Expression, lookup Lookup, conversion ConversionLookup, member MemberLookup) *Failure {
-	v := validator{lookup: lookup, conversion: conversion, member: member}
+	return ValidateCandidates(expr, lookup, func(n *ast.CallExpression) bool {
+		return types.ConversionTarget(conversionTarget(n, conversion))
+	}, member)
+}
+
+// ValidateCandidates checks syntax before the checker knows the result of
+// an argument-dependent conversion. Folding still requires an exact target.
+func ValidateCandidates(expr ast.Expression, lookup Lookup, candidate func(*ast.CallExpression) bool, member MemberLookup) *Failure {
+	v := validator{lookup: lookup, candidate: candidate, member: member}
 	return v.expression(expr, 0)
 }
 
 type validator struct {
 	lookup Lookup
-	conversion ConversionLookup
+	candidate func(*ast.CallExpression) bool
 	member MemberLookup
 	nodes int
 }
@@ -183,7 +191,7 @@ func conversionTarget(node *ast.CallExpression,lookup ConversionLookup)*types.Ty
 }
 
 func(v *validator)conversionExpression(n *ast.CallExpression,depth int)*Failure{
-	if !types.ConversionTarget(conversionTarget(n,v.conversion))||len(n.Arguments)!=1{
+	if len(n.Arguments)!=1 || v.candidate == nil || !v.candidate(n) {
 		return fail(n,"expression %T is not allowed in a constant expression",n)
 	}
 	return v.expression(n.Arguments[0],depth+1)

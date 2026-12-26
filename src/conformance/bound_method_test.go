@@ -55,7 +55,7 @@ func TestBoundMethodDispatch(t *testing.T) {
 	checkValue(t, `struct self{y:i64};struct S{x:i64}
         method S.value(self){42}
         let f=S{x:0}.value;f()`, "42")
-	checkValue(t, `type Id=i64; method Id.raw(self){i64(self)}
+	checkValue(t, `type Id i64; method Id.raw(self){i64(self)}
         let raw=Id(42).raw;raw()`, "42")
 }
 

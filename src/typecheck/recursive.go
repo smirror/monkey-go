@@ -31,12 +31,7 @@ func(c *checker)nominalGroup(nodes []ast.Statement)*types.Type{
 	before:=len(c.result.Diagnostics)
 	reserved:=c.reserveNominalGroup(nodes)
 	if len(c.result.Diagnostics)!=before{return nil}
-	aliases,cycle:=ast.OrderForwardAliases(nodes)
-	if cycle!=nil{c.errorAt(cycle.Span(),"cyclic transparent alias dependency: %s",cycle.Name.Literal);return nil}
-	for _,alias:=range aliases{c.note(alias,c.typeAlias(alias))}
-	if len(c.result.Diagnostics)!=before{return nil}
 	for i,stmt:=range nodes{
-		if _,ok:=stmt.(*ast.TypeAliasStatement);ok{continue}
 		c.defineNominalReservation(reserved,stmt,reserved.layouts[i])
 		c.note(stmt,types.UnitType)
 	}
@@ -55,7 +50,6 @@ func(c *checker)reserveNominalGroup(nodes []ast.Statement)*nominalReservations{
 	names:=make(map[string]bool)
 	for _,stmt:=range nodes{
 		name,_,_:=nominalHeader(stmt)
-		if alias,ok:=stmt.(*ast.TypeAliasStatement);ok{name=alias.Name}
 		if !c.typeNameAvailable(name){continue}
 		if names[name.Literal]{
 			c.errorAt(name.Span,"duplicate or reserved type name %s",name.Literal)
@@ -64,15 +58,7 @@ func(c *checker)reserveNominalGroup(nodes []ast.Statement)*nominalReservations{
 		names[name.Literal]=true
 	}
 	if len(names)!=len(nodes){return r}
-	for _,stmt:=range nodes {
-		if alias,ok:=stmt.(*ast.TypeAliasStatement);ok {
-			for _,param:=range alias.TypeParameters {
-				if names[param.Token.Literal] { c.errorAt(param.Span(),"type parameter %s cannot shadow a declared type",param.Token.Literal) }
-			}
-		}
-	}
 	for i,stmt:=range nodes{
-		if _,ok:=stmt.(*ast.TypeAliasStatement);ok{continue}
 		r.layouts[i]=c.reserveNominal(r,stmt,names)
 	}
 	return r

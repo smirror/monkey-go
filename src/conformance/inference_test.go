@@ -10,7 +10,7 @@ func TestContextualOperators(t *testing.T) {
 		{"fn make(x){fn(y){x+y}};let f=make(10);f(32)", "42"},
 		{"fn inc(x){x+1};[1,2,3].map(inc)", "[2, 3, 4]"},
 		{"fn shift(x){x<<(1|2)};shift(u8(1))", "8"},
-		{"type N=u16;fn inc(x){x+1};u16(inc(N(41)))", "42"},
+		{"type N u16;fn inc(x){x+1};u16(inc(N(41)))", "42"},
 		{"fn twice(lazy x){x+x};let mut n=0;twice(n+=1)+n", "5"},
 		{"fn add(x,y){x+y};fn twice(z){add(z,z)};twice(21)", "42"},
 		{`fn pair(x,y){(x+1,y)};(pair(1,true),pair(3,"ok"))`, "((2, true), (4, ok))"},

@@ -34,6 +34,10 @@ func (r *resolver) typeCall(node *ast.CallExpression, ctx context) bool {
 	if _, value := ctx.scope.resolve(name.Symbol()); value || r.state.builtins[name.Value] != 0 {
 		return false
 	}
+	if name.Value == "underlying" {
+		r.result.TypeCalls[node] = true
+		return true
+	}
 	_, declared := r.state.typeShapes[name.Value]
 	primitive, _ := types.SourcePrimitive(name.Value)
 	if !declared && !types.ScalarConversionTarget(primitive) {

@@ -110,8 +110,8 @@ mutable quantified cells and imported aliases use the original template
 and the checked signature. A REPL submission can add new signatures for
 existing functions and new templates for existing calls. A failed
 compilation leaves the previous dispatch table intact. Both execution
-engines reject excessive type expansion at the same 4,096-node or depth-128
-limit used for transparent aliases. Payloads can remain boxed.
+engines reject excessive type expansion at a 4,096-node or depth-128
+limit. Payloads can remain boxed.
 
 ```monkey
 fn id<T>(x:T)->T { x }

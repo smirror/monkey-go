@@ -26,7 +26,6 @@ func (c *checker) qualifiedConstantCandidate(name *ast.Identifier,qualifier *ast
 func constantExportOwner(entry types.ExportedType)types.ID{
 	if entry.Generic!=nil {return entry.Generic.ID()}
 	if entry.Closed!=nil {return entry.Closed.NominalIdentity()}
-	if entry.Alias!=nil {return entry.Alias.Target().NominalIdentity()}
 	return ""
 }
 

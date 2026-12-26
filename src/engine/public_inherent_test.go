@@ -6,14 +6,14 @@ func TestPublicInherentMembers(t *testing.T){
 	files:=memoryModules{
 		"lib.mk":`struct Box<T>{value:T};impl Box { of(value:T)->Box<T>{Box<T>{value:value}} get(self)->T{self.value} const CAPACITY:i64=6*7; };struct P{x:i64};let offset=40;impl P { answer()->i64{offset+2} id<T>(x:T)->T{x} const DEFAULT=42; };{"Box":Box,"P":P}`,
 		"other.mk":`struct P{x:i64};impl P {const DEFAULT=9;};{"P":P}`,
-		"re.mk":`let lib=import("lib.mk");alias P=lib.P;alias NumberBox=lib.Box<i64>;{"P":P,"NumberBox":NumberBox}`,
+		"re.mk":`let lib=import("lib.mk");{"answer":lib.P.answer,"make":lib.Box<i64>.of,"cap":lib.Box<i64>.CAPACITY}`,
 	}
 	s:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:files}})
 	executeTypedWant(t,s,`let lib=import("lib.mk");let other=import("other.mk");(lib.P.answer(),lib.P.DEFAULT,other.P.DEFAULT,lib.P.id<String>("x"))`,"(42, 42, 9, x)")
 	executeTypedWant(t,s,`(lib.Box.of(42).get(),lib.Box<i64>.CAPACITY,lib.Box<Bool>.CAPACITY,lib.Box.CAPACITY)`,"(42, 42, 42, 42)")
 	executeTypedWant(t,s,`let make=lib.Box<i64>.of;make(23).get()`,"23")
-	executeTypedWant(t,s,`let re=import("re.mk");(re.P.answer(),re.NumberBox.of(42).get(),re.NumberBox.CAPACITY)`,"(42, 42, 42)")
-	executeTypedWant(t,s,`alias Local=lib.P;let f=Local.id; (Local.DEFAULT,f(42))`,"(42, 42)")
+	executeTypedWant(t,s,`let re=import("re.mk");(re.answer(),re.make(42).get(),re.cap)`,"(42, 42, 42)")
+	executeTypedWant(t,s,`let local=lib;let f=local.P.id; (local.P.DEFAULT,f(42))`,"(42, 42)")
 }
 
 func TestClosedGenericOwnerConstant(t *testing.T){

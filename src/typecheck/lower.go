@@ -79,7 +79,7 @@ func (l interpreterLowering) node(node ast.Node) (ast.Node, bool) {
 			return &out, true
 		}
 		return n, true
-	case *ast.TypeAliasStatement:
+	case *ast.TypeStatement:
 		return erasedTypeDeclaration(n.Token, n.Span()), false
 	case *ast.StructStatement:
 		return erasedTypeDeclaration(n.Token, n.Span()), false

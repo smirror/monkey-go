@@ -173,9 +173,9 @@ Mutable containers are invariant. General overload
 solving and automatic higher-rank inference are not supported; use explicit
 annotations where necessary. See [higher-rank callable types](higher-rank-types.md).
 
-Top-level aliases expand transparently. Generic aliases require explicit
-type arguments. See [type declarations](type-declarations.md) for forward
-references in declaration groups and rejection of alias cycles.
+`type Name Base` introduces an independent type, not an alias. See
+[type declarations](type-declarations.md) for conversions and forward
+references in declaration groups.
 
 Comma-separated multidimensional subscripts traverse the element types of
 nested collections. A read returns the leaf type or None if any coordinate

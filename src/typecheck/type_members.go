@@ -63,7 +63,7 @@ func (r *Result) NumericParser(field *ast.FieldExpression) *types.Type {
 	return r.numericParseValues[field]
 }
 
-// Primitive and defined numeric identities (including transparent aliases)
+// Primitive and defined numeric identities
 // have this member. Do not intercept a user enum variant also named parse, or
 // instantiate an unrelated generic nominal family merely to test a name.
 func(c *checker) numericParseMember(field *ast.FieldExpression,qualifier *ast.TypeExpression)(*types.Type,bool){

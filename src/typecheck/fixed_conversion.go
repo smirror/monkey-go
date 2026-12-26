@@ -9,6 +9,9 @@ import (
 // Scalar type calls share the existing checked conversion semantics.
 func (c *checker) typeConversion(node *ast.CallExpression, ret *returns) *types.Type {
 	name:=node.Function.(*ast.Identifier)
+	if name.Value == "underlying" && c.declaredTypes[name.Value] == nil {
+		return c.underlyingConversion(node,ret)
+	}
 	target:=c.conversionTypeNamed(name.Value)
 	if !types.ConversionTarget(target) {
 		c.errorAt(name.Span(),"type %s is not a scalar conversion target",name.Value)

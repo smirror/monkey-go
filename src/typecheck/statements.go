@@ -201,8 +201,8 @@ func (c *checker) forLoop(node *ast.ForInStatement, ret *returns) *types.Type {
 
 func (c *checker) declarationOrControl(node ast.Statement, ret *returns) *types.Type {
 	switch n := node.(type) {
-	case *ast.TypeAliasStatement:
-		return c.typeAlias(n)
+	case *ast.TypeStatement:
+		return c.independentType(n)
 	case *ast.StructStatement:
 		return c.structDeclaration(n)
 	case *ast.EnumStatement:

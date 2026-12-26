@@ -62,7 +62,7 @@ nominal identity and checked width. No user function or method executes
 at compile time. For example:
 
 ```monkey
-type Count = u8;
+type Count u8;
 const A: Count = 20;
 const B = Count(22);
 const Total = A + B;
@@ -76,12 +76,12 @@ String-based defined constants.
 ## Associated constant references
 
 A previously declared local associated constant is usable inside another
-constant initializer, through its nominal type, a transparent alias or an
+constant initializer, through its nominal type or an
 explicit generic family application when the constant is independent of its
 owner's parameters. Resolution and type checking still use the ordinary
 member rules; only an already folded snapshot is read. Runtime fields, associated functions and forward dependencies are not admitted.
 An immutable eager module binding may qualify previously folded public
-associated constants, including re-exports and explicit nominal aliases.
+associated constants.
 The compiler reads a fresh checked snapshot, not a runtime module value.
 The same module initialization and declaration-order rules still apply. Both selected and skipped branches are validated, and
 expanded references count towards the same resource limits.
@@ -99,8 +99,7 @@ const ANSWER = Limits.TOTAL; // 42
 `impl Box` inherits the parameters of `struct Box<T>`. For example,
 `const EMPTY:Array<T>=[]` is well typed for every `T`. The compiler folds
 one immutable value and specializes its type at each qualified reference.
-`const xs=Box<i64>.EMPTY` has type `Array<i64>`. An alias of a concrete
-application or an imported family follows the same rule.
+`const xs=Box<i64>.EMPTY` has type `Array<i64>`. An imported family follows the same rule.
 `Box.EMPTY` lacks a type argument, and `const BAD:T=1` fails because
 the literal cannot inhabit every possible `T`. Neither a function call
 nor a runtime type test becomes a permitted initializer.

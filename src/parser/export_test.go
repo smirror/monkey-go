@@ -14,8 +14,8 @@ export let plus=add
 export struct P{x:i64}
 export enum E{A}
 export interface Reader{read(self)->i64}
-export alias Index=i64
-export type Id=i64`
+export type Index i64
+export type Id i64`
 	program := parseLocatedProgram(t, src)
 	want := []string{"add", "answer", "plus", "P", "E", "Reader", "Index", "Id"}
 	if len(program.Exports) != len(want) {
