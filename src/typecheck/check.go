@@ -107,6 +107,7 @@ type checker struct {
 	order              []ast.Node
 	solver             types.Solver
 	pendingOperators   []pendingOperator
+	returnUses         *returnUses
 	inputShapes        map[inputKey]*types.Type
 	requiredShapes     map[types.ID]bool
 	generalized        map[types.ID]bool

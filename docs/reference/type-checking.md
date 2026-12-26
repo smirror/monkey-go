@@ -59,8 +59,11 @@ let add = fn(a: i64, b: i64) -> i64 { a + b };
   of direct return alternatives takes the least union of its base cases:
   `R = i64 | S`, `S = R` gives `i64` for both. A pure forwarding cycle with
   no base case gives `Never` (this is not a termination check). An input
-  variable shared with a recursive result remains constrained by the caller:
-  `fn f(x,n:i64){if n==0{x}else{f(f(x,n-1),n-1)}}` preserves the type of `x`.
+  or captured value used as a base case retains its own type. Using a
+  recursive result as an argument or assigning it to a cell checks that
+  result after inference, not the other way around. For example,
+  `fn f(x,n:i64){if n==0{x}else{f(f(x,n-1),n-1)}}` preserves the type of `x`,
+  whereas `fn f(n:i64){f(f(n))}` has result `Never`, not `i64`.
   A non-returning callee cannot evaluate its arguments, but their internal
   type errors are still checked. Calls whose results are discarded do not
   equate the callers' return types.

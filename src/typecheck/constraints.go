@@ -9,6 +9,9 @@ func (c *checker) require(from, to *types.Type, span token.Span) bool {
 	if from == nil || to == nil {
 		return false // Earlier diagnostic already explains the missing type.
 	}
+	if c.returnUses != nil && c.deferReturnUse(from, to, span) {
+		return true
+	}
 	if c.assignable(from, to) {
 		return true
 	}

@@ -23,10 +23,52 @@ func TestRecursiveReturns(t *testing.T) {
 	}
 	checkType(t, `fn down(n:i64){if n==0{0}else{down(n-1)}};down(3)`, "i64")
 	checkType(t, `fn spin(){spin()};spin()`, "Never")
-	checkType(t, `fn f(x,n:i64){if n==0{x}else{f(f(x,n-1),n-1)}};f(42,1)`, "i64")
-	checkType(t, `fn f(x,n:i64){if n==0{x}else{f(f(x,n-1),n-1)}};f("base",1)`, "String")
 	checkType(t, `fn f(n:i64){if n==0{return 1};return f(n-1);return "dead"};f(3)`, "i64")
 	checkType(t, returnRing(64, true), "i64")
+}
+
+func TestRecursiveReturnConstraints(t *testing.T) {
+	const nested = `fn f(x,n:i64){if n==0{x}else{f(f(x,n-1),n-1)}};`
+	const captured = `fn outer(x){let mut v=x;fn f(n:i64){if n==0{v}else{v=f(n-1);v}};f(1)};`
+	const closed = `fn f(n:i64){f(f(n))};`
+	for _, tc := range []struct{ name, source, want, failure string }{
+		{"nested/input", nested + `f(42,1)`, "i64", ""},
+		{"nested/other", nested + `f("base",1)`, "String", ""},
+		{"nested/conflict", nested + `let b:Bool=f(42,1)`, "", "cannot assign i64 to Bool"},
+		{"nested/unknown", nested + `f([],1)`, "", "cannot infer"},
+		{"nested/downstream", nested + `f(42,1)+1`, "i64", ""},
+		{"capture/input", captured + `outer(42)`, "i64", ""},
+		{"capture/other", captured + `outer("ok")`, "String", ""},
+		{"capture/conflict", captured + `let b:Bool=outer(42)`, "", "cannot assign i64 to Bool"},
+		{"capture/unknown", captured + `outer([])`, "", "cannot infer"},
+		{"capture/downstream", captured + `outer(42)+1`, "i64", ""},
+		{"closed/typed", closed + `f(42)`, "Never", ""},
+		{"closed/after-call", `fn f(n:i64){f(n);42};f(42)`, "Never", ""},
+		{"closed/initializer", `fn f(n:i64){let x:i64=f(n);x};f(42)`, "Never", ""},
+		{"closed/operator", `fn f(n:i64){f(n)+1};f(42)`, "Never", ""},
+		{"closed/right", `fn f(n:i64){1+f(n-1)};f(42)`, "Never", ""},
+		{"closed/mutual-tail", `fn f(n:i64){g(n-1);42};fn g(n:i64){f(n)};g(1)`, "Never", ""},
+		{"closed/dead-type-error", `fn f(n:i64){f(n);let b:Bool=1};f(42)`, "", "cannot assign i64 to Bool"},
+		{"open/explicit-exit", `fn f(n:i64){if n==0{return 1};f(n-1);true};f(2)`, "Union<Bool,i64>", ""},
+		{"open/by-name", `fn skip(lazy n:i64){42};fn f(){skip(f())};f()`, "i64", ""},
+		{"closed/unknown", `fn f(n){f(f(n))};f(42)`, "Never", ""},
+		{"closed/conflict", closed + `f("bad")`, "", "cannot assign String to i64"},
+		{"closed/downstream", closed + `fn g(x:i64){x};f(42)(g("bad"))`, "", "cannot assign String to i64"},
+		{"mutual/closed", `fn f(n:i64){g(g(n))};fn g(n:i64){f(n)};f(42)`, "Never", ""},
+		{"base/conflict", `fn f(n:i64){if n==0{true}else{f(f(n-1))}};f(1)`, "", "cannot assign Bool to i64"},
+		{"base/conditional-conflict", `fn f(n:i64){if n==0{true}else{f(if true{f(n-1)}else{n})}};f(1)`, "", "cannot assign Bool to i64"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.failure == "" {
+				checkType(t, tc.source, tc.want)
+				return
+			}
+			r := engine.AnalyzeTypes("uses.mk", tc.source)
+			if r.Next != nil || len(r.Diagnostics) != 1 || !strings.Contains(r.Diagnostics[0].Message, tc.failure) {
+				t.Fatalf("expected one %q diagnostic, got %+v", tc.failure, r.Diagnostics)
+			}
+		})
+	}
 }
 
 func TestRecursiveReturnSizeLimit(t *testing.T) {
@@ -47,7 +89,7 @@ func TestRecursiveReturnErrors(t *testing.T) {
 		{`fn nest(n:i64){if n==0{0}else{[nest(n-1)]}}`, "growing recursive type in nest"},
 		{`fn a(){[b()]};fn b(){a()}`, "growing recursive type in a"},
 		{`fn b(){a()};fn a(){[b()]}`, "growing recursive type in a"},
-		{`fn a(){b()};fn b(){a() + true}`, "cannot infer operand types"},
+		{`fn a(){b()};fn b(){a() + true}`, "operator + is not defined for Bool"},
 		{`fn f<T>(x:T)->T{f<i64>(1)}`, "recursive calls must preserve"},
 		{`fn a(x){b([x])};fn b(x){a(x)}`, "cannot assign"},
 		{`fn a(n:i64){b("wrong")};fn b(n:i64){a(n)}`, "cannot assign"},

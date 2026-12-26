@@ -29,15 +29,20 @@ The new rule does not extend to methods, cross-module recursion or LSP state.
    not speculative `Never` annotations. The second graph is over **result
    variables**, not names: `g(); 1` may capture `g` without returning its type.
    Fixed annotations supply constants; check those bodies against their
-   declared results. Check even unreachable code but exclude explicit returns
-   after an unconditional exit from the join.
+   declared results. Defer assignability checks involving open return variables
+   until their equations are solved. A use of `f(n)` as an argument or the
+   right side of an assignment is not itself evidence for what `f` returns.
+   Check even unreachable code but exclude explicit returns after an
+   unconditional exit. Also detect a cycle of mandatory calls at function
+   entry (including strict binary operands and discarded initializers).
+   This conservative check does not try to prove arbitrary nontermination.
 4. For a component of union edges every member must include all the others'
    alternatives. Their joint least solution is therefore the union of the
-   terms outside the cycle, starting at `Never`. If unification has already
-   tied the only remaining return variable to a parameter, preserve that
-   input constraint rather than assigning `Never` to the parameter. For
-   example, `f(f(x,n-1),n-1)` can share the variable of the base case `x`.
-   Substitute the result once for each member. No iteration cap heuristic or speculative checker state
+   terms outside the cycle, starting at `Never`. Substitute the result once
+   for each member, then check the deferred uses. This keeps `f(f(n))` at
+   `Never` without losing an independent base case from a parameter or a
+   captured cell. Nested groups forward checks on still-open outer results.
+   No iteration cap heuristic or speculative checker state
    is needed: there is exactly one reduction per inferred result component.
    An occurrence under a constructor on a cycle would keep expanding; reject
    it before substitution. Also reject finite expansions exceeding 64 KiB of
@@ -65,8 +70,8 @@ Apple M4 Pro, macOS 27.3.1, Go 1.27.5 darwin/arm64. Medians of five runs.
 |---|---|---:|---:|---:|---|
 | baseline | independent64 | 458.42 [447.10, 507.97] | 754001 | 7341 | i64 |
 | baseline | ring64 | 99.80 [97.43, 105.19] | 206915 | 1273 | rejected before inference |
-| candidate | independent64 | 445.82 [429.18, 472.41] | 754016 | 7341 | i64 |
-| candidate | ring64 | 683.44 [672.66, 698.71] | 1048292 | 10523 | i64 |
+| candidate | independent64 | 403.74 [402.38, 412.92] | 754016 | 7341 | i64 |
+| candidate | ring64 | 653.53 [639.29, 665.00] | 1062036 | 10612 | i64 |
 
 The independent case has the same median allocation count. These are separate
 runs, not evidence of a speedup. The ring now pays for checking all 64 bodies

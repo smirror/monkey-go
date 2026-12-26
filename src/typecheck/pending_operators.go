@@ -108,6 +108,21 @@ func (c *checker) resolveOperator(p pendingOperator) bool {
 		return false
 	}
 	n := p.node.(*ast.InfixExpression)
+	// A recursive operand can resolve to Never after overload collection.
+	// It cannot supply a value, but the other operand must still admit
+	// this operator (e.g. no instantiation can make x + true valid).
+	if left.Kind() == types.Never || right.Kind() == types.Never {
+		other := right
+		if right.Kind() == types.Never {
+			other = left
+		}
+		if other.Kind() != types.Never {
+			if _, err := types.Binary(p.op, other, other); err != nil {
+				c.errorAt(n.Span(), "operator %s is not defined for %s", p.op, Display(other))
+				return true
+			}
+		}
+	}
 	left = c.fitOperand(n.Left, p.op, left, right)
 	right = c.fitOperand(n.Right, p.op, right, left)
 	result := c.binary(n, p.op, left, right)

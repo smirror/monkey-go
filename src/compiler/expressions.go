@@ -171,6 +171,16 @@ func (c *compiler) assignment(node *ast.InfixExpression) {
 }
 
 func (c *compiler) binary(node *ast.InfixExpression) {
+	if c.nodeType(node.Left).Kind() == types.Never {
+		c.expression(node.Left)
+		return
+	}
+	if c.nodeType(node.Right).Kind() == types.Never {
+		c.expression(node.Left)
+		c.emit(bytecode.Pop, 0, node.Left.Span())
+		c.expression(node.Right)
+		return
+	}
 	operand, ok := bytecode.BinaryOperand(node.Operator)
 	if !ok {
 		c.fail(node, "unsupported compiled binary operator %s", node.Operator)

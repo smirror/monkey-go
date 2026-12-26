@@ -6,6 +6,7 @@ import (
 
 	"monkey-go/src/ast"
 	"monkey-go/src/semantic"
+	"monkey-go/src/token"
 	"monkey-go/src/types"
 )
 
@@ -55,9 +56,14 @@ type recursiveFunction struct {
 }
 
 func (c *checker) recursiveFunctions(group []recursiveFunction) *types.Type {
+	uses := &returnUses{outer: c.returnUses, variables: make(map[types.ID]bool)}
 	for _, f := range group {
 		c.bind(f.decl.Name, functionType(f.shape.params, f.shape.result))
+		if !f.shape.explicitResult {
+			uses.variables[f.shape.result.ID()] = true
+		}
 	}
+	c.returnUses = uses
 	// Collect symbolic return equations once. Do not rerun the checker or
 	// publish speculative Never signatures, diagnostics or specializations.
 	before := len(c.result.Diagnostics)
@@ -67,8 +73,13 @@ func (c *checker) recursiveFunctions(group []recursiveFunction) *types.Type {
 			f.body = c.bodyResult(f.fn, f.shape)
 		}
 	}
+	c.returnUses = uses.outer
 	if len(c.result.Diagnostics) == before {
+		c.excludeUnreachableTails(group)
 		c.solveReturns(group)
+	}
+	if len(c.result.Diagnostics) == before {
+		c.checkReturnUses(uses.pending)
 	}
 	for _, f := range group {
 		if f.shape.explicitResult {
@@ -154,14 +165,6 @@ func (c *checker) reduceReturns(group []recursiveFunction, indices []int) {
 		}
 	}
 	result, _ := types.Join(terms...)
-	if result.Kind() == types.Never {
-		// Passing a recursive result as an argument may already have unified
-		// its variable with an input. R = R then constrains that input, not
-		// just a closed cycle: leave it open for the caller to instantiate.
-		if input := c.recursiveInput(group, cycle); input != nil {
-			result = input
-		}
-	}
 	if len(result.ID()) > maxRecursiveReturnBytes {
 		name := group[indices[0]].decl.Name
 		c.errorAt(name.Span(), "recursive return type too large for %s; add a return annotation", name.Value)
@@ -176,15 +179,56 @@ func (c *checker) reduceReturns(group []recursiveFunction, indices []int) {
 	}
 }
 
-func (c *checker) recursiveInput(group []recursiveFunction, cycle map[types.ID]bool) *types.Type {
-	for _, f := range group {
-		for _, param := range f.shape.params {
-			for id, input := range types.FreeVariables(c.solver.Resolve(param.Type)) {
-				if cycle[id] {
-					return input
+// A use requires assignability, not equality with the result. In particular
+// f(f(n)) does not provide a base case, and assigning f(n) to a captured
+// cell must not erase that cell's independent contribution to the result.
+// Nested groups may refer to still-open results of enclosing functions.
+type returnUses struct {
+	outer     *returnUses
+	variables map[types.ID]bool
+	pending   []returnUse
+}
+
+type returnUse struct {
+	from, to *types.Type
+	span     token.Span
+}
+
+// Uses are recorded inside out. Once a branch has failed its contextual
+// check, do not repeat that error on the block and its enclosing conditional.
+func (c *checker) checkReturnUses(uses []returnUse) {
+	var failed *returnUse
+	for i := range uses {
+		use := &uses[i]
+		if failed != nil && use.span.Source == failed.span.Source &&
+			use.span.Start.Offset <= failed.span.Start.Offset && use.span.End.Offset >= failed.span.End.Offset &&
+			types.Equal(c.solver.Resolve(use.to), c.solver.Resolve(failed.to)) {
+			continue
+		}
+		if !c.require(use.from, use.to, use.span) {
+			failed = use
+		}
+	}
+}
+
+func (c *checker) deferReturnUse(from, to *types.Type, span token.Span) bool {
+	if types.Equal(from, to) {
+		return false
+	}
+	for _, t := range []*types.Type{from, to} {
+		if types.Concrete(t) {
+			continue
+		}
+		for id := range types.FreeVariables(c.solver.Resolve(t)) {
+			for scope := c.returnUses; scope != nil; scope = scope.outer {
+				if scope.variables[id] {
+					// Replay at the innermost boundary first. If the use still
+					// depends on an outer result, require will defer it again.
+					c.returnUses.pending = append(c.returnUses.pending, returnUse{from, to, span})
+					return true
 				}
 			}
 		}
 	}
-	return nil
+	return false
 }
