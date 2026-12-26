@@ -689,13 +689,16 @@ the callback exits, including on a diagnostic.
 
 ## 8. Module loading
 
+A module can mark named top-level declarations with the contextual word
+`export` or provide a final literal export map, but not both.
+`export fn add(a, b) { a + b }` publishes `add` just like a private declaration followed
+by `{"add": add}`. Ordinary identifiers named `export` remain valid.
 This example uses the unchecked interpreter. For checked execution use
 [typed module exports](typed-modules.md) and dot access.
 
 ```monkey
 // math.mk
-let add = fn(a, b) { a + b };
-{"add": add}
+export fn add(a, b) { a + b }
 ```
 
 ```monkey

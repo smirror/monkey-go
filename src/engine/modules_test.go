@@ -32,6 +32,21 @@ func TestModuleNamespaceAndClosure(t *testing.T) {
 	checkDiagnostic(t, s.Execute("next.mk", "add"), diagnostic.Runtime, "identifier not found: add")
 }
 
+func TestUncheckedExportDeclarations(t *testing.T) {
+	s := moduleSession(memoryModules{
+		"lib.mk": `let private=40;export fn add(x){private+x};export let plus=add`,
+	})
+	assertValue(t, s.Execute("main.mk", `let m=import("lib.mk");m["plus"](2)`), "42")
+	assertValue(t, s.Execute("next.mk", `m["private"]`), "None")
+}
+
+func TestDeclaredExportsCannotBeBypassedByReturn(t *testing.T) {
+	s := moduleSession(memoryModules{
+		"lib.mk": `let secret=1; return {"secret":secret}; export const answer=42`,
+	})
+	checkDiagnostic(t, s.Execute("main.mk", `import("lib.mk")`), diagnostic.Runtime, "module cannot return before its declared exports")
+}
+
 func TestModulesUseDefinitionRelativePaths(t *testing.T) {
 	s := NewSession(Options{Modules: ModuleOptions{
 		Entry: "app/main.mk", Source: memoryModules{

@@ -50,6 +50,33 @@ func checkExportDetails(t *testing.T, got []ModuleExport, lib string) {
 	}
 }
 
+func TestDeclaredModuleExportSites(t *testing.T) {
+	const lib = `export interface Read { get(self)->i64 }
+export alias Count = i64
+export type OrderId = i64
+export struct Pair<T> { value:T }
+export alias List<T> = [T]
+export enum Box<K,V> { Empty, Full(K,V) }
+export fn id<T>(v:T) -> T { v }
+let private = 1
+export const answer = 42`
+	s := NewTypeSessionWithModules(ModuleOptions{Source: snapshotSources{"lib.mk": lib}})
+	result := s.Analyze("main.mk", `import("lib.mk").id(42)`)
+	if len(result.Diagnostics) != 0 {
+		t.Fatal(result.Diagnostics)
+	}
+	got := s.ModuleExports(s.CheckedModules()[0].Layout)
+	want := []string{"Read", "Count", "OrderId", "Pair", "List", "Box", "id", "answer"}
+	if len(got) != len(want) {
+		t.Fatal(got)
+	}
+	for i, line := range []int{1, 2, 3, 4, 5, 6, 7, 9} {
+		if got[i].Name != want[i] || got[i].Definition.Start.Line != line {
+			t.Fatal(got[i])
+		}
+	}
+}
+
 func TestModuleExportIsolation(t *testing.T) {
 	opts := ModuleOptions{Source: snapshotSources{"lib.mk": `{"x":42}`, "empty.mk": `{}`}}
 	first, second := NewTypeSessionWithModules(opts), NewTypeSessionWithModules(opts)

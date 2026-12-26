@@ -1,19 +1,19 @@
 # Typed modules
 
-Checked code uses the existing `import(path)` builtin and the existing final
-export map syntax. Each module's exports have separate static types.
+Use `export` before a top-level declaration to publish its name. The
+existing final export map is also supported. Importers use `import(path)`
+with either form. Each export has its own static type.
 
 ```monkey
 // math.mk
 const OFFSET = 40
 
-fn add(x: i64) -> i64 {
+export fn add(x: i64) -> i64 {
     OFFSET + x
 }
 
-fn identity<T>(x: T) { x }
-
-{"add": add, "identity": identity, "name": "math"}
+export fn identity<T>(x: T) { x }
+export const name = "math"
 ```
 
 ```monkey
@@ -54,7 +54,7 @@ are relative to the module root or use the basename when there is no root.
   inside a function or one introduced by macro expansion uses the same
   resolution rules as a checked run. Shadowing the builtin with a local
   function introduces no dependency.
-- Indented `export` lines describe the final export map in source order,
+- Indented `export` lines describe the public names in source order,
   including type-only entries. For example the math module above exports
   `add: fn(i64)->i64`, `identity: fn<T>(T)->T` and `name: String`. A
   parenthesized type after a public type name describes its target. This
@@ -89,7 +89,24 @@ roots or distribution. There is no registry or network lookup.
 
 ## Export and import contract
 
-- A checked module ends with a literal export map (possibly empty). Keys
+- Choose one form per module. Mark named top-level declarations with
+  `export`, or use a final literal export map. Mixing them or exporting
+  the same name twice is an error. Do not redeclare a name after exporting
+  it: a later private declaration cannot replace its public binding.
+- `export fn`, `export const` and `export let` publish values. For example,
+  `export let plus = add` publishes `plus` without publishing a private
+  `add`. Use `export let sum = math.add` to re-export an imported value.
+  An exported function is checked in its defining module, not from its
+  callers. For ambiguous arithmetic, give the operands types, for example
+  `export fn add(x: i64, y: i64) { x + y }`.
+  Initializers run once, in source order; loading the namespace reads the
+  final bindings rather than running their initializers again. Macros and
+  destructuring declarations cannot be marked `export`.
+- `export struct`, `export enum`, `export interface`, `export alias` and
+  `export type` publish types in checked modules. For example,
+  `export struct Point { x: i64 }` publishes `Point`. Methods and implementations
+  follow the exported type; they do not take an `export` prefix.
+- The alternative final export map may be empty (`{}`). Keys
   must be unique string literals containing valid identifier names. Export
   values can be different types, including inferred or explicitly generic
   functions, constants, closures, and already constructed records.
@@ -116,7 +133,8 @@ roots or distribution. There is no registry or network lookup.
 
 ## Public type names
 
-A bare declared type in the final export map publishes its type name,
+Marking a type declaration with `export` or naming a bare declared type in
+the final export map publishes its type name,
 without creating a runtime value. Concrete structs, enums, transparent
 aliases, generic nominal families and interface contracts can be exported. The export key
 is the public name, which may differ from the declaration name.
