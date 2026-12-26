@@ -23,12 +23,25 @@ func (c *checker) expression(node ast.Expression, expected *types.Type, ret *ret
 	if actual.Kind()==types.Quantified && typ.Kind()==types.Function {c.result.polymorphicSources[node]=actual;c.result.specializedValues[node]=typ}
 	typ=c.coerceDynamic(node,typ,wanted)
 	typ=c.coerceSequence(node,typ,wanted)
-	if expected != nil && len(c.result.Diagnostics) == before && (c.returnUses == nil || !checksBranchTails(node)) {
+	if expected != nil && c.checkExpressionResult(node, before) {
 		c.require(typ, expected, node.Span())
 	}
 	typ = c.solver.Resolve(typ)
 	c.checkRigidScope(typ, node.Span())
 	return c.note(node, typ)
+}
+
+func (c *checker) checkExpressionResult(node ast.Expression, before int) bool {
+	if c.returnUses != nil && checksBranchTails(node) {
+		return false
+	}
+	if len(c.result.Diagnostics) == before {
+		return true
+	}
+	// Once a call has a signature, its result constraint is independent of
+	// argument errors. Keep suppressing cascades from failed expressions.
+	call, ok := node.(*ast.CallExpression)
+	return ok && c.result.callSignatures[call] != nil
 }
 
 // These expressions already check every value-producing block against the

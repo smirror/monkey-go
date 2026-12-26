@@ -56,11 +56,15 @@ func (c *checker) markReturnPaths(group []recursiveFunction) []ast.Expression {
 	// callees settled, collect each reachable explicit return and normal tail.
 	paths.collect = true
 	for i, f := range group {
-		group[i].reachable = types.NeverType
-		if f.canReturn {
-			// Even a failed outer expression can become well typed once
-			// an impossible operand alternative has been removed.
-			group[i].reachable = paths.bodyExits(f.fn.Body)
+		if f.shape.explicitResult {
+			continue
+		}
+		// Collect strict expression sites even in a body with no exits. A
+		// provisional comparison result, for example, must not force Bool
+		// on an enclosing operator when the comparison never completes.
+		group[i].reachable = paths.bodyExits(f.fn.Body)
+		if !f.canReturn {
+			group[i].reachable = types.NeverType
 		}
 	}
 	return paths.divergent

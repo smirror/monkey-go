@@ -170,7 +170,7 @@ func (c *checker) solveReturns(group []recursiveFunction) (map[types.ID]bool, bo
 		}
 		valid := true
 		for _, i := range indices {
-			if failed[group[i].shape.result.ID()] || group[i].body == nil || dependsOnFailed(group[i].body, failed) {
+			if failed[group[i].shape.result.ID()] || group[i].body == nil || dependsOnVariables(group[i].body, failed) {
 				valid = false
 			}
 		}
@@ -217,12 +217,16 @@ func (c *checker) checkReturnGrowth(group []recursiveFunction, edges [][]int, ne
 	})
 }
 
-func dependsOnFailed(t *types.Type, failed map[types.ID]bool) bool {
-	if len(failed) != 0 {
-		for id := range types.FreeVariables(t) {
-			if failed[id] {
-				return true
-			}
+func dependsOnVariables(t *types.Type, variables map[types.ID]bool) bool {
+	if len(variables) == 0 || t == nil {
+		return false
+	}
+	if t.Kind() == types.Variable {
+		return variables[t.ID()]
+	}
+	for id := range types.FreeVariables(t) {
+		if variables[id] {
+			return true
 		}
 	}
 	return false
@@ -288,7 +292,7 @@ func (c *checker) checkReturnUses(uses []returnUse, unresolved map[types.ID]bool
 	}
 	var failed map[site]bool
 	for _, use := range uses {
-		if dependsOnFailed(use.from, unresolved) || dependsOnFailed(use.to, unresolved) {
+		if dependsOnVariables(use.from, unresolved) || dependsOnVariables(use.to, unresolved) {
 			continue
 		}
 		key := site{use.span, c.solver.Resolve(use.from).ID(), c.solver.Resolve(use.to).ID()}

@@ -45,6 +45,13 @@ The new rule does not extend to methods, cross-module recursion or LSP state.
    the exit site, not again at a branch join or local function boundary.
    Only identical constraints at the same source span are duplicates: an
    inner and outer argument can both independently fail a `Bool` context.
+   A call with a known signature still checks its result against the use
+   site after an argument error. This also applies to a skipped operand.
+   Delay overload resolution while an operand depends on an open recursive
+   result. In `let x:i64=f()+1`, the annotation constrains the sum, not the
+   existence of an exit from `f`. If the operand resolves to `Never`, check
+   the other operand without requiring `Never` to equal a provisional result
+   such as `Bool` for `<`. Equality needs no overload on a free parameter.
 4. Determine normal completion separately. Start with no known exits and
    follow the checked statement list, distinguishing fallthrough from an
    explicit return. Track immutable aliases such as `let again=b` by binding
@@ -83,8 +90,9 @@ The new rule does not extend to methods, cross-module recursion or LSP state.
    operators, container elements and generic specializations may already
    have used the stale union. Pass the non-returning expression sites (not
    types) to the existing call-mode reconciliation loop. Include enclosing
-   strict operands: `flag(b(n))` cannot return `Bool` if eager evaluation of
-   `b(n)` never finishes. A by-name argument or the right side of a logical
+   strict operands even in bodies with no exits: neither `flag(b(n))` nor
+   `b(n)<1` can return `Bool` if eager evaluation of `b(n)` never finishes.
+   A by-name argument or the right side of a logical
    operator need not execute. Rebuild from the original state, checking all
    operands before using `Never` at each confirmed site. Growth errors
    must not be erased by this substitution. Only a pass

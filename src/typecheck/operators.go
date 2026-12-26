@@ -44,7 +44,9 @@ func (c *checker) nonReturningBinary(node *ast.InfixExpression, operator string,
 	if left.Kind() == types.Never {
 		other = right
 	}
-	if other.Kind() == types.Never {
+	// Equality needs no overload constraint on an unknown counterpart.
+	// Queuing one here would prevent generalization of its type variable.
+	if other.Kind() == types.Never || genericEquality(operator, left, right) {
 		return types.NeverType
 	}
 	if c.openOperand(other) {

@@ -45,6 +45,9 @@ func (c *checker) delayBinary(n *ast.InfixExpression, op string, x, y *types.Typ
 }
 
 func (c *checker) valueUnary(node *ast.PrefixExpression, right *types.Type) *types.Type {
+	if right.Kind() == types.Never {
+		return right
+	}
 	if c.openOperand(right) {
 		c.pendingOperators = append(c.pendingOperators, pendingOperator{node, node.Operator, nil, right, right})
 		return right
@@ -97,7 +100,26 @@ func (c *checker) resolveUnary(p pendingOperator, right *types.Type) bool {
 	return true
 }
 
+// Overload resolution can bind operands from the expected result or
+// collapse a union. Neither may fix an open recursive result before its
+// return equation has been solved, including in a nested function.
+func (c *checker) dependsOnReturn(t *types.Type) bool {
+	if c.returnUses == nil || t == nil {
+		return false
+	}
+	t = c.solver.Resolve(t)
+	for scope := c.returnUses; scope != nil; scope = scope.outer {
+		if dependsOnVariables(t, scope.variables) {
+			return true
+		}
+	}
+	return false
+}
+
 func (c *checker) resolveOperator(p pendingOperator) bool {
+	if c.dependsOnReturn(p.left) || c.dependsOnReturn(p.right) {
+		return false
+	}
 	c.constrainResult(p)
 	right := c.scalarOperand(p.right)
 	if p.left == nil {
@@ -111,6 +133,12 @@ func (c *checker) resolveOperator(p pendingOperator) bool {
 	left = c.fitOperand(n.Left, p.op, left, right)
 	right = c.fitOperand(n.Right, p.op, right, left)
 	result := c.binary(n, p.op, left, right)
+	// A strict operator with a missing input cannot return its provisional
+	// result (e.g. Bool for <). Bind a fresh result for downstream operators,
+	// but Never is assignable to any already constrained result.
+	if result.Kind() == types.Never && c.solver.Resolve(p.result).Kind() != types.Variable {
+		return true
+	}
 	if result != nil && c.solver.Unify(result, p.result) != nil {
 		c.errorAt(n.Span(), "cannot assign %s to %s", Display(result), Display(c.solver.Resolve(p.result)))
 	}
