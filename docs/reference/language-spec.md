@@ -869,10 +869,15 @@ explicitly if desired. See [user-defined methods](user-methods.md).
 
 ### Type members
 
-An inherent `impl Type { ... }` block can declare associated functions
-and constants. Access them through the type, for example `Point.origin()`
-or `Point.DEFAULT_X`. An associated function can be passed as a value. See
-[member access](member-access.md) for generic owners and module exports.
+An inherent `impl Type { ... }` block can declare instance methods,
+associated functions and constants. In `impl Point`, `get(self)` declares
+an instance method called as `p.get()`. A typed first parameter such as
+`get(self: Point)` declares an associated function called as `Point.get(p)`
+and triggers a warning in `check --types`. Use `get(point: Point)` to make
+the explicit argument clear. Access constants through the type, as in
+`Point.DEFAULT_X`. An associated function can be passed as a value. See
+[member access](member-access.md#inherent-implementations) for examples,
+generic owners and module exports.
 
 ### Fixed-width numeric values
 

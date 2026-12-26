@@ -42,6 +42,8 @@ func TestMalformedInterfaceSyntax(t *testing.T) {
 		"interface I { read(self) -> i64 {42} }",
 		"interface I { read<T>(self,x:T)->T }",
 		"interface I { read( }",
+		"interface I { read(lazy self) -> i64 }",
+		"interface I { read() -> i64 }",
 		"interface I { a(self)->i64 b(self)->i64 }",
 		"interface I { a(self)->i64,",
 		"fn<T:>() {}",
@@ -49,4 +51,12 @@ func TestMalformedInterfaceSyntax(t *testing.T) {
 		p:=New(lexer.New(source));p.ParseProgram()
 		if len(p.Diagnostics())==0 {t.Fatalf("accepted %q",source)}
 	}
+}
+
+func TestTypedInterfaceReceiver(t *testing.T) {
+	checkDiagnostic(t, diagnosticCase{
+		"interface I { get(self: Pt) -> i64 }",
+		"interface method requires eager self without a type annotation",
+		position(18, 1, 19), position(22, 1, 23),
+	})
 }

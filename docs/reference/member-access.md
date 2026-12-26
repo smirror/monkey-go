@@ -92,8 +92,9 @@ See [recoverable decimal parsing](fixed-numeric.md#recoverable-decimal-parsing).
 A top-level `impl Type { ... }` declares operations belonging to a previously
 declared local nominal type. It does not register an interface conformance.
 Like interface implementations, function definitions omit a redundant
-`fn` or `method` keyword. A first parameter of `self` or `mut self` defines
-an instance method; otherwise it defines an associated function.
+`fn` or `method` keyword. Only an unannotated first parameter of `self`
+or `mut self` defines an instance method. Other functions are associated
+functions.
 A `const` declaration defines a folded associated constant.
 
 ```monkey
@@ -107,6 +108,23 @@ let make = Point.origin;
 make().sum();
 Point.DEFAULT_X;
 ```
+
+In an inherent `impl Point`, adding a type to `self` changes how callers
+pass the first argument. For a value `p: Point`, choose the declaration
+that matches the intended call.
+
+| Declaration | Call | Meaning |
+| --- | --- | --- |
+| `get(self) { self.x }` | `p.get()` | Instance method |
+| `get(self: Point) { self.x }` | `Point.get(p)` | Associated function with a warning |
+| `get(point: Point) { point.x }` | `Point.get(p)` | Associated function with an explicit argument |
+
+`check --types` and the language server warn on a typed first `self`,
+including `mut self: Point`. Renaming that parameter and its uses preserves
+the associated call. To switch to an instance method, use `self` or
+`mut self` without a type annotation and update the calls.
+Standalone `method` declarations, interface signatures and interface
+implementations require an unannotated receiver.
 
 The block is declaration-ordered and evaluates to Unit. Its members belong
 to the nominal declaration, not a separate runtime scope. Associated calls
@@ -176,12 +194,17 @@ let f = Box<i64>.apply;
 (Box<String>.size(), f(true), f(42))
 ```
 
-Standalone `method Type.name(self, ...)` remains the primary declaration
-syntax for type-specific instance methods, while `impl Type: Interface`
-registers explicit conformance. The existing inherent block for associated
-members remains available; its supported instance-member syntax is not
-removed or made mandatory. An unconditional `impl Box: Reader` inherits
-its owner parameters; explicit conditional and specialized forms are unchanged.
+Choose the declaration by what it applies to:
+
+- Use `impl Box { ... }` to group members that apply to every `Box<T>`.
+  The block inherits `T`; do not repeat the type parameter list.
+- Use a standalone `method Box<i64>.get(self)` for an instance method
+  on a specific receiver. `method<T> Box<T>.get(self)` is also valid
+  when the method applies to the entire family.
+- Use `impl Box: Reader` to register conformance for every `Box<T>`,
+  `impl<T: Reader> Box<T>: Reader` to require a constraint, or
+  `impl Box<i64>: Reader` for one specialization. Declaring a method
+  with the same name does not itself register conformance.
 
 An explicitly applied generic transparent alias may qualify associated
 members of its nominal target, including reordered or fixed owner type

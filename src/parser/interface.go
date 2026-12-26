@@ -55,9 +55,7 @@ func (p *Parser) parseInterfaceMethod() (ast.InterfaceMethod,bool) {
 
 func (p *Parser) parseRequirementParameters(signature *ast.TypeExpression) bool {
 	params := p.parseFunctionParameters(token.FUNCTION)
-	if !p.curTokenIs(token.RPAREN) { return false }
-	if len(params)==0 || params[0].Value!="self" || params[0].Annotation!=nil || params[0].ByName {
-		p.addError("interface method requires self as its first parameter", p.curToken)
+	if !p.curTokenIs(token.RPAREN) || !p.validRequirementReceiver(params) {
 		return false
 	}
 	seen := map[string]bool{"self":true}
@@ -68,6 +66,18 @@ func (p *Parser) parseRequirementParameters(signature *ast.TypeExpression) bool 
 		}
 		seen[param.Value]=true
 		signature.Parameters=append(signature.Parameters,ast.TypeParameter{Type:param.Annotation,ByName:param.ByName})
+	}
+	return true
+}
+
+func (p *Parser) validRequirementReceiver(params []*ast.Identifier) bool {
+	if len(params) == 0 || params[0].Value != "self" {
+		p.addError("interface method requires self as its first parameter", p.curToken)
+		return false
+	}
+	if params[0].Annotation != nil || params[0].ByName {
+		p.addError("interface method requires eager self without a type annotation", params[0].Token)
+		return false
 	}
 	return true
 }

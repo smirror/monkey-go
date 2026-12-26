@@ -255,3 +255,19 @@ func TestNonePatternWarning(t *testing.T) {
 	}
 	noProblems(t, w.add("main.mk", "match some(1) { Some(x) => x, None => 0 }"))
 }
+
+func TestTypedSelfWarning(t *testing.T) {
+	w := project(t)
+	const decl = "struct Pt { x: i64 }\nimpl Pt { /*🌱*/ get("
+	d := w.add("main.mk", decl+"self: Pt) { self.x } }")
+	got := d.diagnostics().Diagnostics
+	if len(got) != 1 {
+		t.Fatal(got)
+	}
+	want := extent{position{1, 21}, position{1, 25}}
+	if got[0].Severity != 2 || got[0].Range != want {
+		t.Fatalf("want warning at %v, got %+v", want, got[0])
+	}
+	noProblems(t, w.add("main.mk", decl+"self) { self.x } }"))
+	noProblems(t, w.add("main.mk", decl+"p: Pt) { p.x } }"))
+}

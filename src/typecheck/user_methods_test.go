@@ -63,3 +63,13 @@ func TestUserMethodTypeRejections(t *testing.T) {
 		{"struct P{x:i64}; method P.f(self,x:i64,x:i64){1}","duplicate method parameter"},
 	} {t.Run(tc.source,func(t *testing.T){reject(t,tc.source,tc.want)})}
 }
+
+func TestTypedMethodReceiver(t *testing.T) {
+	const decl = "struct Pt { x: i64 }; interface I { get(self) -> i64 }; "
+	for _, source := range []string{
+		"method Pt.get(self: Pt) { self.x }",
+		"impl Pt: I { get(mut self: Pt) -> i64 { self.x } }",
+	} {
+		reject(t, decl+source, "without a type annotation")
+	}
+}
