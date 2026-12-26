@@ -107,6 +107,13 @@ diagnostic or missing measurement is a CI failure; latency changes alone
 are not. Establish a stable-machine history before introducing a numeric
 regression threshold.
 
+The standard and paired runners check the required Go cases in
+`scripts/performance.py` and `scripts/performance_pairs.py` respectively.
+Update `REQUIRED_BENCHMARKS` when adding or renaming a required case. A
+missing case fails even when absent from every repetition on both sides.
+Only the paired `orc_process` and `z3_process` cases depend on optional
+executables; if measured, their rows must match across all runs.
+
 To compare two existing `measurements.json` artifacts without rerunning
 benchmarks, use the standalone comparator. A threshold is explicitly chosen
 by the operator (percentage units); report-only is the default. Incompatible
@@ -154,6 +161,9 @@ cover interpreter, VM, front end, storage, JIT and SMT, with paired intervals.
 
 [Local runtime changes](baselines/2026-12-15-runtime.md) cover dynamic method checks,
 fixed-width tags, builtin lookup, splitting and the cost of repeated array copies.
+
+[VM call traces on failure](baselines/vm-call-traces.md) compares function calls,
+captures, conditional calls and an inline control on main and the performance branch.
 
 ## Paired investigation
 

@@ -13,6 +13,27 @@ import performance as perf
 BENCH = "^(BenchmarkPerformance|BenchmarkInterpreter|BenchmarkPipeline|BenchmarkRuntimeArrayStorage(Dense|Iterator|TensorBridge|Slice))"
 ROUNDS = 12
 
+# The external orc_process (lli) and z3_process rows may be skipped. If
+# measured, they must still occur on both sides in every round.
+STORAGE_MODES = ("boxed", "chunked", "packed", "adaptive")
+REQUIRED_BENCHMARKS = perf.REQUIRED_BENCHMARKS | {
+    *(f"BenchmarkInterpreter/{case}" for case in ("loop", "recursive", "array")),
+    *(f"BenchmarkPipelineLexer/{name}" for name in perf.WORKLOADS),
+    *(f"BenchmarkPipelineMatrix/{case}" for case in ("transpose_matmul", "signed_sum", "float_sum")),
+    "BenchmarkPipelineJIT/lower", "BenchmarkPipelineSMT/build", "BenchmarkPipelineSMT/script",
+    "BenchmarkPipelineFilledReshape",
+    *(f"BenchmarkPipelineLoopScopes/{loop}/{n}" for loop in ("while", "for") for n in (0, 1, 1000)),
+    *(f"BenchmarkPipelineBitwise/{width}/{phase}" for width in ("i64", "u8", "u128") for phase in perf.PHASES),
+    *(f"BenchmarkRuntimeArrayStorageSlice/{mode}/{case}" for mode in STORAGE_MODES
+      for case in ("wide_3072", "tiny_16", "full_4096")),
+    *(f"BenchmarkRuntimeArrayStorageTensorBridge/{mode}/{n}" for mode in STORAGE_MODES for n in (16, 4096)),
+    *(f"BenchmarkRuntimeArrayStorageDenseNumeric/{case}" for case in (
+        "sum_64x64", "matmul_16x16", "matmul_batch_4x8x8", "matmul_vector_64", "explicit_broadcast_add_64x64")),
+    *(f"BenchmarkRuntimeArrayStorageDenseBroadcast/{kind}/{op}" for kind in ("filled", "shared")
+      for op in ("construct", "construct_write")),
+    *(f"BenchmarkRuntimeArrayStorageIterator/{case}" for case in ("full_eager", "full_lazy", "first_eager", "first_lazy")),
+}
+
 
 def paired_summary(before, after):
     if len(before) != ROUNDS or len(after) != ROUNDS:
@@ -25,6 +46,7 @@ def paired_summary(before, after):
 
 def summarize(samples, output):
     first = samples["before"][0]
+    perf.require_benchmarks(first, REQUIRED_BENCHMARKS)
     if any(row.keys() != first.keys() for side in samples.values() for row in side):
         raise ValueError("different metric sets")
     with (output / "pairs.csv").open("w", newline="") as stream:
@@ -74,7 +96,8 @@ def main():
                 bench = perf.command([str(pair[".test"]), "-test.run=^$", "-test.bench=" + BENCH,
                                       "-test.cpu=1", "-test.benchmem", "-test.benchtime=75ms"], env)
                 (args.output / f"{side}-{i+1}.log").write_text(bench)
-                row = {k: v[0] for k, v in perf.parse_benchmarks(bench, 1, "Benchmark").items()}
+                metrics = perf.parse_benchmarks(bench, 1, "Benchmark", required=REQUIRED_BENCHMARKS)
+                row = {k: v[0] for k, v in metrics.items()}
                 row.update(measure_cli(pair[".cli"], Path(work), env))
                 samples[side].append(row)
                 (args.output / "samples.json").write_text(json.dumps(samples, indent=2))

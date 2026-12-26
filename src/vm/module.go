@@ -2,7 +2,6 @@ package vm
 
 import(
 	"monkey-go/src/bytecode"
-	"monkey-go/src/diagnostic"
 	"monkey-go/src/object"
 	"monkey-go/src/types"
 )
@@ -38,8 +37,7 @@ func(m *machine) importModule(index uint32)*object.Error{
 	if m.loadingModules==nil{m.loadingModules=make(map[uint32]bool)}
 	m.loadingModules[index]=true
 	root:=m.rootSlots()
-	frame:=callFrame{pc:m.pc,slots:m.globals,stack:m.stack,loops:m.loops,module:index+1,
-		trace:&diagnostic.Frame{Name:"import",Span:m.program.Spans[m.pc-1]}}
+	frame := callFrame{pc: m.pc, slots: m.globals, stack: m.stack, loops: m.loops, module: index + 1, traced: true}
 	m.calls=append(m.calls,frame)
 	m.globals=root
 	m.stack=nil

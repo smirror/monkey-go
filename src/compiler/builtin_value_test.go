@@ -37,6 +37,9 @@ func TestCompiledUserCallErrorTraceParity(t *testing.T){
 	for _,source:=range []string{
 		`fn inner(x:i64)->i64{1/x};fn outer(x:i64)->i64{inner(x)};outer(0)`,
 		`fn pass(lazy x:i64)->i64{x};pass(1/0)`,
+		`fn down(x:i64)->i64{if x==0{1/x}else{down(x-1)}};down(3)`,
+		`fn fail(x:i64)->i64{1/x};fn pass(lazy x:i64)->i64{x};pass(fail(0))`,
+		`fn fail(x:i64)->i64{1/x};fn outer(){[1,0].map(fn(x){fail(x)})};outer()`,
 		`fn pass(x:i64)->i64{x};pass(1/0)`,
 		`let f=fn(x:i64)->i64{1/x};f(0)`,
 		`let convert:fn(String)->i64=int;fn parse(x:String)->i64{convert(x)};parse("bad")`,

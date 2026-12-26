@@ -43,6 +43,55 @@ func TestSiblingLocalsAndModuleRoot(t *testing.T) {
 	}
 }
 
+func TestReturnReleasesBorrowedStack(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		grow bool
+	}{{"reuse", false}, {"reallocate", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			caller, result := &object.Integer{Value: 1}, &object.Integer{Value: 2}
+			backing := make([]object.Object, 4)
+			backing[0] = caller
+			m := machine{stack: backing[:1], program: &bytecode.Program{Functions: []bytecode.Function{{}}}}
+			if err := m.enterClosure(&compiledClosure{}, nil, true); err != nil {
+				t.Fatal(err)
+			}
+			for range 3 {
+				if err := m.push(&object.Array{}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if &m.stack[0] != &backing[1] {
+				t.Fatal("callee did not reuse the caller's stack")
+			}
+			if tc.grow {
+				if err := m.push(&object.Array{}); err != nil {
+					t.Fatal(err)
+				}
+				if &m.stack[0] == &backing[1] {
+					t.Fatal("expected stack reallocation")
+				}
+			}
+			// Popped temporaries are outside len(m.stack) by return time.
+			if _, err := m.take(uint32(len(m.stack))); err != nil {
+				t.Fatal(err)
+			}
+			if err := m.push(result); err != nil {
+				t.Fatal(err)
+			}
+			if err := m.returnFromCall(); err != nil {
+				t.Fatal(err)
+			}
+			if len(m.stack) != 2 || m.stack[0] != caller || m.stack[1] != result {
+				t.Fatal("lost caller operand or return value")
+			}
+			if backing[2] != nil || backing[3] != nil {
+				t.Fatal("caller stack retained popped temporaries")
+			}
+		})
+	}
+}
+
 func TestReturnReleasesDeeperBuffers(t *testing.T) {
 	m := machine{program: &bytecode.Program{Functions: []bytecode.Function{{Slots: 2}}}}
 	one := &object.Integer{Value: 1}

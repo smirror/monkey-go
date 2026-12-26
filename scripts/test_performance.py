@@ -1,8 +1,15 @@
+from pathlib import Path
+import tempfile
 import unittest
 
+import performance_pairs as pairs
 from performance_pairs import paired_summary
+from performance import REQUIRED_BENCHMARKS, compare, parse_benchmarks, peak_kib
 
-from performance import compare, parse_benchmarks, peak_kib
+
+def benchmark_output(names, repeats):
+    return "\n".join(f"{name}-1 100 10 ns/op 20 B/op 2 allocs/op"
+                     for name in sorted(names) for _ in range(repeats))
 
 
 class PerformanceReportTests(unittest.TestCase):
@@ -24,11 +31,49 @@ class PerformanceReportTests(unittest.TestCase):
             f"BenchmarkPerformanceWorkloads/short/parse-1 100 {n} ns/op 20 B/op 2 allocs/op"
             for n in (100, 110, 120)
         )
-        rows = parse_benchmarks(text, 3)
+        required = {"BenchmarkPerformanceWorkloads/short/parse"}
+        rows = parse_benchmarks(text, 3, required=required)
         self.assertEqual(rows["BenchmarkPerformanceWorkloads/short/parse ns/op"], [100, 110, 120])
         self.assertEqual(rows["BenchmarkPerformanceWorkloads/short/parse B/op"], [20, 20, 20])
         with self.assertRaises(ValueError):
-            parse_benchmarks(text, 4)
+            parse_benchmarks(text, 4, required=required)
+
+    def test_required_case_missing_in_all_or_one_repetition(self):
+        capture = "BenchmarkPerformanceIntegerCalls/capture"
+        full = benchmark_output(REQUIRED_BENCHMARKS, 3)
+        self.assertIn(capture + " ns/op", parse_benchmarks(full, 3))
+        missing = benchmark_output(REQUIRED_BENCHMARKS - {capture}, 3)
+        with self.assertRaisesRegex(ValueError, capture):
+            parse_benchmarks(missing, 3)
+        with self.assertRaisesRegex(ValueError, "incomplete repetitions"):
+            parse_benchmarks(missing + "\n" + benchmark_output({capture}, 2), 3)
+
+    def test_paired_required_and_optional_cases(self):
+        optional = {"BenchmarkPipelineJIT/orc_process", "BenchmarkPipelineSMT/z3_process"}
+        self.assertTrue(optional.isdisjoint(pairs.REQUIRED_BENCHMARKS))
+        required = pairs.REQUIRED_BENCHMARKS
+        text = benchmark_output(required, 1)
+        metrics = parse_benchmarks(text, 1, "Benchmark", required=required)
+        row = {k: v[0] for k, v in metrics.items()}
+        samples = {side: [row.copy() for _ in range(pairs.ROUNDS)] for side in ("before", "after")}
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            pairs.summarize(samples, output)
+            self.assertTrue((output / "pairs.csv").is_file())
+            extra = parse_benchmarks(benchmark_output(optional, 1), 1, "Benchmark", required=optional)
+            samples["after"][0].update({k: v[0] for k, v in extra.items()})
+            with self.assertRaisesRegex(ValueError, "different metric sets"):
+                pairs.summarize(samples, output)
+            samples["after"][0] = row.copy()
+            for case in ("BenchmarkPerformanceIntegerCalls/capture", "BenchmarkPipelineJIT/lower"):
+                with self.subTest(case=case):
+                    incomplete = benchmark_output(required - {case}, 1)
+                    with self.assertRaisesRegex(ValueError, case):
+                        parse_benchmarks(incomplete, 1, "Benchmark", required=required)
+                    missing = {k: v for k, v in row.items() if not k.startswith(case + " ")}
+                    same = {side: [missing] * pairs.ROUNDS for side in samples}
+                    with self.assertRaisesRegex(ValueError, case):
+                        pairs.summarize(same, output)
 
     def test_comparison_requires_matching_measurements(self):
         def data(samples, cpu="cpu"):

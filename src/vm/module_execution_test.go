@@ -38,6 +38,26 @@ func TestModuleMachineCachesNamespace(t *testing.T){
 	if len(runtime.machine.moduleCache)!=1{t.Fatal("module initialized twice")}
 }
 
+func TestModuleCallTrace(t *testing.T) {
+	program := compileVMModuleFixture(t, `let lib=import("lib.mk");lib.x`,
+		vmModuleSource{"lib.mk": `fn divide(n:i64)->i64{1/n};let x=divide(0);{"x":x}`})
+	check := func(want string) {
+		t.Helper()
+		result := Run(program)
+		if len(result.Diagnostics) != 1 {
+			t.Fatal(result)
+		}
+		stack := result.Diagnostics[0].Stack
+		if len(stack) != 2 || stack[0].Name != want || stack[1].Name != "import" ||
+			stack[0].Span.Source.Name != "lib.mk" || stack[1].Span.Source.Name != "entry.mk" {
+			t.Fatalf("unexpected module trace: %+v", stack)
+		}
+	}
+	check("divide")
+	program.CallNames = nil // Optional metadata; import sites still have a name.
+	check("<anonymous>")
+}
+
 func TestFailedModuleMachineClearsSlots(t *testing.T){
 	program:=compileVMModuleFixture(t,`let lib=import("lib.mk");lib.x`,
 		vmModuleSource{"lib.mk":`let x=42;1/0;{"x":x}`})
