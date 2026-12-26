@@ -23,6 +23,16 @@ func TestInlineTupleCallableModes(t *testing.T) {
 	}
 }
 
+func TestStringTypeIsNotAConversion(t *testing.T) {
+	assertDiagnostic(t, `String(42)`, "use string(value)")
+	result := accepted(t, `fn String(x) { x }; String(42)`, nil)
+	call := expressionAt(result, 1).(*ast.CallExpression)
+	if result.TypeCalls[call] {
+		t.Fatal("a user-defined String must resolve as a value")
+	}
+	accepted(t, `i64(42); f64(42)`, nil)
+}
+
 func TestNestedIndependentTypeIsRejected(t *testing.T) {
 	assertDiagnostic(t, "if (true) { type X i64; }", "type declarations must be direct top-level statements")
 	assertDiagnostic(t, "let f = fn() { type X i64; }", "type declarations must be direct top-level statements")

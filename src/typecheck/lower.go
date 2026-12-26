@@ -144,10 +144,10 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 			for i,arg:=range n.Arguments{out.Arguments[i]=ast.Rewrite(arg,l.node).(ast.Expression)}
 			return &out,false
 		}
-		if l.result.Analysis.TypeCalls[n] {
-			out:=*n
-			out.ConversionTarget=l.result.Analysis.Types[n.Function]
-			return &out,true
+		if target := l.result.ConversionTarget(n); target != nil {
+			out := *n
+			out.ConversionTarget = target
+			return &out, true
 		}
 		if field, ok := n.Function.(*ast.FieldExpression); ok && l.result.Analysis.TypeMembers[field] {
 			if tag:=ast.BuiltinConstructor(field); tag!="" {

@@ -15,7 +15,7 @@ func TestDefinedTextAndIdentity(t *testing.T) {
 		want   verify.Status
 	}{
 		{`type Name String;fn f(x:Name){x+""==x}`, verify.Verified},
-		{`type Name String;type ID Name;fn f(x:ID){String(Name(x+"猿"))==String(Name(x))+"猿"}`, verify.Verified},
+		{`type Name String;type ID Name;fn f(x:ID){string(Name(x+"猿"))==string(Name(x))+"猿"}`, verify.Verified},
 		{`type Name String;fn f(){Name("💠")+Name("あ")==Name("💠あ")}`, verify.Verified},
 		{`type Name String;fn f(){Name("a\") (check-sat) ;")!=Name("a")}`, verify.Verified},
 		{`type Name String;fn f(x:Name){x==""}`, verify.Failed},

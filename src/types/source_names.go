@@ -20,6 +20,19 @@ func SourcePrimitive(name string) (*Type, bool) {
 	return typ, ok
 }
 
+// SourceScalarConversion resolves a bare type-name call after value lookup.
+// String remains a type and a conversion target, but not a callable spelling.
+func SourceScalarConversion(name string) (target *Type, hint string) {
+	if name == "String" {
+		return nil, "use string(value) instead of String(value); String is the type name"
+	}
+	typ, ok := SourcePrimitive(name)
+	if !ok || !ScalarConversionTarget(typ) {
+		return nil, ""
+	}
+	return typ, ""
+}
+
 func SourceConstructor(name string) (Kind, bool) {
 	kind, ok := sourceConstructors[name]
 	return kind, ok

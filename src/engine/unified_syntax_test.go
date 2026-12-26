@@ -23,7 +23,7 @@ compare(n,Signal.Value(42))
 	executeTypedWant(t,s,"let x=[42][0]; if x!=Option.None{x}else{0}","42")
 	executeTypedWant(t,s,"fn f(x:Option<i64>)->Option<i64>{let n=x?;Option.Some(n+1)}; (f(Option.Some(41)),f(Option.None))","(Some(42), None)")
 	executeTypedWant(t,s,"let some=fn(x:i64){0}; Option.Some(42).unwrapOr(0)","42")
-	executeTypedWant(t,s,"(i64(\"42\"),String(42),u8(255),f32(0.5))","(42, 42, 255, 0.5)")
+	executeTypedWant(t,s,"(i64(\"42\"),string(42),u8(255),f32(0.5))","(42, 42, 255, 0.5)")
 	executeTypedWant(t,s,"u8(42)","42")
 	typedFailureWant(t,s,"u8(256)","integer conversion overflow")
 	typedFailureWant(t,s,"compare(n,42)","does not satisfy interface Reader")
@@ -64,12 +64,13 @@ func TestStandardScalarConversionAliases(t *testing.T) {
 		for _,tc:=range []struct{source,want string}{
 			{"(int(-3.9)==i64(-3.9),int(\"0012\")==i64(\"0012\"),int(true)==i64(true))","(true, true, true)"},
 			{"(float(\"1.25e2\")==f64(\"1.25e2\"),float(true)==f64(true),float(42)==f64(42))","(true, true, true)"},
-			{"(string(1.0)==String(1.0),string(false)==String(false),string(42)==String(42))","(true, true, true)"},
-			{"(type(int(1)),type(i64(1)),type(float(1)),type(f64(1)),type(string(1)),type(String(1)))","(INTEGER, INTEGER, FLOAT, FLOAT, STRING, STRING)"},
-			{"(int(u8(255))==i64(u8(255)),float(f32(0.5))==f64(f32(0.5)),string(u8(255))==String(u8(255)))","(true, true, true)"},
+			{`(string(1.0),string(false),string(42))`,"(1.0, false, 42)"},
+			{"(type(int(1)),type(i64(1)),type(float(1)),type(f64(1)),type(string(1)))","(INTEGER, INTEGER, FLOAT, FLOAT, STRING)"},
+			{`(int(u8(255))==i64(u8(255)),float(f32(0.5))==f64(f32(0.5)),string(u8(255))=="255")`,"(true, true, true)"},
 		}{
 			if options.Typed { executeTypedWant(t,s,tc.source,tc.want) } else {assertValue(t,s.Execute("conversions.mk",tc.source),tc.want)}
 		}
+		typedFailureWant(t,s,`String(42)`,"use string(value)")
 		for _,source:=range []string{"int(\"9223372036854775808\")","i64(\"9223372036854775808\")"} {
 			typedFailureWant(t,s,source,"integer conversion overflow")
 		}

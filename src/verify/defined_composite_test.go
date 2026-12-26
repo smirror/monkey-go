@@ -39,7 +39,7 @@ func TestZ3DefinedCompositeAndFloat(t *testing.T){
 
 func TestDefinedUnsupportedPayloadFailsClosed(t *testing.T){
 	for _,source:=range []string{
-		`type Name String;fn f(x:Name){i64(String(x))==1}`,
+		`type Name String;fn f(x:Name){i64(string(x))==1}`,
 		`type Job fn(i64)->i64;fn f(x:Job){underlying(x)(0)==0}`,
 		`struct Tree{children:Array<Tree>};type Wrapped Tree;fn f(x:Wrapped){x==x}`,
 	}{

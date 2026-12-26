@@ -97,7 +97,7 @@ For example:
 type Email String;
 type VerifiedEmail Email;
 let e: VerifiedEmail = "user@example.org";
-String(Email(e)); // user@example.org
+string(Email(e)); // user@example.org
 ```
 
 A computed String cannot be passed directly to VerifiedEmail without first
