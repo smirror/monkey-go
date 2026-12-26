@@ -25,16 +25,35 @@ func (c *checker) binary(node *ast.InfixExpression, operator string, left, right
 	if left == nil || right == nil {
 		return nil
 	}
-	if left.Kind() == types.Never {
-		return left
-	}
-	if operator == "&&" || operator == "||" {
+	if token.IsLogical(operator) {
+		if left.Kind() == types.Never {
+			return left
+		}
 		return c.recordOperation(node, types.Operation{Result: types.Bool, Evaluation: types.ShortCircuit})
 	}
-	if right.Kind() == types.Never {
-		return right
+	if left.Kind() == types.Never || right.Kind() == types.Never {
+		return c.nonReturningBinary(node, operator, left, right)
 	}
 	return c.valueBinary(node, operator, left, right)
+}
+
+// Check the remaining operand whether Never was known immediately or only
+// after solving recursive calls. No missing value can make x + true valid.
+func (c *checker) nonReturningBinary(node *ast.InfixExpression, operator string, left, right *types.Type) *types.Type {
+	other := left
+	if left.Kind() == types.Never {
+		other = right
+	}
+	if other.Kind() == types.Never {
+		return types.NeverType
+	}
+	if c.openOperand(other) {
+		c.pendingOperators = append(c.pendingOperators, pendingOperator{node, operator, left, right, types.NeverType})
+	} else if _, err := types.Binary(operator, other, other); err != nil {
+		c.errorAt(node.Span(), "operator %s is not defined for %s", operator, Display(other))
+		return nil
+	}
+	return types.NeverType
 }
 
 func (c *checker) valueBinary(node *ast.InfixExpression, operator string, left, right *types.Type) *types.Type {
@@ -110,29 +129,57 @@ func (c *checker) logicalOperands(node *ast.InfixExpression, ret *returns) *type
 	take := node.Operator == token.AND
 	evaluate := c.refineCondition(node.Left, take, c.flow)
 	skip := c.refineCondition(node.Left, !take, c.flow)
+	mode := rightEvaluation(node)
+	if left.Kind() == types.Never {
+		mode = rightSkipped
+	}
+	// Check skipped syntax, but do not export its returns or flow facts.
+	if mode == rightSkipped && ret != nil {
+		ret = &returns{expected: ret.expected, contract: ret.contract}
+	}
 	right, after := c.inFlow(evaluate, func() *types.Type {
 		return c.expression(node.Right, types.Bool, ret)
 	})
-	c.flow = flowAfterLogical(node, flowBranch{right, after}, skip)
-	if right.Kind() == types.Never && evaluatesRight(node) {
+	c.flow = flowAfterLogical(mode, flowBranch{right, after}, skip)
+	if right.Kind() == types.Never && mode == rightRequired {
 		return right
 	}
 	return c.binary(node, node.Operator, left, right)
 }
 
-func evaluatesRight(node *ast.InfixExpression) bool {
+type rightMode uint8
+
+const (
+	rightConditional rightMode = iota
+	rightRequired
+	rightSkipped
+)
+
+// Classify the right operand after the left one completes. Only literal
+// booleans are decisive here; do not fold constants or inspect flow facts.
+func rightEvaluation(node *ast.InfixExpression) rightMode {
+	if !token.IsLogical(node.Operator) {
+		return rightRequired
+	}
 	left, ok := node.Left.(*ast.Boolean)
-	return ok && left.Value == (node.Operator == token.AND)
+	if !ok {
+		return rightConditional
+	}
+	if left.Value == (node.Operator == token.AND) {
+		return rightRequired
+	}
+	return rightSkipped
 }
 
-func flowAfterLogical(node *ast.InfixExpression, evaluated flowBranch, skipped flowFacts) flowFacts {
-	if _, literal := node.Left.(*ast.Boolean); literal {
-		if evaluatesRight(node) {
-			return evaluated.facts
-		}
+func flowAfterLogical(mode rightMode, evaluated flowBranch, skipped flowFacts) flowFacts {
+	switch mode {
+	case rightRequired:
+		return evaluated.facts
+	case rightSkipped:
 		return skipped
+	default:
+		return mergeNormalFlow(evaluated, flowBranch{types.Bool, skipped})
 	}
-	return mergeNormalFlow(evaluated, flowBranch{types.Bool, skipped})
 }
 
 func (c *checker) binaryOperands(node *ast.InfixExpression,ret *returns) (*types.Type,*types.Type) {

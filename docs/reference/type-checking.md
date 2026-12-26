@@ -82,9 +82,17 @@ let add = fn(a: i64, b: i64) -> i64 { a + b };
   inside composite values too: `(if n==0{1}else{b(n);true},0)` has type
   `Tuple<i64,i64>`. Replacing `b(n);true` with `flag(b(n))` gives the same
   result for `fn flag(x:i64){true}`: the argument must finish before `flag`
-  runs. A `lazy` parameter does not impose that requirement. If call modes,
-  input types or non-returning expression sites do not stabilize within
-  four checking passes, add an explicit annotation.
+  runs. A `lazy` parameter does not impose that requirement.
+  For `&&` and `||`, only a literal `true` or `false` on the left determines
+  whether the right operand must run (`true && f()`, `false || f()`) or is
+  skipped (`false && f()`, `true || f()`). Other left operands, including
+  named constants, allow both paths. A required non-returning operand makes
+  the expression `Never`; a skipped operand is still type-checked but cannot
+  contribute a return. For strict binary operations the other operand must
+  still support the operator: `spin()+1` has type `Never` when `spin()` never
+  returns, but `spin()+true` is a type error. If call modes, input types or
+  non-returning expression sites do not stabilize within four checking
+  passes, add an explicit annotation.
   A non-returning callee cannot evaluate its arguments, but their internal
   type errors are still checked. Calls whose results are discarded do not
   equate the callers' return types.

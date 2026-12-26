@@ -23,7 +23,7 @@ func (c *checker) expression(node ast.Expression, expected *types.Type, ret *ret
 	if actual.Kind()==types.Quantified && typ.Kind()==types.Function {c.result.polymorphicSources[node]=actual;c.result.specializedValues[node]=typ}
 	typ=c.coerceDynamic(node,typ,wanted)
 	typ=c.coerceSequence(node,typ,wanted)
-	if expected != nil && len(c.result.Diagnostics) == before && !(c.returnUses != nil && checksBranchTails(node)) {
+	if expected != nil && len(c.result.Diagnostics) == before && (c.returnUses == nil || !checksBranchTails(node)) {
 		c.require(typ, expected, node.Span())
 	}
 	typ = c.solver.Resolve(typ)

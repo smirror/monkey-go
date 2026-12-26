@@ -3,7 +3,6 @@ package typecheck
 import (
 	"monkey-go/src/ast"
 	"monkey-go/src/semantic"
-	"monkey-go/src/token"
 	"monkey-go/src/types"
 )
 
@@ -241,7 +240,18 @@ func (p *returnPaths) operands(expr ast.Expression) bool {
 	case *ast.PrefixExpression:
 		return p.expression(n.Right) != nil
 	case *ast.InfixExpression:
-		return p.expression(n.Left) != nil && (p.expression(n.Right) != nil || token.IsLogical(n.Operator))
+		if p.expression(n.Left) == nil {
+			return false
+		}
+		switch rightEvaluation(n) {
+		case rightSkipped:
+			return true
+		case rightRequired:
+			return p.expression(n.Right) != nil
+		default:
+			p.expression(n.Right) // possible returns, but the skip path survives
+			return true
+		}
 	case *ast.CallExpression:
 		return p.callPaths(n)
 	case *ast.TupleLiteral:
