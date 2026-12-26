@@ -108,6 +108,7 @@ type checker struct {
 	solver             types.Solver
 	pendingOperators   []pendingOperator
 	returnUses         *returnUses
+	exitHints          recursiveExitHints
 	inputShapes        map[inputKey]*types.Type
 	requiredShapes     map[types.ID]bool
 	generalized        map[types.ID]bool
@@ -180,7 +181,7 @@ func (r *memberModeReconciliation) checkPass(program *ast.Program, previous *Sta
 		return result
 	}
 	c := &checker{
-		inputShapes: r.inputs, methodBounds: r.methodBounds,
+		inputShapes: r.inputs, methodBounds: r.methodBounds, exitHints: r.exits,
 		imports: dependencies.Import, importedConstant:dependencies.AssociatedConstant, moduleDefinition:moduleDefinition,
 		ownedNominals:cloneOrMake(previous.ownedNominals),
 		moduleImports:cloneOrMake(previous.moduleImports),
@@ -203,6 +204,12 @@ func (r *memberModeReconciliation) checkPass(program *ast.Program, previous *Sta
 	result.Type = c.join(append(ret.values, normal)...)
 	c.finishOperators()
 	c.finish()
+	r.exits.found = c.exitHints.found
+	if !maps.Equal(r.exits.known, r.exits.found) {
+		// A provisional pass supplies call sites, not published types or
+		// inferred parameter shapes from unreachable alternatives.
+		return result
+	}
 	if len(result.Diagnostics) == 0 {
 		c.commit()
 	} else {

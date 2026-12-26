@@ -33,6 +33,7 @@ func BenchmarkRecursiveReturns(b *testing.B) {
 	}{
 		{"independent64", returnRing(64, false)},
 		{"ring64", returnRing(64, true)},
+		{"mixedTuple", `fn a(n:i64){(if n==0{1}else{b(n);true},0)};fn b(n:i64){b(n);a(n)};a(0)[0]+1`},
 	} {
 		b.Run(tc.name, func(b *testing.B) {
 			p := parser.New(lexer.New(tc.source))

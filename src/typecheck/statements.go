@@ -29,7 +29,11 @@ func (c *checker) statementsExpected(nodes []ast.Statement, expected *types.Type
 		}else{
 			// Check unreachable code, but don't include its returns in the join.
 			before := len(ret.values)
-			current=c.statementExpected(nodes[i],lastExpected(i,len(nodes),expected),ret)
+			context := lastExpected(i, len(nodes), expected)
+			if result.Kind() == types.Never {
+				context = nil // an unreachable tail is not a result of this block
+			}
+			current = c.statementExpected(nodes[i], context, ret)
 			if result.Kind() == types.Never {
 				ret.values = ret.values[:before]
 			}

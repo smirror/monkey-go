@@ -7,10 +7,18 @@ import (
 	"monkey-go/src/types"
 )
 
+// A mixed component can hide a non-returning call inside a tuple, a
+// polymorphic argument or any other expression. Reconcile call sites in a
+// fresh checker so the ordinary rules construct all enclosing types and
+// specializations from live operands. No type variables cross passes.
+type recursiveExitHints struct {
+	known, found map[*ast.CallExpression]bool
+}
+
 // Compute the least fixed point for normal completion. A newly reachable
 // exit only wakes callers that depended on it. This pass reads checked syntax;
 // it neither type-checks a body again nor emits provisional diagnostics.
-func (c *checker) markReturnPaths(group []recursiveFunction) {
+func (c *checker) markReturnPaths(group []recursiveFunction) []*ast.CallExpression {
 	paths := returnPaths{checker: c, members: make(map[semantic.BindingID]int), group: group}
 	var queue []int
 	for i, f := range group {
@@ -49,23 +57,24 @@ func (c *checker) markReturnPaths(group []recursiveFunction) {
 	// callees settled, collect each reachable explicit return and normal tail.
 	paths.collect = true
 	for i, f := range group {
-		if f.body == nil {
-			continue
-		}
 		group[i].reachable = types.NeverType
 		if f.canReturn {
+			// Even a failed outer expression can become well typed once
+			// an impossible operand alternative has been removed.
 			group[i].reachable = paths.bodyExits(f.fn.Body)
 		}
 	}
+	return paths.divergent
 }
 
 type returnPaths struct {
 	*checker
-	members  map[semantic.BindingID]int
-	group    []recursiveFunction
-	collect  bool
-	explicit *types.Type
-	locals   map[semantic.BindingID]localExit
+	members   map[semantic.BindingID]int
+	group     []recursiveFunction
+	collect   bool
+	explicit  *types.Type
+	locals    map[semantic.BindingID]localExit
+	divergent []*ast.CallExpression
 }
 
 type localExit struct {
@@ -273,6 +282,9 @@ func (p *returnPaths) callPaths(n *ast.CallExpression) bool {
 	}
 	if name, ok := n.Function.(*ast.Identifier); ok {
 		if j, found := p.members[p.result.Analysis.References[name].Binding]; found {
+			if !p.group[j].canReturn && p.collect {
+				p.divergent = append(p.divergent, n)
+			}
 			return p.group[j].canReturn
 		}
 	}

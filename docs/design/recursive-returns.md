@@ -25,7 +25,7 @@ The new rule does not extend to methods, cross-module recursion or LSP state.
 2. The checker visits strongly connected components of the capture graph in
    dependency order. Non-cyclic declarations use ordinary inference and
    generalization. Cyclic calls use one monomorphic signature per function.
-3. Collect equations from checked bodies once, using fresh result variables,
+3. Collect equations once per checking pass, using fresh result variables,
    not speculative `Never` annotations. The second graph is over **result
    variables**, not names: `g(); 1` may capture `g` without returning its type.
    Fixed annotations supply constants; check those bodies against their
@@ -67,10 +67,19 @@ The new rule does not extend to methods, cross-module recursion or LSP state.
    for each member, then check the deferred uses. This keeps `f(f(n))` at
    `Never` without losing an independent base case from a parameter or a
    captured cell. Nested groups forward checks on still-open outer results.
-   No iteration cap heuristic or speculative checker state
-   is needed: there is exactly one reduction per inferred result component.
-   Reject finite expansions exceeding 64 KiB of structural type identity
-   rather than publishing an approximate result.
+   Each pass reduces each inferred component once. Reject finite expansions
+   exceeding 64 KiB of structural type identity rather than publishing an
+   approximate result.
+7. A returning function can call a non-returning member in a subexpression.
+   For instance, `(if n==0{1}else{b(n);true},0)` must use `i64` in the first
+   position if `b` never returns. Do not try to repair just the outer type:
+   operators, container elements and generic specializations may already
+   have used the stale union. Pass the divergent call sites (not types) to
+   the existing call-mode reconciliation loop. Rebuild from the original
+   state, checking each call and its arguments before using `Never` at that
+   site. Growth errors must not be erased by this substitution. Only a pass
+   that independently confirms the same sites can publish a result. The
+   existing four-pass limit rejects instability rather than approximating.
 
 ## Measurement
 
@@ -81,7 +90,9 @@ with only `step0` contributing a concrete base case. On the baseline only,
 replace the benchmark's `b.Fatal(result.Diagnostics)` with
 `if len(result.Diagnostics) != 63 { b.Fatal(result.Diagnostics) }` to time
 **rejection** of the ring (63 missing forward names), not successful checking.
-No recursive return iterations run in either baseline case.
+No recursive return iterations run in either baseline case. For the baseline
+select `-bench '^BenchmarkRecursiveReturns$/^(independent64|ring64)$'`:
+`mixedTuple` is a separate candidate-only check of the extra pass.
 
 ```sh
 GOMAXPROCS=1 GOGC=100 GOMEMLIMIT=off go test ./src/typecheck -run '^$' \
@@ -94,8 +105,9 @@ Apple M4 Pro, macOS 27.3.1, Go 1.27.5 darwin/arm64. Medians of five runs.
 |---|---|---:|---:|---:|---|
 | baseline | independent64 | 458.42 [447.10, 507.97] | 754001 | 7341 | i64 |
 | baseline | ring64 | 99.80 [97.43, 105.19] | 206915 | 1273 | rejected before inference |
-| candidate | independent64 | 452.10 [423.81, 475.40] | 754016 | 7341 | i64 |
-| candidate | ring64 | 712.70 [708.13, 724.58] | 1064253 | 10622 | i64 |
+| candidate | independent64 | 443.73 [438.65, 454.32] | 754048 | 7341 | i64 |
+| candidate | ring64 | 727.07 [714.51, 762.81] | 1064285 | 10622 | i64 |
+| candidate | mixedTuple | 75.64 [73.22, 77.76] | 123166 | 1512 | i64 |
 
 The independent case has the same median allocation count. These are separate
 runs, not evidence of a speedup. The ring now pays for checking all 64 bodies
@@ -106,5 +118,7 @@ from timing, run the benchmark once per case with `-benchtime=1x -count=1
 for both, **0 vs 1** entries into `reduceReturns`, and **0 vs 64** unifications
 in its final loop. The separate `markReturnPaths` pass processed **0 vs 126**
 queue entries, with **0 vs 64** changes to `canReturn` and **0 vs 64** final
-collections of reachable exits. These traversals read checked syntax; they
-do not repeat type checking or emit provisional diagnostics.
+collections of reachable exits. Both 64-function cases take one checking
+pass. In contrast, `mixedTuple` checks two functions in two passes: four
+parameter bindings, four queue entries, two changes to `canReturn`, two
+final collections, four reductions and four unifications.

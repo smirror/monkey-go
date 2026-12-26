@@ -66,8 +66,8 @@ func (c *checker) recursiveFunctions(group []recursiveFunction) *types.Type {
 		}
 	}
 	c.returnUses = uses
-	// Collect symbolic return equations once. Do not rerun the checker or
-	// publish speculative Never signatures, diagnostics or specializations.
+	// Collect symbolic return equations once per reconciliation pass. Never
+	// publish provisional signatures, diagnostics or specializations.
 	for i := range group {
 		f := &group[i]
 		if !f.shape.explicitResult {
@@ -77,8 +77,18 @@ func (c *checker) recursiveFunctions(group []recursiveFunction) *types.Type {
 	c.returnUses = uses.outer
 	// A bad local declaration need not invalidate an independent return
 	// equation. Only suppress constraints that depend on a failed result.
-	c.markReturnPaths(group)
-	failed := c.solveReturns(group)
+	divergent := c.markReturnPaths(group)
+	failed, growing := c.solveReturns(group)
+	// Preserve the original structural rejection: replacing a call by Never
+	// must not erase the constructor cycle that made this group ill typed.
+	if !growing && len(divergent) != 0 {
+		if c.exitHints.found == nil {
+			c.exitHints.found = make(map[*ast.CallExpression]bool)
+		}
+		for _, call := range divergent {
+			c.exitHints.found[call] = true
+		}
+	}
 	c.checkReturnUses(uses.pending, failed)
 	for _, f := range group {
 		if f.shape.explicitResult {
@@ -104,7 +114,7 @@ func (c *checker) recursiveFunctions(group []recursiveFunction) *types.Type {
 // of union edges every member reaches every other, so their least solution
 // is the join of all non-cycle terms, starting with Never. This takes one
 // reduction per component rather than repeated substitution of growing types.
-func (c *checker) solveReturns(group []recursiveFunction) map[types.ID]bool {
+func (c *checker) solveReturns(group []recursiveFunction) (map[types.ID]bool, bool) {
 	vars := make(map[types.ID]int)
 	for i, f := range group {
 		if t := c.solver.Resolve(f.shape.result); !f.shape.explicitResult && t.Kind() == types.Variable {
@@ -138,6 +148,7 @@ func (c *checker) solveReturns(group []recursiveFunction) map[types.ID]bool {
 	if len(nested) != 0 {
 		c.checkReturnGrowth(group, edges, nested, failed)
 	}
+	growing := len(failed) != 0
 	// Reachability can remove individual alternatives even in a function
 	// that returns normally. Rebuild affected edges before SCC reduction.
 	for i, f := range group {
@@ -170,7 +181,7 @@ func (c *checker) solveReturns(group []recursiveFunction) map[types.ID]bool {
 			failed[group[i].shape.result.ID()] = true
 		}
 	})
-	return failed
+	return failed, growing
 }
 
 func returnTerms(body *types.Type) []*types.Type {

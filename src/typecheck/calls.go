@@ -25,7 +25,13 @@ func (c *checker) call(node *ast.CallExpression, expected *types.Type, ret *retu
 		return c.directCall(node, fn, expected, ret)
 	}
 	fn := c.expression(node.Function, nil, ret)
-	return c.callFunction(node, fn, ret)
+	result := c.callFunction(node, fn, ret)
+	// Always check the callee and arguments. A confirmed divergent call
+	// contributes no value to its enclosing expression, at any depth.
+	if result != nil && c.exitHints.known[node] {
+		return types.NeverType
+	}
+	return result
 }
 
 func (c *checker) builtinName(expr ast.Expression) string {

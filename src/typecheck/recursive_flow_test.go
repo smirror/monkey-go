@@ -97,6 +97,31 @@ func TestRecursiveReturnMixedComponents(t *testing.T) {
 	}
 }
 
+func TestRecursiveReturnCompositePaths(t *testing.T) {
+	const branch = `if n==0{1}else{b(n);true}`
+	const b = `fn b(n:i64){b(n);a(n)};`
+	for _, tc := range []struct{ name, body, use, want string }{
+		{"tuple", `(` + branch + `,0)`, `a(0)`, "Tuple<i64,i64>"},
+		{"diverges", `(` + branch + `,0)`, `b(1)`, "Never"},
+		{"indexed", `(` + branch + `,0)`, `a(0)[0]+1`, "i64"},
+		{"array", `[` + branch + `]`, `a(0)`, "Array<i64>"},
+		{"matrix", `[` + branch + `;0]`, `a(0)`, "Matrix<i64>"},
+		{"hash", `{"x":` + branch + `}`, `a(0)`, "HashMap<String,i64>"},
+		{"nested", `([(` + branch + `,0)],true)`, `a(0)`, "Tuple<Array<Tuple<i64,i64>>,Bool>"},
+		{"identity", `id(` + branch + `)`, `a(0)+1`, "i64"},
+		{"internal-use", `let x=(` + branch + `,0);x[0]+1`, `a(0)`, "i64"},
+		{"internal-annotation", `let x:i64=` + branch + `;x`, `a(0)`, "i64"},
+		{"live-union", `([` + branch + `,true],0)`, `a(0)`, "Tuple<Array<Union<Bool,i64>>,i64>"},
+	} {
+		a := `fn a(n:i64){` + tc.body + `};`
+		for order, decls := range []string{a + b, b + a} {
+			t.Run(tc.name+[]string{"/forward", "/reverse"}[order], func(t *testing.T) {
+				checkType(t, `fn id(x){x};`+decls+tc.use, tc.want)
+			})
+		}
+	}
+}
+
 func TestRecursiveReturnIndependentDiagnostics(t *testing.T) {
 	const bad = `let bad:Bool=1;`
 	const mismatch = "cannot assign i64 to Bool"
@@ -106,6 +131,10 @@ func TestRecursiveReturnIndependentDiagnostics(t *testing.T) {
 		messages     []string
 	}{
 		{"direct", `fn f(n:i64){` + bad + `if n==0{0}else{[f(n-1)]}}`, []string{mismatch, growth}},
+		{"composite-conflict", `fn a(n:i64){(if n==0{1}else{b(n);true},0)};fn b(n:i64){b(n);a(n)};let x:Bool=a(0)[0]`, []string{mismatch}},
+		{"composite-unknown", `fn a(n:i64){(if n==0{[]}else{b(n);true},0)};fn b(n:i64){b(n);a(n)};a(0)`, []string{"cannot infer"}},
+		{"composite-bad-arg", `fn a(n:i64){(if n==0{1}else{b("bad");true},0)};fn b(n:i64){b(n);a(n)};a(0)`, []string{"cannot assign String to i64"}},
+		{"composite-dead-error", `fn a(n:i64){(if n==0{1}else{b(n);let bad:Bool=1;true},0)};fn b(n:i64){b(n);a(n)};a(0)`, []string{mismatch}},
 		{"annotated-let", `fn f(n:i64)->Bool{let bad:Bool=1;if n>0{f(n-1)};let result="x"}`, []string{mismatch, "cannot assign String to Bool"}},
 		{"annotated-let-single", `fn f(n:i64)->Bool{if n>0{f(n-1)};let result="x"}`, []string{"cannot assign String to Bool"}},
 		{"annotated-branch", `fn f(n:i64)->Bool{if n==0{let bad:Bool=1;let result="x"}else{f(n-1)}}`, []string{mismatch, "cannot assign String to Bool"}},
