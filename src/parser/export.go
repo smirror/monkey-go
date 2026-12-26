@@ -75,11 +75,12 @@ func (p *Parser) checkExportDeclarations(program *ast.Program) {
 		seen[name.Literal] = name
 	}
 	p.checkExportShadowing(program, seen)
-	last := program.Statements[len(program.Statements)-1]
-	if expr, ok := last.(*ast.ExpressionStatement); ok {
-		if table, ok := expr.Expression.(*ast.HashMapLiteral); ok {
-			p.addError("use either export declarations or a final export map, not both", table.Token)
-		}
+	last, ok := program.Statements[len(program.Statements)-1].(*ast.ExpressionStatement)
+	if !ok {
+		return
+	}
+	if table, ok := last.Expression.(*ast.HashMapLiteral); ok {
+		p.addError("use either export declarations or a final export map, not both", table.Token)
 	}
 }
 
