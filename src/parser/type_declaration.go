@@ -36,24 +36,21 @@ func (p *Parser) parseTypeDeclaration() ast.Statement {
 // Consume an obsolete header so its base does not generate unrelated
 // expression errors. Never reinterpret an old alias as a new identity.
 func (p *Parser) recoverTypeHeader(node *ast.TypeStatement) bool {
-	legacy := node.Token.Literal == "alias"
-	generic := p.peekTokenIs(token.LT)
-	if legacy {
+	switch {
+	case node.Token.Literal == "alias":
 		p.addError("alias declarations were removed; use the target type directly, or declare a distinct type with type Name Base", node.Token)
-	} else if generic {
+	case p.peekTokenIs(token.LT):
 		p.addError("generic independent types are not supported; use a concrete base type", p.peekToken)
+	case p.peekTokenIs(token.ASSIGN):
+		p.addError("remove '=' to declare an independent type: type "+node.Name.Literal+" Base", p.peekToken)
+	default:
+		return false
 	}
-	if generic {
-		if _, ok := p.parseGenericParameterNames(); !ok {
-			return true
-		}
+	if p.peekTokenIs(token.LT) {
+		p.parseGenericParameterNames()
 	}
-	assignment := p.peekTokenIs(token.ASSIGN)
-	if assignment {
-		if !legacy && !generic {
-			p.addError("remove '=' to declare an independent type: type "+node.Name.Literal+" Base", p.peekToken)
-		}
+	if p.peekTokenIs(token.ASSIGN) {
 		p.nextToken()
 	}
-	return legacy || generic || assignment
+	return true
 }

@@ -111,8 +111,8 @@ func (c *checker) constantCast(n *ast.CallExpression) bool {
 	if n.ConversionTarget != nil {
 		return types.ConversionTarget(n.ConversionTarget)
 	}
-	if name, ok := n.Function.(*ast.Identifier); ok && name.Value == "underlying" && c.result.Analysis.TypeCalls[n] {
-		return true // checkedConstantConversion requires a defined argument.
+	if name, ok := n.Function.(*ast.Identifier); ok && name.Value == "underlying" {
+		return c.result.Analysis.TypeCalls[n] // exclude shadowing value bindings
 	}
 	return types.ConversionTarget(c.constantConversionCandidate(n))
 }

@@ -16,17 +16,7 @@ func (r *resolver) annotationShape(node *ast.TypeExpression) annotationShape {
 	}
 	switch node.Form {
 	case ast.FunctionType:
-		modes := make([]ArgumentMode, len(node.Parameters))
-		for i, p := range node.Parameters {
-			if p.ByName {
-				modes[i] = ByName
-			}
-		}
-		sig := signature{known: true, modes: modes}
-		if result := r.annotationShape(node.Result).callable; result.known {
-			sig.result = &result
-		}
-		return annotationShape{callable: sig}
+		return annotationShape{callable: r.callableAnnotation(node)}
 	case ast.NamedType:
 		if node.Qualifier.Literal == "" && node.Token.Literal == "Tuple" {
 			fields := make([]annotationShape, len(node.Arguments))
@@ -37,4 +27,18 @@ func (r *resolver) annotationShape(node *ast.TypeExpression) annotationShape {
 		}
 	}
 	return annotationShape{}
+}
+
+func (r *resolver) callableAnnotation(node *ast.TypeExpression) signature {
+	modes := make([]ArgumentMode, len(node.Parameters))
+	for i, p := range node.Parameters {
+		if p.ByName {
+			modes[i] = ByName
+		}
+	}
+	sig := signature{known: true, modes: modes}
+	if result := r.annotationShape(node.Result).callable; result.known {
+		sig.result = &result
+	}
+	return sig
 }
