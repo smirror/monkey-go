@@ -24,11 +24,30 @@ the next one.
 
 Identifiers start with an ASCII letter or underscore; subsequent characters may
 also be ASCII digits.
-Reserved words are fn, macro, let, const, true, false, if, else, return, for, in, while,
-break, continue and match. lazy, ident and mut are contextual modifiers/annotations, not
-reserved globally. null is an ordinary identifier, not a literal. The
-empty parenthesized expression () is the Unit literal, including whitespace
-or comments between delimiters. It is not an empty tuple.
+Reserved words are `fn`, `macro`, `let`, `const`, `true`, `false`, `if`,
+`else`, `return`, `for`, `in`, `while`, `break`, `continue` and `match`.
+`null` is an ordinary identifier, not a literal. The empty parenthesized
+expression `()` is the Unit literal, including whitespace or comments
+between delimiters. It is not an empty tuple.
+
+A **contextual word** is still an identifier outside the syntax that gives
+it a special meaning. For example, `let mut = 42` binds an immutable value
+named `mut`, whereas `let mut x = 42` makes `x` mutable.
+
+| Words | Special use | Ordinary use |
+| --- | --- | --- |
+| `struct`, `enum`, `interface` | Declare a named record, enumeration or interface | `let struct = 42` |
+| `alias`, `type` | Declare a transparent alias or a distinct type | `type(x)` calls a function |
+| `method`, `impl` | Introduce a method or implementation with a receiver type | `fn impl<T>(x: T) { x }; impl<i64>(42)` |
+| `mut`, `lazy` | Modify bindings or parameters (`lazy` marks a by-name parameter) | `fn(lazy, mut) { lazy + mut }` |
+| `dyn` | Introduce a dynamic interface type such as `dyn Reader` | `let dyn = 42` |
+| `ident`, `expr` | Specify a macro parameter's syntax | `let expr = 42` |
+
+In particular, at the start of a statement `method<T>` or `impl<T>`
+followed by a receiver name can start a declaration. A following `(`
+instead starts a call. Reserving these names would simplify that lookahead
+but reject existing generic functions. The other declaration words need
+only the next identifier to distinguish a declaration from a value use.
 
 Line comments begin with // and terminate at a newline. Nested block comments
 begin with /* and end with */. Comment syntax inside a string is literal; string
