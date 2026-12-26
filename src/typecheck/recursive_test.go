@@ -10,7 +10,7 @@ func TestRecursiveNominalDeclarations(t *testing.T){
 		{`struct A{b:B}; struct B{a:Option<A>}; A{b:B{a:none()}}`,"A"},
 		{`struct A{b:B}; struct B{n:i64}; A{b:B{n:42}}.b.n`,"i64"},
 		{`struct A{b:B}; let n=42; struct B{x:i64}; A{b:B{x:n}}.b.x`,"i64"},
-		{`struct A{b:Later}; alias Later=B; struct B{a:Option<A>}; A{b:B{a:none()}}`,"A"},
+		{`struct A{b:B}; struct B{a:Option<A>}; A{b:B{a:none()}}`,"A"},
 		{`struct A{b:B}; let v=B{x:42}; struct B{x:i64}; v.x`,"i64"},
 		{`enum A{End,Next(B)}; enum B{Next(A)}; B.Next(A.End)`,"B"},
 		{`struct Box<T>{value:T}; struct Node{next:Box<Option<Node>>}; Node{next:Box{value:none()}}`,"Node"},

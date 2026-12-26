@@ -57,7 +57,7 @@ func exportName(decl ast.Statement) (token.Token, bool) {
 		return d.Name, true
 	case *ast.InterfaceStatement:
 		return d.Name, true
-	case *ast.TypeAliasStatement:
+	case *ast.TypeStatement:
 		return d.Name, true
 	}
 	return token.Token{}, false

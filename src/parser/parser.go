@@ -215,8 +215,8 @@ func (p *Parser) parseContextualStatement() ast.Statement {
 			return declaration
 		}
 	}
-	if p.typeAliasStart() {
-		return p.parseTypeAlias()
+	if p.typeDeclarationStart() {
+		return p.parseTypeDeclaration()
 	}
 	if p.structDeclarationStart() {
 		return p.parseStructDeclaration()

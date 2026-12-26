@@ -18,7 +18,7 @@ func TestCompiledGenericSpecialization(t *testing.T){
 		`fn id<T>(x:T)->T{x};let f:fn(i64)->i64=id;f(42)`,
 		`fn make<T>(x:T)->fn()->T{fn()->T{x}};let f=make(42);f()`,
 		`fn twice<T>(lazy x:T)->T{x;x};let mut n=0;twice(n+=1)*10+n`,
-		`fn id<T>(x:T)->T{x};type Score=u8;let s:Score=42;u8(id(s))`,
+		`fn id<T>(x:T)->T{x};type Score u8;let s:Score=42;u8(id(s))`,
 		`fn id<T>(x:T)->T{x};let a:fn(i64)->i64=id;let b:fn(i64)->i64=id;a==b`,
 	}{
 		t.Run(source,func(t *testing.T){

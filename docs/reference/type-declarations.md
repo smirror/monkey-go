@@ -1,29 +1,30 @@
-# Named types and aliases
+# Named types and structs
 
 ```monkey
-alias UserId = i64;
-alias Entry = Tuple<UserId, String>;
-alias Identity = fn<T>(T) -> T;
-let id: UserId = 42;
-let entry: Entry = (id, "text");
-let f: Identity = fn<U>(x: U) -> U { x };
-f<UserId>(entry[0]);
+type UserId i64
+type OrderId i64
+let user: UserId = 42
+// let order: OrderId = user  // type error: cannot assign UserId to OrderId
+let order = OrderId(i64(user))
 ```
 
-`alias Name = Type` declares a transparent type alias. It preserves the
-target's identity and accepts closed types, including callable and nominal
-types, or an explicitly parameterized transparent alias. `type Name = Base` instead declares an independent nominal type.
-Both keywords are contextual; ordinary value bindings and `type(value)`
-retain their existing meaning.
+`type Name Base` always creates a distinct type. Two types with the same
+base are not interchangeable. A fitting literal can initialize a scalar
+directly, but a value already typed as `i64` needs an explicit `UserId(n)`.
+The same rule applies to function arguments and return values.
 
-**Migration:** older code used `type Name = Type` to declare an alias.
-Replace that spelling with `alias Name = Type` to preserve the original
-identity and behavior. Do not change a transparent alias into a nominal
-type by accident.
+**Migration:** remove `=` from `type Name = Base` to keep its independent
+identity. Transparent `alias` declarations are no longer supported. To keep
+the original identity, replace uses with the target type, substituting type
+arguments (for example, use `[i64]` in place of `List<i64>` for the old
+`alias List<T> = [T]`). Do not turn an alias into an independent type unless
+you want a new identity. Generic independent declarations are rejected;
+`type Users Array<User>` is valid when `User` is already declared.
+`type(value)` and ordinary bindings named `alias` still work.
 
-Only direct top-level declarations are supported, with no redefinition,
-reserved-type collisions, or recursive transparent alias dependencies. Forward aliases are allowed within nominal declaration groups. A
-generic parameter cannot shadow an already declared type name. Invalid targets are diagnosed during checking.
+Only direct top-level declarations are supported, with no redefinition or
+reserved-type collisions. A generic parameter cannot shadow an already declared type name.
+Invalid targets are diagnosed during checking.
 No runtime bindings are installed. A declaration yields Unit when
 executed after checked lowering. Like macros, type names commit with a
 successful whole submission before runtime evaluation, so a later
@@ -39,7 +40,7 @@ let matrix: [i64;] = [1, 2; 3, 4]
 let users: {String: i64} = {"alice": 42}
 let point: (i64, i64) = (10, 20)
 let name: String? = none()
-alias Groups = {String: [i64?]}
+type Groups {String: [i64?]}
 fn lookup<T>(value: T?) -> T? { value }
 ```
 
@@ -64,11 +65,10 @@ See [dense tensors](dense-tensor.md) for rank checks and shape inference.
 ## Independent types
 
 ```monkey
-type UserId = i64
-type OrderId = i64
-alias Id = UserId
+type UserId i64
+type OrderId i64
 let a: UserId = 1
-let b = Id(2)
+let b = UserId(2)
 a + b // UserId(3)
 a + 1 // UserId(2)
 a == 1 // true (the literal fits UserId)
@@ -76,11 +76,11 @@ i64(a) // 1
 ```
 
 Each `type` declaration creates a distinct closed identity. Supported bases
-are implemented primitive integer and float types, String, Bool, aliases of
-these, and previously declared independent types. Closed aggregate, tagged,
+are implemented primitive integer and float types, String, Bool,
+and previously declared independent types. Closed aggregate, tagged,
 union, nominal, callable, Range, Iterator and dynamic interface bases
 are also supported. Unit, None, Never, open types and module namespace
-values cannot be direct bases. An alias preserves the target identity.
+values cannot be direct bases.
 
 The basic arithmetic and ordering operations follow the base's checked
 rules; results retain the defined type, and comparisons yield Bool.
@@ -94,8 +94,8 @@ other widths and multiple nominal layers require separate explicit steps.
 For example:
 
 ```monkey
-type Email = String;
-type VerifiedEmail = Email;
+type Email String;
+type VerifiedEmail Email;
 let e: VerifiedEmail = "user@example.org";
 string(Email(e)); // user@example.org
 ```
@@ -108,8 +108,8 @@ primitive operand. Ordinary aggregate equality still uses structural
 comparison and distinct identities compare unequal inside aggregates.
 
 ```monkey
-type UserId = i64
-type OrderId = i64
+type UserId i64
+type OrderId i64
 method UserId.next(self) -> UserId { self + 1 }
 let h = {1: "integer", UserId(1): "user", OrderId(1): "order"}
 h.len() // 3
@@ -129,30 +129,29 @@ Typed execution is required. Defined values are supported in the
 that subset. The VM shares the same conversion and equality rules for its
 supported values. See [verification](verification.md) for the precise SMT
 subset. A module may export the type and callers may use
-`lib.UserId(42)` or a local alias to name it; ordinary method
+`lib.UserId(42)` to construct it; ordinary method
 export/activation rules apply. Numeric defined types also support the
 recoverable `T.parse(text)` member, including chained numeric bases.
 
 ### Composite and callable bases
 
 ```monkey
-alias Raw = Array<i64>;
-type Scores = Raw;
+type Scores Array<i64>;
 let scores = Scores([10, 20]);
-let mut copy = Raw(scores);
+let mut copy = underlying(scores);
 copy[0] = 99;
-Raw(scores); // [10, 20]
+underlying(scores); // [10, 20]
 
-alias Handler = fn(i64) -> i64;
-type Job = Handler;
+type Job fn(i64) -> i64;
 let job = Job(fn(x) { x + 1 });
-Handler(job)(41); // 42
+underlying(job)(41); // 42
 ```
 
 A named composite or callable is an opaque nominal wrapper, not a
 subtype of its base. Use an explicit type-name conversion to construct
-or unwrap it. Name structural bases with a transparent alias when a
-conversion target is needed. Wrap values assignable to the immediate
+or unwrap it. In checked code `underlying(value)` explicitly removes one
+layer, even when the immediate base has no callable name. It requires an
+independent type and evaluates its argument once. Wrap values assignable to the immediate
 base (including ordinary Option/Result and union widening); unwrapping
 returns exactly the immediate base. Array and HashMap remain invariant.
 No base-to-base aggregate cast, implicit unwrap, automatic inheritance of
@@ -174,15 +173,13 @@ original snapshot. An unwrapped closure still shares its captured bindings.
 struct Point { x: f64, y: f64 }
 let p = Point { y: 2, x: 1 };
 p.x;
-alias Position = Point;
-let q: Position = Point { x: 1.0, y: 2.0 };
+let q: Point = Point { x: 1.0, y: 2.0 };
 p == q;
 ```
 
 A struct declaration creates a nominal identity and an ordered field layout.
 Two separately declared structs with identical field types are not assignable
-to each other and compare unequal. A type alias preserves the original
-identity. Fields may use previously declared types and declared generic parameters.
+to each other and compare unequal. Fields may use previously declared types and declared generic parameters.
 Empty structs, nested fields and explicit callable field types are supported.
 Non-generic recursive and forward-referenced structs are supported within
 a nominal declaration group (see below). Structural record subtyping is not supported;
@@ -204,12 +201,8 @@ an explicit callable annotation.
 
 ## Recursive nominal types
 
-Top-level struct, enum and transparent alias declarations form a forward
-group when the group contains at least one nominal declaration. Identities
-are reserved before aliases and field/variant types are resolved. Complex
-closed aliases can reference other aliases and later nominal identities;
-alias dependencies are resolved in dependency order, and alias-only cycles
-are rejected. A group may use types from previously imported modules, and
+Top-level struct and enum declarations form a forward group. Identities
+are reserved before field and variant types are resolved. A group may use types from previously imported modules, and
 a module may export a nominal type defined through such a group.
 Independent type declarations, interfaces, methods and impls delimit
 groups. A direct immutable unannotated literal import may occur inside
@@ -218,8 +211,7 @@ declarations before runtime initialization. A missing type qualifier in a
 group declaration may resolve to a unique later direct import in that group.
 Already visible lexical bindings take precedence; ambiguous later imports
 are rejected. Value bindings and interface conformance activation are never
-hoisted, and ordinary statements execute in written order. Alias-only
-declaration sequences retain sequential rules. Cyclic module imports and
+hoisted, and ordinary statements execute in written order. Cyclic module imports and
 mutually recursive layouts across independently checked modules remain
 unsupported.
 
@@ -304,7 +296,7 @@ Applications are invariant; `Box<i64>` and `Box<u8>` are distinct types.
 Type annotations require all type arguments. Constructors can infer arguments
 from initializers/payloads or an expected application of the same declaration.
 If inference cannot determine the concrete runtime layout, an annotation is
-required. A closed type alias preserves the application identity.
+required.
 
 Generic functions can consume values of `Box<T>`, including reading and
 updating their fields under the ordinary value rules. Generic functions can
@@ -347,7 +339,7 @@ row assignment are introduced. See [value updates](value-updates.md).
 ## Nominal enums
 
 Closed nominal enums share the type namespace and declaration-order rules
-with structs. Type aliases preserve enum identity and may qualify variants.
+with structs.
 See [enum types](enum-types.md) for construction and pattern matching.
 
 A type name may qualify an available type member with a dot. Type names
@@ -360,8 +352,7 @@ See [member access](member-access.md).
 
 A typed module may export a concrete type or generic nominal family. Use
 `lib.Point`, `lib.Box<i64>` in annotations, and `lib.Point { ... }` in
-construction. A local alias `alias Point = lib.Point` preserves nominal
-identity. See [typed modules](typed-modules.md) for visibility and the
+construction. Refer to `lib.Point` directly to keep its identity. See [typed modules](typed-modules.md) for visibility and the
 static-only export contract.
 
 ## Recursive generic declarations
@@ -435,30 +426,3 @@ In an unparenthesized `if`, `while`, `for` or `match` header, braces delimit
 its body. Parenthesize a record literal there (e.g. `match (Point { x: 1, y: 2 }) { ... }`),
 or use it inside an already delimited argument list. Empty records follow the
 same rule. A type name is still not a runtime value.
-
-## Generic transparent aliases
-
-```monkey
-alias StringMap<T> = HashMap<String, T>;
-alias ParseResult<T> = Result<T, String>;
-alias Pair<A,B> = Tuple<A,B>;
-let users: StringMap<i64> = {"alice": 42};
-fn wrap<T>(x:T) -> Pair<T,Bool> { (x,true) }
-```
-
-A generic alias is a transparent checked type template, not a new nominal
-family or runtime value. Type applications require exactly the declared
-number of arguments. Parameters use the ordinary type namespace and rigid
-binder rules. No new interface-bound aliases or generic independent `type`
-declarations are introduced. Generic keys of HashMap still obey the existing
-hashability rule. Alias expansion is bounded (4096 descriptor nodes, depth
-128) before substitution; aliases cannot recursively expand themselves.
-Forward alias dependencies inside nominal groups retain their existing cycle
-checks. The first implementation supports local declarations and REPL,
-annotations, callable type aliases, and explicit record construction/patterns.
-Modules can export a generic alias or a closed application. An imported
-alias uses the same explicit type arguments and expansion limits as a local
-alias. Associated operations require explicit alias arguments, as in
-[`Wrapped<i64>.of(42)`](member-access.md). `Wrapped.of(42)` cannot infer
-the alias arguments. The compiler and verifier see expanded
-existing types, with no separate runtime representation or new opcodes.

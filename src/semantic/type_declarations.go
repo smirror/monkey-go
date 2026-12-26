@@ -21,22 +21,14 @@ func (r *resolver) rootStatements(nodes []ast.Statement, ctx context) {
 				case *ast.EnumStatement:r.state.typeShapes[n.Name.Literal]=annotationShape{}
 				}
 			}
-			aliases,cycle:=ast.OrderForwardAliases(decls)
-			if cycle!=nil{r.errorAt(cycle.Span(),"cyclic transparent alias dependency: %s",cycle.Name.Literal)}
-			for _,n:=range aliases{r.recordAliasShape(n)}
 		}
 		resolveType:=func(t *ast.TypeExpression){
 			if i<groupEnd{r.typeSyntaxForward(t,ctx,&pending)}else{r.typeSyntax(t,ctx)}
 		}
 		switch decl := node.(type) {
-		case *ast.TypeAliasStatement:
-			for _,param:=range decl.TypeParameters { resolveType(param) }
+		case *ast.TypeStatement:
 			resolveType(decl.Target)
-			if decl.Token.Literal=="type" {
-				r.state.typeShapes[decl.Name.Literal]=annotationShape{}
-			}else if i>=groupEnd{
-				r.recordAliasShape(decl)
-			}
+			r.state.typeShapes[decl.Name.Literal]=annotationShape{}
 		case *ast.StructStatement:
 			for _,param:=range decl.TypeParameters {r.typeSyntax(param,ctx)}
 			for _,field:=range decl.Fields {resolveType(field.Type)}

@@ -9,5 +9,5 @@ func TestHashMapValueMethods(t *testing.T) {
 	checkType(t, `"abc".contains("b")`, "Bool")
 	reject(t, `[1].remove(0)`, "remove requires HashMap")
 	reject(t, `{1:true}.merge({2:3})`, "cannot assign i64 to Bool")
-	reject(t, `type Id=i64;let ids:{Id:Unit}={};let k:i64=0;ids.contains(k)`, "cannot assign i64 to Id")
+	reject(t, `type Id i64;let ids:{Id:Unit}={};let k:i64=0;ids.contains(k)`, "cannot assign i64 to Id")
 }

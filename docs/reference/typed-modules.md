@@ -102,7 +102,7 @@ roots or distribution. There is no registry or network lookup.
   Initializers run once, in source order; loading the namespace reads the
   final bindings rather than running their initializers again. Macros and
   destructuring declarations cannot be marked `export`.
-- `export struct`, `export enum`, `export interface`, `export alias` and
+- `export struct`, `export enum`, `export interface` and
   `export type` publish types in checked modules. For example,
   `export struct Point { x: i64 }` publishes `Point`. Methods and implementations
   follow the exported type; they do not take an `export` prefix.
@@ -135,8 +135,8 @@ roots or distribution. There is no registry or network lookup.
 
 Marking a type declaration with `export` or naming a bare declared type in
 the final export map publishes its type name,
-without creating a runtime value. Concrete structs, enums, transparent
-aliases, generic nominal families and interface contracts can be exported. The export key
+without creating a runtime value. Concrete structs, enums, independent
+types, generic nominal families and interface contracts can be exported. The export key
 is the public name, which may differ from the declaration name.
 
 ```monkey
@@ -144,7 +144,7 @@ is the public name, which may differ from the declaration name.
 struct Point { x: i64, y: i64 }
 struct Box<T> { value: T }
 enum Event { Idle, Move(Point) }
-alias Count = i64
+type Count i64
 
 fn sum(p: Point) { p.x + p.y }
 {"Point": Point, "Box": Box, "Event": Event, "Count": Count, "sum": sum}
@@ -155,7 +155,7 @@ fn sum(p: Point) { p.x + p.y }
 let geo = import("geometry.mk")
 let p: geo.Point = geo.Point { x: 20, y: 22 }
 let boxed: geo.Box<u8> = geo.Box { value: 42 }
-alias Position = geo.Point
+let count: geo.Count = 42
 
 let event = geo.Event.Move(p)
 match event {
@@ -181,8 +181,8 @@ from the checked callable or exported nominal type, rather than interpreting
 ordinary collection subscripts as type arguments. Only the selected
 interpretation is executed.
 
-Re-exporting a closed imported type via a local alias preserves its
-identity. Loading the same normalized module path again does not create
+`type Position geo.Point` creates a new identity instead of renaming the
+imported type. Use `geo.Point` directly to preserve its identity. Loading the same normalized module path again does not create
 new nominal types, even across REPL submissions. Different modules that
 declare identically shaped records or enums still have distinct identities.
 Only listed type names are public; private names cannot be used in
@@ -235,8 +235,8 @@ are distinct. Interface aliases are not introduced by this feature.
 A direct immutable top-level `let name = import("...")` makes the public
 methods and explicit impls of exported nominal receivers available to
 subsequent checking. An import inside a function or computed namespace
-expression does not create ambient conformance. Re-exporting a closed
-type through an alias carries the visible methods and impls of that type.
+expression does not create ambient conformance. An independent wrapper
+does not inherit the methods or impls of its base.
 Public generic families expose methods of their explicitly implemented
 concrete applications. The methods of an unexported receiver are private.
 Successfully initialized imports remain active across REPL submissions
@@ -286,29 +286,8 @@ Unchecked modules continue to return ordinary HashMaps and use
 `lib["member"]` access, preserving the existing dynamic-mode behavior.
 The VM uses the checked namespace and reports unsupported code at compilation.
 
-An exported scalar type (including a defined scalar or transparent alias)
+An exported scalar type
 can be used directly as a conversion target, for example `lib.UserId(42)`.
 It must be qualified by an immutable eager module binding. A type-only
 export is still not a value or a first-class function. An ordinary exported
 function retains its normal call signature and argument evaluation mode.
-
-## Generic transparent aliases
-
-A module may export an alias template without exporting its target's name.
-The template is checked metadata, not a runtime value or a new nominal type.
-
-```monkey
-// lib.mk
-alias Pair<T> = (T,T)
-{"Pair": Pair}
-```
-
-```monkey
-// main.mk
-let lib = import("lib.mk")
-let pair: lib.Pair<i64> = (20,22)
-pair[0] + pair[1] // 42
-```
-
-Use explicit alias arguments; the same arity and expansion limits apply as
-for local aliases. A closed application can be exported as another alias.

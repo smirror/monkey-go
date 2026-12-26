@@ -5,7 +5,7 @@ import "testing"
 func TestSourceFixedTensorTypes(t *testing.T) {
 	for _,tc:=range []struct{source,want string}{
 		{"fn f(x:Tensor<i64,3>)->Tensor<i64,3>{x}; f","fn(Tensor<i64,3>)->Tensor<i64,3>"},
-		{"alias Volume<T>=Tensor<T,3>; fn f(x:Volume<i64>){x}; f","fn(Tensor<i64,3>)->Tensor<i64,3>"},
+		{"fn f(x:Tensor<i64,3>){x}; f","fn(Tensor<i64,3>)->Tensor<i64,3>"},
 		{"fn f(x:Tensor<i64,3>){x.map(fn(a){string(a)})}; f","fn(Tensor<i64,3>)->Tensor<String,3>"},
 		{"Tensor.narrow<Tensor<i64,2>>([42;])","Option<Matrix<i64>>"},
 		{"Tensor.narrow<Tensor<i64,3>>(Tensor.zeros<i64>([2,1,1]))","Option<Tensor<i64,3>>"},

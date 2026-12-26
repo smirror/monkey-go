@@ -38,7 +38,7 @@ func (c *checker) constantDeclaration(node *ast.LetStatement, ret *returns) *typ
 		id := c.result.Analysis.References[name].Binding
 		return c.constants[id]
 	}
-	if failure := consteval.ValidateReferences(node.Value, lookup, c.constantConversionCandidate, c.constantMemberCandidate); failure != nil {
+	if failure := consteval.ValidateCandidates(node.Value, lookup, c.constantCast, c.constantMemberCandidate); failure != nil {
 		c.errorAt(failure.Span, "%s", failure.Message)
 		return nil
 	}
@@ -105,6 +105,16 @@ func(c *checker)materializeConstant(expr ast.Expression)ast.Expression{
 	t:=c.solver.Resolve(c.nodes[expr])
 	if fitsDefinedLiteral(expr,t){return lowerDefinedLiteral(expr,t)}
 	return literalfit.Materialize(expr,t)
+}
+
+func (c *checker) constantCast(n *ast.CallExpression) bool {
+	if n.ConversionTarget != nil {
+		return types.ConversionTarget(n.ConversionTarget)
+	}
+	if name, ok := n.Function.(*ast.Identifier); ok && name.Value == "underlying" {
+		return c.result.Analysis.TypeCalls[n] // exclude shadowing value bindings
+	}
+	return types.ConversionTarget(c.constantConversionCandidate(n))
 }
 
 // Only resolved type calls and their prelude equivalents are candidates.
@@ -180,6 +190,5 @@ func (c *checker) checkedConstantMember(field *ast.FieldExpression) ast.Expressi
 func (c *checker) localConstantOwner(name string) types.ID {
 	if family:=c.genericTypes[name];family!=nil {return family.ID()}
 	if layout:=c.declaredTypes[name];layout!=nil {return layout.NominalIdentity()}
-	if alias:=c.genericAliases[name];alias.target!=nil {return alias.target.NominalIdentity()}
 	return ""
 }

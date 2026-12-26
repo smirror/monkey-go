@@ -34,7 +34,7 @@ func (r *resolver) typeCall(node *ast.CallExpression, ctx context) bool {
 	if _, value := ctx.scope.resolve(name.Symbol()); value || r.state.builtins[name.Value] != 0 {
 		return false
 	}
-	if _, declared := r.state.typeShapes[name.Value]; !declared {
+	if _, declared := r.state.typeShapes[name.Value]; !declared && name.Value != "underlying" {
 		target, hint := types.SourceScalarConversion(name.Value)
 		if hint != "" {
 			r.errorAt(name.Span(), "%s", hint)

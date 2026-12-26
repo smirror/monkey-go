@@ -27,7 +27,7 @@ point.x;
 - In expression position, a bare identifier before the dot is resolved
   against the visible value and type namespaces. If it names only a value,
   use its existing field/method rules. If it names only a type (including
-  an alias or implemented built-in type name), resolve a type member
+  an independent or implemented built-in type name), resolve a type member
   statically. If it names both, reject the expression as ambiguous. Do not
   choose based on capitalization, the spelling of the member, or a
   fallback search after an operation fails.
@@ -49,8 +49,7 @@ point.x;
 
 For example, `enum E { A }; let E = [1]; E.A` and `E.len()` are
 ambiguous expressions in that scope, whereas `E` alone is the value
-and `let x: E = ...` uses the type namespace. A type alias can qualify
-the same enum. The parser has no uppercase/lowercase naming heuristic.
+and `let x: E = ...` uses the type namespace. The parser has no uppercase/lowercase naming heuristic.
 
 The Rust-style `::` separator is not accepted. Instance methods use the
 same dot syntax; see [user-defined methods](user-methods.md).
@@ -60,7 +59,8 @@ Numeric conversions use the destination type name directly, such as
 `f64(value)`, respectively. Use `string(value)` for text; `String` names
 the type, not a built-in conversion.
 A bare call first resolves ordinary lexical value bindings. When there is
-no visible value, a numeric type name or closed scalar alias can name a conversion.
+no visible value, a numeric type name can name a conversion. In checked code
+`underlying(x)` explicitly unwraps one layer of an independent type.
 Type-qualified `.from(...)` is not a scalar conversion form.
 
 Interface-constrained generic receivers use the same member-call syntax
@@ -81,8 +81,7 @@ not a value. See [typed modules](typed-modules.md).
 
 Numeric types also expose the associated operation `i64.parse("42")` and
 the corresponding operation on all supported numeric widths. These return
-Result rather than raising input-conversion diagnostics; transparent scalar
-aliases preserve this type member. The same type qualifier resolution is
+Result rather than raising input-conversion diagnostics. The same type qualifier resolution is
 used for exported module types, enum constructors and associated numeric
 operations. A user enum variant named parse is still its own constructor.
 See [recoverable decimal parsing](fixed-numeric.md#recoverable-decimal-parsing).
@@ -129,8 +128,7 @@ implementations require an unannotated receiver.
 The block is declaration-ordered and evaluates to Unit. Its members belong
 to the nominal declaration, not a separate runtime scope. Associated calls
 do not evaluate or pass a receiver. Functions can be used as callable
-values. Transparent aliases can qualify members of the same type, but
-cannot own an inherent impl. Duplicate associated names, enum variant
+values. Independent types do not inherit the members of their base. Duplicate associated names, enum variant
 collisions and collisions with the numeric parse operation are rejected.
 Instance methods remain a separate member category.
 
@@ -145,17 +143,13 @@ impl Box {
 }
 Box.of(42).get();
 Box<i64>.of(42).get();
-
-alias Wrapped<T> = Box<T>;
-Wrapped<i64>.of(42).get();
 ```
 
 The checker normalizes inherited parameters using the accepted nominal
 descriptor or a preceding source declaration. Member-local generic
 parameters are allowed and cannot shadow inherited ones. An inherited parameter can occur only
 in the body. When the signature omits any owner parameter, select the
-owner explicitly, as in `Box<i64>.size()`. A transparent alias fixing
-the owner also works. Otherwise ordinary inference remains available.
+owner explicitly, as in `Box<i64>.size()`. Otherwise ordinary inference remains available.
 Function-local binders must occur in the signature. A value such as
 `let f=Box<i64>.apply` retains any function-local binders. Inherent implementations do not introduce
 conditional or specialized owner syntax: `impl<T> Box<T> { ... }` and
@@ -205,13 +199,3 @@ Choose the declaration by what it applies to:
   `impl<T: Reader> Box<T>: Reader` to require a constraint, or
   `impl Box<i64>: Reader` for one specialization. Declaring a method
   with the same name does not itself register conformance.
-
-An explicitly applied generic transparent alias may qualify associated
-members of its nominal target, including reordered or fixed owner type
-arguments. For example, `alias Flip<A,B> = Pair<B,A>` uses the instantiated
-Pair argument order, not the alias binder order. A generic alias requires its
-explicit type arguments; bare alias inference is not introduced. Exporting
-such an alias makes the target's associated members accessible through the
-alias, without exporting the original type name or unrelated members. A
-non-nominal alias or an alias whose target is only a type parameter does not
-publish a nominal owner. Re-export retains the defining member identity.

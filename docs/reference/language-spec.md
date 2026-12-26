@@ -37,7 +37,7 @@ named `mut`, whereas `let mut x = 42` makes `x` mutable.
 | Words | Special use | Ordinary use |
 | --- | --- | --- |
 | `struct`, `enum`, `interface` | Declare a named record, enumeration or interface | `let struct = 42` |
-| `alias`, `type` | Declare a transparent alias or a distinct type | `type(x)` calls a function |
+| `type` | Declare a distinct type: `type UserId i64` | `type(x)` calls a function |
 | `method`, `impl` | Introduce a method or implementation with a receiver type | `fn impl<T>(x: T) { x }; impl<i64>(42)` |
 | `mut`, `lazy` | Modify bindings or parameters (`lazy` marks a by-name parameter) | `fn(lazy, mut) { lazy + mut }` |
 | `dyn` | Introduce a dynamic interface type such as `dyn Reader` | `let dyn = 42` |
@@ -758,14 +758,14 @@ The following features have focused reference pages. HashMap display order,
 host timing and allocation, and unspecified evaluation order are not
 portable program guarantees.
 
-### Type alias declarations
+### Independent type declarations
 
-`alias Name = Type` introduces a transparent alias in checked source.
-Generic aliases such as `alias Rows<T> = [[T]]` require explicit arguments.
-`type Name = Base` introduces a distinct nominal identity, including for
-closed composite and callable bases. Migrate old aliases from `type` to
-`alias`. See [type declarations](type-declarations.md) for supported bases,
-operations and conversion rules.
+`type Name Base` introduces a distinct nominal identity in checked source,
+including for closed composite and callable bases. The `=` form, transparent
+aliases and generic independent declarations are not supported. A typed
+value does not convert implicitly to or from its base. `underlying(x)`
+explicitly returns the immediate base value. See [type declarations](type-declarations.md)
+for migration, supported bases, operations and conversion rules.
 Nominal types and contracts use their own declaration keywords:
 `struct Name { ... }`, `enum Name { ... }` and `interface Name { ... }`.
 A type declaration is not a value binding; `type(value)` retains its builtin meaning.
