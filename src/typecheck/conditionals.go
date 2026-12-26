@@ -19,6 +19,7 @@ func (c *checker) conditional(node *ast.IfExpression, expected *types.Type, ret 
 		}
 		return types.UnitType
 	}
+	before := len(c.result.Diagnostics)
 	left, leftFlow := c.inFlow(truth, func() *types.Type {
 		return c.blockExpected(node.Consequence, expected, ret)
 	})
@@ -29,7 +30,7 @@ func (c *checker) conditional(node *ast.IfExpression, expected *types.Type, ret 
 	if condition.Kind() == types.Never {
 		return condition
 	}
-	if expected != nil {
+	if expected != nil && len(c.result.Diagnostics) == before {
 		c.require(left, expected, node.Consequence.Span())
 		c.require(right, expected, node.Alternative.Span())
 	}

@@ -11,12 +11,13 @@ func (c *checker) expression(node ast.Expression, expected *types.Type, ret *ret
 		return types.UnitType
 	}
 	wanted := c.solver.Resolve(expected)
+	before := len(c.result.Diagnostics)
 	actual:=c.infer(node,wanted,ret)
 	typ := c.specializeForContext(actual, wanted,node.Span())
 	if actual.Kind()==types.Quantified && typ.Kind()==types.Function {c.result.polymorphicSources[node]=actual;c.result.specializedValues[node]=typ}
 	typ=c.coerceDynamic(node,typ,wanted)
 	typ=c.coerceSequence(node,typ,wanted)
-	if expected != nil {
+	if expected != nil && len(c.result.Diagnostics) == before {
 		c.require(typ, expected, node.Span())
 	}
 	typ = c.solver.Resolve(typ)

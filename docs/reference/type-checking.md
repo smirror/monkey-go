@@ -52,8 +52,22 @@ let add = fn(a: i64, b: i64) -> i64 { a + b };
   A result annotation of `i64` fixes both operands of `+`. With only `f64`
   as the result, mixed inputs are also possible and need more context.
   The checker rejects ambiguous or conflicting uses before executing any code.
-  Recursive calls use a provisional signature. A direct recursive alternative
-  can take its type from a base case. Recursive container types still fail.
+  Recursive calls use provisional monomorphic signatures. In a
+  [function group](language-spec.md#functions), a return annotation fixes
+  that function's result and its body must agree. For unannotated results,
+  the checker joins explicit returns and normal tail expressions. A cycle
+  of direct return alternatives takes the least union of its base cases:
+  `R = i64 | S`, `S = R` gives `i64` for both. A pure forwarding cycle with
+  no base case gives `Never` (this is not a termination check). Calls whose
+  results are discarded do not equate the callers' return types.
+  An occurrence under a constructor on a result cycle, such as
+  `R = i64 | Array<R>`, is an infinite type, not `Never`. Use an explicitly
+  declared recursive enum or struct, construct its variants or fields and
+  annotate the result. Inferred recursive result identities over 64 KiB
+  are rejected rather than truncated. Annotate ambiguous parameters or
+  results when constraints do not determine a single signature. Mutually
+  recursive functions are not generalized independently; explicit generic
+  self-recursion still requires the same instantiation.
   Direct immutable function literals may generalize independent signature
   variables not captured from an outer environment. Uses instantiate fresh
   variables. Proven quantified callables survive immutable aliases and

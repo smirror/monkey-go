@@ -7,15 +7,51 @@ import (
 )
 
 func (c *compiler) statements(nodes []ast.Statement) {
-	for i, node := range nodes {
+	for i := 0; i < len(nodes); i++ {
+		node := nodes[i]
 		if c.failure != nil {
 			return
 		}
 		if i != 0 {
 			c.emit(bytecode.Pop, 0, node.Span())
 		}
+		if first, ok := node.(*ast.LetStatement); ok {
+			if count := c.checked.Analysis.FunctionGroups[first]; count != 0 {
+				c.functionGroup(nodes[i:i+count])
+				i += count - 1
+				continue
+			}
+		}
 		c.statement(node)
 	}
+}
+
+// Reserve the entire run before MakeClosure can capture a later slot.
+func (c *compiler) functionGroup(nodes []ast.Statement) {
+	for _, stmt := range nodes {
+		n := stmt.(*ast.LetStatement)
+		slot, ok := c.allocateSlot(n.Name)
+		if !ok {
+			return
+		}
+		c.emit(bytecode.Reserve, slot, n.Span())
+	}
+	for i, stmt := range nodes {
+		n := stmt.(*ast.LetStatement)
+		if i != 0 {
+			c.emit(bytecode.Pop, 0, n.Span())
+		}
+		c.storeFunction(n, n.Value.(*ast.FunctionLiteral), c.slots[c.checked.Analysis.Declarations[n.Name]])
+	}
+}
+
+func (c *compiler) storeFunction(node *ast.LetStatement, fn *ast.FunctionLiteral, slot uint32) {
+	if c.nodeType(fn).Kind() == types.Quantified {
+		c.declareTemplate(node, fn)
+	} else {
+		c.functionValue(fn)
+	}
+	c.emit(bytecode.Store, slot, node.Span())
 }
 
 func (c *compiler) statement(node ast.Statement) {
@@ -76,8 +112,7 @@ func (c *compiler) declaration(node *ast.LetStatement) {
 	}
 	if fn,ok:=value.(*ast.FunctionLiteral);ok{
 		c.emit(bytecode.Reserve,slot,node.Span())
-		if c.nodeType(fn).Kind()==types.Quantified{c.declareTemplate(node,fn)}else{c.functionValue(fn)}
-		c.emit(bytecode.Store,slot,node.Span())
+		c.storeFunction(node, fn, slot)
 		return
 	}
 	c.expression(value)

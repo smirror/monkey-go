@@ -5,8 +5,14 @@ import "monkey-go/src/ast"
 func (r *resolver) rootStatements(nodes []ast.Statement, ctx context) {
 	groupStart,groupEnd:=0,0
 	var pending []*ast.TypeExpression
+	var functionsEnd int
 	for i, node := range nodes {
+		if i < functionsEnd { continue }
 		if i==groupEnd{r.finishForwardQualifiers(nodes[groupStart:groupEnd],pending);pending=nil}
+		if count := r.functionGroup(nodes[i:], ctx); count != 0 {
+			functionsEnd = i + count
+			continue
+		}
 		if end,decls:=ast.NominalForwardGroup(nodes,i);i>=groupEnd&&len(decls)!=0{
 			groupStart,groupEnd=i,end
 			for _,decl:=range decls{

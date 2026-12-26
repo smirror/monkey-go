@@ -56,6 +56,7 @@ type LetStatement struct {
 	Mutable         bool
 	Constant        bool // const requires a folded initializer before execution
 	ResolvedBinding uint64
+	FunctionGroupSize int // checked lowering only, set on the first declaration
 	AssociatedType *TypeExpression
 	AssociatedName token.Token
 	AssociatedOwner types.ID // checked nominal declaration identity

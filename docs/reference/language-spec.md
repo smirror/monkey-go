@@ -376,8 +376,26 @@ A named function declares an immutable binding at the point of declaration.
 lexical scope, self-recursion and shadowing. It may be used inside a block
 or another function. An optional trailing semicolon is allowed.
 Anonymous function literals remain expressions; use `let mut name = fn(...)`
-for a reassignable function-valued binding. Named functions do not introduce
-forward declarations or implicit hoisting.
+for a reassignable function-valued binding. There is no general hoisting.
+
+In checked code, consecutive immutable function declarations in the same
+statement list can refer to one another, including inside a block. The
+following example infers `Bool` for both functions:
+
+```monkey
+fn isEven(n: i64) { if n == 0 { true } else { isOdd(n - 1) } }
+fn isOdd(n: i64) { if n == 0 { false } else { isEven(n - 1) } }
+isEven(42); // true
+```
+
+A declaration that shadows a visible name (including a builtin or a name
+already in the group) starts a new group. Earlier closures keep their old
+binding. A different statement, an explicit type parameter list, a type
+annotation on the `let` binding itself, a mutable binding or a new REPL
+submission ends the group. Parameter and return annotations are allowed.
+The group installs all function cells before capturing any forward references;
+no function body runs at declaration time. The last declaration still yields
+its function. Unchecked execution retains sequential capture.
 
 A top-level named function with an explicit result type, no type parameters
 and explicitly typed, immutable, eager parameters may carry
@@ -405,8 +423,8 @@ Functions are first-class closures over the lexical bindings visible when
 created. Mutable captured cells are shared; later declarations, including
 REPL submissions, cannot change their identity or introduce previously
 unbound names into that capture. Named functions and direct let/let mut function-literal
-declarations support self-recursion; general forward references and mutual
-recursion without prior mutable bindings are not provided at this stage.
+declarations support self-recursion. Only the checked groups described above
+extend capture to later bindings. See [return inference](type-checking.md).
 Each user-defined function takes a fixed number of positional arguments.
 Parameter names and local mutability do not affect function type identity.
 The ordered parameter types, by-name modes and result type do. Each call

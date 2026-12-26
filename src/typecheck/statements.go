@@ -13,7 +13,11 @@ func (c *checker) statementsExpected(nodes []ast.Statement, expected *types.Type
 	result := types.UnitType
 	for i:=0;i<len(nodes);{
 		var current *types.Type
-		if end,decls:=ast.NominalForwardGroup(nodes,i);end>i{
+		first, _ := nodes[i].(*ast.LetStatement)
+		if count := c.result.Analysis.FunctionGroups[first]; count != 0 {
+			current = c.functionGroup(nodes[i:i+count], ret)
+			i += count
+		} else if end,decls:=ast.NominalForwardGroup(nodes,i);end>i{
 			if !c.prepareForwardImports(nodes[i:end]){return nil}
 			if c.nominalGroup(decls)==nil{return nil}
 			for j:=i;j<end;j++{
@@ -23,7 +27,12 @@ func (c *checker) statementsExpected(nodes []ast.Statement, expected *types.Type
 			i=end
 			continue
 		}else{
+			// Check unreachable code, but don't include its returns in the join.
+			before := len(ret.values)
 			current=c.statementExpected(nodes[i],lastExpected(i,len(nodes),expected),ret)
+			if result.Kind() == types.Never {
+				ret.values = ret.values[:before]
+			}
 			i++
 		}
 		if result.Kind()!=types.Never{result=current}

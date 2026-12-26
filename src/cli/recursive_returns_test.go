@@ -1,0 +1,51 @@
+package cli
+
+import (
+	"strings"
+	"testing"
+)
+
+const even = `fn isEven(n:i64){if n==0{true}else{isOdd(n-1)}};`
+const odd = `fn isOdd(n:i64){if n==0{false}else{isEven(n-1)}};`
+
+func TestRecursiveReturnEngineParity(t *testing.T) {
+	for _, tc := range []struct{ source, stdout, failure string }{
+		{even + odd + `print(isEven(42))`, "true\n", ""},
+		{odd + even + `print(isOdd(7))`, "true\n", ""},
+		{`fn a(n:i64){if n==0{return 1};b(n-1)};fn b(n:i64){if n==0{return "x"};a(n-1)};print(a(2));print(b(2))`, "1\nx\n", ""},
+		{`fn a(n:i64){if n==0{1}else{n*b(n-1)}};fn b(n:i64){a(n)};print(a(5))`, "120\n", ""},
+		{`fn spin(){spin()};print(42)`, "42\n", ""},
+		{`fn a(n:i64)->Bool{if n==0{true}else{b(n-1)}};fn b(n:i64){a(n-1)};print(b(3))`, "true\n", ""},
+		{`fn make(x:i64){let mut v=x;fn a(n:i64){v+=1;if n==0{v}else{b(n-1)}};fn b(n:i64){a(n-1)};a};let run=make(40);print(run(2))`, "42\n", ""},
+		{`fn g(){40};fn f(){g()+2};fn g(){0};print(f())`, "42\n", ""},
+		{`fn f(){id(42)};fn id(x){x};print(f())`, "42\n", ""},
+		{`fn a(n:i64){if n==0{1/n}else{b(n-1)}};fn b(n:i64){a(n-1)};a(2)`, "", "division by zero"},
+		{`fn a()->Bool{b()};fn b(){if true{1}else{a()}}`, "", "cannot assign"},
+		{`fn a(){[b()]};fn b(){a()}`, "", "growing recursive type"},
+	} {
+		t.Run(tc.source, func(t *testing.T) {
+			path := writeProgram(t, tc.source)
+			code, out, diag := invoke([]string{"run", "--types", path}, "")
+			if out != tc.stdout || (tc.failure == "" && (code != ExitOK || diag != "")) ||
+				(tc.failure != "" && (code != ExitFailure || !strings.Contains(diag, tc.failure))) {
+				t.Fatalf("interpreter: %d %q %q", code, out, diag)
+			}
+			status, stdout, stderr := invoke([]string{"run", "--engine=vm", path}, "")
+			if status != code || stdout != out || stderr != diag {
+				t.Fatalf("VM: %d %q %q; interpreter: %d %q %q", status, stdout, stderr, code, out, diag)
+			}
+		})
+	}
+}
+
+func TestRecursiveReturnREPLRollback(t *testing.T) {
+	input := "let keep=41\nfn a(){b()};fn b(){[a()]}\na()\nb()\nkeep+1\n" + even + odd + "()\nisEven(42)\nexit\n"
+	for _, mode := range []string{"--types", "--engine=vm"} {
+		code, out, diag := invoke([]string{"repl", mode}, input)
+		if code != ExitOK || !strings.Contains(out, ">> 42\n") || !strings.Contains(out, ">> true\n") ||
+			strings.Count(diag, "growing recursive type") != 1 || !strings.Contains(diag, "identifier not found: a") ||
+			!strings.Contains(diag, "identifier not found: b") {
+			t.Fatalf("%s: %d %q %q", mode, code, out, diag)
+		}
+	}
+}
