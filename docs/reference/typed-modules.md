@@ -133,6 +133,21 @@ roots or distribution. There is no registry or network lookup.
 
 ## Public type names
 
+Shorten the **module qualifier** without creating a new type:
+
+```monkey
+let other_mod = import("std:time")
+let m = other_mod
+let zone: m.Timezone = other_mod.utc
+zone.minutes
+```
+
+This is a normal lexical binding: it can shadow an earlier `m`, does not
+inject any exported names into the surrounding scope, and does not reload
+the module. Prefer `let m = import(...)` directly when possible. By contrast,
+`type Zone m.Timezone` creates a distinct type, so `let z: Zone = m.utc`
+is an error. There is no selective type import or unqualified type alias.
+
 Marking a type declaration with `export` or naming a bare declared type in
 the final export map publishes its type name,
 without creating a runtime value. Concrete structs, enums, independent
