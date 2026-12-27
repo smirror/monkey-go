@@ -920,7 +920,15 @@ explicitly if desired. See [user-defined methods](user-methods.md).
 ### Type members
 
 An inherent `impl Type { ... }` block can declare instance methods,
-associated functions and constants. In `impl Point`, `get(self)` declares
+associated functions and constants. Both inherent and interface `impl`
+blocks accept an optional `fn` before a callable name. `const` is required
+for a constant and is allowed only in a bare inherent block. An inherent
+block with explicit receiver arguments, such as `impl Box<i64>` or
+`impl<T: Reader> Box<T>`, groups one or more instance methods under the
+same receiver rules as standalone `method` declarations. Only a `: Interface`
+after the receiver registers conformance.
+
+In `impl Point`, `get(self)` declares
 an instance method called as `p.get()`. A typed first parameter such as
 `get(self: Point)` declares an associated function called as `Point.get(p)`
 and triggers a warning in `check --types`. Use `get(point: Point)` to make

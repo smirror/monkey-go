@@ -131,6 +131,11 @@ func implicitImplOwner(n *ast.ImplStatement) bool {
 }
 
 func inheritMethodOwner(m *ast.MethodStatement, names []string) *ast.MethodStatement {
+	// An explicit receiver is already a standalone method pattern. Keep
+	// its actual arguments and constraints instead of widening to the family.
+	if len(m.Receiver.Arguments) != 0 {
+		return m
+	}
 	method := *m
 	receiver := *m.Receiver
 	method.ReceiverParameters = implicitOwnerParameters(receiver.Token, names)

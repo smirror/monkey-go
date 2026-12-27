@@ -39,7 +39,7 @@ func TestTypedSelfInAssociatedFunctions(t *testing.T) {
 	const src = `struct Box<T> { value: T }
 impl Box {
     get(self: Box<T>) -> T { self.value }
-    set(mut self: Box<T>, v: T) -> T { self.value = v; self.value }
+    fn set(mut self: Box<T>, v: T) -> T { self.value = v; self.value }
     read(self) -> T { self.value }
     from(box: Box<T>) -> T { box.value }
     other(x: T, self: Box<T>) -> T { x }
@@ -54,10 +54,18 @@ Box.set(b, Box.get(b)) + b.read()`
 	if len(result.Warnings) != 2 {
 		t.Fatalf("expected two typed self warnings, got %+v", result.Warnings)
 	}
-	for i, name := range []string{"Box.get", "Box.set"} {
+	check := func(i, column int, name, receiver string) {
+		t.Helper()
 		w := result.Warnings[i]
-		if w.Span.Start.Line != i+3 || !strings.Contains(w.Message, name) {
-			t.Fatalf("expected warning for %s, got %+v", name, w)
+		if w.Span.Start.Line != i+3 || w.Span.Start.Column != column {
+			t.Fatalf("expected warning on self in %s, got %+v", name, w)
+		}
+		for _, text := range []string{"Box." + name, "parameter and its uses", "'" + receiver + "' without", "value." + name + "(...)"} {
+			if !strings.Contains(w.Message, text) {
+				t.Errorf("expected %q in %q", text, w.Message)
+			}
 		}
 	}
+	check(0, 9, "get", "self")
+	check(1, 16, "set", "mut self")
 }
