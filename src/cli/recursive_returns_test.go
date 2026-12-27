@@ -81,36 +81,49 @@ func TestRecursiveReturnEngineParity(t *testing.T) {
 		{`fn a(){[b()]};fn b(){a()}`, "", "growing recursive type"},
 	} {
 		t.Run(tc.source, func(t *testing.T) {
-			assertRecursiveReturnParity(t, tc.source, tc.stdout, tc.failure)
+			assertRecursiveReturnParity(t, tc.source, recursiveReturnExpectation{tc.stdout, tc.failure})
 		})
 	}
 }
 
-func assertRecursiveReturnParity(t *testing.T, source, stdout, failure string) {
+type recursiveReturnResult struct {
+	code       int
+	stdout     string
+	diagnostic string
+}
+
+type recursiveReturnExpectation struct {
+	stdout  string
+	failure string
+}
+
+func assertRecursiveReturnParity(t *testing.T, source string, want recursiveReturnExpectation) {
 	t.Helper()
 	path := writeProgram(t, source)
 	code, out, diag := invoke([]string{"run", "--types", path}, "")
-	assertRecursiveReturnResult(t, "interpreter", code, out, diag, stdout, failure)
+	interpreter := recursiveReturnResult{code, out, diag}
+	assertRecursiveReturnResult(t, "interpreter", interpreter, want)
 	status, output, diagnostic := invoke([]string{"run", "--engine=vm", path}, "")
-	assertRecursiveReturnResult(t, "VM", status, output, diagnostic, stdout, failure)
-	if status != code || output != out || diagnostic != diag {
-		t.Fatalf("VM: %d %q %q; interpreter: %d %q %q", status, output, diagnostic, code, out, diag)
+	machine := recursiveReturnResult{status, output, diagnostic}
+	assertRecursiveReturnResult(t, "VM", machine, want)
+	if machine != interpreter {
+		t.Fatalf("VM: %+v; interpreter: %+v", machine, interpreter)
 	}
 }
 
-func assertRecursiveReturnResult(t *testing.T, engine string, code int, output, diagnostic, stdout, failure string) {
+func assertRecursiveReturnResult(t *testing.T, engine string, got recursiveReturnResult, want recursiveReturnExpectation) {
 	t.Helper()
-	if output != stdout {
-		t.Fatalf("%s stdout = %q, want %q", engine, output, stdout)
+	if got.stdout != want.stdout {
+		t.Fatalf("%s stdout = %q, want %q", engine, got.stdout, want.stdout)
 	}
-	if failure == "" {
-		if code != ExitOK || diagnostic != "" {
-			t.Fatalf("%s: %d %q %q", engine, code, output, diagnostic)
+	if want.failure == "" {
+		if got.code != ExitOK || got.diagnostic != "" {
+			t.Fatalf("%s: %+v", engine, got)
 		}
 		return
 	}
-	if code != ExitFailure || !strings.Contains(diagnostic, failure) {
-		t.Fatalf("%s: %d %q %q", engine, code, output, diagnostic)
+	if got.code != ExitFailure || !strings.Contains(got.diagnostic, want.failure) {
+		t.Fatalf("%s: %+v", engine, got)
 	}
 }
 
