@@ -8,6 +8,8 @@ import (
 
 func TestFormat(t *testing.T) {
 	for _, tc := range []struct{ in, want string }{
+		{"let r=`^\\p{Han}+$`;let s=`a\n  b`", "let r = `^\\p{Han}+$`; let s = `a\n  b`"},
+		{`let s=f"\u{7b}{1+2}\x7D"`, `let s = f"\u{7b}{1 + 2}\x7D"`},
 		{"", ""}, {" \n\t", "\n"}, {"let x=1+2*3;  x - - 2 ", "let x = 1 + 2 * 3; x - -2"},
 		{"let a = [ 1,2 ,3 ];a [ 1 : - 1 ]", "let a = [1, 2, 3]; a[1:-1]"},
 		{"let xs = [1, 2,]; f(1, 2,);", "let xs = [1, 2,]; f(1, 2,);"},
