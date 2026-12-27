@@ -17,7 +17,10 @@ func TestPublicMethodNamesAndInternalOperations(t *testing.T) {
 func TestCallbackAndSequenceDispatch(t *testing.T) {
 	for _, name := range []string{"map", "mapErr", "andThen", "orElse", "fold", "find", "any", "all"} {
 		op, ok := Operation(name)
-		if !ok || !IsIntrinsicOperation(op) || TypedSequence(op) {
+		if !ok || !IsIntrinsicOperation(op) {
+			t.Fatalf("unregistered intrinsic %s", name)
+		}
+		if TypedSequence(op) {
 			t.Errorf("%s must use callback dispatch, got %q", name, op)
 		}
 	}

@@ -18,9 +18,9 @@ func mapOption(resolve ResolveCallback, value *object.Option, callback object.Ob
 	return someValue(mapped)
 }
 
-func optionChain(name string, onSome bool, resolve ResolveCallback, value *object.Option, callback object.Object) object.Object {
+func optionChain(name string, resolve ResolveCallback, value *object.Option, callback object.Object) object.Object {
 	payload, present := value.Get()
-	if present != onSome {
+	if present != (name == "andThen") {
 		return value
 	}
 	// The fallback has no payload, unlike Result.orElse which passes an error.

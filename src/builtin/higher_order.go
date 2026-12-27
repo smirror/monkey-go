@@ -16,7 +16,7 @@ func Map(resolve ResolveCallback, args ...object.Object) object.Object {
 		case *object.Option:
 			return mapOption(resolve, receiver, args[1])
 		case *object.Result:
-			return mapResultValue("map", true, resolve, receiver, args[1])
+			return mapResultValue("map", resolve, receiver, args[1])
 		case *Stream:
 			return receiver.transform(resolve,args[1],mapResult)
 		case *object.Tensor:

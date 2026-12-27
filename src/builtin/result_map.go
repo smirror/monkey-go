@@ -10,12 +10,12 @@ func MapErr(resolve ResolveCallback, args ...object.Object) object.Object {
 	if !ok {
 		return runtimeError("argument 1 to `mapErr` must be RESULT, got %s", args[0].Type())
 	}
-	return mapResultValue("mapErr", false, resolve, value, args[1])
+	return mapResultValue("mapErr", resolve, value, args[1])
 }
 
-func mapResultValue(name string, onSuccess bool, resolve ResolveCallback, value *object.Result, callback object.Object) object.Object {
+func mapResultValue(name string, resolve ResolveCallback, value *object.Result, callback object.Object) object.Object {
 	payload, success := value.Get()
-	if success != onSuccess {
+	if success != (name == "map") {
 		return value
 	}
 	call, failure := resolve(callback, 1)
