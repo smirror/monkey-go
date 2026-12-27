@@ -36,7 +36,8 @@ read<Signal>(Signal.Value(21)); // 21
 
 A top-level interface declares one or more method signatures or names a
 [composition](#named-composition) of existing interfaces. Separate entries
-with commas, even across lines. Leave the last entry without a separator.
+with commas, even across lines. A trailing comma is optional after the last
+method signature. A composition lists interface names without a trailing comma.
 
 ```monkey
 interface Pair {
@@ -46,8 +47,8 @@ interface Pair {
 ```
 
 To migrate older declarations, replace each `;` between signatures with
-`,` and remove any `;` after the last signature. An optional statement
-terminator after the closing `}` is still valid.
+`,`; replace a trailing `;` with an optional trailing comma or remove it.
+An optional statement terminator after the closing `}` is still valid.
 
 Signatures contain an explicit self receiver, named typed parameters and a
 result type without a body; for example `scale(self, n: i64) -> i64`. Requirements have closed, exact, eager callable

@@ -41,6 +41,9 @@ named `mut`, whereas `let mut x = 42` makes `x` mutable.
 | `method`, `impl` | Introduce a method or implementation with a receiver type | `fn impl<T>(x: T) { x }; impl<i64>(42)` |
 | `mut`, `lazy` | Modify bindings or parameters (`lazy` marks a by-name parameter) | `fn(lazy, mut) { lazy + mut }` |
 | `dyn` | Introduce a dynamic interface type such as `dyn Reader` | `let dyn = 42` |
+| `export` | Publish a top-level declaration from a module | `let export = 42` |
+| `requires`, `ensures` | Introduce function preconditions and postconditions | `let requires = 42` |
+| `quote`, `unquote` | Quote a macro body and splice a parameter inside it | Ordinary names outside the quoted body |
 | `ident`, `expr` | Specify a macro parameter's syntax | `let expr = 42` |
 
 In particular, at the start of a statement `method<T>` or `impl<T>`
@@ -137,13 +140,13 @@ a function may specify its result after ->. The separate type grammar is:
 ```text
 type       = atom { "|" atom }
 atom       = primary { "?" }
-primary    = [ module "." ] name [ "[" type { "," type } "]" ]
-           | "Tensor" "[" type "," rankLiteral "]"
+primary    = [ module "." ] name [ "<" type { "," type } [ "," ] ">" ]
+           | "Tensor" "<" type "," rankLiteral [ "," ] ">"
            | "dyn" ( contract | "(" contract { "+" contract } ")" )
            | "[" type [ ";" ] "]"
            | "{" type ":" type "}"
            | "(" [ type [ "," [ type { "," type } [ "," ] ] ] ] ")"
-           | "fn" [ "[" typeParameter { "," typeParameter } "]" ] "(" [ parameter { "," parameter } ] ")" "->" type
+           | "fn" [ "<" typeParameter { "," typeParameter } [ "," ] ">" ] "(" [ parameter { "," parameter } [ "," ] ] ")" "->" type
 parameter  = [ "lazy" ] type
 typeParameter = name [ ":" contract { "+" contract } ]
 contract   = [ module "." ] name
@@ -709,12 +712,13 @@ let math = import("math.mk");
 print(math["add"](20, 22)); // 42
 ```
 
-In checked code, `import(path)` accepts exactly the
-[embedded module names](standard-library.md#embedded-monkey-modules)
-listed in the standard library reference.
-The reserved `std:` prefix
-never resolves to a host file. Loading a file module requires an explicit
-host-owned module-source capability, independent of file-I/O grants.
+In checked code, `import(path)` requires one string-literal path. It accepts
+[embedded module names](standard-library.md#embedded-monkey-modules) and,
+when a module root is supplied, rooted relative `.mk` file paths.
+The reserved `std:` prefix never resolves to a host file. Loading a file
+module requires an explicit host-owned module-source capability, independent
+of file-I/O grants. See [typed module exports](typed-modules.md) for the
+checked export and namespace rules.
 Source loading is rooted, relative, UTF-8, regular-file text limited to
 16 MiB for the filesystem adapter. Relative .mk paths are normalized from
 the importing module's logical directory; the result MUST stay within the
@@ -938,7 +942,7 @@ exact comparisons, and constant expressions.
 
 `interface Reader { read(self) -> i64 }` declares a method contract.
 Separate signatures with commas, as in `interface Pair { left(self) -> i64, right(self) -> i64 }`.
-Omit the separator after the last signature. See the
+A trailing comma after the final signature is optional; semicolons are not valid separators. See the
 [interface migration example](interface-constraints.md#contract-and-syntax).
 `fn<T: Reader>(x: T) -> i64 { x.read() }` checks the generic body against
 that contract, and each type argument must provide the required methods.

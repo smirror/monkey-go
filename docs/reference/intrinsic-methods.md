@@ -1,8 +1,9 @@
 # Intrinsic receiver methods
 
-Data operations have one public spelling. Old free-function names are not
-builtins, even as first-class values; an ordinary user function may still
-use such a name. A free function with the same name does not intercept a method call.
+New data operations use receiver methods. Compatibility functions in
+`std:option`, `std:result`, `std:seq` and `std:search` remain callable by
+module qualification. They are not bare prelude builtins, and a free function
+with the same name does not intercept a method call.
 
 | Receiver | Methods |
 | --- | --- |
@@ -13,21 +14,22 @@ use such a name. A free function with the same name does not intercept a method 
 | Tuple | get(i), len() |
 | [HashMap](hashmap-order.md) | get(key), contains(key), remove(key), merge(other), len(), keys(), values(), entries() |
 | Range | iter() |
-| [Iterator](iterator.md) | map(fn), filter(fn), take(n), enumerate(), zip(other), flatMap(fn), collect() |
+| [Iterator](iterator.md) | map(fn), filter(fn), take(n), enumerate(), zip(other), flatMap(fn), fold(initial, fn), find(predicate), any(predicate), all(predicate), collect() |
 | [Stream](../design/stream-boundary.md) | map(fn), filter(fn), take(n), next(), collect(), use(fn), close() |
 | Array, Matrix, Tensor | get(coordinates), shape(), rank(), size(), map(fn), flatten(), reshape(shape), transpose(axes), sliceAxis(axis, start, stop), broadcastTo(shape) |
 | Matrix | transpose(), toArray() |
 | Numeric Array, Matrix, Tensor | add(other), sub(other), mul(other), div(other) |
 | Numeric Array, Matrix, Tensor with an axis | sum(axis), min(axis), max(axis) |
 | Numeric Array, Matrix, Tensor (nonzero rank) | matmul(other) |
-| Option / None | isSome(), unwrapOr(fallback) |
-| Result | isOk(), errorValue(), unwrapOr(fallback), andThen(fn), orElse(fn) |
+| Option / None | isSome(), unwrapOr(fallback), map(fn), andThen(fn), orElse(fn) |
+| Result | isOk(), errorValue(), unwrapOr(fallback), map(fn), mapErr(fn), andThen(fn), orElse(fn) |
 
 ```monkey
 let pairs = {"b": 2, "a": 1}.entries();
 let first = range(10).iter().filter(fn(x) { x > 2 }).take(2).collect();
 let m = [1, 2; 3, 4].map(fn(x) { x * 2 });
-(pairs, first, m.get(1, 0))
+let total = m.get(0, 0).unwrapOr(0);
+(pairs, first, m.get(1, 0), total)
 ```
 
 Pass coordinates separately or as one integer array, e.g. `m.get(1, 0)`

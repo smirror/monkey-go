@@ -64,10 +64,9 @@ func (p *Parser) parseTypeArgumentList() []*ast.TypeExpression {
 			return nil
 		}
 		args = append(args, typ)
-		if !p.peekTokenIs(token.COMMA) {
+		if !p.moreListItems(token.GT) {
 			break
 		}
-		p.nextToken()
 	}
 	if !p.closeAngle() {
 		return nil
@@ -85,6 +84,15 @@ func (p *Parser) GenericDelimiters() []int { return p.angles }
 func (p *Parser) openAngle() {
 	p.angles = append(p.angles, p.peekToken.Span.Start.Offset)
 	p.nextToken()
+}
+
+// A trailing comma may precede one or more closers and an assignment.
+func (p *Parser) angleCloserAhead() bool {
+	switch p.peekToken.Type {
+	case token.GT, token.SHR, token.GTE, token.SHR_ASSIGN:
+		return true
+	}
+	return false
 }
 
 // Split only in type context. Nested closers may share a token with assignment.

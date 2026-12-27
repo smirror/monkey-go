@@ -22,20 +22,30 @@ func (p *Parser) parseGenericParameterNames() ([]*ast.TypeExpression, bool) {
 			return nil, false
 		}
 		names[name] = true
-		param := &ast.TypeExpression{Token: p.curToken, Form: ast.NamedType}
-		start := p.curToken.Span
-		if p.peekTokenIs(token.COLON) {
-			p.nextToken()
-			if !p.expectPeek(token.IDENT) { return nil,false }
-			param.Constraint=p.parseConstraintIntersection()
-			if param.Constraint==nil {return nil,false}
+		param := p.parseGenericParameter()
+		if param == nil {
+			return nil, false
 		}
-		p.locate(param,start)
 		params = append(params, param)
-		if !p.peekTokenIs(token.COMMA) {
+		if !p.moreListItems(token.GT) {
 			break
 		}
-		p.nextToken()
 	}
 	return params, p.closeAngle()
+}
+
+func (p *Parser) parseGenericParameter() *ast.TypeExpression {
+	param := &ast.TypeExpression{Token: p.curToken, Form: ast.NamedType}
+	if p.peekTokenIs(token.COLON) {
+		p.nextToken()
+		if !p.expectPeek(token.IDENT) {
+			return nil
+		}
+		param.Constraint = p.parseConstraintIntersection()
+		if param.Constraint == nil {
+			return nil
+		}
+	}
+	p.locate(param, param.Token.Span)
+	return param
 }

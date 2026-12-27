@@ -31,6 +31,9 @@ func (p *Parser) parseInterfaceSeparator(embedded bool) bool {
 		return false
 	}
 	p.nextToken()
+	if !embedded && p.curTokenIs(token.COMMA) {
+		return true // A trailing comma is optional for method signatures.
+	}
 	entry := "interface method"
 	if embedded {
 		entry = "embedded interface"

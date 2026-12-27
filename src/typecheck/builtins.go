@@ -20,23 +20,24 @@ var builtinArities = map[string]builtinRule{
 	"ok": {1, 1}, "err": {1, 1}, "is_ok": {1, 1}, "error_value": {1, 1},
 	"readFile": {1, 1}, "writeFile": {2, 2}, "inputStream": {0, 0},
 	"read_file": {1, 1}, "write_file": {2, 2}, "input": {0, 1},
-	"get": {2, -1}, "shape": {1, 1}, "to_array": {1, 1}, "flatten": {1,1}, "to_matrix": {1, 1}, "transpose": {1, 2}, "dense_rank": {1,1}, "dense_size": {1,1}, "slice_axis": {4,4}, "broadcast_to": {2,2}, "reshape": {2, 2}, "reverse": {1, 1}, "keys": {1, 1}, "entries": {1,1}, "values": {1, 1},
+	"get": {2, -1}, "shape": {1, 1}, "to_array": {1, 1}, "flatten": {1, 1}, "to_matrix": {1, 1}, "transpose": {1, 2}, "dense_rank": {1, 1}, "dense_size": {1, 1}, "slice_axis": {4, 4}, "broadcast_to": {2, 2}, "reshape": {2, 2}, "reverse": {1, 1}, "keys": {1, 1}, "entries": {1, 1}, "values": {1, 1},
 	"range": {1, 3}, "len": {1, 1}, "first": {1, 1}, "last": {1, 1},
 	"rest": {1, 1}, "push": {2, 2}, "args": {0, 0}, "print": {0, -1},
-	"dense_sum": {2,2}, "dense_min": {2,2}, "dense_max": {2,2},
-	"dense_matmul": {2,2}, "dense_add": {2,2}, "dense_sub": {2,2}, "dense_mul": {2,2}, "dense_div": {2,2},
-	"input_stream": {0,0}, "next": {1,1}, "close": {1,1}, "use": {2,2},
-	"iter": {1,1}, "collect": {1,1}, "take": {2,2}, "Iterator.unfold": {2,2},
-	"enumerate": {1,1}, "zip": {2,2}, "flatMap": {2,2},
+	"dense_sum": {2, 2}, "dense_min": {2, 2}, "dense_max": {2, 2},
+	"dense_matmul": {2, 2}, "dense_add": {2, 2}, "dense_sub": {2, 2}, "dense_mul": {2, 2}, "dense_div": {2, 2},
+	"input_stream": {0, 0}, "next": {1, 1}, "close": {1, 1}, "use": {2, 2},
+	"iter": {1, 1}, "collect": {1, 1}, "take": {2, 2}, "Iterator.unfold": {2, 2},
+	"fold": {3, 3}, "find": {2, 2}, "any": {2, 2}, "all": {2, 2}, "map_err": {2, 2},
+	"enumerate": {1, 1}, "zip": {2, 2}, "flatMap": {2, 2},
 	"map": {2, 2}, "filter": {2, 2}, "sort": {1, 2}, "and_then": {2, 2}, "or_else": {2, 2},
 }
 
 type builtinInvocation struct {
-	name     string
-	node     *ast.CallExpression
-	expected *types.Type
-	ret      *returns
-	args     []*types.Type
+	name            string
+	node            *ast.CallExpression
+	expected        *types.Type
+	ret             *returns
+	args            []*types.Type
 	receiverChecked bool // intrinsic method receiver is already checked once
 }
 
@@ -87,7 +88,9 @@ func (c *checker) checkBuiltin(call *builtinInvocation) *types.Type {
 	if call.name == "Iterator.unfold" {
 		return c.unfoldIterator(call)
 	}
-	if methods.DenseNumeric(call.name){return c.denseNumericBuiltin(call)}
+	if methods.DenseNumeric(call.name) {
+		return c.denseNumericBuiltin(call)
+	}
 	return c.checkNonNumericBuiltin(call)
 }
 
@@ -104,7 +107,7 @@ func (c *checker) formatScalar(call *builtinInvocation) *types.Type {
 	return types.Text
 }
 
-func(c *checker)checkNonNumericBuiltin(call *builtinInvocation)*types.Type{
+func (c *checker) checkNonNumericBuiltin(call *builtinInvocation) *types.Type {
 	switch call.name {
 	case "some", "none", "ok", "err", "is_some", "is_ok", "error_value", "unwrap_or":
 		return c.taggedBuiltin(call)
@@ -112,7 +115,7 @@ func(c *checker)checkNonNumericBuiltin(call *builtinInvocation)*types.Type{
 		return c.collectionBuiltin(call)
 	case "iter", "collect", "take", "close", "next", "enumerate", "zip", "flatMap":
 		return c.iteratorBuiltin(call)
-	case "map", "filter", "sort", "and_then", "or_else", "use":
+	case "map", "map_err", "filter", "sort", "and_then", "or_else", "fold", "find", "any", "all", "use":
 		return c.callbackBuiltin(call)
 	case "dense_rank", "dense_size", "slice_axis", "broadcast_to":
 		return c.denseViewBuiltin(call)
@@ -185,7 +188,7 @@ func (c *checker) textBuiltin(call *builtinInvocation) *types.Type {
 	case "writeFile", "write_file":
 		return construct(types.Result, types.I64, types.Text)
 	case "inputStream", "input_stream":
-		return construct(types.Stream,types.Text)
+		return construct(types.Stream, types.Text)
 	case "input":
 		return construct(types.Result, construct(types.Option, types.Text), types.Text)
 	default:

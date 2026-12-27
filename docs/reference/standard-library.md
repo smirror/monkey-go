@@ -44,9 +44,11 @@ The embedded modules in `src/engine/stdlib` implement sequence, search,
 Option, Result, test, byte-order and time arithmetic operations in Monkey. They call private
 Go primitives for calendar conversion, numeric functions, UTF-8, checksums,
 data formats, regular expressions and
-[binary files](#binary-files). The public API
-consists of the names in each module's final export map. Importing a module adds
-no global function or receiver method. The sources are compiled into the
+[binary files](#binary-files). The public API consists of the names each module explicitly marks with
+`export`; the legacy final literal export map remains supported for modules
+that use that form. A module must choose one form and cannot mix them.
+Importing a module adds no global function or receiver method. The sources
+are compiled into the
 same release as the executable or Go host. Changing them requires a rebuild.
 
 The names `std:seq`, `std:search`, `std:option`, `std:result`, `std:math`,

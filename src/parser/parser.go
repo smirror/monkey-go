@@ -523,6 +523,19 @@ func (p *Parser) parseFunctionExpression() ast.Expression {
 		Parameters: header.params, ReturnType: header.result, Body: body}
 }
 
+// moreListItems consumes a comma but leaves the closing delimiter to its
+// caller. Only call it after parsing an item, so empty elements stay invalid.
+func (p *Parser) moreListItems(end token.TokenType) bool {
+	if !p.peekTokenIs(token.COMMA) {
+		return false
+	}
+	p.nextToken()
+	if end == token.GT {
+		return !p.angleCloserAhead()
+	}
+	return !p.peekTokenIs(end)
+}
+
 func (p *Parser) parseFunctionParameters(callable token.TokenType) []*ast.Identifier {
 	var identifiers []*ast.Identifier
 
@@ -543,10 +556,9 @@ func (p *Parser) parseFunctionParameters(callable token.TokenType) []*ast.Identi
 		}
 		names[ident.Value] = true
 		identifiers = append(identifiers, ident)
-		if !p.peekTokenIs(token.COMMA) {
+		if !p.moreListItems(token.RPAREN) {
 			break
 		}
-		p.nextToken()
 	}
 
 	if !p.expectPeek(token.RPAREN) {
@@ -640,8 +652,7 @@ func (p *Parser) parseExpressionList(end token.TokenType) []ast.Expression {
 	p.nextToken()
 	list = append(list, p.parseExpression(LOWEST))
 
-	for p.peekTokenIs(token.COMMA) {
-		p.nextToken()
+	for p.moreListItems(end) {
 		p.nextToken()
 		list = append(list, p.parseExpression(LOWEST))
 	}

@@ -5,8 +5,9 @@
 Use one member separator, the dot. Do not introduce a different operator
 for types, modules, namespaces, static members, or instances. The syntax
 does not determine evaluation semantics: name resolution and the receiver
-type determine the operation. Prefer one public spelling for each data
-operation; do not add free-function aliases for receiver methods.
+type determine the operation. New data operations use receiver methods.
+Existing standard-library functions remain available as compatibility entry
+points where an equivalent method is added.
 
 ```monkey
 enum Event { Idle, Move(i64, i64) }
@@ -20,6 +21,23 @@ struct Point { x: i64, y: i64 }
 let point = Point { x: 1, y: 2 };
 point.x;
 [3, 1, 2].sort().get(0);
+```
+
+## Option, Result and Iterator methods
+
+`Option` values support `.map(fn)`, `.andThen(fn)` and `.orElse(fn)`. The
+callback runs only for `Some` in `map` / `andThen`, and only for `None` in
+`orElse`; skipped callbacks have no effects. `Result` supports `.map(fn)`,
+`.mapErr(fn)`, `.andThen(fn)` and `.orElse(fn)`, preserving the inactive
+variant. Iterator pipelines can finish with `.fold(initial, fn)`,
+`.find(predicate)`, `.any(predicate)` or `.all(predicate)`. The existing
+`std:option`, `std:result`, `std:seq` and `std:search` functions remain
+available for compatibility.
+
+```monkey
+let value: Option<i64> = some(21)
+value.map(fn(x) { x * 2 }).orElse(fn() { some(0) })
+range(5).iter().filter(fn(x) { x > 1 }).fold(0, fn(sum, x) { sum + x })
 ```
 
 ## Resolution

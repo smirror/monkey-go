@@ -6,7 +6,7 @@ let lookup = fn(xs: Array<i64>, i: i64) -> Option<i64> {
     Option.Some(value + 1)
 };
 let read = fn(path: String) -> Result<String, String> {
-    let content = read_file(path)?;
+    let content = readFile(path)?;
     Result.Ok(content)
 };
 ```

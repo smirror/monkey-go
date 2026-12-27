@@ -25,8 +25,8 @@ func TestExplicitGenericParameterSyntax(t *testing.T) {
 
 func TestMalformedExplicitGenericParameters(t *testing.T) {
 	for _, source := range []string{
-		"fn<>() {}", "fn<T,>() {}", "fn<T,T>() {}",
-		"fn<T:>() {}", "fn<T: Number | Other>() {}", "fn<T: Number<U>>() {}", "fn<T<U>>() {}", "fn[T() {}",
+		"fn<>() {}", "fn<T,T>() {}", "fn<T,,>() {}",
+		"fn<T:>() {}", "fn<T: Number +,>() {}", "fn<T: Number | Other>() {}", "fn<T: Number<U>>() {}", "fn<T<U>>() {}", "fn[T() {}",
 		"macro<T>() {}", "fn<T, 1>() {}",
 	} {
 		t.Run(source, func(t *testing.T) {

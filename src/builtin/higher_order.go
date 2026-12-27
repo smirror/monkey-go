@@ -13,6 +13,10 @@ type elementTransform func(original, result object.Object) (object.Object, bool,
 func Map(resolve ResolveCallback, args ...object.Object) object.Object {
 	if len(args)==2 {
 		switch receiver:=args[0].(type){
+		case *object.Option:
+			return mapOption(resolve, receiver, args[1])
+		case *object.Result:
+			return mapResultValue("map", resolve, receiver, args[1])
 		case *Stream:
 			return receiver.transform(resolve,args[1],mapResult)
 		case *object.Tensor:
