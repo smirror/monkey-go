@@ -92,9 +92,14 @@ The new rule does not extend to methods, cross-module recursion or LSP state.
    types) to the existing call-mode reconciliation loop. Include enclosing
    strict operands even in bodies with no exits: neither `flag(b(n))` nor
    `b(n)<1` can return `Bool` if eager evaluation of `b(n)` never finishes.
-   A by-name argument or the right side of a logical
-   operator need not execute. Rebuild from the original state, checking all
-   operands before using `Never` at each confirmed site. Growth errors
+   The reachability worklist may stop at a non-returning statement. After
+   convergence the site collector also walks dead statement suffixes, later
+   operands, skipped branches, closures and by-name arguments, without
+   contributing their returns or fallthrough to the enclosing path. This
+   matters for `f(); let x:i64=f()==1`: the comparison cannot produce the
+   provisional `Bool`. A real mismatch such as `let x:i64=true` is still an
+   error there. Rebuild from the original state, checking all operands
+   before using `Never` at each confirmed site. Growth errors
    must not be erased by this substitution. Only a pass
    that independently confirms the same sites can publish a result. The
    existing four-pass limit rejects instability rather than approximating.

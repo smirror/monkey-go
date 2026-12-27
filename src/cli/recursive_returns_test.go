@@ -43,6 +43,11 @@ func TestRecursiveReturnEngineParity(t *testing.T) {
 		{`fn a(n:i64){if n==0{return 1};b(n-1)};fn b(n:i64){if n==0{return "x"};a(n-1)};print(a(2));print(b(2))`, "1\nx\n", ""},
 		{`fn a(n:i64){if n==0{1}else{n*b(n-1)}};fn b(n:i64){a(n)};print(a(5))`, "120\n", ""},
 		{`fn spin(){spin()};print(42)`, "42\n", ""},
+		{`fn f(){f();let x:i64=f()==1;x};print(42)`, "42\n", ""},
+		{`fn take(lazy x:i64){0};fn f(){take(f()==1);f()};print(42)`, "42\n", ""},
+		{`fn take(lazy x:i64){0};fn f(){f()};print(take(f()==1))`, "0\n", ""},
+		{`fn f(){f();let x:i64=true;x};print(42)`, "", "cannot assign Bool to i64"},
+		{`fn take(lazy x:i64){0};fn f(){take(true);f()};print(42)`, "", "cannot assign Bool to i64"},
 		{`fn f(){-f()};fn g(){true && (g()<1)};fn h(){let x:i64=h()+1;x};print(42)`, "42\n", ""},
 		{`fn spin(){spin()};fn eq(x){spin()==x};fn unused(){eq(1);eq(true)};print(42)`, "42\n", ""},
 		{`fn f(n:i64){if n==0{1}else{let x:i64=f(n-1)+1;x}};print(f(2))`, "3\n", ""},
@@ -76,17 +81,49 @@ func TestRecursiveReturnEngineParity(t *testing.T) {
 		{`fn a(){[b()]};fn b(){a()}`, "", "growing recursive type"},
 	} {
 		t.Run(tc.source, func(t *testing.T) {
-			path := writeProgram(t, tc.source)
-			code, out, diag := invoke([]string{"run", "--types", path}, "")
-			if out != tc.stdout || (tc.failure == "" && (code != ExitOK || diag != "")) ||
-				(tc.failure != "" && (code != ExitFailure || !strings.Contains(diag, tc.failure))) {
-				t.Fatalf("interpreter: %d %q %q", code, out, diag)
-			}
-			status, stdout, stderr := invoke([]string{"run", "--engine=vm", path}, "")
-			if status != code || stdout != out || stderr != diag {
-				t.Fatalf("VM: %d %q %q; interpreter: %d %q %q", status, stdout, stderr, code, out, diag)
-			}
+			assertRecursiveReturnParity(t, tc.source, recursiveReturnExpectation{tc.stdout, tc.failure})
 		})
+	}
+}
+
+type recursiveReturnResult struct {
+	code       int
+	stdout     string
+	diagnostic string
+}
+
+type recursiveReturnExpectation struct {
+	stdout  string
+	failure string
+}
+
+func assertRecursiveReturnParity(t *testing.T, source string, want recursiveReturnExpectation) {
+	t.Helper()
+	path := writeProgram(t, source)
+	code, out, diag := invoke([]string{"run", "--types", path}, "")
+	interpreter := recursiveReturnResult{code, out, diag}
+	assertRecursiveReturnResult(t, "interpreter", interpreter, want)
+	status, output, diagnostic := invoke([]string{"run", "--engine=vm", path}, "")
+	machine := recursiveReturnResult{status, output, diagnostic}
+	assertRecursiveReturnResult(t, "VM", machine, want)
+	if machine != interpreter {
+		t.Fatalf("VM: %+v; interpreter: %+v", machine, interpreter)
+	}
+}
+
+func assertRecursiveReturnResult(t *testing.T, engine string, got recursiveReturnResult, want recursiveReturnExpectation) {
+	t.Helper()
+	if got.stdout != want.stdout {
+		t.Fatalf("%s stdout = %q, want %q", engine, got.stdout, want.stdout)
+	}
+	if want.failure == "" {
+		if got.code != ExitOK || got.diagnostic != "" {
+			t.Fatalf("%s: %+v", engine, got)
+		}
+		return
+	}
+	if got.code != ExitFailure || !strings.Contains(got.diagnostic, want.failure) {
+		t.Fatalf("%s: %+v", engine, got)
 	}
 }
 
