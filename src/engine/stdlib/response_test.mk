@@ -3,7 +3,6 @@ let bytes = import("std:bytes")
 let json = import("std:json")
 let time = import("std:time")
 let test = import("std:test")
-let search = import("std:search")
 
 struct Reply { status: i64, body: [u8] }
 
@@ -12,7 +11,7 @@ fn publishedAt(get: fn(String) -> Result<Reply, String>) -> Result<time.Instant,
     if reply.status != 200 { return err("unexpected_status") }
     let payload = json.decode(bytes.decodeUTF8(reply.body)?)?
     if let json.Value.Object(fields) = payload {
-        let field = search.find(fields.iter(), fn(pair) { pair[0] == "published_at" })
+        let field = fields.iter().find(fn(pair) { pair[0] == "published_at" })
         if let Some((_, json.Value.Text(text))) = field { return time.parseInstant(text) }
     }
     err("expected_timestamp")
