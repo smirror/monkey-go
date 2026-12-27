@@ -155,7 +155,7 @@ ones. See #613's lexer, formatter, standard-module and checked-pair tests.
   ([#575](https://github.com/smirror/monkey-go/pull/575), `58a36a5`) and plain
   expression parameters. Do not introduce `$name`.
 - **[#525](https://github.com/smirror/monkey-go/issues/525):** #582 → #581 →
-  #583 integrated at `76238df`. [Combined benchmarks and closure assessment](../../src/conformance/baselines/609-integration.md).
+  #583 integrated at `76238df`. [Combined benchmarks and closure assessment](runtime-integration.md).
   Recommend closure after review, not an automatic close.
 
 Remaining trackers are open at the snapshot. The table follows
