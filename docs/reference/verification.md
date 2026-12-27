@@ -33,7 +33,25 @@ fn withdraw(balance: u64, amount: u64) -> u64
 ```
 
 See [function syntax](language-spec.md#functions) for the inline expression
-subset. For reusable predicates or specifications with helper calls, select ordinary
+subset. A direct `len()` observes the number of Array elements or the arity
+of a Tuple, including in an Option fallback. For example:
+
+```monkey
+fn keep(xs: [i64]) -> [i64]
+    requires { xs.len() > 0 }
+    ensures(result) { result.len() == xs.len() }
+{ xs }
+```
+
+The receiver must be a parameter or the postcondition result. A String's
+UTF-8 decoding units, HashMap cardinality and user-defined `len` methods
+are not modeled by this observation. Unsupported element types can still
+prevent query construction. Arbitrary helpers do not become pure just
+because their return type is `Bool`: their bodies and callees must be
+available to the verifier, free of unsupported effects and within its
+expansion limits. A diagnostic or unknown result is not a proof.
+
+For reusable predicates or specifications with helper calls, select ordinary
 functions by name in the entry file. The following program has the same
 proof obligations.
 

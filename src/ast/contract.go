@@ -7,7 +7,23 @@ type Contract struct {
 	Result            *Identifier
 }
 
-// ContractOptionMethod recognizes the two forms allowed by the grammar.
+// ContractObservation admits only direct observations of a named input or
+// result. Receiver types are checked separately, before method dispatch.
+func ContractObservation(n *CallExpression) *FieldExpression {
+	if field := ContractOptionMethod(n); field != nil {
+		return field
+	}
+	field, ok := n.Function.(*FieldExpression)
+	if !ok || field.Name.Literal != "len" {
+		return nil
+	}
+	if _, ok := field.Left.(*Identifier); !ok || len(n.Arguments) != 0 {
+		return nil
+	}
+	return field
+}
+
+// ContractOptionMethod recognizes the two Option observations.
 // The type checker must also confirm that the named receiver is an Option.
 func ContractOptionMethod(n *CallExpression) *FieldExpression {
 	field, ok := n.Function.(*FieldExpression)

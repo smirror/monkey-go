@@ -436,8 +436,9 @@ single `Bool` expression built from the parameters, numeric and boolean
 literals, parentheses and prefix or infix operators. On an [Option parameter
 or result](verification.md#checking-an-option-result), the built-in methods
 `isSome()` and `unwrapOr(fallback)` are allowed. The fallback must itself
-be a pure expression in this subset. Other calls and assignments are
-excluded. Only the postcondition sees the extra result binding, which
+be a pure expression in this subset. A parameter or result of Array or
+Tuple type supports the intrinsic `len()` observation. This does not call
+user-defined methods. Other calls and assignments are excluded. Only the postcondition sees the extra result binding, which
 must have a different name from every parameter. The words `requires` and
 `ensures` remain identifiers elsewhere. Static analysis checks the clauses.
 Execution erases them and preserves all runtime checks.

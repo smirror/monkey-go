@@ -130,6 +130,19 @@ func TestContractOptionMethod(t *testing.T) {
 	}
 }
 
+func TestContractObservations(t *testing.T) {
+	for source, allowed := range map[string]bool{
+		"xs.len()": true, "x.isSome()": true, "x.unwrapOr(0)": true,
+		"xs.len(1)": false, "f()": false, "xs.first()": false, "p.xs.len()": false,
+	} {
+		p := parseModifyProgram(t, source)
+		call := p.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.CallExpression)
+		if (ast.ContractObservation(call) != nil) != allowed {
+			t.Errorf("unexpected observation: %s", source)
+		}
+	}
+}
+
 func TestContractCopy(t *testing.T) {
 	program := parseModifyProgram(t, "fn f(x:i64)->i64 requires{x>0} ensures(r){r==x}{x}")
 	fn := program.Statements[0].(*ast.LetStatement).Value.(*ast.FunctionLiteral)

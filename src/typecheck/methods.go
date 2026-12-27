@@ -76,13 +76,24 @@ func (c *checker) recordMemberCall(node *ast.CallExpression, field *ast.FieldExp
 
 // Contract observations cannot dispatch to a user-defined method of the same name.
 func (c *checker) contractCall(node *ast.CallExpression, expected *types.Type, ret *returns) *types.Type {
-	field := ast.ContractOptionMethod(node)
-	if field == nil || c.result.Analysis.TypeMembers[field] {
-		c.errorAt(node.Span(), "contract calls require an Option value")
+	field := ast.ContractObservation(node)
+	if field == nil {
+		c.errorAt(node.Span(), "unsupported contract observation")
+		return nil
+	}
+	if c.result.Analysis.TypeMembers[field] {
+		c.errorAt(node.Span(), "contract calls require an Option, Array or Tuple value, not a type")
 		return nil
 	}
 	receiver := c.expression(field.Left, nil, ret)
-	if receiver.Kind() != types.Option && receiver.Kind() != types.None {
+	if field.Name.Literal == "len" {
+		// The verifier encodes Array length and tuple arity, not byte-string
+		// decoding, map cardinality or user-defined methods named len.
+		if receiver.Kind() != types.Array && receiver.Kind() != types.Tuple {
+			c.errorAt(field.Left.Span(), "contract len() requires an Array or Tuple parameter or result")
+			return nil
+		}
+	} else if receiver.Kind() != types.Option && receiver.Kind() != types.None {
 		c.errorAt(field.Left.Span(), "contract calls require an Option value")
 		return nil
 	}
