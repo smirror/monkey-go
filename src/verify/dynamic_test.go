@@ -38,6 +38,13 @@ func TestDynamicIntersectionProof(t *testing.T) {
 	}
 }
 
+func TestNamedCompositionProof(t *testing.T) {
+	const source = `interface R{read(self)->i64};interface A{add(self,n:i64)->i64};interface RA{R,A};
+struct Cell{x:i64};impl Cell:RA{read(self){self.x} add(self,n){self.x+n}};
+fn f(){let a:dyn RA=Cell{x:40};a.add(2)==a.read()+2}`
+	checkQuery(t, build(t, source, verify.Options{Function: "f", Prove: true}), verify.Verified)
+}
+
 func TestRejectOpenDynamicInputs(t *testing.T) {
 	for _, source := range []string{`fn f(v:dyn R){v.read()}`, `struct Outer{v:dyn R};fn f(x:Outer){x.v.read()}`, `fn f(xs:Array<dyn R>){xs.len()}`} {
 		checked := engine.AnalyzeTypes("dyn.mk", dispatchPrelude+`let known:dyn R=P{x:42};`+source)

@@ -34,9 +34,9 @@ read<Signal>(Signal.Value(21)); // 21
 
 ## Contract and syntax
 
-A top-level interface declares one or more named method signatures. Use a
-comma between signatures, even across lines, just as between `match` arms.
-Leave the last signature without a separator.
+A top-level interface declares one or more method signatures or names a
+[composition](#named-composition) of existing interfaces. Separate entries
+with commas, even across lines. Leave the last entry without a separator.
 
 ```monkey
 interface Pair {
@@ -51,8 +51,8 @@ terminator after the closing `}` is still valid.
 
 Signatures contain an explicit self receiver, named typed parameters and a
 result type without a body; for example `scale(self, n: i64) -> i64`. Requirements have closed, exact, eager callable
-signatures. Interfaces are nominal: two declarations with the same methods
-are distinct contracts.
+signatures. Method declarations are nominal: two interfaces that declare
+the same signatures are distinct contracts.
 
 A Struct, Enum or defined type implements an interface only after a matching top-level
 `impl Type: Interface { ... }` declaration. The implementation block contains
@@ -71,6 +71,40 @@ and `impl`, the enclosing declaration supplies its owner, so no method keyword
 is necessary. A separate inherent `impl Type { ... }` block defines type
 members without registering a contract; the explicit interface implementation
 syntax and its conditional receiver rules are unchanged.
+
+## Named composition
+
+Give a frequently used combination a name instead of repeating `Reader + Adder`:
+
+```monkey
+interface Reader { read(self) -> i64 }
+interface Adder { add(self, n: i64) -> i64 }
+interface ReadAdder { Reader, Adder }
+
+struct Cell { value: i64 }
+impl Cell: ReadAdder {
+    read(self) { self.value }
+    add(self, n) { self.value + n }
+}
+
+fn plusTwo<T: ReadAdder>(x: T) { x.add(2) }
+let cell: dyn ReadAdder = Cell { value: 40 }
+plusTwo(cell) // 42
+cell.read()   // 40
+```
+
+`T: ReadAdder` means `T: Reader + Adder`, and `dyn ReadAdder` is the same
+value type as `dyn (Reader + Adder)`. The name adds no new conformance
+requirement. If `Cell` already implements `Reader` and `Adder` separately,
+use it directly. Alternatively, the single `impl` above registers **both**
+contracts. Do not register either component twice.
+
+List previously declared interfaces, including other compositions and
+qualified names such as `lib.Reader`. Order and repeated references to
+the same nominal interface do not matter. Distinct components must not
+share a method name, even with identical signatures. To add a method,
+declare a separate interface for it and include that interface by name;
+a composition cannot mix names and method signatures.
 
 ## Generic checking
 
@@ -96,8 +130,8 @@ for a quantified callable annotation. The former anonymous bound spelling
 `x: impl Reader` is rejected; migrate to an explicit named binder.
 For a [dynamic value](dynamic-interface.md#multiple-contracts), use `dyn Reader`
 or `dyn (Reader + Writer)`. Dynamic intersections reject any same-named
-method across different interfaces, even when the signatures match. Declare
-conformance separately with `impl Type: Reader` and `impl Type: Writer`.
+method across different interfaces, even when the signatures match. Register
+both contracts separately or with a [grouped impl](#named-composition).
 
 Generic bodies are checked using
 rigid variables, with only the methods guaranteed by the declared bound.
@@ -144,8 +178,10 @@ or bind receiver type parameters. Use a named type for custom behavior.
 
 The module declaring the interface owns the registration. Exporting the
 interface carries its built-in implementations through a direct, immutable
-root import. An importer cannot add implementations on builtins to that
-contract. It can implement the imported interface on its own nominal types.
+root import. Exporting a composition carries those implementations for its
+components. A local composition cannot grant ownership of an imported
+interface: built-in registration requires all components to be local.
+An importer can implement the imported interface on its own nominal types.
 Identically shaped interfaces retain distinct identities.
 
 ## Choosing a contract

@@ -932,6 +932,14 @@ components with a method name in common are a type error, regardless of
 signature. Generic bounds use `T: Reader + Writer` and retain their existing
 [compatibility rules](interface-constraints.md).
 
+A [named composition](interface-constraints.md#named-composition) such as
+`interface ReadWriter { Reader, Writer }` abbreviates the same contracts in
+`T: ReadWriter` and `dyn ReadWriter`. List only previously declared interface
+names, optionally module-qualified, with no trailing comma. Compositions
+flatten nested names, ignore repeated nominal components and reject method
+names shared by distinct components. Separate implementations suffice;
+`impl Type: ReadWriter { ... }` registers both components in one block.
+
 Generic nominal types use angle brackets: `struct Box<T> { value: T }` and
 `enum Choice<T> { Empty, Value(T) }`. See [named types](type-declarations.md)
 and [enum types](enum-types.md) for construction and inference rules.

@@ -21,11 +21,19 @@ type constraintObligation struct {
 
 func (c *checker) interfaceDeclaration(node *ast.InterfaceStatement) *types.Type {
 	if !c.typeNameAvailable(node.Name) {return nil}
-	requirements:=make([]types.Requirement,len(node.Methods))
-	for i,m:=range node.Methods {
-		requirements[i]=types.Requirement{Name:m.Name.Literal,Signature:c.annotation(m.Signature)}
+	var contract *types.Interface
+	var err error
+	if len(node.Embedded) != 0 {
+		parts := c.interfaceNames(node.Embedded)
+		if parts == nil {return nil}
+		contract, err = types.ComposeInterface(node.Name.Literal, parts...)
+	} else {
+		requirements:=make([]types.Requirement,len(node.Methods))
+		for i,m:=range node.Methods {
+			requirements[i]=types.Requirement{Name:m.Name.Literal,Signature:c.annotation(m.Signature)}
+		}
+		contract,err=types.NewInterface(node.Name.Literal,requirements)
 	}
-	contract,err:=types.NewInterface(node.Name.Literal,requirements)
 	if err!=nil {
 		c.errorAt(node.Span(),"%s",err.Error())
 		return nil

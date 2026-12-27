@@ -10,10 +10,14 @@ import (
 // distinct components have identical signatures. Generic bounds are less
 // restrictive and continue to share compatible requirements.
 func IntersectDynamicInterfaces(contracts ...*Interface) (*Interface, error) {
+	return intersectDisjoint("dynamic", contracts...)
+}
+
+func intersectDisjoint(kind string, contracts ...*Interface) (*Interface, error) {
 	owners := make(map[string]*Interface)
 	for _, contract := range contracts {
 		for _, part := range contract.Components() {
-			if err := addDynamicMethods(owners, part); err != nil {
+			if err := addDisjointMethods(kind, owners, part); err != nil {
 				return nil, err
 			}
 		}
@@ -21,10 +25,10 @@ func IntersectDynamicInterfaces(contracts ...*Interface) (*Interface, error) {
 	return IntersectInterfaces(contracts...)
 }
 
-func addDynamicMethods(owners map[string]*Interface, part *Interface) error {
+func addDisjointMethods(kind string, owners map[string]*Interface, part *Interface) error {
 	for _, method := range part.methods {
 		if prior := owners[method.Name]; prior != nil && prior.ID() != part.ID() {
-			return fmt.Errorf("conflicting dynamic method %s in %s and %s", method.Name, prior.Name(), part.Name())
+			return fmt.Errorf("conflicting %s method %s in %s and %s", kind, method.Name, prior.Name(), part.Name())
 		}
 		owners[method.Name] = part
 	}
@@ -50,13 +54,10 @@ func (t *Type) DynamicContract() *Interface {
 // DynamicName is stable even when declaration IDs are allocated in a
 // different order (for example, in another editor or REPL session).
 func (i *Interface) DynamicName() string {
-	if len(i.components) == 0 {
+	if i.name != "" {
 		return "dyn " + i.name
 	}
-	names := make([]string, len(i.components))
-	for j, part := range i.components {
-		names[j] = part.Name()
-	}
+	names := i.componentNames()
 	slices.Sort(names)
 	return "dyn (" + strings.Join(names, " + ") + ")"
 }
