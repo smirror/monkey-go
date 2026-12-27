@@ -84,6 +84,14 @@ func TestOneShotStreams(t *testing.T) {
 	reject(t, "input_stream().take(true)", "i64")
 }
 
+func TestInlineLengthTypes(t *testing.T) {
+	checkType(t, `fn keep(a:[i64])->[i64] requires{a.len()>0} ensures(r){r.len()==a.len()}{a};keep([1])`, "Array<i64>")
+	checkType(t, `fn f(x:(i64,Bool))->Bool requires{x.len()==2}{true};f((1,true))`, "Bool")
+	checkType(t, `fn f(x:Option<i64>)->i64 ensures(r){r==x.unwrapOr(0)}{x.unwrapOr(0)};f(none())`, "i64")
+	reject(t, `fn f(x:String)->Bool requires{x.len()>0}{true}`, "Array or Tuple")
+	reject(t, `struct P{x:i64};method P.len(self){1};fn f(p:P)->Bool requires{p.len()>0}{true}`, "Array or Tuple")
+}
+
 func TestContractTypes(t *testing.T) {
 	const custom = "struct Box{x:i64};method Box.isSome(self){true};"
 	checkType(t, custom+"fn f(x:Box)->Bool{x.isSome()};f(Box{x:0})", "Bool")
