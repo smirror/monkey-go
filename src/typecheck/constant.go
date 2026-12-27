@@ -34,6 +34,13 @@ func (c *checker) constantDeclaration(node *ast.LetStatement, ret *returns) *typ
 		c.errorAt(node.Span(), "const binding cannot be mutable")
 		return nil
 	}
+	// An incomplete initializer can receive its declared type, but it
+	// cannot be validated, folded or published as a constant value.
+	if _, hole := node.Value.(*ast.HoleExpression); hole {
+		actual := c.expression(node.Value, c.annotation(node.Name.Annotation), ret)
+		c.bind(node.Name, actual)
+		return actual
+	}
 	lookup := func(name *ast.Identifier) ast.Expression {
 		id := c.result.Analysis.References[name].Binding
 		return c.constants[id]

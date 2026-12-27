@@ -179,6 +179,17 @@ func (i *Identifier) ParameterString() string {
 	return prefix + i.Value + annotationString(": ", i.Annotation)
 }
 
+// HoleExpression is a named expression placeholder, written ?name.
+type HoleExpression struct {
+	SourceLocation
+	Token token.Token // the leading ?
+	Name  string
+}
+
+func (h *HoleExpression) expressionNode()      {}
+func (h *HoleExpression) TokenLiteral() string { return h.Token.Literal }
+func (h *HoleExpression) String() string       { return "?" + h.Name }
+
 // UnitLiteral represents the explicit expression ().
 type UnitLiteral struct {
 	SourceLocation

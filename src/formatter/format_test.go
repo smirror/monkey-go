@@ -10,6 +10,9 @@ func TestFormat(t *testing.T) {
 	for _, tc := range []struct{ in, want string }{
 		{"", ""}, {" \n\t", "\n"}, {"let x=1+2*3;  x - - 2 ", "let x = 1 + 2 * 3; x - -2"},
 		{"let a = [ 1,2 ,3 ];a [ 1 : - 1 ]", "let a = [1, 2, 3]; a[1:-1]"},
+		{"let x:i64 ?=?body ?+get(?xs,?i) ? ?", "let x: i64? = ?body? + get(?xs, ?i)??"},
+		{"fn f(){return ?body}", "fn f() { return ?body }"},
+		{"!?flag||x ?&&(?other)", "!?flag || x? && (?other)"},
 		{"let h:{String : [i64]}={\"x\":[1,2]}", "let h: {String: [i64]} = {\"x\": [1, 2]}"},
 		{"fn f(x:i64)->i64\n requires{x> - 2} // bound\n ensures(r){r==x} {x}\n", "fn f(x: i64) -> i64\nrequires { x > -2 } // bound\nensures(r) { r == x } { x }\n"},
 		{"let xs:Array<Option<i64>>=[]", "let xs: Array<Option<i64>> = []"},
@@ -59,7 +62,7 @@ func checkStable(t *testing.T, in, out string) {
 }
 
 func TestFormatKeepsBadSource(t *testing.T) {
-	for _, src := range []string{"let = 1", "fn f( {", "1 + /*", `f"{x"`} {
+	for _, src := range []string{"let = 1", "fn f( {", "1 + /*", `f"{x"`, "let x=? body"} {
 		got, d := Format("invalid.mk", src)
 		if got != src {
 			t.Fatalf("rewrote invalid input %q as %q", src, got)

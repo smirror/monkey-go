@@ -5,6 +5,7 @@ import (
 	"errors"
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/object"
+	"monkey-go/src/typecheck"
 	"strings"
 	"testing"
 )
@@ -137,6 +138,38 @@ func assertCheckDiagnostics(t *testing.T, reports []diagnostic.Diagnostic, kind 
 		if report.Kind != kind || report.Span.Source.Name != "check.mk" {
 			t.Fatalf("unexpected check diagnostic: %+v", report)
 		}
+	}
+}
+
+func TestDiscardedMacroHolesRejectSubmission(t *testing.T) {
+	for _, typed := range []bool{false, true} {
+		s := NewSession(Options{Typed: typed})
+		s.Execute("setup.mk", `macro answer() { 42 }; macro ignore(x) { answer() }`)
+		for _, source := range []string{
+			`let answer = macro() { ?unused }; 42`,
+			`macro answer() quote { ?unused }; 42`,
+			`ignore(?unused)`,
+		} {
+			result := s.Execute("incomplete.mk", source)
+			checkDiagnostic(t, result, typecheck.DiagnosticKind, "typed hole ?unused")
+			assertValue(t, s.Execute("next.mk", "answer()"), "42")
+		}
+	}
+}
+
+func TestDiscardedHoleDoesNotMaskTypeInference(t *testing.T) {
+	result := AnalyzeTypes("quote.mk", `macro first(x,y) quote { unquote(x) }; let a:i64=first(?value, ?unused)`)
+	if result.Next != nil || len(result.Diagnostics) != 2 ||
+		!strings.Contains(result.Diagnostics[0].Message, "typed hole ?value: expected i64") ||
+		!strings.Contains(result.Diagnostics[1].Message, "typed hole ?unused") {
+		t.Fatal(result.Diagnostics)
+	}
+}
+
+func TestCheckReportsEachSplicedHoleOnce(t *testing.T) {
+	reports := Check("quote.mk", `macro pair(x) quote { [unquote(x), unquote(x)] }; pair(?first); ?second`)
+	if len(reports) != 2 || !strings.Contains(reports[0].Message, "?first") || !strings.Contains(reports[1].Message, "?second") {
+		t.Fatal(reports)
 	}
 }
 
