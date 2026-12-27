@@ -35,6 +35,16 @@ func (m *machine) collectionResult(name string,args []object.Object)object.Objec
 		return builtin.Unfold(m.resolveCallback,args...)
 	case "map","filter","flatMap":
 		return m.transformCollection(name,args)
+	case "mapErr":
+		return builtin.MapErr(m.resolveCallback,args...)
+	case "fold":
+		return builtin.Fold(m.resolveCallback,args...)
+	case "find":
+		return builtin.Find(m.resolveCallback,args...)
+	case "any":
+		return builtin.Any(m.resolveCallback,args...)
+	case "all":
+		return builtin.All(m.resolveCallback,args...)
 	case "use":
 		return builtin.StreamUse(m.resolveCallback,args...)
 	case "sort":

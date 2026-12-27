@@ -1,1 +1,2 @@
-{"decode": csvDecode, "encode": csvEncode}
+export let decode = csvDecode
+export let encode = csvEncode

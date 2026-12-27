@@ -143,6 +143,9 @@ func (p *Parser) parseNamedTypeArguments(named *ast.TypeExpression) *ast.TypeExp
 			break
 		}
 		p.nextToken()
+		if p.angleCloserAhead() {
+			break
+		}
 		if p.hasFixedSequenceRank(named) {
 			return p.parseFixedSequenceRank(named)
 		}
@@ -218,6 +221,9 @@ func (p *Parser) parseTypeParameters(fn *ast.TypeExpression) bool {
 			return true
 		}
 		p.nextToken()
+		if p.peekTokenIs(token.RPAREN) {
+			return true
+		}
 	}
 }
 
@@ -266,6 +272,9 @@ func (p *Parser) parseFixedSequenceRank(named *ast.TypeExpression) *ast.TypeExpr
 	if err != nil || rank > types.MaxSourceTensorRank {
 		p.addError("invalid Tensor rank literal: expected rank 0..64", p.curToken)
 		return nil
+	}
+	if p.peekTokenIs(token.COMMA) {
+		p.nextToken()
 	}
 	if !p.closeAngle() { return nil }
 	switch rank {

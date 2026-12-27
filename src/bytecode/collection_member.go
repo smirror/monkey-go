@@ -15,12 +15,13 @@ var collectionMembers = [...]MemberSpec{
 	{"andThen", 2}, {"orElse", 2},
 	{"contains", 2}, {"startsWith", 2}, {"endsWith", 2}, {"split", 2},
 	{"replace", 3}, {"trim", 1}, {"upper", 1}, {"lower", 1},
-	{"slice", 3}, // bracket syntax with omitted bounds filled in by the compiler
+	{"slice", 3},           // bracket syntax with omitted bounds filled in by the compiler
 	{"Iterator.unfold", 2}, // seed and step, no runtime receiver
 	{"format", 2}, {"use", 2},
 	{"remove", 2}, {"merge", 2},
 	{"enumerate", 1}, {"zip", 2}, {"flatMap", 2},
 	{"matrixSlice", 5}, // receiver, row start/stop, column start/stop
+	{"mapErr", 2}, {"fold", 3}, {"find", 2}, {"any", 2}, {"all", 2},
 }
 
 func CollectionMemberSpec(operand uint32) (MemberSpec, bool) {

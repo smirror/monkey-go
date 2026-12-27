@@ -26,16 +26,23 @@ func (p *Parser) parseGenericParameterNames() ([]*ast.TypeExpression, bool) {
 		start := p.curToken.Span
 		if p.peekTokenIs(token.COLON) {
 			p.nextToken()
-			if !p.expectPeek(token.IDENT) { return nil,false }
-			param.Constraint=p.parseConstraintIntersection()
-			if param.Constraint==nil {return nil,false}
+			if !p.expectPeek(token.IDENT) {
+				return nil, false
+			}
+			param.Constraint = p.parseConstraintIntersection()
+			if param.Constraint == nil {
+				return nil, false
+			}
 		}
-		p.locate(param,start)
+		p.locate(param, start)
 		params = append(params, param)
 		if !p.peekTokenIs(token.COMMA) {
 			break
 		}
 		p.nextToken()
+		if p.angleCloserAhead() {
+			break
+		}
 	}
 	return params, p.closeAngle()
 }

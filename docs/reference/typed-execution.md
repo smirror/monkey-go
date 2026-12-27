@@ -58,7 +58,7 @@ bytecode limits before running the submission.
 | An identifier is missing in a skipped branch or callback | Define or remove the reference. Checking covers unevaluated syntax. Runtime short-circuiting still skips its effects. |
 | A match arm is unreachable | Remove it, or declare the intended wider input, for example `let r: Result<i64,String> = err("bad")`. |
 | An overload or receiver is ambiguous | Supply an argument type, a callable signature or a determining use in the same submission. |
-| Module lookup by string | Grant a module root, end the module with a literal export map, and use `lib.add(2)`. A missing export is a static error. |
+| Module lookup by string | Grant a module root, publish names with `export fn` / `export const` (or a final literal export map), and use `lib.add(2)`. A missing export is a static error. |
 | Annotations or named types fail in unchecked mode | Select checked execution. `type Name Base` creates a distinct type. |
 
 Use tuples to keep heterogeneous fields at known positions. This stable

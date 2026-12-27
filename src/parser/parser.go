@@ -547,6 +547,10 @@ func (p *Parser) parseFunctionParameters(callable token.TokenType) []*ast.Identi
 			break
 		}
 		p.nextToken()
+		if p.peekTokenIs(token.RPAREN) {
+			p.nextToken()
+			return identifiers
+		}
 	}
 
 	if !p.expectPeek(token.RPAREN) {
@@ -642,6 +646,10 @@ func (p *Parser) parseExpressionList(end token.TokenType) []ast.Expression {
 
 	for p.peekTokenIs(token.COMMA) {
 		p.nextToken()
+		if p.peekTokenIs(end) {
+			p.nextToken()
+			return list
+		}
 		p.nextToken()
 		list = append(list, p.parseExpression(LOWEST))
 	}

@@ -41,6 +41,9 @@ func (p *Parser) parseArrayRow() []ast.Expression {
 			return row
 		}
 		p.nextToken()
+		if p.peekTokenIs(token.RBRACKET) {
+			return row
+		}
 		p.nextToken()
 	}
 }

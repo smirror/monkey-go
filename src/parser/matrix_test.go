@@ -9,9 +9,9 @@ import (
 
 func TestMatrixLiteralShapes(t *testing.T) {
 	for _, tc := range []struct {
-		source string
+		source        string
 		rows, columns int
-		want string
+		want          string
 	}{
 		{"[1,2;3,4]", 2, 2, "[1, 2; 3, 4]"},
 		{"[1,2;]", 1, 2, "[1, 2;]"},
@@ -45,7 +45,7 @@ func TestMatrixLiteralRejectsInvalidShape(t *testing.T) {
 			t.Fatalf("missing shape diagnostic: %v", p.Errors())
 		}
 	}
-	for _, source := range []string{"[;]", "[1;;2]", "[1,;2]", "[1;2", "[1;2,]"} {
+	for _, source := range []string{"[;]", "[1;;2]", "[1,;2]", "[1;2"} {
 		p := New(lexer.New(source))
 		p.ParseProgram()
 		if len(p.Errors()) == 0 {
