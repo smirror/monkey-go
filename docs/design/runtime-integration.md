@@ -80,4 +80,4 @@ Recheck with `go test -count=1 ./src/conformance ./src/compiler ./src/vm`:
 `TestIntegerOperandHostIsolation`, `TestIntegerOperandDiagnostics`,
 `TestCollectionCallOrder` and the checked pair harness cover retained values,
 negative arithmetic, traps, source positions, order and effects. See the
-[performance protocol](../PERFORMANCE.md) for longer investigations.
+[performance protocol](https://github.com/smirror/monkey-go/blob/664cfcb/src/conformance/PERFORMANCE.md) for longer investigations.
