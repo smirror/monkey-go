@@ -81,8 +81,12 @@ Do not implement a second dispatch mechanism here.
   Declarations and type positions have no competing comparison. Format both
   forms without changing the parse. A complete adjacent call suffix on a
   computed callable permits `(make())<String>("a")` or a definite tuple
-  index. The old chained comparison would order a Bool, which is not a valid
-  ordering. A partial suffix such as `make()<x` stays a comparison. Array
+  index. A single chained ordering would compare a Bool, but a comma can
+  instead separate **two valid comparisons** in an array or argument list.
+  Preserve `[one()<x,y>(0)]` as two entries. To disambiguate multiple
+  type arguments on a computed result, write `make()<A,B,>(...)` or bind
+  the result to `f` and use `f<A,B>(...)`. An incomplete suffix such as
+  `make()<x` stays a comparison. Array
   and map lookups may be absent; handle `None` rather than bypassing safety.
 - **Merged [#608](https://github.com/smirror/monkey-go/pull/608), `3387d9e`.**
   `T: Reader + Writer` can share compatible requirements. `dyn (Reader + Writer)`
