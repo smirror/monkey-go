@@ -116,8 +116,11 @@ func writeScalar(value *strings.Builder, input string) (int, string) {
 	if end > 8 {
 		return 0, "Unicode escape requires at most six hex digits"
 	}
-	scalar, err := strconv.ParseUint(input[2:end], 16, 32)
-	if err != nil || !utf8.ValidRune(rune(scalar)) {
+	scalar, err := strconv.ParseUint(input[2:end], 16, 21)
+	if err != nil || scalar > utf8.MaxRune {
+		return 0, "invalid Unicode scalar in string escape"
+	}
+	if !utf8.ValidRune(rune(scalar)) {
 		return 0, "invalid Unicode scalar in string escape"
 	}
 	value.WriteRune(rune(scalar))

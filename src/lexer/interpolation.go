@@ -80,11 +80,8 @@ func (l *Lexer) interpolatedPart(first bool) token.Token {
 			}
 			message = "unmatched } in interpolated string (use }})"
 		case '\\':
-			l.readRune()
-			if l.r == 'u' && l.peekRune() == '{' {
-				l.skipScalarEscape()
-				continue
-			}
+			l.skipInterpolationEscape()
+			continue
 		}
 		l.readRune()
 	}
@@ -93,6 +90,15 @@ func (l *Lexer) interpolatedPart(first bool) token.Token {
 
 // Braces in a Unicode escape belong to the literal segment. Validate its
 // digits in decodeString, just like an ordinary double-quoted string.
+func (l *Lexer) skipInterpolationEscape() {
+	l.readRune()
+	if l.r != 'u' || l.peekRune() != '{' {
+		l.readRune()
+		return
+	}
+	l.skipScalarEscape()
+}
+
 func (l *Lexer) skipScalarEscape() {
 	l.readRune() // opening brace
 	l.readRune()
