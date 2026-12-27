@@ -241,8 +241,11 @@ func(c *compiler) explicitSpecialization(n *ast.IndexExpression){
 		c.loadIdentifier(target,c.nodeType(n))
 	case *ast.FieldExpression:
 		c.fieldWithType(target,c.nodeType(n))
+	case *ast.CallExpression, *ast.IndexExpression:
+		// expression emits ResolveGeneric for the checked polymorphic source.
+		c.expression(target)
 	default:
-		c.fail(n,"compiled explicit specialization requires a named function")
+		c.fail(n,"unsupported explicit specialization target")
 	}
 }
 

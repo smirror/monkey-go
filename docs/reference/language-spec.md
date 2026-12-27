@@ -173,7 +173,24 @@ hover text and module signatures use `|` and retain these parentheses.
 Tensor. The latter counts logical elements, including broadcast repetitions.
 Angle brackets delimit type parameters and arguments. For example,
 `fn id<T>(x: T) -> T { x }` declares a generic function and `id<i64>(42)`
-selects its type argument. Use `fs[i](42)` to call an indexed value.
+selects its type argument. In declarations (`fn id <T>`) and type annotations
+(`Array <i64>`) there is no competing comparison, so a gap is harmless.
+In an expression the opening `<` must touch the callee: `id <i64>(42)`
+parses as comparisons, and `fmt` preserves that distinction. Ordinary
+comparisons such as `x<y` do not have a complete call suffix.
+
+A call result or an indexed callable can also take explicit type arguments:
+
+```monkey
+fn make() -> fn<T>(T)->T { fn<U>(x: U) -> U { x } }
+let fns = (make(), make());
+((make())<String>("a"), fns[0]<i64>(42))
+```
+
+The callee is evaluated once before its arguments. Use `fs[i](42)` for an
+ordinary indexed call. A constant in-range tuple index is definite. An Array
+or HashMap lookup can be missing: handle `None` before calling, even with
+explicit type arguments. There is no implicit unwrap.
 Quantified callable types such as `fn<T>(T) -> T` may occur in annotations.
 A type parameter may have a named [interface bound](interface-constraints.md),
 for example `fn<T: Reader>(T) -> i64`.
@@ -825,7 +842,11 @@ m[:, 2:1]       // Matrix(3, 0)
 
 The interpreter in both modes and the checked VM support these bracket slices.
 Array, Matrix and Tensor also expose `sliceAxis(axis,start,stop)`.
-Step syntax, mixed coordinate/range pairs, slice assignment and constant
+For non-unit steps, iterate `range(start, stop, step)` and explicitly
+handle missing indices. Unlike a clipped slice, this visits the specified
+indices, including out-of-bounds ones. `sliceAxis` selects one contiguous
+axis and is not a stride operation either. Step syntax, mixed
+coordinate/range pairs, slice assignment and constant
 folding of bracket slices are unsupported. For the verifier's separate
 `sliceAxis` subset see [SMT verification](verification.md).
 

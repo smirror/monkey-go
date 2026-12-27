@@ -81,9 +81,34 @@ func (r *resolver) infix(node *ast.InfixExpression, ctx context) {
 	case token.IsLogical(node.Operator):
 		r.shortCircuit(node, ctx)
 	default:
-		r.expression(node.Left, ctx)
+		left := ctx
+		if node.Operator == ">" {
+			left.spacedTypeArgument = spacedTypeArgument(node)
+		}
+		r.expression(node.Left, left)
 		r.expression(node.Right, ctx)
 	}
+}
+
+// A gap before '<' preserves comparison syntax. Only explain the alternative
+// when resolution already failed on the name between the two operators.
+func spacedTypeArgument(node *ast.InfixExpression) *ast.Identifier {
+	left, ok := node.Left.(*ast.InfixExpression)
+	if !ok || left.Operator != "<" {
+		return nil
+	}
+	if left.Left.Span().End.Offset >= left.Token.Span.Start.Offset {
+		return nil
+	}
+	rhs := node.Right.Span()
+	if rhs.Source == nil || rhs.Start.Offset >= len(rhs.Source.Text) {
+		return nil
+	}
+	if rhs.Source.Text[rhs.Start.Offset] != '(' {
+		return nil
+	}
+	arg, _ := left.Right.(*ast.Identifier)
+	return arg
 }
 
 func (r *resolver) assignment(node *ast.InfixExpression, use Use, ctx context) {

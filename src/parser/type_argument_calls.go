@@ -23,7 +23,7 @@ func (p *Parser) restore(checkpoint parseCheckpoint) {
 	*p.l = checkpoint.lexer
 }
 
-func (p *Parser) tryTypeArgumentCall(left ast.Expression) *ast.IndexExpression {
+func (p *Parser) tryTypeArgumentCall(left ast.Expression, allowQualifier bool) *ast.IndexExpression {
 	if p.curToken.Span.End.Offset != p.peekToken.Span.Start.Offset {
 		return nil
 	}
@@ -35,7 +35,7 @@ func (p *Parser) tryTypeArgumentCall(left ast.Expression) *ast.IndexExpression {
 	}
 	bracket := p.curToken
 	args := p.parseTypeArgumentList()
-	if len(args) == 0 || !p.validBracketCall() {
+	if len(args) == 0 || !p.validBracketCall(allowQualifier) {
 		p.restore(before)
 		return nil
 	}
@@ -51,8 +51,8 @@ func (p *Parser) canStartTypeArgument() bool {
 	}
 }
 
-func (p *Parser) validBracketCall() bool {
-	return (p.peekTokenIs(token.LPAREN) || p.peekTokenIs(token.DOT))
+func (p *Parser) validBracketCall(allowQualifier bool) bool {
+	return p.peekTokenIs(token.LPAREN) || (allowQualifier && p.peekTokenIs(token.DOT))
 }
 
 func (p *Parser) parseTypeArgumentList() []*ast.TypeExpression {

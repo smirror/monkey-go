@@ -343,11 +343,14 @@ func (p *Parser) parseExpression(precedence int) ast.Expression {
 	return nil
 }
 
-// Only named callees can turn a prospective less-than into type arguments.
+// A computed callee can be specialized for a call, but unlike a type
+// qualifier it cannot introduce an associated member with <...>.
 func (p *Parser) typeArgumentSuffix(left ast.Expression) *ast.IndexExpression {
 	switch left.(type) {
 	case *ast.Identifier, *ast.FieldExpression:
-		return p.tryTypeArgumentCall(left)
+		return p.tryTypeArgumentCall(left, true)
+	case *ast.CallExpression, *ast.IndexExpression:
+		return p.tryTypeArgumentCall(left, false)
 	}
 	return nil
 }

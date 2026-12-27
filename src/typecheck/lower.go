@@ -190,7 +190,9 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 		return checkedPropagation(n), true
 	case *ast.IndexExpression:
 		if l.result.Analysis.TypeApplications[n] {
-			return n.Left, true
+			// Erase the type arguments, not the callee's own lowering (e.g.
+			// the checked signature on a factory call returning a function).
+			return ast.Rewrite(n.Left, l.node), false
 		}
 	}
 	if expr,ok:=node.(ast.Expression);ok {

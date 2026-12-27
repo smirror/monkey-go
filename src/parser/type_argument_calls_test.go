@@ -72,7 +72,7 @@ func TestGenericMigration(t *testing.T) {
 }
 
 func TestComparisonAndGenericCall(t *testing.T) {
-	for _, src := range []string{"f < a > (b)", "a<b", "x>>1", "x>=y"} {
+	for _, src := range []string{"f < a > (b)", "make() <T>(x)", "fs[0] < x", "make()<x", "fs[0]<x + 1", "a<b", "x>>1", "x>=y"} {
 		expr := parseLocatedProgram(t, src).Statements[0].(*ast.ExpressionStatement).Expression
 		if _, ok := expr.(*ast.InfixExpression); !ok {
 			t.Fatalf("%s became %T", src, expr)
