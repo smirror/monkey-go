@@ -14,11 +14,12 @@ counts["new"] = 1;
 counts["new"] += 2;
 ```
 
-The only multidimensional subscript syntax is a single bracket with
-comma-separated coordinates: `array[i]`, `matrix[i, j]`, `tensor[i, j, k]`.
-Consecutive brackets such as `b[0][0]` are rejected. Nested Arrays and HashMaps support multiple coordinates in one subscript.
-Rectangular Matrix values are distinct and consume exactly two remaining
-coordinates within a subscript group. A field step may follow a Matrix cell. Slice selectors are not supported.
+`b[i][j] += 1` and `b[i, j] += 1` update the same path, not two
+independent lookups. Commas and consecutive brackets can be mixed.
+Use `rows[i]["key"]` to emphasize nested collections and `matrix[i, j]`
+or `tensor[i, j, k]` for rectangular coordinates. A Matrix consumes exactly
+two remaining coordinates. A field step may follow a Matrix cell. Slice
+selectors are not update targets.
 
 An update path must be rooted in a mutable binding. The root cell and
 original value are captured first; indices are evaluated once, left to

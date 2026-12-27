@@ -49,6 +49,9 @@ func (m *machine) collectionResult(name string,args []object.Object)object.Objec
 }
 
 func collectionValue(name string, args []object.Object) object.Object {
+	if name == "matrixSlice" {
+		return matrixSliceValue(args)
+	}
 	if name == "slice" {
 		return sliceValue(args)
 	}
@@ -70,6 +73,18 @@ func (m *machine) transformIterator(name string,plan *object.IteratorPlan,fn obj
 		if !ok {return invalid("filter callback must return Bool"),true}
 		return value,flag.Value
 	})
+}
+
+func matrixSliceValue(args []object.Object) object.Object {
+	var bounds [4]int64
+	for i, arg := range args[1:] {
+		n, ok := arg.(*object.Integer)
+		if !ok { return invalid("slice endpoint must be i64") }
+		bounds[i] = n.Value
+	}
+	matrix, ok := args[0].(*object.Matrix)
+	if !ok { return invalid("two-axis slice requires Matrix") }
+	return matrix.Window(bounds[0], bounds[1], bounds[2], bounds[3])
 }
 
 func sliceValue(args []object.Object) object.Object {
