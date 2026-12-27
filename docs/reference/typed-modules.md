@@ -230,7 +230,10 @@ Use `api.Reader` as a constraint and [`dyn api.Reader`](dynamic-interface.md)
 as a value type for runtime dispatch. The same
 nominal contract is used by `impl Type: api.Reader` and
 `T: api.Reader`. Identically shaped contracts from different modules
-are distinct. Interface aliases are not introduced by this feature.
+are distinct. A [named composition](interface-constraints.md#named-composition)
+such as `interface Pair { api.Reader, api.Adder }` retains both original
+contracts. An exported composition also works directly as `dyn api.Pair`
+or `T: api.Pair`.
 
 A direct immutable top-level `let name = import("...")` makes the public
 methods and explicit impls of exported nominal receivers available to

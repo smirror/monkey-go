@@ -36,6 +36,41 @@ func TestModuleIntrinsicImplRequiresPublicContract(t *testing.T) {
 	}
 }
 
+func TestComposedInterfaceIdentity(t *testing.T) {
+	sig := callable(t, nil, I64)
+	a, _ := NewInterface("Reader", []Requirement{{"read", sig}})
+	b, _ := NewInterface("Writer", []Requirement{{"write", sig}})
+	alias, err := ComposeInterface("R", a)
+	if err != nil || alias.ID() != a.ID() || a.Name() != "Reader" || alias.Components()[0] != a {
+		t.Fatal("single-component composition changed the original contract")
+	}
+	named, err := ComposeInterface("ReadWriter", alias, b, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, _ := IntersectInterfaces(b, a)
+	if named.DynamicName() != "dyn ReadWriter" || named.ID() != plain.ID() || len(named.Components()) != 2 {
+		t.Fatal("composition must preserve the canonical intersection")
+	}
+	if _, err := ComposeInterface("", a); err == nil {
+		t.Fatal("empty composition name")
+	}
+}
+
+func TestDynamicContractIdentity(t *testing.T) {
+	sig := callable(t,nil,I64)
+	a,_:=NewInterface("Reader",[]Requirement{{"read",sig}})
+	b,_:=NewInterface("Writer",[]Requirement{{"write",sig}})
+	other,_:=NewInterface("Other",[]Requirement{{"read",sig}})
+	both,err:=IntersectDynamicInterfaces(b,a)
+	if err!=nil { t.Fatal(err) }
+	if both.DynamicName()!="dyn (Reader + Writer)" { t.Fatal(both.DynamicName()) }
+	again,err:=IntersectDynamicInterfaces(a,b,a)
+	if err!=nil || !Equal(DynamicInterface(again),DynamicInterface(both)) {t.Fatal("order changed dynamic identity")}
+	if _,err:=IntersectDynamicInterfaces(both,other);err==nil {t.Fatal("shared dynamic method accepted")}
+	if _,err:=IntersectInterfaces(a,other);err!=nil {t.Fatal("generic bounds must still allow compatible signatures")}
+}
+
 func TestInterfaceIdentityAndQuantification(t *testing.T) {
 	read:=callable(t,nil,I64)
 	scale:=callable(t,[]Parameter{{Type:I64}},I64)

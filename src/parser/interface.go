@@ -9,37 +9,67 @@ func (p *Parser) interfaceDeclarationStart() bool {
 	return p.curTokenIs(token.IDENT) && p.curToken.Literal=="interface" && p.peekTokenIs(token.IDENT)
 }
 
-// An interface declares method signatures with explicit receivers but no bodies.
+// Compositions use the same comma separators as method requirements.
 func (p *Parser) parseInterfaceDeclaration() ast.Statement {
 	node:=&ast.InterfaceStatement{Token:p.curToken}
 	p.nextToken()
 	node.Name=p.curToken
 	if !p.expectPeek(token.LBRACE) {return nil}
 	for !p.peekTokenIs(token.RBRACE) {
-		m,ok:=p.parseInterfaceMethod()
-		if !ok {return nil}
-		node.Methods=append(node.Methods,m)
+		if !p.parseInterfaceMember(node) {return nil}
 		if p.peekTokenIs(token.RBRACE) {break}
-		if !p.peekTokenIs(token.COMMA) && !p.peekTokenIs(token.SEMICOLON) {
-			p.peekError(token.COMMA)
-			return nil
-		}
-		p.nextToken()
-		if p.peekTokenIs(token.RBRACE) {
-			p.addError("remove the trailing '"+p.curToken.Literal+"' after the last interface method", p.curToken)
-		} else if p.curTokenIs(token.SEMICOLON) {
-			p.addError("replace ';' with ',' between interface methods", p.curToken)
-		}
+		if !p.parseInterfaceSeparator(len(node.Embedded) != 0) {return nil}
 	}
 	if !p.expectPeek(token.RBRACE) {return nil}
 	if p.peekTokenIs(token.SEMICOLON) {p.nextToken()}
 	return node
 }
 
+func (p *Parser) parseInterfaceSeparator(embedded bool) bool {
+	if !p.peekTokenIs(token.COMMA) && !p.peekTokenIs(token.SEMICOLON) {
+		p.peekError(token.COMMA)
+		return false
+	}
+	p.nextToken()
+	entry := "interface method"
+	if embedded {
+		entry = "embedded interface"
+	}
+	if p.peekTokenIs(token.RBRACE) {
+		p.addError("remove the trailing '"+p.curToken.Literal+"' after the last "+entry, p.curToken)
+	} else if p.curTokenIs(token.SEMICOLON) {
+		p.addError("replace ';' with ',' between "+entry+"s", p.curToken)
+	}
+	return true
+}
+
+func (p *Parser) parseInterfaceMember(node *ast.InterfaceStatement) bool {
+	if !p.expectPeek(token.IDENT) {
+		return false
+	}
+	method := p.peekTokenIs(token.LPAREN)
+	if method && len(node.Embedded) != 0 || !method && len(node.Methods) != 0 {
+		p.addError("cannot mix embedded interfaces and method signatures; declare the methods in a separate interface", p.curToken)
+		return false
+	}
+	if !method {
+		part := p.parseConstraintName()
+		if part == nil {
+			return false
+		}
+		node.Embedded = append(node.Embedded, part)
+		return true
+	}
+	m, ok := p.parseInterfaceMethod()
+	if ok {
+		node.Methods = append(node.Methods, m)
+	}
+	return ok
+}
+
 // Canonical requirements use the same parameter syntax as method bodies,
 // with an explicit receiver and a return type but no implementation.
 func (p *Parser) parseInterfaceMethod() (ast.InterfaceMethod,bool) {
-	if !p.expectPeek(token.IDENT) { return ast.InterfaceMethod{},false }
 	name := p.curToken
 	signature := &ast.TypeExpression{Token:name,Form:ast.FunctionType}
 	if !p.expectPeek(token.LPAREN) || !p.parseRequirementParameters(signature) {

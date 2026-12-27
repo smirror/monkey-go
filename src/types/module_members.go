@@ -80,7 +80,7 @@ func ExportsImpl(exported map[string]ExportedType, impl ModuleImpl) bool {
 		return false
 	}
 	for _, entry := range exported {
-		if entry.Contract == impl.Contract {
+		if entry.Contract.Includes(impl.Contract) {
 			return true
 		}
 	}

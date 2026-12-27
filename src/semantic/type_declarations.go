@@ -53,6 +53,9 @@ func (r *resolver) rootStatements(nodes []ast.Statement, ctx context) {
 			r.declare(declaration{name: decl.Binding, kind: LocalBinding}, ctx)
 		case *ast.InterfaceStatement:
 			r.state.typeShapes[decl.Name.Literal]=annotationShape{}
+			for _, part := range decl.Embedded {
+				r.typeSyntax(part, ctx)
+			}
 			for _,m:=range decl.Methods {r.typeSyntax(m.Signature,ctx);r.state.interfaceMethods[m.Name.Literal]=true}
 		default:
 			r.statement(node, ctx)
