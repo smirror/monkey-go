@@ -26,7 +26,7 @@ func newModuleFixture(files map[string]string,out *bytes.Buffer)(*Session,*modul
 
 func TestVMImportedParser(t *testing.T) {
 	s, _ := newModuleFixture(map[string]string{
-		"ids.mk": `type Id=u8;{"Id":Id}`,
+		"ids.mk": `type Id u8;{"Id":Id}`,
 	}, &bytes.Buffer{})
 	want(t,s,`let ids=import("ids.mk");let parse=ids.Id.parse;ids.Id.parse("42")`,"Ok(Id(42))")
 	want(t,s,`(parse("0xFF"),parse("256"),parse("255"))`,"(Err(invalid_syntax), Err(overflow), Ok(Id(255)))")
@@ -35,10 +35,10 @@ func TestVMImportedParser(t *testing.T) {
 func TestVMImportedDefinedCollection(t *testing.T) {
 	var out bytes.Buffer
 	s, files := newModuleFixture(map[string]string{
-		"lib.mk": `alias Raw=Array<u8>; type Bytes=Raw; const first=Bytes([1,2]); {"Raw":Raw,"Bytes":Bytes,"first":first}`,
+		"lib.mk": `type Bytes Array<u8>; const first=Bytes([1,2]); {"Bytes":Bytes,"first":first}`,
 	}, &out)
 	want(t, s, `let lib=import("lib.mk");let a=lib.Bytes([1,2]);a==lib.first`, "true")
-	want(t, s, `let mut copy=lib.Raw(a);copy[0]=255;(copy,lib.Raw(a))`, "([255, 2], [1, 2])")
+	want(t, s, `let mut copy=underlying(a);copy[0]=255;(copy,underlying(a))`, "([255, 2], [1, 2])")
 	want(t, s, `let other=import("lib.mk");other.Bytes(copy)==a`, "false")
 	if files.reads["lib.mk"] != 1 { t.Fatal(files.reads) }
 }
@@ -113,10 +113,10 @@ func TestVMModuleRejectsBeforeEffects(t *testing.T){
 func TestVMModuleOwnerArguments(t *testing.T) {
 	s,_:=newModuleFixture(map[string]string{
 		"box.mk":`struct Box<T>{value:T};impl Box{const EMPTY:Array<T>=[]; count()->i64{Box<T>.EMPTY.len()} id<U>(x:U)->U{x} };{"Box":Box}`,
-		"re.mk":`let lib=import("box.mk");alias Numbers=lib.Box<i64>;alias Re<T>=lib.Box<Array<T>>;{"Numbers":Numbers,"Re":Re}`,
+		"re.mk":`let lib=import("box.mk");const empty=lib.Box<Array<Bool>>.EMPTY;{"empty":empty}`,
 	},&bytes.Buffer{})
 	want(t,s,`let b=import("box.mk");const empty=b.Box<u8>.EMPTY;empty`,"[]")
-	want(t,s,`let re=import("re.mk");const xs:Array<Array<Bool>>=re.Re<Bool>.EMPTY;(xs,re.Numbers.EMPTY,re.Numbers.count())`,"([], [], 0)")
+	want(t,s,`let re=import("re.mk");let lib=import("box.mk");let xs:Array<Array<Bool>>=re.empty;(xs,lib.Box<i64>.EMPTY,lib.Box<i64>.count())`,"([], [], 0)")
 	want(t,s,`let count=b.Box<Bool>.count;(count(),b.Box<i64>.id("a"),b.Box<String>.id<Bool>(true))`,"(0, a, true)")
 }
 func TestVMPolymorphicModuleValues(t *testing.T){

@@ -31,7 +31,7 @@ instance methods; it is not deprecated. The existing inherent `impl Type { ... }
 block also permits instance methods and associated functions; see [member access](member-access.md#inherent-implementations).
 
 The method belongs to the nominal declaration, not its spelling:
-type aliases share the method set. Duplicate declarations and a method
+independent types have their own method sets. Duplicate declarations and a method
 name colliding with a field of the same type are diagnostics. Different
 nominal types can have methods with the same name. Builtin operations
 on other receiver types remain unchanged. Method declarations are ordered:

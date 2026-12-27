@@ -38,7 +38,7 @@ func (c *checker) constantDeclaration(node *ast.LetStatement, ret *returns) *typ
 		id := c.result.Analysis.References[name].Binding
 		return c.constants[id]
 	}
-	if failure := consteval.ValidateReferences(node.Value, lookup, c.constantConversionCandidate, c.constantMemberCandidate); failure != nil {
+	if failure := consteval.ValidateCandidates(node.Value, lookup, c.constantCast, c.constantMemberCandidate); failure != nil {
 		c.errorAt(failure.Span, "%s", failure.Message)
 		return nil
 	}
@@ -107,12 +107,25 @@ func(c *checker)materializeConstant(expr ast.Expression)ast.Expression{
 	return literalfit.Materialize(expr,t)
 }
 
-// Before type checking, permit only lexically resolved scalar type calls
-// as candidates, never builtin or ordinary callable invocations. After
-// checking, require that the exact call crosses a defined-type boundary.
+func (c *checker) constantCast(n *ast.CallExpression) bool {
+	if n.ConversionTarget != nil {
+		return types.ConversionTarget(n.ConversionTarget)
+	}
+	if name, ok := n.Function.(*ast.Identifier); ok && name.Value == "underlying" {
+		return c.result.Analysis.TypeCalls[n] // exclude shadowing value bindings
+	}
+	return types.ConversionTarget(c.constantConversionCandidate(n))
+}
+
+// Only resolved type calls and their prelude equivalents are candidates.
+// Folding still requires an actual defined-type boundary, not formatting
+// or a general call to a function with the same name.
 func(c *checker)constantConversionCandidate(n *ast.CallExpression)*types.Type{
 	if name,ok:=n.Function.(*ast.Identifier);ok&&c.result.Analysis.TypeCalls[n]{
 		return c.conversionTypeNamed(name.Value)
+	}
+	if target := conversionTarget(c.builtinName(n.Function)); target != nil {
+		return target
 	}
 	return c.moduleConstantConversionCandidate(n)
 }
@@ -132,8 +145,12 @@ func(c *checker)moduleConstantConversionCandidate(n *ast.CallExpression)*types.T
 }
 
 func(c *checker)checkedConstantConversion(n *ast.CallExpression)*types.Type{
-	if !c.result.Analysis.TypeCalls[n]||len(n.Arguments)!=1{return nil}
-	target:=c.solver.Resolve(c.nodes[n.Function])
+	if len(n.Arguments) != 1 { return nil }
+	target := conversionTarget(c.builtinName(n.Function))
+	if c.result.Analysis.TypeCalls[n] {
+		target = c.solver.Resolve(c.nodes[n.Function])
+	}
+	if target == nil { return nil }
 	input:=c.solver.Resolve(c.nodes[n.Arguments[0]])
 	if target.Kind()!=types.Defined&&input.Kind()!=types.Defined{return nil}
 	return target
@@ -173,6 +190,5 @@ func (c *checker) checkedConstantMember(field *ast.FieldExpression) ast.Expressi
 func (c *checker) localConstantOwner(name string) types.ID {
 	if family:=c.genericTypes[name];family!=nil {return family.ID()}
 	if layout:=c.declaredTypes[name];layout!=nil {return layout.NominalIdentity()}
-	if alias:=c.genericAliases[name];alias.target!=nil {return alias.target.NominalIdentity()}
 	return ""
 }

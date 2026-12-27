@@ -12,7 +12,7 @@ func TestTensorVMParity(t *testing.T) {
 		"let a:Tensor<i64,1>=[1,2]; a",
 		"let a:Tensor<i64,1>=[1,2]; a[-1]",
 		"fn f(a:Tensor<i64,1>)->Tensor<i64,1>{a}; f([42])",
-		"alias Values<T>=Tensor<T,1>; let a:Values<u8>=[42]; a",
+		"let a:Tensor<u8,1>=[42]; a",
 		"let a:Tensor<i64,1>=[1]; for x in a {x}; a",
 		"let t:Tensor<i64>=[42]; t",
 		"let t:Tensor<i64>=[42]; 0",

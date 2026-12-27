@@ -13,9 +13,9 @@ func TestContextualTensorWidening(t *testing.T){
 }
 
 func TestSequenceWidenAcrossGenericAndModuleBoundaries(t *testing.T){
-	files:=memoryModules{"lib.mk":`alias Volume=Tensor<i64,3>; fn make()->Volume{Tensor.zeros<i64>([1,2,3])}; fn erase<T>(x:Array<T>)->Tensor<T>{x}; {"Volume":Volume,"make":make,"erase":erase}`}
+	files:=memoryModules{"lib.mk":`fn make()->Tensor<i64,3>{Tensor.zeros<i64>([1,2,3])}; fn erase<T>(x:Array<T>)->Tensor<T>{x}; {"make":make,"erase":erase}`}
 	s:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:files}})
-	executeTypedWant(t,s,`let lib=import("lib.mk"); let v:lib.Volume=lib.make(); v.shape()`,"[1, 2, 3]")
+	executeTypedWant(t,s,`let lib=import("lib.mk"); let v:Tensor<i64,3>=lib.make(); v.shape()`,"[1, 2, 3]")
 	executeTypedWant(t,s,`let d:Tensor<i64>=v; d.shape()`,"[1, 2, 3]")
 	executeTypedWant(t,s,`lib.erase([42])`,"Tensor(shape=[1], values=[42])")
 	executeTypedWant(t,s,`fn erase<T>(x:Matrix<T>)->Tensor<T>{x}; erase([42;])`,"Tensor(shape=[1 1], values=[42])")

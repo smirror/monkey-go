@@ -38,7 +38,7 @@ func TestLeadingZeroIntegerDiagnostics(t *testing.T) {
 		{"const n = 07_77", "07_77", "'0o777'"},
 		{"match x { 052 => 42, _ => 0 }", "052", "'0o52'"},
 		{`f"{010}"`, "010", "'0o10'"},
-		{"alias T = Tensor<i64,010>", "010", "'0o10'"},
+		{"type T Tensor<i64,010>", "010", "'0o10'"},
 		{"Tensor.narrow<Tensor<i64,01>>(x)", "01", "'0o1'"},
 		{"let x:u128 = " + wide, wide, "'0o" + wide[1:] + "'"},
 		{"0_09", "0_09", "Use '9' for decimal"},

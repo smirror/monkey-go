@@ -47,7 +47,7 @@ func TestUnifiedControlAndTagPatterns(t *testing.T) {
 func TestUnifiedSyntaxRejections(t *testing.T) {
 	for _,source:=range []string{
 		"type Box<T> = T", "interface Reader<T> {read(self)->i64}",
-		"type R = struct { value:i64 }", "type R = enum { A }", "type R = interface { read(self)->i64 }",
+		"type R struct { value:i64 }", "type R enum { A }", "type R interface { read(self)->i64 }",
 		"interface R {read()->i64}", "interface R {read(self,x)->i64}",
 		"interface R {read(self,x: impl R)->i64}",
 		"fn f(x:impl Reader){x}", "fn f<T>(x:T,r:impl Reader){x}", "let f:fn(impl Reader)->i64 = f", "fn(x:impl lib.Reader){x}",
@@ -64,12 +64,12 @@ func TestUnifiedSyntaxRejections(t *testing.T) {
 }
 
 func TestQualifiedTypeSyntax(t *testing.T) {
-	p:=parseLocatedProgram(t,"let p:lib.Box<i64>=lib.Box<i64>{value:42}; alias Alias=lib.Point; method Point.read(self){self.value}; match x{lib.Choice<i64>.Value(v)=>v,lib.Choice<i64>.Empty=>0}")
+	p:=parseLocatedProgram(t,"let p:lib.Box<i64>=lib.Box<i64>{value:42}; type Alias lib.Point; method Point.read(self){self.value}; match x{lib.Choice<i64>.Value(v)=>v,lib.Choice<i64>.Empty=>0}")
 	binder:=p.Statements[0].(*ast.LetStatement)
 	if binder.Name.Annotation.String()!="lib.Box<i64>" || binder.Value.(*ast.RecordLiteral).Type.String()!="lib.Box<i64>" {
 		t.Fatal("qualified type or generic argument lost")
 	}
-	decl:=p.Statements[1].(*ast.TypeAliasStatement)
+	decl:=p.Statements[1].(*ast.TypeStatement)
 	if decl.Target.String()!="lib.Point" {t.Fatal(decl.Target)}
 	method:=p.Statements[2].(*ast.MethodStatement)
 	if method.Receiver.String()!="Point" || method.Name.Literal!="read" {t.Fatal("method qualifier consumed its member")}

@@ -57,10 +57,8 @@ func normalizeInherentImpls(program *ast.Program, previous *State) (*ast.Program
 			owners[n.Name.Literal] = sourceParameterNames(n.TypeParameters)
 		case *ast.EnumStatement:
 			owners[n.Name.Literal] = sourceParameterNames(n.TypeParameters)
-		case *ast.TypeAliasStatement:
-			if n.Token.Literal == "type" {
-				owners[n.Name.Literal] = nil
-			}
+		case *ast.TypeStatement:
+			owners[n.Name.Literal] = nil
 		case *ast.ImplStatement:
 			if n.Contract != nil {
 				// Only a bare local generic family inherits its binders.

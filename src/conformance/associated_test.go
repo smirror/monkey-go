@@ -5,7 +5,7 @@ import "testing"
 func TestAssociatedNumericParser(t *testing.T) {
 	for source, want := range map[string]string{
 		`(i64.parse("42"),i64.parse("bad"),u8.parse("256"),u128.parse("18446744073709551616"),f32.parse("1.25"))`: "(Ok(42), Err(invalid_syntax), Err(overflow), Ok(18446744073709551616), Ok(1.25))",
-		`type Byte=u8;type Id=Byte;alias Key=Id;let parse=Key.parse;(parse("42"),parse("-1"))`:                    "(Ok(Id(Byte(42))), Err(overflow))",
+		`type Byte u8;type Id Byte;let parse=Id.parse;(parse("42"),parse("-1"))`:                    "(Ok(Id(Byte(42))), Err(overflow))",
 		`["1","2x","256"].map(u8.parse)`:        "[Ok(1), Err(invalid_syntax), Err(overflow)]",
 		`enum E{parse(String)};E.parse("text")`: "E.parse(text)",
 	} {
@@ -21,7 +21,7 @@ func TestAssociatedOwnerSpecialization(t *testing.T) {
 		`struct Box<T>{value:T};impl Box { empty()->i64{let a:Array<T>=[];a.len()} };let size=Box<String>.empty;size()`:                                                                              "0",
 		`struct Box<T>{value:T};impl Box { sum(n:i64)->i64{if n==0{0}else{n+Box<T>.sum(n-1)}} };Box<Bool>.sum(9)`:                                                                                    "45",
 		`struct Box<T>{value:T};impl Box { tag()->Bool{let t:Box<Option<T>>=Box<Option<T>>{value:none()};[t]==[Box<Option<i64>>{value:none()}]} };(Box<i64>.tag(),Box<String>.tag(),Box<i64>.tag())`: "(true, false, true)",
-		`struct Pair<A,B>{a:A,b:B};impl Pair{ first(a:A)->A{a} };alias Partial<T>=Pair<T,String>;Partial<i64>.first(42)`:                                                                             "42",
+		`struct Pair<A,B>{a:A,b:B};impl Pair{ first(a:A)->A{a} };Pair<i64,String>.first(42)`:                                                                             "42",
 	} {
 		t.Run(source, func(t *testing.T) { checkValue(t, source, want) })
 	}
@@ -39,7 +39,7 @@ func TestAssociatedOwnerSpecialization(t *testing.T) {
 func TestOwnerConstants(t *testing.T) {
 	const decl = `struct Box<T>{value:T};impl Box{const EMPTY:Array<T>=[];const ROW:(Array<T>,i64)=(Box<T>.EMPTY,42); count()->i64{Box<T>.EMPTY.len()} };`
 	for source, want := range map[string]string{
-		`const first=Box<i64>.EMPTY;alias Names=Box<String>;(first,Names.EMPTY,Box<Bool>.ROW,Names.count())`: "([], [], ([], 42), 0)",
+		`const first=Box<i64>.EMPTY;(first,Box<String>.EMPTY,Box<Bool>.ROW,Box<String>.count())`: "([], [], ([], 42), 0)",
 		`let x=Box<i64>.EMPTY;let a=x.push(42);(a,Box<i64>.EMPTY)`:                                           "([42], [])",
 	} {
 		t.Run(source, func(t *testing.T) { checkValue(t, decl+source, want) })

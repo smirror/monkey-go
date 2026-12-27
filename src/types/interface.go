@@ -7,18 +7,18 @@ import (
 	"sync/atomic"
 )
 
-// Interface is a closed, nominal method contract, not a value type.
-// Signatures exclude the receiver and are invariant, including arity.
+// Requirement signatures exclude the receiver and are invariant, including arity.
 type Requirement struct {
 	Name string
 	Signature *Type
 }
 
+// Interface is a nominal method contract or a conjunction of contracts.
 type Interface struct {
-	name string
+	name string // empty only for anonymous intersections
 	id ID
 	methods []Requirement
-	components []*Interface // nonempty only for a generic bound intersection
+	components []*Interface // original nominal contracts of an intersection
 }
 
 var nextInterface atomic.Uint64
@@ -43,7 +43,20 @@ func NewInterface(name string, methods []Requirement) (*Interface,error) {
 	return &Interface{name:name,id:ID(fmt.Sprintf("interface#%d:%s", nextInterface.Add(1), name)),methods:sorted},nil
 }
 
-func (i *Interface) Name() string {return i.name}
+func (i *Interface) Name() string {
+	if i.name != "" {
+		return i.name
+	}
+	return strings.Join(i.componentNames(), " + ")
+}
+
+func (i *Interface) componentNames() []string {
+	names := make([]string, len(i.components))
+	for j, part := range i.components {
+		names[j] = part.Name()
+	}
+	return names
+}
 func (i *Interface) ID() ID {return i.id}
 func (i *Interface) Methods() []Requirement {return slices.Clone(i.methods)}
 func (i *Interface) Method(name string) (*Type,bool) {

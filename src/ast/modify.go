@@ -100,8 +100,8 @@ func modifyDeclarationChildren(node Statement, visit Modifier) Statement {
 	switch n := node.(type) {
 	case *DestructureStatement:
 		return modifyDestructure(n, visit)
-	case *TypeAliasStatement:
-		return modifyTypeAlias(n, visit)
+	case *TypeStatement:
+		return modifyTypeStatement(n, visit)
 	case *StructStatement:
 		return modifyStruct(n, visit)
 	case *EnumStatement:
@@ -169,11 +169,7 @@ func modifyExpressionChildren(node Expression, visit Modifier) Expression {
 func modifyAccessChildren(node Expression, visit Modifier) Expression {
 	switch n := node.(type) {
 	case *SliceExpression:
-		copyNode := *n
-		copyNode.Left = modifyExpression(n.Left, visit)
-		copyNode.Start = modifyExpression(n.Start, visit)
-		copyNode.Stop = modifyExpression(n.Stop, visit)
-		return &copyNode
+		return modifySlice(n, visit)
 	case *IndexExpression:
 		copyNode := *n
 		copyNode.Left = modifyExpression(n.Left, visit)

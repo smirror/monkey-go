@@ -37,7 +37,7 @@ func TestOneShotStream(t *testing.T) {
 		})
 	}
 	checkValue(t, `input_stream().next()`, "Err(input_unavailable)")
-	checkValue(t, `type Meter=i64;method Meter.next(self)->Meter{self+1};Meter(41).next()`, "Meter(42)")
+	checkValue(t, `type Meter i64;method Meter.next(self)->Meter{self+1};Meter(41).next()`, "Meter(42)")
 }
 
 func streamSubmissions(factory Factory) []Outcome {

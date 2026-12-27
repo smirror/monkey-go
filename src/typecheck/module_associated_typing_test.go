@@ -16,8 +16,8 @@ func(s associatedModuleSources) ReadText(name string)(string,fileio.Failure){
 
 func associatedModuleSession()*engine.TypeSession{
 	return engine.NewTypeSessionWithModules(engine.ModuleOptions{Source:associatedModuleSources{
-		"lib.mk":`struct Pair<A,B>{a:A,b:B};impl Pair{of(a:A,b:B)->Pair<A,B>{Pair<A,B>{a:a,b:b}} const N=42;};alias Flip<A,B>=Pair<B,A>;struct P{x:i64};impl P{const N=40;};{"Flip":Flip,"P":P}`,
-		"other.mk":`let lib=import("lib.mk");alias Fixed<T>=lib.Flip<i64,T>;alias Q=lib.P;{"Fixed":Fixed,"Q":Q}`,
+		"lib.mk":`struct Pair<A,B>{a:A,b:B};impl Pair{of(a:A,b:B)->Pair<A,B>{Pair<A,B>{a:a,b:b}} const N=42;};struct P{x:i64};impl P{const N=40;};{"Pair":Pair,"P":P}`,
+		"other.mk":`let lib=import("lib.mk");struct Q{x:i64};impl Q{const N=lib.P.N;};{"Q":Q}`,
 	}})
 }
 
@@ -35,13 +35,13 @@ func rejectAssociatedType(t *testing.T,s *engine.TypeSession,source,want string)
 	t.Fatal(source,result.Diagnostics)
 }
 
-func TestModuleAliasAssociatedTyping(t *testing.T){
+func TestModuleAssociatedTyping(t *testing.T){
 	s:=associatedModuleSession()
-	checkAssociatedType(t,s,`let lib=import("lib.mk");lib.Flip<Bool,i64>.of(42,true).a`,"i64")
+	checkAssociatedType(t,s,`let lib=import("lib.mk");lib.Pair<i64,Bool>.of(42,true).a`,"i64")
 	checkAssociatedType(t,s,`lib.P.N`,"i64")
-	checkAssociatedType(t,s,`alias Local<T>=lib.Flip<i64,T>;Local<Bool>.of(true,42).b`,"i64")
-	checkAssociatedType(t,s,`let other=import("other.mk");other.Fixed<Bool>.N`,"i64")
+	checkAssociatedType(t,s,`lib.Pair<Bool,i64>.of(true,42).b`,"i64")
+	checkAssociatedType(t,s,`let other=import("other.mk");lib.Pair<Bool,i64>.N`,"i64")
 	checkAssociatedType(t,s,`other.Q.N`,"i64")
-	rejectAssociatedType(t,s,`lib.Flip<Bool>.of(42,true)`,"invalid type arguments")
-	rejectAssociatedType(t,s,`lib.Flip<Bool,i64>.missing`,"")
+	rejectAssociatedType(t,s,`lib.Pair<Bool>.of(42,true)`,"invalid type arguments")
+	rejectAssociatedType(t,s,`lib.Pair<i64,Bool>.missing`,"")
 }

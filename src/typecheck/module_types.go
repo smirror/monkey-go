@@ -8,21 +8,17 @@ import (
 // ExportedType exposes a declaration from an accepted type snapshot. It
 // preserves nominal identity and generic family identity, not just spelling.
 func (s *State) ExportedType(name string) (types.ExportedType,bool) {
-	entry,ok:=exportedType(s.declaredTypes[name],s.genericTypes[name],s.interfaces[name],s.genericAliases[name])
+	entry,ok:=exportedType(s.declaredTypes[name],s.genericTypes[name],s.interfaces[name])
 	if entry.Closed!=nil {entry.Owned=s.ownedNominals[entry.Closed.NominalIdentity()]}
 	if entry.Generic!=nil {entry.Owned=s.ownedNominals[entry.Generic.ID()]}
 	return entry,ok
 }
 
 func (c *checker) exportedType(name string) (types.ExportedType,bool) {
-	return exportedType(c.declaredTypes[name],c.genericTypes[name],c.interfaces[name],c.genericAliases[name])
+	return exportedType(c.declaredTypes[name],c.genericTypes[name],c.interfaces[name])
 }
 
-func exportedType(closed *types.Type,generic *types.Nominal,contract *types.Interface,alias aliasTemplate) (types.ExportedType,bool) {
-	if alias.target!=nil {
-		template,err:=types.NewAliasTemplate(alias.params,alias.target)
-		return types.ExportedType{Alias:template},err==nil
-	}
+func exportedType(closed *types.Type,generic *types.Nominal,contract *types.Interface) (types.ExportedType,bool) {
 	return types.ExportedType{Closed:closed,Generic:generic,Contract:contract},closed!=nil || generic!=nil || contract!=nil
 }
 

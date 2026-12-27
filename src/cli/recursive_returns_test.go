@@ -81,17 +81,36 @@ func TestRecursiveReturnEngineParity(t *testing.T) {
 		{`fn a(){[b()]};fn b(){a()}`, "", "growing recursive type"},
 	} {
 		t.Run(tc.source, func(t *testing.T) {
-			path := writeProgram(t, tc.source)
-			code, out, diag := invoke([]string{"run", "--types", path}, "")
-			if out != tc.stdout || (tc.failure == "" && (code != ExitOK || diag != "")) ||
-				(tc.failure != "" && (code != ExitFailure || !strings.Contains(diag, tc.failure))) {
-				t.Fatalf("interpreter: %d %q %q", code, out, diag)
-			}
-			status, stdout, stderr := invoke([]string{"run", "--engine=vm", path}, "")
-			if status != code || stdout != out || stderr != diag {
-				t.Fatalf("VM: %d %q %q; interpreter: %d %q %q", status, stdout, stderr, code, out, diag)
-			}
+			assertRecursiveReturnParity(t, tc.source, tc.stdout, tc.failure)
 		})
+	}
+}
+
+func assertRecursiveReturnParity(t *testing.T, source, stdout, failure string) {
+	t.Helper()
+	path := writeProgram(t, source)
+	code, out, diag := invoke([]string{"run", "--types", path}, "")
+	assertRecursiveReturnResult(t, "interpreter", code, out, diag, stdout, failure)
+	status, output, diagnostic := invoke([]string{"run", "--engine=vm", path}, "")
+	assertRecursiveReturnResult(t, "VM", status, output, diagnostic, stdout, failure)
+	if status != code || output != out || diagnostic != diag {
+		t.Fatalf("VM: %d %q %q; interpreter: %d %q %q", status, output, diagnostic, code, out, diag)
+	}
+}
+
+func assertRecursiveReturnResult(t *testing.T, engine string, code int, output, diagnostic, stdout, failure string) {
+	t.Helper()
+	if output != stdout {
+		t.Fatalf("%s stdout = %q, want %q", engine, output, stdout)
+	}
+	if failure == "" {
+		if code != ExitOK || diagnostic != "" {
+			t.Fatalf("%s: %d %q %q", engine, code, output, diagnostic)
+		}
+		return
+	}
+	if code != ExitFailure || !strings.Contains(diagnostic, failure) {
+		t.Fatalf("%s: %d %q %q", engine, code, output, diagnostic)
 	}
 }
 

@@ -34,6 +34,21 @@ func TestRecursiveReturnDetachedExpressions(t *testing.T) {
 	}
 }
 
+func assertDetachedTypeError(t *testing.T, source string) {
+	t.Helper()
+	r := engine.AnalyzeTypes("detached.mk", source)
+	if r.Next != nil {
+		t.Errorf("%s: invalid source was accepted", source)
+	}
+	if len(r.Diagnostics) != 1 {
+		t.Errorf("%s: expected one diagnostic, got %+v", source, r.Diagnostics)
+		return
+	}
+	if r.Diagnostics[0].Message != "cannot assign Bool to i64" {
+		t.Errorf("%s: unexpected diagnostic: %+v", source, r.Diagnostics[0])
+	}
+}
+
 func TestRecursiveReturnDetachedBoundaries(t *testing.T) {
 	const lazy = `fn take(lazy x:i64){0};`
 	checkType(t, `fn f(){f();return 1};f()`, "Never")
@@ -48,10 +63,8 @@ func TestRecursiveReturnDetachedBoundaries(t *testing.T) {
 		`fn f(){return f();let x:i64=true;x};f()`,
 		`fn f(){if f(){let x:i64=true;x}else{1}};f()`,
 	} {
-		r := engine.AnalyzeTypes("detached.mk", source)
-		if r.Next != nil || len(r.Diagnostics) != 1 || r.Diagnostics[0].Message != "cannot assign Bool to i64" {
-			t.Errorf("%s: expected one real type error, got %+v", source, r.Diagnostics)
-		}
+		assertDetachedTypeError(t, source)
+
 	}
 	// A non-returning match subject remains invalid by the match rules.
 	reject(t, `fn f(){match f(){_=>1+(f()==1)}};f()`, "match subject has no normal value")

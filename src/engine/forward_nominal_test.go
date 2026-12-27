@@ -4,7 +4,7 @@ import "testing"
 
 func TestForwardNominalAcrossStatements(t *testing.T){
 	s:=NewSession(Options{Typed:true})
-	executeTypedWant(t,s,`let mut n=0; struct A{next:Option<B>}; n=n+1; alias Number=i64; let b=B{x:42,a:none()}; struct B{x:Number,a:Option<A>}; n=n+1; (b.x,n)`,"(42, 2)")
+	executeTypedWant(t,s,`let mut n=0; struct A{next:Option<B>}; n=n+1; let b=B{x:42,a:none()}; struct B{x:i64,a:Option<A>}; n=n+1; (b.x,n)`,"(42, 2)")
 	executeTypedWant(t,s,`A{next:some(b)}.next.unwrapOr(b).x`,"42")
 }
 func TestForwardNominalGroupFailureDoesNotPublish(t *testing.T){

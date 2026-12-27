@@ -34,14 +34,38 @@ func TestInterfaceMethodSeparators(t *testing.T) {
 	}
 }
 
+func TestInterfaceCompositionSyntax(t *testing.T) {
+	const source = "interface ReadAdder {lib.Reader, Adder}"
+	node := parseLocatedProgram(t, source).Statements[0].(*ast.InterfaceStatement)
+	if node.String() != source || len(node.Embedded) != 2 || len(node.Methods) != 0 {
+		t.Fatal(node)
+	}
+	checkSpanText(t, node.Span(), source)
+	checkSpanText(t, node.Embedded[0].Span(), "lib.Reader")
+	checkSpanText(t, node.Embedded[1].Span(), "Adder")
+	copy := ast.Modify(node, func(n ast.Node) ast.Node { return n }).(*ast.InterfaceStatement)
+	if copy.Embedded[0] == node.Embedded[0] || copy.String() != source {
+		t.Fatal("embedded name lost or shared")
+	}
+}
+
 func TestMalformedInterfaceSyntax(t *testing.T) {
 	for _,source:=range []string{
+		"interface I { A B }",
+		"interface I { A + B }",
+		"interface I { A; B }",
+		"interface I { lib., B }",
+		"interface I { A, B, }",
+		"interface I { A, read(self)->i64 }",
+		"interface I { read(self)->i64, A }",
 		"interface I { method read()->i64 }",
 		"interface I { fn read()->i64 }",
 		"interface I { read(self) }",
 		"interface I { read(self) -> i64 {42} }",
 		"interface I { read<T>(self,x:T)->T }",
 		"interface I { read( }",
+		"interface I { read(lazy self) -> i64 }",
+		"interface I { read() -> i64 }",
 		"interface I { a(self)->i64 b(self)->i64 }",
 		"interface I { a(self)->i64,",
 		"fn<T:>() {}",
@@ -49,4 +73,12 @@ func TestMalformedInterfaceSyntax(t *testing.T) {
 		p:=New(lexer.New(source));p.ParseProgram()
 		if len(p.Diagnostics())==0 {t.Fatalf("accepted %q",source)}
 	}
+}
+
+func TestTypedInterfaceReceiver(t *testing.T) {
+	checkDiagnostic(t, diagnosticCase{
+		"interface I { get(self: Pt) -> i64 }",
+		"interface method requires eager self without a type annotation",
+		position(18, 1, 19), position(22, 1, 23),
+	})
 }

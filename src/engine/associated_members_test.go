@@ -6,7 +6,7 @@ func TestAssociatedFunctionsAndConstants(t *testing.T) {
 	s := NewSession(Options{Typed: true})
 	executeTypedWant(t, s, "struct P{x:i64}; impl P { make(x:i64)->P{P{x:x}} const DEFAULT:i64=6*7; }; P.make(P.DEFAULT).x", "42")
 	executeTypedWant(t, s, "let factory=P.make;factory(7).x", "7")
-	executeTypedWant(t, s, "alias Point=P; Point.DEFAULT", "42")
+	executeTypedWant(t, s, "P.DEFAULT", "42")
 	executeTypedWant(t, s, "impl P { sum(n:i64)->i64{if(n==0){0}else{n+P.sum(n-1)}} };P.sum(9)", "45")
 	executeTypedWant(t, s, "impl P { make(self)->i64{self.x} }; (P.make(3).x, P{x:4}.make())", "(3, 4)")
 	typedFailureWant(t, s, "impl P { const DEFAULT=0; }", "duplicate associated member")

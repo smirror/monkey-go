@@ -62,7 +62,7 @@ func TestQualifiedEnumBracketCandidate(t *testing.T) {
 }
 
 func TestGenericMigration(t *testing.T) {
-	for _, source := range []string{"fn id[T](x:T){x}", "struct Box[T]{x:T}", "alias L[T]=[T]", "let x:Array[i64]=[]", "method[T] Box[T].get(self){ self.x }", "impl[T] Box[T]:Reader {}"} {
+	for _, source := range []string{"fn id[T](x:T){x}", "struct Box[T]{x:T}", "let x:Array[i64]=[]", "method[T] Box[T].get(self){ self.x }", "impl[T] Box[T]:Reader {}"} {
 		p := New(lexer.New(source))
 		p.ParseProgram()
 		if len(p.Errors()) == 0 || !strings.Contains(p.Errors()[0], "use <...>") {

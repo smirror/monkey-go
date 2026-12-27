@@ -150,17 +150,19 @@ func (p *Parser) nextToken() {
 
 func (p *Parser) ParseProgram() *ast.Program {
 	start := p.curToken.Span
-	program := &ast.Program{Statements: p.parseStatements(token.EOF)}
+	program := &ast.Program{}
+	program.Statements = p.parseStatements(token.EOF, program)
+	p.checkExportDeclarations(program)
 	p.locate(program, start)
 	return program
 }
 
 // parseStatements is shared by the top level and nested blocks. Failed
 // statements are omitted from the AST while parse errors remain available.
-func (p *Parser) parseStatements(end token.TokenType) []ast.Statement {
+func (p *Parser) parseStatements(end token.TokenType, top *ast.Program) []ast.Statement {
 	statements := []ast.Statement{}
 	for !p.curTokenIs(token.EOF) && !p.curTokenIs(end) {
-		if stmt := p.parseStatement(); stmt != nil {
+		if stmt := p.parseStatementOrExport(top); stmt != nil {
 			statements = append(statements, stmt)
 		}
 		p.nextToken()
@@ -213,8 +215,8 @@ func (p *Parser) parseContextualStatement() ast.Statement {
 			return declaration
 		}
 	}
-	if p.typeAliasStart() {
-		return p.parseTypeAlias()
+	if p.typeDeclarationStart() {
+		return p.parseTypeDeclaration()
 	}
 	if p.structDeclarationStart() {
 		return p.parseStructDeclaration()
@@ -499,7 +501,7 @@ func (p *Parser) parseBlockStatement() *ast.BlockStatement {
 	block := &ast.BlockStatement{Token: p.curToken}
 
 	p.nextToken()
-	block.Statements = p.parseStatements(token.RBRACE)
+	block.Statements = p.parseStatements(token.RBRACE, nil)
 	if p.curTokenIs(token.EOF) {
 		p.addError("unterminated block: expected } before EOF", p.curToken)
 	}
@@ -652,13 +654,6 @@ func (p *Parser) parseExpressionList(end token.TokenType) []ast.Expression {
 }
 
 func (p *Parser) parseIndexExpression(left ast.Expression) ast.Expression {
-	if _, chained := left.(*ast.IndexExpression); chained {
-		p.addError("chained subscripts are not supported; use comma-separated coordinates in one pair of brackets", p.curToken)
-	}
-	return p.parseValueIndex(left)
-}
-
-func (p *Parser) parseValueIndex(left ast.Expression) ast.Expression {
 	restore := p.allowRecordLiteral()
 	defer restore()
 	bracket := p.curToken
@@ -677,7 +672,14 @@ func (p *Parser) parseValueIndex(left ast.Expression) ast.Expression {
 }
 
 func (p *Parser) parseIndexCoordinates(left ast.Expression, bracket token.Token, first ast.Expression) ast.Expression {
-	exp := &ast.IndexExpression{Token: bracket, Left: left, Index: first}
+	// Consecutive brackets continue one lookup path. Keeping all coordinates
+	// together preserves short-circuit reads and single-evaluation updates.
+	exp, chained := left.(*ast.IndexExpression)
+	if chained && exp.Index != nil {
+		exp.AdditionalIndices = append(exp.AdditionalIndices, first)
+	} else {
+		exp = &ast.IndexExpression{Token: bracket, Left: left, Index: first}
+	}
 	for p.peekTokenIs(token.COMMA) {
 		p.nextToken()
 		p.nextToken()

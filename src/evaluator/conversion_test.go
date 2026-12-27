@@ -15,6 +15,8 @@ func TestConversionBuiltinsInPrograms(t *testing.T) {
 		"int(-3.9) == -3",
 		"float(\"1.25e2\") == 125.0",
 		"string(true) == \"true\"",
+		`fn String(x){x+1}; String(41)==42`,
+		`i64("42")==int("42") && f64(42)==float(42)`,
 		"string(1.0) == \"1.0\"",
 		"let parse = int; parse(\"42\") == 42",
 		"let int = fn(x) { x }; int(\"42\") == \"42\"",
@@ -36,6 +38,7 @@ func TestConversionErrorsInPrograms(t *testing.T) {
 		{"float(\"NaN\")", "invalid float string: \"NaN\""},
 		{"int(\"9223372036854775808\")", "integer conversion overflow"},
 		{"string([])", "cannot convert ARRAY to STRING"},
+		{"String(1/0)", "use string(value) instead of String(value); String is the type name"},
 		{"int()", "wrong number of arguments to `int`. got=0, want=1"},
 	} {
 		t.Run(tc.input, func(t *testing.T) {

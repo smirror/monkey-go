@@ -2,8 +2,9 @@
 
 Use `--types` with `check`, `run` or `repl` to check source before execution.
 Ordinary `check` checks syntax and macro expansion only. See [typed execution](typed-execution.md).
-`check --types` reports [pattern warnings](pattern-matching.md) on standard
-error for the entry file and its checked imports. Warnings alone do not
+`check --types` reports [pattern warnings](pattern-matching.md) and
+[typed `self` warnings](member-access.md#inherent-implementations) on
+standard error for the entry file and its checked imports. Warnings alone do not
 cause a nonzero exit status. The language server shows warnings in the
 corresponding open document.
 
@@ -172,14 +173,18 @@ Mutable containers are invariant. General overload
 solving and automatic higher-rank inference are not supported; use explicit
 annotations where necessary. See [higher-rank callable types](higher-rank-types.md).
 
-Top-level aliases expand transparently. Generic aliases require explicit
-type arguments. See [type declarations](type-declarations.md) for forward
-references in declaration groups and rejection of alias cycles.
+`type Name Base` introduces an independent type, not an alias. See
+[type declarations](type-declarations.md) for conversions and forward
+references in declaration groups.
 
-Comma-separated multidimensional subscripts traverse the element types of
+Comma-separated and consecutive subscripts traverse the element types of
 nested collections. A read returns the leaf type or None if any coordinate
 is absent. Indexed assignments check the stored element type rather than
-the optional read result. Consecutive subscripts are rejected in the parser.
+the optional read result. `a[i][j]` is checked as `a[i, j]`, not as a
+second lookup on the possibly absent result of `a[i]`. For `a: [[T]]`,
+`a[i][:]` returns `[T] | None`: a missing lookup skips the bounds.
+`m[lo:hi, left:right]` on `Matrix<T>` retains `Matrix<T>`, even for empty
+ranges. Each supplied bound must be `i64`.
 See [value updates](value-updates.md).
 
 Postfix `?` is checked only in a function with a known Option or Result

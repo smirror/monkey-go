@@ -4,7 +4,7 @@ import "testing"
 
 func TestM4HashMapMixedKeyEndToEnd(t *testing.T){
 	s:=NewSession(Options{Typed:true})
-	executeTypedWant(t,s,`type UserId=i64;type OrderId=i64;let h={true:10,i64(1):20,u128(1):30,UserId(1):40,OrderId(1):50,"1":60};(h.len(),h.values())`,"(5, [10, 30, 40, 50, 60])")
+	executeTypedWant(t,s,`type UserId i64;type OrderId i64;let h={true:10,i64(1):20,u128(1):30,UserId(1):40,OrderId(1):50,"1":60};(h.len(),h.values())`,"(5, [10, 30, 40, 50, 60])")
 	executeTypedWant(t,s,`(h.get(i64(1)),h.get(u128(1)),h.get(UserId(1)),h.get(OrderId(1)),h.get("1"))`,"(Some(30), Some(30), Some(40), Some(50), Some(60))")
 	executeTypedWant(t,s,`let mut copy=h;copy[UserId(1)]=99;(copy.get(UserId(1)),h.get(UserId(1)),copy.get(OrderId(1)))`,"(Some(99), Some(40), Some(50))")
 	typedFailureWant(t,s,`{1.0:2}`,"hashable")

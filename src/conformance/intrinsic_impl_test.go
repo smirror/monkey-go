@@ -89,7 +89,7 @@ func TestIntrinsicImplExecutionOrder(t *testing.T) {
 func TestIntrinsicImplVisibility(t *testing.T) {
 	for _, source := range []string{
 		`size("abc");impl String:Sized{}`,
-		`impl String:Sized{};type Title=String;let title:Title="abc";size(title)`,
+		`impl String:Sized{};type Title String;let title:Title="abc";size(title)`,
 		`impl [i64]:Sized{};size(["abc"])`,
 		`let x:dyn Sized="abc"`,
 	} {

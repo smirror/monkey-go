@@ -18,7 +18,7 @@ func TestRadixLiteralsUseExistingNumericRules(t *testing.T) {
 	executeTypedWant(t,s,"const n:u32=0b10_1010; n","42")
 	executeTypedWant(t,s,"let v:f32=1_2.5e-1; v==f32(1.25)","true")
 	executeTypedWant(t,s,"match 42 { 0x2a=>true, _=>false }","true")
-	executeTypedWant(t,s,"type Count=u8; let x:Count=0x2a; u8(x)","42")
+	executeTypedWant(t,s,"type Count u8; let x:Count=0x2a; u8(x)","42")
 	executeTypedWant(t,s,"let arr:Array<u16>=[0xFF,0b10,0o52]; arr[2]","42")
 	typedFailureWant(t,s,"let bad:u8=0x100","out of range")
 	typedFailureWant(t,s,"let bad:i8=-0x81","out of range")

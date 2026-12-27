@@ -18,7 +18,7 @@ func (c *checker) associatedMember(field *ast.FieldExpression, qualifier *ast.Ty
 	if typ == nil {
 		return nil, false
 	}
-	if !source.appliedAlias && len(qualifier.Arguments) != 0 {
+	if len(qualifier.Arguments) != 0 {
 		source.layout = c.annotation(qualifier)
 		if source.layout == nil {
 			return nil, true

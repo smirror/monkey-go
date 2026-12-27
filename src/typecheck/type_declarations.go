@@ -14,32 +14,31 @@ func (c *checker) declaredAnnotation(node *ast.TypeExpression, typ *types.Type) 
 }
 
 func (c *checker) typeNameAvailable(name token.Token) bool {
-	if reservedTypeName(name.Literal) || c.declaredTypes[name.Literal] != nil || c.genericTypes[name.Literal] != nil || c.genericAliases[name.Literal].target != nil || c.interfaces[name.Literal]!=nil {
+	if reservedTypeName(name.Literal) || c.declaredTypes[name.Literal] != nil || c.genericTypes[name.Literal] != nil || c.interfaces[name.Literal] != nil {
 		c.errorAt(name.Span, "duplicate or reserved type name %s", name.Literal)
 		return false
 	}
 	return true
 }
 
-func (c *checker) typeAlias(node *ast.TypeAliasStatement) *types.Type {
+func (c *checker) independentType(node *ast.TypeStatement) *types.Type {
 	if !c.typeNameAvailable(node.Name) {
 		return nil
 	}
-	if len(node.TypeParameters) != 0 { return c.genericAliasDeclaration(node) }
-	typ := c.annotation(node.Target)
-	if typ == nil {
+	base := c.annotation(node.Target)
+	if base == nil {
 		return nil
 	}
-	if !types.Concrete(typ) {
-		c.errorAt(node.Target.Span(), "type alias must name a closed type")
+	if !types.Concrete(base) {
+		c.errorAt(node.Target.Span(), "independent type requires a closed base")
 		return nil
 	}
-	if node.Token.Literal=="type" {
-		defined,err:=types.NewDefined(node.Name.Literal,typ)
-		if err!=nil{c.errorAt(node.Target.Span(),"%s",err.Error());return nil}
-		typ=defined
-		c.ownedNominals[typ.NominalIdentity()]=true
+	defined, err := types.NewDefined(node.Name.Literal, base)
+	if err != nil {
+		c.errorAt(node.Target.Span(), "%s", err.Error())
+		return nil
 	}
-	c.declaredTypes[node.Name.Literal] = typ
+	c.ownedNominals[defined.NominalIdentity()] = true
+	c.declaredTypes[node.Name.Literal] = defined
 	return types.UnitType
 }

@@ -26,7 +26,7 @@ Use the following topic references for more detailed examples and rules.
 - [HashMap ordering](./hashmap-order.md)
 - [Lazy Iterator](./iterator.md)
 - [One-shot Stream](../design/stream-boundary.md)
-- [Type aliases and structs](./type-declarations.md)
+- [Named types and structs](./type-declarations.md)
 - [Enums](./enum-types.md)
 - [Value updates](./value-updates.md)
 - [Shared state and closures](./ref-types.md)

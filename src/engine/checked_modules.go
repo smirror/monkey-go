@@ -84,9 +84,9 @@ func (g *moduleGraph) check(name modulePath) (*checkedModule,[]diagnostic.Diagno
 	source,failure:=g.options.checkedSource(name)
 	if failure!="" {return nil,moduleReports(token.Span{},"cannot import %s: %s",name,failure)}
 	if err:=validateModuleSource(source);err!=nil {return nil,moduleReports(token.Span{},"%s",err.Message)}
-	parsed,reports:=prepare(string(name),source,object.NewEnvironment())
+	parsed,reports:=prepareModule(name,source)
 	if len(reports)!=0 {return nil,reports}
-	program,names,reports:=moduleExportProgram(parsed.(*ast.Program))
+	program,names,reports:=moduleExportProgram(parsed)
 	if len(reports)!=0 {return nil,reports}
 	checked:=typecheck.CheckModuleWithDependencies(program,moduleTypeState(name),g.dependencies(name))
 	if len(checked.Diagnostics)!=0 {return nil,checked.Diagnostics}

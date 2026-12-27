@@ -14,7 +14,7 @@ func TestExplicitConstraintInference(t *testing.T) {
 	for _,tc:=range []struct{source,want string}{
 		{readable+genericRead+pointReader+"read(P{x:42})","i64"},
 		{readable+genericRead+pointReader+"read<P>(P{x:42})","i64"},
-		{readable+genericRead+pointReader+"alias Alias=P; read<Alias>(Alias{x:42})","i64"},
+		{readable+genericRead+pointReader+"read<P>(P{x:42})","i64"},
 		{readable+genericRead+"enum E{Empty,Value(i64)}; impl E: Reader {read(self){match self{E.Empty=>0,E.Value(n)=>n}}}; read(E.Value(42))","i64"},
 		{readable+genericRead+pointReader+"let keep=fn<T:Reader>(x:T)->T{x.read();x}; keep(P{x:42})","P"},
 		{readable+genericRead+pointReader+"let alias=read; alias(P{x:42})","i64"},

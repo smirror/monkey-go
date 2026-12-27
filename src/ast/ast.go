@@ -29,6 +29,9 @@ type Expression interface {
 type Program struct {
 	SourceLocation
 	Statements []Statement
+	// Exports lists explicit top-level export names in declaration order.
+	// Only the module loader materializes the public namespace.
+	Exports []token.Token
 }
 
 func (p *Program) TokenLiteral() string {
@@ -526,7 +529,7 @@ type IndexExpression struct {
 	Token         token.Token // The [ token
 	Left          Expression
 	Index             Expression        // first coordinate; nil for type-only call syntax
-	AdditionalIndices []Expression      // remaining coordinates in the same brackets
+	AdditionalIndices []Expression      // remaining coordinates in the same lookup path
 	TypeArguments     []*TypeExpression // explicit arguments, mutually exclusive with Index
 }
 

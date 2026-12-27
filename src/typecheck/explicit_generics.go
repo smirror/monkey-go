@@ -252,5 +252,5 @@ func reservedTypeName(name string) bool {
 }
 
 func (c *checker) reservedParameterName(name string) bool {
-	return reservedTypeName(name) || c.declaredTypes[name] != nil || c.genericTypes[name] != nil || c.genericAliases[name].target != nil || c.interfaces[name]!=nil
+	return reservedTypeName(name) || c.declaredTypes[name] != nil || c.genericTypes[name] != nil || c.interfaces[name]!=nil
 }

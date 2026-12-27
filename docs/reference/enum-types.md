@@ -31,7 +31,7 @@ rules](type-declarations.md#recursive-generic-declarations) for recursive type a
 Qualified construction uses `Type.Variant`, sharing ordinary member/call
 syntax rather than a separate Enum operator. No global constructor binding,
 first-class variant function or implicit integer conversion is introduced.
-A type alias may qualify a variant of the same declaration. Type annotations
+Type annotations
 are in the existing separate type namespace. Payload arguments evaluate
 exactly once, left to right, and use the declared contextual types.
 A payload evaluation exit propagates without constructing the enum.

@@ -8,10 +8,10 @@ import (
 
 func TestModuleExports(t *testing.T) {
 	const lib = `interface Read { get(self)->i64 }
-alias Count = i64
-type OrderId = i64
+type Count i64
+type OrderId i64
 struct Pair<T> { value:T }
-alias List<T> = [T]
+type List [i64]
 enum Box<K,V> { Empty, Full(K,V) }
 fn id<T>(v:T) -> T { v }
 let secret = 40
@@ -38,13 +38,40 @@ func checkExportDetails(t *testing.T, got []ModuleExport, lib string) {
 	for _, e := range got {
 		signatures = append(signatures, e.Signature)
 	}
-	want := []string{"interface Read", "type Count (i64)", "type OrderId", "type Box<K,V>", "type Pair<T>", "alias List<T> = Array<T>", "identifier: fn<T>(T)->T", "answer: i64", "item: None | i64"}
+	want := []string{"interface Read", "type Count", "type OrderId", "type Box<K,V>", "type Pair<T>", "type List", "identifier: fn<T>(T)->T", "answer: i64", "item: None | i64"}
 	if !slices.Equal(signatures, want) {
 		t.Fatal(signatures)
 	}
 	for i, line := range []int{1, 2, 3, 6, 4, 5, 7, 9, 9} {
 		site := got[i].Definition
 		if site.Start.Line != line || site.Source.Text != lib {
+			t.Fatal(got[i])
+		}
+	}
+}
+
+func TestDeclaredModuleExportSites(t *testing.T) {
+	const lib = `export interface Read { get(self)->i64 }
+export type Count i64
+export type OrderId i64
+export struct Pair<T> { value:T }
+export type List [i64]
+export enum Box<K,V> { Empty, Full(K,V) }
+export fn id<T>(v:T) -> T { v }
+let private = 1
+export const answer = 42`
+	s := NewTypeSessionWithModules(ModuleOptions{Source: snapshotSources{"lib.mk": lib}})
+	result := s.Analyze("main.mk", `import("lib.mk").id(42)`)
+	if len(result.Diagnostics) != 0 {
+		t.Fatal(result.Diagnostics)
+	}
+	got := s.ModuleExports(s.CheckedModules()[0].Layout)
+	want := []string{"Read", "Count", "OrderId", "Pair", "List", "Box", "id", "answer"}
+	if len(got) != len(want) {
+		t.Fatal(got)
+	}
+	for i, line := range []int{1, 2, 3, 4, 5, 6, 7, 9} {
+		if got[i].Name != want[i] || got[i].Definition.Start.Line != line {
 			t.Fatal(got[i])
 		}
 	}

@@ -31,9 +31,9 @@ fn hidden(){Hidden{value:3}}
 let initial=api.double(Number{value:19})
 {"Number":Number,"Box":Box,"Signal":Signal,"initial":initial,"hidden":hidden}
 `,
-		"reexport.mk": `let numbers=import("numbers.mk"); alias N=numbers.Number; {"N":N}`,
+		"reexport.mk": `let numbers=import("numbers.mk"); type N numbers.Number; {"N":N}`,
 		"other.mk": `interface Reader{read(self)->i64}; fn use<T:Reader>(v:T){v.read()}; {"Reader":Reader,"use":use}`,
-		"extension.mk": `let numbers=import("numbers.mk"); alias N=numbers.Number; method N.foreign(self){42}; {"N":N}`,
+		"extension.mk": `let numbers=import("numbers.mk"); method numbers.Number.foreign(self){42}; {}`,
 	}
 }
 
@@ -49,7 +49,7 @@ func TestPublicModuleInterfacesAndMethods(t *testing.T) {
 	executeTypedWant(t,s,`fn read<T:api.Reader>(x:T){x.read()}; read<nums.Number>(n)`,"21")
 	executeTypedWant(t,s,`struct Local{value:i64}; impl Local: api.Reader {read(self){self.value}}; let local=Local{value:21}; api.double(local)`,"42")
 	executeTypedWant(t,s,`let alias=api; let f:fn<T:alias.Reader>(T)->i64=api.double; f(local)`,"42")
-	executeTypedWant(t,s,`let re=import("reexport.mk"); let copy:re.N=n; copy.read()`,"21")
+	executeTypedWant(t,s,`let re=import("reexport.mk"); let copy:re.N=re.N(n); underlying(copy).read()`,"21")
 	executeTypedWant(t,s,`interface Own{read(self)->i64}; impl nums.Number: Own {}; fn own<T:Own>(x:T){x.read()}; own(n)`,"21")
 	executeTypedWant(t,s,`method nums.Number.extra(self){self.read()+1}; n.extra()`,"22")
 	for _,tc:=range []struct{source,want string}{

@@ -2,6 +2,17 @@ package types
 
 import "testing"
 
+func TestSourceScalarConversion(t *testing.T) {
+	for name, want := range map[string]*Type{"i64": I64, "f64": F64, "Bool": Bool, "Unit": nil, "other": nil} {
+		if got, hint := SourceScalarConversion(name); got != want || hint != "" {
+			t.Errorf("%s: got %v, %q", name, got, hint)
+		}
+	}
+	if target, hint := SourceScalarConversion("String"); target != nil || hint == "" {
+		t.Fatal("expected a migration hint, not a String conversion")
+	}
+}
+
 func TestBinaryOperatorRules(t *testing.T) {
 	for _, tc := range []struct {
 		op                  string

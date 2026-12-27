@@ -67,8 +67,12 @@ func (c *checker) methodWithContract(node *ast.MethodStatement, contract *types.
 
 func (c *checker) validMethodHeader(node *ast.MethodStatement) bool {
 	fn := node.Function
-	if len(fn.Parameters)==0 || fn.Parameters[0].Value!="self" || fn.Parameters[0].Annotation!=nil {
-		c.errorAt(node.Span(),"method requires self or mut self as its first parameter")
+	if len(fn.Parameters) == 0 || fn.Parameters[0].Value != "self" {
+		c.errorAt(node.Span(), "method requires self or mut self as its first parameter")
+		return false
+	}
+	if fn.Parameters[0].Annotation != nil {
+		c.errorAt(fn.Parameters[0].Token.Span, "method requires self or mut self without a type annotation")
 		return false
 	}
 	seen := make(map[string]bool)

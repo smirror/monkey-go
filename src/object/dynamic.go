@@ -10,7 +10,7 @@ type DynamicValue struct {
 	value Object
 }
 func (d *DynamicValue) Type() ObjectType {return "DYN"}
-func (d *DynamicValue) Inspect() string {return "dyn "+d.contract.Name()+"("+d.value.Inspect()+")"}
+func (d *DynamicValue) Inspect() string {return d.contract.DynamicName()+"("+d.value.Inspect()+")"}
 func (d *DynamicValue) Contract() *types.Interface {return d.contract}
 func (d *DynamicValue) Layout() *types.Type {return d.layout}
 func (d *DynamicValue) Value() Object {return d.value}

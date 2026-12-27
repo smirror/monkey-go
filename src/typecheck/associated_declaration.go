@@ -1,7 +1,9 @@
 package typecheck
 
 import (
+	"fmt"
 	"monkey-go/src/ast"
+	"monkey-go/src/diagnostic"
 	"monkey-go/src/types"
 )
 
@@ -25,12 +27,28 @@ func (c *checker) associatedDeclaration(node *ast.LetStatement, ret *returns) *t
 		c.errorAt(node.Span(), "associated function requires a callable declaration")
 		return nil
 	}
+	c.warnTypedSelf(node, fn)
 	typ := c.let(node, ret)
 	if len(fn.TypeParameters) == 0 && typ.Kind() == types.Quantified {
 		c.errorAt(node.Span(), "associated function requires a closed signature or explicit type parameters")
 		return nil
 	}
 	return typ
+}
+
+func (c *checker) warnTypedSelf(node *ast.LetStatement, fn *ast.FunctionLiteral) {
+	if len(fn.Parameters) == 0 || fn.Parameters[0].Annotation == nil {
+		return
+	}
+	first := fn.Parameters[0]
+	if first.Value != "self" || first.Context != nil {
+		return
+	}
+	c.result.Warnings = append(c.result.Warnings, diagnostic.Diagnostic{
+		Kind: diagnostic.Warning, Span: first.Token.Span,
+		Message: fmt.Sprintf("typed 'self' declares the associated function '%s.%s'. Rename the parameter to keep this call, or remove its type annotation for an instance method.",
+			node.AssociatedType.Token.Literal, node.AssociatedName.Literal),
+	})
 }
 
 func (c *checker) associatedOwner(node *ast.LetStatement, family *types.Nominal) *types.Type {

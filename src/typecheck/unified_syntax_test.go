@@ -51,11 +51,10 @@ func TestUnifiedTagsAndConversions(t *testing.T) {
 		{"i64(\"42\")","i64"},
 		{"u128(\"340282366920938463463374607431768211455\")","u128"},
 		{"f64(true)","f64"},
-		{"String(42)","String"},
 		{"int(-3.9)","i64"},
 		{"float(true)","f64"},
 		{"string(42)","String"},
-		{"alias Byte=u8; Byte(255)","u8"},
+		{"u8(255)","u8"},
 		{"let i64=fn(x:Bool){x}; i64(true)","Bool"},
 	}{
 		t.Run(tc.source,func(t *testing.T){checkType(t,tc.source,tc.want)})
@@ -68,6 +67,7 @@ func TestUnifiedTagsAndConversions(t *testing.T) {
 		{"Result.Ok()","wrong number of arguments"},
 		{"i64(true,false)","wrong number of arguments"},
 		{"i64([1])","cannot convert"},
+		{"String(42)","use string(value)"},
 		{"u8.from(42)","unknown type member"},
 		{"struct N{value:i64}; N(1)","not a scalar conversion target"},
 		{"let Option=1; Option.Some(42)","ambiguous member qualifier"},

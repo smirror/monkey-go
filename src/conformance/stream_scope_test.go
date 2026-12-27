@@ -92,6 +92,6 @@ func TestStreamUseTypes(t *testing.T) {
 			t.Fatal(src, got)
 		}
 	}
-	checkValue(t, `type Meter=i64;method Meter.use(self)->Meter{self+1};Meter(41).use()`, "Meter(42)")
+	checkValue(t, `type Meter i64;method Meter.use(self)->Meter{self+1};Meter(41).use()`, "Meter(42)")
 	checkValue(t, `fn use(n){n+1};use(41)`, "42")
 }

@@ -315,8 +315,7 @@ func (p *returnPaths) operands(expr ast.Expression) bool {
 		}
 		return live
 	case *ast.SliceExpression:
-		live := p.nextOperand(p.expression(n.Left) != nil, n.Start)
-		return p.nextOperand(live, n.Stop)
+		return p.slicePaths(n)
 	case *ast.PropagateExpression:
 		// Propagation requires an explicitly annotated result, not inferred here.
 		return p.expression(n.Operand) != nil
@@ -346,6 +345,25 @@ func (p *returnPaths) detachedBlock(block *ast.BlockStatement) {
 		p.block(block)
 		p.explicit = exits
 	}
+}
+
+func (p *returnPaths) slicePaths(n *ast.SliceExpression) bool {
+	receiver := p.expression(n.Left)
+	if receiver == nil {
+		for _, bound := range n.Bounds() {
+			p.skippedOperand(bound)
+		}
+		return false
+	}
+	if n.Indexed() && receiver.Kind() == types.None {
+		return true
+	}
+	optional := n.Indexed() && noneAlternative(receiver, true).Kind() == types.None
+	boundsLive := true
+	for _, bound := range n.Bounds() {
+		boundsLive = p.nextOperand(boundsLive, bound)
+	}
+	return boundsLive || optional
 }
 
 // The remaining operands still need Never hints even when an earlier

@@ -20,17 +20,17 @@ func TestRecoverableNumericParsing(t *testing.T){
 		}
 	}
 	s:=NewSession(Options{Typed:true})
-	executeTypedWant(t,s,`alias Byte=u8; Byte.parse("255")`,"Ok(255)")
+	executeTypedWant(t,s,`u8.parse("255")`,"Ok(255)")
 	executeTypedWant(t,s,`fn doubled(s:String)->Result<i64,String>{let n=i64.parse(s)?;ok(n*2)}; (doubled("21"),doubled("bad"))`,"(Ok(42), Err(invalid_syntax))")
 	executeTypedWant(t,s,`enum E{parse(String)}; E.parse("text")`,"E.parse(text)")
-	executeTypedWant(t,s,`type Score=u8; let parseScore=Score.parse; parseScore("42")`,"Ok(Score(42))")
+	executeTypedWant(t,s,`type Score u8; let parseScore=Score.parse; parseScore("42")`,"Ok(Score(42))")
 	executeTypedWant(t,s,`parseScore("256")`,"Err(overflow)")
 	typedFailureWant(t,s,`let i64=[1]; i64.parse("1")`,"ambiguous member qualifier")
 	executeTypedWant(t,s,`i64.parse("7")`,"Ok(7)")
 }
-func TestRecoverableNumericParseModuleAlias(t *testing.T){
-	files:=memoryModules{"lib.mk":`alias Byte=u8; {"Byte":Byte}`}
+func TestRecoverableNumericParseModuleType(t *testing.T){
+	files:=memoryModules{"lib.mk":`type Byte u8; {"Byte":Byte}`}
 	s:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:files}})
-	executeTypedWant(t,s,`let lib=import("lib.mk"); (lib.Byte.parse("255"),lib.Byte.parse("256"))`,"(Ok(255), Err(overflow))")
-	executeTypedWant(t,s,`let parseByte=lib.Byte.parse; (parseByte("255"),parseByte("256"))`,"(Ok(255), Err(overflow))")
+	executeTypedWant(t,s,`let lib=import("lib.mk"); (lib.Byte.parse("255"),lib.Byte.parse("256"))`,"(Ok(Byte(255)), Err(overflow))")
+	executeTypedWant(t,s,`let parseByte=lib.Byte.parse; (parseByte("255"),parseByte("256"))`,"(Ok(Byte(255)), Err(overflow))")
 }

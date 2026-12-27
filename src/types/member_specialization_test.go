@@ -57,9 +57,7 @@ func TestOwnerConstantExports(t *testing.T) {
 	family, _ := NewGenericStruct("Box", []*Type{x}, []Field{{Name: "x", Type: x}})
 	number, _ := family.Apply(I64)
 	body, _ := Apply(Array, x)
-	aliasTarget, _ := family.Apply(x)
-	alias, _ := NewAliasTemplate([]*Type{x}, aliasTarget)
-	for _, owner := range []ExportedType{{Closed: number}, {Generic: family}, {Alias: alias}} {
+	for _, owner := range []ExportedType{{Closed: number}, {Generic: family}} {
 		members := ModuleMembers{Associated: []ModuleAssociated{{Owner: family.ID(), Name: "Empty", Type: body}, {Owner: family.ID(), Name: "N", Type: I64}}}
 		exports := map[string]ExportedType{"Owner": owner}
 		if _, err := NewModuleNamespaceWithMembers("lib", nil, exports, members); err != nil {

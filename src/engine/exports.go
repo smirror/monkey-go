@@ -55,7 +55,7 @@ func declarationSites(stmts []ast.Statement) map[string]token.Span {
 	for _, stmt := range stmts {
 		var name token.Token
 		switch n := stmt.(type) {
-		case *ast.TypeAliasStatement:
+		case *ast.TypeStatement:
 			name = n.Name
 		case *ast.InterfaceStatement:
 			name = n.Name
@@ -93,8 +93,6 @@ func typeSignature(name string, entry types.ExportedType) string {
 		return "interface " + name
 	case entry.Generic != nil:
 		return "type " + name + typeParameters(entry.Generic.Parameters())
-	case entry.Alias != nil:
-		return "alias " + name + typeParameters(entry.Alias.Parameters()) + " = " + typecheck.SourceType(entry.Alias.Target())
 	default:
 		display := typecheck.SourceType(entry.Closed)
 		if display == name {

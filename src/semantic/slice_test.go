@@ -15,4 +15,6 @@ func TestSliceResolvesAllBoundsInCallerScope(t *testing.T) {
 	}
 	accepted(t, "let a=[1]; a[if(true){let lo=0;lo}else{0}:lo+1]; lo", nil)
 	assertDiagnostic(t, "let a=[1]; a[missing:]", "identifier not found")
+	assertDiagnostic(t, "let m=[1;2]; m[:,0:missing]", "identifier not found")
+	accepted(t, "let m=[1;2]; let x=0; m[x:x,x:x]", nil)
 }

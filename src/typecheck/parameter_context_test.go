@@ -39,7 +39,7 @@ func TestNestedParameterContexts(t *testing.T) {
 		{"fn s(x){x[1:]};s(\"abc\")", "String"},
 		{"fn id(x){x};fn run(g){g(1)};run(id)", "i64"},
 		{"struct P{x:i64};method P.get(self){self.x};fn get(p){p.get()};get(P{x:3})", "i64"},
-		{"type Id=i64;method Id.base(self){i64(self)};fn read(x){x.base()};read(Id(1))", "i64"},
+		{"type Id i64;method Id.base(self){i64(self)};fn read(x){x.base()};read(Id(1))", "i64"},
 		{"enum Value{A(i64),B};fn read(x){match x{Value.A(n)=>n,Value.B=>0}};read(Value.A(1))", "i64"},
 	} {
 		t.Run(tc.source, func(t *testing.T) { checkType(t, tc.source, tc.want) })

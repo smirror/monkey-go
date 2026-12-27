@@ -37,7 +37,7 @@ func TestSequenceOperands(t *testing.T) {
 func TestInvalidSequenceOperands(t *testing.T) {
 	p := Program{}
 	for _, inst := range []Instruction{
-		{Sequence, 255}, {Sequence, 0}, {IndexStart, 0}, {UpdateDense, MaxStack + 1}, {IndexGuard, 0}, {IndexGuard, 2},
+		{Sequence, 255}, {Sequence, 0}, {IndexStart, 0}, {UpdateDense, MaxStack + 1}, {IndexGuard, 0}, {IndexGuard, 2}, {SliceGuard, 0}, {SliceGuard, 2},
 	} {
 		if p.validateOperand(inst, 0, 2) == nil {
 			t.Fatal(inst)

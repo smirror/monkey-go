@@ -376,10 +376,9 @@ float(true)      // 1.0
 string(1.0)      // "1.0"
 string(false)    // "false"
 
-// Explicit destination type names are equivalent.
+// The numeric conversions also accept explicit destination type names.
 i64(-3.9)        // -3
 f64(true)        // 1.0
-String(1.0)      // "1.0"
 ```
 
 All four functions take exactly one argument. `type(value)` returns the
@@ -388,14 +387,18 @@ stable uppercase runtime type name (for example, `INTEGER`, `FLOAT`,
 `RANGE`, `OPTION`, `RESULT`, `DEFINED`, or `UNIT`). It does not create type objects or perform
 static type checking.
 
-The standard conversion functions `int(value)`, `float(value)` and
-`string(value)` are equivalent to `i64(value)`, `f64(value)` and
-`String(value)` respectively. The lowercase forms are standard names,
-not deprecated compatibility aliases. `String` remains the type name in
-annotations. Both spellings use the same conversion, range and rounding
-rules.
+`int(value)` and `i64(value)` use the same signed 64-bit conversion.
+`float(value)` and `f64(value)` use the same binary64 conversion. Both
+spellings are supported, with identical range and rounding rules. Use
+`int`, `float` or `string` when a function value is needed, for example
+`["1", "2"].map(int)`. Numeric type names are not function values.
 
-| Input | `int(value)` / `i64(value)` | `float(value)` / `f64(value)` | `string(value)` / `String(value)` |
+For text, replace the former `String(value)` conversion with `string(value)`.
+Keep `String` in type annotations, as in `let label: String = string(42)`.
+A user-defined function named `String` remains an ordinary function. If a
+local binding shadows `string`, rename that binding before migrating calls.
+
+| Input | `int(value)` / `i64(value)` | `float(value)` / `f64(value)` | `string(value)` |
 |---|---|---|---|
 | i64 | Same value | binary64 rounding (nearest, ties to even) | Signed decimal |
 | f64 | Truncate toward zero; checked int64 bounds | Same finite value | Shortest round-tripping decimal, retaining Float syntax |

@@ -25,6 +25,8 @@ func TestSyntaxDiagnosticsIdentifyTheOffendingToken(t *testing.T) {
 		{"0o8", "could not parse \"0o8\" as integer", position(0, 1, 1), position(3, 1, 4)},
 		{"interface R { a(self)->i64; b(self)->i64 }", "replace ';' with ',' between interface methods", position(26, 1, 27), position(27, 1, 28)},
 		{"interface R { a(self)->i64; }", "remove the trailing ';' after the last interface method", position(26, 1, 27), position(27, 1, 28)},
+		{"interface R { A; B }", "replace ';' with ',' between embedded interfaces", position(15, 1, 16), position(16, 1, 17)},
+		{"interface R { A, }", "remove the trailing ',' after the last embedded interface", position(15, 1, 16), position(16, 1, 17)},
 		{"let = 1", "expected next token to be IDENT, got = instead.", position(4, 1, 5), position(5, 1, 6)},
 		{"let x = @;", "illegal token \"@\"", position(8, 1, 9), position(9, 1, 10)},
 		{"fn(@) {}", "illegal token \"@\"", position(3, 1, 4), position(4, 1, 5)},

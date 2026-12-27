@@ -24,11 +24,30 @@ the next one.
 
 Identifiers start with an ASCII letter or underscore; subsequent characters may
 also be ASCII digits.
-Reserved words are fn, macro, let, const, true, false, if, else, return, for, in, while,
-break, continue and match. lazy, ident and mut are contextual modifiers/annotations, not
-reserved globally. null is an ordinary identifier, not a literal. The
-empty parenthesized expression () is the Unit literal, including whitespace
-or comments between delimiters. It is not an empty tuple.
+Reserved words are `fn`, `macro`, `let`, `const`, `true`, `false`, `if`,
+`else`, `return`, `for`, `in`, `while`, `break`, `continue` and `match`.
+`null` is an ordinary identifier, not a literal. The empty parenthesized
+expression `()` is the Unit literal, including whitespace or comments
+between delimiters. It is not an empty tuple.
+
+A **contextual word** is still an identifier outside the syntax that gives
+it a special meaning. For example, `let mut = 42` binds an immutable value
+named `mut`, whereas `let mut x = 42` makes `x` mutable.
+
+| Words | Special use | Ordinary use |
+| --- | --- | --- |
+| `struct`, `enum`, `interface` | Declare a named record, enumeration or interface | `let struct = 42` |
+| `type` | Declare a distinct type: `type UserId i64` | `type(x)` calls a function |
+| `method`, `impl` | Introduce a method or implementation with a receiver type | `fn impl<T>(x: T) { x }; impl<i64>(42)` |
+| `mut`, `lazy` | Modify bindings or parameters (`lazy` marks a by-name parameter) | `fn(lazy, mut) { lazy + mut }` |
+| `dyn` | Introduce a dynamic interface type such as `dyn Reader` | `let dyn = 42` |
+| `ident`, `expr` | Specify a macro parameter's syntax | `let expr = 42` |
+
+In particular, at the start of a statement `method<T>` or `impl<T>`
+followed by a receiver name can start a declaration. A following `(`
+instead starts a call. Reserving these names would simplify that lookahead
+but reject existing generic functions. The other declaration words need
+only the next identifier to distinguish a declaration from a value use.
 
 Line comments begin with // and terminate at a newline. Nested block comments
 begin with /* and end with */. Comment syntax inside a string is literal; string
@@ -120,7 +139,7 @@ type       = atom { "|" atom }
 atom       = primary { "?" }
 primary    = [ module "." ] name [ "[" type { "," type } "]" ]
            | "Tensor" "[" type "," rankLiteral "]"
-           | "dyn" contract
+           | "dyn" ( contract | "(" contract { "+" contract } ")" )
            | "[" type [ ";" ] "]"
            | "{" type ":" type "}"
            | "(" [ type [ "," [ type { "," type } [ "," ] ] ] ] ")"
@@ -135,7 +154,8 @@ fn(lazy i64) -> String, (fn(i64) -> i64) | None.
 The collection and Option shorthand is normalized to the existing named type
 constructors: `[T]` = `Array<T>`, `[T;]` = `Matrix<T>`, `{K: V}` = `HashMap<K,V>`,
 `(A, B)` = `Tuple<A,B>`, `T?` = `Option<T>`.
-Both spellings are valid; there is no new runtime type or nullable reference.
+`Tensor<T,1>` and `Tensor<T,2>` also resolve to `Array<T>` and `Matrix<T>`,
+respectively. These spellings do not introduce new runtime types or nullable references.
 `[T;]` denotes a rectangular rank-two Matrix, not a fixed-length Array.
 `[[T]]` remains an Array of Arrays. `[T; N]` is not a type annotation.
 `()` denotes Unit, `(T)` groups, and `(T,)` denotes a singleton tuple.
@@ -463,7 +483,8 @@ unused argument is neither expanded nor executed. Repeated occurrences
 execute independently. Macro parameter annotations describe syntax.
 `name: ident` accepts only an identifier and can substitute a binding
 position. `value: expr` and plain `value` both accept an expression,
-including in quoted macros. Introduced names are hygienic, private to the
+including in quoted macros. Refer to a parameter by its name in the template;
+there is no `$name` parameter or substitution syntax. Introduced names are hygienic, private to the
 expansion; caller argument syntax keeps its context; free template names
 resolve at the top-level definition environment. Macro expansion does not
 create a function control boundary. Recursive expansion is bounded (32
@@ -670,13 +691,16 @@ the callback exits, including on a diagnostic.
 
 ## 8. Module loading
 
+A module can mark named top-level declarations with the contextual word
+`export` or provide a final literal export map, but not both.
+`export fn add(a, b) { a + b }` publishes `add` just like a private declaration followed
+by `{"add": add}`. Ordinary identifiers named `export` remain valid.
 This example uses the unchecked interpreter. For checked execution use
 [typed module exports](typed-modules.md) and dot access.
 
 ```monkey
 // math.mk
-let add = fn(a, b) { a + b };
-{"add": add}
+export fn add(a, b) { a + b }
 ```
 
 ```monkey
@@ -735,20 +759,20 @@ The following features have focused reference pages. HashMap display order,
 host timing and allocation, and unspecified evaluation order are not
 portable program guarantees.
 
-### Type alias declarations
+### Independent type declarations
 
-`alias Name = Type` introduces a transparent alias in checked source.
-Generic aliases such as `alias Rows<T> = [[T]]` require explicit arguments.
-`type Name = Base` introduces a distinct nominal identity, including for
-closed composite and callable bases. Migrate old aliases from `type` to
-`alias`. See [type declarations](type-declarations.md) for supported bases,
-operations and conversion rules.
+`type Name Base` introduces a distinct nominal identity in checked source,
+including for closed composite and callable bases. The `=` form, transparent
+aliases and generic independent declarations are not supported. A typed
+value does not convert implicitly to or from its base. `underlying(x)`
+explicitly returns the immediate base value. See [type declarations](type-declarations.md)
+for migration, supported bases, operations and conversion rules.
 Nominal types and contracts use their own declaration keywords:
 `struct Name { ... }`, `enum Name { ... }` and `interface Name { ... }`.
 A type declaration is not a value binding; `type(value)` retains its builtin meaning.
 See [type declarations](type-declarations.md).
 
-### Array and String value slices
+### Array, String and Matrix value slices
 
 `a[start:stop]` selects a half-open interval of an Array or String.
 Both endpoints are optional: start defaults to zero, stop to the
@@ -776,19 +800,40 @@ covering at least half the original base, copies small ranges, and flattens
 nested views. Strings materialize their selected code points. Array storage
 policy defaults are unchanged.
 
-The interpreter in both modes and the checked VM support Array and String bracket slices.
+After a lookup, `a[i][:]` selects the entire row and `a[i][lo:hi]` selects
+part of it. If the lookup is absent, the result is None and neither bound
+runs. A present but empty slice is still an Array or String. This does not
+unwrap stored Option values.
+
+A Matrix accepts a pair of ranges in row, column order. Each range clips
+independently using the same rules. Both dimensions are preserved, even if
+either is zero. The result is a Matrix, not a nested Array.
+
+```monkey
+let rows = [[1, 2], [3, 4]]
+rows[1][:]      // [3, 4]
+rows[9][1/0:]   // None; the bound is skipped
+let m = [1, 2, 3; 4, 5, 6; 7, 8, 9]
+m[0:3, 0:3]     // all three rows and columns
+m[1:, :-1]      // [4, 5; 7, 8]
+m[:, 2:1]       // Matrix(3, 0)
+```
+
+The interpreter in both modes and the checked VM support these bracket slices.
 Array, Matrix and Tensor also expose `sliceAxis(axis,start,stop)`.
-Step syntax, slice assignment, multi-axis bracket slicing and constant
+Step syntax, mixed coordinate/range pairs, slice assignment and constant
 folding of bracket slices are unsupported. For the verifier's separate
 `sliceAxis` subset see [SMT verification](verification.md).
 
 ### Subscripts and indexed value updates
 
-A single pair of brackets contains one or more comma-separated coordinates:
-`array[i]`, `matrix[i, j]`, `tensor[i, j, k]`. Consecutive value subscripts
-such as `matrix[i][j]` are syntax errors. Nested array literals remain valid;
-a single subscript may still retrieve a row from a nested Array. A distinct
-rectangular Matrix requires exactly two coordinates.
+Commas and consecutive brackets describe the same coordinate path:
+`a[i][j]`, `(a[i])[j]` and `a[i, j]` are equivalent. The forms can mix,
+as in `rows[i][key, j]`. For nested Arrays and HashMaps, consecutive
+brackets show the nesting. For rectangular data, prefer `m[i, j]` and
+`t[i, j, k]`. A Matrix still requires exactly two coordinates; `m[i][j]`
+does not fetch or allocate an intermediate row. A nested Array, by
+contrast, supports `a[i]` on its own.
 
 For reads, the receiver is evaluated once, followed by the coordinates in
 order. Each intermediate lookup must be present; absence returns None without
@@ -797,7 +842,8 @@ The last coordinate uses the ordinary direct-index contract.
 Array and HashMap update paths must have a mutable root binding. They
 rebuild the changed path, evaluate indices and RHS at most once, and return
 the new leaf value. See [value updates](value-updates.md) for failure and map
-insertion rules. Range/slice selectors (for example `matrix[0:3, 0:3]`) are not supported.
+insertion rules. A slice can precede an index path (`a[1:][0]`) or follow
+one (`a[i][:]`). Use `m[r0:r1, c0:c1]` for a rectangular Matrix slice.
 
 ### Checked failure propagation
 
@@ -869,10 +915,15 @@ explicitly if desired. See [user-defined methods](user-methods.md).
 
 ### Type members
 
-An inherent `impl Type { ... }` block can declare associated functions
-and constants. Access them through the type, for example `Point.origin()`
-or `Point.DEFAULT_X`. An associated function can be passed as a value. See
-[member access](member-access.md) for generic owners and module exports.
+An inherent `impl Type { ... }` block can declare instance methods,
+associated functions and constants. In `impl Point`, `get(self)` declares
+an instance method called as `p.get()`. A typed first parameter such as
+`get(self: Point)` declares an associated function called as `Point.get(p)`
+and triggers a warning in `check --types`. Use `get(point: Point)` to make
+the explicit argument clear. Access constants through the type, as in
+`Point.DEFAULT_X`. An associated function can be passed as a value. See
+[member access](member-access.md#inherent-implementations) for examples,
+generic owners and module exports.
 
 ### Fixed-width numeric values
 
@@ -898,7 +949,18 @@ An [empty impl on a built-in type](interface-constraints.md#explicit-implementat
 can register a matching `len` or `iter` operation in the contract's own module. A bare interface name
 is a bound. An explicit [dynamic interface](dynamic-interface.md) such as
 `dyn Reader` packages a value with its checked implementation. Use
-`T: Reader + Writer` for multiple [constraints](interface-constraints.md).
+`dyn (Reader + Writer)` to require both implementations at runtime. Distinct
+components with a method name in common are a type error, regardless of
+signature. Generic bounds use `T: Reader + Writer` and retain their existing
+[compatibility rules](interface-constraints.md).
+
+A [named composition](interface-constraints.md#named-composition) such as
+`interface ReadWriter { Reader, Writer }` abbreviates the same contracts in
+`T: ReadWriter` and `dyn ReadWriter`. List only previously declared interface
+names, optionally module-qualified, with no trailing comma. Compositions
+flatten nested names, ignore repeated nominal components and reject method
+names shared by distinct components. Separate implementations suffice;
+`impl Type: ReadWriter { ... }` registers both components in one block.
 
 Generic nominal types use angle brackets: `struct Box<T> { value: T }` and
 `enum Choice<T> { Empty, Value(T) }`. See [named types](type-declarations.md)
@@ -914,4 +976,7 @@ The standard prelude provides `some(value)`, `none()`, `ok(value)` and
 `err(value)` as short constructors equivalent to `Option.Some(value)`,
 `Option.None`, `Result.Ok(value)` and `Result.Err(value)`. Qualified
 constructors remain available even when a short name is shadowed.
-Both forms reuse the same tag representations.
+Both forms reuse the same tag representations. Use the qualified forms
+when construction and matching should use the same name. Bare `Some`,
+`None`, `Ok` and `Err` denote tags in patterns, not built-in constructors
+in expressions. See [constructing and matching tags](pattern-matching.md#constructing-and-matching-tags).
