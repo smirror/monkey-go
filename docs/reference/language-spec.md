@@ -187,6 +187,13 @@ let fns = (make(), make());
 ((make())<String>("a"), fns[0]<i64>(42))
 ```
 
+For a call result or index with **multiple** explicit type arguments,
+write a final comma before `>`: `make()<i64, Bool,>(42, true)`. Without
+it, `[one()<x,y>(0)]` still means `[one() < x, y > (0)]`, two comparisons.
+This also applies inside a call's argument list. A single type such as
+`Tuple<i64,Bool>` has no outer separator. Named calls and field selections
+keep their existing optional trailing comma.
+
 The callee is evaluated once before its arguments. Use `fs[i](42)` for an
 ordinary indexed call. A constant in-range tuple index is definite. An Array
 or HashMap lookup can be missing: handle `None` before calling, even with

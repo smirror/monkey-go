@@ -23,7 +23,7 @@ func (p *Parser) restore(checkpoint parseCheckpoint) {
 	*p.l = checkpoint.lexer
 }
 
-func (p *Parser) tryTypeArgumentCall(left ast.Expression, allowQualifier bool) *ast.IndexExpression {
+func (p *Parser) tryTypeArgumentCall(left ast.Expression, named bool) *ast.IndexExpression {
 	if p.curToken.Span.End.Offset != p.peekToken.Span.Start.Offset {
 		return nil
 	}
@@ -34,8 +34,8 @@ func (p *Parser) tryTypeArgumentCall(left ast.Expression, allowQualifier bool) *
 		return nil
 	}
 	bracket := p.curToken
-	args := p.parseTypeArgumentList()
-	if len(args) == 0 || !p.validBracketCall(allowQualifier) {
+	args := p.parseTypeArgumentList(named)
+	if len(args) == 0 || !p.validBracketCall(named) {
 		p.restore(before)
 		return nil
 	}
@@ -55,7 +55,7 @@ func (p *Parser) validBracketCall(allowQualifier bool) bool {
 	return p.peekTokenIs(token.LPAREN) || (allowQualifier && p.peekTokenIs(token.DOT))
 }
 
-func (p *Parser) parseTypeArgumentList() []*ast.TypeExpression {
+func (p *Parser) parseTypeArgumentList(named bool) []*ast.TypeExpression {
 	var args []*ast.TypeExpression
 	for {
 		p.nextToken()
@@ -67,6 +67,13 @@ func (p *Parser) parseTypeArgumentList() []*ast.TypeExpression {
 		if !p.moreListItems(token.GT) {
 			break
 		}
+	}
+	// For computed callees, preserve the outer list in [one()<x,y>(0)].
+	// A final comma before '>' cannot start a comparison operand. Count
+	// only top-level type arguments; nested types own their separators.
+	needsFinalComma := !named && len(args) > 1
+	if needsFinalComma && !p.curTokenIs(token.COMMA) {
+		return nil
 	}
 	if !p.closeAngle() {
 		return nil

@@ -19,7 +19,7 @@ func TestComputedExplicitSignature(t *testing.T) {
 	checkType(t, makeID+`let fns=(make(),make());fns[0]<i64>(42)`, "i64")
 	checkType(t, `fn stop()->Never{stop()};stop()<i64>(0)`, "Never")
 	reject(t, makeID+`make()<String>(1)`, "cannot assign i64 to String")
-	reject(t, makeID+`make()<i64,Bool>(0)`, "type arguments")
+	reject(t, makeID+`make()<i64,Bool,>(0)`, "type arguments")
 	reject(t, makeID+`let fs=[make()];fs[0]<i64>(1)`, "handle None")
 	reject(t, `fn f(){1};f()<i64>(1)`, "generic callable")
 }
