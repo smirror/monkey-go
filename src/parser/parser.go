@@ -69,6 +69,7 @@ type Parser struct {
 
 	errors      []string
 	diagnostics []Diagnostic
+	holes       []*ast.HoleExpression
 	loopDepth   int
 	loopLabels  []ast.LoopLabel
 	blockHeader bool // a bare brace terminates an unparenthesized control header
@@ -81,6 +82,8 @@ func prefixParseFn(t token.TokenType) func(*Parser) ast.Expression {
 	switch t {
 	case token.IDENT:
 		return (*Parser).parseIdentifier
+	case token.QUESTION:
+		return (*Parser).parseHoleExpression
 	case token.COMPLEMENT, token.BANG, token.MINUS:
 		return (*Parser).parsePrefixExpression
 	case token.LPAREN:
@@ -307,6 +310,24 @@ func (p *Parser) parseIdentifier() ast.Expression {
 		return record
 	}
 	return identifier(p.curToken)
+}
+
+// Holes returns source occurrences before expansion can discard a macro
+// definition or an unused argument. Like Diagnostics, it is read-only.
+func (p *Parser) Holes() []*ast.HoleExpression { return p.holes }
+
+func (p *Parser) parseHoleExpression() ast.Expression {
+	question := p.curToken
+	if !p.expectPeek(token.IDENT) {
+		return nil
+	}
+	if question.Span.End.Offset != p.curToken.Span.Start.Offset {
+		p.addError("hole name must immediately follow '?'", p.curToken)
+		return nil
+	}
+	hole := &ast.HoleExpression{Token: question, Name: p.curToken.Literal}
+	p.holes = append(p.holes, hole)
+	return hole
 }
 
 func (p *Parser) noPrefixParseFnError(t token.TokenType) {

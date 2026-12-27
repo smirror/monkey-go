@@ -9,6 +9,11 @@ func (r *resolver) expression(node ast.Expression, ctx context) {
 	switch node := node.(type) {
 	case nil, *ast.IntegerLiteral, *ast.WideIntegerLiteral, *ast.FloatLiteral, *ast.Boolean, *ast.StringLiteral, *ast.UnitLiteral:
 		// Literal types are assigned by the subsequent type checker.
+	case *ast.HoleExpression:
+		if r.result.HoleScopes == nil {
+			r.result.HoleScopes = make(map[*ast.HoleExpression]map[string]BindingID)
+		}
+		r.result.HoleScopes[node] = r.holeScope(ctx)
 	case *ast.Identifier:
 		r.reference(node, Read, ctx)
 	case *ast.PrefixExpression:

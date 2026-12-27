@@ -230,6 +230,8 @@ func copyLiteral(node Expression, visit Modifier) Expression {
 	switch n := node.(type) {
 	case *Identifier:
 		return copyIdentifier(n, visit)
+	case *HoleExpression:
+		return copyValue(n)
 	case *IntegerLiteral:
 		return copyValue(n)
 	case *WideIntegerLiteral:

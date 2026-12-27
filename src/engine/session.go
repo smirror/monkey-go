@@ -13,6 +13,7 @@ import (
 	"monkey-go/src/object"
 	"monkey-go/src/parser"
 	"monkey-go/src/programio"
+	"monkey-go/src/token"
 	"monkey-go/src/typecheck"
 	"slices"
 )
@@ -85,7 +86,7 @@ func (s *Session) Execute(filename, source string) Result {
 	if s.typedState != nil {
 		return s.executeTyped(filename, source)
 	}
-	program, diagnostics := prepare(filename, source, s.macroEnv)
+	program, diagnostics := prepareUntyped(filename, source, s.macroEnv)
 	if len(diagnostics) != 0 {
 		return Result{Diagnostics: diagnostics}
 	}
@@ -96,25 +97,62 @@ func (s *Session) Execute(filename, source string) Result {
 	return Result{Value: value}
 }
 
-// Check parses and expands source in a fresh macro environment, without
-// evaluating it. It does not perform static type or runtime name checking.
+// Check parses and expands source in a fresh macro environment and rejects
+// unresolved holes. It does not evaluate, check types or resolve names.
 func Check(filename, source string) []diagnostic.Diagnostic {
-	_, diagnostics := prepare(filename, source, object.NewEnvironment())
+	_, diagnostics := prepareUntyped(filename, source, object.NewEnvironment())
 	return diagnostics
 }
 
-func prepare(filename, source string, macros *object.Environment) (ast.Node, []diagnostic.Diagnostic) {
+// Dynamic sessions skip type checking. Reject every source hole before
+// registering macros or evaluating any part of the program.
+func prepareUntyped(filename, source string, macros *object.Environment) (*ast.Program, []diagnostic.Diagnostic) {
+	program, _, reports := prepare(filename, source, macros, false)
+	return program, reports
+}
+
+func prepare(filename, source string, macros *object.Environment, typed bool) (*ast.Program, []*ast.HoleExpression, []diagnostic.Diagnostic) {
 	p := parser.New(lexer.NewWithFilename(filename, source))
 	program := p.ParseProgram()
 	if diagnostics := p.Diagnostics(); len(diagnostics) != 0 {
-		return nil, diagnostics
+		return nil, nil, diagnostics
+	}
+	holes := p.Holes()
+	if !typed && len(holes) > 0 {
+		return nil, nil, holeDiagnostics(holes, nil)
 	}
 	evaluator.DefineMacros(program, macros)
 	expanded, err := evaluator.ExpandMacros(program, macros)
 	if err != nil {
-		return nil, []diagnostic.Diagnostic{macroDiagnostic(err)}
+		return nil, nil, []diagnostic.Diagnostic{macroDiagnostic(err)}
 	}
-	return expanded, nil
+	return expanded.(*ast.Program), holes, nil
+}
+
+// Macro expansion can discard an unused template or argument. Only add a
+// generic report for source sites the checker did not already diagnose.
+func rejectUnreportedHoles(checked *typecheck.Result, holes []*ast.HoleExpression) {
+	if len(holes) != 0 {
+		checked.Next = nil
+		checked.Diagnostics = append(checked.Diagnostics, holeDiagnostics(holes, checked.Holes)...)
+	}
+}
+
+func holeDiagnostics(holes []*ast.HoleExpression, typed []typecheck.TypedHole) []diagnostic.Diagnostic {
+	reported := make(map[token.Span]bool, len(typed))
+	for _, h := range typed {
+		reported[h.Span] = true
+	}
+	var reports []diagnostic.Diagnostic
+	for _, hole := range holes {
+		if !reported[hole.Span()] {
+			reports = append(reports, diagnostic.Diagnostic{
+				Kind: typecheck.DiagnosticKind, Span: hole.Span(),
+				Message: "unresolved typed hole " + hole.String(),
+			})
+		}
+	}
+	return reports
 }
 
 func macroDiagnostic(err error) diagnostic.Diagnostic {

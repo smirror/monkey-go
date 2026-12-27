@@ -103,7 +103,7 @@ func TestCheckedBytecodeRuntimeErrors(t *testing.T) {
 }
 
 func TestCompilerRejectsUnsupportedAndUncheckedSource(t *testing.T) {
-	for _, source := range []string{"1 + true", "fn<T>(x: T) -> T { 1 }", "["+strings.Repeat("1,",bytecode.MaxStack)+"1;]"} {
+	for _, source := range []string{"1 + true", "fn<T>(x: T) -> T { 1 }", "fn unused() { return 1; ?body }", "["+strings.Repeat("1,",bytecode.MaxStack)+"1;]"} {
 		t.Run(source, func(t *testing.T) {
 			if p, reports := compiler.Compile(engine.AnalyzeTypes("vm.mk", source)); p != nil || len(reports) == 0 {
 				t.Fatal("unsupported source compiled")
