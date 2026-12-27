@@ -2,29 +2,21 @@ package builtin
 
 import "monkey-go/src/object"
 
-// AndThen invokes a Result-returning callback only on success. OrElse
-// invokes one only on failure. Both preserve the inactive Result unchanged.
+// AndThen runs the callback on Some or Ok; OrElse runs it on None or Err.
 func AndThen(resolve ResolveCallback, args ...object.Object) object.Object {
-	if len(args) > 0 {
-		if _, ok := args[0].(*object.Option); ok {
-			return optionChain("andThen", true, resolve, args)
-		}
-	}
-	return chainResult("andThen", true, resolve, args)
+	return chainTagged("andThen", true, resolve, args)
 }
 
 func OrElse(resolve ResolveCallback, args ...object.Object) object.Object {
-	if len(args) > 0 {
-		if _, ok := args[0].(*object.Option); ok {
-			return optionChain("orElse", false, resolve, args)
-		}
-	}
-	return chainResult("orElse", false, resolve, args)
+	return chainTagged("orElse", false, resolve, args)
 }
 
-func chainResult(name string, onSuccess bool, resolve ResolveCallback, args []object.Object) object.Object {
+func chainTagged(name string, onSuccess bool, resolve ResolveCallback, args []object.Object) object.Object {
 	if len(args) != 2 {
 		return runtimeError("wrong number of arguments to `%s`. got=%d, want=2", name, len(args))
+	}
+	if option, ok := args[0].(*object.Option); ok {
+		return optionChain(name, onSuccess, resolve, option, args[1])
 	}
 	result, ok := args[0].(*object.Result)
 	if !ok {

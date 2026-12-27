@@ -64,11 +64,7 @@ func (p *Parser) parseTypeArgumentList() []*ast.TypeExpression {
 			return nil
 		}
 		args = append(args, typ)
-		if !p.peekTokenIs(token.COMMA) {
-			break
-		}
-		p.nextToken()
-		if p.angleCloserAhead() {
+		if !p.moreListItems(token.GT) {
 			break
 		}
 	}

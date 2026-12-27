@@ -37,11 +37,7 @@ func (p *Parser) parseArrayRow() []ast.Expression {
 			return nil
 		}
 		row = append(row, value)
-		if !p.peekTokenIs(token.COMMA) {
-			return row
-		}
-		p.nextToken()
-		if p.peekTokenIs(token.RBRACKET) {
+		if !p.moreListItems(token.RBRACKET) {
 			return row
 		}
 		p.nextToken()

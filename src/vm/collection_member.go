@@ -29,33 +29,28 @@ func (m *machine) collectionMember(operand uint32) *object.Error {
 	return m.push(m.collectionResult(spec.Name, args))
 }
 
-func (m *machine) collectionResult(name string,args []object.Object)object.Object{
+var callbackMembers = map[string]func(builtin.ResolveCallback, ...object.Object) object.Object{
+	"Iterator.unfold": builtin.Unfold,
+	"mapErr": builtin.MapErr,
+	"fold": builtin.Fold,
+	"find": builtin.Find,
+	"any": builtin.Any,
+	"all": builtin.All,
+	"use": builtin.StreamUse,
+	"sort": builtin.Sort,
+	"andThen": builtin.AndThen,
+	"orElse": builtin.OrElse,
+}
+
+func (m *machine) collectionResult(name string, args []object.Object) object.Object {
 	switch name {
-	case "Iterator.unfold":
-		return builtin.Unfold(m.resolveCallback,args...)
-	case "map","filter","flatMap":
-		return m.transformCollection(name,args)
-	case "mapErr":
-		return builtin.MapErr(m.resolveCallback,args...)
-	case "fold":
-		return builtin.Fold(m.resolveCallback,args...)
-	case "find":
-		return builtin.Find(m.resolveCallback,args...)
-	case "any":
-		return builtin.Any(m.resolveCallback,args...)
-	case "all":
-		return builtin.All(m.resolveCallback,args...)
-	case "use":
-		return builtin.StreamUse(m.resolveCallback,args...)
-	case "sort":
-		return builtin.Sort(m.resolveCallback,args...)
-	case "andThen":
-		return builtin.AndThen(m.resolveCallback,args...)
-	case "orElse":
-		return builtin.OrElse(m.resolveCallback,args...)
-	default:
-		return collectionValue(name,args)
+	case "map", "filter", "flatMap":
+		return m.transformCollection(name, args)
 	}
+	if invoke := callbackMembers[name]; invoke != nil {
+		return invoke(m.resolveCallback, args...)
+	}
+	return collectionValue(name, args)
 }
 
 func collectionValue(name string, args []object.Object) object.Object {

@@ -115,40 +115,41 @@ func allNumeric(t *types.Type) bool {
 
 func (c *checker) chainCollection(call *builtinInvocation) *types.Type {
 	value := c.builtinArg(call, 0, nil)
-	args := value.Arguments()
-	if value.Kind() == types.None {
-		var mapped *types.Type
-		if call.name == "and_then" {
-			mapped = c.callbackResult(call, []*types.Type{types.FreshVariable()}, nil)
-		} else {
-			mapped = c.callbackResult(call, nil, nil)
-		}
-		if mapped == nil || !isOption(mapped) {
-			c.errorAt(call.node.Span(), "%s callback must return Option", call.sourceName())
-			return nil
-		}
-		return mapped
-	}
-	if value.Kind() == types.Option {
-		if call.name == "and_then" {
-			mapped := c.callbackResult(call, []*types.Type{args[0]}, nil)
-			if mapped == nil || !isOption(mapped) {
-				c.errorAt(call.node.Span(), "andThen callback must return Option")
-				return nil
-			}
-			return mapped
-		}
-		mapped := c.callbackResult(call, nil, value)
-		if mapped == nil || !isOption(mapped) {
-			c.errorAt(call.node.Span(), "orElse callback must return Option")
-			return nil
-		}
-		return value
-	}
-	if value.Kind() != types.Result {
+	switch value.Kind() {
+	case types.None, types.Option:
+		return c.optionChain(call, value)
+	case types.Result:
+		return c.resultChain(call, value.Arguments())
+	default:
 		c.errorAt(call.node.Span(), "%s requires Result or Option", call.sourceName())
 		return nil
 	}
+}
+
+func (c *checker) optionChain(call *builtinInvocation, value *types.Type) *types.Type {
+	var input []*types.Type
+	var fallback *types.Type
+	if call.name == "and_then" {
+		item := typeArgument(value, types.Option, 0)
+		if item == nil {
+			item = types.FreshVariable()
+		}
+		input = []*types.Type{item}
+	} else if value.Kind() == types.Option {
+		fallback = value // orElse must also accept the original Some value.
+	}
+	mapped := c.callbackResult(call, input, fallback)
+	if !isOption(mapped) {
+		c.errorAt(call.node.Span(), "%s callback must return Option", call.sourceName())
+		return nil
+	}
+	if fallback != nil {
+		return fallback
+	}
+	return mapped
+}
+
+func (c *checker) resultChain(call *builtinInvocation, args []*types.Type) *types.Type {
 	index := 0
 	if call.name == "or_else" {
 		index = 1
@@ -171,8 +172,7 @@ func (c *checker) iteratorTerminal(call *builtinInvocation) *types.Type {
 		return nil
 	}
 	element := value.Arguments()[0]
-	switch call.name {
-	case "fold":
+	if call.name == "fold" {
 		initial := c.builtinArg(call, 1, nil)
 		if result := c.callbackResult(call, []*types.Type{initial, element}, initial); result == nil {
 			return nil
@@ -181,14 +181,12 @@ func (c *checker) iteratorTerminal(call *builtinInvocation) *types.Type {
 		// traversal returns the initial value unchanged. Keep that whole type
 		// even when the callback happens to return a narrower subtype.
 		return c.solver.Resolve(initial)
-	case "find":
-		c.callbackResult(call, []*types.Type{element}, types.Bool)
-		return construct(types.Option, element)
-	case "any", "all":
-		c.callbackResult(call, []*types.Type{element}, types.Bool)
-		return types.Bool
 	}
-	return nil
+	c.callbackResult(call, []*types.Type{element}, types.Bool)
+	if call.name == "find" {
+		return construct(types.Option, element)
+	}
+	return types.Bool
 }
 
 func (c *checker) callbackResult(call *builtinInvocation, input []*types.Type, wanted *types.Type) *types.Type {

@@ -139,11 +139,7 @@ func (p *Parser) parseNamedTypeArguments(named *ast.TypeExpression) *ast.TypeExp
 			return nil
 		}
 		named.Arguments = append(named.Arguments, arg)
-		if !p.peekTokenIs(token.COMMA) {
-			break
-		}
-		p.nextToken()
-		if p.angleCloserAhead() {
+		if !p.moreListItems(token.GT) {
 			break
 		}
 		if p.hasFixedSequenceRank(named) {
@@ -217,11 +213,7 @@ func (p *Parser) parseTypeParameters(fn *ast.TypeExpression) bool {
 		typ := p.parseCallableParameterType()
 		if typ == nil { return false }
 		fn.Parameters = append(fn.Parameters, ast.TypeParameter{Type: typ, ByName: byName})
-		if !p.peekTokenIs(token.COMMA) {
-			return true
-		}
-		p.nextToken()
-		if p.peekTokenIs(token.RPAREN) {
+		if !p.moreListItems(token.RPAREN) {
 			return true
 		}
 	}

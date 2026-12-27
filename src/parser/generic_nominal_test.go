@@ -10,8 +10,11 @@ func TestGenericNominalSyntax(t *testing.T) {
 	p := parseLocatedProgram(t, "struct Pair<A,B>{first:A,second:B}; enum Choice<T>{Empty,Value(T)}; Pair<i64,String>{first:1,second:\"x\"}; Choice<i64>.Value(1); match x{Choice<i64>.Value(v)=>v,Choice<i64>.Empty=>0}; method Pair<i64,String>.get(self){self.first}; impl Pair<i64,String>: Reader {read(self){self.first}}")
 	s := p.Statements[0].(*ast.StructStatement)
 	e := p.Statements[1].(*ast.EnumStatement)
-	if len(s.TypeParameters) != 2 || len(e.TypeParameters) != 1 || s.TypeParameters[1].String() != "B" {
-		t.Fatal("type parameters lost")
+	if len(e.TypeParameters) != 1 {
+		t.Fatal("enum type parameter lost")
+	}
+	if len(s.TypeParameters) != 2 || s.TypeParameters[1].String() != "B" {
+		t.Fatal("struct type parameters lost")
 	}
 	record := p.Statements[2].(*ast.ExpressionStatement).Expression.(*ast.RecordLiteral)
 	if record.Type.String() != "Pair<i64, String>" {

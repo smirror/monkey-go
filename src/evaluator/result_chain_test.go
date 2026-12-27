@@ -5,6 +5,20 @@ import (
 	"testing"
 )
 
+func TestReceiverCallbacks(t *testing.T) {
+	for _, source := range []string{
+		`some(1).map(fn(x){x+1}).andThen(fn(x){some(x*2)}) == some(4)`,
+		`none().orElse(fn(){some(1)}) == some(1)`,
+		`err("x").mapErr(fn(e){e.len()}) == err(1)`,
+		`[1,2,3].iter().fold(4,fn(a,x){a+x}) == 10`,
+		`[1,2,3].iter().find(fn(x){x>1}) == some(2)`,
+		`[1,0].iter().any(fn(x){1/x==1})`,
+		`![1,0].iter().all(fn(x){1/x==0})`,
+	} {
+		t.Run(source, func(t *testing.T) { testBooleanObject(t, evalOperatorInput(t, source), true) })
+	}
+}
+
 func TestResultChains(t *testing.T) {
 	for _, source := range []string{
 		"ok(40).andThen(fn(x) { ok(x + 2) }) == ok(42)",

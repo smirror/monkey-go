@@ -2,20 +2,29 @@ package builtin
 
 import "monkey-go/src/object"
 
-func Fold(resolve ResolveCallback, args ...object.Object) object.Object {
-	if len(args) != 3 {
-		return runtimeError("wrong number of arguments to `fold`. got=%d, want=3", len(args))
+// A terminal creates one fresh cursor. Validate the callback even when the
+// source is empty, and never advance past the answer or a diagnostic.
+func terminal(name string, arity int, resolve ResolveCallback, args []object.Object) (object.Iterator, Callback, *object.Error) {
+	if len(args) != arity {
+		return nil, nil, runtimeError("wrong number of arguments to `%s`. got=%d, want=%d", name, len(args), arity)
 	}
 	items, ok := args[0].(*object.IteratorPlan)
 	if !ok {
-		return runtimeError("argument 1 to `fold` must be ITERATOR, got %s", args[0].Type())
+		return nil, nil, runtimeError("argument 1 to `%s` must be ITERATOR, got %s", name, args[0].Type())
 	}
-	call, failure := resolve(args[2], 2)
+	call, failure := resolve(args[arity-1], arity-1)
+	if failure != nil {
+		return nil, nil, failure
+	}
+	return items.Iterator(), call, nil
+}
+
+func Fold(resolve ResolveCallback, args ...object.Object) object.Object {
+	cursor, call, failure := terminal("fold", 3, resolve, args)
 	if failure != nil {
 		return failure
 	}
 	acc := args[1]
-	cursor := items.Iterator()
 	for value, more := cursor.Next(); more; value, more = cursor.Next() {
 		if failure, ok := value.(*object.Error); ok {
 			return failure
@@ -32,72 +41,42 @@ func Fold(resolve ResolveCallback, args ...object.Object) object.Object {
 }
 
 func Find(resolve ResolveCallback, args ...object.Object) object.Object {
-	if len(args) != 2 {
-		return runtimeError("wrong number of arguments to `find`. got=%d, want=2", len(args))
-	}
-	items, ok := args[0].(*object.IteratorPlan)
-	if !ok {
-		return runtimeError("argument 1 to `find` must be ITERATOR, got %s", args[0].Type())
-	}
-	call, failure := resolve(args[1], 1)
-	if failure != nil {
-		return failure
-	}
-	cursor := items.Iterator()
-	for value, more := cursor.Next(); more; value, more = cursor.Next() {
-		if failure, ok := value.(*object.Error); ok {
-			return failure
-		}
-		result := call(value)
-		keep, failure := predicateResult("find", result)
-		if failure != nil {
-			return failure
-		}
-		if keep {
-			found, _ := object.NewSome(value)
-			return found
-		}
-	}
-	return None()
+	return searchIterator("find", resolve, args)
 }
 
 func Any(resolve ResolveCallback, args ...object.Object) object.Object {
-	found := Find(resolve, args...)
-	if _, ok := found.(*object.Error); ok {
-		return found
-	}
-	option, ok := found.(*object.Option)
-	if !ok {
-		return runtimeError("any requires Iterator")
-	}
-	_, present := option.Get()
-	return &object.Boolean{Value: present}
+	return searchIterator("any", resolve, args)
 }
 
 func All(resolve ResolveCallback, args ...object.Object) object.Object {
-	if len(args) != 2 {
-		return runtimeError("wrong number of arguments to `all`. got=%d, want=2", len(args))
-	}
-	items, ok := args[0].(*object.IteratorPlan)
-	if !ok {
-		return runtimeError("argument 1 to `all` must be ITERATOR, got %s", args[0].Type())
-	}
-	call, failure := resolve(args[1], 1)
+	return searchIterator("all", resolve, args)
+}
+
+func searchIterator(name string, resolve ResolveCallback, args []object.Object) object.Object {
+	cursor, call, failure := terminal(name, 2, resolve, args)
 	if failure != nil {
 		return failure
 	}
-	cursor := items.Iterator()
+	// all stops on the first counterexample; any and find on the first match.
+	stopOn := name != "all"
 	for value, more := cursor.Next(); more; value, more = cursor.Next() {
 		if failure, ok := value.(*object.Error); ok {
 			return failure
 		}
-		keep, failure := predicateResult("all", call(value))
+		match, failure := predicateResult(name, call(value))
 		if failure != nil {
 			return failure
 		}
-		if !keep {
-			return &object.Boolean{Value: false}
+		if match != stopOn {
+			continue
 		}
+		if name == "find" {
+			return someValue(value)
+		}
+		return &object.Boolean{Value: match}
 	}
-	return &object.Boolean{Value: true}
+	if name == "find" {
+		return None()
+	}
+	return &object.Boolean{Value: !stopOn}
 }

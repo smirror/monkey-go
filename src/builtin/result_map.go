@@ -10,11 +10,15 @@ func MapErr(resolve ResolveCallback, args ...object.Object) object.Object {
 	if !ok {
 		return runtimeError("argument 1 to `mapErr` must be RESULT, got %s", args[0].Type())
 	}
+	return mapResultValue("mapErr", false, resolve, value, args[1])
+}
+
+func mapResultValue(name string, onSuccess bool, resolve ResolveCallback, value *object.Result, callback object.Object) object.Object {
 	payload, success := value.Get()
-	if success {
+	if success != onSuccess {
 		return value
 	}
-	call, failure := resolve(args[1], 1)
+	call, failure := resolve(callback, 1)
 	if failure != nil {
 		return failure
 	}
@@ -22,9 +26,9 @@ func MapErr(resolve ResolveCallback, args ...object.Object) object.Object {
 	if failure, ok := mapped.(*object.Error); ok {
 		return failure
 	}
-	result, valid := object.NewResult(mapped, false)
+	result, valid := object.NewResult(mapped, success)
 	if !valid {
-		return runtimeError("mapErr callback must return a non-null value")
+		return runtimeError("%s callback must return a non-null value", name)
 	}
 	return result
 }
