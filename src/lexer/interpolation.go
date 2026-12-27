@@ -2,7 +2,6 @@ package lexer
 
 import (
 	"monkey-go/src/token"
-	"strings"
 )
 
 // Saved outer fields stay immutable so parser checkpoints can copy a Lexer.
@@ -82,16 +81,34 @@ func (l *Lexer) interpolatedPart(first bool) token.Token {
 			message = "unmatched } in interpolated string (use }})"
 		case '\\':
 			l.readRune()
+			if l.r == 'u' && l.peekRune() == '{' {
+				l.skipScalarEscape()
+				continue
+			}
 		}
 		l.readRune()
 	}
 	return token.Token{Type: token.ILLEGAL, LexicalError: "unterminated interpolated string", Incomplete: true}
 }
 
+// Braces in a Unicode escape belong to the literal segment. Validate its
+// digits in decodeString, just like an ordinary double-quoted string.
+func (l *Lexer) skipScalarEscape() {
+	l.readRune() // opening brace
+	l.readRune()
+	for !l.atEnd() && l.r != '"' {
+		end := l.r == '}'
+		l.readRune()
+		if end {
+			return
+		}
+	}
+}
+
 // Keep scanning nested expressions even after an error in the preceding text.
 func (l *Lexer) finishPart(start int, first bool, message string) token.Token {
 	kind := l.partKind(l.r, first)
-	value, escapeError := decodeString(l.input[start:l.position])
+	value, escapeError := decodeString(l.input[start:l.position], true)
 	l.readRune()
 	if escapeError != "" {
 		message = escapeError
@@ -99,7 +116,6 @@ func (l *Lexer) finishPart(start int, first bool, message string) token.Token {
 	if message != "" {
 		return token.Token{Type: token.ILLEGAL, LexicalError: message}
 	}
-	value = strings.ReplaceAll(strings.ReplaceAll(value, "{{", "{"), "}}", "}")
 	return token.Token{Type: kind, Literal: value}
 }
 
