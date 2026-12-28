@@ -266,7 +266,7 @@ Matrix layouts carry nonnegative row/column dimensions and row-major sequence
 data with length equal to their product. No input length cap is assumed.
 Solver unknown/timeout is not a proof.
 
-Literals, Array len/push/rest/first/last/get, Matrix shape/get, and direct
+Literals, Array len/push/rest/first/last/get/reverse, Matrix shape/get, and direct
 single Array or two-coordinate Matrix reads are supported. Negative indices
 count from the end. Direct reads produce the checked T | None; get returns
 Option&lt;T> and eagerly evaluates both Matrix coordinates, whereas a direct
@@ -275,6 +275,15 @@ matching, isSome and unwrapOr preserve present vs absent tags. Closed unions and
 encoding below. HashMap support is described below. Equality of floating payload
 sequences uses element-wise fp.eq (signed zero); other arrays use exact
 sequence equality.
+
+`reverse()` preserves length and copies the element at `length - 1 - i`
+into each in-bounds slot `i`, even for symbolic lengths. One-dimensional
+bracket slices on Array and String accept omitted and symbolic i64 endpoints.
+Negative endpoints count from the end, bounds clip to `[0, length]`, and
+reversed intervals are empty. Endpoint evaluation still has to be safe.
+Slicing an indexed receiver (`a[i][:]`) and two-axis Matrix bracket slices
+remain unsupported. These rules are separate from `sliceAxis` below.
+Array `filter` and `sort` are not modeled.
 
 Tensor layouts store the shape and logical row-major data as two sequences.
 Rank is the shape length. A fixed rank adds an equality constraint. A
@@ -382,9 +391,14 @@ A final plain assignment can insert a missing key;
 compound and intermediate updates require existing keys. Old snapshots
 remain unchanged. Literal key/value pairs use sequential stores in source order, including
 last-writer-wins on duplicate (possibly symbolic) keys. The supported
-literal expressions are pure. keys(), values(), entries(), iteration and
-union key types remain unsupported. Queries using
-quantifiers can time out; unknown is never a successful proof.
+literal expressions are pure.
+
+For Bool keys (including a single defined Bool type), `len()`, `keys()`,
+`values()` and `entries()` inspect both possible keys, false before true.
+An absent slot is omitted; a present `None` still contributes one entry.
+These four methods remain unsupported for integer and String keys. Map
+iteration and union key types remain unsupported. Queries using quantifiers
+can time out; unknown is never a successful proof.
 
 ## Closed unions
 
@@ -427,7 +441,7 @@ function boundary.
 Tuple literals retain their exact position types. Computed i64 indices
 select a runtime field and widen to the checked union, with negative
 positions and out-of-range None. Tuple get keeps an explicit outer Option.
-Multi-coordinate reads over supported Array, Tuple and HashMap values
+Multi-coordinate reads over supported Array, String, Tuple and HashMap values
 unwrap only the lookup's outer Option before proceeding; a nested Matrix
 consumes its final two coordinates. A nested Tensor consumes its remaining
 coordinates according to runtime rank. Absent intermediate slots skip all
@@ -466,25 +480,57 @@ Integer, Bool and String keys retain their nominal identity in HashMap.
 Different nominal key types occupy disjoint domains even when their SMT
 sorts coincide. String literals, concatenation and equality use sequences
 of bytes so all UTF-8 characters survive translation. Each literal byte
-counts against the expression expansion budget. Parsing and Unicode string
-methods are outside this encoding.
+counts against the expression expansion budget.
 
 Callable, Range and Iterator parameters can be compared by identity and
 wrapped or unwrapped. An identity token carries no information about a
 function's result, captured state or effects. A call through an unknown
 parameter still produces an unsupported-call diagnostic.
 
+### String operations
+
+`contains`, `startsWith` and `endsWith` compare exact bytes, including on
+symbolic inputs. There is no Unicode normalization. `len()`, `get(i)`,
+`[i]`, `split("")` and direct bracket slices use UTF-8 decoding units, not
+bytes or grapheme clusters. The SMT decoder consumes a valid one- to
+four-byte encoding or a single invalid byte at each step. Lookups and
+empty-separator splits preserve the original bytes. Slices re-encode
+invalid units as U+FFFD, matching the runtime's conversion through runes.
+Negative indices and missing values follow the Array lookup rules.
+
+```monkey
+fn sameUnit(s:String, i:i64) { s.get(i) == s.split("").get(i) }
+fn example() { "é猿💠"[-2:] == "猿💠" && "💠".len() == 1 }
+```
+
+`trim`, `upper`, `lower`, `replace` and splits with a nonempty separator
+require statically known text for the receiver and arguments. The encoder
+tracks literals, small known concatenations and the text results of these
+transforms. It uses the runtime's Go string operations and charges output
+bytes and split fields against the expansion budget. A contract on a
+symbolic argument does not make it a literal. Symbolic numeric parsing and
+string formatting remain unsupported. The recursive decoder is not truncated;
+Z3 may time out on symbolic properties requiring induction.
+
 ### Recursive nominal layout boundary
 
 Direct and mutual recursion through products and sums use a single group
 of SMT datatypes per cycle, including closed generic instances. Recursive
 predicates check the validity and equality of field values at every depth.
-The equality encoding preserves IEEE signed-zero equality. A cycle through
-collection storage (such as `struct Tree { children: Array<Tree> }`) is
-rejected during translation. An array **of** recursive lists is supported
-when the list itself has a direct element and tail. Function recursion
-still requires an explicit bound. A timeout or unknown solver result
-never establishes a proof.
+The equality encoding preserves IEEE signed-zero equality.
+
+Cycles may pass through Array and Bool-keyed HashMap storage, including
+`struct Tree { children: Array<Tree> }`. Within the datatype group an
+Array is a finite list, and a Bool map is a pair of optional entries.
+Constructors and field reads convert between these representations and
+the usual SMT sequences and maps. No maximum tree depth or child count
+is assumed beyond the ordinary i64 length bound. Cycles through Matrix,
+Tensor or maps with non-Bool keys are rejected, as are recursive groups
+requiring cross-type comparison of different collection storage layouts.
+
+This models finite values, not termination of functions traversing them.
+Function recursion still requires an explicit bound. A reachable cutoff
+fails verification, and a timeout or unknown result never proves a claim.
 
 Pure Bool match guards use ordered conditional selection: an unsuccessful pattern skips its guard; a false guard continues; a failing guard on a matched pattern fails safety rather than falling through. Named Struct selectors and immutable destructuring are available for supported layouts. Effectful guard state changes and control transfers outside the supported expression subset remain diagnostics.
 

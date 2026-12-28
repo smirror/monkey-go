@@ -18,8 +18,9 @@ func (e *encoder) joinLayouts(index int) error {
 	root := e.pending[index].root
 	for i := root; i < len(e.pending); i++ {
 		member := &e.pending[i]
-		switch member.typ.Kind() {
-		case types.Array, types.HashMap, types.Matrix, types.Tensor:
+		kind := member.typ.Kind()
+		if kind == types.Matrix || kind == types.Tensor ||
+			(kind == types.HashMap && types.ScalarBase(member.typ.Arguments()[0]).Kind() != types.Boolean) {
 			return fmt.Errorf("recursive nominal layouts through collection storage are unsupported: %s", member.typ)
 		}
 		member.root = root
@@ -81,12 +82,16 @@ func (e *encoder) declareGroup(group []pendingLayout) error {
 		bodies = append(bodies, e.constructors(l))
 	}
 	fmt.Fprintf(&e.out, "(declare-datatypes (%s) (%s))\n", strings.Join(sorts, " "), strings.Join(bodies, " "))
+	codecs := e.declareCodecs(group)
 	var signatures, definitions []string
 	for _, m := range group {
 		l := e.layouts[m.typ.ID()]
 		valid, err := e.validFields(l, "x")
 		if err != nil {
 			return err
+		}
+		if m.typ.Kind() == types.Array {
+			valid = all(inRange(app("seq.len", app("unpack"+l.name, "x")), types.I64), valid)
 		}
 		equal, err := e.equalFields(l, "x", "y")
 		if err != nil {
@@ -96,5 +101,6 @@ func (e *encoder) declareGroup(group []pendingLayout) error {
 		definitions = append(definitions, valid, equal)
 	}
 	fmt.Fprintf(&e.out, "(define-funs-rec (%s) (%s))\n", strings.Join(signatures, " "), strings.Join(definitions, " "))
+	e.exposeCollections(group, codecs)
 	return nil
 }

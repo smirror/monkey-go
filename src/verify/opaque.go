@@ -17,7 +17,7 @@ func (e *encoder) textLiteral(n *ast.StringLiteral, typ *types.Type) (term, erro
 	}
 	e.budget -= len(n.Value)
 	if len(n.Value) == 0 {
-		return term{"(as seq.empty " + textSort + ")", "true", typ}, nil
+		return e.rememberText(term{"(as seq.empty " + textSort + ")", "true", typ}, ""), nil
 	}
 	var out strings.Builder
 	if len(n.Value) > 1 {
@@ -29,7 +29,7 @@ func (e *encoder) textLiteral(n *ast.StringLiteral, typ *types.Type) (term, erro
 	if len(n.Value) > 1 {
 		out.WriteByte(')')
 	}
-	return term{out.String(), "true", typ}, nil
+	return e.rememberText(term{out.String(), "true", typ}, n.Value), nil
 }
 
 // A callable, range or iterator input exposes only reference identity.

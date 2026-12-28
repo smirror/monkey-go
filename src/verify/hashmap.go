@@ -29,6 +29,10 @@ func (e *encoder) registerMap(t *types.Type)error{
 	opt:=e.mapOptionType(t)
 	if err:=e.register(opt);err!=nil{return err}
 	if e.layouts==nil{e.layouts=make(map[types.ID]layout)}
+	if e.pending[e.registering[t.ID()]].recursive {
+		e.registerStorage(t,[][]*types.Type{{opt,opt}})
+		return nil
+	}
 	e.layouts[t.ID()]=layout{name:app("Array",e.sort(args[0]),e.sort(opt))}
 	return nil
 }
@@ -97,6 +101,12 @@ func (e *encoder) mapMethod(n *ast.CallExpression, receiver term, args []term, t
 	name := e.callField(n).Name.Literal
 	if name == "get" {
 		return e.mapLookup(n, receiver, args, t, true)
+	}
+	if len(args) == 0 && types.ScalarBase(receiver.typ.Arguments()[0]).Kind() == types.Boolean {
+		switch name {
+		case "keys", "values", "entries", "len":
+			return e.boolMapProjection(name, receiver, t), nil
+		}
 	}
 	if len(args) != 1 {
 		return term{}, unsupported(n, "unsupported collection method "+name)

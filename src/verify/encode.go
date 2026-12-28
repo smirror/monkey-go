@@ -211,6 +211,8 @@ func (e *encoder) compositeExpression(node ast.Expression, typ *types.Type, env 
 		return e.field(n, typ, env)
 	case *ast.IndexExpression:
 		return e.index(n, typ, env)
+	case *ast.SliceExpression:
+		return e.linearSlice(n, typ, env)
 	case *ast.ArrayLiteral:
 		return e.arrayLiteral(n,typ,env)
 	case *ast.HashMapLiteral:

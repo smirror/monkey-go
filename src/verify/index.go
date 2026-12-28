@@ -104,6 +104,7 @@ func(e *encoder) readCoordinates(n ast.Node,r term,indices []ast.Expression,t *t
 	}
 	var payload *types.Type
 	switch r.typ.Kind(){
+	case types.String:payload=types.Text
 	case types.Array:payload=r.typ.Arguments()[0]
 	case types.HashMap:payload=r.typ.Arguments()[1]
 	case types.Tuple:

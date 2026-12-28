@@ -169,6 +169,8 @@ func (e *encoder) collectionLookup(n ast.Node,receiver term,coords []term,t *typ
 	if receiver.typ.Kind()==types.HashMap{return e.mapLookup(n,receiver,coords,t,eager)}
 	for _,coord:=range coords {if !types.Equal(coord.typ,types.I64){return term{},unsupported(n,"coordinates must be i64")}}
 	switch receiver.typ.Kind(){
+	case types.String:
+		return e.textLookup(n,receiver,coords,t,eager)
 	case types.Array:
 		if len(coords)!=1 {return term{},unsupported(n,"array lookup arity")}
 		p,present:=position(app("seq.len",receiver.value),coords[0].value)
@@ -188,6 +190,8 @@ func (e *encoder) collectionMethod(n *ast.CallExpression,field *ast.FieldExpress
 	var args []term
 	for _,expr:=range n.Arguments {value,err:=e.expression(expr,env);if err!=nil {return term{},err};args=append(args,value)}
 	switch receiver.typ.Kind(){
+	case types.String:
+		return e.textMethod(n,field.Name.Literal,receiver,args,t)
 	case types.HashMap:
 		return e.mapMethod(n,receiver,args,t)
 	case types.Array, types.Matrix, types.Tensor:
@@ -212,6 +216,8 @@ func (e *encoder) arrayMethod(n *ast.CallExpression,name string,receiver term,ar
 	switch name {
 	case "shape","len","size","rank","flatten":
 		return e.sequenceMetadata(n,name,receiver,t)
+	case "reverse":
+		if len(args)==0 && types.Equal(t,receiver.typ){return e.reverseArray(receiver)}
 	case "first","last":
 		if len(args)==0 {
 			p:="0";if name=="last"{p="(- 1)"}

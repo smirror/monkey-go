@@ -56,6 +56,8 @@ type encoder struct {
 	next, budget int
 	usesFloat, usesBits bool
 	tensorFunctions bool
+	textFunctions bool
+	knownText map[string]string
 	knownShapes map[string][]int
 	layouts map[types.ID]layout
 	registering map[types.ID]int
