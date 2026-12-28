@@ -6,8 +6,6 @@ import (
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/engine"
 	"monkey-go/src/types"
-	"monkey-go/src/vm"
-	"monkey-go/src/vmrepl"
 	"strings"
 	"testing"
 )
@@ -26,11 +24,17 @@ fn handDecode(b:[u8])->schema.Packet? {
 }
 `
 
-func TestCodecRoundTrip(t *testing.T) {
-	source, d := packet.Codec("Packet")
+func packetCodec(t testing.TB, s Schema) string {
+	t.Helper()
+	source, d := s.Codec("Packet")
 	if len(d) != 0 {
 		t.Fatal(d)
 	}
+	return source
+}
+
+func TestCodecRoundTrip(t *testing.T) {
+	source := packetCodec(t, packet)
 	runBoth(t, packet, source+handCodec+`
 fn valid(p:schema.Packet, expected:[u8])->Bool {
     encode(p)==expected && encode(p)==handEncode(p) &&
@@ -46,25 +50,19 @@ let b = schema.Packet{id:255,active:false,code:0};
 }
 
 func TestCodecInputs(t *testing.T) {
-	first, d := packet.Codec("Packet")
-	if len(d) != 0 {
-		t.Fatal(d)
-	}
-	if again, d := packet.Codec("Packet"); len(d) != 0 || again != first {
-		t.Fatal(again, d)
+	first := packetCodec(t, packet)
+	if again := packetCodec(t, packet); again != first {
+		t.Fatalf("non-deterministic codec:\n%s\n%s", first, again)
 	}
 	want := fmt.Sprintf("// codec-v1 schema.mk sha256=%x codec.mk sha256=%x", sha256.Sum256([]byte(packet)), sha256.Sum256([]byte(codecProgram)))
 	if !strings.Contains(first, want) {
 		t.Fatal(first)
 	}
-	if edited, d := (packet + "\n").Codec("Packet"); len(d) != 0 || edited == first {
-		t.Fatal(edited, d)
+	if packetCodec(t, packet+"\n") == first {
+		t.Fatal("schema edit did not change provenance")
 	}
 	const reordered Schema = `export struct Packet { active:Bool, code:u8, id:u8 }`
-	source, d := reordered.Codec("Packet")
-	if len(d) != 0 {
-		t.Fatal(d)
-	}
+	source := packetCodec(t, reordered)
 	runBoth(t, reordered, source+`encode(schema.Packet{id:7,active:true,code:4})`, "[1, 4, 7]")
 }
 
@@ -87,8 +85,9 @@ func TestCodecIsolation(t *testing.T) {
 		{`let x=import("other.mk");export struct P{x:u8}`, "P", "not_found"},
 	} {
 		source, d := tc.s.Codec(tc.name)
-		if source != "" || len(d) == 0 || !strings.Contains(d[0].Message, tc.reason) || d[0].Span.Source.Name != "schema.mk" {
-			t.Errorf("%s: %s %v", tc.reason, source, d)
+		r := requireRejection(t, source, d, tc.reason)
+		if r.Span.Source.Name != "schema.mk" {
+			t.Error(diagnostic.Format(r))
 		}
 	}
 }
@@ -100,10 +99,11 @@ func TestCodecGeneratedLimit(t *testing.T) {
 	}
 	s := Schema("export struct Flags{" + strings.Join(fields, ",") + "}")
 	source, d := s.Codec("Flags")
-	if source != "" || len(d) != 1 || !strings.Contains(d[0].Message, "node limit") ||
-		d[0].Span.Source.Name != "codec.generated.mk" || len(d[0].Stack) != 1 || d[0].Stack[0].Span.Source.Name != "schema.mk" {
-		t.Fatal(source, d)
+	r := requireRejection(t, source, d, "node limit")
+	if len(d) != 1 || r.Span.Source.Name != "codec.generated.mk" {
+		t.Fatal(d)
 	}
+	checkOrigin(t, r, "derive codec for Flags", 1)
 }
 
 // Test-only Go implementation of the same emitter for byte-for-byte and
@@ -143,69 +143,55 @@ fn decode(data: [u8]) -> schema.%s? {
 
 func TestGoCodecComparison(t *testing.T) {
 	for _, s := range []Schema{packet, `export struct Packet{x:u8}`, `export struct Packet{x:Bool,y:Bool}`} {
-		got, d := s.Codec("Packet")
-		want, other := s.generate("Packet", "codec", goCodec)
-		if len(d) != 0 || len(other) != 0 || got != want {
-			t.Fatal(got, want, d, other)
+		got := packetCodec(t, s)
+		want, d := s.generate("Packet", "codec", goCodec)
+		if len(d) != 0 || got != want {
+			t.Fatal(got, want, d)
 		}
 	}
 }
 
 func BenchmarkCodecBuild(b *testing.B) {
-	cached, d := packet.Codec("Packet")
-	if len(d) != 0 {
-		b.Fatal(d)
-	}
-	for _, tc := range []struct {
-		name string
-		emit emitter
-	}{{"Go", goCodec}, {"Monkey", monkeyCodec}, {"external-reuse", nil}} {
-		b.Run(tc.name, func(b *testing.B) {
+	cached := packetCodec(b, packet)
+	for name, emit := range map[string]emitter{"Go": goCodec, "Monkey": monkeyCodec} {
+		b.Run(name, func(b *testing.B) {
 			for b.Loop() {
-				if tc.emit == nil {
-					s := engine.NewTypeSessionWithModules(engine.ModuleOptions{Source: packet})
-					if r := s.Analyze("cached.mk", cached); len(r.Diagnostics) != 0 {
-						b.Fatal(r.Diagnostics)
-					}
-					continue
-				}
-				if got, d := packet.generate("Packet", "codec", tc.emit); len(d) != 0 || got != cached {
+				if got, d := packet.generate("Packet", "codec", emit); len(d) != 0 || got != cached {
 					b.Fatal(got, d)
 				}
 			}
 			b.ReportMetric(float64(len(cached)), "source-B")
 		})
 	}
+	b.Run("external-reuse", benchmarkCheck(packet, cached))
 }
 
 func BenchmarkCodecRoundTrips(b *testing.B) {
-	source, d := packet.Codec("Packet")
-	if len(d) != 0 {
-		b.Fatal(d)
-	}
+	source := packetCodec(b, packet)
 	const loop = `fn run()->Bool {
     let v=schema.Packet{id:9,active:true,code:255}
     for i in range(128) { if decode(encode(v)) != some(v) { return false } }
     true
 }
 run()`
-	modules := engine.ModuleOptions{Source: packet}
 	handLoop := strings.NewReplacer("decode", "handDecode", "encode", "handEncode").Replace(loop)
-	for name, program := range map[string]string{"generated": source + loop, "hand": prelude + handCodec + handLoop} {
-		for _, backend := range []string{"interpreter", "vm"} {
-			b.Run(name+"/"+backend, func(b *testing.B) {
-				for b.Loop() {
-					var r engine.Result
-					if backend == "vm" {
-						r = vmrepl.NewSessionWithModules(vm.Options{}, modules).Execute("bench.mk", program)
-					} else {
-						r = engine.NewSession(engine.Options{Typed: true, Modules: modules}).Execute("bench.mk", program)
-					}
-					if len(r.Diagnostics) != 0 || r.Value.Inspect() != "true" {
-						b.Fatal(r.Diagnostics, r.Value)
-					}
+	benchmarkRoundTrips(b, "generated", source+loop)
+	benchmarkRoundTrips(b, "hand", prelude+handCodec+handLoop)
+}
+
+func benchmarkRoundTrips(b *testing.B, name, program string) {
+	modules := engine.ModuleOptions{Source: packet}
+	for backend, run := range backends {
+		b.Run(name+"/"+backend, func(b *testing.B) {
+			for b.Loop() {
+				r := run(modules, program)
+				if len(r.Diagnostics) != 0 {
+					b.Fatal(r.Diagnostics)
 				}
-			})
-		}
+				if r.Value == nil || r.Value.Inspect() != "true" {
+					b.Fatalf("roundtrip failed: %v", r.Value)
+				}
+			}
+		})
 	}
 }

@@ -68,38 +68,43 @@ func checkGenerated(session *engine.TypeSession, filename, source string, info I
 }
 
 func equality(name string, info Info) (string, []diagnostic.Diagnostic) {
-	var clauses []string
-	// Bound expanded paths separately: a small DAG may have exponentially
-	// many leaves (or no leaves at all for repeated empty structs).
-	visits := 0
-	var collect func(*types.Type, string, int) error
-	collect = func(t *types.Type, path string, depth int) error {
-		visits++
-		if depth > maxDepth || visits > maxVisits {
-			return fmt.Errorf("equality path limit exceeded")
-		}
-		switch t.Kind() {
-		case types.Struct:
-			for _, f := range t.Fields() {
-				if err := collect(f.Type, path+"."+f.Name, depth+1); err != nil {
-					return err
-				}
-			}
-		case types.Integer, types.Boolean, types.String:
-			if len(clauses) >= maxFields {
-				return fmt.Errorf("equality field limit exceeded")
-			}
-			clauses = append(clauses, "a"+path+" == b"+path)
-		default:
-			return fmt.Errorf("unsupported equality field %s", path)
-		}
-		return nil
-	}
-	if err := collect(info.Root, "", 0); err != nil {
+	var paths equalityPaths
+	if err := paths.collect(info.Root, "", 0); err != nil {
 		return "", reject(info.Definition, err.Error())
 	}
-	if len(clauses) == 0 {
-		clauses = append(clauses, "true")
+	body := strings.Join(paths.clauses, " &&\n    ")
+	if body == "" {
+		body = "true"
 	}
-	return fmt.Sprintf("fn derivedEqual(a: schema.%s, b: schema.%s) -> Bool {\n    %s\n}\n", name, name, strings.Join(clauses, " &&\n    ")), nil
+	return fmt.Sprintf("fn derivedEqual(a: schema.%s, b: schema.%s) -> Bool {\n    %s\n}\n", name, name, body), nil
+}
+
+// Bound expanded paths separately: a small DAG may have exponentially
+// many leaves (or no leaves at all for repeated empty structs).
+type equalityPaths struct {
+	visits  int
+	clauses []string
+}
+
+func (p *equalityPaths) collect(t *types.Type, path string, depth int) error {
+	p.visits++
+	if depth > maxDepth || p.visits > maxVisits {
+		return fmt.Errorf("equality path limit exceeded")
+	}
+	switch t.Kind() {
+	case types.Struct:
+		for _, f := range t.Fields() {
+			if err := p.collect(f.Type, path+"."+f.Name, depth+1); err != nil {
+				return err
+			}
+		}
+	case types.Integer, types.Boolean, types.String:
+		if len(p.clauses) >= maxFields {
+			return fmt.Errorf("equality field limit exceeded")
+		}
+		p.clauses = append(p.clauses, "a"+path+" == b"+path)
+	default:
+		return fmt.Errorf("unsupported equality field %s", path)
+	}
+	return nil
 }

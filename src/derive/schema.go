@@ -51,24 +51,43 @@ func inspect(session *engine.TypeSession, name string) (Info, []diagnostic.Diagn
 	}
 	modules := session.CheckedModules() // dependencies before importers
 	layout := modules[len(modules)-1].Layout
-	entry, ok := layout.ExportedType(name)
-	site := checked.Analysis.Program.Span()
-	for _, export := range session.ModuleExports(layout) {
-		if export.Name == name {
-			site = export.Definition
-			break
-		}
-	}
-	if !ok || !identifier.MatchString(name) || !entry.Owned || (entry.Closed.Kind() != types.Struct && entry.Closed.Kind() != types.Enum) {
+	site := exportSite(session.ModuleExports(layout), name, checked.Analysis.Program.Span())
+	root := publicRoot(layout, name)
+	if root == nil {
 		return Info{}, reject(site, "expected a public closed struct or enum in schema.mk")
 	}
 	v := visitor{layout: layout, methods: layout.PublicModuleMembers().Methods, seen: make(map[types.ID]bool)}
 	// Public members are collected from maps. Never use allocation IDs as a sort key.
 	slices.SortFunc(v.methods, func(a, b types.ModuleMethod) int { return cmp.Compare(a.Name, b.Name) })
-	if err := v.visit(entry.Closed, 0); err != nil {
+	if err := v.visit(root, 0); err != nil {
 		return Info{}, reject(site, err.Error())
 	}
-	return Info{Root: entry.Closed, Methods: v.bound, Definition: site}, nil
+	return Info{Root: root, Methods: v.bound, Definition: site}, nil
+}
+
+func exportSite(exports []engine.ModuleExport, name string, fallback token.Span) token.Span {
+	for _, export := range exports {
+		if export.Name == name {
+			return export.Definition
+		}
+	}
+	return fallback
+}
+
+func publicRoot(layout *types.Type, name string) *types.Type {
+	entry, ok := layout.ExportedType(name)
+	if !ok || !entry.Owned {
+		return nil
+	}
+	if !identifier.MatchString(name) {
+		return nil
+	}
+	switch entry.Closed.Kind() {
+	case types.Struct, types.Enum:
+		return entry.Closed
+	default:
+		return nil
+	}
 }
 
 const (
@@ -96,44 +115,74 @@ func (v *visitor) visit(t *types.Type, depth int) error {
 	v.seen[t.ID()] = true
 	switch t.Kind() {
 	case types.Struct, types.Enum:
-		if !v.layout.OwnsExportedNominal(t) {
-			return fmt.Errorf("non-public nominal in schema")
-		}
-	case types.Integer, types.Float, types.Boolean, types.String, types.Unit, types.Array, types.Tuple, types.Option, types.Result, types.Function:
+		return v.visitNominal(t, depth)
+	case types.Function:
+		return v.visitSignature(t, depth)
+	case types.Integer, types.Float, types.Boolean, types.String, types.Unit, types.Array, types.Tuple, types.Option, types.Result:
+		return v.visitTypes(t.Arguments(), depth+1)
 	default:
 		return fmt.Errorf("unsupported or unresolved type in schema")
 	}
-	for _, arg := range t.Arguments() {
-		if err := v.visit(arg, depth+1); err != nil {
+}
+
+func (v *visitor) visitTypes(list []*types.Type, depth int) error {
+	for _, t := range list {
+		if err := v.visit(t, depth); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+func (v *visitor) visitSignature(t *types.Type, depth int) error {
+	if err := v.visitTypes(t.Arguments(), depth+1); err != nil {
+		return err
 	}
 	for _, p := range t.Parameters() {
 		if err := v.visit(p.Type, depth+1); err != nil {
 			return err
 		}
 	}
-	for _, field := range t.Fields() {
+	return nil
+}
+
+func (v *visitor) visitNominal(t *types.Type, depth int) error {
+	if !v.layout.OwnsExportedNominal(t) {
+		return fmt.Errorf("non-public nominal in schema")
+	}
+	if err := v.visitTypes(t.Arguments(), depth+1); err != nil {
+		return err
+	}
+	if err := v.visitFields(t.Fields(), depth+1); err != nil {
+		return err
+	}
+	if err := v.visitVariants(t.Variants(), depth+1); err != nil {
+		return err
+	}
+	return v.visitMethods(t, depth)
+}
+
+func (v *visitor) visitFields(fields []types.Field, depth int) error {
+	for _, field := range fields {
 		if !identifier.MatchString(field.Name) {
 			return fmt.Errorf("unsupported field identifier")
 		}
-		if err := v.visit(field.Type, depth+1); err != nil {
+		if err := v.visit(field.Type, depth); err != nil {
 			return err
 		}
 	}
-	for _, variant := range t.Variants() {
+	return nil
+}
+
+func (v *visitor) visitVariants(variants []types.Variant, depth int) error {
+	for _, variant := range variants {
 		v.visits++
 		if v.visits > maxVisits {
 			return fmt.Errorf("type traversal limit exceeded")
 		}
-		for _, p := range variant.Payload {
-			if err := v.visit(p, depth+1); err != nil {
-				return err
-			}
+		if err := v.visitTypes(variant.Payload, depth); err != nil {
+			return err
 		}
-	}
-	if t.NominalIdentity() != "" {
-		return v.visitMethods(t, depth)
 	}
 	return nil
 }
