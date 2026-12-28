@@ -44,7 +44,7 @@ func (e *encoder) charge() error {
 func (e *encoder) register(t *types.Type) error {
 	if t.Kind()==types.Defined {return e.register(t.DefinedBase())}
 	if types.Equal(t,types.UnitType) || t.Kind()==types.Never {return nil}
-	if i, pending := e.registering[t.ID()]; pending {return e.joinLayouts(i)}
+	if i, pending := e.registering[t.ID()]; pending {e.joinLayouts(i);return nil}
 	if _, ok := e.layouts[t.ID()]; ok {return nil}
 	if e.registerAtomic(t) {return nil}
 	if err:=e.charge();err!=nil {return err}
@@ -138,6 +138,8 @@ func (e *encoder) placeholder(t *types.Type) string {
 
 func (e *encoder) valid(t *types.Type,value string) (string,error) {
 	if err:=e.charge();err!=nil {return "",err}
+	l:=e.layouts[t.ID()]
+	if l.recursive {return app("ok"+l.name,value),nil}
 	switch t.Kind() {
 	case types.Defined:
 		return e.valid(t.DefinedBase(),value)
@@ -148,8 +150,6 @@ func (e *encoder) valid(t *types.Type,value string) (string,error) {
 	case types.Never: return "false",nil
 	case types.Tensor,types.Matrix: return e.validDense(t,value)
 	}
-	l:=e.layouts[t.ID()]
-	if l.recursive {return app("ok"+l.name,value),nil}
 	if t.Kind()==types.HashMap {return e.validMap(t,value)}
 	if t.Kind()==types.Array {return e.validSequence(t,value)}
 	return e.validFields(l,value)

@@ -56,12 +56,12 @@ func (e *encoder) equalAcross(a *types.Type,av string,b *types.Type,bv string)(s
 		return e.equalArraysAcross(a,av,b,bv)
 	case types.Tensor:
 		left,right:=e.sequenceLayout(term{av,"true",a}),e.sequenceLayout(term{bv,"true",b})
-		eq,err:=e.equalArraysAcross(left.dataType,left.data,right.dataType,right.data)
+		eq,err:=e.equalAcross(left.dataType,left.data,right.dataType,right.data)
 		if err!=nil{return "",err}
 		return all(app("=",left.shape,right.shape),eq),nil
 	case types.Matrix:
 		al,bl:=e.layouts[a.ID()],e.layouts[b.ID()]
-		equal,err:=e.equalArraysAcross(al.variants[0][2],al.field(0,2,av),bl.variants[0][2],bl.field(0,2,bv));if err!=nil{return "",err}
+		equal,err:=e.equalAcross(al.variants[0][2],al.field(0,2,av),bl.variants[0][2],bl.field(0,2,bv));if err!=nil{return "",err}
 		return all(app("=",al.field(0,0,av),bl.field(0,0,bv)),app("=",al.field(0,1,av),bl.field(0,1,bv)),equal),nil
 	default:return "",fmt.Errorf("unsupported equality between %s and %s",a,b)
 	}

@@ -386,8 +386,9 @@ are rejected even when unreachable, rather than assumed safe.
 ## HashMap values
 
 HashMap with a single fixed-width integer, Bool or String key type and supported
-payload type is modeled by an SMT array of explicit Option entries. An
-absent entry differs from a present None payload. All out-of-domain
+payload type normally uses an SMT array of explicit Option entries.
+[Recursive storage](#recursive-nominal-layout-boundary) uses finite datatypes
+for cycles. An absent entry differs from a present None payload. All out-of-domain
 integer keys are constrained to absence, and every present payload obeys
 its recursively checked type constraints. The same-width keys follow
 interpreter hash identity, not a positional index. Symbolic maps use their
@@ -555,14 +556,42 @@ of SMT datatypes per cycle, including closed generic instances. Recursive
 predicates check the validity and equality of field values at every depth.
 The equality encoding preserves IEEE signed-zero equality.
 
-Cycles may pass through Array and Bool-keyed HashMap storage, including
-`struct Tree { children: Array<Tree> }`. Within the datatype group an
-Array is a finite list, and a Bool map is a pair of optional entries.
-Constructors and field reads convert between these representations and
-the usual SMT sequences and maps. No maximum tree depth or child count
-is assumed beyond the ordinary i64 length bound. Cycles through Matrix,
-Tensor or maps with non-Bool keys are rejected, as are recursive groups
-requiring cross-type comparison of different collection storage layouts.
+Cycles may pass through Array, Matrix, Tensor and supported HashMap
+storage. For example, `fn f(t:Tree){t==t}` verifies with any one of
+`[Tree;]`, `Tensor<Tree>`, `{String:Tree}` or `{i64:Tree}` as the type of
+`children` in `struct Tree { children: ... }`.
+
+* Within a cycle, an Array is a finite list and a Bool map is a pair of
+  optional entries. Constructors and field reads convert between these
+  representations and the ordinary SMT sequences and maps. Matrix and
+  Tensor reuse the list for row-major data. The usual dimension, rank,
+  volume and i64 length checks apply at every depth, including zero axes
+  and the one-element rank-zero case.
+* An integer or String map in a cycle stays a finite list of present
+  entries. An arbitrary SMT array over String keys need not have finite
+  support, so it cannot serve as the source of a total packing function.
+  Each list has strictly increasing keys (numeric or bytewise), with
+  integer bounds checked throughout. This gives every finite map a unique
+  key order without sampling keys or bounding depth. Writes replace equal
+  keys, removal drops the entry, and merge writes the right map's entries
+  into the left. Equality compares the ordered keys and **semantic**
+  payloads, not insertion order or float bit patterns.
+
+Representability does not guarantee that Z3 can settle a query. For
+`struct Tree { children: {String:Tree} }`, the claim
+`fn f(x:Tree){x.children.get("猿")==none()}` is false: try
+`f(Tree{children:{"猿":Tree{children:{}}}})`. Z3 4.13.3 and 5.5.0 timed
+out at 10 seconds on this symbolic input. Neither result is a proof.
+
+Cross-type equality requiring different recursive storage layouts still
+fails at query construction, for example comparing `x.children` of type
+`{i64:Tree}` with `{u8:Tree}`. Extending this needs an extensional relation
+between the layouts, including absence outside the narrower key domain
+and semantic comparison of present payloads. Non-Bool `keys()` and other
+[map projections](#hashmap-values) also remain unsupported. A proof of
+ordered projection would need a specification relating the output order
+and multiplicity to runtime enumeration; internal list order alone is not
+such a specification.
 
 This models finite values, not termination of functions traversing them.
 Function recursion still requires an explicit bound. A reachable cutoff
