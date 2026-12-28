@@ -87,12 +87,18 @@ func TestTaggedExamples(t *testing.T) {
 func checkTaggedResult(t *testing.T, r engine.Result, want string) {
 	t.Helper()
 	if want == "division by zero" {
-		if len(r.Diagnostics) == 0 || r.Diagnostics[0].Kind != diagnostic.Runtime || !strings.Contains(r.Diagnostics[0].Message, want) {
+		if len(r.Diagnostics) == 0 {
+			t.Fatalf("expected runtime error %q, got %v", want, r.Value)
+		}
+		if r.Diagnostics[0].Kind != diagnostic.Runtime || !strings.Contains(r.Diagnostics[0].Message, want) {
 			t.Fatalf("got %+v, want %s", r, want)
 		}
 		return
 	}
-	if len(r.Diagnostics) != 0 || r.Value == nil || r.Value.Inspect() != want {
+	if len(r.Diagnostics) != 0 {
+		t.Fatal(r.Diagnostics)
+	}
+	if r.Value == nil || r.Value.Inspect() != want {
 		t.Fatalf("got %+v, want %s", r, want)
 	}
 }
@@ -114,7 +120,10 @@ func TestTaggedUnsupported(t *testing.T) {
 				t.Fatal(checked.Diagnostics)
 			}
 			_, err := verify.Build(checked, verify.Options{Function: "f"})
-			if err == nil || !strings.Contains(err.Error(), "tagged.mk:1:") || !strings.Contains(err.Error(), tc.reason) {
+			if err == nil {
+				t.Fatalf("expected rejection: %s", tc.reason)
+			}
+			if !strings.Contains(err.Error(), "tagged.mk:1:") || !strings.Contains(err.Error(), tc.reason) {
 				t.Fatalf("got %v, want located %q", err, tc.reason)
 			}
 		})
