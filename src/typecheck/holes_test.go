@@ -9,16 +9,29 @@ import (
 	"monkey-go/src/types"
 )
 
+func expectIncomplete(t *testing.T, r *typecheck.Result, holes, reports int) {
+	t.Helper()
+	if r.Next != nil {
+		t.Fatal("hole submission was accepted")
+	}
+	if len(r.Holes) != holes || len(r.Diagnostics) != reports {
+		t.Fatalf("want %d holes and %d reports, got %+v: %+v", holes, reports, r.Holes, r.Diagnostics)
+	}
+}
+
 func checkHoles(t *testing.T, source string, want ...string) *typecheck.Result {
 	t.Helper()
 	r := engine.AnalyzeTypes("holes.mk", source)
-	if r.Next != nil || len(r.Holes) != len(want) || len(r.Diagnostics) != len(want) {
-		t.Fatalf("%s: want %d holes, got %d and diagnostics %+v", source, len(want), len(r.Holes), r.Diagnostics)
-	}
+	expectIncomplete(t, r, len(want), len(want))
 	for i, h := range r.Holes {
 		d := r.Diagnostics[i]
-		if d.Span.Source == nil || d.Span != h.Span || source[h.Span.Start.Offset:h.Span.End.Offset] != "?"+h.Name ||
-			!strings.HasPrefix(d.Message, "typed hole ?"+h.Name+": "+want[i]+"; in scope: ") {
+		if d.Span.Source == nil || d.Span != h.Span {
+			t.Fatalf("wrong diagnostic location: %+v", d)
+		}
+		if source[h.Span.Start.Offset:h.Span.End.Offset] != "?"+h.Name {
+			t.Fatalf("unexpected span for ?%s", h.Name)
+		}
+		if !strings.HasPrefix(d.Message, "typed hole ?"+h.Name+": "+want[i]+"; in scope: ") {
 			t.Errorf("hole %d: got %+v, expected %s", i, d, want[i])
 		}
 	}
@@ -32,7 +45,10 @@ func TestTypedHoleRigidType(t *testing.T) {
 		t.Fatalf("expected rigid T, got %v", h.Expected)
 	}
 	for _, b := range h.Scope {
-		if b.Name == "x" && b.ID != 0 && b.Type.ID() == h.Expected.ID() {
+		if b.Name != "x" {
+			continue
+		}
+		if b.ID != 0 && b.Type.ID() == h.Expected.ID() {
 			return
 		}
 	}
@@ -70,7 +86,10 @@ func TestTypedHoleScopeAndFlow(t *testing.T) {
 	r := checkHoles(t, source, "expected i64", "expected i64")
 	for i, want := range []string{"outer: String, x: i64", "outer: i64, x: None"} {
 		msg := r.Diagnostics[i].Message
-		if !strings.Contains(msg, want) || strings.Contains(msg, "later:") || strings.Count(msg, "outer:") != 1 {
+		if !strings.Contains(msg, want) {
+			t.Error(msg)
+		}
+		if strings.Contains(msg, "later:") || strings.Count(msg, "outer:") != 1 {
 			t.Errorf("hole %d: %s", i, msg)
 		}
 	}
@@ -78,8 +97,11 @@ func TestTypedHoleScopeAndFlow(t *testing.T) {
 
 func TestTypedHoleFailedCallStillReportsArgument(t *testing.T) {
 	r := engine.AnalyzeTypes("arity.mk", `fn zero(){0};zero(?extra)`)
-	if r.Next != nil || len(r.Diagnostics) != 2 || len(r.Holes) != 1 || r.Holes[0].Expected != nil ||
-		!strings.Contains(r.Diagnostics[0].Message, "wrong number of arguments") ||
+	expectIncomplete(t, r, 1, 2)
+	if r.Holes[0].Expected != nil {
+		t.Fatal(r.Holes)
+	}
+	if !strings.Contains(r.Diagnostics[0].Message, "wrong number of arguments") ||
 		!strings.Contains(r.Diagnostics[1].Message, "typed hole ?extra: cannot infer expected type") {
 		t.Fatal(r.Diagnostics)
 	}
@@ -99,9 +121,7 @@ func TestTypedHoleIndependentErrorsAndRollback(t *testing.T) {
 		t.Fatal(r.Diagnostics)
 	}
 	r := s.Analyze("bad.mk", `let bad:Bool=1;let fresh:i64=?a;let problem:i64="x";let flag:Bool=?b`)
-	if r.Next != nil || len(r.Diagnostics) != 4 || len(r.Holes) != 2 {
-		t.Fatalf("missing independent errors: %+v", r.Diagnostics)
-	}
+	expectIncomplete(t, r, 2, 4)
 	for i, want := range []string{"cannot assign i64 to Bool", "cannot assign String to i64", "typed hole ?a: expected i64", "typed hole ?b: expected Bool"} {
 		if !strings.HasPrefix(r.Diagnostics[i].Message, want) {
 			t.Errorf("diagnostic %d: %+v", i, r.Diagnostics[i])
@@ -110,7 +130,9 @@ func TestTypedHoleIndependentErrorsAndRollback(t *testing.T) {
 	if r := s.Analyze("next.mk", `stable+1`); r.Next == nil {
 		t.Fatal(r.Diagnostics)
 	}
-	if r := s.Analyze("next.mk", `fresh`); r.Next != nil || len(r.Diagnostics) != 1 || !strings.Contains(r.Diagnostics[0].Message, "identifier not found") {
+	r = s.Analyze("next.mk", `fresh`)
+	expectIncomplete(t, r, 0, 1)
+	if !strings.Contains(r.Diagnostics[0].Message, "identifier not found") {
 		t.Fatalf("hole submission leaked: %+v", r.Diagnostics)
 	}
 }

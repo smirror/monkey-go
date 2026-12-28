@@ -59,28 +59,32 @@ func (c *checker) snapshotHole(n *ast.HoleExpression, expected *types.Type) Type
 
 // An invalid callee, arity or annotation may prevent ordinary type checking
 // from visiting a hole. Such a site must still be reported as unresolved.
+func (c *checker) resolveHole(n *ast.HoleExpression) TypedHole {
+	h, ok := c.holes[n]
+	if !ok {
+		h = c.snapshotHole(n, nil)
+	}
+	h.Expected = c.solver.Resolve(h.Expected)
+	if h.Expected.Kind() == types.Variable && !c.solver.IsRigid(h.Expected.ID()) {
+		h.Expected = nil
+	}
+	for i, b := range h.Scope {
+		// A forward-visible function may not have been checked at the
+		// hole. Resolve it by its original binding, not the current name.
+		if b.Type == nil {
+			b.Type = c.bindings[b.ID]
+		}
+		h.Scope[i].Type = c.solver.Resolve(b.Type)
+	}
+	return h
+}
+
 func (c *checker) reportHoles() {
 	if len(c.result.Analysis.HoleScopes) == 0 {
 		return
 	}
 	for n := range c.result.Analysis.HoleScopes {
-		h, ok := c.holes[n]
-		if !ok {
-			h = c.snapshotHole(n, nil)
-		}
-		h.Expected = c.solver.Resolve(h.Expected)
-		if h.Expected.Kind() == types.Variable && !c.solver.IsRigid(h.Expected.ID()) {
-			h.Expected = nil
-		}
-		for i, b := range h.Scope {
-			// A forward-visible function may not have been checked at the
-			// hole. Resolve it by its original binding, not the current name.
-			if b.Type == nil {
-				b.Type = c.bindings[b.ID]
-			}
-			h.Scope[i].Type = c.solver.Resolve(b.Type)
-		}
-		c.result.Holes = append(c.result.Holes, h)
+		c.result.Holes = append(c.result.Holes, c.resolveHole(n))
 	}
 	// Macro expansion can reuse one source site. Collapse identical reports,
 	// but retain distinct constraints if the macro uses it in different ways.
