@@ -128,8 +128,10 @@ func (s windowInputSize) packet() ([]byte, string) {
 
 var windowSizes = []windowInputSize{{8, 32}, {256, 32}, {256, 1024}}
 
+type windowVariant struct{ name, expr string }
+
 // One common parser; only the expression used to read a field varies.
-var windowReaders = []struct{ name, expr string }{
+var windowReaders = []windowVariant{
 	{"slice", `b.readU32BE(data[p:p+4])`},
 	{"tensor", `b.readU32BE(dense.sliceAxis(0,p,p+4).flatten())`},
 	{"sliceAt", `readAt(data[p:p+4],0)`},

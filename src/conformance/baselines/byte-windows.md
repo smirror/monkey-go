@@ -50,9 +50,9 @@ native buffer interface or native lifetime test is implied here.
 
 ## Reproduce
 
-Base `664cfcb09c1bdf1970952527c2719255f88b9280` plus the two `byte_window*`
-Go test files and `testdata/byte_window.mk` in this revision. Apple M4 Pro,
-macOS 27.3.1 arm64, Go 1.27.5. From the repo root:
+Measured at `23b167aea0691505918bcfe9649b7f1381801ad2` (base `664cfcb`).
+The subsequent benchmark harness refactor preserves the workloads and timing
+boundaries. Apple M4 Pro, macOS 27.3.1 arm64, Go 1.27.5. From the repo root:
 
 ```sh
 export GOMAXPROCS=3 GOGC=100 GOMEMLIMIT=off
