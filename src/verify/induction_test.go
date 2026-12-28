@@ -53,7 +53,15 @@ func TestInductionBeyondBoundsZ3(t *testing.T) {
 				t.Fatal(q.Inputs)
 			}
 			checkQuery(t, q, verify.Verified)
-			checkQuery(t, build(t, tc.src, tc.bounded), verify.Failed)
+			// The induction query covers every input. For the bounded comparison
+			// give Z3 concrete inputs on either side of the cutoff instead of
+			// searching the entire domain of a 32-step unfolding.
+			bounded := build(t, tc.src, tc.bounded)
+			inside := bounded
+			inside.SMTLIB += "(assert (= p0 31))\n"
+			checkQuery(t, inside, verify.Verified)
+			bounded.SMTLIB += "(assert (= p0 33))\n"
+			checkQuery(t, bounded, verify.Failed)
 		})
 	}
 }
@@ -71,7 +79,10 @@ func TestInductionReplayZ3(t *testing.T) {
 		t.Fatalf("missing witness: %+v, %v", got, err)
 	}
 	run := engine.NewSession(engine.Options{Typed: true}).Execute("replay.mk", source+"; let x:u64=12345; f(x)")
-	if len(run.Diagnostics) != 0 || run.Value == nil || run.Value.Inspect() != "0" {
+	if len(run.Diagnostics) != 0 {
+		t.Fatal(run.Diagnostics)
+	}
+	if run.Value == nil || run.Value.Inspect() != "0" {
 		t.Fatalf("expected f(12345) == 0, got %+v", run)
 	}
 }

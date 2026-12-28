@@ -33,22 +33,11 @@ func (e *encoder) apply(fn function, args []term) (term, error) {
 	if err := e.signature(fn); err != nil { return term{}, unsupported(fn.node, err.Error()) }
 	depth := e.active[fn.node]
 	if depth > 0 && e.maxRecursionDepth == 0 {
-		if p := e.induction; p != nil && p.target.node == fn.node && len(e.active) == 1 {
-			return p.recursiveCall(args)
-		}
-		return term{}, unsupported(fn.node, "recursive calls require an explicit recursion bound")
+		return e.inductiveCall(fn, args)
 	}
-	if len(args) != len(fn.node.Parameters) { return term{}, fmt.Errorf("contract or call parameter count mismatch") }
-	env := make(bindings)
-	safe := "true"
-	for i, param := range fn.node.Parameters {
-		arg := args[i]
-		var err error
-		arg,err=e.widen(param,arg,fn.typ.Parameters()[i].Type);if err!=nil {return term{},err}
-		id := e.analysis.Declarations[param]
-		if id == 0 { return term{}, unsupported(param, "missing resolved parameter") }
-		env[id] = term{arg.value, "true", arg.typ}
-		safe = app("and", safe, arg.safe)
+	env, safe, err := e.bindArguments(fn, args)
+	if err != nil {
+		return term{}, err
 	}
 	// A reachable cutoff is an unsatisfied safety obligation, never a
 	// successful proof obtained by assuming recursion away.
@@ -56,14 +45,50 @@ func (e *encoder) apply(fn function, args []term) (term, error) {
 		typ := fn.typ.Arguments()[0]
 		return term{e.placeholder(typ), "false", typ}, nil
 	}
+	return e.applyBody(fn, env, safe, depth)
+}
+
+func (e *encoder) bindArguments(fn function, args []term) (bindings, string, error) {
+	if len(args) != len(fn.node.Parameters) {
+		return nil, "", fmt.Errorf("contract or call parameter count mismatch")
+	}
+	env := make(bindings)
+	safe := "true"
+	params := fn.typ.Parameters()
+	for i, param := range fn.node.Parameters {
+		arg, err := e.widen(param, args[i], params[i].Type)
+		if err != nil {
+			return nil, "", err
+		}
+		id := e.analysis.Declarations[param]
+		if id == 0 {
+			return nil, "", unsupported(param, "missing resolved parameter")
+		}
+		env[id] = term{arg.value, "true", arg.typ}
+		safe = app("and", safe, arg.safe)
+	}
+	return env, safe, nil
+}
+
+func (e *encoder) applyBody(fn function, env bindings, safe string, depth int) (term, error) {
 	e.active[fn.node] = depth + 1
 	defer func() {
-		if depth == 0 { delete(e.active, fn.node) } else { e.active[fn.node] = depth }
+		if depth == 0 {
+			delete(e.active, fn.node)
+		} else {
+			e.active[fn.node] = depth
+		}
 	}()
-	e.controlResult=fn.typ.Arguments()[0]
-	body, err := e.functionBlock(fn.node.Body, fn.typ.Arguments()[0], env)
-	if err != nil { return term{}, err }
-	body,err=e.widen(fn.node,body,fn.typ.Arguments()[0]);if err!=nil {return term{},err}
+	result := fn.typ.Arguments()[0]
+	e.controlResult = result
+	body, err := e.functionBlock(fn.node.Body, result, env)
+	if err != nil {
+		return term{}, err
+	}
+	body, err = e.widen(fn.node, body, result)
+	if err != nil {
+		return term{}, err
+	}
 	return e.result(body.typ, body.value, app("and", safe, body.safe)), nil
 }
 

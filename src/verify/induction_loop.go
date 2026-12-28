@@ -25,48 +25,56 @@ func (p *inductionProof) loop(args []term, name string) (string, error) {
 		return "", err
 	}
 	l := loopProof{inductionProof: p, invariant: invariant, params: args}
-	entry := make(bindings)
-	for i, param := range p.target.node.Parameters {
-		id := p.analysis.Declarations[param]
-		if id == 0 {
-			return "", unsupported(param, "missing resolved parameter")
-		}
-		entry[id] = args[i]
-	}
-	p.inductiveLoop = true
 	body := p.target.node.Body
 	for i, stmt := range body.Statements {
 		if loop, ok := stmt.(*ast.WhileStatement); ok && loop.Pattern == nil {
 			prefix, suffix := *body, *body
 			prefix.Statements = body.Statements[:i]
 			suffix.Statements = body.Statements[i+1:]
-			init, err := p.block(&prefix, entry, false, true)
-			if err != nil {
-				return "", err
-			}
-			base, err := p.predicate(invariant, l.state(entry))
-			if err != nil {
-				return "", err
-			}
-			step, err := l.arbitraryHead(entry, loop, &suffix)
-			if err != nil {
-				return "", err
-			}
-			return all(init.safe, base.safe, base.value, step), nil
+			return l.proveLoop(&prefix, loop, &suffix)
 		}
-		decl, ok := stmt.(*ast.LetStatement)
-		if !ok {
-			return "", unsupported(stmt, "loop induction requires let bindings followed by a plain while")
-		}
-		if decl.Mutable {
-			id := p.analysis.Declarations[decl.Name]
-			if !inductionScalar(p.bindingType(id)) {
-				return "", unsupported(decl, "loop induction requires integer or Bool cells")
-			}
-			l.cells = append(l.cells, id)
+		if err := l.collectCell(stmt); err != nil {
+			return "", err
 		}
 	}
 	return "", unsupported(body, "missing while for induction")
+}
+
+func (l *loopProof) collectCell(stmt ast.Statement) error {
+	decl, ok := stmt.(*ast.LetStatement)
+	if !ok {
+		return unsupported(stmt, "loop induction requires let bindings followed by a plain while")
+	}
+	if !decl.Mutable {
+		return nil
+	}
+	id := l.analysis.Declarations[decl.Name]
+	if !inductionScalar(l.bindingType(id)) {
+		return unsupported(decl, "loop induction requires integer or Bool cells")
+	}
+	l.cells = append(l.cells, id)
+	return nil
+}
+
+func (l *loopProof) proveLoop(prefix *ast.BlockStatement, loop *ast.WhileStatement, suffix *ast.BlockStatement) (string, error) {
+	entry, safe, err := l.bindArguments(l.target, l.params)
+	if err != nil {
+		return "", err
+	}
+	l.inductiveLoop = true
+	init, err := l.block(prefix, entry, false, true)
+	if err != nil {
+		return "", err
+	}
+	base, err := l.predicate(l.invariant, l.state(entry))
+	if err != nil {
+		return "", err
+	}
+	step, err := l.arbitraryHead(entry, loop, suffix)
+	if err != nil {
+		return "", err
+	}
+	return all(safe, init.safe, base.safe, base.value, step), nil
 }
 
 func (l *loopProof) state(env bindings) []term {
@@ -100,6 +108,14 @@ func (l *loopProof) arbitraryHead(head bindings, loop *ast.WhileStatement, suffi
 	if err != nil {
 		return "", err
 	}
+	exit, err := l.exit(suffix, head)
+	if err != nil {
+		return "", err
+	}
+	return app("=>", all(inv.safe, inv.value), all(natural(rank), guard.safe, app("ite", guard.value, step, exit))), nil
+}
+
+func (l *loopProof) exit(suffix *ast.BlockStatement, head bindings) (string, error) {
 	result, err := l.block(suffix, head, true, true)
 	if err != nil {
 		return "", err
@@ -112,8 +128,7 @@ func (l *loopProof) arbitraryHead(head bindings, loop *ast.WhileStatement, suffi
 	if err != nil {
 		return "", err
 	}
-	exit := all(result.safe, post.safe, post.value)
-	return app("=>", all(inv.safe, inv.value), all(natural(rank), guard.safe, app("ite", guard.value, step, exit))), nil
+	return all(result.safe, post.safe, post.value), nil
 }
 
 func (l *loopProof) preserve(body *ast.BlockStatement, next bindings, rank term) (string, error) {

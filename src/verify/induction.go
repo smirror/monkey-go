@@ -33,36 +33,55 @@ func BuildInduction(checked *typecheck.Result, opts Options, spec Induction) (Qu
 	if err != nil {
 		return Query{}, err
 	}
-	if !inductionScalar(target.typ.Arguments()[0]) {
-		return Query{}, unsupported(target.node, "induction requires an integer or Bool result")
+	if err := validateInductionTarget(target, args); err != nil {
+		return Query{}, err
 	}
-	for _, arg := range args {
-		if !inductionScalar(arg.typ) {
-			return Query{}, unsupported(target.node, "induction requires integer or Bool parameters")
-		}
-	}
-	measure, err := e.lookup(spec.Decreases)
-	if err != nil {
-		return Query{}, fmt.Errorf("induction requires a decreases function: %w", err)
-	}
-	if measure.typ.Kind() != types.Function || measure.typ.Arguments()[0].Kind() != types.Integer {
-		return Query{}, unsupported(measure.node, "decreases must return an integer")
-	}
-	pre, err := e.precondition(target, opts, args)
+	measure, err := e.inductionMeasure(spec.Decreases)
 	if err != nil {
 		return Query{}, err
 	}
 	p := inductionProof{encoder: e, target: target, opts: opts, measure: measure, inputs: inputs}
+	return p.buildInduction(args, spec.Invariant)
+}
+
+func validateInductionTarget(target function, args []term) error {
+	if !inductionScalar(target.typ.Arguments()[0]) {
+		return unsupported(target.node, "induction requires an integer or Bool result")
+	}
+	for _, arg := range args {
+		if !inductionScalar(arg.typ) {
+			return unsupported(target.node, "induction requires integer or Bool parameters")
+		}
+	}
+	return nil
+}
+
+func (e *encoder) inductionMeasure(name string) (function, error) {
+	measure, err := e.lookup(name)
+	if err != nil {
+		return function{}, fmt.Errorf("induction requires a decreases function: %w", err)
+	}
+	if measure.typ.Kind() != types.Function || measure.typ.Arguments()[0].Kind() != types.Integer {
+		return function{}, unsupported(measure.node, "decreases must return an integer")
+	}
+	return measure, nil
+}
+
+func (p *inductionProof) buildInduction(args []term, invariant string) (Query, error) {
+	pre, err := p.precondition(p.target, p.opts, args)
+	if err != nil {
+		return Query{}, err
+	}
 	var obligation string
-	if spec.Invariant == "" {
+	if invariant == "" {
 		obligation, err = p.recursion(args)
 	} else {
-		obligation, err = p.loop(args, spec.Invariant)
+		obligation, err = p.loop(args, invariant)
 	}
 	if err != nil {
 		return Query{}, err
 	}
-	return e.query(app("not", all(pre.safe, app("=>", pre.value, obligation))), p.inputs), nil
+	return p.query(app("not", all(pre.safe, app("=>", pre.value, obligation))), p.inputs), nil
 }
 
 type inductionProof struct {
@@ -119,6 +138,18 @@ func (p *inductionProof) recursion(args []term) (string, error) {
 		return "", err
 	}
 	return all(natural(rank), app("=>", all(p.hypotheses...), all(body.safe, post.safe, post.value))), nil
+}
+
+// A call through another active function is not a direct induction step.
+func (e *encoder) inductiveCall(fn function, args []term) (term, error) {
+	p := e.induction
+	if p == nil || p.target.node != fn.node {
+		return term{}, unsupported(fn.node, "recursive calls require an explicit recursion bound")
+	}
+	if len(e.active) != 1 {
+		return term{}, unsupported(fn.node, "induction requires direct self-recursion")
+	}
+	return p.recursiveCall(args)
 }
 
 // The ordinary expression encoder guards call safety by the execution path.
