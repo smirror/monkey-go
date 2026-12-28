@@ -79,7 +79,10 @@ func TestSynthUsage(t *testing.T) {
 func TestSynthMissingSource(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "missing.mk")
 	out, reports := assertTypedCommand(t, []string{"synth", "--function", "f", path}, "", ExitFailure)
-	if out != "" || !strings.Contains(reports, "io error:") || !strings.Contains(reports, path) {
+	if out != "" {
+		t.Fatalf("unexpected stdout: %q", out)
+	}
+	if !strings.Contains(reports, "io error:") || !strings.Contains(reports, path) {
 		t.Fatalf("stdout=%q stderr=%q", out, reports)
 	}
 }

@@ -93,7 +93,10 @@ func TestGeneratedCandidatesHaveIndependentTimeouts(t *testing.T) {
 		t.Fatalf("trials=%+v err=%v", trials, err)
 	}
 	for i, trial := range trials {
-		if trial.Expression != want[i] || trial.Status != verify.Timeout || trial.Detail != context.DeadlineExceeded.Error() {
+		if trial.Expression != want[i] {
+			t.Errorf("trial %d: expected %s, got %s", i, want[i], trial.Expression)
+		}
+		if trial.Status != verify.Timeout || trial.Detail != context.DeadlineExceeded.Error() {
 			t.Errorf("trial %d: %+v", i, trial)
 		}
 	}
