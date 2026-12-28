@@ -58,6 +58,7 @@ func capabilities() fields {
 		"positionEncoding":   "utf-16",
 		"textDocumentSync":   fields{"openClose": true, "change": 2, "save": true},
 		"hoverProvider":      true,
+		"codeActionProvider": fields{"codeActionKinds": []string{"quickfix"}},
 		"definitionProvider": true,
 		"completionProvider": fields{"triggerCharacters": []string{"."}},
 	}
@@ -80,6 +81,8 @@ func (s *server) request(m message) error {
 		result = fields{"capabilities": capabilities()}
 	case "shutdown":
 		s.shutdown = true
+	case "textDocument/codeAction":
+		return s.holeActions(m)
 	case "textDocument/hover", "textDocument/definition", "textDocument/completion":
 		return s.query(m)
 	default:
@@ -95,7 +98,11 @@ type params struct {
 		Version *int    `json:"version"`
 	} `json:"textDocument"`
 	Position inputPosition `json:"position"`
-	Changes  []change      `json:"contentChanges"`
+	Range    editRange     `json:"range"`
+	Context  struct {
+		Only []string `json:"only"`
+	} `json:"context"`
+	Changes []change `json:"contentChanges"`
 }
 
 func (s *server) query(m message) error {
