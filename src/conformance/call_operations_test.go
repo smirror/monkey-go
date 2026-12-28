@@ -1,6 +1,9 @@
 package conformance
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 func TestCheckedCallOperandOrder(t *testing.T) {
 	const trace = `let mut trace=0;fn mark(x:i64){trace=trace*10+x;x};`
@@ -28,13 +31,16 @@ macro outer(x){inner(x)};`})
 		t.Fatal(defs)
 	}
 	fault := run(Step{File: "call.mk", Source: `let keep=41;outer(0);let skipped=1`})
-	if len(fault.Diagnostics) != 1 {
-		t.Fatal(fault)
-	}
-	d := fault.Diagnostics[0]
-	if d.Message != "division by zero" || d.File != "defs.mk" || d.Line != 2 || d.Column != 25 || len(d.Stack) != 2 ||
-		d.Stack[0].Name != "inner" || d.Stack[0].File != "defs.mk" || d.Stack[1].Name != "outer" || d.Stack[1].File != "call.mk" {
-		t.Fatalf("wrong source or expansion history: %+v", d)
+	want := []Diagnostic{{
+		Kind: "runtime", Message: "division by zero",
+		Location: Location{File: "defs.mk", Line: 2, Column: 25},
+		Stack: []Frame{
+			{Name: "inner", Location: Location{File: "defs.mk", Line: 3, Column: 16}},
+			{Name: "outer", Location: Location{File: "call.mk", Line: 1, Column: 13}},
+		},
+	}}
+	if !reflect.DeepEqual(fault.Diagnostics, want) {
+		t.Fatalf("wrong source or expansion history: got %+v, want %+v", fault.Diagnostics, want)
 	}
 	if bad := run(Step{File: "bad.mk", Source: `let keep=0;id<i64>(skipped)`}); len(bad.Diagnostics) == 0 {
 		t.Fatal("unexecuted declaration committed")

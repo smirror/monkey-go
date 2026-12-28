@@ -103,14 +103,18 @@ func (c *compiler) callValue(n *ast.CallExpression) {
 			return
 		}
 	case semantic.TypeMemberCall, semantic.IntrinsicCall:
-		if call.Kind == semantic.TypeMemberCall && c.constructor(call.Field(), n.Arguments, n.Span()) {
-			return
-		}
-		if c.sequenceCall(n, call) || c.collectionMember(n, call) {
+		if c.builtinMember(n, call) {
 			return
 		}
 	}
 	c.callCheckedValue(n, call)
+}
+
+func (c *compiler) builtinMember(n *ast.CallExpression, call semantic.Call) bool {
+	if call.Kind == semantic.TypeMemberCall && c.constructor(call.Field(), n.Arguments, n.Span()) {
+		return true
+	}
+	return c.sequenceCall(n, call) || c.collectionMember(n, call)
 }
 
 func (c *compiler) directBuiltinCall(n *ast.CallExpression, id semantic.BindingID) bool {
@@ -131,33 +135,61 @@ func (c *compiler) directBuiltinCall(n *ast.CallExpression, id semantic.BindingI
 	return true
 }
 
-func(c *compiler) callCheckedValue(n *ast.CallExpression, info semantic.Call){
-	typ:=c.nodeType(n.Function)
-	if typ.Kind()!=types.Function||!types.Concrete(typ){c.fail(n,"compiled call requires a checked monomorphic callable");return}
-	params:=typ.Parameters()
-	if len(params)!=len(n.Arguments){c.fail(n,"invalid compiled call arity");return}
-	if len(info.Arguments)!=len(params){c.fail(n,"missing checked call arguments");return}
+func (c *compiler) callCheckedValue(n *ast.CallExpression, info semantic.Call) {
+	typ := c.nodeType(n.Function)
+	if typ.Kind() != types.Function || !types.Concrete(typ) {
+		c.fail(n, "compiled call requires a checked monomorphic callable")
+		return
+	}
+	params := typ.Parameters()
+	if len(params) != len(n.Arguments) {
+		c.fail(n, "invalid compiled call arity")
+		return
+	}
+	if len(info.Arguments) != len(params) {
+		c.fail(n, "missing checked call arguments")
+		return
+	}
 	// Keep the typed application site for template specialization.
 	c.expression(n.Function)
-	for i,arg:=range n.Arguments{
-		mode := info.Arguments[i].Mode
-		if mode == semantic.UnresolvedMode || (mode == semantic.ByName) != params[i].ByName {
-			c.fail(arg, "invalid checked argument mode")
+	for i, arg := range n.Arguments {
+		c.callArgument(arg, info.Arguments[i], params[i].ByName)
+		if c.failure != nil {
 			return
 		}
-		if mode == semantic.Eager {
-			c.expression(arg)
-			continue
-		}
-		frame:=info.Arguments[i].Frame
-		f:=c.checked.Analysis.Frames[frame]
-		if f==nil||(f.Kind!=semantic.DeferredFrame&&f.Kind!=semantic.CandidateFrame){c.fail(arg,"missing delayed argument frame");return}
-		c.queueFunction(queuedFunction{node:arg,frame:frame,expr:arg}, nil, "")
 	}
-	pc:=c.emit(bytecode.CallValue,uint32(len(params)),n.Span())
-	name:="<anonymous>"
-	if identifier,ok:=info.Callee.(*ast.Identifier);ok{name=identifier.Value}
-	if c.program.CallNames==nil{c.program.CallNames=make(map[int]string)}
-	c.program.CallNames[pc]=name
+	c.emitValueCall(n, info.Callee)
 }
 
+func (c *compiler) emitValueCall(n *ast.CallExpression, callee ast.Expression) {
+	pc := c.emit(bytecode.CallValue, uint32(len(n.Arguments)), n.Span())
+	name := "<anonymous>"
+	if identifier, ok := callee.(*ast.Identifier); ok {
+		name = identifier.Value
+	}
+	if c.program.CallNames == nil {
+		c.program.CallNames = make(map[int]string)
+	}
+	c.program.CallNames[pc] = name
+}
+
+func (c *compiler) callArgument(arg ast.Expression, info semantic.Argument, byName bool) {
+	if info.Mode == semantic.UnresolvedMode || (info.Mode == semantic.ByName) != byName {
+		c.fail(arg, "invalid checked argument mode")
+		return
+	}
+	if info.Mode == semantic.Eager {
+		c.expression(arg)
+		return
+	}
+	f := c.checked.Analysis.Frames[info.Frame]
+	if f == nil {
+		c.fail(arg, "missing delayed argument frame")
+		return
+	}
+	if f.Kind != semantic.DeferredFrame && f.Kind != semantic.CandidateFrame {
+		c.fail(arg, "missing delayed argument frame")
+		return
+	}
+	c.queueFunction(queuedFunction{node: arg, frame: info.Frame, expr: arg}, nil, "")
+}

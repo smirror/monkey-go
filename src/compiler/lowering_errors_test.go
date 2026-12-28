@@ -70,6 +70,58 @@ func TestMissingCheckedOperator(t *testing.T) {
 	assertLoweringFailure(t, c, "missing checked operator")
 }
 
+func lazyCallSite(t *testing.T) (*compiler, *ast.CallExpression) {
+	t.Helper()
+	c := testCompiler(t, `fn(lazy x:i64){x}(42)`)
+	stmt := c.checked.Analysis.Program.Statements[0].(*ast.ExpressionStatement)
+	return c, stmt.Expression.(*ast.CallExpression)
+}
+
+func TestCallRequiresCheckedSignature(t *testing.T) {
+	c, n := lazyCallSite(t)
+	delete(c.checked.Analysis.Types, n.Function)
+	c.callValue(n)
+	assertLoweringFailure(t, c, "checked monomorphic callable")
+}
+
+func TestCallRequiresMatchingArity(t *testing.T) {
+	c, n := lazyCallSite(t)
+	n.Arguments = nil
+	c.callValue(n)
+	assertLoweringFailure(t, c, "invalid compiled call arity")
+}
+
+func TestInvalidCheckedCallArguments(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []semantic.Argument
+		want string
+	}{
+		{"missing", nil, "missing checked call arguments"},
+		{"unresolved", []semantic.Argument{{Mode: semantic.UnresolvedMode}}, "invalid checked argument mode"},
+		{"wrong mode", []semantic.Argument{{Mode: semantic.Eager}}, "invalid checked argument mode"},
+		{"missing frame", []semantic.Argument{{Mode: semantic.ByName}}, "missing delayed argument frame"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, n := lazyCallSite(t)
+			call := c.checked.Analysis.Calls[n]
+			call.Arguments = tc.args
+			c.callCheckedValue(n, call)
+			assertLoweringFailure(t, c, tc.want)
+			if len(c.program.CallNames) != 0 {
+				t.Fatal("emitted call with invalid arguments")
+			}
+		})
+	}
+}
+
+func TestCallArgumentRejectsFunctionFrame(t *testing.T) {
+	c, n := lazyCallSite(t)
+	frame := c.checked.Analysis.Functions[n.Function.(*ast.FunctionLiteral)]
+	c.callArgument(n.Arguments[0], semantic.Argument{Mode: semantic.ByName, Frame: frame}, true)
+	assertLoweringFailure(t, c, "missing delayed argument frame")
+}
+
 func TestCompileStopsAfterFailure(t *testing.T) {
 	c := testCompiler(t, "fn<T>(x:T)->T{x}; 1")
 	c.checked.Analysis.Frames=nil

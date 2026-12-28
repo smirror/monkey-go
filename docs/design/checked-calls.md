@@ -84,9 +84,9 @@ go build -buildvcs=false -o "$cli" .
 
 | Input | Baseline µs/op | Changed µs/op | B/op before → after | allocs/op before → after |
 |---|---:|---:|---:|---:|
-| no calls | 3.05 [2.91, 3.34] | 3.02 [2.91, 3.33] | 9,112 → 9,112 | 128 → 128 |
-| 64 method calls, half explicit | 579.81 [571.41, 662.00] | 606.96 [572.73, 651.97] | 1,225,682 → 1,260,307 | 15,568 → 15,568 |
-| lazy field colliding with method | 56.56 [55.80, 61.51] | 59.84 [56.25, 63.69] | 125,050 → 126,254 | 1,539 → 1,539 |
+| no calls | 3.29 [3.11, 3.44] | 3.20 [3.07, 3.51] | 9,112 → 9,112 | 128 → 128 |
+| 64 method calls, half explicit | 638.11 [620.65, 675.40] | 652.46 [607.64, 699.24] | 1,225,616 → 1,260,210 | 15,568 → 15,568 |
+| lazy field colliding with method | 64.16 [60.88, 75.46] | 62.36 [61.43, 74.19] | 125,022 → 126,237 | 1,539 → 1,539 |
 
 For CLI startup, use a fresh process each time, **warm** filesystem caches,
 and this one-line `calls.mk`:
@@ -103,16 +103,16 @@ process launch, input, checking and any execution, not just initialization.
 
 | CLI arguments | Baseline ms | Changed ms |
 |---|---:|---:|
-| `check --types` | 3.775 [3.310, 4.203] | 3.745 [3.327, 4.768] |
-| `run --types` | 3.627 [3.182, 4.295] | 3.683 [3.405, 4.053] |
-| `run --engine=vm` | 3.609 [3.259, 3.874] | 3.524 [3.254, 4.085] |
+| `check --types` | 4.732 [3.783, 6.628] | 4.822 [3.625, 7.577] |
+| `run --types` | 4.776 [3.851, 7.102] | 4.774 [3.931, 6.403] |
+| `run --engine=vm` | 4.208 [3.683, 5.147] | 4.162 [3.617, 4.913] |
 
 Parallel workloads shared the host. All timing ranges overlap; these samples
-establish neither a speedup nor timing equivalence. The two call workloads
-had higher median analysis times and allocated more bytes (+34,625 and
-+1,204), despite unchanged median allocation counts. These are allocation
-volumes, not retained memory; the inputs do not measure macro-heavy code or
-long-lived sessions.
+establish neither a speedup nor timing equivalence. Median analysis time
+rose for 64 methods and fell for the lazy field. Both call workloads allocated
+more bytes (+34,594 and +1,215 respectively) despite unchanged median
+allocation counts. These are allocation volumes, not retained memory; the
+inputs do not measure macro-heavy code or long-lived sessions.
 
 ## Migration decision
 
