@@ -61,7 +61,8 @@ func (e *encoder) apply(fn function, args []term) (term, error) {
 	body, err := e.functionBlock(fn.node.Body, fn.typ.Arguments()[0], env)
 	if err != nil { return term{}, err }
 	body,err=e.widen(fn.node,body,fn.typ.Arguments()[0]);if err!=nil {return term{},err}
-	return e.result(body.typ, body.value, app("and", safe, body.safe)), nil
+	result := e.result(body.typ, body.value, app("and", safe, body.safe))
+	return e.checkBoundaries(fn, args, result)
 }
 
 // Plain blocks carry ordinary values only. Structured statement-level
