@@ -30,16 +30,30 @@ func BuildWithEffects(checked *typecheck.Result, opts Options, effects EffectCon
 	if err != nil {
 		return Query{}, err
 	}
-	if effects == (EffectContract{}) || opts.Ensures == "" {
-		return Query{}, unsupported(fn.node, "select effects and an external postcondition")
-	}
-	if fn.node.Contract != nil || opts.MaxRecursionDepth != 0 || needsReturnControl(fn.node.Body) || hasPropagation(fn.node.Body) {
-		return Query{}, unsupported(fn.node, "effect contracts exclude inline clauses, recursion, early returns and propagation")
+	if err := effects.validate(fn, opts); err != nil {
+		return Query{}, err
 	}
 	scope, err := e.resolveEffects(fn, effects)
 	if err != nil {
 		return Query{}, err
 	}
+	return e.effectQuery(fn, opts, scope, effects.AssumePrintSuccess)
+}
+
+func (effects EffectContract) validate(fn function, opts Options) error {
+	if effects == (EffectContract{}) || opts.Ensures == "" {
+		return unsupported(fn.node, "select effects and an external postcondition")
+	}
+	if fn.node.Contract != nil || opts.MaxRecursionDepth != 0 {
+		return unsupported(fn.node, "effect contracts exclude inline clauses and recursion")
+	}
+	if needsReturnControl(fn.node.Body) || hasPropagation(fn.node.Body) {
+		return unsupported(fn.node, "effect contracts exclude early returns and propagation")
+	}
+	return nil
+}
+
+func (e *encoder) effectQuery(fn function, opts Options, scope effectScope, wantPrint bool) (Query, error) {
 	args, inputs, err := e.declareInputs(scope.domain)
 	if err != nil {
 		return Query{}, err
@@ -48,7 +62,7 @@ func BuildWithEffects(checked *typecheck.Result, opts Options, effects EffectCon
 	if err != nil {
 		return Query{}, err
 	}
-	body, observations, err := e.effectBody(fn, scope, args, effects.AssumePrintSuccess)
+	body, observations, err := e.effectBody(fn, scope, args, wantPrint)
 	if err != nil {
 		return Query{}, err
 	}
@@ -70,16 +84,71 @@ type effectScope struct {
 }
 
 func (e *encoder) resolveEffects(fn function, effects EffectContract) (effectScope, error) {
-	var scope effectScope
 	if fn.typ.Kind() != types.Function || len(fn.node.Body.Statements) == 0 {
-		return scope, unsupported(fn.node, "expected a monomorphic nonempty effect target")
+		return effectScope{}, unsupported(fn.node, "expected a monomorphic nonempty effect target")
 	}
+	capture, err := e.effectCapture(fn, effects.Capture)
+	if err != nil {
+		return effectScope{}, err
+	}
+	var input semantic.BindingID
+	if effects.Input {
+		input, err = e.effectInput(fn.node.Body)
+		if err != nil {
+			return effectScope{}, err
+		}
+	}
+	return e.effectDomain(fn, capture, input)
+}
+
+func (e *encoder) effectCapture(fn function, name string) (semantic.BindingID, error) {
+	if name == "" {
+		return 0, nil
+	}
+	b, ok := e.analysis.Next.Lookup(name)
+	if !ok || b.Kind != semantic.GlobalBinding {
+		return 0, unsupported(fn.node, "expected a visible top-level capture: "+name)
+	}
+	frame := e.analysis.Frames[e.analysis.Functions[fn.node]]
+	if frame == nil || !frame.Captures[b.ID].ByCell {
+		return 0, unsupported(fn.node, "not captured by cell: "+name)
+	}
+	if !b.Mutable || !effectScalar(e.bindingType(b.ID)) {
+		return 0, unsupported(fn.node, "expected a mutable integer or Bool: "+name)
+	}
+	return b.ID, nil
+}
+
+func effectScalar(t *types.Type) bool {
+	return t.Kind() == types.Integer || t.Kind() == types.Boolean
+}
+
+func (e *encoder) effectInput(block *ast.BlockStatement) (semantic.BindingID, error) {
+	decl, ok := block.Statements[0].(*ast.LetStatement)
+	if !ok || len(block.Statements) == 1 {
+		return 0, unsupported(block, "input contract requires initial let name = input() followed by a body")
+	}
+	if decl.Mutable || decl.Constant {
+		return 0, unsupported(decl, "input requires an immutable let binding")
+	}
+	if e.effectBuiltin(decl.Value, "input", 0) == nil {
+		return 0, unsupported(decl, "expected builtin input() without a prompt")
+	}
+	id := e.analysis.Declarations[decl.Name]
+	if id == 0 || !types.Equal(e.bindingType(id), e.nodeType(decl.Value)) {
+		return 0, unsupported(decl, "input result must be bound without widening")
+	}
+	return id, nil
+}
+
+func (e *encoder) effectDomain(fn function, capture, input semantic.BindingID) (effectScope, error) {
+	scope := effectScope{capture: capture}
 	params := fn.typ.Parameters()
 	names := slices.Clone(fn.node.Parameters)
 	for _, p := range names {
 		id := e.analysis.Declarations[p]
 		if id == 0 {
-			return scope, unsupported(p, "missing resolved parameter")
+			return effectScope{}, unsupported(p, "missing resolved parameter")
 		}
 		scope.ids = append(scope.ids, id)
 	}
@@ -88,33 +157,16 @@ func (e *encoder) resolveEffects(fn function, effects EffectContract) (effectSco
 		names = append(names, &ast.Identifier{Value: name})
 		params = append(params, types.Parameter{Type: e.bindingType(id)})
 	}
-	if effects.Capture != "" {
-		b, ok := e.analysis.Next.Lookup(effects.Capture)
-		frame := e.analysis.Frames[e.analysis.Functions[fn.node]]
-		kind := e.bindingType(b.ID).Kind()
-		if !ok || b.Kind != semantic.GlobalBinding || !b.Mutable || frame == nil ||
-			!frame.Captures[b.ID].ByCell || (kind != types.Integer && kind != types.Boolean) {
-			return scope, unsupported(fn.node, "expected a captured mutable top-level integer or Bool: "+effects.Capture)
-		}
-		scope.capture = b.ID
-		add(b.ID, "before:"+effects.Capture)
+	if capture != 0 {
+		add(capture, "before:"+e.analysis.Bindings[capture].Symbol.Name)
 	}
-	if effects.Input {
-		decl, ok := fn.node.Body.Statements[0].(*ast.LetStatement)
-		if !ok || decl.Mutable || decl.Constant || len(fn.node.Body.Statements) == 1 ||
-			e.effectBuiltin(decl.Value, "input", 0) == nil {
-			return scope, unsupported(fn.node, "input contract requires initial let name = input() followed by a body")
-		}
-		id := e.analysis.Declarations[decl.Name]
-		if id == 0 || !types.Equal(e.bindingType(id), e.nodeType(decl.Value)) {
-			return scope, unsupported(decl, "input result must be bound without widening")
-		}
-		add(id, "input()")
+	if input != 0 {
+		add(input, "input()")
 		scope.start = 1
 	}
 	typ, err := types.Callable(params, fn.typ.Arguments()[0])
 	if err != nil {
-		return scope, err
+		return effectScope{}, err
 	}
 	scope.domain = function{fn.unit, &ast.FunctionLiteral{Parameters: names}, typ}
 	return scope, nil
@@ -122,7 +174,10 @@ func (e *encoder) resolveEffects(fn function, effects EffectContract) (effectSco
 
 func (e *encoder) effectBuiltin(expr ast.Expression, name string, arity int) *ast.CallExpression {
 	call, ok := expr.(*ast.CallExpression)
-	if !ok || len(call.Arguments) != arity || e.checked.ConversionTarget(call) != nil {
+	if !ok || len(call.Arguments) != arity {
+		return nil
+	}
+	if e.checked.ConversionTarget(call) != nil {
 		return nil
 	}
 	id, ok := call.Function.(*ast.Identifier)
@@ -154,14 +209,9 @@ func (e *encoder) effectBody(fn function, scope effectScope, args []term, wantPr
 			return term{}, nil, err
 		}
 	}
-	// A final print returns Unit. Otherwise encode the remaining statements
-	// with the updated bindings, including any final value return.
-	last := controlUnit("true")
-	if len(block.Statements) != 0 {
-		last, err = e.block(&block, env, true, true)
-		if err != nil {
-			return term{}, nil, err
-		}
+	last, err := e.effectTail(&block, env)
+	if err != nil {
+		return term{}, nil, err
 	}
 	var observations []term
 	if scope.capture != 0 {
@@ -173,6 +223,14 @@ func (e *encoder) effectBody(fn function, scope effectScope, args []term, wantPr
 	}
 	body, err := e.widen(fn.node, last, fn.typ.Arguments()[0])
 	return body, observations, err
+}
+
+// Only a final print can leave an empty tail, with Unit as the result.
+func (e *encoder) effectTail(block *ast.BlockStatement, env bindings) (term, error) {
+	if len(block.Statements) == 0 {
+		return controlUnit("true"), nil
+	}
+	return e.block(block, env, true, true)
 }
 
 // Consume the prefix of a private block copy and snapshot the argument at
@@ -199,13 +257,11 @@ func (e *encoder) throughPrint(block *ast.BlockStatement, env bindings) (term, e
 		if err != nil {
 			return term{}, err
 		}
-		switch value.typ.Kind() {
-		case types.Integer, types.Boolean, types.String:
-			value.safe = all(before.safe, value.safe)
-			return value, nil
-		default:
+		if !effectScalar(value.typ) && value.typ.Kind() != types.String {
 			return term{}, unsupported(call, "print contract requires an integer, Bool or String")
 		}
+		value.safe = all(before.safe, value.safe)
+		return value, nil
 	}
 	return term{}, unsupported(block, "expected one standalone builtin print(value)")
 }

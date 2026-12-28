@@ -22,18 +22,44 @@ func effectExample(t *testing.T, heading string) string {
 		t.Fatal(err)
 	}
 	_, section, ok := strings.Cut(string(page), "## "+heading+"\n")
+	if !ok {
+		t.Fatalf("missing section %s", heading)
+	}
 	_, block, opened := strings.Cut(section, "```monkey\n")
 	src, _, closed := strings.Cut(block, "\n```")
-	if !ok || !opened || !closed {
+	if !opened || !closed {
 		t.Fatalf("missing example %s", heading)
 	}
 	return src
 }
 
+type effectRun struct{ name, src, stdin, stdout, want string }
+
+func (tc effectRun) check(t *testing.T, backend string) {
+	t.Helper()
+	var out bytes.Buffer
+	var lines *programio.Lines
+	if tc.name != "denied" {
+		lines = programio.NewLines(strings.NewReader(tc.stdin))
+	}
+	var got engine.Result
+	if backend == "vm" {
+		got = vmrepl.NewSession(vm.Options{Stdout: &out, Stdin: lines}).Execute("effects.mk", tc.src)
+	} else {
+		got = engine.NewSession(engine.Options{Typed: true, Stdout: &out, Stdin: lines}).Execute("effects.mk", tc.src)
+	}
+	if len(got.Diagnostics) != 0 || got.Value == nil {
+		t.Fatalf("execution failed: %+v", got)
+	}
+	if got.Value.Inspect() != tc.want || out.String() != tc.stdout {
+		t.Fatalf("got %s, output %q; want %s, %q", got.Value.Inspect(), out.String(), tc.want, tc.stdout)
+	}
+}
+
 func TestEffectExamplesBothEngines(t *testing.T) {
 	tickets := effectExample(t, "Ticket dispenser")
 	seats := effectExample(t, "Confirm a reservation")
-	for _, tc := range []struct{ name, src, stdin, stdout, want string }{
+	for _, tc := range []effectRun{
 		{"shared counter", tickets, "", "40\n41\n", "(41, 42, 42)"},
 		{"confirmed", seats, "\n", "1\n", "(true, 1)"},
 		{"declined", seats, "no\n", "3\n", "(false, 3)"},
@@ -42,22 +68,7 @@ func TestEffectExamplesBothEngines(t *testing.T) {
 		{"insufficient", strings.Replace(seats, "reserve(2)", "reserve(4)", 1), "\n", "3\n", "(false, 3)"},
 	} {
 		for _, backend := range []string{"interpreter", "vm"} {
-			t.Run(tc.name+"/"+backend, func(t *testing.T) {
-				var out bytes.Buffer
-				var lines *programio.Lines
-				if tc.name != "denied" {
-					lines = programio.NewLines(strings.NewReader(tc.stdin))
-				}
-				var got engine.Result
-				if backend == "vm" {
-					got = vmrepl.NewSession(vm.Options{Stdout: &out, Stdin: lines}).Execute("effects.mk", tc.src)
-				} else {
-					got = engine.NewSession(engine.Options{Typed: true, Stdout: &out, Stdin: lines}).Execute("effects.mk", tc.src)
-				}
-				if len(got.Diagnostics) != 0 || got.Value == nil || got.Value.Inspect() != tc.want || out.String() != tc.stdout {
-					t.Fatalf("got %+v, output %q; want %s, %q", got, out.String(), tc.want, tc.stdout)
-				}
-			})
+			t.Run(tc.name+"/"+backend, func(t *testing.T) { tc.check(t, backend) })
 		}
 	}
 }
@@ -98,7 +109,17 @@ func effectQuery(t *testing.T, src string, opts verify.Options, model verify.Eff
 	return q
 }
 
-func TestEffectExamplesZ3(t *testing.T) {
+// Build and inspect every query before the optional solver subtest. A
+// missing executable must skip only solving, not the next example.
+func checkEffectQuery(t *testing.T, q verify.Query, want verify.Status) {
+	t.Helper()
+	if !strings.Contains(q.SMTLIB, "(assert (or (not ") {
+		t.Fatal("missing counterexample assertion")
+	}
+	t.Run("Z3", func(t *testing.T) { checkQuery(t, q, want) })
+}
+
+func TestEffectExamples(t *testing.T) {
 	tickets := effectExample(t, "Ticket dispenser")
 	seats := effectExample(t, "Confirm a reservation")
 	issue := verify.Options{Function: "issue", Requires: "room", Ensures: "issued", MaxLoopIterations: 1}
@@ -109,23 +130,33 @@ func TestEffectExamplesZ3(t *testing.T) {
 	if !slices.Equal(q.Inputs, []verify.Input{{Name: "count", Symbol: "p0"}, {Name: "before:seats", Symbol: "p1"}, {Name: "input()", Symbol: "p2"}}) {
 		t.Fatalf("unexpected witnesses: %+v", q.Inputs)
 	}
-	checkQuery(t, q, verify.Verified)
-	checkQuery(t, effectQuery(t, tickets, issue, counter), verify.Verified)
-	issue.Requires = ""
-	checkQuery(t, effectQuery(t, tickets, issue, counter), verify.Failed)
-	for _, change := range []struct{ from, to string }{
-		{"seats -= count", "seats = 0"},
-		{"print(seats)", "print(count)"},
-		{"_ => false", "Ok(None) => true, _ => false"},
-		{"_ => false", "Err(_) => true, _ => false"},
-		{"count <= seats", "true"},
+	t.Run("reservation", func(t *testing.T) { checkEffectQuery(t, q, verify.Verified) })
+	t.Run("tickets", func(t *testing.T) {
+		checkEffectQuery(t, effectQuery(t, tickets, issue, counter), verify.Verified)
+	})
+	t.Run("tickets without room", func(t *testing.T) {
+		unguarded := issue
+		unguarded.Requires = ""
+		checkEffectQuery(t, effectQuery(t, tickets, unguarded, counter), verify.Failed)
+	})
+	for _, change := range []struct{ name, from, to string }{
+		{"state", "seats -= count", "seats = 0"},
+		{"output", "print(seats)", "print(count)"},
+		{"EOF", "_ => false", "Ok(None) => true, _ => false"},
+		{"error", "_ => false", "Err(_) => true, _ => false"},
+		{"capacity", "count <= seats", "true"},
 	} {
-		changed := strings.Replace(seats, change.from, change.to, 1)
-		checkQuery(t, effectQuery(t, changed, reserve, booking), verify.Failed)
+		t.Run(change.name, func(t *testing.T) {
+			changed := strings.Replace(seats, change.from, change.to, 1)
+			if changed == seats {
+				t.Fatal("example mutation did not match")
+			}
+			checkEffectQuery(t, effectQuery(t, changed, reserve, booking), verify.Failed)
+		})
 	}
 }
 
-func TestEffectObligationsZ3(t *testing.T) {
+func TestEffectObligations(t *testing.T) {
 	capture := verify.EffectContract{Capture: "n"}
 	output := verify.EffectContract{AssumePrintSuccess: true}
 	input := verify.EffectContract{Input: true}
@@ -152,7 +183,7 @@ func TestEffectObligationsZ3(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			opts := verify.Options{Function: "f", Requires: tc.requires, Ensures: "post", Prove: tc.prove, MaxLoopIterations: 1}
-			checkQuery(t, effectQuery(t, tc.src, opts, tc.model), tc.want)
+			checkEffectQuery(t, effectQuery(t, tc.src, opts, tc.model), tc.want)
 		})
 	}
 }
@@ -169,6 +200,9 @@ func TestEffectRejections(t *testing.T) {
 		model     verify.EffectContract
 	}{
 		{"no effects", `fn f(){0};fn post(r:i64){true}`, verify.EffectContract{}},
+		{"missing capture", `fn f(){0}` + statePost, capture},
+		{"generic", `let mut n=1;fn f<T>(x:T){n}` + statePost, capture},
+		{"lazy parameter", `let mut n=1;fn f(lazy x:i64){n+x};fn post(x:i64,old:i64,now:i64,r:i64){true}`, capture},
 		{"immutable", `let n=1;fn f(){n}` + statePost, capture},
 		{"not captured", `let mut n=1;fn f(){let n=0;n}` + statePost, capture},
 		{"later shadow", `let mut n=1;fn f(){n};let mut n=2` + statePost, capture},
@@ -185,11 +219,16 @@ func TestEffectRejections(t *testing.T) {
 		{"wrong observation type", `let mut n=1;fn f(){n};fn post(old:i64,now:Bool,r:i64){true}`, capture},
 		{"extra print", `fn f(){print(1);print(2);0}` + outPost, output},
 		{"nested print", `fn f(){if false {print(1)};print(2);0}` + outPost, output},
+		{"unsupported print argument", `fn f(){print(input());0}` + outPost, output},
+		{"aggregate print", `fn f(){print([1]);0};fn post(out:[i64],r:i64){true}`, output},
+		{"conversion is not print", `fn f(){i64(1);0}` + outPost, output},
 		{"multiple arguments", `fn f(){print(1,2);0}` + outPost, output},
 		{"no print", `fn f(){0}` + outPost, output},
 		{"shadow print", `fn print(x:i64){x};fn f(){print(1);0}` + outPost, output},
 		{"hidden IO", `fn g(){print(2)};fn f(){print(1);g();0}` + outPost, output},
 		{"other IO", `fn f(){print(1);read_file("x");0}` + outPost, output},
+		{"mutable input", `fn f(){let mut a=input();0}` + inPost, input},
+		{"widened input", `fn f(){let a:Result<Option<String>,String>|Bool=input();0}` + inPost, input},
 		{"input prompt", `fn f(){let a=input("?");0}` + inPost, input},
 		{"shadow input", `fn input()->Result<Option<String>,String>{err("denied")};fn f(){let a=input();0}` + inPost, input},
 		{"extra input", `fn f(){let a=input();input();0}` + inPost, input},
@@ -212,6 +251,9 @@ func TestEffectOptions(t *testing.T) {
 	checked := engine.AnalyzeTypes("tickets.mk", effectExample(t, "Ticket dispenser"))
 	model := verify.EffectContract{Capture: "nextTicket", AssumePrintSuccess: true}
 	for _, opts := range []verify.Options{
+		{Function: "issue", Ensures: "issued", MaxLoopIterations: 33},
+		{Function: "missing", Ensures: "issued", MaxLoopIterations: 1},
+		{Function: "issue", Requires: "issued", Ensures: "issued", MaxLoopIterations: 1},
 		{Function: "issue", MaxLoopIterations: 1},
 		{Function: "issue", Ensures: "issued"},
 		{Function: "issue", Ensures: "issued", MaxLoopIterations: 1, MaxRecursionDepth: 1},
