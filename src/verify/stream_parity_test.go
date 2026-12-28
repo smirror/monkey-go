@@ -49,8 +49,13 @@ func streamInput(t *testing.T, c verify.StreamContract) *programio.Lines {
 
 func streamParity(t *testing.T, src string, c verify.StreamContract, want string) {
 	t.Helper()
-	interp := engine.NewSession(engine.Options{Typed: true, Stdin: streamInput(t, c)})
-	machine := vmrepl.NewSession(vm.Options{Stdin: streamInput(t, c)})
+	streamRuntime(t, src, func() *programio.Lines { return streamInput(t, c) }, want)
+}
+
+func streamRuntime(t *testing.T, src string, input func() *programio.Lines, want string) {
+	t.Helper()
+	interp := engine.NewSession(engine.Options{Typed: true, Stdin: input()})
+	machine := vmrepl.NewSession(vm.Options{Stdin: input()})
 	for name, r := range map[string]engine.Result{"interp": interp.Execute("stream.mk", src+";f()"), "vm": machine.Execute("stream.mk", src+";f()")} {
 		switch want {
 		case "true", "false":
@@ -118,4 +123,15 @@ func TestStreamContractParity(t *testing.T) {
 			streamSolve(t, q, want)
 		})
 	}
+}
+
+func TestStreamBorrowedScannerRetry(t *testing.T) {
+	const src = `fn f()->Bool {inputStream().next()==err("io_error") && inputStream().next()==err("io_error")}`
+	c := verify.StreamContract{End: "io_error"}
+	// Both readers match the same first failure. Only the overlong line
+	// leaves a buffered token that a new cursor can return on the next Scan.
+	streamParity(t, src, c, "true")
+	oversize := strings.Repeat("a", programio.MaxLineBytes+1)
+	streamRuntime(t, src, func() *programio.Lines { return programio.NewLines(strings.NewReader(oversize)) }, "false")
+	streamSolve(t, streamQuery(t, src, c), verify.Failed)
 }

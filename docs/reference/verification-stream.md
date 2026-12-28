@@ -33,10 +33,13 @@ An unsupported program or invalid contract instead fails at build time.
   empty string is a present line. The verifier's expression expansion
   budget also limits total bytes, stages and reads.
 - `End` is required. `"eof"` means exactly those lines followed by clean
-  EOF. `"io_error"`, `"invalid_utf8"` and `"cancelled"` supply a known
-  read failure after the prefix. `"unknown"` leaves the tail unspecified.
-  Reading past an invalid token on a borrowed reader, or reading a released
-  owned source under a cancellation contract, is also outside the model.
+  EOF. `"io_error"`, `"invalid_utf8"` and `"cancelled"` supply **one** known
+  read failure after the prefix. A new cursor on a borrowed reader then
+  faces an unknown suffix: even a scanner size error can leave a buffered
+  token. A `take(0)` in between neither reads nor resets that suffix.
+  `"unknown"` leaves the tail unspecified immediately after the prefix.
+  Reading a released owned source under a cancellation contract is also
+  outside the model.
 - Both `inputStream()` and `input_stream()` create fresh cursors on one
   initially unleased source. By default it is borrowed: a new cursor can
   read the suffix after release. With `Owned: true`, release closes the

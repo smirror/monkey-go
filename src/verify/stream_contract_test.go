@@ -226,3 +226,21 @@ func TestStreamTailObligations(t *testing.T) {
 		})
 	}
 }
+
+func TestStreamAfterReadError(t *testing.T) {
+	for _, code := range []string{"invalid_utf8", "io_error", "cancelled"} {
+		t.Run(code, func(t *testing.T) {
+			c := verify.StreamContract{Lines: []string{"a"}, End: code}
+			first := `let s=inputStream();let r=s.collect();r==err("` + code + `") && s.next()==err("stream_consumed")`
+			zero := ` && inputStream().take(0).collect().isOk()`
+			retry := `inputStream().next()==err("` + code + `")`
+			for _, prefix := range []string{first, first + zero} {
+				streamSolve(t, streamQuery(t, "fn f()->Bool{"+prefix+"}", c), verify.Verified)
+				for _, claim := range []string{retry, "!(" + retry + ")"} {
+					src := "fn f()->Bool{" + prefix + " && " + claim + "}"
+					streamSolve(t, streamQuery(t, src, c), verify.Failed)
+				}
+			}
+		})
+	}
+}

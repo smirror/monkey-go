@@ -66,19 +66,18 @@ func (m *streamModel) endResult(t *types.Type, tail, value string) string {
 	case "unknown":
 		m.requireWhen(tail, m.released)
 	case "eof":
-	case "cancelled":
-		// After ownership ends, context status can mask the closed pipe.
-		// The contract does not describe that subsequent observation.
-		m.requireWhen(tail, app("not", m.released))
-		fallback = m.failure(t, "cancelled")
 	default:
-		fallback = m.failure(t, m.contract.End)
-		if m.contract.End == "invalid_utf8" {
-			// A bad token, unlike a scanner error, can have a suffix.
-			bad := all(tail, app("not", m.released))
-			m.requireWhen(bad, app("=", m.offset, strconv.Itoa(len(m.lines))))
-			m.assignInt(&m.offset, bad, "(- 1)")
+		if m.contract.End == "cancelled" {
+			// Context status can mask a closed pipe on a released source.
+			m.requireWhen(tail, app("not", m.released))
 		}
+		// A failure describes one event, not the rest of a borrowed
+		// scanner. Even ErrTooLong can leave a token for the next Scan.
+		// Only consuming the event advances past the modeled prefix.
+		event := all(tail, app("not", m.released))
+		m.requireWhen(event, app("=", m.offset, strconv.Itoa(len(m.lines))))
+		m.assignInt(&m.offset, event, strconv.Itoa(len(m.lines)+1))
+		fallback = m.failure(t, m.contract.End)
 	}
 	read := app("ite", m.released, m.failure(t, "io_error"), fallback)
 	return app("ite", tail, read, clean)
