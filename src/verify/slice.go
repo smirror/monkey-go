@@ -9,11 +9,6 @@ import (
 )
 
 func (e *encoder) slice(n *ast.SliceExpression, t *types.Type, env bindings) (term, error) {
-	// A miss skips the endpoints. The strict propagation model cannot
-	// unconditionally add their obligations to the enclosing continuation.
-	if n.Indexed() && e.propagation != nil {
-		return term{}, unsupported(n, "propagation in an indexed slice")
-	}
 	r, err := e.expression(n.Left, env)
 	if err != nil {
 		return term{}, err
@@ -31,7 +26,7 @@ func (e *encoder) indexedSlice(n *ast.SliceExpression, r term, env bindings) (te
 	if r.typ.Kind() == types.None {
 		// A literal tuple miss is statically absent. Diagnose unsupported
 		// expressions as usual, but do not require the dead endpoints to be safe.
-		_, err := e.sliceBounds(n, env)
+		_, err := e.sliceBounds(n, env, "false")
 		return r, err
 	}
 	if r.typ.Kind() != types.Union {
@@ -48,7 +43,7 @@ func (e *encoder) indexedSlice(n *ast.SliceExpression, r term, env bindings) (te
 	if miss.typ.Kind() != types.None {
 		return term{}, unsupported(n, "indexed slice requires a missing alternative")
 	}
-	part, err := e.presentSlice(n, term{hit.value, "true", hit.typ}, env)
+	part, err := e.sliceOnHit(n, term{hit.value, "true", hit.typ}, env, hit.guard)
 	if err != nil {
 		return term{}, err
 	}
@@ -59,16 +54,35 @@ func (e *encoder) indexedSlice(n *ast.SliceExpression, r term, env bindings) (te
 	return e.guardedLookup(r.safe, hit.guard, value, term{r.value, "true", r.typ}), nil
 }
 
-func (e *encoder) sliceBounds(n *ast.SliceExpression, env bindings) ([]term, error) {
+// Only a hit evaluates an endpoint. A miss rejoins the continuation
+// unchanged, whereas a failed ? on a hit must skip every later endpoint.
+func (e *encoder) sliceEndpoint(expr ast.Expression, env bindings, take string) (term, error) {
+	flow := e.propagation
+	if flow == nil || take == "true" {
+		return e.expression(expr, env)
+	}
+	before := flow.active
+	flow.active = e.define("Bool", all(before, take))
+	v, err := e.expression(expr, env)
+	miss := all(before, app("not", take))
+	flow.active = e.define("Bool", app("or", miss, flow.active))
+	return v, err
+}
+
+func (e *encoder) sliceBounds(n *ast.SliceExpression, env bindings, take string) ([]term, error) {
 	bounds := n.Bounds()
 	values := make([]term, len(bounds))
 	for i, expr := range bounds {
 		if expr == nil {
 			continue
 		}
-		v, err := e.expression(expr, env)
+		v, err := e.sliceEndpoint(expr, env, take)
 		if err != nil {
 			return nil, err
+		}
+		if v.typ.Kind() == types.Never {
+			// No live path consumes this endpoint.
+			v = term{"0", v.safe, types.I64}
 		}
 		if !types.Equal(v.typ, types.I64) {
 			return nil, unsupported(expr, "slice endpoint must be i64")
@@ -79,7 +93,11 @@ func (e *encoder) sliceBounds(n *ast.SliceExpression, env bindings) ([]term, err
 }
 
 func (e *encoder) presentSlice(n *ast.SliceExpression, r term, env bindings) (term, error) {
-	bounds, err := e.sliceBounds(n, env)
+	return e.sliceOnHit(n, r, env, "true")
+}
+
+func (e *encoder) sliceOnHit(n *ast.SliceExpression, r term, env bindings, take string) (term, error) {
+	bounds, err := e.sliceBounds(n, env, take)
 	if err != nil {
 		return term{}, err
 	}

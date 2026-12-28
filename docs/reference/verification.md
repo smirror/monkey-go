@@ -293,8 +293,10 @@ An indexed receiver such as `a[i][lo:hi]` requires a safe lookup. A miss
 returns `None` and skips **all** bounds. A hit evaluates them in order,
 even for an empty result. For example, `[[1]][2][1/0:] == none()` verifies,
 whereas changing `2` to `0` exposes division by zero. Stored Option values
-are not unwrapped. Indexed slices in the strict `?` propagation context
-remain unsupported.
+are not unwrapped. In an otherwise strict expression, an indexed slice
+such as `rows[row][start?:stop?]` evaluates its endpoints only on a hit.
+A miss continues without propagating an absent `start`. On a hit, failure
+of `start?` exits the function before `stop?` or any later operation.
 
 Tensor layouts store the shape and logical row-major data as two sequences.
 Rank is the shape length. A fixed rank adds an equality constraint. A
