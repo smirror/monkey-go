@@ -26,62 +26,67 @@ func TestRecursiveStorageInputs(t *testing.T) {
 	}
 }
 
-func TestRecursiveStorageParity(t *testing.T) {
-	const matrix = `struct Tree{children:[Tree;]};`
-	const tensor = `struct Tree{children:Tensor<Tree>};`
-	const ints = `struct Tree{n:u8,children:{i64:Tree}};`
-	const texts = `struct Tree{children:{String:Tree}};`
-	for _, tc := range []struct {
-		name, source, replay string
-		want                 verify.Status
-	}{
-		{"matrix zero axis", matrix + `fn f(x:Tree){
+const (
+	matrix = `struct Tree{children:[Tree;]};`
+	tensor = `struct Tree{children:Tensor<Tree>};`
+	ints   = `struct Tree{n:u8,children:{i64:Tree}};`
+	texts  = `struct Tree{children:{String:Tree}};`
+)
+
+var recursiveStorageCases = []struct {
+	name, source, replay string
+	want                 verify.Status
+}{
+	{"matrix zero axis", matrix + `fn f(x:Tree){
 			let m=x.children; m.shape().get(0)!=some(0) || m.size()==0
 		}`, `let a:[Tree]=[];match a.reshape([0,3]){Result.Ok(m)=>f(Tree{children:m}),Result.Err(_)=>false}`, verify.Verified},
-		{"matrix nonempty", matrix + `fn f(x:Tree){x.children.size()==0}`,
-			`let a:[Tree]=[];match a.reshape([0,3]){
+	{"matrix nonempty", matrix + `fn f(x:Tree){x.children.size()==0}`,
+		`let a:[Tree]=[];match a.reshape([0,3]){
 				Result.Ok(m)=>f(Tree{children:[Tree{children:m};]}),Result.Err(_)=>true
 			}`, verify.Failed},
-		{"tensor nonempty", tensor + `fn f(x:Tree){x.children.size()==0}`,
-			`let a:[Tree]=[];let leaf=Tree{children:a};f(Tree{children:[leaf]})`, verify.Failed},
-		{"matrix shape and signed zero", `enum T{End(f64),Node([T;])};fn f(){
+	{"tensor nonempty", tensor + `fn f(x:Tree){x.children.size()==0}`,
+		`let a:[Tree]=[];let leaf=Tree{children:a};f(Tree{children:[leaf]})`, verify.Failed},
+	{"matrix shape and signed zero", `enum T{End(f64),Node([T;])};fn f(){
 			let x=T.End(0.0);let y=T.Node([x,x;]);
 			y==T.Node([T.End(-0.0),x;]) && y!=T.Node([x;x])
 		}`, `f()`, verify.Verified},
-		{"tensor contents", `enum T{End(i64),Node(Tensor<T>)};fn f(){
+	{"tensor contents", `enum T{End(i64),Node(Tensor<T>)};fn f(){
 			let x=T.End(1);let t:Tensor<T>=[x,x;];let y=T.Node(t);
 			match y{T.Node(a)=>a.get([-1,0])==some(T.End(2)),T.End(_)=>false}
 		}`, `f()`, verify.Failed},
-		{"integer membership", ints + `fn f(x:Tree){!x.children.contains(-7)}`,
-			`let a=Tree{n:255,children:{}};f(Tree{n:0,children:{-7:a}})`, verify.Failed},
-		{"string membership", texts + `fn f(x:Tree,k:String){!x.children.contains(k)}`,
-			`let a=Tree{children:{}};f(Tree{children:{"猿":a}},"猿")`, verify.Failed},
-		{"integer snapshots", ints + `fn f(){
+	{"integer membership", ints + `fn f(x:Tree){!x.children.contains(-7)}`,
+		`let a=Tree{n:255,children:{}};f(Tree{n:0,children:{-7:a}})`, verify.Failed},
+	{"string membership", texts + `fn f(x:Tree,k:String){!x.children.contains(k)}`,
+		`let a=Tree{children:{}};f(Tree{children:{"猿":a}},"猿")`, verify.Failed},
+	{"integer snapshots", ints + `fn f(){
 			let a=Tree{n:1,children:{}};let mut b=Tree{n:2,children:{-4:a}};let old=b;
 			b.children[-4].n=3;b.children[0]=a;
 			old.children[-4]==a && b.children[-4]!=a && b.children.remove(-4)=={0:a}
 		}`, `f()`, verify.Verified},
-		{"string ordering", texts + `fn f(){
+	{"string ordering", texts + `fn f(){
 			let a=Tree{children:{}};let b=Tree{children:{"":a}};
 			let x=Tree{children:{"xy":b,"x":a,"":b,"猿":a}};
 			let y=Tree{children:{"":b,"猿":a,"x":a,"xy":b}};
 			x==y && x.children.get("x")==some(a) && x.children.remove("xy").get("xy")==none()
 		}`, `f()`, verify.Verified},
-		{"duplicate last wins", ints + `fn f(k:i64){
+	{"duplicate last wins", ints + `fn f(k:i64){
 			let a=Tree{n:1,children:{}};let b=Tree{n:2,children:{k:a}};
 			let c=Tree{n:3,children:{k:a,k:b}};c.children.get(k)==some(b)
 		}`, `f(3)`, verify.Verified},
-		{"merge overwrite", ints + `fn f(k:i64){
+	{"merge overwrite", ints + `fn f(k:i64){
 			let a=Tree{n:1,children:{}};let b=Tree{n:2,children:{k:a}};
 			let c=b.children.merge({k:b});c.get(k)==some(a)
 		}`, `f(3)`, verify.Failed},
-		{"nested map", `enum T{End(f64),Node([{String:T}])};fn f(){
+	{"nested map", `enum T{End(f64),Node([{String:T}])};fn f(){
 			let x=T.Node([{"a":T.End(-0.0)}]);x==T.Node([{"a":T.End(0.0)}])
 		}`, `f()`, verify.Verified},
-		{"stored none", `struct Tree{children:{u8:Tree?}};fn f(){
+	{"stored none", `struct Tree{children:{u8:Tree?}};fn f(){
 			let a=Tree{children:{255:none()}};a.children.get(255)==some(none()) && !a.children.contains(0)
 		}`, `f()`, verify.Verified},
-	} {
+}
+
+func TestRecursiveStorageParity(t *testing.T) {
+	for _, tc := range recursiveStorageCases {
 		t.Run(tc.name, func(t *testing.T) {
 			q := build(t, tc.source, verify.Options{Function: "f", Prove: true, MaxLoopIterations: 1})
 			checkLookupReplay(t, tc.source+"; "+tc.replay, tc.want)

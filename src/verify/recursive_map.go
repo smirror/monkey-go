@@ -24,21 +24,24 @@ func (e *encoder) registerMapStorage(t, opt *types.Type) {
 
 func (e *encoder) validMapStorage(t *types.Type, l layout) (string, error) {
 	opt := e.mapOption(t)
-	keySort := e.sort(t.Arguments()[0])
-	less := e.mapKeyOrder(l, keySort)
-	e.declareMapStorage(l, opt, keySort, less)
+	order := e.mapKeyOrder(l, t.Arguments()[0])
+	e.declareMapStorage(l, opt, order)
 	valid, err := e.validFields(l, "x")
 	tail := l.field(1, 2, "x")
-	ordered := app("ite", l.test(0, tail), "true", app(less, l.field(1, 0, "x"), l.field(1, 0, tail)))
+	ordered := app("ite", l.test(0, tail), "true", app(order.less, l.field(1, 0, "x"), l.field(1, 0, tail)))
 	present := opt.test(1, l.field(1, 1, "x"))
 	return app("ite", l.test(0, "x"), "true", all(present, ordered, valid)), err
 }
 
+// A recursive map uses the same order in validity checks and insertion.
+type keyOrdering struct{ sort, less string }
+
 // Bytewise lexicographic order is total even for empty strings and invalid
 // UTF-8. The index advances only while both sequences have another byte.
-func (e *encoder) mapKeyOrder(l layout, sort string) string {
+func (e *encoder) mapKeyOrder(l layout, key *types.Type) keyOrdering {
+	sort := e.sort(key)
 	if sort != textSort {
-		return "<"
+		return keyOrdering{sort, "<"}
 	}
 	fmt.Fprintf(&e.out, `(define-fun-rec lex%[1]s ((a %[2]s) (b %[2]s) (i Int)) Bool
  (ite (>= i (seq.len b)) false
@@ -47,12 +50,13 @@ func (e *encoder) mapKeyOrder(l layout, sort string) string {
     (ite (= x y) (lex%[1]s a b (+ i 1)) (bvult x y))))))
 (define-fun before%[1]s ((a %[2]s) (b %[2]s)) Bool (lex%[1]s a b 0))
 `, l.name, sort)
-	return "before" + l.name
+	return keyOrdering{sort, "before" + l.name}
 }
 
 // All three operations recurse on a strict tail. Writing None removes the
 // key. Merge folds the right map's distinct entries over the left map.
-func (e *encoder) declareMapStorage(l, opt layout, sort, less string) {
+func (e *encoder) declareMapStorage(l, opt layout, order keyOrdering) {
+	sort, less := order.sort, order.less
 	key, entry, tail := l.field(1, 0, "m"), l.field(1, 1, "m"), l.field(1, 2, "m")
 	match := app("=", "k", key)
 	// Expose the singleton miss so a witness need not unfold another call.
@@ -74,11 +78,11 @@ func (e *encoder) declareMapStorage(l, opt layout, sort, less string) {
 
 // After exposeCollections only finite entry lists retain a recursive map
 // layout. Ordinary maps and exposed Bool pairs use the usual SMT arrays.
-func (l layout) mapEmpty(absent string) string {
+func (l layout) mapEmpty(opt layout) string {
 	if l.recursive {
 		return l.ctor(0)
 	}
-	return app("(as const "+l.name+")", absent)
+	return app("(as const "+l.name+")", opt.ctor(0))
 }
 
 func (l layout) mapRead(m, key string) string {

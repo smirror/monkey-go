@@ -71,7 +71,7 @@ func (e *encoder) mapLiteral(n *ast.HashMapLiteral,t *types.Type,env bindings)(t
 	args:=t.Arguments()
 	l:=e.mapOption(t)
 	storage:=e.layouts[t.ID()]
-	out:=storage.mapEmpty(l.ctor(0))
+	out:=storage.mapEmpty(l)
 	var safety []string
 	for _,pair:=range n.Pairs{
 		key,err:=e.expression(pair.Key,env);if err!=nil{return term{},err}
