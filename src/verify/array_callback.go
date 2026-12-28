@@ -84,19 +84,30 @@ func (e *encoder) namedCallback(n *ast.CallExpression, fn function, t *types.Typ
 	return e.literalCallback(fn.node, fn.typ, nil)
 }
 
-func (e *encoder) literalCallback(lit *ast.FunctionLiteral, t *types.Type, env bindings) (callbackBody, error) {
+func (e *encoder) callbackCaptures(lit *ast.FunctionLiteral, env bindings) (bindings, error) {
 	captures := make(bindings)
 	frame := e.analysis.Frames[e.analysis.Functions[lit]]
 	for id, capture := range frame.Captures {
-		if e.analysis.Bindings[id].Mutable {
+		value, local := env[id]
+		switch {
+		case e.analysis.Bindings[id].Mutable:
 			return nil, unsupported(lit, "mutable Array callback capture")
-		}
-		if value, ok := env[id]; ok {
-			if capture.ByCell {
-				return nil, unsupported(lit, "Array callback requires immutable value captures")
-			}
+		case !local:
+			// Nonlocals are resolved separately, not copied from the caller.
+			continue
+		case capture.ByCell:
+			return nil, unsupported(lit, "Array callback requires immutable value captures")
+		default:
 			captures[id] = value
 		}
+	}
+	return captures, nil
+}
+
+func (e *encoder) literalCallback(lit *ast.FunctionLiteral, t *types.Type, env bindings) (callbackBody, error) {
+	captures, err := e.callbackCaptures(lit, env)
+	if err != nil {
+		return nil, err
 	}
 	// Collection calls supply an already evaluated value even for a lazy
 	// parameter. This does not change the semantics of ordinary calls.
