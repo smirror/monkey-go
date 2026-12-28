@@ -22,15 +22,7 @@ func (e *encoder) iteratorSource(n *ast.CallExpression, r term) (term, error) {
 		}
 		return e.rememberIterator(n, p, r.safe)
 	}
-	source, limit := r.value, e.iteratorLimit()
-	if r.typ.Kind() == types.String {
-		source = e.define(app("Seq", textSort), e.textUnits(r.value))
-		if text, known := e.knownText[r.value]; known {
-			limit = min(limit, utf8.RuneCountInString(text))
-		}
-	} else if shape := e.knownShapes[r.value]; len(shape) == 1 {
-		limit = min(limit, shape[0])
-	}
+	source, limit := e.iteratorSequence(r)
 	// Keep one guarded candidate even for a known empty source, so
 	// unsupported callback syntax is diagnosed independently of demand.
 	limit = max(1, limit)
@@ -46,6 +38,20 @@ func (e *encoder) iteratorSource(n *ast.CallExpression, r term) (term, error) {
 		p.steps = append(p.steps, iteratorStep{item, app("<", index, length), "true"})
 	}
 	return e.rememberIterator(n, p, r.safe)
+}
+
+func (e *encoder) iteratorSequence(r term) (string, int) {
+	limit := e.iteratorLimit()
+	if r.typ.Kind() == types.String {
+		if text, known := e.knownText[r.value]; known {
+			limit = min(limit, utf8.RuneCountInString(text))
+		}
+		return e.define(app("Seq", textSort), e.textUnits(r.value)), limit
+	}
+	if shape := e.knownShapes[r.value]; len(shape) == 1 {
+		limit = min(limit, shape[0])
+	}
+	return r.value, limit
 }
 
 type iteratorProgression struct{ start, stop, step string }
