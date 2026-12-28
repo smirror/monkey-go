@@ -15,6 +15,7 @@ type proofUnit struct {
 	analysis  *semantic.Analysis
 	functions map[semantic.BindingID]function
 	constants map[semantic.BindingID]*ast.LetStatement
+	callbacks map[semantic.BindingID]ast.Expression
 	imports   map[semantic.BindingID]types.ID
 	id        types.ID
 	exports   map[string]semantic.BindingID
@@ -32,6 +33,7 @@ func acceptedUnit(r *typecheck.Result) bool {
 
 func newProofUnit(r *typecheck.Result) *proofUnit {
 	u := &proofUnit{checked: r, analysis: r.Analysis, functions: make(map[semantic.BindingID]function), constants: make(map[semantic.BindingID]*ast.LetStatement), imports: make(map[semantic.BindingID]types.ID)}
+	u.callbacks = make(map[semantic.BindingID]ast.Expression)
 	u.collectFunctions()
 	for decl := range r.Analysis.RootModuleImports {
 		id := u.analysis.Declarations[decl.Name]

@@ -60,6 +60,9 @@ type encoder struct {
 	caseSources map[string]string
 	knownText map[string]string
 	knownShapes map[string][]int
+	arrayItems map[string][]term
+	callbackScope *callbackScope
+	arrayDecimal bool
 	layouts map[types.ID]layout
 	registering map[types.ID]int
 	pending []pendingLayout
@@ -92,6 +95,7 @@ func newEncoder(checked *typecheck.Result, options Options, snapshots []typechec
 	e := encoder{
 		proofUnit:newProofUnit(checked),
 		knownShapes: make(map[string][]int),
+		arrayItems: make(map[string][]term),
 		active: make(map[*ast.FunctionLiteral]int), budget: 4096,
 		maxRecursionDepth: options.MaxRecursionDepth,
 		maxLoopIterations: options.MaxLoopIterations,
@@ -140,20 +144,16 @@ func (e *encoder) logic() string {
 }
 
 func (e *proofUnit) collectFunctions() {
-	add:=func(binding *ast.Identifier,fn *ast.FunctionLiteral){
-		id:=e.analysis.Declarations[binding]
-		if id!=0{e.functions[id]=function{e,fn,e.analysis.BindingTypes[id]}}
-	}
 	for _,stmt:=range e.analysis.Program.Statements{
 		switch decl:=stmt.(type){
 		case *ast.LetStatement:
 			if decl.Constant{e.constants[e.analysis.Declarations[decl.Name]]=decl;continue}
 			if decl.Mutable{continue}
-			if fn,ok:=decl.Value.(*ast.FunctionLiteral);ok{add(decl.Name,fn)}
+			e.collectCallable(decl.Name, decl.Value)
 		case *ast.MethodStatement:
-			add(decl.Binding,decl.Function)
+			e.collectCallable(decl.Binding, decl.Function)
 		case *ast.ImplStatement:
-			for _,method:=range decl.Methods{add(method.Binding,method.Function)}
+			for _,method:=range decl.Methods{e.collectCallable(method.Binding, method.Function)}
 		}
 	}
 }
@@ -254,6 +254,7 @@ func app(op string, args ...string) string {
 func (e *encoder) define(sort, value string) string {
 	e.next++
 	name := fmt.Sprintf("v%d", e.next)
+	if e.callbackScope != nil { return e.callbackScope.bind(name, value) }
 	fmt.Fprintf(&e.out, "(define-fun %s () %s %s)\n", name, sort, value)
 	return name
 }

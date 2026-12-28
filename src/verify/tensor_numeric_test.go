@@ -72,8 +72,8 @@ func TestTensorExpansionGuards(t *testing.T) {
 	for _, tc := range []struct{ source, reason string }{
 		{"fn f(){Tensor.zeros<i64>([5000,0]).toArray().len()==5000}", "expansion limit"},
 		{"fn f(){[1].broadcastTo([2,3]).unwrapOr([0;]).matmul(Tensor.zeros<i64>([3,2000])).isOk()}", "expansion limit"},
-		{"fn f(n:i64){[1,2].map(fn(x){x+n}).size()==2}", "nonlocal"},
-		{"fn f(cb:fn(i64)->i64){[1].map(cb).size()==1}", "function literal"},
+		{"fn f(n:i64){[1,2;].map(fn(x){x+n}).size()==2}", "nonlocal"},
+		{"fn f(cb:fn(i64)->i64){[1;].map(cb).size()==1}", "function literal"},
 		{"fn f(x:Matrix<i64>){x.transpose().size()==0}", "known shape"},
 		{"fn f(x:i64){[1,2;3,4].sum(x).size()==2}", "literal axis"},
 		{"fn f(a:Array<i64>){[1,2;3,4].transpose(a).size()==4}", "literal axes"},

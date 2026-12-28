@@ -11,6 +11,10 @@ import (
 func (e *encoder) numericConversion(n *ast.CallExpression,t *types.Type,env bindings)(term,error){
 	if len(n.Arguments)!=1 || !types.RuntimeNumeric(t) {return term{},unsupported(n,"unsupported numeric conversion")}
 	v,err:=e.expression(n.Arguments[0],env);if err!=nil{return term{},err}
+	return e.numericValue(n,t,v)
+}
+
+func (e *encoder) numericValue(n ast.Node,t *types.Type,v term)(term,error){
 	if !types.RuntimeNumeric(v.typ) && !types.Equal(v.typ,types.Bool) {return term{},unsupported(n,"conversion requires numeric or boolean input")}
 	value,safe:=v.value,v.safe
 	if v.typ.Kind()==types.Float {safe=all(safe,finiteFloat(value));e.usesFloat=true}
@@ -23,6 +27,11 @@ func (e *encoder) numericConversion(n *ast.CallExpression,t *types.Type,env bind
 		value=e.define("Int",value)
 		return e.result(t,value,all(safe,inRange(value,t))),nil
 	}
+	return e.toFloat(n,t,term{value,safe,v.typ})
+}
+
+func (e *encoder) toFloat(n ast.Node,t *types.Type,v term)(term,error){
+	value,safe:=v.value,v.safe
 	e.usesFloat=true
 	eb,sb:=11,53
 	if types.Equal(t,types.F32){eb,sb=8,24}

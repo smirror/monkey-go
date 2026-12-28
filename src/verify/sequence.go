@@ -99,13 +99,16 @@ func (e *encoder) sequenceLiteral(n ast.Node,array *types.Type,items []ast.Expre
 	if err:=e.register(array);err!=nil {return term{},unsupported(n,err.Error())}
 	element:=array.Arguments()[0]
 	var units,safety []string
+	var elements []term
 	for _,expr:=range items{
 		value,err:=e.expression(expr,env);if err!=nil {return term{},err}
 		value,err=e.widen(expr,value,element);if err!=nil {return term{},err}
+		elements=append(elements,term{value.value,"true",element})
 		units=append(units,app("seq.unit",value.value))
 		safety=append(safety,value.safe)
 	}
 	out := e.result(array, sequenceUnits(e.sort(array),units), all(safety...))
+	e.arrayItems[out.value] = elements
 	return e.shaped(out, []int{len(items)}), nil
 }
 
@@ -210,12 +213,12 @@ func (e *encoder) linearLookup(site lookupSite, r term, coords []term) (term, er
 }
 
 func (e *encoder) collectionMethod(n *ast.CallExpression, field *ast.FieldExpression, t *types.Type, env bindings) (term, error) {
-	if field.Name.Literal == "map" {
+	if field.Name.Literal == "map" || field.Name.Literal == "filter" {
 		receiver, err := e.expression(field.Left, env)
 		if err != nil {
 			return term{}, err
 		}
-		return e.tensorMap(n, receiver, t)
+		return e.transformCallback(n, receiver, env)
 	}
 	values, err := e.methodArguments(n, env)
 	if err != nil {
