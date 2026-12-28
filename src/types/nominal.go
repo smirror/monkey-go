@@ -29,7 +29,7 @@ func NewGenericStruct(name string, params []*Type, fields []Field) (*Nominal, er
 		if field.Name == "" || seen[field.Name] {
 			return nil, fmt.Errorf("duplicate or empty struct field %s", field.Name)
 		}
-		if field.Type.IsNatural() || !availableQuantified(field.Type, bound) {
+		if !validNominalPayload(field.Type, bound) {
 			return nil, fmt.Errorf("field %s must use supported types and declared parameters", field.Name)
 		}
 		seen[field.Name] = true
@@ -48,7 +48,7 @@ func NewGenericEnum(name string, params []*Type, variants []Variant) (*Nominal, 
 			return nil, fmt.Errorf("duplicate or empty enum variant %s", variant.Name)
 		}
 		for _, payload := range variant.Payload {
-			if payload.IsNatural() || !availableQuantified(payload, bound) {
+			if !validNominalPayload(payload, bound) {
 				return nil, fmt.Errorf("variant %s must use supported types and declared parameters", variant.Name)
 			}
 		}
@@ -56,6 +56,10 @@ func NewGenericEnum(name string, params []*Type, variants []Variant) (*Nominal, 
 	}
 	return &Nominal{id: ID(fmt.Sprintf("enum#%d:%s", nextEnum.Add(1), name)),
 		kind: Enum, name: name, parameters: slices.Clone(params), variants: cloneVariants(variants),ready:true}, nil
+}
+
+func validNominalPayload(t *Type, bound map[ID]bool) bool {
+	return !t.IsNatural() && availableQuantified(t, bound)
 }
 
 func nominalParameters(name string, params []*Type) (map[ID]bool, error) {

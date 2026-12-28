@@ -109,27 +109,30 @@ func (c *checker) annotation(node *ast.TypeExpression) *types.Type {
 	if node == nil {
 		return nil
 	}
-	var typ *types.Type
+	return c.note(node, c.resolveAnnotation(node))
+}
+
+func (c *checker) resolveAnnotation(node *ast.TypeExpression) *types.Type {
 	switch node.Form {
 	case ast.NaturalLiteral:
 		c.errorAt(node.Span(), "natural literal %s is not a type", node.String())
 	case ast.NamedType:
-		typ = c.namedType(node)
+		return c.namedType(node)
 	case ast.DynamicType:
-		typ = types.DynamicInterface(c.resolveConstraint(node.Constraint, types.IntersectDynamicInterfaces))
+		return types.DynamicInterface(c.resolveConstraint(node.Constraint, types.IntersectDynamicInterfaces))
 	case ast.GroupedType:
-		typ = types.UnitType
 		if len(node.Arguments) == 1 {
-			typ = c.annotation(node.Arguments[0])
+			return c.annotation(node.Arguments[0])
 		}
+		return types.UnitType
 	case ast.UnionType:
-		typ = c.join(c.annotationArguments(node.Arguments)...)
+		return c.join(c.annotationArguments(node.Arguments)...)
 	case ast.FunctionType:
-		typ = c.functionAnnotation(node)
+		return c.functionAnnotation(node)
 	default:
 		c.errorAt(node.Span(), "unsupported type syntax")
 	}
-	return c.note(node, typ)
+	return nil
 }
 
 func (c *checker) annotationArguments(nodes []*ast.TypeExpression) []*types.Type {
@@ -146,14 +149,7 @@ func (c *checker) namedType(node *ast.TypeExpression) *types.Type {
 	}
 	name := node.Token.Literal
 	if typ := c.typeNames[name]; typ != nil {
-		if typ.IsNatural() {
-			c.errorAt(node.Span(), "natural parameter %s is not a type", name)
-			return nil
-		}
-		if len(node.Arguments) != 0 {
-			c.errorAt(node.Span(), "type parameter %s takes no type arguments", name)
-		}
-		return typ
+		return c.parameterAnnotation(node, typ)
 	}
 	if declaration := c.genericTypes[name]; declaration != nil {
 		return c.nominalAnnotation(node, declaration)
@@ -173,6 +169,17 @@ func (c *checker) namedType(node *ast.TypeExpression) *types.Type {
 	}
 	c.errorAt(node.Span(), "unknown or unsupported type: %s", name)
 	return nil
+}
+
+func (c *checker) parameterAnnotation(node *ast.TypeExpression, param *types.Type) *types.Type {
+	if param.IsNatural() {
+		c.errorAt(node.Span(), "natural parameter %s is not a type", node.Token.Literal)
+		return nil
+	}
+	if len(node.Arguments) != 0 {
+		c.errorAt(node.Span(), "type parameter %s takes no type arguments", node.Token.Literal)
+	}
+	return param
 }
 
 func (c *checker) qualifiedAnnotation(node *ast.TypeExpression) *types.Type {

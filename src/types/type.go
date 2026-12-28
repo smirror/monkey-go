@@ -240,10 +240,12 @@ func validArity(arity, count int) bool {
 	return count == arity
 }
 
+func invalidValueType(t *Type) bool {
+	return t.Kind() == Invalid || t.IsNatural()
+}
+
 func validTypes(args []*Type) bool {
-	return !slices.ContainsFunc(args, func(arg *Type) bool {
-		return arg.Kind() == Invalid || arg.IsNatural()
-	})
+	return !slices.ContainsFunc(args, invalidValueType)
 }
 
 // anyChild visits type arguments and function parameters without allocating.

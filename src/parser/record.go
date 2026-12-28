@@ -19,15 +19,7 @@ func (p *Parser) parseStructDeclaration() ast.Statement {
 	if !p.expectPeek(token.LBRACE) {
 		return nil
 	}
-	fields, ok := parseNamedFields(p, func(name token.Token) (ast.StructField, bool) {
-		field := ast.StructField{Name: name, Type: p.parseType()}
-		if field.Type != nil && p.peekTokenIs(token.IDENT) && p.peekToken.Literal == "shape" {
-			p.nextToken()
-			ok := p.parseFieldShape(&field)
-			return field, ok
-		}
-		return field, field.Type != nil
-	})
+	fields, ok := parseNamedFields(p, p.parseStructField)
 	if !ok {
 		return nil
 	}
@@ -36,6 +28,19 @@ func (p *Parser) parseStructDeclaration() ast.Statement {
 		p.nextToken()
 	}
 	return node
+}
+
+func (p *Parser) parseStructField(name token.Token) (ast.StructField, bool) {
+	field := ast.StructField{Name: name, Type: p.parseType()}
+	if field.Type == nil {
+		return field, false
+	}
+	if !p.peekTokenIs(token.IDENT) || p.peekToken.Literal != "shape" {
+		return field, true
+	}
+	p.nextToken()
+	ok := p.parseFieldShape(&field)
+	return field, ok
 }
 
 func (p *Parser) parseFieldShape(field *ast.StructField) bool {

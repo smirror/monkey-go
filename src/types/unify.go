@@ -49,8 +49,12 @@ func (s *Solver) unify(left, right *Type) error {
 	if s.canBind(right) {
 		return s.bind(right, left)
 	}
-	if left.Kind()==Quantified && right.Kind()==Quantified {
-		return s.unifyQuantified(left,right)
+	return s.unifyStructure(left, right)
+}
+
+func (s *Solver) unifyStructure(left, right *Type) error {
+	if left.Kind() == Quantified && right.Kind() == Quantified {
+		return s.unifyQuantified(left, right)
 	}
 	if !sameShape(left, right) {
 		return s.unmatched(left, right)

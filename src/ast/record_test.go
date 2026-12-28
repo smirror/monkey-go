@@ -49,3 +49,13 @@ func assertRecordCopy(t *testing.T, original,copied *ast.Program) {
 		t.Fatal("shared record child")
 	}
 }
+
+func TestNaturalShapeSyntaxCopy(t *testing.T) {
+	const source = `struct Batch<const N> {data: Matrix<i64> shape(N, 1), scalar: Tensor<i64, 0> shape()}`
+	decl := parseModifyProgram(t, source).Statements[0].(*ast.StructStatement)
+	copied := ast.Modify(decl, func(node ast.Node) ast.Node { return node }).(*ast.StructStatement)
+	copied.Fields[0].Shape[0].Token.Literal = "M"
+	if decl.String() != source || copied.Fields[1].Shape == nil {
+		t.Fatal("shared axis syntax or lost rank-zero constraint", decl, copied)
+	}
+}

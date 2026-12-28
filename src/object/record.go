@@ -20,13 +20,24 @@ func NewRecord(layout *types.Type, values []Object) (*Record, bool) {
 	return record, failure == nil
 }
 
+func validRecordLayout(layout *types.Type, count int) bool {
+	if layout.Kind() != types.Struct || !types.Concrete(layout) {
+		return false
+	}
+	return len(layout.Fields()) == count
+}
+
+func validRecordField(value Object) bool {
+	return value != nil && value.Type() != NULL_OBJ
+}
+
 // NewCheckedRecord also reports runtime shape failures to both engines.
 func NewCheckedRecord(layout *types.Type, values []Object) (*Record, *Error) {
-	if layout.Kind() != types.Struct || !types.Concrete(layout) || len(layout.Fields()) != len(values) {
+	if !validRecordLayout(layout, len(values)) {
 		return nil, &Error{Kind: diagnostic.Runtime, Message: "invalid checked record layout"}
 	}
 	for i, value := range values {
-		if value == nil || value.Type() == NULL_OBJ {
+		if !validRecordField(value) {
 			return nil, &Error{Kind: diagnostic.Runtime, Message: "invalid checked record layout"}
 		}
 		if failure := checkFieldShape(layout, i, value); failure != nil {
@@ -56,7 +67,10 @@ func (r *Record) With(name string, value Object) (*Record, bool) {
 // WithChecked enforces the same invariant when rebuilding an update path.
 func (r *Record) WithChecked(name string, value Object) (*Record, *Error) {
 	index, _, ok := r.layout.FieldIndex(name)
-	if !ok || r.layout.IsModuleNamespace() || value == nil || value.Type() == NULL_OBJ || value.Type() == ERROR_OBJ {
+	if !ok || r.layout.IsModuleNamespace() {
+		return nil, &Error{Kind: diagnostic.Runtime, Message: "invalid record update value"}
+	}
+	if !validRecordField(value) || value.Type() == ERROR_OBJ {
 		return nil, &Error{Kind: diagnostic.Runtime, Message: "invalid record update value"}
 	}
 	if failure := checkFieldShape(r.layout, index, value); failure != nil {

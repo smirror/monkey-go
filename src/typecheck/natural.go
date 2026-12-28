@@ -17,19 +17,26 @@ func (c *checker) genericArgument(node *ast.TypeExpression, natural bool) *types
 	if !natural {
 		return c.annotation(node)
 	}
+	arg := c.naturalArgument(node)
+	if !arg.IsNatural() {
+		c.errorAt(node.Span(), "expected a nonnegative i64 literal or natural parameter, got %s", node.String())
+		return nil
+	}
+	return c.note(node, arg)
+}
+
+func (c *checker) naturalArgument(node *ast.TypeExpression) *types.Type {
 	switch node.Form {
 	case ast.NaturalLiteral:
 		n, err := strconv.ParseInt(node.Token.Literal, 0, 64)
-		if err == nil && n >= 0 {
-			return c.note(node, types.NaturalLiteral(n))
+		if err == nil {
+			return types.NaturalLiteral(n)
 		}
 	case ast.NamedType:
-		param := c.typeNames[node.Token.Literal]
-		if node.Qualifier.Literal == "" && len(node.Arguments) == 0 && param.IsNatural() {
-			return c.note(node, param)
+		if node.Qualifier.Literal == "" && len(node.Arguments) == 0 {
+			return c.typeNames[node.Token.Literal]
 		}
 	}
-	c.errorAt(node.Span(), "expected a nonnegative i64 literal or natural parameter, got %s", node.String())
 	return nil
 }
 

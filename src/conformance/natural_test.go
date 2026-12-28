@@ -50,7 +50,10 @@ func TestNaturalArgumentsRejectedBeforeExecution(t *testing.T) {
 	} {
 		t.Run(source, func(t *testing.T) {
 			got := compareChecked(t, naturalMatrix+`print(0);`+source)
-			if got.Stdout != "" || len(got.Diagnostics) == 0 || !strings.Contains(got.Diagnostics[0].Message, message) {
+			if got.Stdout != "" || len(got.Diagnostics) == 0 {
+				t.Fatalf("expected rejection before execution, got %+v", got)
+			}
+			if got.Diagnostics[0].Kind != "type" || !strings.Contains(got.Diagnostics[0].Message, message) {
 				t.Fatalf("want static error %q, got %+v", message, got)
 			}
 		})
@@ -68,9 +71,10 @@ func TestNaturalShapeChecks(t *testing.T) {
 	} {
 		t.Run(source, func(t *testing.T) {
 			got := compareChecked(t, naturalMatrix+`print(0);`+source)
-			if got.Stdout == "" || len(got.Diagnostics) != 1 || !strings.Contains(got.Diagnostics[0].Message, message) {
-				t.Fatalf("want runtime shape error %q, got %+v", message, got)
+			if got.Stdout == "" {
+				t.Fatalf("expected to reach construction or update, got %+v", got)
 			}
+			assertShapeFailure(t, got, message)
 		})
 	}
 }
@@ -115,21 +119,29 @@ func TestNaturalNegativeAndExpressionArguments(t *testing.T) {
 	}
 }
 
+func assertShapeFailure(t *testing.T, got Outcome, message string) {
+	t.Helper()
+	if len(got.Diagnostics) != 1 || got.Diagnostics[0].Kind != "runtime" {
+		t.Fatalf("expected one runtime diagnostic, got %+v", got)
+	}
+	if !strings.Contains(got.Diagnostics[0].Message, message) {
+		t.Fatalf("want shape error %q, got %+v", message, got)
+	}
+}
+
 func TestNaturalFailedUpdatePreservesValue(t *testing.T) {
 	run := checkedPair(t, Case{Name: "shape update"})
-	steps := []string{
-		`struct Vec<const N>{data:[i64] shape(N)}; let mut xs=[Vec<2>{data:[1,2]}];`,
-		`xs[0].data = [9]`,
-		`xs`,
+	setup := run(Step{File: "shape.mk", Source: `struct Vec<const N>{data:[i64] shape(N)}; let mut xs=[Vec<2>{data:[1,2]}];`})
+	if len(setup.Diagnostics) != 0 {
+		t.Fatal(setup)
 	}
-	for i, source := range steps {
-		out := run(Step{File: "shape.mk", Source: source})
-		if i == 1 {
-			if len(out.Diagnostics) != 1 || !strings.Contains(out.Diagnostics[0].Message, "shape mismatch") {
-				t.Fatal(out)
-			}
-		} else if len(out.Diagnostics) != 0 || i == 2 && (out.Value == nil || out.Value.Inspect != "[Vec {data: [1, 2]}]") {
-			t.Fatal(out)
-		}
+	failed := run(Step{File: "shape.mk", Source: `xs[0].data = [9]`})
+	assertShapeFailure(t, failed, "shape mismatch for Vec.data: got [1], want [2]")
+	out := run(Step{File: "shape.mk", Source: `xs`})
+	if len(out.Diagnostics) != 0 || out.Value == nil {
+		t.Fatal(out)
+	}
+	if out.Value.Inspect != "[Vec {data: [1, 2]}]" {
+		t.Fatalf("failed update changed xs: %s", out.Value.Inspect)
 	}
 }

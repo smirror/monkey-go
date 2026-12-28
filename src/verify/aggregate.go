@@ -48,53 +48,82 @@ func (e *encoder) register(t *types.Type) error {
 }
 
 func (e *encoder) registerComposite(t *types.Type) error {
-	var variants [][]*types.Type
 	switch t.Kind() {
-	case types.Dynamic:
-		if e.declaringInputs{return fmt.Errorf("a dynamic input has an open set of implementations")}
-		variants=e.dynamicVariants(t.DynamicContract())
-	case types.Struct:
-		if t.IsModuleNamespace() {return fmt.Errorf("module namespace values are unsupported")}
-		fields:=t.Fields()
-		var payload []*types.Type
-		for i, field := range fields {
-			// The SMT record constructor and update paths do not model
-			// runtime field-shape checks. Do not prove them safe by omission.
-			if t.FieldShape(i) != nil {
-				return fmt.Errorf("record shape constraints are unsupported")
-			}
-			payload = append(payload, field.Type)
-		}
-		variants=[][]*types.Type{payload}
-	case types.Tuple:
-		variants=[][]*types.Type{t.Arguments()}
-	case types.Enum:
-		for _,variant:=range t.Variants() {variants=append(variants,variant.Payload)}
-	case types.None:
-		variants=[][]*types.Type{nil}
-	case types.Option:
-		payload:=t.Arguments()[0]
-		variants=[][]*types.Type{nil,{payload}}
-	case types.Result:
-		args:=t.Arguments()
-		variants=[][]*types.Type{{args[0]},{args[1]}}
-	case types.Union:
-		for _,member:=range t.Arguments(){
-			if member.Kind()==types.None{
-				if err:=e.register(member);err!=nil{return err}
-				variants=append(variants,nil)
-			}else{variants=append(variants,[]*types.Type{member})}
-		}
 	case types.HashMap:
 		return e.registerMap(t)
 	case types.Array:
 		return e.registerArray(t)
-	case types.Tensor,types.Matrix:
+	case types.Tensor, types.Matrix:
 		return e.registerDense(t)
+	case types.Struct:
+		return e.registerRecord(t)
+	case types.Union:
+		return e.registerUnion(t)
+	case types.Dynamic:
+		return e.registerDynamic(t)
 	default:
-		return fmt.Errorf("unsupported verification type %s",t)
+		return e.registerVariants(t)
 	}
-	return e.registerFields(t,variants)
+}
+
+func (e *encoder) registerDynamic(t *types.Type) error {
+	if e.declaringInputs {
+		return fmt.Errorf("a dynamic input has an open set of implementations")
+	}
+	return e.registerFields(t, e.dynamicVariants(t.DynamicContract()))
+}
+
+func (e *encoder) registerRecord(t *types.Type) error {
+	if t.IsModuleNamespace() {
+		return fmt.Errorf("module namespace values are unsupported")
+	}
+	var payload []*types.Type
+	for i, field := range t.Fields() {
+		// The SMT record constructor and update paths do not model
+		// runtime field-shape checks. Do not prove them safe by omission.
+		if t.FieldShape(i) != nil {
+			return fmt.Errorf("record shape constraints are unsupported")
+		}
+		payload = append(payload, field.Type)
+	}
+	return e.registerFields(t, [][]*types.Type{payload})
+}
+
+func (e *encoder) registerUnion(t *types.Type) error {
+	var variants [][]*types.Type
+	for _, member := range t.Arguments() {
+		if member.Kind() != types.None {
+			variants = append(variants, []*types.Type{member})
+			continue
+		}
+		if err := e.register(member); err != nil {
+			return err
+		}
+		variants = append(variants, nil)
+	}
+	return e.registerFields(t, variants)
+}
+
+func (e *encoder) registerVariants(t *types.Type) error {
+	var variants [][]*types.Type
+	switch t.Kind() {
+	case types.Tuple:
+		variants = [][]*types.Type{t.Arguments()}
+	case types.Enum:
+		for _, variant := range t.Variants() {
+			variants = append(variants, variant.Payload)
+		}
+	case types.None:
+		variants = [][]*types.Type{nil}
+	case types.Option:
+		variants = [][]*types.Type{nil, t.Arguments()}
+	case types.Result:
+		args := t.Arguments()
+		variants = [][]*types.Type{{args[0]}, {args[1]}}
+	default:
+		return fmt.Errorf("unsupported verification type %s", t)
+	}
+	return e.registerFields(t, variants)
 }
 
 func(e *encoder)registerFields(t *types.Type,variants [][]*types.Type)error{
