@@ -38,18 +38,25 @@ func Run(args []string, streams Streams) int {
 		return runREPL(args[1:], streams)
 	case "run", "test":
 		return runFile(args[0], args[1:], streams)
-	case "check":
-		return runCheck(args[1:], streams)
-	case "fmt":
-		return runFormat(args[1:], streams)
-	case "verify":
-		return runVerify(args[1:], streams)
-	case "synth":
-		return runSynth(args[1:], streams)
 	case "help", "-h", "--help":
 		return showHelp(args[1:], streams)
 	default:
-		return usageError(streams.Err, "unknown command: "+args[0])
+		return runStaticCommand(args[0], args[1:], streams)
+	}
+}
+
+func runStaticCommand(command string, args []string, streams Streams) int {
+	switch command {
+	case "check":
+		return runCheck(args, streams)
+	case "fmt":
+		return runFormat(args, streams)
+	case "verify":
+		return runVerify(args, streams)
+	case "synth":
+		return runSynth(args, streams)
+	default:
+		return usageError(streams.Err, "unknown command: "+command)
 	}
 }
 

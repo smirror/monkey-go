@@ -44,16 +44,11 @@ func runSynth(args []string, streams Streams) int {
 func reportTrials(streams Streams, results []synthesis.Trial, err error) int {
 	code := ExitFailure
 	for _, r := range results {
-		if _, e := fmt.Fprintf(streams.Out, "%q: %s %s\n", r.Expression, r.Status, r.Detail); e != nil {
+		if e := writeTrial(streams.Out, r); e != nil {
 			return ioFailure(streams.Err, e)
 		}
 		if r.Status == verify.Verified {
 			code = ExitOK
-		}
-		if r.Counterexample != "" {
-			if e := showModel(streams.Out, r); e != nil {
-				return ioFailure(streams.Err, e)
-			}
 		}
 	}
 	if err != nil {
@@ -63,6 +58,14 @@ func reportTrials(streams Streams, results []synthesis.Trial, err error) int {
 		return verificationError(streams.Err, fmt.Errorf("no candidates"))
 	}
 	return code
+}
+
+func writeTrial(out io.Writer, r synthesis.Trial) error {
+	_, err := fmt.Fprintf(out, "%q: %s %s\n", r.Expression, r.Status, r.Detail)
+	if err != nil || r.Counterexample == "" {
+		return err
+	}
+	return showModel(out, r)
 }
 
 func showModel(out io.Writer, r synthesis.Trial) error {

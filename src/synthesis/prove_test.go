@@ -2,10 +2,12 @@ package synthesis
 
 import (
 	"context"
-	"monkey-go/src/verify"
 	"os/exec"
+	"strings"
 	"testing"
 	"time"
+
+	"monkey-go/src/verify"
 )
 
 const same = `fn f(x:i64)->i64 ensures(r){r==x}{?body}`
@@ -41,7 +43,7 @@ func TestTrialSemantics(t *testing.T) {
 	}
 }
 func TestRejectedTrials(t *testing.T) {
-	for _, term := range []string{"true", "x; x", "?again", "x);print(1);(x", "missing", "", "let a=1"} {
+	for _, term := range []string{"true", "x; x", "?again", "x);print(1);(x", "missing", "", "let a=1", strings.Repeat(" ", 4096) + "x"} {
 		if got := proveOne(t, same, term, time.Second); got.Status != verify.Unsupported {
 			t.Errorf("%s: %+v", term, got)
 		}
@@ -65,7 +67,10 @@ func TestBatchLimits(t *testing.T) {
 		t.Error("too many expressions")
 	}
 	r.Expressions = nil
-	for _, src := range []string{`fn f(){1}`, `fn f()->i64{?a+?b}`, `fn other()->i64{?x};fn f(){1}`, `let bad:Bool=1;` + same} {
+	for _, src := range []string{
+		`fn f(){1}`, `fn f()->i64{?a+?b}`, `fn other()->i64{?x};fn f(){1}`,
+		`let f=1;fn other()->i64{?x}`, `let bad:Bool=1;` + same,
+	} {
 		r.Source = src
 		if _, err := Prove(ctx, r); err == nil {
 			t.Errorf("accepted %s", src)
@@ -75,5 +80,30 @@ func TestBatchLimits(t *testing.T) {
 	r.Source = same
 	if _, err := Prove(ctx, r); err == nil {
 		t.Fatal("canceled batch")
+	}
+}
+
+func TestGeneratedCandidatesHaveIndependentTimeouts(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	req := Request{Filename: "test.mk", Source: same, Function: "f", PerCandidate: time.Nanosecond}
+	trials, err := Prove(ctx, req)
+	want := []string{"x", "x + x", "x - x", "x * x"}
+	if err != nil || len(trials) != len(want) {
+		t.Fatalf("trials=%+v err=%v", trials, err)
+	}
+	for i, trial := range trials {
+		if trial.Expression != want[i] || trial.Status != verify.Timeout || trial.Detail != context.DeadlineExceeded.Error() {
+			t.Errorf("trial %d: %+v", i, trial)
+		}
+	}
+}
+
+func TestExpiredBatchDoesNotCheckExplicitCandidates(t *testing.T) {
+	ctx, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
+	defer cancel()
+	req := Request{Filename: "test.mk", Source: same, Function: "f", Expressions: []string{"x"}, PerCandidate: time.Second}
+	if trials, err := Prove(ctx, req); err != context.DeadlineExceeded || len(trials) != 0 {
+		t.Fatalf("trials=%+v err=%v", trials, err)
 	}
 }

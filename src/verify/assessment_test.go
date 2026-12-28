@@ -21,6 +21,8 @@ func TestAssessmentWithoutSolver(t *testing.T) {
 		{"no contract", `fn f(){1}`, verify.Options{Function: "f"}, verify.NoContract},
 		{"no solver", `fn f()->i64 ensures(r){r==1}{1}`, verify.Options{Function: "f"}, verify.Unavailable},
 		{"duplicate", `fn f(x:i64)->i64 requires{x>0} ensures(r){r>0}{x}`, verify.Options{Function: "f", Requires: "f"}, verify.Unsupported},
+		{"non-boolean requirement", `fn pre(x:i64){x};fn f(x:i64)->i64 ensures(r){r==x}{x}`, verify.Options{Function: "f", Requires: "pre"}, verify.Unsupported},
+		{"with domain", `fn f(x:i64)->i64 requires{x>0} ensures(r){r>0}{x}`, verify.Options{Function: "f"}, verify.Unavailable},
 		{"bad predicate", `fn f(){1}`, verify.Options{Function: "f", Ensures: "missing"}, verify.Unsupported},
 	} {
 		got := verify.Assess(t.Context(), engine.AnalyzeTypes("a.mk", tc.src), tc.opts)

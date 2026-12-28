@@ -1,10 +1,15 @@
 package cli
 
 import (
+	"context"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"monkey-go/src/synthesis"
+	"monkey-go/src/verify"
 )
 
 const withdrawHole = `fn withdraw(balance:u64, amount:u64)->u64
@@ -68,5 +73,55 @@ func TestSynthUsage(t *testing.T) {
 	_, notes := assertTypedCommand(t, []string{"synth", "--function", "f", path}, "", ExitFailure)
 	if !strings.Contains(notes, "no candidates") {
 		t.Fatal(notes)
+	}
+}
+
+func TestSynthMissingSource(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "missing.mk")
+	out, reports := assertTypedCommand(t, []string{"synth", "--function", "f", path}, "", ExitFailure)
+	if out != "" || !strings.Contains(reports, "io error:") || !strings.Contains(reports, path) {
+		t.Fatalf("stdout=%q stderr=%q", out, reports)
+	}
+}
+
+func mixedTrials() []synthesis.Trial {
+	return []synthesis.Trial{
+		{Expression: "x", Assessment: verify.Assessment{Status: verify.Verified}},
+		{Expression: "0", Assessment: verify.Assessment{
+			Status:         verify.Failed,
+			Inputs:         []verify.Input{{Symbol: "p0", Name: "x"}},
+			Counterexample: "((p0 1))",
+		}},
+	}
+}
+
+func TestReportTrialsRequiresCompletedBatch(t *testing.T) {
+	for _, tc := range []struct {
+		err    error
+		code   int
+		report string
+	}{
+		{nil, ExitOK, ""},
+		{context.DeadlineExceeded, ExitFailure, "verification error: context deadline exceeded\n"},
+	} {
+		var out, reports strings.Builder
+		code := reportTrials(Streams{Out: &out, Err: &reports}, mixedTrials(), tc.err)
+		if code != tc.code || reports.String() != tc.report {
+			t.Errorf("batch error %v: exit=%d stderr=%q", tc.err, code, reports.String())
+		}
+		if want := "\"x\": verified \n\"0\": failed \np0 = x\n((p0 1))\n"; out.String() != want {
+			t.Errorf("stdout=%q, want %q", out.String(), want)
+		}
+	}
+}
+
+func TestReportTrialsWriteFailures(t *testing.T) {
+	for n := range 4 { // two statuses, input name, model
+		var reports strings.Builder
+		streams := Streams{Out: &failAfterWrites{remaining: n}, Err: &reports}
+		code := reportTrials(streams, mixedTrials(), nil)
+		if code != ExitFailure || !strings.Contains(reports.String(), "io error: write failed") {
+			t.Errorf("write %d: exit=%d stderr=%q", n, code, reports.String())
+		}
 	}
 }
