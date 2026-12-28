@@ -57,7 +57,7 @@ func (c *compiler) methodCall(node *ast.CallExpression, call semantic.Call) {
 		c.fail(node, "invalid checked method call")
 		return
 	}
-	if site.signature.Kind() != types.Function || !types.Concrete(site.signature) {
+	if !concreteCallable(site.signature) {
 		c.fail(node, "compiled method requires a concrete checked signature")
 		return
 	}
@@ -69,16 +69,18 @@ func (c *compiler) methodCall(node *ast.CallExpression, call semantic.Call) {
 		return
 	}
 	if c.loadMethod(site) {
+		c.expression(site.field.Left)
 		c.emitMethodCall(site)
 	}
 }
 
-func(c *compiler) emitMethodCall(site checkedMethodSite){
-	c.expression(site.field.Left)
-	for _,arg:=range site.node.Arguments{c.expression(arg)}
-	pc:=c.emit(bytecode.CallValue,uint32(len(site.node.Arguments)+1),site.node.Span())
-	if c.program.CallNames==nil{c.program.CallNames=make(map[int]string)}
-	c.program.CallNames[pc]=site.field.Name.Literal
+// The resolved callable and receiver are already on the stack. Method
+// arguments are eager, and self occupies the first parameter slot.
+func (c *compiler) emitMethodCall(site checkedMethodSite) {
+	for _, arg := range site.node.Arguments {
+		c.expression(arg)
+	}
+	c.emitNamedCall(site.node, len(site.node.Arguments)+1, site.field.Name.Literal)
 }
 
 func(c *compiler) loadMethod(site checkedMethodSite)bool{

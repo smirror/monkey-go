@@ -29,10 +29,30 @@ func(c *compiler) functionValue(fn *ast.FunctionLiteral){
 		if typ.Kind()==types.Function{c.resolveGeneric(types.Substitute(poly,c.substitution),typ,fn)}
 		return
 	}
-	if typ.Kind()!=types.Function||!types.Concrete(typ)||len(fn.TypeParameters)!=0{
+	if !concreteCallable(typ) || len(fn.TypeParameters) != 0 {
 		c.fail(fn,"unsupported compiled expression: function requires a monomorphic signature");return
 	}
 	c.queueFunction(queuedFunction{node:fn,frame:c.checked.Analysis.Functions[fn],params:fn.Parameters,body:fn.Body}, typ, c.checked.FunctionDisplay(fn))
+}
+
+func concreteCallable(typ *types.Type) bool {
+	return typ.Kind() == types.Function && types.Concrete(typ)
+}
+
+// Ordinary closures and generic instances use the same parameter layout.
+// An all-eager function needs no mode table.
+func byNameParameters(params []*ast.Identifier) []bool {
+	var modes []bool
+	for i, p := range params {
+		if !p.ByName {
+			continue
+		}
+		if modes == nil {
+			modes = make([]bool, len(params))
+		}
+		modes[i] = true
+	}
+	return modes
 }
 
 func (c *compiler) queueFunction(q queuedFunction, signature *types.Type, display string) {
@@ -48,14 +68,11 @@ func (c *compiler) queueFunction(q queuedFunction, signature *types.Type, displa
 		if !ok{c.fail(q.node,"captured binding is not available in parent frame");return}
 		sources=append(sources,slot)
 	}
-	var modes []bool
-	for _,p:=range q.params{if p.ByName{modes=make([]bool,len(q.params));break}}
-	for i:=range modes{modes[i]=q.params[i].ByName}
 	index:=uint32(len(c.queued))
 	c.queued=append(c.queued,q)
 	c.program.Functions=append(c.program.Functions,bytecode.Function{
 		Signature: signature, Display: display,
-		Arity:uint32(len(q.params)),Captures:sources,ByName:modes,Thunk:q.expr!=nil,
+		Arity:uint32(len(q.params)),Captures:sources,ByName:byNameParameters(q.params),Thunk:q.expr!=nil,
 	})
 	c.emit(bytecode.MakeClosure,index,q.node.Span())
 }
@@ -90,106 +107,4 @@ func(c *compiler) compileQueued(){
 	c.entrySlots=nil
 	c.entryMethods,c.entryTemplates=nil,nil
 	c.frame=0;c.slots,c.program.Slots,c.loops,c.nextLoop=rootSlots,rootCount,rootLoops,rootNext
-}
-
-func (c *compiler) callValue(n *ast.CallExpression) {
-	call := c.checked.Analysis.Calls[n]
-	switch call.Kind {
-	case semantic.MethodCall, semantic.ImportedMethodCall, semantic.ConstraintCall:
-		c.methodCall(n, call)
-		return
-	case semantic.BindingCall:
-		if c.directBuiltinCall(n, call.Binding) {
-			return
-		}
-	case semantic.TypeMemberCall, semantic.IntrinsicCall:
-		if c.builtinMember(n, call) {
-			return
-		}
-	}
-	c.callCheckedValue(n, call)
-}
-
-func (c *compiler) builtinMember(n *ast.CallExpression, call semantic.Call) bool {
-	if call.Kind == semantic.TypeMemberCall && c.constructor(call.Field(), n.Arguments, n.Span()) {
-		return true
-	}
-	return c.sequenceCall(n, call) || c.collectionMember(n, call)
-}
-
-func (c *compiler) directBuiltinCall(n *ast.CallExpression, id semantic.BindingID) bool {
-	b := c.checked.Analysis.Bindings[id]
-	if b.Kind != semantic.BuiltinBinding {
-		return false
-	}
-	switch b.Symbol.Name {
-	case "import":
-		c.moduleImport(n)
-	case "range":
-		c.rangeCall(n)
-	case "print", "args", "input", "inputStream", "readFile", "writeFile", "input_stream", "read_file", "write_file", "fsReadBytes", "fsWriteBytes", "hostCallI64":
-		c.sessionBuiltinCall(n, b.Symbol.Name)
-	default:
-		return false
-	}
-	return true
-}
-
-func (c *compiler) callCheckedValue(n *ast.CallExpression, info semantic.Call) {
-	typ := c.nodeType(n.Function)
-	if typ.Kind() != types.Function || !types.Concrete(typ) {
-		c.fail(n, "compiled call requires a checked monomorphic callable")
-		return
-	}
-	params := typ.Parameters()
-	if len(params) != len(n.Arguments) {
-		c.fail(n, "invalid compiled call arity")
-		return
-	}
-	if len(info.Arguments) != len(params) {
-		c.fail(n, "missing checked call arguments")
-		return
-	}
-	// Keep the typed application site for template specialization.
-	c.expression(n.Function)
-	for i, arg := range n.Arguments {
-		c.callArgument(arg, info.Arguments[i], params[i].ByName)
-		if c.failure != nil {
-			return
-		}
-	}
-	c.emitValueCall(n, info.Callee)
-}
-
-func (c *compiler) emitValueCall(n *ast.CallExpression, callee ast.Expression) {
-	pc := c.emit(bytecode.CallValue, uint32(len(n.Arguments)), n.Span())
-	name := "<anonymous>"
-	if identifier, ok := callee.(*ast.Identifier); ok {
-		name = identifier.Value
-	}
-	if c.program.CallNames == nil {
-		c.program.CallNames = make(map[int]string)
-	}
-	c.program.CallNames[pc] = name
-}
-
-func (c *compiler) callArgument(arg ast.Expression, info semantic.Argument, byName bool) {
-	if info.Mode == semantic.UnresolvedMode || (info.Mode == semantic.ByName) != byName {
-		c.fail(arg, "invalid checked argument mode")
-		return
-	}
-	if info.Mode == semantic.Eager {
-		c.expression(arg)
-		return
-	}
-	f := c.checked.Analysis.Frames[info.Frame]
-	if f == nil {
-		c.fail(arg, "missing delayed argument frame")
-		return
-	}
-	if f.Kind != semantic.DeferredFrame && f.Kind != semantic.CandidateFrame {
-		c.fail(arg, "missing delayed argument frame")
-		return
-	}
-	c.queueFunction(queuedFunction{node: arg, frame: info.Frame, expr: arg}, nil, "")
 }
