@@ -40,6 +40,30 @@ func TestValidatedOrderRequiresChecking(t *testing.T) {
 	}
 }
 
+func expectOrderValue(t *testing.T, got Outcome, want string) {
+	t.Helper()
+	if len(got.Diagnostics) != 0 {
+		t.Fatal(got.Diagnostics)
+	}
+	if got.Value == nil || got.Value.Inspect != want {
+		t.Fatalf("want %s, got %+v", want, got)
+	}
+}
+
+func expectOrderRejection(t *testing.T, got Outcome, kind, message string) {
+	t.Helper()
+	if got.Stdout != "" {
+		t.Fatalf("rejected input ran: %s", got.Stdout)
+	}
+	if len(got.Diagnostics) == 0 {
+		t.Fatalf("missing %s rejection: %s", kind, message)
+	}
+	d := got.Diagnostics[0]
+	if d.Kind != kind || !strings.Contains(d.Message, message) {
+		t.Errorf("want %s: %s, got %+v", kind, message, d)
+	}
+}
+
 func TestValidatedOrderBoundary(t *testing.T) {
 	// Keep both sessions alive: aliases, macro definitions and the successful
 	// Result must survive intervening rejected REPL submissions.
@@ -56,13 +80,12 @@ func TestValidatedOrderBoundary(t *testing.T) {
 		fn id<T>(x:T)->T{x}
 		macro consume(x){api.use(x)}
 		raw.quantity=0; api.check(raw)`})
-	if len(setup.Diagnostics) != 0 || setup.Value == nil || setup.Value.Inspect != "Err(invalid_quantity)" {
-		t.Fatalf("setup: %+v", setup)
-	}
+	expectOrderValue(t, setup, "Err(invalid_quantity)")
 	alias := run(Step{File: "alias.mk", Source: `alias Copy = order.Validated`})
-	if len(alias.Diagnostics) != 1 || alias.Diagnostics[0].Kind != "syntax" || !strings.Contains(alias.Diagnostics[0].Message, "alias declarations were removed") {
-		t.Fatalf("transparent alias: %+v", alias)
+	if len(alias.Diagnostics) != 1 {
+		t.Fatal(alias.Diagnostics)
 	}
+	expectOrderRejection(t, alias, "syntax", "alias declarations were removed")
 	for _, tc := range []struct{ source, want string }{
 		{`order.total(raw)`, "cannot assign Raw to Validated"},
 		{`order.total(saved)`, "cannot assign Result<Validated,String> to Validated"},
@@ -87,15 +110,11 @@ func TestValidatedOrderBoundary(t *testing.T) {
 		{`if let Ok(v)=saved { let order.Raw{quantity}=v }`, "struct destructuring requires Raw"},
 	} {
 		got := run(Step{File: "reject.mk", Source: `print("ran");` + tc.source})
-		if got.Stdout != "" || len(got.Diagnostics) == 0 || got.Diagnostics[0].Kind != "type" || !strings.Contains(got.Diagnostics[0].Message, tc.want) {
-			t.Errorf("%s: want static rejection %q, got %+v", tc.source, tc.want, got)
-		}
+		expectOrderRejection(t, got, "type", tc.want)
 	}
 	got := run(Step{File: "copy.mk", Source: `match saved {
 		Ok(v) => { let copy=id(v); consume(copy)+order.total(alias.Validated(underlying(v))) },
 		Err(_) => 0,
 	}`})
-	if len(got.Diagnostics) != 0 || got.Value == nil || got.Value.Inspect != "84" {
-		t.Fatalf("reusing the validated snapshot: %+v", got)
-	}
+	expectOrderValue(t, got, "84")
 }
