@@ -18,18 +18,18 @@ func (e *encoder) scalarFormat(n *ast.CallExpression, receiver, spec term) (term
 	if !known {
 		return term{}, unsupported(n, "expected a checked format literal")
 	}
-	safe := all(receiver.safe, spec.safe)
+	receiver.safe = all(receiver.safe, spec.safe)
 	switch receiver.typ.Kind() {
 	case types.String:
-		return e.formatText(receiver, pattern, safe)
+		return e.formatText(receiver, pattern)
 	case types.Boolean:
-		return e.formatBool(receiver, safe)
+		return e.formatBool(receiver)
 	case types.Integer:
-		return e.formatInteger(receiver, pattern, safe)
+		return e.formatInteger(receiver, integerPattern(pattern))
 	case types.Float:
 		literal := formattedFloat(e.callField(n).Left, receiver.typ)
 		if literal != nil {
-			return e.knownFormat(literal, pattern, safe)
+			return e.knownFormat(literal, pattern, receiver.safe)
 		}
 	}
 	return term{}, unsupported(n, "unsupported symbolic scalar format")
@@ -55,19 +55,19 @@ func (e *encoder) knownFormat(v object.Object, pattern, safe string) (term, erro
 	return out, err
 }
 
-func (e *encoder) formatText(r term, pattern, safe string) (term, error) {
+func (e *encoder) formatText(r term, pattern string) (term, error) {
 	if text, ok := e.knownText[r.value]; ok {
-		return e.knownFormat(&object.String{Value: text}, pattern, safe)
+		return e.knownFormat(&object.String{Value: text}, pattern, r.safe)
 	}
 	if pattern == "" || pattern == "s" {
-		return term{r.value, safe, types.Text}, nil
+		return r, nil
 	}
 	width, _ := strconv.Atoi(strings.TrimSuffix(pattern, "s"))
 	units := app("seq.len", e.textUnits(r.value))
-	return e.paddedFormat(term{r.value, safe, types.Text}, width, units, ' ')
+	return e.paddedFormat(r, width, units, ' ')
 }
 
-func (e *encoder) formatBool(r term, safe string) (term, error) {
+func (e *encoder) formatBool(r term) (term, error) {
 	yes, err := e.message("true")
 	if err != nil {
 		return term{}, err
@@ -76,7 +76,7 @@ func (e *encoder) formatBool(r term, safe string) (term, error) {
 	if err != nil {
 		return term{}, err
 	}
-	return e.result(types.Text, app("ite", r.value, yes, no), safe), nil
+	return e.result(types.Text, app("ite", r.value, yes, no), r.safe), nil
 }
 
 func (e *encoder) paddedFormat(text term, width int, length string, fill byte) (term, error) {
@@ -109,21 +109,20 @@ func integerPattern(spec string) integerFormat {
 
 // Use mathematical magnitudes (including |minInt|) and a strictly decreasing
 // quotient. Digits are ASCII, so their byte length is their display width.
-func (e *encoder) formatInteger(r term, spec, safe string) (term, error) {
-	format := integerPattern(spec)
+func (e *encoder) formatInteger(r term, format integerFormat) (term, error) {
 	negative := app("<", r.value, "0")
 	magnitude := app("ite", negative, app("-", r.value), r.value)
 	digits := e.formatDigits(format, magnitude)
 	sign := app("ite", negative, "(seq.unit #x2d)", app("as seq.empty", textSort))
 	length := app("+", app("seq.len", sign), app("seq.len", digits))
 	if format.zero {
-		out, err := e.paddedFormat(term{digits, safe, types.Text}, format.width, length, '0')
+		out, err := e.paddedFormat(term{digits, r.safe, types.Text}, format.width, length, '0')
 		if err != nil {
 			return term{}, err
 		}
-		return e.result(types.Text, app("seq.++", sign, out.value), safe), nil
+		return e.result(types.Text, app("seq.++", sign, out.value), r.safe), nil
 	}
-	text := e.result(types.Text, app("seq.++", sign, digits), safe)
+	text := e.result(types.Text, app("seq.++", sign, digits), r.safe)
 	return e.paddedFormat(text, format.width, length, ' ')
 }
 
