@@ -316,8 +316,9 @@ fn identity(x:i64) {
 This expansion requires literal axes, bounds and permutations and shares
 the query budget with calls and control flow. Excessive expansion and
 unsupported captures produce a verification diagnostic. See also the
-[symbolic cases](verification-opaque.md) for leading-axis slices, elementwise
-arithmetic with one known shape and empty maps. The verifier never
+[symbolic cases](verification-opaque.md) for transposes, literal broadcast
+targets, leading-axis slices, elementwise arithmetic with one known shape
+and empty maps. The verifier never
 truncates a view or contraction. Invalid axes are safety failures.
 Recoverable shape errors keep the runtime Result payload, and unwrapOr
 evaluates its fallback even when the result is known to be Ok.

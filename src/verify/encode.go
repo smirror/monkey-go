@@ -288,24 +288,45 @@ func (e *encoder) conditional(n *ast.IfExpression, typ *types.Type, env bindings
 
 func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings) (term, error) {
 	if e.checked.ConversionTarget(n) != nil {
-		if typ.Kind()==types.Defined || (len(n.Arguments)==1 && e.nodeType(n.Arguments[0]).Kind()==types.Defined){return e.definedConversion(n,typ,env)}
-		return e.numericConversion(n,typ,env)
+		return e.conversionCall(n, typ, env)
 	}
-	if op,target:=e.checked.TensorConstructor(n);target!=nil{return e.tensorConstructor(n,op,env)}
-	if field:=e.callField(n);field!=nil{return e.fieldCall(n,field,env)}
+	if op, target := e.checked.TensorConstructor(n); target != nil {
+		return e.tensorConstructor(n, op, env)
+	}
+	if field := e.callField(n); field != nil {
+		return e.fieldCall(n, field, env)
+	}
 	name, ok := n.Function.(*ast.Identifier)
-	if index,explicit:=n.Function.(*ast.IndexExpression);explicit && e.analysis.TypeApplications[index] {
-		name,ok=index.Left.(*ast.Identifier)
+	if index, explicit := n.Function.(*ast.IndexExpression); explicit && e.analysis.TypeApplications[index] {
+		name, ok = index.Left.(*ast.Identifier)
 	}
-	if !ok { return term{}, unsupported(n, "only direct calls to checked top-level functions are supported") }
-	binding:=e.analysis.Bindings[e.analysis.References[name].Binding]
-	if binding.Kind==semantic.BuiltinBinding && (binding.Symbol.Name=="none" || binding.Symbol.Name=="some" || binding.Symbol.Name=="ok" || binding.Symbol.Name=="err") {
-		return e.tag(n,binding.Symbol.Name,n.Arguments,typ,env)
+	if !ok {
+		return term{}, unsupported(n, "only direct calls to checked top-level functions are supported")
 	}
-	if cb, local := env[e.analysis.References[name].Binding]; local && cb.typ.Kind() == types.Function {
-		return e.callbackCall(n, cb.typ, env)
+	return e.namedCall(n, name, env)
+}
+
+func (e *encoder) conversionCall(n *ast.CallExpression, typ *types.Type, env bindings) (term, error) {
+	fromDefined := len(n.Arguments) == 1 && e.nodeType(n.Arguments[0]).Kind() == types.Defined
+	if typ.Kind() == types.Defined || fromDefined {
+		return e.definedConversion(n, typ, env)
 	}
-	return e.directCall(n,e.functions[e.analysis.References[name].Binding],env)
+	return e.numericConversion(n, typ, env)
+}
+
+func (e *encoder) namedCall(n *ast.CallExpression, name *ast.Identifier, env bindings) (term, error) {
+	id := e.analysis.References[name].Binding
+	binding := e.analysis.Bindings[id]
+	if binding.Kind == semantic.BuiltinBinding {
+		switch binding.Symbol.Name {
+		case "none", "some", "ok", "err":
+			return e.tag(n, binding.Symbol.Name, n.Arguments, e.nodeType(n), env)
+		}
+	}
+	if cb := e.localCallback(name, env); cb != nil {
+		return e.callbackCall(n, cb, env)
+	}
+	return e.directCall(n, e.functions[id], env)
 }
 
 func(e *encoder)directCall(n *ast.CallExpression,fn function,env bindings)(term,error){

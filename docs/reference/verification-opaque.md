@@ -3,7 +3,7 @@
 [SMT verification](verification.md) can prove that a call **cannot be
 reached** without proving anything about the callee. It can also prove
 properties of a dense sequence without enumerating every possible shape.
-Neither extension changes execution or adds assumptions to the SMT query.
+Neither extension changes execution or assumes that a call or shape is safe.
 
 ## Callbacks and external `dyn`
 
@@ -69,6 +69,23 @@ fn compatible(x:Tensor<i64>) {
   the exact expansion, with the usual budget, operand order, overflow and
   division checks. A possible `Err` prevents treating `unwrapOr` as having
   the known operand's shape.
+- `broadcastTo` accepts a literal target even if the source rank is unknown.
+  Source axes align from the right. Missing leading dimensions act as ones;
+  a singleton always reads coordinate zero. Rank and compatibility are
+  checked even for empty targets. Invalid dimensions, incompatible shapes
+  and the runtime size limit retain their `Err` payloads. The expansion
+  budget also charges for indexing each target element along each axis.
+- `transpose` accepts a literal permutation, including negative axes, or
+  the no-argument matrix form. The rank must equal the permutation length;
+  duplicate or out-of-range axes fail safety. The verifier permutes the
+  dimensions and defines a fresh sequence of the original length. For
+  each output index, it recovers the coordinates using the new strides
+  and reads the input at the offset given by the original strides. This
+  defines one value for each position without restricting the input.
+  Empty and unsafe paths require no reads. The quantified formula can
+  cause Z3 to return `unknown`, which is not a proof. For example, Z3
+  5.5.0 verified `x.transpose().size()==x.size()` for `x:Matrix<i64>`
+  but returned `unknown` for `x.transpose().size()==0`.
 - On an unknown shape, `sliceAxis(0, start, stop)` supports symbolic bounds.
   Negative bounds count from the end and both endpoints are clipped. The
   selected rows form one interval of the logical row-major data. For a
@@ -92,9 +109,10 @@ failures and effects and check every provider against that contract.
 Neither caller restriction nor provider evidence exists for open inputs.
 
 Two unknown shapes give no static expansion count for a successful zip.
-Nonleading slices and transposes generally need a noncontiguous index
-mapping. Reductions and matrix products also require ordered intermediate
-safety checks. These cases still need known shapes. An explicit bound
+Nonleading slices need a separate mapping for each selected block.
+Reductions and matrix products also require ordered intermediate safety
+checks. These cases still need known shapes. Symbolic permutations and
+nonliteral broadcast targets remain unsupported. An explicit bound
 with a checked cutoff or a symbolic recurrence with a validity argument
 could extend coverage. Silently truncating data or assuming a bound would
 change the claim. Even supported queries involving recursive volume and

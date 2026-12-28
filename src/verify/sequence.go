@@ -180,31 +180,49 @@ func (e *encoder) collectionLookup(n ast.Node,receiver term,coords []term,t *typ
 	}
 }
 
-func (e *encoder) collectionMethod(n *ast.CallExpression,field *ast.FieldExpression,t *types.Type,env bindings)(term,error){
-	receiver,err:=e.expression(field.Left,env);if err!=nil {return term{},err}
-	if field.Name.Literal=="map" {
-		return e.tensorMap(n,receiver,t,env)
+func (e *encoder) collectionMethod(n *ast.CallExpression, field *ast.FieldExpression, t *types.Type, env bindings) (term, error) {
+	if field.Name.Literal == "map" {
+		receiver, err := e.expression(field.Left, env)
+		if err != nil {
+			return term{}, err
+		}
+		return e.tensorMap(n, receiver, t, env)
 	}
-	var args []term
-	for _,expr:=range n.Arguments {value,err:=e.expression(expr,env);if err!=nil {return term{},err};args=append(args,value)}
-	switch receiver.typ.Kind(){
+	values, err := e.methodArguments(n, env)
+	if err != nil {
+		return term{}, err
+	}
+	return e.collectionCall(n, values[0], values[1:], t)
+}
+
+func (e *encoder) collectionCall(n *ast.CallExpression, receiver term, args []term, t *types.Type) (term, error) {
+	name := e.callField(n).Name.Literal
+	switch receiver.typ.Kind() {
 	case types.HashMap:
-		return e.mapMethod(n,receiver,args,t)
+		return e.mapMethod(n, receiver, args, t)
 	case types.Array, types.Matrix, types.Tensor:
 		return e.sequenceMethod(n, receiver, args, t)
 	case types.Tuple:
-		if field.Name.Literal=="get" && len(args)==1 {
-			return e.tupleLookup(n,receiver,n.Arguments[0],args[0],t,true)
-		}
-		if field.Name.Literal=="len" && len(args)==0 && types.Equal(t,types.I64) {
-			return e.result(t,strconv.Itoa(len(receiver.typ.Arguments())),receiver.safe),nil
-		}
+		return e.tupleMethod(n, receiver, args, t)
 	case types.Result:
-		return e.resultMethod(n,field.Name.Literal,receiver,args,t)
-	case types.Option,types.None:
-		return e.optionMethod(n,field.Name.Literal,receiver,args,t)
+		return e.resultMethod(n, name, receiver, args, t)
+	case types.Option, types.None:
+		return e.optionMethod(n, name, receiver, args, t)
 	}
-	return term{},unsupported(n,"unsupported collection method "+field.Name.Literal)
+	return term{}, unsupported(n, "unsupported collection method "+name)
+}
+
+func (e *encoder) tupleMethod(n *ast.CallExpression, receiver term, args []term, t *types.Type) (term, error) {
+	name := e.callField(n).Name.Literal
+	if name == "get" && len(args) == 1 {
+		return e.tupleLookup(n, receiver, n.Arguments[0], args[0], t, true)
+	}
+	if name == "len" && len(args) == 0 {
+		if types.Equal(t, types.I64) {
+			return e.result(t, strconv.Itoa(len(receiver.typ.Arguments())), receiver.safe), nil
+		}
+	}
+	return term{}, unsupported(n, "unsupported collection method "+name)
 }
 
 func (e *encoder) arrayMethod(n *ast.CallExpression,name string,receiver term,args []term,t *types.Type)(term,error){

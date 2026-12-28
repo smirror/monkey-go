@@ -6,17 +6,35 @@ import (
 	"monkey-go/src/types"
 )
 
-// Either operand fixes the entire expansion on the equal-shape path.
-// A mismatch returns Err before any scalar operation, but both operands
-// have already been evaluated. Do not mark the merged Result as shaped:
-// unwrapOr may select a fallback of a different shape.
-func (e *encoder) symbolicZip(t *types.Type, a, b term, op string, shape []int) (term, error) {
+func (e *encoder) elementwise(n *ast.CallExpression, a, b term, op string) (term, error) {
+	t := e.nodeType(n)
+	if t.Kind() != types.Result {
+		return term{}, unsupported(n, "elementwise arithmetic requires a Result")
+	}
+	left, knownLeft := e.knownShapes[a.value]
+	right, knownRight := e.knownShapes[b.value]
+	if !knownLeft && !knownRight {
+		return term{}, unsupported(n, "elementwise arithmetic requires one statically known shape")
+	}
 	x, y := e.sequenceLayout(a), e.sequenceLayout(b)
 	pair := tensorPair{
-		left:  tensorInput{shape, x.data, a.typ.Arguments()[0]},
-		right: tensorInput{shape, y.data, b.typ.Arguments()[0]},
+		left:  tensorInput{left, x.data, a.typ.Arguments()[0]},
+		right: tensorInput{right, y.data, b.typ.Arguments()[0]},
 		safe:  all(a.safe, b.safe),
 	}
+	if knownLeft && knownRight {
+		return e.tensorZip(t, pair, op)
+	}
+	// Either operand fixes the entire expansion on the equal-shape path.
+	if knownLeft {
+		pair.right.shape = left
+	} else {
+		pair.left.shape = right
+	}
+	return e.symbolicZip(t, pair, op, app("=", x.shape, y.shape))
+}
+
+func (e *encoder) symbolicZip(t *types.Type, pair tensorPair, op, equal string) (term, error) {
 	match, err := e.tensorZip(t, pair, op)
 	if err != nil {
 		return term{}, err
@@ -25,8 +43,14 @@ func (e *encoder) symbolicZip(t *types.Type, a, b term, op string, shape []int) 
 	if err != nil {
 		return term{}, err
 	}
-	equal := app("=", x.shape, y.shape)
-	return e.result(t, app("ite", equal, match.value, miss.value), app("ite", equal, match.safe, miss.safe)), nil
+	return e.shapeChoice(equal, match, miss), nil
+}
+
+// A mismatch returns Err before any scalar operation, but all operands
+// have already been evaluated. Do not mark the merged Result as shaped:
+// unwrapOr may select a fallback of a different shape.
+func (e *encoder) shapeChoice(ok string, match, miss term) term {
+	return e.result(match.typ, app("ite", ok, match.value, miss.value), app("ite", ok, match.safe, miss.safe))
 }
 
 // Axis zero selects a contiguous interval of logical row-major data.
@@ -48,7 +72,7 @@ func (e *encoder) symbolicSlice(n *ast.CallExpression, receiver term, args []ter
 	data := app("seq.extract", m.data, app("*", lo, stride), app("*", count, stride))
 	tail := app("seq.extract", m.shape, "1", app("-", m.rank, "1"))
 	shape := app("seq.++", app("seq.unit", count), tail)
-	safe := all(receiver.safe, args[0].safe, args[1].safe, args[2].safe, app(">", m.rank, "0"))
+	safe := all(receiver.safe, app(">", m.rank, "0"))
 	return e.result(t, e.packSequence(t, shape, data), safe), nil
 }
 

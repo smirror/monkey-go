@@ -11,20 +11,22 @@ func (e *encoder) tensorMap(n *ast.CallExpression, receiver term, t *types.Type,
 	if len(n.Arguments) != 1 {
 		return term{}, unsupported(n, "sequence map requires one callback")
 	}
-	if id, ok := n.Arguments[0].(*ast.Identifier); ok {
-		if cb, local := env[e.analysis.References[id].Binding]; local && cb.typ.Kind() == types.Function {
-			return e.opaqueMap(n, receiver, t, env)
-		}
-	}
-	src, err := e.tensorInput(n, receiver)
-	if err != nil {
-		return term{}, err
+	if e.localCallback(n.Arguments[0], env) != nil {
+		return e.opaqueMap(n, receiver, t, env)
 	}
 	literal, ok := n.Arguments[0].(*ast.FunctionLiteral)
 	if !ok {
 		return term{}, unsupported(n, "sequence map requires a function literal")
 	}
 	fn := function{e.proofUnit, literal, e.nodeType(literal)}
+	return e.mapLiteralBody(n, receiver, t, fn)
+}
+
+func (e *encoder) mapLiteralBody(n ast.Node, receiver term, t *types.Type, fn function) (term, error) {
+	src, err := e.tensorInput(n, receiver)
+	if err != nil {
+		return term{}, err
+	}
 	count, _ := object.DenseElementCount(src.shape)
 	if err := e.reserveTensor(count); err != nil {
 		return term{}, err

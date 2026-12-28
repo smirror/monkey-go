@@ -12,14 +12,7 @@ func (e *encoder) tensorNumeric(n *ast.CallExpression, receiver, arg term, t *ty
 	op := e.callField(n).Name.Literal
 	switch op {
 	case "add", "sub", "mul", "div":
-		left, knownLeft := e.knownShapes[receiver.value]
-		right, knownRight := e.knownShapes[arg.value]
-		if t.Kind() == types.Result && knownLeft != knownRight {
-			if knownLeft {
-				return e.symbolicZip(t, receiver, arg, op, left)
-			}
-			return e.symbolicZip(t, receiver, arg, op, right)
-		}
+		return e.elementwise(n, receiver, arg, op)
 	}
 	left, err := e.tensorInput(n, receiver)
 	if err != nil {
@@ -34,11 +27,10 @@ func (e *encoder) tensorNumeric(n *ast.CallExpression, receiver, arg term, t *ty
 	if err != nil {
 		return term{}, err
 	}
-	pair := tensorPair{left, right, safe}
-	if op == "matmul" {
-		return e.tensorProduct(t, pair)
+	if op != "matmul" {
+		return term{}, unsupported(n, "unsupported dense arithmetic")
 	}
-	return e.tensorZip(t, pair, op)
+	return e.tensorProduct(t, tensorPair{left, right, safe})
 }
 
 type tensorPair struct {

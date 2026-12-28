@@ -3,6 +3,7 @@ package verify
 import (
 	"monkey-go/src/ast"
 	"monkey-go/src/types"
+	"slices"
 )
 
 // Like a recursion cutoff, reaching an unknown body fails safety even if
@@ -12,11 +13,21 @@ func (e *encoder) opaqueCall(t *types.Type) term {
 	return term{e.placeholder(t), "false", t}
 }
 
+func (e *encoder) localCallback(expr ast.Expression, env bindings) *types.Type {
+	id, ok := expr.(*ast.Identifier)
+	if !ok {
+		return nil
+	}
+	cb, local := env[e.analysis.References[id].Binding]
+	if !local || cb.typ.Kind() != types.Function {
+		return nil
+	}
+	return cb.typ
+}
+
 func (e *encoder) callbackCall(n *ast.CallExpression, fn *types.Type, env bindings) (term, error) {
-	for _, p := range fn.Parameters() {
-		if p.ByName {
-			return term{}, unsupported(n, "unknown callback requires eager parameters")
-		}
+	if slices.ContainsFunc(fn.Parameters(), func(p types.Parameter) bool { return p.ByName }) {
+		return term{}, unsupported(n, "unknown callback requires eager parameters")
 	}
 	if _, err := e.expression(n.Function, env); err != nil {
 		return term{}, err
