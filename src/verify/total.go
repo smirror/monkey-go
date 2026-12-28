@@ -35,32 +35,33 @@ func unknownTotal(site ast.Node, reason string) error {
 }
 
 func (c *totalChecker) check(fn function, site ast.Node) error {
-	if done, seen := c.complete[fn.node]; seen {
-		if !done {
-			return unknownTotal(site, "mutual recursion")
-		}
+	done, seen := c.complete[fn.node]
+	if done {
 		return nil
 	}
-	if fn.typ.Kind() != types.Function || !types.Concrete(fn.typ) || len(fn.node.TypeParameters) != 0 {
+	if seen {
+		return unknownTotal(site, "mutual recursion")
+	}
+	if err := totalSignature(fn, site); err != nil {
+		return err
+	}
+	c.complete[fn.node] = false
+	body := totalBody{totalChecker: c, fn: fn.node, locals: make(map[semantic.BindingID]origin)}
+	if err := body.checkBody(); err != nil {
+		return err
+	}
+	c.complete[fn.node] = true
+	return nil
+}
+
+func totalSignature(fn function, site ast.Node) error {
+	generic := len(fn.node.TypeParameters) != 0 || !types.Concrete(fn.typ)
+	if fn.typ.Kind() != types.Function || generic {
 		return unknownTotal(site, "expected a monomorphic function")
 	}
 	if fn.node.Contract != nil && fn.node.Contract.Requires != nil {
 		return unknownTotal(site, "a function with a precondition may be partial")
 	}
-	body := totalBody{totalChecker: c, fn: fn.node, locals: make(map[semantic.BindingID]origin)}
-	for _, param := range fn.node.Parameters {
-		if param.Mutable || param.ByName {
-			return unknownTotal(param, "expected immutable eager parameters")
-		}
-		id := c.analysis.Declarations[param]
-		body.locals[id] = origin{root: id}
-		body.candidates = append(body.candidates, id)
-	}
-	c.complete[fn.node] = false
-	if err := body.block(fn.node.Body); err != nil {
-		return err
-	}
-	c.complete[fn.node] = true
 	return nil
 }
 
@@ -76,6 +77,18 @@ type totalBody struct {
 	fn         *ast.FunctionLiteral
 	locals     map[semantic.BindingID]origin // unique lexical IDs, including shadowed binders
 	candidates []semantic.BindingID          // parameter IDs by position; zero when eliminated
+}
+
+func (b *totalBody) checkBody() error {
+	for _, param := range b.fn.Parameters {
+		if param.Mutable || param.ByName {
+			return unknownTotal(param, "expected immutable eager parameters")
+		}
+		id := b.analysis.Declarations[param]
+		b.locals[id] = origin{root: id}
+		b.candidates = append(b.candidates, id)
+	}
+	return b.block(b.fn.Body)
 }
 
 func (b *totalBody) origin(expr ast.Expression) origin {
@@ -104,35 +117,47 @@ func (b *totalBody) bind(pattern *ast.Pattern, source origin) {
 
 func (b *totalBody) block(block *ast.BlockStatement) error {
 	for _, stmt := range block.Statements {
-		switch n := stmt.(type) {
-		case *ast.ExpressionStatement:
-			if err := b.expr(n.Expression); err != nil {
-				return err
-			}
-		case *ast.ReturnStatement:
-			if err := b.expr(n.ReturnValue); err != nil {
-				return err
-			}
-		case *ast.LetStatement:
-			if n.Mutable || n.Constant {
-				return unknownTotal(n, "expected an immutable let binding")
-			}
-			if err := b.expr(n.Value); err != nil {
-				return err
-			}
-			b.locals[b.analysis.Declarations[n.Name]] = b.origin(n.Value)
-		case *ast.DestructureStatement:
-			if n.Mutable {
-				return unknownTotal(n, "mutable destructuring")
-			}
-			if err := b.expr(n.Value); err != nil {
-				return err
-			}
-			b.bind(n.Pattern, b.origin(n.Value))
-		default:
-			return unknownTotal(stmt, "unsupported statement: "+stmt.TokenLiteral())
+		if err := b.statement(stmt); err != nil {
+			return err
 		}
 	}
+	return nil
+}
+
+func (b *totalBody) statement(stmt ast.Statement) error {
+	switch n := stmt.(type) {
+	case *ast.ExpressionStatement:
+		return b.expr(n.Expression)
+	case *ast.ReturnStatement:
+		return b.expr(n.ReturnValue)
+	case *ast.LetStatement:
+		return b.let(n)
+	case *ast.DestructureStatement:
+		return b.destructure(n)
+	default:
+		return unknownTotal(stmt, "unsupported statement: "+stmt.TokenLiteral())
+	}
+}
+
+func (b *totalBody) let(n *ast.LetStatement) error {
+	if n.Mutable || n.Constant {
+		return unknownTotal(n, "expected an immutable let binding")
+	}
+	if err := b.expr(n.Value); err != nil {
+		return err
+	}
+	b.locals[b.analysis.Declarations[n.Name]] = b.origin(n.Value)
+	return nil
+}
+
+func (b *totalBody) destructure(n *ast.DestructureStatement) error {
+	if n.Mutable {
+		return unknownTotal(n, "mutable destructuring")
+	}
+	if err := b.expr(n.Value); err != nil {
+		return err
+	}
+	b.bind(n.Pattern, b.origin(n.Value))
 	return nil
 }
 
@@ -140,67 +165,109 @@ func (b *totalBody) expr(expr ast.Expression) error {
 	switch n := expr.(type) {
 	case nil: // absent guard or bare return
 		return nil
-	case *ast.Boolean, *ast.UnitLiteral, *ast.IntegerLiteral, *ast.WideIntegerLiteral, *ast.FloatLiteral, *ast.StringLiteral:
-		return nil
-	case *ast.Identifier:
-		ref := b.analysis.References[n]
-		if _, ok := b.locals[ref.Binding]; !ok || ref.Use != semantic.Read {
-			return unknownTotal(n, "nonlocal read or indirect function value: "+n.Value)
-		}
 	case *ast.PrefixExpression:
 		return b.expr(n.Right)
 	case *ast.InfixExpression:
-		if token.IsAssignment(n.Operator) {
-			return unknownTotal(n, "assignment")
-		}
-		if err := b.expr(n.Left); err != nil {
-			return err
-		}
-		return b.expr(n.Right)
+		return b.infix(n)
 	case *ast.IfExpression:
-		if err := b.expr(n.Condition); err != nil {
-			return err
-		}
-		if err := b.block(n.Consequence); err != nil {
-			return err
-		}
-		if n.Alternative != nil {
-			return b.block(n.Alternative)
-		}
+		return b.conditional(n)
 	case *ast.MatchExpression:
-		if err := b.expr(n.Subject); err != nil {
-			return err
-		}
-		subject := b.origin(n.Subject)
-		for _, arm := range n.Arms {
-			b.bind(arm.Pattern, subject)
-			if err := b.expr(arm.Guard); err != nil {
-				return err
-			}
-			if err := b.block(arm.Body); err != nil {
-				return err
-			}
-		}
-	case *ast.FieldExpression:
-		if b.constructor(n) {
-			return nil
-		}
-		if _, _, ok := b.analysis.Types[n.Left].FieldIndex(n.Name.Literal); !ok {
-			return unknownTotal(n, "expected a record field")
-		}
-		return b.expr(n.Left)
-	case *ast.TupleLiteral:
-		return b.values(n.Elements)
-	case *ast.RecordLiteral:
-		for _, field := range n.Fields {
-			if err := b.expr(field.Value); err != nil {
-				return err
-			}
-		}
+		return b.match(n)
 	case *ast.CallExpression:
 		return b.call(n)
 	default:
+		return b.value(expr)
+	}
+}
+
+func (b *totalBody) value(expr ast.Expression) error {
+	switch n := expr.(type) {
+	case *ast.Identifier:
+		return b.read(n)
+	case *ast.FieldExpression:
+		return b.field(n)
+	case *ast.TupleLiteral:
+		return b.values(n.Elements)
+	case *ast.RecordLiteral:
+		return b.record(n)
+	default:
+		return totalLiteral(expr)
+	}
+}
+
+func totalLiteral(expr ast.Expression) error {
+	switch expr.(type) {
+	case *ast.Boolean, *ast.UnitLiteral, *ast.IntegerLiteral, *ast.WideIntegerLiteral, *ast.FloatLiteral, *ast.StringLiteral:
+		return nil
+	default:
 		return unknownTotal(expr, "unsupported expression: "+expr.TokenLiteral())
+	}
+}
+
+func (b *totalBody) read(n *ast.Identifier) error {
+	ref := b.analysis.References[n]
+	if _, ok := b.locals[ref.Binding]; !ok || ref.Use != semantic.Read {
+		return unknownTotal(n, "nonlocal read or indirect function value: "+n.Value)
+	}
+	return nil
+}
+
+func (b *totalBody) infix(n *ast.InfixExpression) error {
+	if token.IsAssignment(n.Operator) {
+		return unknownTotal(n, "assignment")
+	}
+	return b.values([]ast.Expression{n.Left, n.Right})
+}
+
+func (b *totalBody) conditional(n *ast.IfExpression) error {
+	if err := b.expr(n.Condition); err != nil {
+		return err
+	}
+	if err := b.block(n.Consequence); err != nil {
+		return err
+	}
+	if n.Alternative != nil {
+		return b.block(n.Alternative)
+	}
+	return nil
+}
+
+func (b *totalBody) match(n *ast.MatchExpression) error {
+	if err := b.expr(n.Subject); err != nil {
+		return err
+	}
+	subject := b.origin(n.Subject)
+	for _, arm := range n.Arms {
+		if err := b.matchArm(arm, subject); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (b *totalBody) matchArm(arm ast.MatchArm, subject origin) error {
+	b.bind(arm.Pattern, subject)
+	if err := b.expr(arm.Guard); err != nil {
+		return err
+	}
+	return b.block(arm.Body)
+}
+
+func (b *totalBody) field(n *ast.FieldExpression) error {
+	if b.constructor(n) {
+		return nil
+	}
+	if _, _, ok := b.analysis.Types[n.Left].FieldIndex(n.Name.Literal); !ok {
+		return unknownTotal(n, "expected a record field")
+	}
+	return b.expr(n.Left)
+}
+
+func (b *totalBody) record(n *ast.RecordLiteral) error {
+	for _, field := range n.Fields {
+		if err := b.expr(field.Value); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -215,9 +282,13 @@ func (b *totalBody) values(values []ast.Expression) error {
 }
 
 func (b *totalBody) constructor(field *ast.FieldExpression) bool {
-	id, owner := b.checked.AssociatedReference(field)
-	return b.analysis.TypeMembers[field] && id == 0 && owner == "" &&
-		(b.analysis.Types[field].Kind() == types.Enum || ast.TaggedConstructor(field) != "")
+	if !b.analysis.TypeMembers[field] {
+		return false
+	}
+	if id, owner := b.checked.AssociatedReference(field); id != 0 || owner != "" {
+		return false
+	}
+	return b.analysis.Types[field].Kind() == types.Enum || ast.TaggedConstructor(field) != ""
 }
 
 func (b *totalBody) call(call *ast.CallExpression) error {
@@ -231,13 +302,13 @@ func (b *totalBody) call(call *ast.CallExpression) error {
 	if !ok {
 		return unknownTotal(call, "indirect or method call")
 	}
+	return b.directCall(call, name)
+}
+
+func (b *totalBody) directCall(call *ast.CallExpression, name *ast.Identifier) error {
 	id := b.analysis.References[name].Binding
 	if binding := b.analysis.Bindings[id]; binding.Kind == semantic.BuiltinBinding {
-		switch binding.Symbol.Name {
-		case "some", "none", "ok", "err":
-			return nil
-		}
-		return unknownTotal(call, "unsupported builtin: "+name.Value)
+		return totalBuiltin(call, binding.Symbol.Name)
 	}
 	callee, ok := b.functions[id]
 	if !ok {
@@ -249,6 +320,22 @@ func (b *totalBody) call(call *ast.CallExpression) error {
 	return b.decrease(call)
 }
 
+func totalBuiltin(call *ast.CallExpression, name string) error {
+	switch name {
+	case "some", "none", "ok", "err":
+		return nil
+	default:
+		return unknownTotal(call, "unsupported builtin: "+name)
+	}
+}
+
+func (arg origin) descendsFrom(root semantic.BindingID) bool {
+	if root == 0 { // eliminated by an earlier recursive call
+		return false
+	}
+	return arg.root == root && arg.proper
+}
+
 // Intersect across all self calls. Picking a different smaller argument on
 // each edge could alternate forever by reconstructing the other argument.
 func (b *totalBody) decrease(call *ast.CallExpression) error {
@@ -258,7 +345,7 @@ func (b *totalBody) decrease(call *ast.CallExpression) error {
 	decreased := false
 	for i, root := range b.candidates {
 		arg := b.origin(call.Arguments[i])
-		if root == 0 || arg.root != root || !arg.proper {
+		if !arg.descendsFrom(root) {
 			b.candidates[i] = 0
 		} else {
 			decreased = true

@@ -5,6 +5,30 @@ import (
 	"testing"
 )
 
+func expectVerifyOutput(t *testing.T, args []string, want string) {
+	t.Helper()
+	code, out, errOut := invoke(args, "")
+	if code != ExitOK || errOut != "" {
+		t.Fatalf("%v: exit %d, stderr %q", args, code, errOut)
+	}
+	if out != want {
+		t.Fatalf("%v: stdout %q, want %q", args, out, want)
+	}
+}
+
+func expectVerifyError(t *testing.T, args []string, messages ...string) {
+	t.Helper()
+	code, out, errOut := invoke(args, "")
+	if code != ExitFailure || out != "" {
+		t.Fatalf("%v: exit %d, stdout %q, stderr %q", args, code, out, errOut)
+	}
+	for _, message := range messages {
+		if !strings.Contains(errOut, message) {
+			t.Fatalf("%v: missing %q in stderr %q", args, message, errOut)
+		}
+	}
+}
+
 func TestVerifyTotalOptIn(t *testing.T) {
 	t.Setenv("PATH", "") // no solver
 	path := writeProgram(t, `enum List { Nil, Cons(i64, List) }
@@ -13,18 +37,10 @@ fn total(xs:List)->i64 {
 }
 fn partial(n:i64)->i64 { partial(n) }
 print(total(List.Cons(42,List.Nil)))`)
-	code, out, errOut := invoke([]string{"verify", "--total", "--function", "total", path}, "")
-	if code != ExitOK || errOut != "" || out != "total: structurally terminating; matches exhaustive; arithmetic safety not checked\n" {
-		t.Fatal(code, out, errOut)
-	}
-	code, out, errOut = invoke([]string{"run", "--types", path}, "")
-	if code != ExitOK || out != "1\n" || errOut != "" {
-		t.Fatal(code, out, errOut)
-	}
-	code, out, errOut = invoke([]string{"verify", "--function", "total", "--emit-smt", path}, "")
-	if code != ExitFailure || out != "" || !strings.Contains(errOut, "recursion bound") {
-		t.Fatal(code, out, errOut)
-	}
+	expectVerifyOutput(t, []string{"verify", "--total", "--function", "total", path},
+		"total: structurally terminating; matches exhaustive; arithmetic safety not checked\n")
+	expectVerifyOutput(t, []string{"run", "--types", path}, "1\n")
+	expectVerifyError(t, []string{"verify", "--function", "total", "--emit-smt", path}, "recursion bound")
 }
 
 func TestVerifyTotalDiagnostics(t *testing.T) {
@@ -35,10 +51,7 @@ func TestVerifyTotalDiagnostics(t *testing.T) {
 		{"    match xs { List.Nil=>0, List.Cons(_,t) if true=>f(t) }\n}", ":3:5:", "non-exhaustive match"},
 	} {
 		path := writeProgram(t, prefix+tc.body)
-		code, out, errOut := invoke([]string{"verify", "--total", "--function", "f", path}, "")
-		if code != ExitFailure || out != "" || !strings.Contains(errOut, path+tc.location) || !strings.Contains(errOut, tc.reason) {
-			t.Fatal(code, out, errOut)
-		}
+		expectVerifyError(t, []string{"verify", "--total", "--function", "f", path}, path+tc.location, tc.reason)
 	}
 }
 
@@ -53,22 +66,18 @@ func TestVerifyTotalRejectsSolverOptions(t *testing.T) {
 
 func TestVerifyTotalIndependentOfSMT(t *testing.T) {
 	requireZ3(t)
-	for _, tc := range []struct {
-		source          string
-		smt, structural int
-		message         string
-	}{
-		{`fn f(n:u8)->u8{if n==0 {0} else {f(0)}}`, ExitOK, ExitFailure, "termination unknown"},
-		{`fn divide(x:i64){1/x}; fn f(n:i64){divide(n)}`, ExitFailure, ExitOK, "arithmetic safety not checked"},
-	} {
-		path := writeProgram(t, tc.source)
-		code, out, errOut := invoke([]string{"verify", "--function", "f", "--max-recursion-depth=2", path}, "")
-		if code != tc.smt || errOut != "" {
-			t.Fatal(code, out, errOut)
-		}
-		code, out, errOut = invoke([]string{"verify", "--function", "f", "--total", path}, "")
-		if code != tc.structural || !strings.Contains(out+errOut, tc.message) || strings.Contains(out, "verified") {
-			t.Fatal(code, out, errOut)
-		}
+	bounded := writeProgram(t, `fn f(n:u8)->u8{if n==0 {0} else {f(0)}}`)
+	expectVerifyOutput(t, []string{"verify", "--function", "f", "--max-recursion-depth=2", bounded}, "f: verified\n")
+	expectVerifyError(t, []string{"verify", "--function", "f", "--total", bounded}, "termination unknown")
+
+	unsafe := writeProgram(t, `fn divide(x:i64){1/x}; fn f(n:i64){divide(n)}`)
+	code, out, errOut := invoke([]string{"verify", "--function", "f", "--max-recursion-depth=2", unsafe}, "")
+	if code != ExitFailure || errOut != "" {
+		t.Fatal(code, out, errOut)
 	}
+	if !strings.Contains(out, "f: failed\n") || !strings.Contains(out, "reachable recursion or loop cutoff") {
+		t.Fatal(out)
+	}
+	expectVerifyOutput(t, []string{"verify", "--function", "f", "--total", unsafe},
+		"f: structurally terminating; matches exhaustive; arithmetic safety not checked\n")
 }

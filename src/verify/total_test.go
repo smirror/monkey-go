@@ -9,6 +9,15 @@ import (
 
 const listType = `enum List { Nil, Cons(i64, List) }; `
 
+func checkTotalSource(t *testing.T, source string) error {
+	t.Helper()
+	r := engine.AnalyzeTypes("total.mk", source)
+	if len(r.Diagnostics) != 0 {
+		t.Fatal(r.Diagnostics)
+	}
+	return verify.CheckTotal(r, "f")
+}
+
 func TestTotalStructuralDescent(t *testing.T) {
 	for _, tc := range []struct{ name, source string }{
 		{"nested patterns and alias", listType + `fn f(xs:List)->i64 {
@@ -32,13 +41,10 @@ func TestTotalStructuralDescent(t *testing.T) {
 		fn f(xs:List) { (copy(xs), Option.Some(copy(xs))) }`},
 		{"use resolved function not latest spelling", `fn helper(){42}; fn f(){helper()}; fn helper()->i64{helper()}`},
 		{"arithmetic safety is separate", `fn f(x:i64){1/x}`},
+		{"record and builtin", `struct Item { n:Option<i64> }; fn f(x:i64){return Item{n:some(-x)}}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			r := engine.AnalyzeTypes("total.mk", tc.source)
-			if len(r.Diagnostics) != 0 {
-				t.Fatal(r.Diagnostics)
-			}
-			if err := verify.CheckTotal(r, "f"); err != nil {
+			if err := checkTotalSource(t, tc.source); err != nil {
 				t.Fatal(err)
 			}
 		})
@@ -80,19 +86,23 @@ func TestTotalUnknown(t *testing.T) {
 		{"unreachable", `fn f(n:i64)->i64{if false { f(n) } else {0}}`, decrease},
 		{"lazy", `fn f(lazy x:i64){x}`, "eager"},
 		{"mutation", `fn f(x:i64){let mut y=x; y+=1; y}`, "immutable"},
+		{"generic", `fn f<T>(x:T)->T{x}`, "monomorphic"},
+		{"partial in record", `struct R {x:i64}; fn f()->i64 { R{x:f()}.x }`, decrease},
+		{"partial in condition", `fn f()->Bool { if f() {true} else {false} }`, decrease},
 		{"capture", `let mut n=1; fn f(){n}`, "nonlocal"},
 		{"effects", `fn g(){print(1)}; fn f(){g()}`, "builtin"},
 		{"loop", `fn f(){while true {}; 0}`, "while"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			r := engine.AnalyzeTypes("total.mk", tc.source)
-			if len(r.Diagnostics) != 0 {
-				t.Fatal(r.Diagnostics)
+			err := checkTotalSource(t, tc.source)
+			if err == nil {
+				t.Fatalf("accepted %s; want %s", tc.source, tc.reason)
 			}
-			err := verify.CheckTotal(r, "f")
-			if err == nil || !strings.Contains(err.Error(), "total.mk:") ||
-				!strings.Contains(err.Error(), "termination unknown") || !strings.Contains(err.Error(), tc.reason) {
-				t.Fatalf("want located unknown (%s), got %v", tc.reason, err)
+			if !strings.HasPrefix(err.Error(), "total.mk:") {
+				t.Fatalf("missing location: %v", err)
+			}
+			if !strings.Contains(err.Error(), "termination unknown:") || !strings.Contains(err.Error(), tc.reason) {
+				t.Fatalf("want unknown (%s), got %v", tc.reason, err)
 			}
 		})
 	}
