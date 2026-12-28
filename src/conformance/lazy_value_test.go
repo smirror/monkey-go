@@ -64,20 +64,19 @@ func TestLazyValue(t *testing.T) {
 }
 
 func TestLazyValueModule(t *testing.T) {
-	run := checkedPair(t, Case{Name: t.Name(), Entry: "main.mk", Modules: map[string]string{
-		"lazy.mk": lazyModule,
-	}})
-	got := run(Step{File: "main.mk", Source: `
+	const source = `
 		let lib=import("lazy.mk")
 		let json=import("std:json")
 		struct Row { field: fn()->Result<json.Value,String> }
 		let mut calls=0
 		let row=Row{field:lib.delay(fn(){calls+=1;json.decode("[42]")})}
 		let copy=row;
-		(calls,copy.field(),row.field(),calls)`})
-	if len(got.Diagnostics) != 0 || got.Stdout != "" || got.Value == nil || got.Value.Inspect != "(0, Ok(Value.List([Value.Number(42)])), Ok(Value.List([Value.Number(42)])), 1)" {
-		t.Fatal(got)
-	}
+		(calls,copy.field(),row.field(),calls)`
+	const want = "(0, Ok(Value.List([Value.Number(42)])), Ok(Value.List([Value.Number(42)])), 1)"
+	runCheckedCase(t, Case{
+		Name: t.Name(), Entry: "main.mk", Modules: map[string]string{"lazy.mk": lazyModule},
+		Steps: []Step{{File: "main.mk", Source: source, Want: Outcome{Value: &Value{"TUPLE", want}}}},
+	})
 }
 
 func TestLazyValueREPL(t *testing.T) {
@@ -95,9 +94,11 @@ bad()
 exit
 `
 	var out, diag, vmOut, vmDiag bytes.Buffer
-	if !repl.RunWithOptions(strings.NewReader(input), &out, &diag, engine.Options{Typed: true}) ||
-		!repl.RunWithVM(strings.NewReader(input), &vmOut, &vmDiag) {
-		t.Fatal("REPL I/O failure")
+	if !repl.RunWithOptions(strings.NewReader(input), &out, &diag, engine.Options{Typed: true}) {
+		t.Fatal("interpreter REPL I/O failure")
+	}
+	if !repl.RunWithVM(strings.NewReader(input), &vmOut, &vmDiag) {
+		t.Fatal("VM REPL I/O failure")
 	}
 	const want = `>> 0
 >> (Ok(42), 1)
@@ -109,22 +110,41 @@ exit
 >> 3
 >> >> (Err(lazy_busy), 4)
 >> `
-	if out.String() != vmOut.String() || diag.String() != vmDiag.String() || !strings.HasSuffix(out.String(), want) ||
-		strings.Count(diag.String(), "error:") != 1 || !strings.Contains(diag.String(), "<repl:9>:1:33: runtime error: division by zero") ||
-		!strings.Contains(diag.String(), "at compute (<repl:1>:") || !strings.Contains(diag.String(), "at bad (<repl:10>:1:1)") {
+	const wantDiag = `<repl:9>:1:33: runtime error: division by zero
+  | let bad=delay(fn(){calls+=1;ok(1/0)}); calls
+  |                                 ^
+  at compute (<repl:1>:9:22)
+  at bad (<repl:10>:1:1)
+`
+	if out.String() != vmOut.String() || diag.String() != vmDiag.String() {
 		t.Fatalf("interpreter: %q %q\nVM: %q %q", out.String(), diag.String(), vmOut.String(), vmDiag.String())
+	}
+	if !strings.HasSuffix(out.String(), want) {
+		t.Errorf("REPL output %q, want suffix %q", out.String(), want)
+	}
+	if diag.String() != wantDiag {
+		t.Errorf("REPL diagnostic %q, want %q", diag.String(), wantDiag)
 	}
 }
 
-func TestLazyValueStaticBoundaries(t *testing.T) {
+func TestLazyValueRequiresChecking(t *testing.T) {
 	unchecked := engine.NewSession(engine.Options{}).Execute("unchecked.mk", lazyValue)
 	if len(unchecked.Diagnostics) != 1 || !strings.Contains(unchecked.Diagnostics[0].Message, "require static checking") {
 		t.Fatal(unchecked)
 	}
+}
+
+func TestLazyValueRejectsConst(t *testing.T) {
 	got := compareChecked(t, lazyValue+`print("skip"); const x=delay(fn(){ok(42)})`)
-	if got.Stdout != "" || len(got.Diagnostics) != 1 || !strings.Contains(got.Diagnostics[0].Message, "const") {
-		t.Fatal(got)
+	if got.Stdout != "" {
+		t.Errorf("unexpected output before const rejection: %q", got.Stdout)
 	}
+	if len(got.Diagnostics) != 1 || !strings.Contains(got.Diagnostics[0].Message, "const") {
+		t.Fatalf("expected const diagnostic, got %v", got.Diagnostics)
+	}
+}
+
+func TestLazyValueUnsupportedBySMT(t *testing.T) {
 	checked := engine.AnalyzeTypes("lazy.mk", lazyValue+`fn f(n:i64){let force=delay(fn(){ok(n)});force().unwrapOr(0)}`)
 	if len(checked.Diagnostics) != 0 {
 		t.Fatal(checked.Diagnostics)
