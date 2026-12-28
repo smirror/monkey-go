@@ -28,7 +28,8 @@ func (s valueSlot) replace(e *encoder,v term)term {
 	case types.HashMap:
 		opt:=e.mapOption(p.typ)
 		value:=app("store",p.value,s.position,opt.construct(1,[]string{v.value}))
-		return term{e.define(e.sort(p.typ),value),"true",p.typ}
+		out:=term{e.define(e.sort(p.typ),value),"true",p.typ}
+		return e.inheritMapKeys(out,p,s.position)
 	case types.Array,types.Tensor,types.Matrix:
 		m:=e.sequenceLayout(p)
 		data:=sequenceReplace(m.data,s.position,v.value)
