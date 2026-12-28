@@ -1,7 +1,9 @@
 package verify_test
 
 import (
+	"monkey-go/src/engine"
 	"monkey-go/src/verify"
+	"strings"
 	"testing"
 )
 
@@ -25,6 +27,7 @@ func TestMacroControlZ3(t *testing.T) {
 		{"nested range macro", `macro step(x){range(x,1/0)};macro walk(x){step(x?)};fn g(v:Option<i64>)->Option<i64>{for i in walk(v){return some(i)};some(7)};fn f(){g(none())==none()}`, "f()", "true", 1, verify.Verified},
 		{"range macro prefix fault", `macro steps(x){let n=1/0;range(x?)};fn g(v:Option<i64>)->Option<i64>{for i in steps(v){return some(i)};some(7)};fn f(){g(none())==none()}`, "f()", "", 1, verify.Failed},
 		{"range prefix exit keeps writes", `macro steps(n,c){n+=1;c;range(n+=10)};fn f(){let mut n=0;while true{for j in steps(n,if n==1{break}){n=9}};n==1}`, "f()", "true", 1, verify.Verified},
+		{"never range bound", `fn g()->Option<i64>{for i in range(none()?,1/0){1/0};some(1)};fn f(){g()==none()}`, "f()", "true", 1, verify.Verified},
 		{"never iterable", `fn g()->Option<i64>{for i in none()?{1/0};some(1)};fn f(){g()==none()}`, "f()", "true", 1, verify.Verified},
 		{"macro false result", `macro leave(x){if x{return false}};fn f(c:Bool)->Bool{leave(c);true}`, "f(true)", "false", 0, verify.Failed},
 	} {
@@ -34,6 +37,8 @@ func TestMacroControlZ3(t *testing.T) {
 
 func TestAssignmentControlZ3(t *testing.T) {
 	for _, tc := range []controlCase{
+		{"record path and snapshot", `struct Row{a:[i64],tag:i64};fn g(x:Option<i64>)->Option<Bool>{let mut r=Row{a:[2,3],tag:4};let old=r;let v=(r.a[x?]+=5);some(v==8 && r.a==[2,8] && r.tag==4 && old.a==[2,3])};fn f(){g(none())==none() && g(some(-1))==some(true)}`, "f()", "true", 1, verify.Verified},
+		{"record update skipped by break", `struct P{x:i64};fn f(){let mut a=[P{x:1}];for (i,stop) in [(0,true)]{a[i].x+=if stop{break}else{2}};a==[P{x:1}]}`, "f()", "true", 1, verify.Verified},
 		{"assignment payload", `fn g(x:Option<i64>)->Option<i64>{let mut a=0;some((a=x?))};fn f(x:Option<i64>){g(x)==x}`, "f(some(3))", "true", 1, verify.Verified},
 		{"mutation in nested branch", `fn f(n:i64){let mut i=n;let y=1+(if n>0{i=0}else{i=1});i==y-1}`, "f(7)", "true", 1, verify.Verified},
 		{"left to right", `fn add(a:i64,b:i64){a*10+b};fn f(){let mut i=0;add(i+=1,i+=1)==12 && i==2}`, "f()", "true", 1, verify.Verified},
@@ -79,9 +84,52 @@ func TestCoordinateControlZ3(t *testing.T) {
 		{"tensor result before exit", `fn g(t:Tensor<i64>,i:Result<i64,i64>,j:Result<i64,i64>)->Result<Bool,i64>{ok(t[i?,j?]==none())};fn f(){g([1;2],err(7),err(9))==err(7) && g([1;2],ok(2),err(9))==ok(true) && g([1;2],ok(1),err(9))==err(9)}`, "f()", "true", 0, verify.Verified},
 		{"matrix target skips RHS", `fn g(x:Option<i64>)->Option<i64>{let mut m=[1,2;3,4];m[0,x?]=1/0;some(0)};fn f(){g(none())==none()}`, "f()", "true", 1, verify.Verified},
 		{"nested writes use original row", `fn f(){let mut m=[[1,2;3,4]];let mut n=0;m[0,n+=1,n]+=2;m==[[1,2;3,6]] && n==1}`, "f()", "true", 1, verify.Verified},
+		{"never tensor target", `fn g()->Option<i64>{let mut t:Tensor<i64>=[2];t[none()?]=1/0;some(1)};fn f(){g()==none()}`, "f()", "true", 1, verify.Verified},
+		{"never skips suffix", `fn g()->Option<i64>{[[1]][none()?,1/0];some(1)};fn f(){g()==none()}`, "f()", "true", 0, verify.Verified},
 		{"never eager get", `fn g()->Option<i64>{let t:Tensor<i64>=[2];t.get(none()?);some(1)};fn f(){g()==none()}`, "f()", "true", 0, verify.Verified},
 		{"never tensor coordinate", `fn g(t:Tensor<i64>)->Option<Bool>{some(t[none()?]==none())};fn f(){g([1])==none() && g([1;2])==some(true)}`, "f()", "true", 0, verify.Verified},
 	} {
 		t.Run(tc.name, tc.check)
+	}
+}
+
+// Control-flow guards can skip runtime effects, but cannot make an unsupported
+// operation verifiable. Require checked syntax and the intended diagnostic.
+func TestRejectUnsupportedControlOperands(t *testing.T) {
+	const call = "builtin, dynamic or local function call"
+	for _, tc := range []struct {
+		name, source, diagnostic string
+		bound                    int
+	}{
+		{"unbounded while", `fn f(){while false{break}}`, "while requires explicit loop verification", 0},
+		{"unbounded for", `fn f(){for i in range(0){break}}`, "for requires explicit loop verification", 0},
+		{"mutable iteration", `fn f(){for mut i in range(1){i+=1}}`, "mutable iteration variable", 1},
+		{"mutable pattern", `fn f(){for mut (x,y) in [(1,2)]{x+=y}}`, "mutable iteration pattern", 1},
+		{"iterator", `fn f(){for i in [1].iter(){break}}`, "only Array and builtin range", 1},
+		{"computed range", `fn f(c:Bool){for i in (if c{range(1)}else{range(2)}){break}}`, "only builtin range", 1},
+		{"while test", `fn f(){while (if true{print(1);false}else{false}){break}}`, call, 1},
+		{"range argument", `fn f(){for i in range(if true{print(1);1}else{2}){break}}`, call, 1},
+		{"macro range prefix", `macro steps(){print(1);range(0)};fn f(){for i in steps(){break}}`, call, 1},
+		{"array source", `fn f(){for i in (if true{print(1);[1]}else{[2]}){break}}`, call, 1},
+		{"empty loop body", `fn f(){for i in range(0){print(i)}}`, call, 1},
+		{"return under negation", `fn f()->Bool{return !(if true{print(1);true}else{false})}`, call, 0},
+		{"short circuit", `fn f(){false && (if true{print(1);true}else{false})}`, call, 0},
+		{"assignment value", `fn f(){let mut a=[1];a[0]=if true{print(1);2}else{3}}`, call, 1},
+		{"array target", `fn f(){let mut a=[1];a[if true{print(1);0}else{0}]=2}`, call, 1},
+		{"tensor target", `fn f(){let mut t:Tensor<i64>=[1,2];t[if true{print(1);0}else{0}]=2}`, call, 1},
+		{"matrix column", `fn f(){[1;2][5,if true{print(1);0}else{0}]}`, call, 0},
+		{"receiver", `fn f(){(if true{print(1);[1]}else{[2]})[0]}`, call, 0},
+		{"eager get argument", `fn f(){[1;2].get(5,if true{print(1);0}else{0})}`, call, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := engine.AnalyzeTypes("control.mk", tc.source)
+			if len(r.Diagnostics) != 0 {
+				t.Fatal(r.Diagnostics)
+			}
+			_, err := verify.Build(r, verify.Options{Function: "f", MaxLoopIterations: tc.bound})
+			if err == nil || !strings.Contains(err.Error(), tc.diagnostic) {
+				t.Fatalf("got %v, want %q", err, tc.diagnostic)
+			}
+		})
 	}
 }
