@@ -625,6 +625,9 @@ Err unchanged. result.orElse(fn) calls one only on Err, preserving Ok.
 Arguments are eager, callback bodies conditional; callable type and known
 arity are checked even on inactive branches. Callback diagnostics propagate
 unchanged. In typed functions, postfix `?` can propagate Option/Result failure.
+In expression-prefix position, `?` immediately followed by an identifier
+instead denotes a [typed hole](type-checking.md#typed-holes). It requests
+an expected type and visible bindings, and has no runtime value.
 See [failure propagation](failure-propagation.md) and the checked
 [Option and Result transformations](standard-library.md#option-and-result-transformations).
 There is no try/catch.
@@ -751,8 +754,8 @@ are source dependencies rather than general file-read Results. A syntax
 or macro failure in an imported module retains its first diagnostic and
 source location; runtime failures retain their original source and stack.
 Direct import call sites add frames; callback-invoked imports use the
-ordinary callback diagnostic contract. Plain `check` only parses and
-expands the supplied source. With `--types` the checker resolves granted
+ordinary callback diagnostic contract. Plain `check` parses and expands the
+supplied source and rejects unresolved holes. With `--types` the checker resolves granted
 literal-path imports and checks an immutable export namespace. Checked
 code uses dot access. See [typed modules](typed-modules.md).
 The ordinary unchecked HashMap module rules above remain unchanged.

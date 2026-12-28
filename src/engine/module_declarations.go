@@ -11,14 +11,10 @@ import (
 // of initializers, so closures, initialization order and type exports follow
 // the same rules as a handwritten map. Do this only on import: checking the
 // source file directly must not treat a heterogeneous namespace as a value.
-func prepareModule(name modulePath, source string) (*ast.Program, []diagnostic.Diagnostic) {
-	node, reports := prepare(string(name), source, object.NewEnvironment())
-	if len(reports) != 0 {
-		return nil, reports
-	}
-	program := node.(*ast.Program)
-	if len(program.Exports) == 0 {
-		return program, nil
+func prepareModule(name modulePath, source string, typed bool) (*ast.Program, []*ast.HoleExpression, []diagnostic.Diagnostic) {
+	program, holes, reports := prepare(token.Source{Name: string(name), Text: source}, object.NewEnvironment(), typed)
+	if len(reports) != 0 || len(program.Exports) == 0 {
+		return program, holes, reports
 	}
 	opening := token.Token{Type: token.LBRACE, Literal: "{", Span: program.Exports[0].Span}
 	table := &ast.HashMapLiteral{Token: opening}
@@ -35,5 +31,5 @@ func prepareModule(name modulePath, source string) (*ast.Program, []diagnostic.D
 	ast.SetSpan(table, opening.Span)
 	ast.SetSpan(stmt, opening.Span)
 	program.Statements = append(program.Statements, stmt)
-	return program, nil
+	return program, holes, nil
 }
