@@ -83,6 +83,21 @@ func TestBatchLimits(t *testing.T) {
 	}
 }
 
+func TestProofTargetUsesVisibleDeclaration(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	const identity = `fn f(y:i64)->i64 ensures(z){z==y}{y}`
+	r := Request{Filename: "test.mk", Source: same + ";" + identity, Function: "f", Expressions: []string{"0"}, PerCandidate: time.Second}
+	if trials, err := Prove(ctx, r); err == nil || len(trials) != 0 {
+		t.Fatalf("verified another declaration: %v, %v", trials, err)
+	}
+	r.Source = identity + ";" + same
+	h, _, err := r.prepare(ctx)
+	if err != nil || h.Name != "body" {
+		t.Fatal(h, err)
+	}
+}
+
 func TestGeneratedCandidatesHaveIndependentTimeouts(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()

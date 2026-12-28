@@ -70,24 +70,32 @@ func (req Request) prepare(ctx context.Context) (typecheck.TypedHole, []string, 
 }
 
 func inTarget(r *typecheck.Result, h typecheck.TypedHole, name string) bool {
+	// Match the verifier's final visible binding, not an earlier declaration
+	// that happens to have the same spelling.
+	target, ok := r.Analysis.Next.Lookup(name)
+	if !ok {
+		return false
+	}
 	for _, st := range r.Analysis.Program.Statements {
 		decl, ok := st.(*ast.LetStatement)
-		if !ok || decl.Name.Value != name {
+		if !ok || r.Analysis.Declarations[decl.Name] != target.ID {
 			continue
 		}
 		fn, ok := decl.Value.(*ast.FunctionLiteral)
 		if !ok {
 			continue
 		}
-		span := fn.Body.Span()
-		if span.Source != h.Span.Source {
-			continue
-		}
-		if span.Start.Offset <= h.Span.Start.Offset && h.Span.End.Offset <= span.End.Offset {
-			return true
-		}
+		return containsHole(fn, h)
 	}
 	return false
+}
+
+func containsHole(fn *ast.FunctionLiteral, h typecheck.TypedHole) bool {
+	span := fn.Body.Span()
+	if span.Source != h.Span.Source {
+		return false
+	}
+	return span.Start.Offset <= h.Span.Start.Offset && h.Span.End.Offset <= span.End.Offset
 }
 
 func (req Request) check(parent context.Context, h typecheck.TypedHole, term string) verify.Assessment {
