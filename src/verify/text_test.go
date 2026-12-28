@@ -50,10 +50,33 @@ func TestUnicodeMalformedUnits(t *testing.T) {
 			fmt.Fprintf(&bytes, " (seq.unit #x%02x)", raw[i])
 		}
 		for delta, want := range []verify.Status{verify.Verified, verify.Failed} {
-			source := fmt.Sprintf(`fn f(s:String){s.len()==%d && s[:]=="%s" && s.get(0)!=some("�") && s.get(-1)==s.split("").last()}`, utf8.RuneCountInString(raw)+delta, string([]rune(raw)))
+			source := fmt.Sprintf(`fn f(s:String){s.len()==%d && s[:]=="%s" && s.get(0)!=some("�") && s.get(-1)==s.split("").last() && s.trim()==s}`, utf8.RuneCountInString(raw)+delta, string([]rune(raw)))
 			q := build(t, source, verify.Options{Function: "f", Prove: true})
 			q.SMTLIB += fmt.Sprintf("(assert (= %s (seq.++%s)))\n", q.Inputs[0].Symbol, bytes.String())
 			checkQuery(t, q, want)
 		}
+	}
+}
+
+func TestSymbolicTextSearch(t *testing.T) {
+	for _, tc := range []struct {
+		source string
+		want   verify.Status
+	}{
+		{`fn f(s:String){s!="猫--é----" || s.split("--")==["猫","é","",""]}`, verify.Verified},
+		{`fn f(s:String){s!="aaa" || s.split("aa")==["","a"]}`, verify.Verified},
+		{`fn f(sep:String){sep!="" || "💠é".split(sep)==["💠","é"]}`, verify.Verified},
+		{`fn f(sep:String){sep!="é" || "éaé".split(sep)==["a"]}`, verify.Failed},
+		{`fn f(s:String){s!="" || s.split(",").len()==0}`, verify.Failed},
+		{`fn f(s:String){s!="aaa" || s.replace("aa","x")=="xa"}`, verify.Verified},
+		{`fn f(s:String){"💠".replace("",s)==s+"💠"+s}`, verify.Verified},
+		{`fn f(s:String){s!="a" || "aaa".replace(s,"ab")=="ab"}`, verify.Failed},
+		{`fn f(s:String){s!="　é　💠 " || s.trim()=="é　💠"}`, verify.Verified},
+		{`fn f(s:String){s!="　 \t" || s.trim()==""}`, verify.Verified},
+		{`fn f(s:String){s!="　a　" || s.trim()==s}`, verify.Failed},
+	} {
+		t.Run(tc.source, func(t *testing.T) {
+			checkQuery(t, build(t, tc.source, verify.Options{Function: "f", Prove: true}), tc.want)
+		})
 	}
 }

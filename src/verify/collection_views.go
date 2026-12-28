@@ -25,6 +25,17 @@ func (e *encoder) reverseArray(r term) (term, error) {
 	return e.sameShape(term{name, r.safe, r.typ}, r), nil
 }
 
+func (e *encoder) mapProjection(n *ast.CallExpression, r term, t *types.Type) (term, error) {
+	name := e.callField(n).Name.Literal
+	if types.ScalarBase(r.typ.Arguments()[0]).Kind() == types.Boolean {
+		switch name {
+		case "keys", "values", "entries", "len":
+			return e.boolMapProjection(name, r, t), nil
+		}
+	}
+	return term{}, unsupported(n, "unsupported collection method "+name)
+}
+
 // Enumerate the entire checked key domain in canonical order. An entry
 // containing Option.None contributes a slot just like any other payload.
 func (e *encoder) boolMapProjection(name string, r term, t *types.Type) term {
@@ -51,47 +62,4 @@ func (e *encoder) boolMapProjection(name string, r term, t *types.Type) term {
 		return e.result(t, app("+", parts...), r.safe)
 	}
 	return e.result(t, app("seq.++", parts...), r.safe)
-}
-
-func (e *encoder) linearSlice(n *ast.SliceExpression, t *types.Type, env bindings) (term, error) {
-	if n.Indexed() || n.Columns != nil || (t.Kind() != types.Array && t.Kind() != types.String) {
-		return term{}, unsupported(n, "slice requires a direct Array or String receiver")
-	}
-	r, err := e.expression(n.Left, env)
-	if err != nil {
-		return term{}, err
-	}
-	if !types.Equal(r.typ, t) {
-		return term{}, unsupported(n, "slice receiver type")
-	}
-	data := r.value
-	if t.Kind() == types.String {
-		data = e.textUnits(data)
-	}
-	length := e.define("Int", app("seq.len", data))
-	bounds := []string{"0", length}
-	safe := r.safe
-	for i, expr := range n.Bounds() {
-		if expr == nil {
-			continue
-		}
-		v, err := e.expression(expr, env)
-		if err != nil {
-			return term{}, err
-		}
-		if !types.Equal(v.typ, types.I64) {
-			return term{}, unsupported(expr, "slice endpoint must be i64")
-		}
-		safe = all(safe, v.safe)
-		p, _ := position(length, v.value)
-		bounds[i] = e.define("Int", app("ite", app("<", p, "0"), "0", app("ite", app(">", p, length), length, p)))
-	}
-	// seq.extract returns empty for a non-positive count, including reversed bounds.
-	value := app("seq.extract", data, bounds[0], app("-", bounds[1], bounds[0]))
-	if t.Kind() == types.String {
-		// Unlike indexing, the runtime materializes []rune, so invalid
-		// one-byte units become U+FFFD when encoded back to UTF-8.
-		value = app("joinRunes", value)
-	}
-	return e.result(t, value, safe), nil
 }

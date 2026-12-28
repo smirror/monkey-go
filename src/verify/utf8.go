@@ -5,9 +5,20 @@ package verify
 // Truncated or invalid input consumes exactly one byte, as in Go's utf8
 // decoder. Each recursive call removes a nonempty prefix of the sequence.
 func (e *encoder) textUnits(value string) string {
-	if !e.textFunctions {
-		e.textFunctions = true
-		e.out.WriteString(`(define-fun between8 ((x (_ BitVec 8)) (lo (_ BitVec 8)) (hi (_ BitVec 8))) Bool
+	e.declareTextFunctions()
+	// Expose the one-byte case before recursion. Every single byte (even
+	// invalid UTF-8) is one unit. Z3 4.13 can then construct a nonempty
+	// witness without unfolding the recursive sequence definition.
+	one := app("=", app("seq.len", value), "1")
+	return app("ite", one, app("seq.unit", value), app("utf8Units", value))
+}
+
+func (e *encoder) declareTextFunctions() {
+	if e.textFunctions {
+		return
+	}
+	e.textFunctions = true
+	e.out.WriteString(`(define-fun between8 ((x (_ BitVec 8)) (lo (_ BitVec 8)) (hi (_ BitVec 8))) Bool
  (and (bvule lo x) (bvule x hi)))
 (define-fun utf8Width ((s (Seq (_ BitVec 8)))) Int
  (let ((n (seq.len s)) (a (seq.nth s 0)) (b (seq.nth s 1)) (c (seq.nth s 2)) (d (seq.nth s 3)))
@@ -29,6 +40,5 @@ func (e *encoder) textUnits(value string) string {
                 (seq.++ (seq.unit #xef) (seq.unit #xbf) (seq.unit #xbd)) u)
            (joinRunes (seq.extract s 1 (- (seq.len s) 1)))))))
 `)
-	}
-	return app("utf8Units", value)
+	e.out.WriteString(textSearchFunctions)
 }

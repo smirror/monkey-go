@@ -18,9 +18,7 @@ func (e *encoder) joinLayouts(index int) error {
 	root := e.pending[index].root
 	for i := root; i < len(e.pending); i++ {
 		member := &e.pending[i]
-		kind := member.typ.Kind()
-		if kind == types.Matrix || kind == types.Tensor ||
-			(kind == types.HashMap && types.ScalarBase(member.typ.Arguments()[0]).Kind() != types.Boolean) {
+		if !supportsRecursion(member.typ) {
 			return fmt.Errorf("recursive nominal layouts through collection storage are unsupported: %s", member.typ)
 		}
 		member.root = root

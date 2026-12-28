@@ -102,11 +102,8 @@ func (e *encoder) mapMethod(n *ast.CallExpression, receiver term, args []term, t
 	if name == "get" {
 		return e.mapLookup(n, receiver, args, t, true)
 	}
-	if len(args) == 0 && types.ScalarBase(receiver.typ.Arguments()[0]).Kind() == types.Boolean {
-		switch name {
-		case "keys", "values", "entries", "len":
-			return e.boolMapProjection(name, receiver, t), nil
-		}
+	if len(args) == 0 {
+		return e.mapProjection(n, receiver, t)
 	}
 	if len(args) != 1 {
 		return term{}, unsupported(n, "unsupported collection method "+name)
@@ -115,6 +112,11 @@ func (e *encoder) mapMethod(n *ast.CallExpression, receiver term, args []term, t
 	if name == "merge" && types.Equal(arg.typ, receiver.typ) {
 		return e.mergeMaps(receiver, arg)
 	}
+	return e.keyMethod(n, receiver, arg, t)
+}
+
+func (e *encoder) keyMethod(n *ast.CallExpression, receiver, arg term, t *types.Type) (term, error) {
+	name := e.callField(n).Name.Literal
 	safe := all(receiver.safe, arg.safe)
 	if !types.Equal(arg.typ, receiver.typ.Arguments()[0]) {
 		return term{}, unsupported(n, "HashMap key type mismatch")

@@ -80,50 +80,107 @@ func (e *encoder) tupleLookup(n ast.Node,r term,syntax ast.Expression,index term
 	return e.result(t,value,all(safe,valid)),nil
 }
 
-func(e *encoder) index(n *ast.IndexExpression,t *types.Type,env bindings)(term,error){
-	if e.analysis.TypeApplications[n]{return term{},unsupported(n,"type application is not indexing")}
-	r,err:=e.expression(n.Left,env);if err!=nil{return term{},err}
-	return e.readCoordinates(n,r,n.Indices(),t,env)
+func (e *encoder) index(n *ast.IndexExpression, t *types.Type, env bindings) (term, error) {
+	if e.analysis.TypeApplications[n] {
+		return term{}, unsupported(n, "type application is not indexing")
+	}
+	r, err := e.expression(n.Left, env)
+	if err != nil {
+		return term{}, err
+	}
+	return e.readCoordinates(indexPath{n, n.Indices(), t, env}, r)
 }
 
-// Intermediate get is explicit Option: a stored None is not confused with
-// a missing outer slot. Later coordinates are translated but their safety
-// obligations are guarded by every preceding successful lookup.
-func(e *encoder) readCoordinates(n ast.Node,r term,indices []ast.Expression,t *types.Type,env bindings)(term,error){
-	if len(indices)==0{return term{},unsupported(n,"missing subscript coordinate")}
-	if err:=e.charge();err!=nil{return term{},err}
-	if r.typ.Kind()==types.Tensor || r.typ.Kind()==types.Matrix {
-		coords,err:=e.tensorCoordinates(indices,env)
-		if err!=nil{return term{},err}
-		return e.collectionLookup(n,r,coords,t,false)
+type indexPath struct {
+	node    ast.Node
+	indices []ast.Expression
+	result  *types.Type
+	env     bindings
+}
+
+func (e *encoder) readCoordinates(path indexPath, r term) (term, error) {
+	if len(path.indices) == 0 {
+		return term{}, unsupported(path.node, "missing subscript coordinate")
 	}
-	index,err:=e.expression(indices[0],env);if err!=nil{return term{},err}
-	if len(indices)==1 {
-		if r.typ.Kind()==types.Tuple{return e.tupleLookup(n,r,indices[0],index,t,false)}
-		return e.collectionLookup(n,r,[]term{index},t,false)
+	if err := e.charge(); err != nil {
+		return term{}, err
 	}
-	var payload *types.Type
-	switch r.typ.Kind(){
-	case types.String:payload=types.Text
-	case types.Array:payload=r.typ.Arguments()[0]
-	case types.HashMap:payload=r.typ.Arguments()[1]
+	site := lookupSite{path.node, path.result, false}
+	if r.typ.Kind() == types.Tensor || r.typ.Kind() == types.Matrix {
+		coords, err := e.tensorCoordinates(path.indices, path.env)
+		if err != nil {
+			return term{}, err
+		}
+		return e.collectionLookup(site, r, coords)
+	}
+	index, err := e.expression(path.indices[0], path.env)
+	if err != nil {
+		return term{}, err
+	}
+	if len(path.indices) == 1 {
+		return e.readSlot(site, r, path.indices[0], index)
+	}
+	return e.intermediateSlot(path, r, index)
+}
+
+func (e *encoder) readSlot(site lookupSite, r term, syntax ast.Expression, index term) (term, error) {
+	if r.typ.Kind() == types.Tuple {
+		return e.tupleLookup(site.node, r, syntax, index, site.result, site.explicit)
+	}
+	return e.collectionLookup(site, r, []term{index})
+}
+
+func (path indexPath) payload(t *types.Type) (*types.Type, error) {
+	switch t.Kind() {
+	case types.String:
+		return types.Text, nil
+	case types.Array:
+		return t.Arguments()[0], nil
+	case types.HashMap:
+		return t.Arguments()[1], nil
 	case types.Tuple:
-		payload,err=tuplePayload(r.typ,indices[0]);if err!=nil{return term{},err}
-	default:return term{},unsupported(n,"unsupported intermediate subscript receiver")
+		return tuplePayload(t, path.indices[0])
+	default:
+		return nil, unsupported(path.node, "unsupported intermediate subscript receiver")
 	}
-	opt,err:=types.Apply(types.Option,payload);if err!=nil{return term{},err}
-	if err=e.register(opt);err!=nil{return term{},err}
-	var found term
-	if r.typ.Kind()==types.Tuple{found,err=e.tupleLookup(n,r,indices[0],index,opt,true)}else{found,err=e.collectionLookup(n,r,[]term{index},opt,true)}
-	if err!=nil{return term{},err}
-	absent,err:=e.absentRead(n,t);if err!=nil{return term{},err}
-	if payload.Kind()==types.Never{
-		// The checker stops annotating coordinates after a statically absent
-		// Tuple position. Runtime returns None before evaluating them.
-		return e.result(t,absent.value,all(found.safe,absent.safe)),nil
+}
+
+// Keep the outer Option distinct from a stored None. Guard later
+// coordinates, including their safety obligations, by every earlier hit.
+func (e *encoder) intermediateSlot(path indexPath, r, index term) (term, error) {
+	payload, err := path.payload(r.typ)
+	if err != nil {
+		return term{}, err
 	}
-	l:=e.layouts[opt.ID()]
-	present:=l.test(1,found.value)
-	rest,err:=e.readCoordinates(n,term{l.field(1,0,found.value),"true",payload},indices[1:],t,env);if err!=nil{return term{},err}
-	return e.result(t,app("ite",present,rest.value,absent.value),all(found.safe,app("ite",present,rest.safe,absent.safe))),nil
+	opt, err := types.Apply(types.Option, payload)
+	if err != nil {
+		return term{}, err
+	}
+	if err = e.register(opt); err != nil {
+		return term{}, err
+	}
+	found, err := e.readSlot(lookupSite{path.node, opt, true}, r, path.indices[0], index)
+	if err != nil {
+		return term{}, err
+	}
+	absent, err := e.absentRead(path.node, path.result)
+	if err != nil {
+		return term{}, err
+	}
+	if payload.Kind() == types.Never {
+		// No later coordinates are annotated after a statically absent tuple slot.
+		return e.result(path.result, absent.value, all(found.safe, absent.safe)), nil
+	}
+	l := e.layouts[opt.ID()]
+	path.indices = path.indices[1:]
+	rest, err := e.readCoordinates(path, term{l.field(1, 0, found.value), "true", payload})
+	if err != nil {
+		return term{}, err
+	}
+	return e.guardedLookup(found.safe, l.test(1, found.value), rest, absent), nil
+}
+
+func (e *encoder) guardedLookup(safe, present string, hit, miss term) term {
+	value := app("ite", present, hit.value, miss.value)
+	return e.result(hit.typ, value, all(safe, app("ite", present, hit.safe, miss.safe)))
 }

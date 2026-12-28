@@ -277,13 +277,24 @@ sequences uses element-wise fp.eq (signed zero); other arrays use exact
 sequence equality.
 
 `reverse()` preserves length and copies the element at `length - 1 - i`
-into each in-bounds slot `i`, even for symbolic lengths. One-dimensional
-bracket slices on Array and String accept omitted and symbolic i64 endpoints.
-Negative endpoints count from the end, bounds clip to `[0, length]`, and
-reversed intervals are empty. Endpoint evaluation still has to be safe.
-Slicing an indexed receiver (`a[i][:]`) and two-axis Matrix bracket slices
-remain unsupported. These rules are separate from `sliceAxis` below.
-Array `filter` and `sort` are not modeled.
+into each in-bounds slot `i`, even for symbolic lengths. Array `filter`
+and `sort` are not modeled.
+
+Bracket slices on Array and String and two-axis Matrix slices accept
+omitted and symbolic i64 endpoints. Each axis clips independently to
+`[0, length]` after resolving negative endpoints from the end. Reversed
+intervals are empty. For `m[r0:r1, c0:c1]`, a recursive SMT function copies
+the selected interval from each logical row, retaining both dimensions
+even if one is zero. A known input shape and literal or omitted endpoints
+can supply a known output shape for later dense operations. These rules
+are separate from `sliceAxis` below.
+
+An indexed receiver such as `a[i][lo:hi]` requires a safe lookup. A miss
+returns `None` and skips **all** bounds. A hit evaluates them in order,
+even for an empty result. For example, `[[1]][2][1/0:] == none()` verifies,
+whereas changing `2` to `0` exposes division by zero. Stored Option values
+are not unwrapped. Indexed slices in the strict `?` propagation context
+remain unsupported.
 
 Tensor layouts store the shape and logical row-major data as two sequences.
 Rank is the shape length. A fixed rank adds an equality constraint. A
@@ -503,14 +514,25 @@ fn sameUnit(s:String, i:i64) { s.get(i) == s.split("").get(i) }
 fn example() { "é猿💠"[-2:] == "猿💠" && "💠".len() == 1 }
 ```
 
-`trim`, `upper`, `lower`, `replace` and splits with a nonempty separator
-require statically known text for the receiver and arguments. The encoder
-tracks literals, small known concatenations and the text results of these
-transforms. It uses the runtime's Go string operations and charges output
-bytes and split fields against the expansion budget. A contract on a
-symbolic argument does not make it a literal. Symbolic numeric parsing and
-string formatting remain unsupported. The recursive decoder is not truncated;
-Z3 may time out on symbolic properties requiring induction.
+`split`, `replace` and `trim` also accept symbolic text. The SMT search
+consumes each nonempty match in full, otherwise advancing one byte. Splits
+retain empty fields. Replacement never searches inserted text. An empty
+search pattern inserts the replacement before, between and after decoding
+units. Trimming uses Go's Unicode White_Space table and preserves interior
+bytes. For known operands the encoder can use the same Go operations as the
+runtime, charging emitted bytes and fields against the expansion budget.
+
+`upper` and `lower` still require statically known text (literals, small
+known concatenations and known text transforms). There is no symbolic
+Unicode case-mapping table. A contract does not turn a parameter into a
+literal. Symbolic numeric parsing and formatting remain unsupported.
+
+The decoder exposes a one-byte base case so Z3 4.13.3 can produce a
+counterexample to `s.len() == 0` without unfolding a symbolic sequence.
+The search uses byte prefixes rather than relying on solver support for
+`seq.indexof` on byte sequences. Neither optimization bounds the input.
+Proofs requiring induction over arbitrary text or matrix windows can still
+return unknown or time out; neither result is a proof.
 
 ### Recursive nominal layout boundary
 

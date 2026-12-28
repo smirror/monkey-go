@@ -37,12 +37,10 @@ func TestCollectionViews(t *testing.T) {
 func TestCollectionModelDiagnostics(t *testing.T) {
 	for _, tc := range []struct{ source, diagnostic string }{
 		{`fn f(s:String){s.upper()}`, "unsupported collection method upper"},
-		{`fn f(s:String){s.split(",")}`, "unsupported collection method split"},
-		{`fn f(s:String){"abc".replace(s,"x")}`, "unsupported collection method replace"},
+		{`fn f(s:String){s.lower()}`, "unsupported collection method lower"},
 		{`fn f(m:{String:i64}){m.keys()}`, "unsupported collection method keys"},
 		{`fn f(m:{i64:i64}){m.len()}`, "unsupported collection method len"},
-		{`fn f(){[[1]][0][:]}`, "slice requires a direct"},
-		{`fn f(){[1,2;3,4][:,:]}`, "slice requires a direct"},
+		{`fn f(i:i64?)->[i64]?{let a=[[1]][0][i?:];some([1])}`, "propagation in an indexed slice"},
 		{`fn f(){"` + strings.Repeat("a", 100) + `".replace("a","` + strings.Repeat("b", 100) + `")}`, "expansion limit exceeded"},
 	} {
 		checked := engine.AnalyzeTypes("views.mk", tc.source)
@@ -50,7 +48,10 @@ func TestCollectionModelDiagnostics(t *testing.T) {
 			t.Fatal(tc.source, checked.Diagnostics)
 		}
 		_, err := verify.Build(checked, verify.Options{Function: "f"})
-		if err == nil || !strings.Contains(err.Error(), "views.mk:1:") || !strings.Contains(err.Error(), tc.diagnostic) {
+		if err == nil {
+			t.Fatalf("unsupported program accepted: %s", tc.source)
+		}
+		if !strings.Contains(err.Error(), "views.mk:1:") || !strings.Contains(err.Error(), tc.diagnostic) {
 			t.Fatalf("%s: got %v, want located %q", tc.source, err, tc.diagnostic)
 		}
 	}

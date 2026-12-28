@@ -6,6 +6,17 @@ import (
 	"slices"
 )
 
+func supportsRecursion(t *types.Type) bool {
+	switch t.Kind() {
+	case types.Matrix, types.Tensor:
+		return false
+	case types.HashMap:
+		return types.ScalarBase(t.Arguments()[0]).Kind() == types.Boolean
+	default:
+		return true
+	}
+}
+
 // A Seq field referencing its enclosing datatype need not be accepted as
 // well-founded by Z3. During declaration use ordinary datatypes throughout
 // the cycle: Nil | Cons(element, tail) for arrays, and a pair of optional
@@ -49,7 +60,10 @@ func (e *encoder) declareCodec(t *types.Type, codecs map[types.ID]collectionCode
 		return c
 	}
 	l := e.layouts[t.ID()]
-	if !l.recursive || (t.Kind() != types.Array && t.Kind() != types.HashMap) {
+	if !l.recursive {
+		return collectionCodec{sort: e.sort(t)}
+	}
+	if t.Kind() != types.Array && t.Kind() != types.HashMap {
 		return collectionCodec{sort: e.sort(t)}
 	}
 	c := collectionCodec{storage: l.name}

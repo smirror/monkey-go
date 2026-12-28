@@ -20,40 +20,46 @@ func (e *encoder) concatText(t *types.Type, a, b term) term {
 	out := e.result(t, app("seq.++", a.value, b.value), all(a.safe, b.safe))
 	x, left := e.knownText[a.value]
 	y, right := e.knownText[b.value]
-	if left && right && len(x)+len(y) <= e.budget {
-		return e.rememberText(out, x+y)
+	if !left || !right {
+		return out
 	}
-	return out
+	if len(x)+len(y) > e.budget {
+		return out
+	}
+	return e.rememberText(out, x+y)
 }
 
-func (e *encoder) textMethod(n *ast.CallExpression, name string, r term, args []term, t *types.Type) (term, error) {
+func (e *encoder) textMethod(n *ast.CallExpression, r term, args []term, t *types.Type) (term, error) {
+	name := e.callField(n).Name.Literal
 	switch name {
 	case "len":
 		return e.result(t, app("seq.len", e.textUnits(r.value)), r.safe), nil
 	case "get":
-		return e.collectionLookup(n, r, args, t, true)
-	case "contains":
-		return e.result(t, app("seq.contains", r.value, args[0].value), all(r.safe, args[0].safe)), nil
-	case "startsWith", "endsWith":
-		op := "seq.prefixof"
-		if name == "endsWith" {
-			op = "seq.suffixof"
-		}
-		return e.result(t, app(op, args[0].value, r.value), all(r.safe, args[0].safe)), nil
-	case "split":
-		if sep, known := e.knownText[args[0].value]; known && sep == "" {
-			return e.result(t, e.textUnits(r.value), all(r.safe, args[0].safe)), nil
-		}
-	case "trim", "upper", "lower", "replace":
+		return e.collectionLookup(lookupSite{n, t, true}, r, args)
+	case "contains", "startsWith", "endsWith":
+		return e.textPredicate(name, r, args[0]), nil
+	case "split", "trim", "upper", "lower", "replace":
+		return e.transformText(n, r, args, t)
 	default:
 		return term{}, unsupported(n, "unsupported collection method "+name)
 	}
-	return e.constantTextMethod(n, name, r, args, t)
 }
 
-// Use the same Go Unicode tables and non-overlapping matches as the
-// runtime. Charge emitted bytes and fields, even for empty split fields.
-func (e *encoder) constantTextMethod(n *ast.CallExpression, name string, r term, args []term, t *types.Type) (term, error) {
+func (e *encoder) textPredicate(name string, r, arg term) term {
+	var value string
+	switch name {
+	case "contains":
+		value = app("seq.contains", r.value, arg.value)
+	case "startsWith":
+		value = app("seq.prefixof", arg.value, r.value)
+	case "endsWith":
+		value = app("seq.suffixof", arg.value, r.value)
+	}
+	return e.result(types.Bool, value, all(r.safe, arg.safe))
+}
+
+func (e *encoder) transformText(n *ast.CallExpression, r term, args []term, t *types.Type) (term, error) {
+	name := e.callField(n).Name.Literal
 	text, known := e.knownText[r.value]
 	values := make([]string, len(args))
 	safe := r.safe
@@ -63,10 +69,25 @@ func (e *encoder) constantTextMethod(n *ast.CallExpression, name string, r term,
 		known = known && ok
 		safe = all(safe, arg.safe)
 	}
-	if !known {
-		return term{}, unsupported(n, "unsupported collection method "+name+" on symbolic text")
+	if name == "split" {
+		if sep, ok := e.knownText[args[0].value]; ok && sep == "" {
+			return e.result(t, e.textUnits(r.value), safe), nil
+		}
 	}
-	switch name {
+	if known {
+		return e.constantTextMethod(n, text, values, safe)
+	}
+	value, err := e.symbolicText(n, name, r, args)
+	if err != nil {
+		return term{}, err
+	}
+	return e.result(t, value, safe), nil
+}
+
+// Use the runtime's Go tables and matching rules for known operands. Charge
+// output bytes before expanding a replacement, even if the source is small.
+func (e *encoder) constantTextMethod(n *ast.CallExpression, text string, args []string, safe string) (term, error) {
+	switch e.callField(n).Name.Literal {
 	case "trim":
 		text = strings.TrimSpace(text)
 	case "upper":
@@ -74,27 +95,15 @@ func (e *encoder) constantTextMethod(n *ast.CallExpression, name string, r term,
 	case "lower":
 		text = strings.ToLower(text)
 	case "replace":
-		count := strings.Count(text, values[0])
-		if len(text)+count*(len(values[1])-len(values[0])) > e.budget {
+		count := strings.Count(text, args[0])
+		if len(text)+count*(len(args[1])-len(args[0])) > e.budget {
 			return term{}, unsupported(n, "string replacement expansion limit exceeded")
 		}
-		text = strings.ReplaceAll(text, values[0], values[1])
+		text = strings.ReplaceAll(text, args[0], args[1])
 	case "split":
-		var units []string
-		for part := range strings.SplitSeq(text, values[0]) {
-			if err := e.charge(); err != nil {
-				return term{}, unsupported(n, err.Error())
-			}
-			value, err := e.textLiteral(&ast.StringLiteral{SourceLocation: n.SourceLocation, Value: part}, types.Text)
-			if err != nil {
-				return term{}, err
-			}
-			units = append(units, app("seq.unit", value.value))
-		}
-		out := e.result(t, sequenceUnits(e.sort(t), units), safe)
-		return e.shaped(out, []int{len(units)}), nil
+		return e.constantSplit(n, text, args[0], safe)
 	}
-	value, err := e.textLiteral(&ast.StringLiteral{SourceLocation: n.SourceLocation, Value: text}, t)
+	value, err := e.textLiteral(&ast.StringLiteral{SourceLocation: n.SourceLocation, Value: text}, types.Text)
 	if err != nil {
 		return term{}, err
 	}
@@ -102,11 +111,19 @@ func (e *encoder) constantTextMethod(n *ast.CallExpression, name string, r term,
 	return value, nil
 }
 
-func (e *encoder) textLookup(n ast.Node, r term, coords []term, t *types.Type, explicit bool) (term, error) {
-	if len(coords) != 1 {
-		return term{}, unsupported(n, "string lookup arity")
+func (e *encoder) constantSplit(n *ast.CallExpression, text, sep, safe string) (term, error) {
+	var units []string
+	for part := range strings.SplitSeq(text, sep) {
+		if err := e.charge(); err != nil {
+			return term{}, unsupported(n, err.Error())
+		}
+		value, err := e.textLiteral(&ast.StringLiteral{SourceLocation: n.SourceLocation, Value: part}, types.Text)
+		if err != nil {
+			return term{}, err
+		}
+		units = append(units, app("seq.unit", value.value))
 	}
-	units := e.textUnits(r.value)
-	p, present := position(app("seq.len", units), coords[0].value)
-	return e.lookupValue(n, t, types.Text, present, app("seq.nth", units, p), all(r.safe, coords[0].safe), explicit)
+	t := e.nodeType(n)
+	out := e.result(t, sequenceUnits(e.sort(t), units), safe)
+	return e.shaped(out, []int{len(units)}), nil
 }
