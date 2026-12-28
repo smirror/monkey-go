@@ -64,9 +64,7 @@ func (e *encoder) sequenceMethod(n *ast.CallExpression, receiver term, args []te
 	case "toArray": return e.nestedRows(n,receiver,t)
 	case "toMatrix": return e.matrixFromRows(receiver,t)
 	case "reshape":
-		out, err := e.tensorReshape(receiver, args[0], t)
-		if err != nil {return term{},err}
-		return e.literalShape(out,n.Arguments[0],&receiver),nil
+		return e.reshapeMethod(n, receiver, args[0], t)
 	case "transpose", "sliceAxis", "broadcastTo":
 		return e.tensorView(n, receiver, args, t)
 	}
@@ -77,4 +75,12 @@ func (e *encoder) sequenceMethod(n *ast.CallExpression, receiver term, args []te
 		return e.arrayMethod(n, receiver, args, t)
 	}
 	return e.sequenceMetadata(n, name, receiver, t)
+}
+
+func (e *encoder) reshapeMethod(n *ast.CallExpression, receiver, shape term, t *types.Type) (term, error) {
+	out, err := e.tensorReshape(receiver, shape, t)
+	if err != nil {
+		return term{}, err
+	}
+	return e.literalShape(out, n.Arguments[0], &receiver), nil
 }
