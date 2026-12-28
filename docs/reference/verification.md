@@ -583,11 +583,12 @@ Representability does not guarantee that Z3 can settle a query. For
 `f(Tree{children:{"猿":Tree{children:{}}}})`. Z3 4.13.3 and 5.5.0 timed
 out at 10 seconds on this symbolic input. Neither result is a proof.
 
-Cross-type equality requiring different recursive storage layouts still
-fails at query construction, for example comparing `x.children` of type
-`{i64:Tree}` with `{u8:Tree}`. Extending this needs an extensional relation
-between the layouts, including absence outside the narrower key domain
-and semantic comparison of present payloads.
+Cross-width map equality compares membership and payloads at **every**
+mathematical integer key, using list lookup or SMT selection as appropriate.
+For example, `{i64:Tree}` and `{u8:Tree}` can agree at 255, but a present
+key 256 in the former has no counterpart in the latter. A recursive union
+requiring comparison of incompatible internal storage (such as a Bool pair
+and an ordered map, or two different dense element layouts) is rejected.
 
 For these recursive integer and String maps, `keys()`, `values()`,
 `entries()` and `len()` traverse the complete list. The empty constructor

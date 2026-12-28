@@ -37,6 +37,14 @@ var recursiveStorageCases = []struct {
 	name, source, replay string
 	want                 verify.Status
 }{
+	{"cross-width hit", ints + `fn f(){
+		let leaf=Tree{n:0,children:{}};let a=Tree{n:1,children:{255:leaf}};
+		let b:{u8:Tree}={255:leaf};a.children==b && b==a.children
+	}`, `f()`, verify.Verified},
+	{"cross-width absence", ints + `fn f(){
+		let leaf=Tree{n:0,children:{}};let a=Tree{n:1,children:{256:leaf}};
+		let b:{u8:Tree}={0:leaf};a.children==b
+	}`, `f()`, verify.Failed},
 	{"integer projections", ints + `fn f(){
 		let leaf=Tree{n:0,children:{}};let other=Tree{n:1,children:{}};
 		let m=Tree{n:2,children:{10:leaf,-2:leaf,10:other}}.children;
@@ -107,6 +115,13 @@ func TestRecursiveStorageParity(t *testing.T) {
 	}
 }
 
+func TestRecursiveMapComparisonInputs(t *testing.T) {
+	q := build(t, `struct Tree{children:{i64:Tree}};fn f(x:Tree,y:{u8:Tree}){x.children==y}`, verify.Options{Function: "f", Prove: true})
+	if !strings.Contains(q.Script(), "(forall ") || !strings.Contains(q.Script(), "(select p1 ") {
+		t.Fatal("map equality must cover the entire key domain")
+	}
+}
+
 func TestRecursiveViewInputs(t *testing.T) {
 	q := build(t, texts+`fn f(x:Tree){x.children.keys()}`, verify.Options{Function: "f"})
 	if !strings.Contains(q.Script(), "define-fun-rec view") {
@@ -116,7 +131,7 @@ func TestRecursiveViewInputs(t *testing.T) {
 
 func TestRecursiveStorageBoundary(t *testing.T) {
 	for _, tc := range []struct{ source, diagnostic string }{
-		{`struct Tree{children:{i64:Tree}};fn f(x:Tree,y:{u8:Tree}){x.children==y}`, "cross-type equality"},
+		{`struct Tree{children:{Bool:Tree}|{String:Tree}};fn f(x:Tree){x==x}`, "cross-type equality"},
 		{`struct Tree{children:[Tree;]|[i64;]};fn f(x:Tree){x==x}`, "cross-type equality"},
 		{`struct Tree{children:Tensor<Tree>|Tensor<i64>};fn f(x:Tree){x==x}`, "cross-type equality"},
 	} {
