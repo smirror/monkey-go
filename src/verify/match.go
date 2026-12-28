@@ -46,12 +46,9 @@ func(e *encoder)matchArm(arm ast.MatchArm,ctx matchEncoding)(verifiedMatchArm,er
 
 func(e *encoder)matchGuard(expr ast.Expression,env bindings)(term,error){
 	if expr==nil{return term{"true","true",types.Bool},nil}
-	// The expression encoder already rejects shared-state writes and
-	// unsupported control transfers. A guard containing propagation
-	// must not bypass the strict-expression continuation boundary.
-	if hasPropagation(expr){return term{},unsupported(expr,"propagation in match guard")}
 	guard,err:=e.expression(expr,env)
 	if err!=nil{return term{},err}
+	if e.flow != nil && guard.typ.Kind() == types.Never { return guard, nil }
 	if !types.Equal(guard.typ,types.Bool){return term{},unsupported(expr,"match guard requires Bool")}
 	return guard,nil
 }

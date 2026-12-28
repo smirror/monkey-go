@@ -61,7 +61,7 @@ type encoder struct {
 	registering map[types.ID]int
 	pending []pendingLayout
 	substitution map[types.ID]*types.Type
-	propagation *propagationFlow
+	flow *controlOutcome
 	controlResult *types.Type
 	loopTargets []loopTarget
 }

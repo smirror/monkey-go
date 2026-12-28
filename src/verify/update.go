@@ -93,16 +93,18 @@ func (e *encoder) captureValuePath(path ast.AssignmentPath,root term,env binding
 	return current,slots,nil
 }
 
-func (e *encoder) arrayForControl(n *ast.ForInStatement,env bindings,target loopTarget)(controlOutcome,error){
-	out:=normalControl(controlUnit("true"))
-	array,err:=e.expression(n.Iterable,env);if err!=nil{return controlOutcome{},err}
+func (e *encoder) arrayForControl(n *ast.ForInStatement,env bindings)(controlOutcome,error){
+	out,err:=e.controlExpression(n.Iterable,env);if err!=nil{return controlOutcome{},err}
+	array:=out.value
+	target:=e.enterLoop(n.Label)
+	defer e.leaveLoop()
 	element:=array.typ.Arguments()[0]
 	id:=e.analysis.Declarations[n.Variable]
 	if n.Pattern == nil && (id==0 || !types.Equal(e.bindingType(id),element)){return controlOutcome{},unsupported(n,"array iteration binding type")}
 	// Capture the iterable once: rebinding the source local in the body
 	// must not change the array being traversed.
 	safe:=array.safe
-	active:="true"
+	active:=normalSignal(out.signal)
 	for i:=0;i<=e.maxLoopIterations;i++{
 		if err:=e.loopTick(n);err!=nil{return controlOutcome{},err}
 		index:=strconv.Itoa(i)

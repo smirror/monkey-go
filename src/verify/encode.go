@@ -22,9 +22,9 @@ func unsupported(node ast.Node, message string) error {
 
 func (e *encoder) apply(fn function, args []term) (term, error) {
 	// A callee owns its return boundary, even during a propagating argument expression.
-	previousFlow:=e.propagation
-	e.propagation=nil
-	defer func(){e.propagation=previousFlow}()
+	previousFlow:=e.flow
+	e.flow=nil
+	defer func(){e.flow=previousFlow}()
 	// Control targets and returned values cannot cross a call boundary.
 	previousResult,previousTargets:=e.controlResult,e.loopTargets
 	e.controlResult=nil
@@ -64,9 +64,8 @@ func (e *encoder) apply(fn function, args []term) (term, error) {
 	return e.result(body.typ, body.value, app("and", safe, body.safe)), nil
 }
 
-// Plain blocks carry ordinary values only. Structured statement-level
-// exits are encoded by controlBlock; nested expression contexts remain
-// conservative about control transfer and caller state.
+// Plain blocks carry ordinary values only. Structured exits are encoded by
+// controlBlock, which also reuses this path for individual statements.
 func (e *encoder) block(block *ast.BlockStatement, env bindings, tailReturn, allowState bool) (term, error) {
 	if block == nil { return term{}, fmt.Errorf("verification requires a value-producing block") }
 	if len(block.Statements) == 0 {
@@ -110,12 +109,6 @@ func (e *encoder) block(block *ast.BlockStatement, env bindings, tailReturn, all
 		safe = e.define("Bool", app("and", safe, result.safe))
 	}
 	return term{result.value, safe, result.typ}, nil
-}
-
-func (e *encoder) expression(node ast.Expression, env bindings) (term, error) {
-	value,err:=e.packedExpression(node,env)
-	if err==nil && e.propagation!=nil {e.propagation.require(e,value.safe)}
-	return value,err
 }
 
 func checkedLiteral(node ast.Expression, typ *types.Type) (term, bool, error) {
@@ -174,14 +167,17 @@ func (e *encoder) expressionValue(node ast.Expression, env bindings) (term, erro
 	case *ast.InfixExpression:
 		return e.binary(n, typ, env)
 	case *ast.IfExpression:
+		if e.flow != nil { return e.controlIf(n, typ, env) }
 		return e.conditional(n, typ, env,false)
 	case *ast.CallExpression:
 		return e.call(n, typ, env)
 	case *ast.MatchExpression:
+		if e.flow != nil { return e.controlMatch(n, typ, env) }
 		return e.match(n, typ, env)
 	case *ast.FunctionLiteral:
 		return term{}, unsupported(n, "first-class closures and bound method values")
 	case *ast.MacroExpansion:
+		if e.flow != nil { return term{}, unsupported(n, "control transfer in macro expansion") }
 		return e.macroValue(n, typ, env)
 	default:
 		return e.compositeExpression(node, typ, env)
@@ -225,6 +221,7 @@ func (e *encoder) compositeExpression(node ast.Expression, typ *types.Type, env 
 func (e *encoder) prefix(n *ast.PrefixExpression, typ *types.Type, env bindings) (term, error) {
 	x, err := e.expression(n.Right, env)
 	if err != nil { return term{}, err }
+	if e.flow!=nil && x.typ.Kind()==types.Never && typ.Kind()==types.Never {return x,nil}
 	if !types.Equal(x.typ, typ) {
 		return term{}, unsupported(n, "prefix operand type")
 	}
@@ -246,9 +243,9 @@ func (e *encoder) prefix(n *ast.PrefixExpression, typ *types.Type, env bindings)
 	}
 }
 
-// Only a statement-level conditional may update surrounding local values.
+// Plain conditionals at statement level can update surrounding local values.
 func (e *encoder) statementValue(n ast.Expression,env bindings,allowState bool)(term,error){
-	if e.propagation==nil && allowState && e.maxLoopIterations>0 {
+	if e.flow==nil && allowState && e.maxLoopIterations>0 {
 		if x,ok:=n.(*ast.IfExpression);ok {
 			if err:=e.charge();err!=nil{return term{},err}
 			typ:=e.nodeType(n)

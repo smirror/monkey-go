@@ -28,8 +28,12 @@ func inRange(value string, typ *types.Type) string {
 func (e *encoder) binary(n *ast.InfixExpression, typ *types.Type, env bindings) (term, error) {
 	a, err := e.expression(n.Left, env)
 	if err != nil { return term{}, err }
+	if e.flow != nil && token.IsLogical(n.Operator) {return e.controlLogical(n,typ,a,env)}
 	b, err := e.expression(n.Right, env)
 	if err != nil { return term{}, err }
+	if e.flow != nil && typ.Kind()==types.Never && (a.typ.Kind()==types.Never || b.typ.Kind()==types.Never) && token.IsStrictBinary(n.Operator) {
+		return term{"true","false",typ},nil
+	}
 	if definedScalar(a.typ) || definedScalar(b.typ) {
 		if a.typ.Kind()==types.Defined && b.typ.Kind()==types.Defined && types.Equal(a.typ,b.typ){return e.definedBinary(n,typ,a,b)}
 		if n.Operator=="=="||n.Operator=="!="{

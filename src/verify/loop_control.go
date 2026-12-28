@@ -42,27 +42,26 @@ func(e *encoder) targetFor(n ast.Node,label ast.LoopLabel,continuing bool)(strin
 	return "",unsupported(n,"loop control target is not active")
 }
 
-func hasControl(n ast.Node,returnsOnly bool)bool{
+func hasControl(n ast.Node)bool{
 	found:=false
 	ast.Rewrite(n,func(x ast.Node)(ast.Node,bool){
 		if found{return x,false}
 		switch x.(type){
 		case *ast.FunctionLiteral,*ast.MacroLiteral:return x,false
-		case *ast.ReturnStatement:found=true;return x,false
-		case *ast.BreakStatement,*ast.ContinueStatement:
-			if !returnsOnly{found=true;return x,false}
+		case *ast.ReturnStatement, *ast.PropagateExpression, *ast.BreakStatement, *ast.ContinueStatement:
+			found=true;return x,false
 		}
 		return x,true
 	})
 	return found
 }
-func needsReturnControl(n *ast.BlockStatement)bool{
+func needsControl(n *ast.BlockStatement)bool{
 	for i,stmt:=range n.Statements{
 		if tail,ok:=stmt.(*ast.ReturnStatement);ok && i==len(n.Statements)-1 && tail.ReturnValue!=nil{
-			if hasControl(tail.ReturnValue,true){return true}
+			if hasControl(tail.ReturnValue){return true}
 			continue
 		}
-		if hasControl(stmt,true){return true}
+		if hasControl(stmt){return true}
 	}
 	return false
 }
@@ -85,7 +84,10 @@ func normalSignal(s string)string{
 }
 
 func(e *encoder) scopedControlBlock(n *ast.BlockStatement,env bindings)(controlOutcome,error){
-	if !hasControl(n,false){
+	previous := e.flow
+	e.flow = nil
+	defer func(){ e.flow = previous }()
+	if !hasControl(n){
 		v,err:=e.block(n,env,false,true)
 		return normalControl(v),err
 	}
@@ -97,36 +99,23 @@ func(e *encoder) scopedControlBlock(n *ast.BlockStatement,env bindings)(controlO
 // declarations are scoped to the current block, not to its parent.
 func(e *encoder) controlBlock(n *ast.BlockStatement,env bindings)(controlOutcome,error){
 	out:=normalControl(controlUnit("true"))
-	safe:="true"
 	for _,stmt:=range n.Statements{
 		if err:=e.charge();err!=nil{return controlOutcome{},err}
-		run:=normalSignal(out.signal)
 		next:=maps.Clone(env)
 		part,err:=e.controlStatement(n,stmt,next)
 		if err!=nil{return controlOutcome{},err}
-		safe=e.define("Bool",all(safe,app("=>",run,part.value.safe)))
+		run:=e.step(&out,"true",part)
 		e.mergeLoopState(env,next,run)
 		for id,value:=range next{if _,ok:=env[id];!ok{env[id]=value}}
-		out.returned=e.selectReturned(run,part.returned,out.returned)
-		out.signal=e.selectSignal(run,part.signal,out.signal)
-		out.value=part.value
+		out.value.value,out.value.typ=part.value.value,part.value.typ
 	}
-	out.value.safe=safe
 	return out,nil
 }
 
 func(e *encoder) controlStatement(block *ast.BlockStatement,stmt ast.Statement,env bindings)(controlOutcome,error){
 	switch n:=stmt.(type){
 	case *ast.ReturnStatement:
-		if e.controlResult==nil{return controlOutcome{},unsupported(n,"return without a function result")}
-		v:=controlUnit("true")
-		if n.ReturnValue!=nil{
-			if hasControl(n.ReturnValue,false){return controlOutcome{},unsupported(n,"control transfer inside a return expression")}
-			var err error
-			v,err=e.statementValue(n.ReturnValue,env,true);if err!=nil{return controlOutcome{},err}
-		}
-		v,err:=e.widen(n,v,e.controlResult);if err!=nil{return controlOutcome{},err}
-		return controlOutcome{value:controlUnit(v.safe),signal:"1",returned:v.value},nil
+		return e.controlReturn(n,env)
 	case *ast.BreakStatement:
 		s,err:=e.targetFor(n,n.Label,false)
 		return controlOutcome{value:controlUnit("true"),signal:s},err
@@ -135,60 +124,54 @@ func(e *encoder) controlStatement(block *ast.BlockStatement,stmt ast.Statement,e
 		return controlOutcome{value:controlUnit("true"),signal:s},err
 	case *ast.WhileStatement:
 		if e.maxLoopIterations==0{return controlOutcome{},unsupported(n,"while requires explicit loop verification")}
-		if hasControl(n.Condition,false){return controlOutcome{},unsupported(n,"control transfer in loop condition")}
 		return e.whileControl(n,env)
 	case *ast.ForInStatement:
 		if e.maxLoopIterations==0{return controlOutcome{},unsupported(n,"for requires explicit loop verification")}
-		if hasControl(n.Iterable,false){return controlOutcome{},unsupported(n,"control transfer in loop iterable")}
 		return e.forControl(n,env)
-	case *ast.ExpressionStatement:
-		if branch,ok:=n.Expression.(*ast.IfExpression);ok&&hasControl(branch,false){
-			return e.controlIf(branch,env)
-		}
 	}
-	if hasControl(stmt,false){return controlOutcome{},unsupported(stmt,"control transfer requires a statement-level context")}
 	one:=*block
 	one.Statements=[]ast.Statement{stmt}
+	if hasControl(stmt){
+		return e.capture(func()(term,error){return e.block(&one,env,false,true)})
+	}
 	v,err:=e.block(&one,env,false,true)
 	return normalControl(v),err
+}
+
+// An inner exit wins over the enclosing return. With no inner transfer,
+// retain the ordinary statement-level handling of stateful if expressions.
+func (e *encoder) controlReturn(n *ast.ReturnStatement, env bindings) (controlOutcome, error) {
+	if e.controlResult == nil {
+		return controlOutcome{}, unsupported(n, "return without a function result")
+	}
+	out := normalControl(controlUnit("true"))
+	if n.ReturnValue != nil {
+		var err error
+		if hasControl(n.ReturnValue) {
+			out, err = e.controlExpression(n.ReturnValue, env)
+		} else {
+			out.value, err = e.statementValue(n.ReturnValue, env, true)
+		}
+		if err != nil {
+			return controlOutcome{}, err
+		}
+	}
+	v, err := e.widen(n, out.value, e.controlResult)
+	if err != nil {
+		return controlOutcome{}, err
+	}
+	e.step(&out, "true", controlOutcome{value: v, signal: "1", returned: v.value})
+	out.value = term{"true", out.value.safe, types.NeverType}
+	return out, nil
 }
 
 // A checked Never block has no normal result. Its dummy value is used
 // only under a failed normal-continuation obligation, never as a proof.
 func(e *encoder) normalBlockValue(n ast.Node,out controlOutcome,t *types.Type)(term,error){
-	if out.signal!="0"&&e.nodeType(n).Kind()==types.Never{
+	if out.signal!="0"&&(out.value.typ.Kind()==types.Never || e.nodeType(n).Kind()==types.Never){
 		return term{e.placeholder(t),"false",t},nil
 	}
 	return e.widen(n,term{out.value.value,"true",out.value.typ},t)
-}
-
-func(e *encoder) controlIf(n *ast.IfExpression,env bindings)(controlOutcome,error){
-	if hasControl(n.Condition,false){return controlOutcome{},unsupported(n,"control transfer in if condition")}
-	cond,err:=e.expression(n.Condition,env);if err!=nil{return controlOutcome{},err}
-	if !types.Equal(cond.typ,types.Bool){return controlOutcome{},unsupported(n,"control if requires Bool")}
-	t:=e.nodeType(n)
-	if err:=e.register(t);err!=nil{return controlOutcome{},unsupported(n,err.Error())}
-	left,right:=maps.Clone(env),maps.Clone(env)
-	a,err:=e.scopedControlBlock(n.Consequence,left)
-	if err!=nil{return controlOutcome{},err}
-	b:=normalControl(controlUnit("true"))
-	if n.Alternative!=nil{
-		b,err=e.scopedControlBlock(n.Alternative,right)
-		if err!=nil{return controlOutcome{},err}
-	}
-	e.mergeLoopState(env,right,app("not",cond.value))
-	e.mergeLoopState(env,left,cond.value)
-	safe:=all(cond.safe,app("ite",cond.value,a.value.safe,b.value.safe))
-	signal:=e.selectSignal(cond.value,a.signal,b.signal)
-	returned:=e.selectReturned(cond.value,a.returned,b.returned)
-	if n.Alternative==nil{
-		return controlOutcome{value:controlUnit(safe),signal:signal,returned:returned},nil
-	}
-	av,err:=e.normalBlockValue(n.Consequence,a,t);if err!=nil{return controlOutcome{},err}
-	bv,err:=e.normalBlockValue(n.Alternative,b,t);if err!=nil{return controlOutcome{},err}
-	safe=all(safe,app("=>",all(cond.value,normalSignal(a.signal)),av.safe),
-		app("=>",all(app("not",cond.value),normalSignal(b.signal)),bv.safe))
-	return controlOutcome{value:e.result(t,app("ite",cond.value,av.value,bv.value),safe),signal:signal,returned:returned},nil
 }
 
 // Only this function boundary consumes return. A normal completion

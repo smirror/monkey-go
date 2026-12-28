@@ -49,7 +49,6 @@ func TestGuardEffectsRejectedByVerifier(t *testing.T){
 func TestGuardUnsupportedExpressions(t *testing.T){
 	for _,source:=range []string{
 		"fn f(){match true{_ if if(true){print(1);true}else{false}=>true,_=>false}}",
-		"fn f(x:Option<i64>)->Option<i64>{match x{Some(n) if x?>0=>some(n),_=>none()}}",
 		"fn f(){match true{_ if true=>{print(1);true},_=>false}}",
 		"fn f(){match print(1){_=>true}}",
 	}{

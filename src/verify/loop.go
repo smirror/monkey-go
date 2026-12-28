@@ -18,6 +18,7 @@ func (e *encoder) statementExpression(node ast.Expression, env bindings, allowSt
 	}
 	arithmetic := token.CompoundOperator(n.Operator)
 	if !allowState || e.maxLoopIterations==0 { return term{}, unsupported(n, "assignment requires explicit local-state verification") }
+	if hasControl(n.Left) {return term{},unsupported(n,"control transfer in assignment target")}
 	path:=ast.AssignmentPathOf(n.Left)
 	if path.Root==nil {return term{},unsupported(n,"unsupported assignment path")}
 	ref:=e.analysis.References[path.Root]
@@ -28,8 +29,11 @@ func (e *encoder) statementExpression(node ast.Expression, env bindings, allowSt
 	}
 	old,slots,err:=e.captureValuePath(path,root,env,n.Operator=="=")
 	if err!=nil{return term{},err}
+	// Capturing the target can already fault before the RHS exits.
+	if e.flow!=nil { e.requireNormal(old.safe) }
 	value,err:=e.expression(n.Right,env)
 	if err!=nil{return term{},err}
+	if e.flow!=nil && value.typ.Kind()==types.Never && e.nodeType(n).Kind()==types.Never {return value,nil}
 	value,err=e.widen(n,value,old.typ);if err!=nil{return term{},err}
 	if !types.Equal(e.nodeType(n),old.typ){return term{},unsupported(n,"assignment result type mismatch")}
 	if arithmetic!="" {
@@ -43,6 +47,10 @@ func (e *encoder) statementExpression(node ast.Expression, env bindings, allowSt
 	safe:=all(old.safe,value.safe)
 	replacement:=value
 	for i:=len(slots)-1;i>=0;i-- {replacement=slots[i].replace(e,replacement)}
+	if e.flow!=nil {
+		// An exit on the RHS skips the store, not earlier local writes.
+		replacement.value=e.define(e.sort(root.typ),app("ite",normalSignal(e.flow.signal),replacement.value,env[ref.Binding].value))
+	}
 	env[ref.Binding]=term{replacement.value,"true",root.typ}
 	return e.result(value.typ,value.value,safe),nil
 }
@@ -69,45 +77,55 @@ func (e *encoder) whileLoop(n *ast.WhileStatement,env bindings)(term,error){
 	return e.plainLoop(e.whileControl(n,env))
 }
 
-func (e *encoder) whileCondition(n *ast.WhileStatement, env, body bindings) (term, error) {
-	subject, err := e.expression(n.Condition, env)
+// The condition runs outside the loop's own control scope, including on
+// the final cutoff check. Its local effects precede both exit and fallthrough.
+func (e *encoder) whileCondition(n *ast.WhileStatement, next bindings) (controlOutcome, error) {
+	cond, err := e.controlExpression(n.Condition, next)
 	if err != nil {
-		return term{}, err
+		return controlOutcome{}, err
 	}
+	subject := cond.value
 	if n.Pattern != nil {
-		test, err := e.pattern(n.Pattern, subject.typ, subject.value, body)
-		return term{test, subject.safe, types.Bool}, err
+		test, err := e.pattern(n.Pattern, subject.typ, subject.value, next)
+		cond.value = term{test, subject.safe, types.Bool}
+		return cond, err
 	}
-	if !types.Equal(subject.typ, types.Bool) {
-		return term{}, unsupported(n, "while requires Bool")
+	if !controlBool(subject.typ) {
+		return controlOutcome{}, unsupported(n, "while requires Bool")
 	}
-	return subject, nil
+	return cond, nil
 }
 
 func (e *encoder) whileControl(n *ast.WhileStatement, env bindings) (controlOutcome, error) {
-	target:=e.enterLoop(n.Label)
-	defer e.leaveLoop()
-	out:=normalControl(controlUnit("true"))
-	active, safe := "true", "true"
+	out := normalControl(controlUnit("true"))
+	active := "true"
 	for i := 0; i <= e.maxLoopIterations; i++ {
-		if err := e.loopTick(n); err != nil { return controlOutcome{}, err }
+		if err := e.loopTick(n); err != nil {
+			return controlOutcome{}, err
+		}
 		next := maps.Clone(env)
-		cond, err := e.whileCondition(n, env, next)
-		if err != nil { return controlOutcome{}, err }
-		safe = e.define("Bool", app("and", safe, app("=>", active, cond.safe)))
-		run := e.define("Bool", app("and", active, cond.value))
+		cond, err := e.whileCondition(n, next)
+		if err != nil {
+			return controlOutcome{}, err
+		}
+		check := e.step(&out, active, cond)
+		e.mergeLoopState(env, next, check)
+		run := e.define("Bool", all(active, normalSignal(out.signal), cond.value.value))
 		if i == e.maxLoopIterations {
-			safe = e.define("Bool", app("and", safe, app("not", run)))
+			out.value.safe = e.define("Bool", all(out.value.safe, app("not", run)))
 			break
 		}
-		body,err:=e.scopedControlBlock(n.Body,next)
-		if err != nil { return controlOutcome{}, err }
-		safe = e.define("Bool", app("and", safe, app("=>", run, body.value.safe)))
-		e.mergeLoopState(env,next,run)
-		active=e.loopTransition(target,run,body,&out)
+		target := e.enterLoop(n.Label)
+		body, err := e.scopedControlBlock(n.Body, next)
+		e.leaveLoop()
+		if err != nil {
+			return controlOutcome{}, err
+		}
+		out.value.safe = e.define("Bool", all(out.value.safe, app("=>", run, body.value.safe)))
+		e.mergeLoopState(env, next, run)
+		active = e.loopTransition(target, run, body, &out)
 	}
-	out.value=controlUnit(safe)
-	return out,nil
+	return out, nil
 }
 
 func (e *encoder) forLoop(n *ast.ForInStatement,env bindings)(term,error){
@@ -120,9 +138,7 @@ func (e *encoder) forControl(n *ast.ForInStatement, env bindings) (controlOutcom
 	if n.Pattern != nil && e.nodeType(n.Iterable).Kind() != types.Array {
 		return controlOutcome{}, unsupported(n, "destructuring verification requires Array iteration")
 	}
-	target:=e.enterLoop(n.Label)
-	defer e.leaveLoop()
-	if e.nodeType(n.Iterable).Kind()==types.Array{return e.arrayForControl(n,env,target)}
+	if e.nodeType(n.Iterable).Kind()==types.Array{return e.arrayForControl(n,env)}
 	out:=normalControl(controlUnit("true"))
 	call, ok := n.Iterable.(*ast.CallExpression)
 	if !ok { return controlOutcome{}, unsupported(n, "only builtin range iteration is supported") }
@@ -136,20 +152,24 @@ func (e *encoder) forControl(n *ast.ForInStatement, env bindings) (controlOutcom
 		return controlOutcome{}, unsupported(n, "range iteration binding must be i64")
 	}
 	var args []term
-	safe := "true"
 	for _, arg := range call.Arguments {
-		t, err := e.expression(arg, env)
+		next:=maps.Clone(env)
+		part, err := e.controlExpression(arg, next)
 		if err != nil { return controlOutcome{}, err }
+		run:=e.step(&out,"true",part)
+		e.mergeLoopState(env,next,run)
+		t:=part.value
 		if !types.Equal(t.typ, types.I64) { return controlOutcome{}, unsupported(arg, "range arguments must be i64") }
 		args = append(args, t)
-		safe = e.define("Bool", app("and", safe, t.safe))
 	}
 	start, stop, step := "0", args[0].value, "1"
 	if len(args) >= 2 { start, stop = args[0].value, args[1].value }
 	if len(args) == 3 { step = args[2].value }
-	safe = e.define("Bool", app("and", safe, app("distinct", step, "0")))
+	target:=e.enterLoop(n.Label)
+	defer e.leaveLoop()
+	active:=normalSignal(out.signal)
+	safe := e.define("Bool", all(out.value.safe, app("=>",active,app("distinct", step, "0"))))
 	positive := e.define("Bool", app(">", step, "0"))
-	active:="true"
 	// The interpreter stops on an overflowing range advance. Mathematical
 	// progression has the same emitted elements: the next number beyond
 	// i64 cannot satisfy the exclusive in-range stop comparison.

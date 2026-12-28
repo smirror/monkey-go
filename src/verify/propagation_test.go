@@ -48,10 +48,12 @@ func TestPropagationContracts(t *testing.T){
 
 func TestRejectUnsupportedPropagationContexts(t *testing.T){
 	for _,source:=range []string{
-		"fn f(x:Option<i64>,c:Bool)->Option<i64>{if c {some(x?)}else{some(0)}}",
-		"fn f(x:Option<Bool>)->Option<Bool>{some(false && x?)}",
-		"fn f(x:Option<i64>)->Option<i64>{for i in range(2){x?}; some(1)}",
-		"fn f(x:Option<i64>)->Option<i64>{let mut a=1; a=x?; some(a)}",
+		"macro pass(x){x}; fn f(x:Option<i64>)->Option<i64>{some(pass(x?))}",
+		"fn f(x:Option<i64>)->Option<i64>{let mut a=0; some(1+(a=x?))}",
+		"fn f(x:Option<i64>)->Option<i64>{let mut a=[1]; a[x?]=2; some(1)}",
+		"fn f(x:Option<i64>)->Option<Bool>{some([[1]][2,x?]==none())}",
+		"fn f(c:Bool)->Bool{[[1]][2,if c{return false}else{0}]==none()}",
+		"fn f(x:Option<i64>)->Option<i64>{if false{print(x?)}; some(1)}",
 		"fn f(t:Tensor<i64>,x:Option<i64>)->Option<Bool>{some(t[x?]==none())}",
 	}{
 		checked:=engine.AnalyzeTypes("propagation.mk",source);if len(checked.Diagnostics)!=0{t.Fatal(checked.Diagnostics)}

@@ -81,6 +81,7 @@ func (e *encoder) tupleLookup(n ast.Node,r term,syntax ast.Expression,index term
 }
 
 func(e *encoder) index(n *ast.IndexExpression,t *types.Type,env bindings)(term,error){
+	if e.flow!=nil && e.guardedSubscript(n){return term{},unsupported(n,"control transfer in a guarded subscript")}
 	if e.analysis.TypeApplications[n]{return term{},unsupported(n,"type application is not indexing")}
 	r,err:=e.expression(n.Left,env);if err!=nil{return term{},err}
 	return e.readCoordinates(n,r,n.Indices(),t,env)
