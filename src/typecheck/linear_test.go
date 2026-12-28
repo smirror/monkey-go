@@ -21,6 +21,8 @@ func TestLinearOwnership(t *testing.T) {
 		{`fn pass(h:Handle<Open>){return h}; close(pass(open()))`, "Closed"},
 		{`fn finish(h:Handle<Open>, b:Bool){if b{return close(h)}; close(h)}; finish(open(), false)`, "Closed"},
 		{`fn choose(h:Handle<Open>, b:Bool){if b { close(h) } else { close(h) }}; choose(open(),true)`, "Closed"},
+		{`fn choose(h:Handle<Open>, b:Bool){if b {0} else {return close(h).id}; close(h).id}; choose(open(),true)`, "i64"},
+		{`fn spin(){spin()}; fn wait(h:Handle<Open>){while spin() {}}; ()`, "Unit"},
 		{`fn choose(h:Handle<Open>, b:Bool){close(if b {h} else {h})}; choose(open(),true)`, "Closed"},
 		{`fn choose(h:Handle<Open>, b:Bool){match b{true=>close(h),false=>close(h)}}; choose(open(),true)`, "Closed"},
 		{`fn attempt(h:Handle<Open>, x:Option<i64>)->Option<i64>{close(h); some(x?)}; attempt(open(),none())`, "Option<i64>"},
@@ -32,6 +34,7 @@ func TestLinearOwnership(t *testing.T) {
 		{`linear struct Token{}; fn finish(t:Token){let Token{}=t; ()}; finish(Token{})`, "Unit"},
 		{`let linear = 4; linear+linear`, "i64"},
 		{`affine struct Other{}; let ignored=Other{}; close(open())`, "Closed"},
+		{`fn spin(){spin()}; fn attempt(h:Handle<Open>)->Option<i64>{spin()?}; ()`, "Unit"},
 		{`fn spin(){spin()}; fn diverge(h:Handle<Open>){spin()}; ()`, "Unit"},
 	} {
 		t.Run(tc.source, func(t *testing.T) { checkType(t, linearAPI+tc.source, tc.want) })
@@ -60,6 +63,9 @@ func TestLinearRejections(t *testing.T) {
 		{`fn maybe(h:Handle<Open>,b:Bool){if b {close(h)}; ()}`, "one branch"},
 		{`fn maybe(h:Handle<Open>,b:Bool){match b {true => close(h).id, false => 0}}`, "one branch"},
 		{`fn maybe(h:Handle<Open>,b:Bool){b || (close(h).id == 0)}`, "one branch"},
+		{`fn read(t:Tensor<i64>,h:Handle<Open>){t[h.id]}`, "one branch"},
+		{`let first=open(); let second=open(); ()`, "linear value first not consumed"},
+		{`fn choose(a:Handle<Open>, b:Handle<Open>, flag:Bool){if flag { close(a) } else { close(b) }}`, "linear value a left unconsumed"},
 		{`let h=open(); [[1]][2,close(h).id]`, "one branch"},
 		{`let h=open(); [[1]][2][close(h).id:]`, "one branch"},
 		{`let h=open(); match true {true if close(h).id==0 => 1, _ => 2}`, "loop or guard"},

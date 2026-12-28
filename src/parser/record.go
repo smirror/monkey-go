@@ -11,9 +11,13 @@ func (p *Parser) structDeclarationStart() bool {
 
 // Keep ordinary identifiers and a preceding line's expression unambiguous.
 func (p *Parser) ownershipModifier() bool {
-	return p.curTokenIs(token.IDENT) && (p.curToken.Literal == "affine" || p.curToken.Literal == "linear") &&
-		p.peekTokenIs(token.IDENT) && p.peekToken.Literal == "struct" &&
-		p.curToken.Span.End.Line == p.peekToken.Span.Start.Line
+	if !p.curTokenIs(token.IDENT) || !p.peekTokenIs(token.IDENT) {
+		return false
+	}
+	if p.curToken.Literal != "affine" && p.curToken.Literal != "linear" {
+		return false
+	}
+	return p.peekToken.Literal == "struct" && p.curToken.Span.End.Line == p.peekToken.Span.Start.Line
 }
 
 func (p *Parser) parseStructDeclaration(ownership string) ast.Statement {

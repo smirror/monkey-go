@@ -207,15 +207,11 @@ func (r *memberModeReconciliation) checkPass(program *ast.Program, previous *Sta
 		// inferred parameter shapes from unreachable alternatives.
 		return result
 	}
-	if len(result.Diagnostics) == 0 {
-		ownership := c.checkOwnership(previous.ownership)
-		if len(result.Diagnostics) == 0 {
-			c.commit()
-			result.Next.ownership = ownership
-		}
-	} else {
+	if len(result.Diagnostics) != 0 {
 		c.learnShapes()
+		return result
 	}
+	c.commit(previous)
 	return result
 }
 
@@ -294,11 +290,16 @@ func (c *checker) finish() {
 	c.result.Type = c.solver.Resolve(c.result.Type)
 }
 
-func (c *checker) commit() {
+func (c *checker) commit(previous *State) {
+	ownership := c.checkOwnership(previous.ownership)
+	if len(c.result.Diagnostics) != 0 {
+		return
+	}
 	analysis := c.result.Analysis
 	analysis.Types = c.nodes
 	analysis.BindingTypes = c.bindings
 	next := &State{
+		ownership: ownership,
 		names: analysis.Next, bindings: maps.Clone(c.bindings), schemes: maps.Clone(c.schemes),
 		declaredTypes: maps.Clone(c.declaredTypes),
 		genericTypes: maps.Clone(c.genericTypes),

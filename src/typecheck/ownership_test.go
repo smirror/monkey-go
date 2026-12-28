@@ -24,6 +24,9 @@ func TestAffineOwnership(t *testing.T) {
 		{`fn choose(h: Handle<Open>, b: Bool) { match b { true => close(h), false => close(h) } }; choose(open(), true)`, "Handle<Closed>"},
 		{`for i in range(2) { let h = open(); close(h) }`, "Unit"},
 		{`struct Box<T>{x:T}; let a = Box{x:42}; let b=a; [a.x,b.x,a.x]`, "Array<i64>"},
+		{`const n = 42; let h = open(); fn(x:Handle<Open>){x.id+n}(h)`, "i64"},
+		{`let h = open(); if false { close(h) } else { close(h) }`, "Handle<Closed>"},
+		{`let h = open(); (-h.id, [1,2][0:1], [1,2;], {"id":42})`, "Tuple<i64,Array<i64>,Matrix<i64>,HashMap<String,i64>>"},
 		{`let affine = 21; affine + affine`, "i64"},
 	} {
 		t.Run(tc.source, func(t *testing.T) { checkType(t, affineAPI+tc.source, tc.want) })
@@ -56,6 +59,11 @@ func TestAffineRejections(t *testing.T) {
 		{`some(open())`, "cannot store"},
 		{`struct Ref<T>{value:T}; Ref{value:open()}`, "cannot store"},
 		{`struct Hidden{value:Handle<Open>}`, "cannot store"},
+		{`struct Hidden{run:fn(Handle<Open>)->i64}`, "cannot store"},
+		{`Handle<Handle<Open>>{id:42}`, "cannot nest"},
+		{`let h=open(); {h.id:h.id}`, "already moved"},
+		{`let h=open(); [h.id,h.id;]`, "already moved"},
+		{`let h=open(); (h.id,-h.id)`, "already moved"},
 		{`enum Hidden{Value(Handle<Open>)}`, "cannot store"},
 		{`type Hidden Handle<Open>`, "cannot store"},
 		{`let h = open(); ref(h)`, "identifier not found: ref"},

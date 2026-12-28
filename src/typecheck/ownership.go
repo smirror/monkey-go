@@ -4,6 +4,7 @@ import (
 	"monkey-go/src/ast"
 	"monkey-go/src/semantic"
 	"monkey-go/src/types"
+	"slices"
 )
 
 // Run after inference: a constructor, an unannotated let and a specialized
@@ -15,8 +16,26 @@ type ownershipCheck struct {
 }
 
 func (c *checker) checkOwnership(previous map[types.ID]string) map[types.ID]string {
-	var families map[types.ID]string
 	program := c.result.Analysis.Program
+	families := c.ownershipFamilies(program, previous)
+	if len(families) == 0 {
+		return nil
+	}
+	o := &ownershipCheck{checker: c, families: families}
+	for _, node := range c.order {
+		o.checkShape(node)
+		if len(c.result.Diagnostics) != 0 {
+			return nil
+		}
+	}
+	o.checkFlows(program)
+	return families
+}
+
+// Share a previous submission's immutable table until a declaration adds
+// a new nominal identity. Generic applications share their family's entry.
+func (c *checker) ownershipFamilies(program *ast.Program, previous map[types.ID]string) map[types.ID]string {
+	var families map[types.ID]string
 	for _, stmt := range program.Statements {
 		n, ok := stmt.(*ast.StructStatement)
 		if !ok || n.Ownership == "" {
@@ -29,43 +48,42 @@ func (c *checker) checkOwnership(previous map[types.ID]string) map[types.ID]stri
 		if families == nil {
 			families = cloneOrMake(previous)
 		}
-		name := n.Name.Literal
-		if family := c.genericTypes[name]; family != nil {
-			families[family.ID()] = n.Ownership
-		} else {
-			families[c.declaredTypes[name].ID()] = n.Ownership
-		}
+		families[c.structIdentity(n.Name.Literal)] = n.Ownership
 	}
 	if families == nil {
-		families = previous
+		return previous
 	}
-	if len(families) == 0 {
-		return nil
+	return families
+}
+
+func (c *checker) structIdentity(name string) types.ID {
+	if family := c.genericTypes[name]; family != nil {
+		return family.ID()
 	}
-	o := &ownershipCheck{checker: c, families: families}
-	for _, node := range c.order {
-		o.checkShape(node)
-		if len(c.result.Diagnostics) != 0 {
-			return nil
-		}
-	}
-	// Each function starts with just its own parameters, never the caller's
-	// live values. This includes closures, methods and global references.
-	for _, node := range c.order {
+	return c.declaredTypes[name].ID()
+}
+
+func (o *ownershipCheck) checkFlows(program *ast.Program) {
+	for _, node := range o.order {
 		if fn, ok := node.(*ast.FunctionLiteral); ok {
-			flow := o.newFlow()
-			for _, param := range fn.Parameters {
-				flow.bindOwner(param)
-			}
-			flow.statements(fn.Body.Statements, transfer)
-			flow.leave(fn.Body, 0, "function fallthrough")
+			o.checkFunctionFlow(fn)
 		}
 	}
 	root := o.newFlow()
 	root.root = true
 	root.statements(program.Statements, discard)
 	root.leave(program, 0, "end of submission")
-	return families
+}
+
+// Each function starts with just its own parameters, never the caller's
+// live values. This includes closures, methods and global references.
+func (o *ownershipCheck) checkFunctionFlow(fn *ast.FunctionLiteral) {
+	flow := o.newFlow()
+	for _, param := range fn.Parameters {
+		flow.bindOwner(param)
+	}
+	flow.statements(fn.Body.Statements, transfer)
+	flow.leave(fn.Body, 0, "function fallthrough")
 }
 
 func (o *ownershipCheck) owned(t *types.Type) bool {
@@ -76,13 +94,8 @@ func (o *ownershipCheck) containsOwner(t *types.Type) bool {
 	if t == nil {
 		return false
 	}
-	if o.owned(t) {
+	if o.owned(t) || slices.ContainsFunc(t.Arguments(), o.containsOwner) {
 		return true
-	}
-	for _, arg := range t.Arguments() {
-		if o.containsOwner(arg) {
-			return true
-		}
 	}
 	for _, p := range t.Parameters() {
 		if o.containsOwner(p.Type) {
@@ -105,56 +118,71 @@ func unquantified(t *types.Type) *types.Type {
 func (o *ownershipCheck) checkShape(node ast.Node) {
 	t := unquantified(o.nodes[node])
 	if t.Kind() == types.Function {
-		for _, p := range t.Parameters() {
-			if p.ByName && o.owned(p.Type) {
-				o.errorAt(node.Span(), "owned parameter cannot be lazy")
-			}
-			o.checkPosition(node, p.Type)
-		}
+		o.checkParameters(node, t.Parameters())
 		t = t.Arguments()[0]
 	}
 	o.checkPosition(node, t)
-	switch n := node.(type) {
-	case *ast.Identifier:
-		// Capture is a lexical property even when the read is unreachable.
-		ref := o.result.Analysis.References[n]
-		if ref.Access == semantic.CaptureAccess && o.owned(o.bindings[ref.Binding]) {
-			o.errorAt(n.Span(), "owned value %s cannot be captured", n.Value)
-		}
-	case *ast.StructStatement:
-		for _, field := range n.Fields {
-			o.rejectStorage(field.Type)
-		}
-	case *ast.EnumStatement:
-		for _, v := range n.Variants {
-			for _, payload := range v.Payload {
-				o.rejectStorage(payload)
-			}
-		}
-	case *ast.TypeStatement:
-		o.rejectStorage(n.Target)
-	case *ast.IndexExpression:
-		for _, arg := range n.TypeArguments {
-			o.rejectStorage(arg)
-		}
-	}
+	o.checkStorage(node)
 	if expr, ok := node.(ast.Expression); ok && o.containsOwner(o.result.dynamicCoercions[expr].source) {
 		o.errorAt(node.Span(), "cannot erase ownership by conversion")
 	}
 }
 
+func (o *ownershipCheck) checkParameters(node ast.Node, params []types.Parameter) {
+	for _, p := range params {
+		if p.ByName && o.owned(p.Type) {
+			o.errorAt(node.Span(), "owned parameter cannot be lazy")
+		}
+		o.checkPosition(node, p.Type)
+	}
+}
+
+func (o *ownershipCheck) checkStorage(node ast.Node) {
+	switch n := node.(type) {
+	case *ast.Identifier:
+		o.checkCapture(n)
+	case *ast.StructStatement:
+		for _, field := range n.Fields {
+			o.rejectStorage(field.Type)
+		}
+	case *ast.EnumStatement:
+		o.checkPayloads(n)
+	case *ast.TypeStatement:
+		o.rejectStorage(n.Target)
+	case *ast.IndexExpression:
+		o.rejectStoredTypes(n.TypeArguments)
+	}
+}
+
+// Capture is a lexical property even when the read is unreachable.
+func (o *ownershipCheck) checkCapture(n *ast.Identifier) {
+	ref := o.result.Analysis.References[n]
+	if ref.Access == semantic.CaptureAccess && o.owned(o.bindings[ref.Binding]) {
+		o.errorAt(n.Span(), "owned value %s cannot be captured", n.Value)
+	}
+}
+
 func (o *ownershipCheck) checkPosition(node ast.Node, t *types.Type) {
-	if t == nil {
+	if o.owned(t) {
+		if slices.ContainsFunc(t.Arguments(), o.containsOwner) {
+			o.errorAt(node.Span(), "cannot nest owned types")
+		}
 		return
 	}
-	if o.owned(t) {
-		for _, arg := range t.Arguments() {
-			if o.containsOwner(arg) {
-				o.errorAt(node.Span(), "cannot nest owned types")
-			}
-		}
-	} else if o.containsOwner(t) {
+	if o.containsOwner(t) {
 		o.errorAt(node.Span(), "cannot store an owned value in %s", Display(t))
+	}
+}
+
+func (o *ownershipCheck) checkPayloads(n *ast.EnumStatement) {
+	for _, variant := range n.Variants {
+		o.rejectStoredTypes(variant.Payload)
+	}
+}
+
+func (o *ownershipCheck) rejectStoredTypes(args []*ast.TypeExpression) {
+	for _, arg := range args {
+		o.rejectStorage(arg)
 	}
 }
 
