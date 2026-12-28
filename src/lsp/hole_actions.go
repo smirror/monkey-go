@@ -1,7 +1,6 @@
 package lsp
 
 import (
-	"encoding/json/v2"
 	"maps"
 	"slices"
 
@@ -9,21 +8,12 @@ import (
 	"monkey-go/src/typecheck"
 )
 
-func (s *server) holeActions(m message) error {
-	var p params
-	if json.Unmarshal(m.Params, &p) != nil {
-		return s.reject(m.ID, -32602, "Invalid code action parameters")
-	}
-	d := s.document(p.Document.URI)
-	if d == nil {
-		return s.reject(m.ID, -32602, "Document is not open")
-	}
+func (s *server) holeActions(m message, p params, d *document) error {
 	if v := p.Document.Version; v != nil && *v != d.version {
 		return s.reject(m.ID, -32801, "Document changed")
 	}
-	start, a := p.Range.Start.offset(buffer(d.text))
-	end, b := p.Range.End.offset(buffer(d.text))
-	if !a || !b || end < start {
+	start, end, ok := p.Range.offsets(buffer(d.text))
+	if !ok {
 		return s.reject(m.ID, -32602, "Invalid code action range")
 	}
 	actions := []fields{}
@@ -34,29 +24,36 @@ func (s *server) holeActions(m message) error {
 }
 
 func (s *server) actionsAt(d *document, start, end int) []fields {
-	actions := []fields{}
 	for _, h := range d.result.Holes {
 		span := h.Span
-		if span.Source.Text != d.text || start < span.Start.Offset || start >= span.End.Offset || end > span.End.Offset {
+		if span.Source == nil || span.Source.Text != d.text {
 			continue
 		}
-		search := synthesis.Candidates(d.result, h, 16, func(text string) *typecheck.Result {
-			// Overlay the tentative document, including for checked imports;
-			// never publish its diagnostics or advance the live version.
-			trial := *d
-			trial.text = text
-			w := s.workspace
-			w.open = maps.Clone(w.open)
-			w.open[trial.name] = &trial
-			w.analyze(&trial, d.module)
-			return trial.result
-		})
-		for _, term := range search.Expressions {
-			edit := fields{"range": coordinates(span), "newText": "(" + term + ")"}
-			change := fields{"textDocument": fields{"uri": d.uri, "version": d.version}, "edits": []fields{edit}}
-			actions = append(actions, fields{"kind": "quickfix", "title": "Fill ?" + h.Name + " with " + term + " (type only)", "edit": fields{"documentChanges": []fields{change}}})
+		if !contains(span, start) || end > span.End.Offset {
+			continue
 		}
-		break
+		return s.fixesForHole(d, h)
+	}
+	return []fields{}
+}
+
+func (s *server) fixesForHole(d *document, h typecheck.TypedHole) []fields {
+	search := synthesis.Candidates(d.result, h, 16, func(text string) *typecheck.Result {
+		// Overlay the tentative document, including for checked imports;
+		// never publish its diagnostics or advance the live version.
+		trial := *d
+		trial.text = text
+		w := s.workspace
+		w.open = maps.Clone(w.open)
+		w.open[trial.name] = &trial
+		w.analyze(&trial, d.module)
+		return trial.result
+	})
+	actions := make([]fields, 0, len(search.Expressions))
+	for _, term := range search.Expressions {
+		edit := fields{"range": coordinates(h.Span), "newText": "(" + term + ")"}
+		change := fields{"textDocument": fields{"uri": d.uri, "version": d.version}, "edits": []fields{edit}}
+		actions = append(actions, fields{"kind": "quickfix", "title": "Fill ?" + h.Name + " with " + term + " (type only)", "edit": fields{"documentChanges": []fields{change}}})
 	}
 	return actions
 }

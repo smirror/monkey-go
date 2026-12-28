@@ -81,9 +81,7 @@ func (s *server) request(m message) error {
 		result = fields{"capabilities": capabilities()}
 	case "shutdown":
 		s.shutdown = true
-	case "textDocument/codeAction":
-		return s.holeActions(m)
-	case "textDocument/hover", "textDocument/definition", "textDocument/completion":
+	case "textDocument/hover", "textDocument/definition", "textDocument/completion", "textDocument/codeAction":
 		return s.query(m)
 	default:
 		return s.reject(m.ID, -32601, "Method not found")
@@ -106,13 +104,20 @@ type params struct {
 }
 
 func (s *server) query(m message) error {
+	codeAction := m.Method == "textDocument/codeAction"
 	var p params
 	if json.Unmarshal(m.Params, &p) != nil {
+		if codeAction {
+			return s.reject(m.ID, -32602, "Invalid code action parameters")
+		}
 		return s.reject(m.ID, -32602, "Invalid position")
 	}
 	d := s.document(p.Document.URI)
 	if d == nil {
 		return s.reject(m.ID, -32602, "Document is not open")
+	}
+	if codeAction {
+		return s.holeActions(m, p, d)
 	}
 	n, ok := p.Position.offset(buffer(d.text))
 	if !ok {
