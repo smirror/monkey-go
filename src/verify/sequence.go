@@ -183,7 +183,7 @@ func (e *encoder) collectionLookup(n ast.Node,receiver term,coords []term,t *typ
 func (e *encoder) collectionMethod(n *ast.CallExpression,field *ast.FieldExpression,t *types.Type,env bindings)(term,error){
 	receiver,err:=e.expression(field.Left,env);if err!=nil {return term{},err}
 	if field.Name.Literal=="map" {
-		return e.tensorMap(n,receiver,t)
+		return e.tensorMap(n,receiver,t,env)
 	}
 	var args []term
 	for _,expr:=range n.Arguments {value,err:=e.expression(expr,env);if err!=nil {return term{},err};args=append(args,value)}

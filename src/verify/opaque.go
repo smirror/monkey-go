@@ -61,6 +61,9 @@ func (e *encoder) registerAtomic(t *types.Type) bool {
 		return true
 	case t.Kind() == types.String:
 		sort = textSort
+	case e.declaringInputs && t.Kind() == types.Dynamic:
+		// One arbitrary token per package equality class, not a witness ID.
+		sort = "Int"
 	case identityOnly(t) && types.Concrete(t):
 		sort = "Int"
 	default:

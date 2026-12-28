@@ -27,7 +27,8 @@ are introduced. The checked VM dispatches through compiled method
 witnesses, including those imported from modules. Built-in implementations
 use the registered intrinsic directly. The [verifier](verification.md#checked-methods-and-modules)
 can analyze internal dynamic choices with known nominal implementations. It
-rejects open-ended external dynamic inputs.
+supports [open external inputs](verification-opaque.md) for copying and
+equality, but a reachable call on an unknown implementation fails verification.
 
 ## Multiple contracts
 

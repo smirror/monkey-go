@@ -302,6 +302,9 @@ func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings) (te
 	if binding.Kind==semantic.BuiltinBinding && (binding.Symbol.Name=="none" || binding.Symbol.Name=="some" || binding.Symbol.Name=="ok" || binding.Symbol.Name=="err") {
 		return e.tag(n,binding.Symbol.Name,n.Arguments,typ,env)
 	}
+	if cb, local := env[e.analysis.References[name].Binding]; local && cb.typ.Kind() == types.Function {
+		return e.callbackCall(n, cb.typ, env)
+	}
 	return e.directCall(n,e.functions[e.analysis.References[name].Binding],env)
 }
 

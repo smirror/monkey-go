@@ -9,11 +9,22 @@ import (
 )
 
 func (e *encoder) tensorNumeric(n *ast.CallExpression, receiver, arg term, t *types.Type) (term, error) {
+	op := e.callField(n).Name.Literal
+	switch op {
+	case "add", "sub", "mul", "div":
+		left, knownLeft := e.knownShapes[receiver.value]
+		right, knownRight := e.knownShapes[arg.value]
+		if t.Kind() == types.Result && knownLeft != knownRight {
+			if knownLeft {
+				return e.symbolicZip(t, receiver, arg, op, left)
+			}
+			return e.symbolicZip(t, receiver, arg, op, right)
+		}
+	}
 	left, err := e.tensorInput(n, receiver)
 	if err != nil {
 		return term{}, err
 	}
-	op := e.callField(n).Name.Literal
 	safe := all(receiver.safe, arg.safe)
 	switch op {
 	case "sum", "min", "max":

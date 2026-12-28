@@ -51,7 +51,6 @@ func (e *encoder) registerComposite(t *types.Type) error {
 	var variants [][]*types.Type
 	switch t.Kind() {
 	case types.Dynamic:
-		if e.declaringInputs{return fmt.Errorf("a dynamic input has an open set of implementations")}
 		variants=e.dynamicVariants(t.DynamicContract())
 	case types.Struct:
 		if t.IsModuleNamespace() {return fmt.Errorf("module namespace values are unsupported")}
@@ -164,7 +163,7 @@ func (e *encoder) equalValue(t *types.Type,a,b string) (string,error) {
 	if t.Kind()==types.Defined{return e.equalValue(t.DefinedBase(),a,b)}
 	if t.Kind()==types.Float {return app("fp.eq",a,b),nil}
 	if scalar(t) {return app("=",a,b),nil}
-	if identityOnly(t) || t.Kind() == types.String {return app("=",a,b),nil}
+	if identityOnly(t) || e.openDynamic(t) || t.Kind() == types.String {return app("=",a,b),nil}
 	if t.Kind()==types.Union {return e.equalAcross(t,a,t,b)}
 	if t.Kind()==types.HashMap {return e.equalMap(t,a,b)}
 	if t.Kind()==types.Array {return e.equalSequence(t,a,b)}

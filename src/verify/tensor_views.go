@@ -23,6 +23,9 @@ func (e *encoder) indexTensor(src tensorInput) (*object.Tensor, error) {
 }
 
 func (e *encoder) tensorView(n *ast.CallExpression, receiver term, args []term, t *types.Type) (term, error) {
+	if _, known := e.knownShapes[receiver.value]; !known && e.callField(n).Name.Literal == "sliceAxis" {
+		return e.symbolicSlice(n, receiver, args, t)
+	}
 	src, err := e.tensorInput(n, receiver)
 	if err != nil {
 		return term{}, err

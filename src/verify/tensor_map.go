@@ -7,7 +7,15 @@ import (
 	"strconv"
 )
 
-func (e *encoder) tensorMap(n *ast.CallExpression, receiver term, t *types.Type) (term, error) {
+func (e *encoder) tensorMap(n *ast.CallExpression, receiver term, t *types.Type, env bindings) (term, error) {
+	if len(n.Arguments) != 1 {
+		return term{}, unsupported(n, "sequence map requires one callback")
+	}
+	if id, ok := n.Arguments[0].(*ast.Identifier); ok {
+		if cb, local := env[e.analysis.References[id].Binding]; local && cb.typ.Kind() == types.Function {
+			return e.opaqueMap(n, receiver, t, env)
+		}
+	}
 	src, err := e.tensorInput(n, receiver)
 	if err != nil {
 		return term{}, err
