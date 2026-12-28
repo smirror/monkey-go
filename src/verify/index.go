@@ -1,7 +1,6 @@
 package verify
 
 import (
-	"maps"
 	"monkey-go/src/ast"
 	"monkey-go/src/sequence"
 	"monkey-go/src/types"
@@ -249,13 +248,12 @@ func (e *encoder) readSuffix(n ast.Node, found term, indices []ast.Expression, a
 	l := e.layouts[found.typ.ID()]
 	present := l.test(1, found.value)
 	item := term{l.field(1, 0, found.value), "true", found.typ.Arguments()[0]}
-	local := maps.Clone(env)
-	rest, err := e.capture(func() (term, error) { return e.readCoordinates(n, item, indices, absent.typ, local) })
+	scope := env.branch()
+	rest, err := e.capture(func() (term, error) { return e.readCoordinates(n, item, indices, absent.typ, scope.local) })
 	if err != nil {
 		return term{}, err
 	}
-	run := e.step(e.flow, present, rest)
-	e.mergeLoopState(env, local, run)
-	inheritDeclarations(env, local, run)
+	run := e.joinBranch(scope, present, rest)
+	inheritDeclarations(env, scope.local, run)
 	return e.result(absent.typ, app("ite", present, rest.value.value, absent.value), app("=>", app("not", present), absent.safe)), nil
 }

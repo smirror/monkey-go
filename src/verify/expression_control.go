@@ -53,25 +53,29 @@ func (e *encoder) step(out *controlOutcome, guard string, part controlOutcome) s
 
 func (e *encoder) expression(node ast.Expression, env bindings) (term, error) {
 	if e.flow == nil {
-		// Standalone expression queries (e.g. translation checks) cannot
-		// consume an escaping signal.
-		out, err := e.controlExpression(node, env)
-		if err != nil {
-			return term{}, err
-		}
-		out.value.safe = all(out.value.safe, normalSignal(out.signal))
-		return out.value, nil
+		return e.standaloneExpression(node, env)
 	}
 	value, err := e.packedExpression(node, env)
-	if err == nil {
-		// Never has a dummy Bool representation, not a usable runtime value.
-		// Any fallthrough here is a failed obligation, never an assumption.
-		if value.typ.Kind() == types.Never {
-			value.safe = "false"
-		}
-		e.requireNormal(value.safe)
+	if err != nil {
+		return term{}, err
 	}
-	return value, err
+	// Never has a dummy Bool representation, not a usable runtime value.
+	// Any fallthrough here is a failed obligation, never an assumption.
+	if value.typ.Kind() == types.Never {
+		value.safe = "false"
+	}
+	e.requireNormal(value.safe)
+	return value, nil
+}
+
+// Standalone queries (e.g. translation checks) cannot consume an escaping signal.
+func (e *encoder) standaloneExpression(node ast.Expression, env bindings) (term, error) {
+	out, err := e.controlExpression(node, env)
+	if err != nil {
+		return term{}, err
+	}
+	out.value.safe = all(out.value.safe, normalSignal(out.signal))
+	return out.value, nil
 }
 
 func (e *encoder) controlExpression(n ast.Expression, env bindings) (controlOutcome, error) {
@@ -101,28 +105,43 @@ func (e *encoder) controlLogical(n *ast.InfixExpression, t *types.Type, left ter
 	return e.result(t, app("ite", take, right.value, left.value), "true"), nil
 }
 
+// Keep the fork paired with the bindings it can update. A match guard and
+// its body share the same local bindings, including pattern declarations.
+type branchScope struct {
+	outer, local bindings
+}
+
+func (env bindings) branch() branchScope {
+	return branchScope{outer: env, local: maps.Clone(env)}
+}
+
 // Join faults, transfers and writes under exactly the same evaluation guard.
+// Which new declarations escape depends on the enclosing construct.
+func (e *encoder) joinBranch(scope branchScope, take string, part controlOutcome) string {
+	run := e.step(e.flow, take, part)
+	e.mergeLoopState(scope.outer, scope.local, run)
+	return run
+}
+
 func (e *encoder) guardedExpression(n ast.Expression, env bindings, take string) (term, error) {
-	local := maps.Clone(env)
-	part, err := e.controlExpression(n, local)
+	scope := env.branch()
+	part, err := e.controlExpression(n, scope.local)
 	if err != nil {
 		return term{}, err
 	}
-	run := e.step(e.flow, take, part)
-	e.mergeLoopState(env, local, run)
-	inheritDeclarations(env, local, run)
+	run := e.joinBranch(scope, take, part)
+	inheritDeclarations(env, scope.local, run)
 	return term{part.value.value, "true", part.value.typ}, nil
 }
 
 // Join a selected block into the surrounding expression. A returning block
 // need not supply a value of the expression type. Widen only on fallthrough.
-func (e *encoder) controlArm(block *ast.BlockStatement, t *types.Type, env, local bindings, take string) (string, error) {
-	out, err := e.controlBlock(block, local)
+func (e *encoder) controlArm(block *ast.BlockStatement, t *types.Type, scope branchScope, take string) (string, error) {
+	out, err := e.controlBlock(block, scope.local)
 	if err != nil {
 		return "", err
 	}
-	run := e.step(e.flow, take, out)
-	e.mergeLoopState(env, local, run)
+	e.joinBranch(scope, take, out)
 	if t == nil || t.Kind() == types.Never {
 		// No normal value needed for an effect-only or non-returning if.
 		return "true", nil
@@ -146,18 +165,18 @@ func (e *encoder) controlIf(n *ast.IfExpression, t *types.Type, env bindings) (t
 	if n.Alternative == nil {
 		return e.effectIf(n, t, env, cond.value)
 	}
-	left, right := maps.Clone(env), maps.Clone(env)
-	a, err := e.controlArm(n.Consequence, t, env, left, cond.value)
+	left, right := env.branch(), env.branch()
+	a, err := e.controlArm(n.Consequence, t, left, cond.value)
 	if err != nil {
 		return term{}, err
 	}
 	otherwise := app("not", cond.value)
-	b, err := e.controlArm(n.Alternative, t, env, right, otherwise)
+	b, err := e.controlArm(n.Alternative, t, right, otherwise)
 	if err != nil {
 		return term{}, err
 	}
-	inheritDeclarations(env, left, cond.value)
-	inheritDeclarations(env, right, otherwise)
+	inheritDeclarations(env, left.local, cond.value)
+	inheritDeclarations(env, right.local, otherwise)
 	return e.result(t, app("ite", cond.value, a, b), "true"), nil
 }
 
@@ -165,12 +184,12 @@ func (e *encoder) effectIf(n *ast.IfExpression, t *types.Type, env bindings, tak
 	if !types.Equal(t, types.UnitType) && t.Kind() != types.Never {
 		return term{}, unsupported(n, "if without else must yield Unit")
 	}
-	local := maps.Clone(env)
-	_, err := e.controlArm(n.Consequence, nil, env, local, take)
+	scope := env.branch()
+	_, err := e.controlArm(n.Consequence, nil, scope, take)
 	if err != nil {
 		return term{}, err
 	}
-	inheritDeclarations(env, local, take)
+	inheritDeclarations(env, scope.local, take)
 	return term{"true", "true", t}, nil
 }
 
@@ -183,12 +202,12 @@ func (e *encoder) controlMatch(n *ast.MatchExpression, t *types.Type, env bindin
 	}
 	remaining, value := "true", e.placeholder(t)
 	for _, arm := range n.Arms {
-		local := maps.Clone(env)
-		take, err := e.matchSelection(arm, subject, remaining, env, local)
+		scope := env.branch()
+		take, err := e.matchSelection(arm, subject, remaining, scope)
 		if err != nil {
 			return term{}, err
 		}
-		body, err := e.controlArm(arm.Body, t, env, local, take)
+		body, err := e.controlArm(arm.Body, t, scope, take)
 		if err != nil {
 			return term{}, err
 		}
@@ -198,8 +217,8 @@ func (e *encoder) controlMatch(n *ast.MatchExpression, t *types.Type, env bindin
 	return term{value, app("not", remaining), t}, nil
 }
 
-func (e *encoder) matchSelection(arm ast.MatchArm, subject term, remaining string, env, local bindings) (string, error) {
-	pattern, err := e.pattern(arm.Pattern, subject.typ, subject.value, local)
+func (e *encoder) matchSelection(arm ast.MatchArm, subject term, remaining string, scope branchScope) (string, error) {
+	pattern, err := e.pattern(arm.Pattern, subject.typ, subject.value, scope.local)
 	if err != nil {
 		return "", err
 	}
@@ -207,14 +226,13 @@ func (e *encoder) matchSelection(arm ast.MatchArm, subject term, remaining strin
 	if arm.Guard == nil {
 		return candidate, nil
 	}
-	guard, err := e.controlExpression(arm.Guard, local)
+	guard, err := e.controlExpression(arm.Guard, scope.local)
 	if err != nil {
 		return "", err
 	}
 	if !controlBool(guard.value.typ) {
 		return "", unsupported(arm.Guard, "match guard requires Bool")
 	}
-	run := e.step(e.flow, candidate, guard)
-	e.mergeLoopState(env, local, run)
+	e.joinBranch(scope, candidate, guard)
 	return e.define("Bool", all(candidate, guard.value.value)), nil
 }

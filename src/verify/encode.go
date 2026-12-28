@@ -2,7 +2,6 @@ package verify
 
 import (
 	"fmt"
-	"maps"
 	"monkey-go/src/ast"
 	"monkey-go/src/literalfit"
 	"monkey-go/src/semantic"
@@ -213,12 +212,12 @@ func (e *encoder) compoundExpression(node ast.Expression, typ *types.Type, env b
 // The expanded body has no independent exit boundary. Private declarations
 // stay local; caller-originated declarations have distinct resolved IDs.
 func (e *encoder) macroValue(n *ast.MacroExpansion, typ *types.Type, env bindings) (term, error) {
-	local := maps.Clone(env)
-	value, err := e.controlArm(n.Body, typ, env, local, "true")
+	scope := env.branch()
+	value, err := e.controlArm(n.Body, typ, scope, "true")
 	if err != nil {
 		return term{}, err
 	}
-	e.exportMacro(n, env, local)
+	e.exportMacro(n, env, scope.local)
 	return term{value, "true", typ}, nil
 }
 
