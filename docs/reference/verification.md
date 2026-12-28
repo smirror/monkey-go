@@ -156,7 +156,8 @@ and Z3's result; it is not an independently checked proof certificate.
 ### Expanded macros
 
 Verification uses the checked body of an [expanded macro](language-spec.md#explicit-expression-splices).
-Both template forms support value expressions and immutable local bindings.
+Both template forms support local bindings, caller-visible declarations and
+[control transfers](verification-control.md) in the expanded code.
 The same arithmetic safety obligations apply to every executed statement,
 even if the macro discards its value. An unused argument does not appear in
 the expanded code.
@@ -170,8 +171,8 @@ fn same(x: i64) { twice(x) == x + x }
 Save this as `double.mk`. Run
 `monkey verify --function same --prove --requires fits double.mk` to prove
 the equality where the result fits in i64. Omitting `--requires fits`
-exposes overflow. Effects, control transfers, and bindings exported from
-a macro for use by later code are outside this subset.
+exposes overflow. As in the caller, local mutation requires the explicit
+loop/state bound; nonlocal mutation and I/O remain unsupported.
 
 ## Bounded recursion
 
@@ -207,13 +208,14 @@ at the cutoff fails the proof. A mismatch skips body obligations while
 retaining the subject's safety obligation. [Conditional binding](pattern-matching.md#conditional-binding)
 with `if let` inherits the expression match restrictions. Range arguments are
 computed once; signed steps and runtime zero-step errors are modeled.
-Local `let mut` value bindings and assignment statements (`=`,
-integer `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=`, `<<=`, `>>=`) are enabled in the function and loop bodies.
-Array, Matrix, Tensor and Struct paths rebuild their containers inside-out, retaining
+Local `let mut` bindings and assignment expressions are enabled in function
+and loop bodies, including operands and guards. Compound assignments apply
+the corresponding supported binary operation to the captured old value.
+Array, Matrix, Tensor, HashMap and Struct paths rebuild their containers inside-out, retaining
 copied values, with bounds and integer-overflow safety checks. Array iteration
 captures a snapshot of the iterable, with the same cutoff obligation as range.
 Only existing local value cells may be updated. Nested loops consume the
-same global expansion budget. Statement-level `if` and supported
+same global expansion budget. Supported
 [control expressions](verification-control.md) merge local writes under
 the path that executes them. Labeled and unlabeled `break` and `continue`
 are supported, as are early returns. Other iterables, captured state and external effects
@@ -335,8 +337,8 @@ body or an unknown callback remains a diagnostic.
 
 ## Local value effects
 
-Mutable local value updates in bounded loops and statement-level conditionals
-use the explicit loop/state option. Captured mutable state and external I/O
+Mutable local value updates in statements and expressions use the explicit
+loop/state option. Captured mutable state and external I/O
 remain unsupported. The former public `Ref` operations, their heap model
 and the dedicated verifier flag have been removed. See [shared state](ref-types.md).
 
@@ -423,8 +425,8 @@ consumes its final two coordinates. A nested Tensor consumes its remaining
 coordinates according to runtime rank. Absent intermediate slots skip all
 later coordinates, including their runtime error obligations. A statically
 absent tuple position skips coordinates the checker has not annotated.
-Stored Option payloads are not implicitly unwrapped. Unsupported receiver
-types and propagation in multi-coordinate expressions remain rejected.
+Stored Option payloads are not implicitly unwrapped. [Transfers and writes](verification-control.md#reads-and-assignments)
+in a skipped coordinate do not run.
 
 ## Structured exits and early returns
 
@@ -468,7 +470,7 @@ when the list itself has a direct element and tail. Function recursion
 still requires an explicit bound. A timeout or unknown solver result
 never establishes a proof.
 
-Bool match guards use ordered conditional selection: an unsuccessful pattern skips its guard; a false guard continues; a runtime fault in a selected guard fails safety. An exit from the guard does not select the next arm. Named Struct selectors and immutable destructuring are available for supported layouts. Assignments used directly as guards and control transfers outside the supported expression subset remain diagnostics.
+Bool match guards use ordered conditional selection: an unsuccessful pattern skips its guard; a false guard continues; a runtime fault in a selected guard fails safety. An exit from the guard does not select the next arm. Named Struct selectors and immutable destructuring are available for supported layouts. With the loop/state bound, a guard may update local values. A false guard retains those writes for subsequent arms.
 
 ### Checked methods and modules
 

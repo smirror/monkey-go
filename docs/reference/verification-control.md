@@ -43,27 +43,52 @@ iterations.
   function result of `9`, not `10`. An earlier `1 / 0` would still fail
   safety. A later one is skipped after an exit. Each call has its own exits.
 - Only the selected `if` branch or `match` arm runs. A pattern miss skips
-  its guard. A false guard tries the next arm; an exit or fault does not.
-  `&&` and `||` evaluate their right operand only when needed.
-- Supported initializers, immutable destructuring, assignment right sides
-  and return values may contain transfers. A failing assignment target is
-  checked before the right side. Exiting the right side skips the store.
+  its guard. A false guard keeps its writes and tries the next arm; an exit
+  or fault does not. `&&` and `||` evaluate their right operand only when needed.
+- Initializers, immutable destructuring and return values can contain exits.
+  A macro runs its checked expansion in the caller's control context. An
+  argument used twice runs twice; an unused argument never runs. Private
+  names stay local, while caller-originated declarations use their resolved
+  bindings.
 - `while` and `while let` retest the condition or subject, including at the
   cutoff. A failure propagated by that last test exits without entering
-  another iteration. Range arguments and Array iterables run once. Loop
-  headers run outside their own loop target. `break` and `continue` keep
+  another iteration. Range arguments and Array iterables run once. A macro
+  can end in a direct `range(...)` call; its preceding statements run first.
+  Loop headers run outside their own loop target. `break` and `continue` keep
   earlier local writes and affect only their target, including outer labels.
+
+## Reads and assignments
+
+A direct read checks each coordinate only if the preceding lookup succeeded.
+A Tensor also checks rank **before** the first coordinate. For example:
+
+```monkey
+fn missing(i: i64, col: Option<i64>) -> Option<Bool> {
+    some([[7]][i, col?] == none())
+}
+fn check() {
+    missing(2, none()) == some(true) && missing(0, none()) == none()
+}
+```
+
+The missing row skips `col?`; an existing row evaluates it and propagates
+`None`. By contrast, `.get` evaluates its arguments before lookup, even on
+an eventual rank or bounds miss.
+
+An assignment captures the root, each parent and the old value before
+running the right side. Coordinates run once. An invalid target (including
+an out-of-bounds prefix) fails safety before a later `?` can return. Only a
+final plain HashMap assignment can insert a missing key. Exiting a coordinate
+or the right side skips the pending store but keeps earlier writes. On normal
+completion the assignment expression yields the stored value. For example,
+with `let mut n = 3`, `(n += (n = 4))` yields and stores `7`.
 
 ## Limits
 
 Loops and mutable locals still require `--max-loop-iterations` (1–32).
 A reachable cutoff fails verification; there is no induction or general
 termination proof. The usual type, operation and expansion limits apply.
-
-Control transfers in macro expansions, assignment targets, multi-coordinate
-subscripts and direct Tensor subscripts are rejected, even on a skipped
-path. Some coordinates are conditional on earlier lookups or runtime rank;
-treating them as eager would be incorrect. The verifier accepts assignments as statements, not
-as arbitrary operands. Statement-level `if` and branches containing control
-flow can merge local writes; this does not enable general mutation in pure
-nested expressions, captured state, lazy parameters or external effects.
+Assignment paths must resolve to mutable local values. Macros do not enable
+captured mutation, lazy parameters, external effects or unsupported calls.
+The verifier checks unsupported syntax even on skipped paths, except for
+coordinates left unannotated after a statically absent Tuple position.

@@ -48,13 +48,11 @@ func TestPropagationContracts(t *testing.T){
 
 func TestRejectUnsupportedPropagationContexts(t *testing.T){
 	for _,source:=range []string{
-		"macro pass(x){x}; fn f(x:Option<i64>)->Option<i64>{some(pass(x?))}",
-		"fn f(x:Option<i64>)->Option<i64>{let mut a=0; some(1+(a=x?))}",
-		"fn f(x:Option<i64>)->Option<i64>{let mut a=[1]; a[x?]=2; some(1)}",
-		"fn f(x:Option<i64>)->Option<Bool>{some([[1]][2,x?]==none())}",
-		"fn f(c:Bool)->Bool{[[1]][2,if c{return false}else{0}]==none()}",
 		"fn f(x:Option<i64>)->Option<i64>{if false{print(x?)}; some(1)}",
-		"fn f(t:Tensor<i64>,x:Option<i64>)->Option<Bool>{some(t[x?]==none())}",
+		"fn f()->Option<i64>{for i in none()?{print(1)};some(1)}",
+		"macro emit(v){print(v)};fn f(x:Option<i64>)->Option<i64>{emit(x?); some(1)}",
+		"let mut a=[1]; fn f(x:Option<i64>)->Option<i64>{a[x?]=2; some(1)}",
+		"fn f(x:Option<i64>)->Option<Bool>{some([[1]][2,if true{print(1);x?}else{0}]==none())}",
 	}{
 		checked:=engine.AnalyzeTypes("propagation.mk",source);if len(checked.Diagnostics)!=0{t.Fatal(checked.Diagnostics)}
 		if _,err:=verify.Build(checked,verify.Options{Function:"f",MaxLoopIterations:3});err==nil{t.Fatalf("accepted %s",source)}

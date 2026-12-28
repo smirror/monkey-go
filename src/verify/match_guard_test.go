@@ -37,15 +37,6 @@ func TestGuardProofZ3(t *testing.T){
 		})
 	}
 }
-func TestGuardEffectsRejectedByVerifier(t *testing.T){
-	source:="fn f(){let mut n=0;match 1{_ if (n+=1)==1=>true,_=>false}}"
-	r:=engine.AnalyzeTypes("guard.mk",source)
-	if len(r.Diagnostics)!=0{t.Fatal(r.Diagnostics)}
-	if _,err:=verify.Build(r,verify.Options{Function:"f",Prove:true,MaxLoopIterations:3});err==nil{
-		t.Fatal("verifier accepted stateful guard")
-	}
-}
-
 func TestGuardUnsupportedExpressions(t *testing.T){
 	for _,source:=range []string{
 		"fn f(){match true{_ if if(true){print(1);true}else{false}=>true,_=>false}}",

@@ -9,12 +9,14 @@ import (
 
 // Compare concrete checked execution with a proof (or counterexample) over
 // all inputs to f. An empty runtime expectation means a runtime diagnostic.
+type controlCase struct {
+	name, source, call, runtime string
+	bound                       int
+	want                        verify.Status
+}
+
 func TestExpressionControlZ3(t *testing.T) {
-	for _, tc := range []struct {
-		name, source, call, runtime string
-		bound                       int
-		want                        verify.Status
-	}{
+	for _, tc := range []controlCase{
 		{"nested initializer", `fn g(n:i64){let x=1+(if n>0 {return n;}else{1}); x}; fn f(n:i64){g(n)==(if n>0{n}else{2})}`, "f(7)", "true", 0, verify.Verified},
 		{"nested return argument", `fn add(a:i64,b:i64){a+b}; fn g(c:Bool)->i64{return add(if c{return 8}else{1},if c{1/0}else{2})}; fn f(c:Bool){g(c)==(if c{8}else{3})}`, "f(true)", "true", 0, verify.Verified},
 		{"wrong nested return", `fn f(c:Bool)->Bool{true && (if c{return false}else{true})}`, "f(true)", "false", 0, verify.Failed},
@@ -51,18 +53,30 @@ func TestExpressionControlZ3(t *testing.T) {
 		{"while final condition exits", `fn g(x:Option<Bool>)->Option<i64>{let mut n=0;while n==0 || x?{n+=1};some(n)};fn f(){g(none())==none() && g(some(false))==some(1)}`, "f()", "true", 1, verify.Verified},
 		{"while body fault before exit", `fn g(x:Option<i64>)->Option<i64>{while true{let n=1/0;return some(x?+n)};none()};fn f(){g(none())==none()}`, "f()", "", 1, verify.Failed},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			q := build(t, tc.source, verify.Options{Function: "f", Prove: true, MaxLoopIterations: tc.bound})
-			rt := engine.NewSession(engine.Options{Typed: true}).Execute("control.mk", tc.source+";"+tc.call)
-			if tc.runtime == "" {
-				if len(rt.Diagnostics) == 0 || rt.Diagnostics[0].Kind != diagnostic.Runtime {
-					t.Fatalf("expected runtime diagnostic, got %+v", rt.Diagnostics)
-				}
-			} else if len(rt.Diagnostics) != 0 || rt.Value == nil || rt.Value.Inspect() != tc.runtime {
-				t.Fatalf("interpreter: %+v; want %s", rt, tc.runtime)
-			}
-			checkQuery(t, q, tc.want)
-		})
+		t.Run(tc.name, tc.check)
+	}
+}
+
+func (tc controlCase) check(t *testing.T) {
+	q := build(t, tc.source, verify.Options{Function: "f", Prove: true, MaxLoopIterations: tc.bound})
+	rt := engine.NewSession(engine.Options{Typed: true}).Execute("control.mk", tc.source+";"+tc.call)
+	tc.checkRuntime(t, rt)
+	checkQuery(t, q, tc.want)
+}
+
+func (tc controlCase) checkRuntime(t *testing.T, rt engine.Result) {
+	t.Helper()
+	if tc.runtime == "" {
+		if len(rt.Diagnostics) == 0 || rt.Diagnostics[0].Kind != diagnostic.Runtime {
+			t.Fatalf("expected runtime diagnostic, got %+v", rt.Diagnostics)
+		}
+		return
+	}
+	if len(rt.Diagnostics) != 0 || rt.Value == nil {
+		t.Fatalf("interpreter: %+v; want %s", rt, tc.runtime)
+	}
+	if rt.Value.Inspect() != tc.runtime {
+		t.Fatalf("interpreter: %s; want %s", rt.Value.Inspect(), tc.runtime)
 	}
 }
 
