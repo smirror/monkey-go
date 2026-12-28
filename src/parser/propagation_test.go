@@ -26,8 +26,11 @@ func TestHoleExpressionAndPostfixPropagation(t *testing.T) {
 	sum := program.Statements[0].(*ast.LetStatement).Value.(*ast.InfixExpression)
 	propagation := sum.Left.(*ast.PropagateExpression)
 	hole := propagation.Operand.(*ast.HoleExpression)
-	if hole.Name != "body_2" || hole.TokenLiteral() != "?" || hole.String() != "?body_2" {
-		t.Fatalf("unexpected hole: %+v", hole)
+	if hole.Name != "body_2" || hole.TokenLiteral() != "?" {
+		t.Fatalf("unexpected hole name %q or token %q", hole.Name, hole.TokenLiteral())
+	}
+	if got := hole.String(); got != "?body_2" {
+		t.Fatalf("hole rendered as %q", got)
 	}
 	checkSpanText(t, hole.Token.Span, "?")
 	checkSpanText(t, hole.Span(), "?body_2")

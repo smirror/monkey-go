@@ -159,17 +159,26 @@ func TestDiscardedMacroHolesRejectSubmission(t *testing.T) {
 
 func TestDiscardedHoleDoesNotMaskTypeInference(t *testing.T) {
 	result := AnalyzeTypes("quote.mk", `macro first(x,y) quote { unquote(x) }; let a:i64=first(?value, ?unused)`)
-	if result.Next != nil || len(result.Diagnostics) != 2 ||
-		!strings.Contains(result.Diagnostics[0].Message, "typed hole ?value: expected i64") ||
-		!strings.Contains(result.Diagnostics[1].Message, "typed hole ?unused") {
-		t.Fatal(result.Diagnostics)
+	if result.Next != nil {
+		t.Fatal("accepted submission with unresolved holes")
 	}
+	assertHoleDiagnostics(t, result.Diagnostics, "typed hole ?value: expected i64", "typed hole ?unused")
 }
 
 func TestCheckReportsEachSplicedHoleOnce(t *testing.T) {
 	reports := Check("quote.mk", `macro pair(x) quote { [unquote(x), unquote(x)] }; pair(?first); ?second`)
-	if len(reports) != 2 || !strings.Contains(reports[0].Message, "?first") || !strings.Contains(reports[1].Message, "?second") {
-		t.Fatal(reports)
+	assertHoleDiagnostics(t, reports, "typed hole ?first", "typed hole ?second")
+}
+
+func assertHoleDiagnostics(t *testing.T, reports []diagnostic.Diagnostic, want ...string) {
+	t.Helper()
+	if len(reports) != len(want) {
+		t.Fatalf("want %d hole diagnostics, got %+v", len(want), reports)
+	}
+	for i, message := range want {
+		if reports[i].Kind != typecheck.DiagnosticKind || !strings.Contains(reports[i].Message, message) {
+			t.Errorf("diagnostic %d: want type error containing %q, got %+v", i, message, reports[i])
+		}
 	}
 }
 

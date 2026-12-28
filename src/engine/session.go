@@ -86,7 +86,7 @@ func (s *Session) Execute(filename, source string) Result {
 	if s.typedState != nil {
 		return s.executeTyped(filename, source)
 	}
-	program, diagnostics := prepareUntyped(filename, source, s.macroEnv)
+	program, diagnostics := prepareUntyped(token.Source{Name: filename, Text: source}, s.macroEnv)
 	if len(diagnostics) != 0 {
 		return Result{Diagnostics: diagnostics}
 	}
@@ -100,19 +100,19 @@ func (s *Session) Execute(filename, source string) Result {
 // Check parses and expands source in a fresh macro environment and rejects
 // unresolved holes. It does not evaluate, check types or resolve names.
 func Check(filename, source string) []diagnostic.Diagnostic {
-	_, diagnostics := prepareUntyped(filename, source, object.NewEnvironment())
+	_, diagnostics := prepareUntyped(token.Source{Name: filename, Text: source}, object.NewEnvironment())
 	return diagnostics
 }
 
 // Dynamic sessions skip type checking. Reject every source hole before
 // registering macros or evaluating any part of the program.
-func prepareUntyped(filename, source string, macros *object.Environment) (*ast.Program, []diagnostic.Diagnostic) {
-	program, _, reports := prepare(filename, source, macros, false)
+func prepareUntyped(source token.Source, macros *object.Environment) (*ast.Program, []diagnostic.Diagnostic) {
+	program, _, reports := prepare(source, macros, false)
 	return program, reports
 }
 
-func prepare(filename, source string, macros *object.Environment, typed bool) (*ast.Program, []*ast.HoleExpression, []diagnostic.Diagnostic) {
-	p := parser.New(lexer.NewWithFilename(filename, source))
+func prepare(source token.Source, macros *object.Environment, typed bool) (*ast.Program, []*ast.HoleExpression, []diagnostic.Diagnostic) {
+	p := parser.New(lexer.NewWithFilename(source.Name, source.Text))
 	program := p.ParseProgram()
 	if diagnostics := p.Diagnostics(); len(diagnostics) != 0 {
 		return nil, nil, diagnostics

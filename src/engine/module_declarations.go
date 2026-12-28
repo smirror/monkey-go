@@ -12,7 +12,7 @@ import (
 // the same rules as a handwritten map. Do this only on import: checking the
 // source file directly must not treat a heterogeneous namespace as a value.
 func prepareModule(name modulePath, source string, typed bool) (*ast.Program, []*ast.HoleExpression, []diagnostic.Diagnostic) {
-	program, holes, reports := prepare(string(name), source, object.NewEnvironment(), typed)
+	program, holes, reports := prepare(token.Source{Name: string(name), Text: source}, object.NewEnvironment(), typed)
 	if len(reports) != 0 || len(program.Exports) == 0 {
 		return program, holes, reports
 	}

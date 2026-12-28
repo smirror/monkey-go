@@ -18,8 +18,14 @@ if (false) { ?body } else { 0 }`)
 	} {
 		t.Run(strings.Join(args[:len(args)-1], " "), func(t *testing.T) {
 			out, reports := assertTypedCommand(t, args, "", ExitFailure)
-			if out != "" || !strings.Contains(reports, path+":3:14: type error:") || strings.Count(reports, "typed hole ?body") != 1 {
-				t.Fatalf("stdout=%q stderr=%q", out, reports)
+			if out != "" {
+				t.Fatalf("unexpected program output: %q", out)
+			}
+			if !strings.Contains(reports, path+":3:14: type error:") {
+				t.Fatalf("missing located type error: %q", reports)
+			}
+			if strings.Count(reports, "typed hole ?body") != 1 {
+				t.Fatalf("want one hole diagnostic: %q", reports)
 			}
 		})
 	}

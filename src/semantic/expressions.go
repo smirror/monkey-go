@@ -20,12 +20,6 @@ func (r *resolver) expression(node ast.Expression, ctx context) {
 		r.expression(node.Right, ctx)
 	case *ast.InfixExpression:
 		r.infix(node, ctx)
-	case *ast.IfExpression:
-		r.conditional(node, ctx)
-	case *ast.MatchExpression:
-		r.matchExpression(node, ctx)
-	case *ast.FunctionLiteral:
-		r.function(node, ctx)
 	default:
 		r.composite(node, ctx)
 	}
@@ -33,6 +27,12 @@ func (r *resolver) expression(node ast.Expression, ctx context) {
 
 func (r *resolver) composite(node ast.Expression, ctx context) {
 	switch node := node.(type) {
+	case *ast.IfExpression:
+		r.conditional(node, ctx)
+	case *ast.MatchExpression:
+		r.matchExpression(node, ctx)
+	case *ast.FunctionLiteral:
+		r.function(node, ctx)
 	case *ast.CallExpression:
 		r.call(node, ctx)
 	case *ast.PropagateExpression:

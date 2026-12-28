@@ -15,11 +15,16 @@ func TestTypedHolePublicationAndRepair(t *testing.T) {
 		t.Fatal(problems)
 	}
 	problem := problems[0].(fields)
+	if problem["severity"] != float64(1) {
+		t.Fatalf("want error severity: %v", problem)
+	}
 	message := problem["message"].(string)
+	if !strings.Contains(message, "typed hole ?body: expected T; in scope:") || !strings.Contains(message, "x: T") {
+		t.Fatalf("missing expected type or binding: %q", message)
+	}
 	site := problem["range"].(fields)
-	if problem["severity"] != float64(1) || !strings.Contains(message, "typed hole ?body: expected T; in scope:") ||
-		!strings.Contains(message, "x: T") || site["start"].(fields)["character"] != float64(22) || site["end"].(fields)["character"] != float64(27) {
-		t.Fatal(problem)
+	if site["start"].(fields)["character"] != float64(22) || site["end"].(fields)["character"] != float64(27) {
+		t.Fatalf("wrong hole range: %v", site)
 	}
 	if after := diagnostics(t, out[2]); len(after) != 0 {
 		t.Fatal(after)

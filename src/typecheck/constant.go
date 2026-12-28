@@ -49,6 +49,21 @@ func (c *checker) constantDeclaration(node *ast.LetStatement, ret *returns) *typ
 		c.errorAt(failure.Span, "%s", failure.Message)
 		return nil
 	}
+	actual := c.constantInitializerType(node, ret)
+	if actual == nil {
+		return nil
+	}
+	folded, failure := consteval.FoldReferences(node.Value, lookup, c.materializeConstant, c.checkedConstantConversion, c.checkedConstantMember)
+	if failure != nil {
+		c.errorAt(failure.Span, "constant evaluation: %s", failure.Message)
+		return nil
+	}
+	c.bind(node.Name, actual)
+	c.constants[c.binding(node.Name)] = folded
+	return actual
+}
+
+func (c *checker) constantInitializerType(node *ast.LetStatement, ret *returns) *types.Type {
 	before := len(c.result.Diagnostics)
 	expected := c.annotation(node.Name.Annotation)
 	actual := c.expression(node.Value, expected, ret)
@@ -59,17 +74,10 @@ func (c *checker) constantDeclaration(node *ast.LetStatement, ret *returns) *typ
 	if len(c.result.Diagnostics) != before || actual == nil {
 		return nil
 	}
-	if !c.resolvedConstant(node,actual) {
+	if !c.resolvedConstant(node, actual) {
 		c.errorAt(node.Span(), "cannot infer const type; provide an annotation")
 		return nil
 	}
-	folded,failure:=consteval.FoldReferences(node.Value, lookup, c.materializeConstant, c.checkedConstantConversion, c.checkedConstantMember)
-	if failure != nil {
-		c.errorAt(failure.Span, "constant evaluation: %s", failure.Message)
-		return nil
-	}
-	c.bind(node.Name, actual)
-	c.constants[c.binding(node.Name)] = folded
 	return actual
 }
 

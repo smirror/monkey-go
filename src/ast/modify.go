@@ -232,6 +232,18 @@ func copyLiteral(node Expression, visit Modifier) Expression {
 		return copyIdentifier(n, visit)
 	case *HoleExpression:
 		return copyValue(n)
+	case *UnitLiteral:
+		return copyValue(n)
+	case *Boolean:
+		return copyValue(n)
+	case *StringLiteral:
+		return copyValue(n)
+	}
+	return copyNumericLiteral(node)
+}
+
+func copyNumericLiteral(node Expression) Expression {
+	switch n := node.(type) {
 	case *IntegerLiteral:
 		return copyValue(n)
 	case *WideIntegerLiteral:
@@ -239,12 +251,6 @@ func copyLiteral(node Expression, visit Modifier) Expression {
 	case *FloatLiteral:
 		return copyValue(n)
 	case *FixedLiteral:
-		return copyValue(n)
-	case *UnitLiteral:
-		return copyValue(n)
-	case *Boolean:
-		return copyValue(n)
-	case *StringLiteral:
 		return copyValue(n)
 	}
 	return node

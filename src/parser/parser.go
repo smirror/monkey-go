@@ -88,6 +88,12 @@ func prefixParseFn(t token.TokenType) func(*Parser) ast.Expression {
 		return (*Parser).parsePrefixExpression
 	case token.LPAREN:
 		return (*Parser).parseGroupedExpression
+	}
+	return blockParseFn(t)
+}
+
+func blockParseFn(t token.TokenType) func(*Parser) ast.Expression {
+	switch t {
 	case token.IF:
 		return (*Parser).parseIfExpression
 	case token.MATCH:
