@@ -63,6 +63,7 @@ type encoder struct {
 	layouts map[types.ID]layout
 	registering map[types.ID]int
 	pending []pendingLayout
+	predicates *groupPredicates
 	substitution map[types.ID]*types.Type
 	propagation *propagationFlow
 	controlResult *types.Type

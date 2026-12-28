@@ -77,21 +77,40 @@ func (e *encoder) declareGroup(group []pendingLayout) error {
 	}
 	fmt.Fprintf(&e.out, "(declare-datatypes (%s) (%s))\n", strings.Join(sorts, " "), strings.Join(bodies, " "))
 	codecs := e.declareCodecs(group)
-	var signatures, definitions []string
+	e.predicates = &groupPredicates{}
 	for _, m := range group {
 		l := e.layouts[m.typ.ID()]
 		valid, err := e.validStorage(m.typ, l)
 		if err != nil {
 			return err
 		}
-		equal, err := e.equalFields(l, "x", "y")
+		equal, err := e.equalStorage(m.typ, l)
 		if err != nil {
 			return err
 		}
-		signatures = append(signatures, fmt.Sprintf("(ok%s ((x %s)) Bool)", l.name, l.name), fmt.Sprintf("(eq%s ((x %s) (y %s)) Bool)", l.name, l.name, l.name))
-		definitions = append(definitions, valid, equal)
+		e.predicates.add(fmt.Sprintf("(ok%s ((x %s)) Bool)", l.name, l.name), valid)
+		e.predicates.add(fmt.Sprintf("(eq%s ((x %s) (y %s)) Bool)", l.name, l.name, l.name), equal)
 	}
-	fmt.Fprintf(&e.out, "(define-funs-rec (%s) (%s))\n", strings.Join(signatures, " "), strings.Join(definitions, " "))
+	fmt.Fprintf(&e.out, "(define-funs-rec (%s) (%s))\n", strings.Join(e.predicates.signatures, " "), strings.Join(e.predicates.definitions, " "))
+	e.predicates = nil
 	e.exposeCollections(group, codecs)
 	return nil
+}
+
+// A heterogeneous list comparison may in turn compare elements from the
+// current cycle, so its definition belongs in the same recursive group.
+type groupPredicates struct {
+	signatures, definitions []string
+}
+
+func (p *groupPredicates) add(signature, body string) {
+	p.signatures = append(p.signatures, signature)
+	p.definitions = append(p.definitions, body)
+}
+
+func (e *encoder) equalStorage(t *types.Type, l layout) (string, error) {
+	if t.Kind() == types.Union {
+		return e.equalUnionCases(t, "x", t, "y")
+	}
+	return e.equalFields(l, "x", "y")
 }

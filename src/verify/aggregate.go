@@ -174,14 +174,18 @@ func (e *encoder) equalValue(t *types.Type,a,b string) (string,error) {
 	if t.Kind()==types.Defined{return e.equalValue(t.DefinedBase(),a,b)}
 	if t.Kind()==types.Float {return app("fp.eq",a,b),nil}
 	if scalar(t) {return app("=",a,b),nil}
+	return e.equalComposite(t,a,b)
+}
+
+func (e *encoder) equalComposite(t *types.Type,a,b string) (string,error) {
 	if identityOnly(t) || t.Kind() == types.String {return app("=",a,b),nil}
-	if t.Kind()==types.Union {return e.equalAcross(t,a,t,b)}
 	l:=e.layouts[t.ID()]
 	if l.recursive {
 		// Equality of identical SMT terms is sufficient for all valid values.
 		// The recursive branch also equates e.g. -0.0 and 0.0.
 		return app("or", app("=",a,b), app("eq"+l.name,a,b)),nil
 	}
+	if t.Kind()==types.Union {return e.equalUnionCases(t,a,t,b)}
 	if t.Kind()==types.HashMap {return e.equalMap(t,a,b)}
 	if t.Kind()==types.Array {return e.equalSequence(t,a,b)}
 	return e.equalFields(l,a,b)
