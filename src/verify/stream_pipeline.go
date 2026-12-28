@@ -33,6 +33,10 @@ func (m *streamModel) freshID() string {
 	return strconv.Itoa(m.serial)
 }
 
+func (m *streamModel) newPipe(cursor *streamCursor, limited string) *streamPipe {
+	return &streamPipe{streamCursor: cursor, id: m.freshID(), limited: limited, eof: "false"}
+}
+
 func (f streamFrame) pipeline(node ast.Expression) (*streamPipe, error) {
 	if err := f.charge(); err != nil {
 		return nil, err
@@ -45,7 +49,7 @@ func (f streamFrame) pipeline(node ast.Expression) (*streamPipe, error) {
 	case *ast.CallExpression:
 		if f.inputFactory(n) {
 			c := &streamCursor{id: f.freshID(), owner: "0", closed: "false"}
-			return &streamPipe{streamCursor: c, id: f.freshID(), limited: "false", eof: "false"}, nil
+			return f.newPipe(c, "false"), nil
 		}
 		if field := f.intrinsicField(n); field != nil && f.nodeType(field.Left).Kind() == types.Stream {
 			return f.extend(n, field)
@@ -65,10 +69,18 @@ func (f streamFrame) inputFactory(n *ast.CallExpression) bool {
 
 func streamCallback(n *ast.CallExpression) (*ast.FunctionLiteral, error) {
 	fn, ok := n.Arguments[0].(*ast.FunctionLiteral)
-	if !ok || fn.Contract != nil || len(fn.Parameters) != 1 || fn.Parameters[0].ByName || fn.Parameters[0].Mutable {
+	if !ok || !validStreamCallback(fn) {
 		return nil, unsupported(n, "stream callback must be an inline function with one eager immutable parameter")
 	}
 	return fn, nil
+}
+
+func validStreamCallback(fn *ast.FunctionLiteral) bool {
+	if fn.Contract != nil || len(fn.Parameters) != 1 {
+		return false
+	}
+	param := fn.Parameters[0]
+	return !param.ByName && !param.Mutable
 }
 
 func (f streamFrame) extend(n *ast.CallExpression, field *ast.FieldExpression) (*streamPipe, error) {
@@ -76,31 +88,44 @@ func (f streamFrame) extend(n *ast.CallExpression, field *ast.FieldExpression) (
 	if err != nil {
 		return nil, err
 	}
-	p := &streamPipe{streamCursor: base.streamCursor, id: f.freshID(), limited: base.limited, eof: "false"}
+	p := f.newPipe(base.streamCursor, base.limited)
 	stage := streamStage{kind: field.Name.Literal}
 	switch stage.kind {
 	case "take":
-		count, err := f.value(n.Arguments[0])
-		if err != nil {
-			return nil, err
-		}
-		f.requireWhen(f.path, all(count.safe, app(">=", count.value, "0")))
-		stage.remaining = count.value
-		p.limited = f.guard(any(p.limited, app("=", count.value, "0")))
+		stage.remaining, err = f.takeLimit(n.Arguments[0], p)
 	case "filter", "map":
-		stage.fn, err = streamCallback(n)
-		if err != nil {
-			return nil, err
-		}
-		stage.result = f.nodeType(stage.fn).Arguments()[0]
-		if err := f.register(stage.result); err != nil {
-			return nil, unsupported(n, err.Error())
-		}
+		err = f.bindTransform(n, &stage)
 	default:
 		return nil, unsupported(n, "stream transformation")
 	}
+	if err != nil {
+		return nil, err
+	}
 	p.stages = append(slices.Clone(base.stages), stage)
 	return p, nil
+}
+
+func (f streamFrame) takeLimit(node ast.Expression, p *streamPipe) (string, error) {
+	count, err := f.value(node)
+	if err != nil {
+		return "", err
+	}
+	f.requireWhen(f.path, all(count.safe, app(">=", count.value, "0")))
+	p.limited = f.guard(any(p.limited, app("=", count.value, "0")))
+	return count.value, nil
+}
+
+func (f streamFrame) bindTransform(n *ast.CallExpression, s *streamStage) error {
+	fn, err := streamCallback(n)
+	if err != nil {
+		return err
+	}
+	s.fn = fn
+	s.result = f.nodeType(fn).Arguments()[0]
+	if err := f.register(s.result); err != nil {
+		return unsupported(n, err.Error())
+	}
+	return nil
 }
 
 // A rejected item does not reach subsequent stages. A last item still
@@ -112,8 +137,7 @@ func (f streamFrame) transform(p *streamPipe, item term, keep string) (term, str
 		}
 		s := &p.stages[i]
 		if s.kind == "take" {
-			f.assignInt(&s.remaining, keep, app("-", s.remaining, "1"))
-			p.limited = f.guard(any(p.limited, app("=", s.remaining, "0")))
+			f.advanceLimit(p, s, keep)
 			continue
 		}
 		v, err := f.stageValue(s, item, keep)
@@ -127,6 +151,11 @@ func (f streamFrame) transform(p *streamPipe, item term, keep string) (term, str
 		}
 	}
 	return item, keep, nil
+}
+
+func (m *streamModel) advanceLimit(p *streamPipe, s *streamStage, keep string) {
+	m.assignInt(&s.remaining, keep, app("-", s.remaining, "1"))
+	p.limited = m.guard(any(p.limited, app("=", s.remaining, "0")))
 }
 
 func (f streamFrame) stageValue(s *streamStage, item term, keep string) (term, error) {

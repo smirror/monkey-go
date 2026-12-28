@@ -59,7 +59,10 @@ func streamRuntime(t *testing.T, src string, input func() *programio.Lines, want
 	for name, r := range map[string]engine.Result{"interp": interp.Execute("stream.mk", src+";f()"), "vm": machine.Execute("stream.mk", src+";f()")} {
 		switch want {
 		case "true", "false":
-			if len(r.Diagnostics) != 0 || r.Value == nil || r.Value.Inspect() != want {
+			if len(r.Diagnostics) != 0 {
+				t.Fatalf("%s: unexpected diagnostics: %v", name, r.Diagnostics)
+			}
+			if r.Value == nil || r.Value.Inspect() != want {
 				t.Fatalf("%s: want %s, got %+v", name, want, r)
 			}
 		default:

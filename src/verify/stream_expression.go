@@ -18,6 +18,17 @@ type streamFrame struct {
 	inStage bool
 }
 
+// State writes and safety obligations share the same SMT path guards.
+func (m *streamModel) guard(value string) string { return m.define("Bool", value) }
+
+func (m *streamModel) requireWhen(path, safe string) {
+	m.safe = m.guard(all(m.safe, app("=>", path, safe)))
+}
+
+func (m *streamModel) assignInt(dst *string, path, value string) {
+	*dst = m.define("Int", app("ite", path, value, *dst))
+}
+
 func (f streamFrame) child(path string) streamFrame {
 	f.path = path
 	f.values = maps.Clone(f.values)
@@ -144,9 +155,15 @@ func (f streamFrame) predicateValue(n *ast.InfixExpression) (term, error) {
 	if err != nil {
 		return term{}, err
 	}
-	if n.Operator != "==" && n.Operator != "!=" {
+	switch n.Operator {
+	case "==", "!=":
+		return f.equality(n, a, b)
+	default:
 		return f.compare(n, types.Bool, a, b)
 	}
+}
+
+func (f streamFrame) equality(n *ast.InfixExpression, a, b term) (term, error) {
 	equal, err := f.compareAggregate(n, a, b)
 	if err != nil {
 		return term{}, err
@@ -173,12 +190,22 @@ func (f streamFrame) shortCircuit(n *ast.InfixExpression, a term) (term, error) 
 }
 
 func (f streamFrame) intrinsicField(n *ast.CallExpression) *ast.FieldExpression {
-	a := f.analysis
 	field := f.callField(n)
-	if field == nil || a.MethodCalls[n] != 0 || a.ConstraintCalls[n] != nil || a.ImportedMethodCalls[n].Signature != nil || a.TypeMembers[field] {
+	if field == nil || f.analysis.TypeMembers[field] {
+		return nil
+	}
+	if f.hasMethodBinding(n) {
 		return nil
 	}
 	return field
+}
+
+func (f streamFrame) hasMethodBinding(n *ast.CallExpression) bool {
+	a := f.analysis
+	if a.MethodCalls[n] != 0 || a.ConstraintCalls[n] != nil {
+		return true
+	}
+	return a.ImportedMethodCalls[n].Signature != nil
 }
 
 func (f streamFrame) method(n *ast.CallExpression, field *ast.FieldExpression, t *types.Type) (term, error) {
@@ -193,13 +220,21 @@ func (f streamFrame) method(n *ast.CallExpression, field *ast.FieldExpression, t
 	if err != nil {
 		return term{}, err
 	}
+	args, err := f.arguments(n.Arguments)
+	if err != nil {
+		return term{}, err
+	}
+	return f.collectionCall(n, r, args, t)
+}
+
+func (f streamFrame) arguments(nodes []ast.Expression) ([]term, error) {
 	var args []term
-	for _, arg := range n.Arguments {
+	for _, arg := range nodes {
 		v, err := f.value(arg)
 		if err != nil {
-			return term{}, err
+			return nil, err
 		}
 		args = append(args, v)
 	}
-	return f.collectionCall(n, r, args, t)
+	return args, nil
 }

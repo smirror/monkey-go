@@ -26,7 +26,7 @@ func (m *streamModel) finish(p *streamPipe, path string) {
 	closing := m.guard(all(path, app("not", p.closed)))
 	p.closed = m.guard(any(p.closed, closing))
 	m.assignInt(&m.lease, closing, "0")
-	if m.contract.Owned || m.contract.CloseError {
+	if m.contract.ownsInput() {
 		m.released = m.guard(any(m.released, closing))
 	}
 }
@@ -71,18 +71,24 @@ func (f streamFrame) terminal(p *streamPipe, n *ast.CallExpression, name string,
 	return f.enter(p, fn, name, t)
 }
 
+// During a transformation every open cursor either is reading or
+// competes for its input. Don't recursively expand its pipeline.
+func (f streamFrame) reservationError(p *streamPipe, name string) string {
+	switch {
+	case f.contract.Unavailable && name != "close":
+		return "input_unavailable"
+	case f.inStage, name == "use" && p.scoped:
+		return "stream_busy"
+	default:
+		return ""
+	}
+}
+
 func (f streamFrame) enter(p *streamPipe, fn *ast.FunctionLiteral, name string, t *types.Type) (term, error) {
 	closed := p.closed
 	prior := f.closedResult(p, name, t)
-	denied := f.failure(t, "stream_busy")
-	unavailable := f.contract.Unavailable && name != "close"
-	if unavailable {
-		denied = f.failure(t, "input_unavailable")
-	}
-	// During a transformation every open cursor either is reading or
-	// competes for its input. Don't recursively expand its pipeline.
-	if f.inStage || (name == "use" && p.scoped) || unavailable {
-		return f.result(t, app("ite", closed, prior, denied), "true"), nil
+	if code := f.reservationError(p, name); code != "" {
+		return f.result(t, app("ite", closed, prior, f.failure(t, code)), "true"), nil
 	}
 	busy := f.guard(f.busy(p, name))
 	f.path = f.guard(all(f.path, app("not", closed), app("not", busy)))
@@ -90,7 +96,7 @@ func (f streamFrame) enter(p *streamPipe, fn *ast.FunctionLiteral, name string, 
 	if err != nil {
 		return term{}, err
 	}
-	return f.result(t, app("ite", closed, prior, app("ite", busy, denied, v)), "true"), nil
+	return f.result(t, app("ite", closed, prior, app("ite", busy, f.failure(t, "stream_busy"), v)), "true"), nil
 }
 
 func (f streamFrame) reserved(p *streamPipe, fn *ast.FunctionLiteral, name string, t *types.Type) (string, error) {

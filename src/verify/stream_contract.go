@@ -51,6 +51,8 @@ type streamModel struct {
 	serial                        int
 }
 
+func (c StreamContract) ownsInput() bool { return c.Owned || c.CloseError }
+
 func (c StreamContract) validate() error {
 	switch c.End {
 	case "eof", "io_error", "invalid_utf8", "cancelled", "unknown":
@@ -60,7 +62,10 @@ func (c StreamContract) validate() error {
 	if len(c.Lines) > 32 {
 		return fmt.Errorf("stream contract exceeds 32 lines")
 	}
-	if c.Unavailable && (c.Owned || c.CloseError || len(c.Lines) != 0) {
+	if !c.Unavailable {
+		return nil
+	}
+	if c.ownsInput() || len(c.Lines) != 0 {
 		return fmt.Errorf("stream contract conflicts with missing permission")
 	}
 	return nil
@@ -111,10 +116,7 @@ func (m *streamModel) buildStream(fn function, options Options) (Query, error) {
 	if err != nil {
 		return Query{}, err
 	}
-	frame := streamFrame{streamModel: m, path: "true", values: make(bindings), pipes: make(map[semantic.BindingID]*streamPipe)}
-	for i, p := range fn.node.Parameters {
-		frame.values[m.analysis.Declarations[p]] = args[i]
-	}
+	frame := m.initialFrame(fn, args)
 	body, err := frame.blockValue(fn.node.Body, fn.typ.Arguments()[0])
 	if err != nil {
 		return Query{}, err
@@ -123,16 +125,18 @@ func (m *streamModel) buildStream(fn function, options Options) (Query, error) {
 	if err != nil {
 		return Query{}, err
 	}
+	return m.query(m.streamViolation(pre, body, post), inputs), nil
+}
+
+func (m *streamModel) initialFrame(fn function, args []term) streamFrame {
+	frame := streamFrame{streamModel: m, path: "true", values: make(bindings), pipes: make(map[semantic.BindingID]*streamPipe)}
+	for i, p := range fn.node.Parameters {
+		frame.values[m.analysis.Declarations[p]] = args[i]
+	}
+	return frame
+}
+
+func (m *streamModel) streamViolation(pre, body, post term) string {
 	goal := all(m.safe, body.safe, post.safe, post.value)
-	return m.query(any(app("not", pre.safe), all(pre.value, app("not", goal))), inputs), nil
-}
-
-func (m *streamModel) guard(value string) string { return m.define("Bool", value) }
-
-func (m *streamModel) requireWhen(path, safe string) {
-	m.safe = m.guard(all(m.safe, app("=>", path, safe)))
-}
-
-func (m *streamModel) assignInt(dst *string, path, value string) {
-	*dst = m.define("Int", app("ite", path, value, *dst))
+	return any(app("not", pre.safe), all(pre.value, app("not", goal)))
 }

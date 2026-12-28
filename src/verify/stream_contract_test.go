@@ -3,6 +3,7 @@ package verify_test
 import (
 	"context"
 	"monkey-go/src/engine"
+	"monkey-go/src/typecheck"
 	"monkey-go/src/verify"
 	"os"
 	"os/exec"
@@ -14,12 +15,18 @@ import (
 
 var streamOpts = verify.Options{Function: "f", Prove: true}
 
-func streamQuery(t *testing.T, src string, c verify.StreamContract) verify.Query {
+func streamChecked(t *testing.T, src string) *typecheck.Result {
 	t.Helper()
 	checked := engine.AnalyzeTypes("stream.mk", src)
 	if len(checked.Diagnostics) != 0 {
 		t.Fatalf("%s: %v", src, checked.Diagnostics)
 	}
+	return checked
+}
+
+func streamQuery(t *testing.T, src string, c verify.StreamContract) verify.Query {
+	t.Helper()
+	checked := streamChecked(t, src)
 	if _, err := verify.Build(checked, streamOpts); err == nil {
 		t.Fatal("ordinary verification accepted a stream")
 	}
@@ -110,24 +117,25 @@ func TestStreamSymbolicSafety(t *testing.T) {
 	}
 }
 
+func rejectStreamQuery(t *testing.T, checked *typecheck.Result, opts verify.Options, c verify.StreamContract) {
+	t.Helper()
+	if _, err := verify.BuildWithStream(checked, opts, c); err == nil {
+		t.Fatalf("accepted unsupported stream query: options=%+v end=%q", opts, c.End)
+	}
+}
+
 func TestStreamContractBoundary(t *testing.T) {
-	valid := engine.AnalyzeTypes("stream.mk", `fn f(){inputStream().next().isOk()}`)
+	valid := streamChecked(t, `fn f(){inputStream().next().isOk()}`)
 	for _, c := range []verify.StreamContract{
 		{}, {End: "maybe"}, {End: "eof", Lines: []string{"\xff"}}, {End: "eof", Lines: []string{"a\nb"}}, {End: "eof", Lines: make([]string, 33)},
 		{End: "eof", Lines: []string{strings.Repeat("a", 4096)}}, {End: "eof", Lines: []string{strings.Repeat("b", 4097)}}, {End: "eof", Unavailable: true, CloseError: true},
 	} {
-		if _, err := verify.BuildWithStream(valid, streamOpts, c); err == nil {
-			t.Fatal("accepted invalid or over-budget stream contract")
-		}
+		rejectStreamQuery(t, valid, streamOpts, c)
 	}
 	input := verify.StreamContract{End: "eof", Lines: []string{"a"}}
-	if _, err := verify.BuildWithStream(nil, streamOpts, input); err == nil {
-		t.Fatal("missing analysis")
-	}
+	rejectStreamQuery(t, nil, streamOpts, input)
 	for _, opts := range []verify.Options{{Function: "missing"}, {Function: "f", Requires: "missing"}, {Function: "f", Ensures: "missing"}} {
-		if _, err := verify.BuildWithStream(valid, opts, input); err == nil {
-			t.Fatal("missing function or contract")
-		}
+		rejectStreamQuery(t, valid, opts, input)
 	}
 }
 
@@ -154,13 +162,7 @@ func TestStreamRejectedPrograms(t *testing.T) {
 		`fn f(){!inputStream().take(input().unwrapOr(none()).unwrapOr("").len()).next().isOk()}`,
 	} {
 		t.Run(src, func(t *testing.T) {
-			checked := engine.AnalyzeTypes("stream.mk", src)
-			if len(checked.Diagnostics) != 0 {
-				t.Fatal(checked.Diagnostics)
-			}
-			if _, err := verify.BuildWithStream(checked, streamOpts, input); err == nil {
-				t.Fatal("accepted unsupported stream program")
-			}
+			rejectStreamQuery(t, streamChecked(t, src), streamOpts, input)
 		})
 	}
 }
@@ -180,13 +182,7 @@ func TestStreamEagerCallbackArgument(t *testing.T) {
 			c.Lines = []string{"a"}
 		}
 		src := factory + "fn f()->Bool{" + tc.body + "}"
-		checked := engine.AnalyzeTypes("stream.mk", src)
-		if len(checked.Diagnostics) != 0 {
-			t.Fatal(checked.Diagnostics)
-		}
-		if _, err := verify.BuildWithStream(checked, streamOpts, c); err == nil {
-			t.Fatal("discarded eager callback argument")
-		}
+		rejectStreamQuery(t, streamChecked(t, src), streamOpts, c)
 		streamParity(t, src, c, "division by zero")
 	}
 }
