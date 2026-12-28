@@ -2,6 +2,7 @@ package dependent
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -201,10 +202,8 @@ func infer(fn Pi, args []value) ([]normal, error) {
 		env[input.n] = args[i].length
 		seen[input.n] = true
 	}
-	for i, ok := range seen {
-		if !ok {
-			return nil, fmt.Errorf("cannot infer Nat %d", i)
-		}
+	if missing := slices.Index(seen, false); missing >= 0 {
+		return nil, fmt.Errorf("cannot infer Nat %d", missing)
 	}
 	return env, nil
 }
