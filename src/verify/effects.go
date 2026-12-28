@@ -37,7 +37,7 @@ func BuildWithEffects(checked *typecheck.Result, opts Options, effects EffectCon
 	if err != nil {
 		return Query{}, err
 	}
-	return e.effectQuery(fn, opts, scope, effects.AssumePrintSuccess)
+	return e.effectQuery(fn, opts, scope)
 }
 
 func (effects EffectContract) validate(fn function, opts Options) error {
@@ -53,7 +53,7 @@ func (effects EffectContract) validate(fn function, opts Options) error {
 	return nil
 }
 
-func (e *encoder) effectQuery(fn function, opts Options, scope effectScope, wantPrint bool) (Query, error) {
+func (e *encoder) effectQuery(fn function, opts Options, scope effectScope) (Query, error) {
 	args, inputs, err := e.declareInputs(scope.domain)
 	if err != nil {
 		return Query{}, err
@@ -62,7 +62,7 @@ func (e *encoder) effectQuery(fn function, opts Options, scope effectScope, want
 	if err != nil {
 		return Query{}, err
 	}
-	body, observations, err := e.effectBody(fn, scope, args, wantPrint)
+	body, observations, err := e.effectBody(fn, scope, args)
 	if err != nil {
 		return Query{}, err
 	}
@@ -80,7 +80,14 @@ type effectScope struct {
 	domain  function
 	ids     []semantic.BindingID
 	capture semantic.BindingID
-	start   int
+	tail    ast.BlockStatement
+	print   *effectPrint
+}
+
+// A selected print divides the target into two blocks sharing one environment.
+type effectPrint struct {
+	prefix ast.BlockStatement
+	call   *ast.CallExpression
 }
 
 func (e *encoder) resolveEffects(fn function, effects EffectContract) (effectScope, error) {
@@ -98,7 +105,14 @@ func (e *encoder) resolveEffects(fn function, effects EffectContract) (effectSco
 			return effectScope{}, err
 		}
 	}
-	return e.effectDomain(fn, capture, input)
+	scope, err := e.effectDomain(fn, capture, input)
+	if err != nil {
+		return effectScope{}, err
+	}
+	if effects.AssumePrintSuccess {
+		scope.print, err = e.splitEffectPrint(&scope.tail)
+	}
+	return scope, err
 }
 
 func (e *encoder) effectCapture(fn function, name string) (semantic.BindingID, error) {
@@ -109,14 +123,22 @@ func (e *encoder) effectCapture(fn function, name string) (semantic.BindingID, e
 	if !ok || b.Kind != semantic.GlobalBinding {
 		return 0, unsupported(fn.node, "expected a visible top-level capture: "+name)
 	}
-	frame := e.analysis.Frames[e.analysis.Functions[fn.node]]
-	if frame == nil || !frame.Captures[b.ID].ByCell {
-		return 0, unsupported(fn.node, "not captured by cell: "+name)
+	if !e.capturesMutableCell(fn, b) {
+		return 0, unsupported(fn.node, "not captured by mutable cell: "+name)
 	}
-	if !b.Mutable || !effectScalar(e.bindingType(b.ID)) {
-		return 0, unsupported(fn.node, "expected a mutable integer or Bool: "+name)
+	if !effectScalar(e.bindingType(b.ID)) {
+		return 0, unsupported(fn.node, "expected a captured integer or Bool: "+name)
 	}
 	return b.ID, nil
+}
+
+// A recursive function can also be captured by cell without being mutable.
+func (e *encoder) capturesMutableCell(fn function, b semantic.Binding) bool {
+	frame := e.analysis.Frames[e.analysis.Functions[fn.node]]
+	if frame == nil {
+		return false
+	}
+	return b.Mutable && frame.Captures[b.ID].ByCell
 }
 
 func effectScalar(t *types.Type) bool {
@@ -142,7 +164,7 @@ func (e *encoder) effectInput(block *ast.BlockStatement) (semantic.BindingID, er
 }
 
 func (e *encoder) effectDomain(fn function, capture, input semantic.BindingID) (effectScope, error) {
-	scope := effectScope{capture: capture}
+	scope := effectScope{capture: capture, tail: *fn.node.Body}
 	params := fn.typ.Parameters()
 	names := slices.Clone(fn.node.Parameters)
 	for _, p := range names {
@@ -162,7 +184,7 @@ func (e *encoder) effectDomain(fn function, capture, input semantic.BindingID) (
 	}
 	if input != 0 {
 		add(input, "input()")
-		scope.start = 1
+		scope.tail.Statements = scope.tail.Statements[1:]
 	}
 	typ, err := types.Callable(params, fn.typ.Arguments()[0])
 	if err != nil {
@@ -177,67 +199,25 @@ func (e *encoder) effectBuiltin(expr ast.Expression, name string, arity int) *as
 	if !ok || len(call.Arguments) != arity {
 		return nil
 	}
-	if e.checked.ConversionTarget(call) != nil {
-		return nil
-	}
-	id, ok := call.Function.(*ast.Identifier)
-	if !ok {
-		return nil
-	}
-	ref := e.analysis.References[id]
-	if ref.Access != semantic.BuiltinAccess || e.analysis.Bindings[ref.Binding].Symbol.Name != name {
+	if e.checked.ConversionTarget(call) != nil || !e.isEffectBuiltin(call.Function, name) {
 		return nil
 	}
 	return call
 }
 
-func (e *encoder) effectBody(fn function, scope effectScope, args []term, wantPrint bool) (term, []term, error) {
-	env := make(bindings)
-	for i, id := range scope.ids {
-		env[id] = args[i]
+func (e *encoder) isEffectBuiltin(fn ast.Expression, name string) bool {
+	id, ok := fn.(*ast.Identifier)
+	if !ok {
+		return false
 	}
-	e.active[fn.node] = 1
-	defer delete(e.active, fn.node)
-
-	block := *fn.node.Body
-	block.Statements = block.Statements[scope.start:]
-	var printed term
-	var err error
-	if wantPrint {
-		printed, err = e.throughPrint(&block, env)
-		if err != nil {
-			return term{}, nil, err
-		}
-	}
-	last, err := e.effectTail(&block, env)
-	if err != nil {
-		return term{}, nil, err
-	}
-	var observations []term
-	if scope.capture != 0 {
-		observations = append(observations, env[scope.capture])
-	}
-	if wantPrint {
-		last.safe = all(printed.safe, last.safe)
-		observations = append(observations, printed)
-	}
-	body, err := e.widen(fn.node, last, fn.typ.Arguments()[0])
-	return body, observations, err
+	ref := e.analysis.References[id]
+	return ref.Access == semantic.BuiltinAccess && e.analysis.Bindings[ref.Binding].Symbol.Name == name
 }
 
-// Only a final print can leave an empty tail, with Unit as the result.
-func (e *encoder) effectTail(block *ast.BlockStatement, env bindings) (term, error) {
-	if len(block.Statements) == 0 {
-		return controlUnit("true"), nil
-	}
-	return e.block(block, env, true, true)
-}
-
-// Consume the prefix of a private block copy and snapshot the argument at
-// the write, not at function exit. All other statements, including nested
-// or additional I/O, go through the ordinary rejecting encoder.
-func (e *encoder) throughPrint(block *ast.BlockStatement, env bindings) (term, error) {
-	for i, stmt := range block.Statements {
+// Split a private block copy at the first standalone print. Nested and
+// additional I/O remain in the blocks for the ordinary encoder to reject.
+func (e *encoder) splitEffectPrint(tail *ast.BlockStatement) (*effectPrint, error) {
+	for i, stmt := range tail.Statements {
 		expr, ok := stmt.(*ast.ExpressionStatement)
 		if !ok {
 			continue
@@ -246,22 +226,80 @@ func (e *encoder) throughPrint(block *ast.BlockStatement, env bindings) (term, e
 		if call == nil {
 			continue
 		}
-		prefix := *block
-		prefix.Statements = block.Statements[:i]
-		block.Statements = block.Statements[i+1:]
-		before, err := e.block(&prefix, env, false, true)
-		if err != nil {
-			return term{}, err
-		}
-		value, err := e.expression(call.Arguments[0], env)
-		if err != nil {
-			return term{}, err
-		}
-		if !effectScalar(value.typ) && value.typ.Kind() != types.String {
-			return term{}, unsupported(call, "print contract requires an integer, Bool or String")
-		}
-		value.safe = all(before.safe, value.safe)
-		return value, nil
+		prefix := *tail
+		prefix.Statements = tail.Statements[:i]
+		tail.Statements = tail.Statements[i+1:]
+		return &effectPrint{prefix: prefix, call: call}, nil
 	}
-	return term{}, unsupported(block, "expected one standalone builtin print(value)")
+	return nil, unsupported(tail, "expected one standalone builtin print(value)")
+}
+
+func (scope effectScope) bind(args []term) bindings {
+	env := make(bindings, len(scope.ids))
+	for i, id := range scope.ids {
+		env[id] = args[i]
+	}
+	return env
+}
+
+// Preserve the external postcondition order, even when the print precedes
+// the final assignment to the captured binding.
+func (scope effectScope) observations(env bindings, printed term) []term {
+	var values []term
+	if scope.capture != 0 {
+		values = append(values, env[scope.capture])
+	}
+	if scope.print != nil {
+		values = append(values, printed)
+	}
+	return values
+}
+
+func (e *encoder) effectBody(fn function, scope effectScope, args []term) (term, []term, error) {
+	env := scope.bind(args)
+	e.active[fn.node] = 1
+	defer delete(e.active, fn.node)
+
+	var printed term
+	var err error
+	if scope.print != nil {
+		printed, err = e.throughPrint(scope.print, env)
+		if err != nil {
+			return term{}, nil, err
+		}
+	}
+	last, err := e.effectTail(&scope.tail, env)
+	if err != nil {
+		return term{}, nil, err
+	}
+	if scope.print != nil {
+		last.safe = all(printed.safe, last.safe)
+	}
+	body, err := e.widen(fn.node, last, fn.typ.Arguments()[0])
+	return body, scope.observations(env, printed), err
+}
+
+// Snapshot the argument at the write, not at function exit.
+func (e *encoder) throughPrint(site *effectPrint, env bindings) (term, error) {
+	before, err := e.block(&site.prefix, env, false, true)
+	if err != nil {
+		return term{}, err
+	}
+	value, err := e.expression(site.call.Arguments[0], env)
+	if err != nil {
+		return term{}, err
+	}
+	if !effectScalar(value.typ) && value.typ.Kind() != types.String {
+		return term{}, unsupported(site.call, "print contract requires an integer, Bool or String")
+	}
+	value.safe = all(before.safe, value.safe)
+	return value, nil
+}
+
+// Only a final print can leave an empty tail, with Unit as the result.
+func (e *encoder) effectTail(block *ast.BlockStatement, env bindings) (term, error) {
+	if len(block.Statements) == 0 {
+		return controlUnit("true"), nil
+	}
+	return e.block(block, env, true, true)
 }
