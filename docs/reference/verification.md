@@ -587,11 +587,15 @@ Cross-type equality requiring different recursive storage layouts still
 fails at query construction, for example comparing `x.children` of type
 `{i64:Tree}` with `{u8:Tree}`. Extending this needs an extensional relation
 between the layouts, including absence outside the narrower key domain
-and semantic comparison of present payloads. Non-Bool `keys()` and other
-[map projections](#hashmap-values) also remain unsupported. A proof of
-ordered projection would need a specification relating the output order
-and multiplicity to runtime enumeration; internal list order alone is not
-such a specification.
+and semantic comparison of present payloads.
+
+For these recursive integer and String maps, `keys()`, `values()`,
+`entries()` and `len()` traverse the complete list. The empty constructor
+contributes no items. Each node contributes exactly one key and its stored
+payload, including a stored `None`, before all larger keys. The validity
+rule uses [runtime key order](hashmap-order.md), so replacement changes the
+payload but not rank or multiplicity. This does not require an upper bound
+on the number of entries or on nesting depth.
 
 This models finite values, not termination of functions traversing them.
 Function recursion still requires an explicit bound. A reachable cutoff

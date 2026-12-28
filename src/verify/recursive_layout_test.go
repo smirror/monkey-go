@@ -37,6 +37,18 @@ var recursiveStorageCases = []struct {
 	name, source, replay string
 	want                 verify.Status
 }{
+	{"integer projections", ints + `fn f(){
+		let leaf=Tree{n:0,children:{}};let other=Tree{n:1,children:{}};
+		let m=Tree{n:2,children:{10:leaf,-2:leaf,10:other}}.children;
+		m.len()==2 && m.keys()==[-2,10] && m.entries()==[(-2,leaf),(10,other)] && m.values()==[leaf,other]
+	}`, `f()`, verify.Verified},
+	{"byte order not insertion order", texts + `fn f(){
+		let leaf=Tree{children:{}};let m=Tree{children:{"é":leaf,"a":leaf}}.children;
+		m.keys()==["é","a"]
+	}`, `f()`, verify.Failed},
+	{"nested absence is a value", `struct Node{edges:{i64:Node?}};fn f(){
+		let n=Node{edges:{0:none()}}; n.edges.values().first()==some(none()) && n.edges.remove(0).len()==0
+	}`, `f()`, verify.Verified},
 	{"matrix zero axis", matrix + `fn f(x:Tree){
 			let m=x.children; m.shape().get(0)!=some(0) || m.size()==0
 		}`, `let a:[Tree]=[];match a.reshape([0,3]){Result.Ok(m)=>f(Tree{children:m}),Result.Err(_)=>false}`, verify.Verified},
@@ -95,9 +107,15 @@ func TestRecursiveStorageParity(t *testing.T) {
 	}
 }
 
+func TestRecursiveViewInputs(t *testing.T) {
+	q := build(t, texts+`fn f(x:Tree){x.children.keys()}`, verify.Options{Function: "f"})
+	if !strings.Contains(q.Script(), "define-fun-rec view") {
+		t.Fatal("missing complete list projection")
+	}
+}
+
 func TestRecursiveStorageBoundary(t *testing.T) {
 	for _, tc := range []struct{ source, diagnostic string }{
-		{`struct Tree{children:{String:Tree}};fn f(x:Tree){x.children.keys()}`, "unsupported collection method keys"},
 		{`struct Tree{children:{i64:Tree}};fn f(x:Tree,y:{u8:Tree}){x.children==y}`, "cross-type equality"},
 		{`struct Tree{children:[Tree;]|[i64;]};fn f(x:Tree){x==x}`, "cross-type equality"},
 		{`struct Tree{children:Tensor<Tree>|Tensor<i64>};fn f(x:Tree){x==x}`, "cross-type equality"},
