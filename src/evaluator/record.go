@@ -23,9 +23,9 @@ func evalRecordLiteral(node *ast.RecordLiteral, env *object.Environment) object.
 		}
 		values[index] = value
 	}
-	record, ok := object.NewRecord(node.Layout, values)
-	if !ok {
-		return newError("invalid checked record layout")
+	record, failure := object.NewCheckedRecord(node.Layout, values)
+	if failure != nil {
+		return failure
 	}
 	return record
 }

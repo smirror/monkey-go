@@ -10,10 +10,7 @@ func (c *checker) structDeclaration(node *ast.StructStatement) *types.Type {
 		return nil
 	}
 	if len(node.TypeParameters) != 0 { return c.genericStructDeclaration(node) }
-	fields := make([]types.Field, len(node.Fields))
-	for i, field := range node.Fields {
-		fields[i] = types.Field{Name: field.Name.Literal, Type: c.annotation(field.Type)}
-	}
+	fields := c.nominalFields(node)
 	layout, err := types.NewStruct(node.Name.Literal, fields)
 	if err != nil {
 		c.errorAt(node.Span(), "%s", err.Error())

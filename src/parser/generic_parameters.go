@@ -6,13 +6,17 @@ import (
 	"monkey-go/src/token"
 )
 
-// A nonempty list of names with optional named interface bounds.
-// Explicit type arguments at call sites keep the existing type grammar.
+// A nonempty list of type binders (optionally bounded) or const naturals.
 func (p *Parser) parseGenericParameterNames() ([]*ast.TypeExpression, bool) {
 	p.openAngle()
 	names := make(map[string]bool)
 	var params []*ast.TypeExpression
 	for {
+		start := p.peekToken.Span
+		natural := p.peekTokenIs(token.CONST)
+		if natural {
+			p.nextToken()
+		}
 		if !p.expectPeek(token.IDENT) {
 			return nil, false
 		}
@@ -22,10 +26,11 @@ func (p *Parser) parseGenericParameterNames() ([]*ast.TypeExpression, bool) {
 			return nil, false
 		}
 		names[name] = true
-		param := p.parseGenericParameter()
+		param := p.parseGenericParameter(natural)
 		if param == nil {
 			return nil, false
 		}
+		p.locate(param, start)
 		params = append(params, param)
 		if !p.moreListItems(token.GT) {
 			break
@@ -34,9 +39,11 @@ func (p *Parser) parseGenericParameterNames() ([]*ast.TypeExpression, bool) {
 	return params, p.closeAngle()
 }
 
-func (p *Parser) parseGenericParameter() *ast.TypeExpression {
+func (p *Parser) parseGenericParameter(natural bool) *ast.TypeExpression {
 	param := &ast.TypeExpression{Token: p.curToken, Form: ast.NamedType}
-	if p.peekTokenIs(token.COLON) {
+	if natural {
+		param.Form = ast.NaturalParameter
+	} else if p.peekTokenIs(token.COLON) {
 		p.nextToken()
 		if !p.expectPeek(token.IDENT) {
 			return nil
@@ -46,6 +53,5 @@ func (p *Parser) parseGenericParameter() *ast.TypeExpression {
 			return nil
 		}
 	}
-	p.locate(param, param.Token.Span)
 	return param
 }

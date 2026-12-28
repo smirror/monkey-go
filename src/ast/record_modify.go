@@ -6,6 +6,9 @@ func modifyStruct(node *StructStatement, visit Modifier) *StructStatement {
 	out.Fields = make([]StructField, len(node.Fields))
 	for i, field := range node.Fields {
 		out.Fields[i] = StructField{Name: field.Name, Type: modifyType(field.Type, visit)}
+		if field.Shape != nil {
+			out.Fields[i].Shape = modifyNodes(field.Shape, visit)
+		}
 	}
 	return &out
 }

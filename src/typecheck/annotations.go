@@ -111,6 +111,8 @@ func (c *checker) annotation(node *ast.TypeExpression) *types.Type {
 	}
 	var typ *types.Type
 	switch node.Form {
+	case ast.NaturalLiteral:
+		c.errorAt(node.Span(), "natural literal %s is not a type", node.String())
 	case ast.NamedType:
 		typ = c.namedType(node)
 	case ast.DynamicType:
@@ -144,13 +146,17 @@ func (c *checker) namedType(node *ast.TypeExpression) *types.Type {
 	}
 	name := node.Token.Literal
 	if typ := c.typeNames[name]; typ != nil {
+		if typ.IsNatural() {
+			c.errorAt(node.Span(), "natural parameter %s is not a type", name)
+			return nil
+		}
 		if len(node.Arguments) != 0 {
 			c.errorAt(node.Span(), "type parameter %s takes no type arguments", name)
 		}
 		return typ
 	}
 	if declaration := c.genericTypes[name]; declaration != nil {
-		return c.applyNominal(node, declaration, c.annotationArguments(node.Arguments))
+		return c.nominalAnnotation(node, declaration)
 	}
 	if typ := c.declaredTypes[name]; typ != nil {
 		return c.declaredAnnotation(node, typ)
@@ -179,7 +185,7 @@ func (c *checker) qualifiedAnnotation(node *ast.TypeExpression) *types.Type {
 		return nil
 	}
 	if entry.Generic != nil {
-		return c.applyNominal(node, entry.Generic, c.annotationArguments(node.Arguments))
+		return c.nominalAnnotation(node, entry.Generic)
 	}
 	return c.declaredAnnotation(node, entry.Closed)
 }

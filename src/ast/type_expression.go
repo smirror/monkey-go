@@ -16,6 +16,8 @@ const (
 	GroupedType
 	DynamicType
 	ConstraintIntersection // conjunction of named generic or dynamic bounds
+	NaturalParameter // const N binder, not a runtime binding
+	NaturalLiteral   // integer in a generic argument or field shape
 )
 
 type TypeParameter struct {
@@ -45,6 +47,8 @@ func (t *TypeExpression) TokenLiteral() string { return t.Token.Literal }
 
 func (t *TypeExpression) String() string {
 	switch t.Form {
+	case NaturalParameter:
+		return "const " + t.Token.Literal
 	case UnionType:
 		return typeStrings(t.Arguments, " | ")
 	case ConstraintIntersection:

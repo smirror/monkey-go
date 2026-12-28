@@ -16,7 +16,12 @@ func (c *checker) ownerConstant(node *ast.LetStatement, ret *returns, family *ty
 	sub := make(map[types.ID]*types.Type, len(params))
 	for _, p := range params {
 		name := p.VariableName()
-		rigid := c.solver.NewRigidVariable(name)
+		var rigid *types.Type
+		if p.IsNatural() {
+			rigid = c.solver.NewRigidNatural(name)
+		} else {
+			rigid = c.solver.NewRigidVariable(name)
+		}
 		c.typeNames[name] = rigid
 		c.activeRigids[rigid.ID()] = true
 		c.generalized[rigid.ID()] = true

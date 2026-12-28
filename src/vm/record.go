@@ -24,9 +24,9 @@ func (m *machine) newRecord(plan bytecode.RecordPlan) *object.Error {
 		index, _, _ := plan.Layout.FieldIndex(name)
 		values[index] = args[i]
 	}
-	record, ok := object.NewRecord(plan.Layout,values)
-	if !ok {
-		return invalid("invalid checked record layout")
+	record, failure := object.NewCheckedRecord(plan.Layout, values)
+	if failure != nil {
+		return failure
 	}
 	return m.push(record)
 }

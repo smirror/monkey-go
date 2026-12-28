@@ -40,6 +40,7 @@ const (
 	Dynamic
 	Tensor
 	Stream
+	Natural // closed nonnegative argument, never a value type
 )
 
 type ID string
@@ -57,9 +58,11 @@ type Type struct {
 	bits         int
 	signed       bool
 	fixedTensorRank bool // zero-value is the dynamic Tensor descriptor
+	naturalVariable bool // variable ranges over naturals, not value types
 	tensorRank int
 	args         []*Type
 	params       []Parameter
+	naturalValue int64 // canonical payload of a Natural
 	variableName string // source label for an explicitly declared type variable
 	constraint *Interface // immutable method requirement on a quantified variable
 	bound []*Type // universally quantified variables
@@ -239,7 +242,7 @@ func validArity(arity, count int) bool {
 
 func validTypes(args []*Type) bool {
 	return !slices.ContainsFunc(args, func(arg *Type) bool {
-		return arg.Kind() == Invalid
+		return arg.Kind() == Invalid || arg.IsNatural()
 	})
 }
 

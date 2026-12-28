@@ -9,12 +9,12 @@ import (
 // Callable constructs a function type. The sole argument in Type.Arguments
 // is its result type; Parameters carries argument types and evaluation modes.
 func Callable(params []Parameter, result *Type) (*Type, error) {
-	if result.Kind() == Invalid {
+	if result.Kind() == Invalid || result.IsNatural() {
 		return nil, fmt.Errorf("invalid function result")
 	}
 	names := make([]string, len(params))
 	for i, param := range params {
-		if param.Type.Kind() == Invalid {
+		if param.Type.Kind() == Invalid || param.Type.IsNatural() {
 			return nil, fmt.Errorf("invalid parameter %d", i)
 		}
 		names[i] = param.Type.String()

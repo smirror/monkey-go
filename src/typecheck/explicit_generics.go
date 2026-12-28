@@ -171,7 +171,12 @@ func (c *checker) declareTypeParameters(parameters []*ast.TypeExpression) []*typ
 			continue
 		}
 		seen[name] = true
-		typ := c.solver.NewConstrainedRigidVariable(name,constraint)
+		var typ *types.Type
+		if parameter.Form == ast.NaturalParameter {
+			typ = c.solver.NewRigidNatural(name)
+		} else {
+			typ = c.solver.NewConstrainedRigidVariable(name, constraint)
+		}
 		c.typeNames[name] = typ
 		c.activeRigids[typ.ID()] = true
 		c.generalized[typ.ID()] = true

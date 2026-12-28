@@ -9,6 +9,7 @@ import (
 type StructField struct {
 	Name token.Token
 	Type *TypeExpression
+	Shape []*TypeExpression // nil for an unannotated field
 }
 
 type StructStatement struct {
@@ -25,6 +26,9 @@ func (s *StructStatement) String() string {
 	fields := make([]string, len(s.Fields))
 	for i, field := range s.Fields {
 		fields[i] = field.Name.Literal + ": " + field.Type.String()
+		if field.Shape != nil {
+			fields[i] += " shape(" + typeStrings(field.Shape, ", ") + ")"
+		}
 	}
 	name := s.Name.Literal
 	if len(s.TypeParameters) != 0 { name += "<" + typeStrings(s.TypeParameters, ", ") + ">" }

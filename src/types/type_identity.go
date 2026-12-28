@@ -52,6 +52,9 @@ func canonicalQuantified(t *Type, names map[ID]string, depth int) string {
 	var constraints []string
 	for i, variable := range t.bound {
 		local[variable.ID()] = fmt.Sprintf("@%d.%d", depth, i)
+		if variable.IsNatural() {
+			constraints = append(constraints, fmt.Sprintf("%d:nat", i))
+		}
 		if variable.constraint!=nil {
 			constraints=append(constraints,fmt.Sprintf("%d:%s",i,variable.constraint.ID()))
 		}

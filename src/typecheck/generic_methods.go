@@ -105,12 +105,12 @@ func(c *checker) methodInstance(poly,receiver *types.Type,index *ast.IndexExpres
 	_, recursive := c.activeGenericCalls[id]
 	locals := methodLocals(poly, sub)
 	if index != nil {
-		if !c.bindTypeArguments(index, variableIDs(locals), sub, "method type arguments") {
+		if !c.bindTypeArguments(index, variableIDs(locals), types.FreeVariables(body), sub, "method type arguments") {
 			return nil
 		}
 	}else{
 		for _,v:=range locals{
-			if recursive{sub[v.ID()]=v}else{sub[v.ID()]=types.FreshVariable()}
+			if recursive{sub[v.ID()]=v}else{sub[v.ID()]=types.FreshArgument(v)}
 		}
 	}
 	if recursive&&!preservesInstantiation(sub){

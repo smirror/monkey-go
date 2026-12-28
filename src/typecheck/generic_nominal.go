@@ -51,8 +51,8 @@ func (c *checker) constructionLayout(node *ast.TypeExpression, expected *types.T
 	if decl.Matches(expected) {
 		return c.note(node, expected)
 	}
-	args := make([]*types.Type, decl.Arity())
-	for i := range args { args[i] = types.FreshVariable() }
+	args := decl.Parameters()
+	for i, param := range args { args[i] = types.FreshArgument(param) }
 	return c.note(node, c.applyNominal(node, decl, args))
 }
 

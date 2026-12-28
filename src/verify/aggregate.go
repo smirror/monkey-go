@@ -57,7 +57,14 @@ func (e *encoder) registerComposite(t *types.Type) error {
 		if t.IsModuleNamespace() {return fmt.Errorf("module namespace values are unsupported")}
 		fields:=t.Fields()
 		var payload []*types.Type
-		for _,field:=range fields {payload=append(payload,field.Type)}
+		for i, field := range fields {
+			// The SMT record constructor and update paths do not model
+			// runtime field-shape checks. Do not prove them safe by omission.
+			if t.FieldShape(i) != nil {
+				return fmt.Errorf("record shape constraints are unsupported")
+			}
+			payload = append(payload, field.Type)
+		}
 		variants=[][]*types.Type{payload}
 	case types.Tuple:
 		variants=[][]*types.Type{t.Arguments()}

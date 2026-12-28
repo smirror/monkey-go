@@ -103,7 +103,7 @@ func (c *checker) parameterShape(t *types.Type, elements bool) *types.Type {
 		return c.nominalShape(t.EnumName(), t, elements)
 	case types.Defined:
 		return c.declaredTypes[t.DefinedName()]
-	case types.Integer, types.Float, types.Boolean, types.String, types.Range, types.None, types.Unit:
+	case types.Natural, types.Integer, types.Float, types.Boolean, types.String, types.Range, types.None, types.Unit:
 		return t
 	default:
 		return c.collectionShape(t, elements)
@@ -139,7 +139,7 @@ func (c *checker) inputArguments(t *types.Type, elements bool) []*types.Type {
 		if elements && types.Concrete(a) {
 			args[i] = c.parameterShape(a, true)
 		} else {
-			args[i] = types.FreshVariable()
+			args[i] = types.FreshArgument(a)
 		}
 	}
 	return args

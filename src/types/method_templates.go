@@ -79,7 +79,7 @@ func ReceiverTemplatesOverlap(a,b *Type)bool{
 	vars,ok:=ReceiverPatternVariables(b)
 	if !ok{return true}
 	fresh:=make(map[ID]*Type,len(vars))
-	for _,v:=range vars{fresh[v.ID()]=FreshVariable()}
+	for _,v:=range vars{fresh[v.ID()]=FreshArgument(v)}
 	var solver Solver
 	return solver.Unify(a,Substitute(b,fresh))==nil
 }

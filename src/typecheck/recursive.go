@@ -89,7 +89,13 @@ func(c *checker)defineNominalReservation(r *nominalReservations,stmt ast.Stateme
 
 func(c *checker)nominalFields(n *ast.StructStatement)[]types.Field{
 	fields:=make([]types.Field,len(n.Fields))
-	for i,f:=range n.Fields{fields[i]=types.Field{Name:f.Name.Literal,Type:c.annotation(f.Type)}}
+	natural := hasNaturalParameter(n.TypeParameters)
+	for i, f := range n.Fields {
+		if f.Shape != nil && !natural {
+			c.errorAt(f.Name.Span, "shape requires a struct with natural parameters")
+		}
+		fields[i] = types.Field{Name: f.Name.Literal, Type: c.annotation(f.Type)}
+	}
 	return fields
 }
 func(c *checker)nominalVariants(n *ast.EnumStatement)[]types.Variant{
