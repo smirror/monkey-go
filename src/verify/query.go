@@ -52,6 +52,8 @@ type encoder struct {
 	active map[*ast.FunctionLiteral]int
 	maxRecursionDepth int
 	maxLoopIterations int
+	induction *inductionProof
+	inductiveLoop bool
 	out strings.Builder
 	next, budget int
 	usesFloat, usesBits bool

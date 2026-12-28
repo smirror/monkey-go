@@ -33,6 +33,9 @@ func (e *encoder) apply(fn function, args []term) (term, error) {
 	if err := e.signature(fn); err != nil { return term{}, unsupported(fn.node, err.Error()) }
 	depth := e.active[fn.node]
 	if depth > 0 && e.maxRecursionDepth == 0 {
+		if p := e.induction; p != nil && p.target.node == fn.node && len(e.active) == 1 {
+			return p.recursiveCall(args)
+		}
 		return term{}, unsupported(fn.node, "recursive calls require an explicit recursion bound")
 	}
 	if len(args) != len(fn.node.Parameters) { return term{}, fmt.Errorf("contract or call parameter count mismatch") }
@@ -81,7 +84,7 @@ func (e *encoder) block(block *ast.BlockStatement, env bindings, tailReturn, all
 		case *ast.ExpressionStatement:
 			result, err = e.statementExpression(n.Expression, env, allowState)
 		case *ast.LetStatement:
-			if n.Constant || (n.Mutable && (!allowState || e.maxLoopIterations == 0)) { return term{}, unsupported(n, "mutable locals require explicit loop verification in a stateful block; const is unsupported") }
+			if n.Constant || (n.Mutable && (!allowState || !e.localState())) { return term{}, unsupported(n, "mutable locals require explicit loop verification in a stateful block; const is unsupported") }
 			id:=e.analysis.Declarations[n.Name]
 			if id==0 {return term{},unsupported(n,"missing local binding")}
 			target:=e.bindingType(id)
@@ -248,7 +251,7 @@ func (e *encoder) prefix(n *ast.PrefixExpression, typ *types.Type, env bindings)
 
 // Only a statement-level conditional may update surrounding local values.
 func (e *encoder) statementValue(n ast.Expression,env bindings,allowState bool)(term,error){
-	if e.propagation==nil && allowState && e.maxLoopIterations>0 {
+	if e.propagation==nil && allowState && e.localState() {
 		if x,ok:=n.(*ast.IfExpression);ok {
 			if err:=e.charge();err!=nil{return term{},err}
 			typ:=e.nodeType(n)
