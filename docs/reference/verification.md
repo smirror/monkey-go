@@ -365,7 +365,7 @@ and the dedicated verifier flag have been removed. See [shared state](ref-types.
 
 ## Result values
 
-Result uses distinct Ok and Err constructors, with uninhabited Never payloads excluded by validity constraints. Constructors, matching, isOk, errorValue, eager unwrapOr, and compatible tagged widening/refinement are supported. An Err is an ordinary value, not a verifier failure. Callback combinators remain unsupported.
+Result uses distinct Ok and Err constructors, with uninhabited Never payloads excluded by validity constraints. Constructors, matching, isOk, errorValue, eager unwrapOr, and compatible tagged widening/refinement are supported. An Err is an ordinary value, not a verifier failure. See [Option and Result callbacks](verification-tagged-calls.md) for `map`, `mapErr`, `andThen` and `orElse`.
 
 ## Checked failure propagation
 
