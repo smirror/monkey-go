@@ -14,12 +14,38 @@ func (e *encoder) slice(n *ast.SliceExpression, t *types.Type, env bindings) (te
 		return term{}, err
 	}
 	if !types.Equal(r.typ, t) {
-		return term{}, unsupported(n, "slice receiver type")
+		return e.exitingSlice(n, r, env, t)
 	}
 	if n.Indexed() {
 		return e.indexedSlice(n, r, env)
 	}
 	return e.presentSlice(n, r, env)
+}
+
+// A Never endpoint prevents normal completion on a hit. A conditional
+// lookup can still miss and return None without evaluating the endpoints.
+func (e *encoder) exitingSlice(n *ast.SliceExpression, r term, env bindings, t *types.Type) (term, error) {
+	if !e.exitingBound(n) {
+		return term{}, unsupported(n, "slice receiver type")
+	}
+	if r.typ.Kind() == types.Union {
+		if n.Indexed() && t.Kind() == types.None {
+			return e.indexedSlice(n, r, env)
+		}
+	} else if t.Kind() == types.Never && r.typ.Kind() != types.None {
+		_, err := e.presentSlice(n, r, env)
+		return term{"true", "false", t}, err
+	}
+	return term{}, unsupported(n, "unexpected slice exit type")
+}
+
+func (e *encoder) exitingBound(n *ast.SliceExpression) bool {
+	for _, bound := range n.Bounds() {
+		if bound != nil && e.nodeType(bound).Kind() == types.Never {
+			return true
+		}
+	}
+	return false
 }
 
 func (e *encoder) indexedSlice(n *ast.SliceExpression, r term, env bindings) (term, error) {
@@ -32,6 +58,10 @@ func (e *encoder) indexedSlice(n *ast.SliceExpression, r term, env bindings) (te
 	if r.typ.Kind() != types.Union {
 		return e.presentSlice(n, r, env)
 	}
+	return e.conditionalSlice(n, r, env)
+}
+
+func (e *encoder) conditionalSlice(n *ast.SliceExpression, r term, env bindings) (term, error) {
 	cases := e.unionCases(r.typ, r.value)
 	if len(cases) != 2 {
 		return term{}, unsupported(n, "indexed slice requires one payload type")
@@ -46,6 +76,10 @@ func (e *encoder) indexedSlice(n *ast.SliceExpression, r term, env bindings) (te
 	part, err := e.sliceOnHit(n, term{hit.value, "true", hit.typ}, env, hit.guard)
 	if err != nil {
 		return term{}, err
+	}
+	if e.nodeType(n).Kind() == types.None {
+		// The continuation records faults and exits before fallthrough.
+		return term{miss.value, all(r.safe, miss.guard), miss.typ}, nil
 	}
 	value, err := e.widen(n, part, r.typ)
 	if err != nil {
