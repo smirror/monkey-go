@@ -13,67 +13,93 @@ import (
 // guards syntactically excludes extra satisfying assignments outside the
 // enumerated domain. Checking the assertion on legal inputs alone cannot.
 func readQuery(q verify.Query, inputs []input) (*formula, error) {
+	f := &formula{names: map[string]*term{"true": {sort: "Bool", value: one}, "false": {sort: "Bool", value: zero}}}
+	text, err := f.header(q, inputs)
+	if err != nil {
+		return nil, err
+	}
+	for i := 1; f.goal == nil; i++ {
+		line, rest, found := strings.Cut(text, "\n")
+		if !found || strings.IndexFunc(line, nonPrintable) >= 0 {
+			return nil, fmt.Errorf("invalid or incomplete SMT-LIB")
+		}
+		if err := f.command(line, "v"+strconv.Itoa(i)); err != nil {
+			return nil, err
+		}
+		text = rest
+	}
+	if text != "" {
+		return nil, fmt.Errorf("trailing commands after assertion")
+	}
+	return f, nil
+}
+
+func nonPrintable(r rune) bool { return r < ' ' || r > '~' }
+
+func (f *formula) header(q verify.Query, inputs []input) (string, error) {
 	if len(q.Inputs) != len(inputs) {
-		return nil, fmt.Errorf("input count mismatch")
+		return "", fmt.Errorf("input count mismatch")
 	}
 	var prefix strings.Builder
 	prefix.WriteString("(set-logic QF_NIA)\n(set-option :produce-models true)\n")
-	f := &formula{names: map[string]*term{"true": {sort: "Bool", value: one}, "false": {sort: "Bool", value: zero}}}
 	for i, in := range inputs {
 		p := "p" + strconv.Itoa(i)
 		if q.Inputs[i] != (verify.Input{Name: in.param.Value, Symbol: p}) {
-			return nil, fmt.Errorf("input map mismatch for %s", p)
+			return "", fmt.Errorf("input map mismatch for %s", p)
 		}
-		t := &term{sort: "Bool"}
-		if in.typ.Kind() == types.Integer {
-			t.sort = "Int"
-			fmt.Fprintf(&prefix, "(declare-const %s Int)\n(assert (and (<= %s %s) (<= %s %d)))\n", p, numeral(in.low), p, p, in.low+in.size-1)
-		} else {
-			fmt.Fprintf(&prefix, "(declare-const %s Bool)\n", p)
-		}
+		t := in.declare(&prefix, p)
 		f.inputs = append(f.inputs, t)
 		f.names[p] = t
 	}
 	text, ok := strings.CutPrefix(q.SMTLIB, prefix.String())
 	if !ok {
-		return nil, fmt.Errorf("unexpected header, declarations or domain guards")
+		return "", fmt.Errorf("unexpected header, declarations or domain guards")
 	}
-	for i := 1; ; i++ {
-		line, rest, found := strings.Cut(text, "\n")
-		if !found || strings.IndexFunc(line, func(r rune) bool { return r < ' ' || r > '~' }) >= 0 {
-			return nil, fmt.Errorf("invalid or incomplete SMT-LIB")
-		}
-		text = rest
-		name := "v" + strconv.Itoa(i)
-		def := "(define-fun " + name + " () "
-		body, asserted := strings.CutPrefix(line, "(assert ")
-		sort := "Bool"
-		if !asserted {
-			if !strings.HasPrefix(line, def) {
-				return nil, fmt.Errorf("expected definition %s or final assertion", name)
-			}
-			sort, body, _ = strings.Cut(line[len(def):], " ")
-		}
-		if !strings.HasSuffix(body, ")") {
-			return nil, fmt.Errorf("unterminated SMT command")
-		}
-		f.tokens = strings.Fields(parens.Replace(body[:len(body)-1]))
-		t, err := f.parse(0)
-		if err != nil {
-			return nil, err
-		}
-		if len(f.tokens) != 0 || t.sort != sort {
-			return nil, fmt.Errorf("trailing tokens or sort mismatch in %s", line)
-		}
-		if asserted {
-			if text != "" {
-				return nil, fmt.Errorf("trailing commands after assertion")
-			}
-			f.goal = t
-			return f, nil
-		}
-		f.names[name] = t
+	return text, nil
+}
+
+func (in input) declare(prefix *strings.Builder, p string) *term {
+	if in.typ.Kind() == types.Boolean {
+		fmt.Fprintf(prefix, "(declare-const %s Bool)\n", p)
+		return &term{sort: "Bool"}
 	}
+	fmt.Fprintf(prefix, "(declare-const %s Int)\n(assert (and (<= %s %s) (<= %s %d)))\n", p, numeral(in.low), p, p, in.low+in.size-1)
+	return &term{sort: "Int"}
+}
+
+func (f *formula) command(line, name string) error {
+	text, ok := strings.CutSuffix(line, ")")
+	if !ok {
+		return fmt.Errorf("unterminated SMT command")
+	}
+	if body, asserted := strings.CutPrefix(text, "(assert "); asserted {
+		var err error
+		f.goal, err = f.expression(body, "Bool")
+		return err
+	}
+	def, ok := strings.CutPrefix(text, "(define-fun "+name+" () ")
+	if !ok {
+		return fmt.Errorf("expected definition %s or final assertion", name)
+	}
+	sort, body, _ := strings.Cut(def, " ")
+	t, err := f.expression(body, sort)
+	if err != nil {
+		return err
+	}
+	f.names[name] = t
+	return nil
+}
+
+func (f *formula) expression(body, sort string) (*term, error) {
+	f.tokens = strings.Fields(parens.Replace(body))
+	t, err := f.parse(0)
+	if err != nil {
+		return nil, err
+	}
+	if len(f.tokens) != 0 || t.sort != sort {
+		return nil, fmt.Errorf("trailing tokens or sort mismatch in %s", body)
+	}
+	return t, nil
 }
 
 func numeral(n int) string {
@@ -104,13 +130,23 @@ func (f *formula) parse(depth int) (*term, error) {
 		return t, nil
 	}
 	if head != "(" {
-		if len(head) <= 40 {
-			if n, ok := new(big.Int).SetString(head, 10); ok && n.Sign() >= 0 && n.String() == head {
-				return &term{sort: "Int", value: n}, nil
-			}
-		}
+		return integerAtom(head)
+	}
+	return f.application(depth)
+}
+
+func integerAtom(head string) (*term, error) {
+	if len(head) > 40 || head[0] == '-' {
 		return nil, fmt.Errorf("unsupported SMT atom %q", head)
 	}
+	n, ok := new(big.Int).SetString(head, 10)
+	if !ok || n.String() != head {
+		return nil, fmt.Errorf("unsupported SMT atom %q", head)
+	}
+	return &term{sort: "Int", value: n}, nil
+}
+
+func (f *formula) application(depth int) (*term, error) {
 	if len(f.tokens) == 0 {
 		return nil, fmt.Errorf("missing SMT operator")
 	}
@@ -140,38 +176,61 @@ type term struct {
 }
 
 func (t *term) typecheck() bool {
-	a := t.args
 	t.sort = "Bool"
 	switch t.op {
 	case "ite":
-		if len(a) != 3 || a[0].sort != "Bool" || a[1].sort != a[2].sort {
+		return t.checkBranches()
+	case "and", "or":
+		return len(t.args) >= 2 && t.allOfSort("Bool")
+	case "not":
+		return len(t.args) == 1 && t.allOfSort("Bool")
+	case "-":
+		return t.checkMinus()
+	default:
+		return t.checkBinary()
+	}
+}
+
+func (t *term) checkMinus() bool {
+	t.sort = "Int"
+	validArity := len(t.args) == 1 || len(t.args) == 2
+	return validArity && t.allOfSort("Int")
+}
+
+func (t *term) checkBranches() bool {
+	a := t.args
+	if len(a) != 3 || a[0].sort != "Bool" {
+		return false
+	}
+	t.sort = a[1].sort
+	return t.sort == a[2].sort
+}
+
+func (t *term) allOfSort(sort string) bool {
+	for _, arg := range t.args {
+		if arg.sort != sort {
 			return false
 		}
-		t.sort = a[1].sort
-		return true
-	case "and", "or":
-		for _, x := range a {
-			if x.sort != "Bool" {
-				return false
-			}
-		}
-		return len(a) >= 2
-	case "not":
-		return len(a) == 1 && a[0].sort == "Bool"
+	}
+	return true
+}
+
+func (t *term) checkBinary() bool {
+	if len(t.args) != 2 {
+		return false
+	}
+	switch t.op {
 	case "xor":
-		return len(a) == 2 && a[0].sort == "Bool" && a[1].sort == "Bool"
+		return t.allOfSort("Bool")
 	case "=", "distinct":
-		return len(a) == 2 && a[0].sort == a[1].sort
-	case "+", "-", "*", "div":
+		return t.args[0].sort == t.args[1].sort
+	case "+", "*", "div":
 		t.sort = "Int"
-		if t.op == "-" && len(a) == 1 {
-			return a[0].sort == "Int"
-		}
 	case "<", "<=", ">", ">=":
 	default:
 		return false
 	}
-	return len(a) == 2 && a[0].sort == "Int" && a[1].sort == "Int"
+	return t.allOfSort("Int")
 }
 
 var zero, one = big.NewInt(0), big.NewInt(1)
@@ -184,28 +243,13 @@ func truth(b bool) *big.Int {
 }
 
 func (t *term) eval() *big.Int {
-	x := t.args[0].value
 	switch t.op {
 	case "and", "or":
-		any := t.op == "or"
-		result := truth(!any)
-		for _, arg := range t.args {
-			if arg.value == nil {
-				result = nil
-			} else if (arg.value.Sign() != 0) == any {
-				return truth(any)
-			}
-		}
-		return result
+		return t.logical()
 	case "ite":
-		if x == nil {
-			return nil
-		}
-		if x.Sign() != 0 {
-			return t.args[1].value
-		}
-		return t.args[2].value
+		return t.branch()
 	}
+	x := t.args[0].value
 	if x == nil {
 		return nil
 	}
@@ -215,23 +259,40 @@ func (t *term) eval() *big.Int {
 	if len(t.args) == 1 {
 		return new(big.Int).Neg(x)
 	}
-	y := t.args[1].value
+	return t.binary(x, t.args[1].value)
+}
+
+func (t *term) logical() *big.Int {
+	any := t.op == "or"
+	result := truth(!any)
+	for _, arg := range t.args {
+		if arg.value == nil {
+			result = nil
+			continue
+		}
+		if (arg.value.Sign() != 0) == any {
+			return truth(any)
+		}
+	}
+	return result
+}
+
+func (t *term) branch() *big.Int {
+	x := t.args[0].value
+	if x == nil {
+		return nil
+	}
+	if x.Sign() != 0 {
+		return t.args[1].value
+	}
+	return t.args[2].value
+}
+
+func (t *term) binary(x, y *big.Int) *big.Int {
 	if y == nil {
 		return nil
 	}
 	switch t.op {
-	case "=":
-		return truth(x.Cmp(y) == 0)
-	case "distinct", "xor":
-		return truth(x.Cmp(y) != 0)
-	case "<":
-		return truth(x.Cmp(y) < 0)
-	case "<=":
-		return truth(x.Cmp(y) <= 0)
-	case ">":
-		return truth(x.Cmp(y) > 0)
-	case ">=":
-		return truth(x.Cmp(y) >= 0)
 	case "+":
 		return new(big.Int).Add(x, y)
 	case "-":
@@ -240,9 +301,29 @@ func (t *term) eval() *big.Int {
 		return new(big.Int).Mul(x, y)
 	case "div":
 		// SMT div is Euclidean, not Monkey truncation.
-		if y.Sign() != 0 {
-			return new(big.Int).Div(x, y)
+		if y.Sign() == 0 {
+			return nil
 		}
+		return new(big.Int).Div(x, y)
+	default:
+		return compare(t.op, x.Cmp(y))
+	}
+}
+
+func compare(op string, cmp int) *big.Int {
+	switch op {
+	case "=":
+		return truth(cmp == 0)
+	case "distinct", "xor":
+		return truth(cmp != 0)
+	case "<":
+		return truth(cmp < 0)
+	case "<=":
+		return truth(cmp <= 0)
+	case ">":
+		return truth(cmp > 0)
+	case ">=":
+		return truth(cmp >= 0)
 	}
 	return nil
 }

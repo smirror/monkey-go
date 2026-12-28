@@ -50,8 +50,10 @@ verification.
 4. Require identical violation bits on every assignment. Compare the
    resulting SAT/UNSAT decision to Z3's. For SAT with parameters require a
    complete `get-value` tuple matching an actual violating assignment.
-   In the Go API, `crosscheck.Check` returns the assignment count on
-   agreement, including SAT. Check `result.Status == verify.Verified`
+   In the Go API, pass `crosscheck.Evidence{Query: q, Result: result}` to
+   `crosscheck.Check` with the context, checked source and options. It returns
+   the assignment count on agreement, including SAT. Check
+   `result.Status == verify.Verified`
    separately before reporting a proof.
 
 ## Limits and trust
