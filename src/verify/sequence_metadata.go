@@ -62,6 +62,7 @@ func (e *encoder) sequenceMethod(n *ast.CallExpression, receiver term, args []te
 	case "get":
 		return e.sequenceGetMethod(n, receiver, args, t)
 	case "toArray": return e.nestedRows(n,receiver,t)
+	case "toMatrix": return e.matrixFromRows(receiver,t)
 	case "reshape":
 		out, err := e.tensorReshape(receiver, args[0], t)
 		if err != nil {return term{},err}
