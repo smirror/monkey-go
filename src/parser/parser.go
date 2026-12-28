@@ -218,8 +218,13 @@ func (p *Parser) parseContextualStatement() ast.Statement {
 	if p.typeDeclarationStart() {
 		return p.parseTypeDeclaration()
 	}
+	if p.ownershipModifier() {
+		modifier := p.curToken.Literal
+		p.nextToken()
+		return p.parseStructDeclaration(modifier)
+	}
 	if p.structDeclarationStart() {
-		return p.parseStructDeclaration()
+		return p.parseStructDeclaration("")
 	}
 	if p.enumDeclarationStart() {
 		return p.parseEnumDeclaration()

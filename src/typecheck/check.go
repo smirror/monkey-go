@@ -17,6 +17,7 @@ const DiagnosticKind diagnostic.Kind = "type"
 
 // State owns both lexical and type identities for accepted submissions.
 type State struct {
+	ownership map[types.ID]string // nominal declaration identity -> struct modifier
 	names    *semantic.State
 	bindings map[semantic.BindingID]*types.Type
 	schemes  map[semantic.BindingID]scheme
@@ -207,7 +208,11 @@ func (r *memberModeReconciliation) checkPass(program *ast.Program, previous *Sta
 		return result
 	}
 	if len(result.Diagnostics) == 0 {
-		c.commit()
+		ownership := c.checkOwnership(previous.ownership)
+		if len(result.Diagnostics) == 0 {
+			c.commit()
+			result.Next.ownership = ownership
+		}
 	} else {
 		c.learnShapes()
 	}

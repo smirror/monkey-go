@@ -15,6 +15,7 @@ type StructStatement struct {
 	SourceLocation
 	Token token.Token
 	Name token.Token
+	Ownership string // contextual modifier; empty for ordinary copyable structs
 	TypeParameters []*TypeExpression
 	Fields []StructField
 }
@@ -28,7 +29,9 @@ func (s *StructStatement) String() string {
 	}
 	name := s.Name.Literal
 	if len(s.TypeParameters) != 0 { name += "<" + typeStrings(s.TypeParameters, ", ") + ">" }
-	return "struct " + name + " {" + strings.Join(fields, ", ") + "}"
+	prefix := "struct "
+	if s.Ownership != "" { prefix = s.Ownership + " " + prefix }
+	return prefix + name + " {" + strings.Join(fields, ", ") + "}"
 }
 
 type RecordField struct {

@@ -9,9 +9,18 @@ func (p *Parser) structDeclarationStart() bool {
 	return p.curTokenIs(token.IDENT) && p.curToken.Literal == "struct" && p.peekTokenIs(token.IDENT)
 }
 
-func (p *Parser) parseStructDeclaration() ast.Statement {
-	node := &ast.StructStatement{Token: p.curToken}
-	p.nextToken()
+// Keep ordinary identifiers and a preceding line's expression unambiguous.
+func (p *Parser) ownershipModifier() bool {
+	return p.curTokenIs(token.IDENT) && p.curToken.Literal == "affine" &&
+		p.peekTokenIs(token.IDENT) && p.peekToken.Literal == "struct" &&
+		p.curToken.Span.End.Line == p.peekToken.Span.Start.Line
+}
+
+func (p *Parser) parseStructDeclaration(ownership string) ast.Statement {
+	node := &ast.StructStatement{Token: p.curToken, Ownership: ownership}
+	if !p.expectPeek(token.IDENT) {
+		return nil
+	}
 	node.Name = p.curToken
 	params, ok := p.parseOptionalGenericParameters(token.FUNCTION)
 	if !ok { return nil }

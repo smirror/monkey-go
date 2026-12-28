@@ -29,6 +29,7 @@ Use the following topic references for more detailed examples and rules.
 - [Named types and structs](./type-declarations.md)
 - [Enums](./enum-types.md)
 - [Value updates](./value-updates.md)
+- [Checked ownership](./ownership.md)
 - [Shared state and closures](./ref-types.md)
 
 ## Functions and methods

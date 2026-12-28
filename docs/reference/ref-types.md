@@ -22,7 +22,8 @@ let other = counter();
 
 The cells are internal implementation details, not ordinary language values.
 There is no public replacement Cell type, implicit dereference, borrowing, or
-ownership/lifetime syntax. Graphs may use explicit IDs and ordinary collections.
+lifetime syntax. [Checked ownership](./ownership.md) restricts moves of
+opt-in structs; it does not expose the internal cells. Graphs may use explicit IDs and ordinary collections.
 User-defined types and functions named Ref or ref, and user-defined read/write
 methods, are not reserved by the removed feature.
 
