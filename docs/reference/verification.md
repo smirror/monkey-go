@@ -522,17 +522,31 @@ units. Trimming uses Go's Unicode White_Space table and preserves interior
 bytes. For known operands the encoder can use the same Go operations as the
 runtime, charging emitted bytes and fields against the expansion budget.
 
-`upper` and `lower` still require statically known text (literals, small
-known concatenations and known text transforms). There is no symbolic
-Unicode case-mapping table. A contract does not turn a parameter into a
-literal. Symbolic numeric parsing and formatting remain unsupported.
+`upper` and `lower` use the Go toolchain's simple Unicode mappings, not
+locale-specific rules or multi-rune expansions. The symbolic encoder
+searches `unicode.CaseRanges` and re-encodes each mapped rune as UTF-8.
+Each invalid input byte becomes one U+FFFD. The byte length may change,
+but the rune count cannot: `len()` can reuse the input count even across
+a chain of case conversions. Lookups and byte comparisons use the mapped
+text. Both directions share one table per query, charged once per range
+against the expansion budget. Known inputs still use Go directly.
+
+```monkey
+fn sameLength(s:String) { s.upper().lower().len() == s.len() }
+fn simpleCase(s:String) { s != "ßK" || s.lower() == "ßk" }
+```
+
+Symbolic numeric parsing and formatting remain unsupported.
 
 The decoder exposes a one-byte base case so Z3 4.13.3 can produce a
 counterexample to `s.len() == 0` without unfolding a symbolic sequence.
 The search uses byte prefixes rather than relying on solver support for
 `seq.indexof` on byte sequences. Neither optimization bounds the input.
 Proofs requiring induction over arbitrary text or matrix windows can still
-return unknown or time out; neither result is a proof.
+return unknown or time out; neither result is a proof. For example, with
+Go 1.27.5 (Unicode 17.0, 336 case ranges), Z3 4.13.3 and 5.5.0 both found
+one-byte counterexamples to `s.upper() == s` but neither settled
+`s.upper().upper() == s.upper()` within 10 seconds.
 
 ### Recursive nominal layout boundary
 

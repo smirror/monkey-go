@@ -245,7 +245,7 @@ func (e *encoder) collectionCall(n *ast.CallExpression, r term, args []term, t *
 func (e *encoder) tupleMethod(n *ast.CallExpression, r term, args []term, t *types.Type) (term, error) {
 	name := e.callField(n).Name.Literal
 	if name == "get" && len(args) == 1 {
-		return e.tupleLookup(n, r, n.Arguments[0], args[0], t, true)
+		return e.tupleLookup(lookupSite{n, t, true}, r, n.Arguments[0], args[0])
 	}
 	if name == "len" && len(args) == 0 {
 		if types.Equal(t, types.I64) {

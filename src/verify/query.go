@@ -57,6 +57,7 @@ type encoder struct {
 	usesFloat, usesBits bool
 	tensorFunctions bool
 	textFunctions, trimFunction bool
+	caseSources map[string]string
 	knownText map[string]string
 	knownShapes map[string][]int
 	layouts map[types.ID]layout

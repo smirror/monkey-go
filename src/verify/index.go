@@ -9,75 +9,124 @@ import (
 
 // Match the checker's literal-position rule, not general constant folding:
 // computed positions have the union-of-elements-or-None result type.
-func tupleLiteralPosition(n ast.Expression)(int64,bool){
-	switch x:=n.(type){
-	case *ast.IntegerLiteral:return x.Value,true
+func tupleLiteralPosition(n ast.Expression) (int64, bool) {
+	switch x := n.(type) {
+	case *ast.IntegerLiteral:
+		return x.Value, true
 	case *ast.PrefixExpression:
-		if x.Operator=="-" {if v,ok:=x.Right.(*ast.IntegerLiteral);ok{return -v.Value,true}}
+		if x.Operator == "-" {
+			if v, ok := x.Right.(*ast.IntegerLiteral); ok {
+				return -v.Value, true
+			}
+		}
 	}
-	return 0,false
+	return 0, false
 }
 
-func tuplePayload(t *types.Type,index ast.Expression)(*types.Type,error){
-	elements:=t.Arguments()
-	if p,known:=tupleLiteralPosition(index);known{
-		if i,ok:=sequence.Position(len(elements),p);ok{return elements[i],nil}
-		return types.NeverType,nil
+func tuplePayload(t *types.Type, index ast.Expression) (*types.Type, error) {
+	elements := t.Arguments()
+	if p, known := tupleLiteralPosition(index); known {
+		if i, ok := sequence.Position(len(elements), p); ok {
+			return elements[i], nil
+		}
+		return types.NeverType, nil
 	}
-	if len(elements)==0{return types.NeverType,nil}
+	if len(elements) == 0 {
+		return types.NeverType, nil
+	}
 	return types.Join(elements...)
 }
 
-func (e *encoder) absentRead(n ast.Node,t *types.Type)(term,error){
-	if err:=e.register(types.NoneType);err!=nil{return term{},err}
-	return e.widen(n,term{e.layouts[types.NoneType.ID()].ctor(0),"true",types.NoneType},t)
+func (e *encoder) absentRead(n ast.Node, t *types.Type) (term, error) {
+	if err := e.register(types.NoneType); err != nil {
+		return term{}, err
+	}
+	return e.widen(n, term{e.layouts[types.NoneType.ID()].ctor(0), "true", types.NoneType}, t)
 }
 
 // A Tuple lookup selects the checked field's actual descriptor before
 // widening. No cast through a common scalar sort and no forced tag erasure.
-func (e *encoder) tupleLookup(n ast.Node,r term,syntax ast.Expression,index term,t *types.Type,explicit bool)(term,error){
-	if !types.Equal(index.typ,types.I64){return term{},unsupported(n,"tuple coordinate must be i64")}
-	fields:=r.typ.Arguments()
-	l:=e.layouts[r.typ.ID()]
-	safe:=all(r.safe,index.safe)
-	if i,known:=tupleLiteralPosition(syntax);known{
-		pos,ok:=sequence.Position(len(fields),i)
-		if !ok {
-			if explicit{
-				if t.Kind()!=types.Option || t.Arguments()[0].Kind()!=types.Never{return term{},unsupported(n,"absent tuple get result")}
-				return e.result(t,e.layouts[t.ID()].ctor(0),safe),nil
-			}
-			none,err:=e.absentRead(n,t);if err!=nil{return term{},err}
-			return e.result(t,none.value,all(safe,none.safe)),nil
-		}
-		v:=term{l.field(0,pos,r.value),"true",fields[pos]}
-		if explicit{return e.lookupValue(n,t,v.typ,"true",v.value,safe,true)}
-		out,err:=e.widen(n,v,t);if err!=nil{return term{},err}
-		return e.result(t,out.value,all(safe,out.safe)),nil
+func (e *encoder) tupleLookup(site lookupSite, r term, syntax ast.Expression, index term) (term, error) {
+	if !types.Equal(index.typ, types.I64) {
+		return term{}, unsupported(site.node, "tuple coordinate must be i64")
 	}
-	p,_:=position(strconv.Itoa(len(fields)),index.value)
-	var absent term
+	var selected term
 	var err error
-	if explicit {
-		if t.Kind()!=types.Option{return term{},unsupported(n,"tuple get result")}
-		absent=term{e.layouts[t.ID()].ctor(0),"true",t}
-	}else{absent,err=e.absentRead(n,t);if err!=nil{return term{},err}}
-	value,valid:=absent.value,absent.safe
-	for i,field:=range fields{
-		if err:=e.charge();err!=nil{return term{},err}
-		item:=term{l.field(0,i,r.value),"true",field}
-		var part term
-		if explicit{
-			item,err=e.widen(n,item,t.Arguments()[0]);if err!=nil{return term{},err}
-			part=term{e.layouts[t.ID()].construct(1,[]string{item.value}),item.safe,t}
-		}else{
-			part,err=e.widen(n,item,t);if err!=nil{return term{},err}
-		}
-		hit:=app("=",p,strconv.Itoa(i))
-		value=app("ite",hit,part.value,value)
-		valid=app("ite",hit,part.safe,valid)
+	if i, known := tupleLiteralPosition(syntax); known {
+		selected, err = e.literalTupleSlot(site, r, i)
+	} else {
+		selected, err = e.dynamicTupleSlot(site, r, index.value)
 	}
-	return e.result(t,value,all(safe,valid)),nil
+	if err != nil {
+		return term{}, err
+	}
+	return e.result(site.result, selected.value, all(r.safe, index.safe, selected.safe)), nil
+}
+
+func (e *encoder) tupleField(r term, i int, field *types.Type) term {
+	return term{e.layouts[r.typ.ID()].field(0, i, r.value), "true", field}
+}
+
+func (e *encoder) literalTupleSlot(site lookupSite, r term, i int64) (term, error) {
+	fields := r.typ.Arguments()
+	pos, ok := sequence.Position(len(fields), i)
+	if !ok {
+		if site.explicit && !isAbsentTupleOption(site.result) {
+			return term{}, unsupported(site.node, "absent tuple get result")
+		}
+		return e.tupleMiss(site)
+	}
+	v := e.tupleField(r, pos, fields[pos])
+	if site.explicit {
+		return e.lookupValue(site.node, site.result, v.typ, "true", v.value, v.safe, true)
+	}
+	return e.widen(site.node, v, site.result)
+}
+
+func isAbsentTupleOption(t *types.Type) bool {
+	return t.Kind() == types.Option && t.Arguments()[0].Kind() == types.Never
+}
+
+func (e *encoder) tupleMiss(site lookupSite) (term, error) {
+	if !site.explicit {
+		return e.absentRead(site.node, site.result)
+	}
+	if site.result.Kind() != types.Option {
+		return term{}, unsupported(site.node, "tuple get result")
+	}
+	return term{e.layouts[site.result.ID()].ctor(0), "true", site.result}, nil
+}
+
+func (e *encoder) dynamicTupleSlot(site lookupSite, r term, index string) (term, error) {
+	selected, err := e.tupleMiss(site)
+	if err != nil {
+		return term{}, err
+	}
+	fields := r.typ.Arguments()
+	p, _ := position(strconv.Itoa(len(fields)), index)
+	for i, field := range fields {
+		if err := e.charge(); err != nil {
+			return term{}, err
+		}
+		part, err := e.tupleHit(site, e.tupleField(r, i, field))
+		if err != nil {
+			return term{}, err
+		}
+		selected = e.guardedLookup("true", app("=", p, strconv.Itoa(i)), part, selected)
+	}
+	return selected, nil
+}
+
+func (e *encoder) tupleHit(site lookupSite, item term) (term, error) {
+	if !site.explicit {
+		return e.widen(site.node, item, site.result)
+	}
+	payload, err := e.widen(site.node, item, site.result.Arguments()[0])
+	if err != nil {
+		return term{}, err
+	}
+	value := e.layouts[site.result.ID()].construct(1, []string{payload.value})
+	return term{value, payload.safe, site.result}, nil
 }
 
 func (e *encoder) index(n *ast.IndexExpression, t *types.Type, env bindings) (term, error) {
@@ -125,7 +174,7 @@ func (e *encoder) readCoordinates(path indexPath, r term) (term, error) {
 
 func (e *encoder) readSlot(site lookupSite, r term, syntax ast.Expression, index term) (term, error) {
 	if r.typ.Kind() == types.Tuple {
-		return e.tupleLookup(site.node, r, syntax, index, site.result, site.explicit)
+		return e.tupleLookup(site, r, syntax, index)
 	}
 	return e.collectionLookup(site, r, []term{index})
 }

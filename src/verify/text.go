@@ -33,12 +33,14 @@ func (e *encoder) textMethod(n *ast.CallExpression, r term, args []term, t *type
 	name := e.callField(n).Name.Literal
 	switch name {
 	case "len":
-		return e.result(t, app("seq.len", e.textUnits(r.value)), r.safe), nil
+		return e.result(t, app("seq.len", e.textUnits(e.unitCountSource(r.value))), r.safe), nil
 	case "get":
 		return e.collectionLookup(lookupSite{n, t, true}, r, args)
 	case "contains", "startsWith", "endsWith":
 		return e.textPredicate(name, r, args[0]), nil
-	case "split", "trim", "upper", "lower", "replace":
+	case "upper", "lower":
+		return e.caseText(n, r, t, name == "upper")
+	case "split", "trim", "replace":
 		return e.transformText(n, r, args, t)
 	default:
 		return term{}, unsupported(n, "unsupported collection method "+name)
@@ -69,10 +71,8 @@ func (e *encoder) transformText(n *ast.CallExpression, r term, args []term, t *t
 		known = known && ok
 		safe = all(safe, arg.safe)
 	}
-	if name == "split" {
-		if sep, ok := e.knownText[args[0].value]; ok && sep == "" {
-			return e.result(t, e.textUnits(r.value), safe), nil
-		}
+	if e.emptySeparator(name, args) {
+		return e.result(t, e.textUnits(r.value), safe), nil
 	}
 	if known {
 		return e.constantTextMethod(n, text, values, safe)
@@ -82,6 +82,14 @@ func (e *encoder) transformText(n *ast.CallExpression, r term, args []term, t *t
 		return term{}, err
 	}
 	return e.result(t, value, safe), nil
+}
+
+func (e *encoder) emptySeparator(name string, args []term) bool {
+	if name != "split" {
+		return false
+	}
+	sep, known := e.knownText[args[0].value]
+	return known && sep == ""
 }
 
 // Use the runtime's Go tables and matching rules for known operands. Charge
