@@ -102,6 +102,8 @@ string(Email(e)); // user@example.org
 
 A computed String cannot be passed directly to VerifiedEmail without first
 constructing Email. A contextual literal can fit every scalar layer.
+Despite its name, `VerifiedEmail` does not require validation. To restrict
+construction to a validator, see [validated inputs](typed-modules.md#validated-inputs).
 Direct comparison/arithmetic of different defined types or defined and
 primitive operands is rejected. A contextually fitted literal is not a
 primitive operand. Ordinary aggregate equality still uses structural
