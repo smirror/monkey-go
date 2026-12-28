@@ -16,6 +16,7 @@ func runVerify(args []string, streams Streams) int {
 	flags := flag.NewFlagSet("verify", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	flags.StringVar(&options.Function, "function", "", "function to verify")
+	total := flags.Bool("total", false, "check structural termination and match coverage without SMT")
 	flags.StringVar(&options.Requires, "requires", "", "precondition predicate")
 	flags.StringVar(&options.Ensures, "ensures", "", "postcondition predicate")
 	flags.BoolVar(&options.Prove, "prove", false, "prove that the Bool result is true")
@@ -28,8 +29,24 @@ func runVerify(args []string, streams Streams) int {
 	if err := flags.Parse(args); err != nil {
 		return usageError(streams.Err, err.Error())
 	}
-	if flags.NArg() != 1 || options.Function == "" || *timeout <= 0 || *backend != "smt" {
-		return usageError(streams.Err, "verify requires --function NAME and one source file; use --backend smt and a positive --timeout")
+	if *total {
+		var conflict string
+		flags.Visit(func(f *flag.Flag) {
+			switch f.Name {
+			case "total", "function", "module-root":
+			default:
+				conflict = f.Name
+			}
+		})
+		if conflict != "" {
+			return usageError(streams.Err, "--total cannot be combined with --"+conflict)
+		}
+	}
+	if flags.NArg() != 1 || options.Function == "" {
+		return usageError(streams.Err, "verify requires --function NAME and one source file")
+	}
+	if *timeout <= 0 || *backend != "smt" {
+		return usageError(streams.Err, "use --backend smt and a positive --timeout")
 	}
 	filename := flags.Arg(0)
 	source, err := os.ReadFile(filename)
@@ -40,6 +57,15 @@ func runVerify(args []string, streams Streams) int {
 	session:=engine.NewTypeSessionWithModules(modules)
 	checked := session.Analyze(filename, string(source))
 	if len(checked.Diagnostics) != 0 { return reportDiagnostics(streams.Err, checked.Diagnostics) }
+	if *total {
+		if err := verify.CheckTotal(checked, options.Function); err != nil {
+			return verificationError(streams.Err, err)
+		}
+		if _, err := fmt.Fprintf(streams.Out, "%s: structurally terminating; matches exhaustive; arithmetic safety not checked\n", options.Function); err != nil {
+			return ioFailure(streams.Err, err)
+		}
+		return ExitOK
+	}
 	snapshots := session.CheckedModules()
 	query, err := verify.BuildWithModules(checked, options, snapshots)
 	if err != nil { return verificationError(streams.Err, err) }

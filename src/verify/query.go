@@ -155,7 +155,7 @@ func (e *proofUnit) collectFunctions() {
 	}
 }
 
-func (e *encoder) lookup(name string) (function, error) {
+func (e *proofUnit) lookup(name string) (function, error) {
 	binding, ok := e.analysis.Next.Lookup(name)
 	if ok {
 		if fn, found := e.functions[binding.ID]; found {
