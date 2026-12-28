@@ -46,40 +46,31 @@ type checkedMethodSite struct {
 	signature *types.Type
 }
 
-func (s checkedMethodSite) resolved() bool {
-	if s.contract != nil {
-		return true
+func (c *compiler) methodCall(node *ast.CallExpression, call semantic.Call) {
+	analysis := c.checked.Analysis
+	site := checkedMethodSite{
+		node: node, field: call.Field(), id: call.Binding,
+		contract: analysis.ConstraintCalls[node], imported: analysis.ImportedMethodCalls[node],
+		signature: types.Substitute(call.Signature, c.substitution),
 	}
-	return s.id != 0 || s.imported.Signature != nil
-}
-
-func(c *compiler) methodCall(node *ast.CallExpression)bool{
-	analysis:=c.checked.Analysis
-	site:=checkedMethodSite{node:node,id:analysis.MethodCalls[node],contract:analysis.ConstraintCalls[node],imported:analysis.ImportedMethodCalls[node]}
-	if !site.resolved(){return false}
-	if !c.prepareMethodSite(&site){return true}
-	if c.dynamicMethod(site){return true}
+	if site.field == nil {
+		c.fail(node, "invalid checked method call")
+		return
+	}
+	if site.signature.Kind() != types.Function || !types.Concrete(site.signature) {
+		c.fail(node, "compiled method requires a concrete checked signature")
+		return
+	}
+	if c.dynamicMethod(site) {
+		return
+	}
 	if site.contract != nil && types.IntrinsicReceiver(c.nodeType(site.field.Left)) {
-		return c.emitCollectionCall(node, site.field.Name.Literal, site.field.Left)
+		c.emitCollectionCall(node, site.field.Name.Literal, site.field.Left)
+		return
 	}
-	if !c.loadMethod(site){return true}
-	c.emitMethodCall(site)
-	return true
-}
-
-func(c *compiler) prepareMethodSite(site *checkedMethodSite)bool{
-	site.field=methodField(site.node)
-	if site.field==nil{c.fail(site.node,"invalid checked method call");return false}
-	site.signature=types.Substitute(c.checked.CallSignature(site.node),c.substitution)
-	if site.signature.Kind()!=types.Function{
-		c.fail(site.node,"compiled method requires a concrete checked signature")
-		return false
+	if c.loadMethod(site) {
+		c.emitMethodCall(site)
 	}
-	if !types.Concrete(site.signature){
-		c.fail(site.node,"compiled method requires a concrete checked signature")
-		return false
-	}
-	return true
 }
 
 func(c *compiler) emitMethodCall(site checkedMethodSite){
@@ -88,13 +79,6 @@ func(c *compiler) emitMethodCall(site checkedMethodSite){
 	pc:=c.emit(bytecode.CallValue,uint32(len(site.node.Arguments)+1),site.node.Span())
 	if c.program.CallNames==nil{c.program.CallNames=make(map[int]string)}
 	c.program.CallNames[pc]=site.field.Name.Literal
-}
-
-func methodField(node *ast.CallExpression)*ast.FieldExpression{
-	target:=node.Function
-	if index,ok:=target.(*ast.IndexExpression);ok{target=index.Left}
-	field,_:=target.(*ast.FieldExpression)
-	return field
 }
 
 func(c *compiler) loadMethod(site checkedMethodSite)bool{

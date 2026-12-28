@@ -363,7 +363,7 @@ func (r *Result) FunctionTemplate(fn *ast.FunctionLiteral) *types.Type {
 // explicit receiver for user methods and interface calls.
 func (r *Result) CallSignature(node *ast.CallExpression) *types.Type {
 	if !canLower(r) {return nil}
-	return r.callSignatures[node]
+	return r.Analysis.Calls[node].Signature
 }
 
 // AssociatedLayout identifies an owner selected independently of a callable signature.

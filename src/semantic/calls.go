@@ -13,7 +13,7 @@ func (r *resolver) call(node *ast.CallExpression, ctx context) {
 	} else {
 		sig = r.resolveCallTarget(node.Function, ctx)
 	}
-	call := Call{Arguments: make([]Argument, len(node.Arguments))}
+	call := Call{Origin: ctx.origin, Arguments: make([]Argument, len(node.Arguments))}
 	for i, expr := range node.Arguments {
 		mode := sig.mode(i)
 		if checked := r.callModes[node]; len(checked) == len(node.Arguments) {

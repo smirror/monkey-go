@@ -92,40 +92,63 @@ func(c *compiler) compileQueued(){
 	c.frame=0;c.slots,c.program.Slots,c.loops,c.nextLoop=rootSlots,rootCount,rootLoops,rootNext
 }
 
-func(c *compiler) callValue(n *ast.CallExpression){
-	if c.constructorCall(n) {return}
-	if c.methodCall(n) {return}
-	if c.sequenceCall(n) || c.collectionMember(n) || c.directBuiltinCall(n) {return}
-	c.callCheckedValue(n)
-}
-
-func(c *compiler) directBuiltinCall(n *ast.CallExpression)bool{
-	if name,ok:=n.Function.(*ast.Identifier);ok{
-		b:=c.checked.Analysis.Bindings[c.checked.Analysis.References[name].Binding]
-		if b.Kind==semantic.BuiltinBinding {
-			switch b.Symbol.Name {
-			case "import":
-				c.moduleImport(n);return true
-			case "range":
-				c.rangeCall(n); return true
-			case "print", "args", "input", "inputStream", "readFile", "writeFile", "input_stream", "read_file", "write_file", "fsReadBytes", "fsWriteBytes", "hostCallI64":
-				c.sessionBuiltinCall(n,b.Symbol.Name); return true
-			}
+func (c *compiler) callValue(n *ast.CallExpression) {
+	call := c.checked.Analysis.Calls[n]
+	switch call.Kind {
+	case semantic.MethodCall, semantic.ImportedMethodCall, semantic.ConstraintCall:
+		c.methodCall(n, call)
+		return
+	case semantic.BindingCall:
+		if c.directBuiltinCall(n, call.Binding) {
+			return
+		}
+	case semantic.TypeMemberCall, semantic.IntrinsicCall:
+		if call.Kind == semantic.TypeMemberCall && c.constructor(call.Field(), n.Arguments, n.Span()) {
+			return
+		}
+		if c.sequenceCall(n, call) || c.collectionMember(n, call) {
+			return
 		}
 	}
-	return false
+	c.callCheckedValue(n, call)
 }
 
-func(c *compiler) callCheckedValue(n *ast.CallExpression){
+func (c *compiler) directBuiltinCall(n *ast.CallExpression, id semantic.BindingID) bool {
+	b := c.checked.Analysis.Bindings[id]
+	if b.Kind != semantic.BuiltinBinding {
+		return false
+	}
+	switch b.Symbol.Name {
+	case "import":
+		c.moduleImport(n)
+	case "range":
+		c.rangeCall(n)
+	case "print", "args", "input", "inputStream", "readFile", "writeFile", "input_stream", "read_file", "write_file", "fsReadBytes", "fsWriteBytes", "hostCallI64":
+		c.sessionBuiltinCall(n, b.Symbol.Name)
+	default:
+		return false
+	}
+	return true
+}
+
+func(c *compiler) callCheckedValue(n *ast.CallExpression, info semantic.Call){
 	typ:=c.nodeType(n.Function)
 	if typ.Kind()!=types.Function||!types.Concrete(typ){c.fail(n,"compiled call requires a checked monomorphic callable");return}
 	params:=typ.Parameters()
 	if len(params)!=len(n.Arguments){c.fail(n,"invalid compiled call arity");return}
-	info:=c.checked.Analysis.Calls[n]
 	if len(info.Arguments)!=len(params){c.fail(n,"missing checked call arguments");return}
+	// Keep the typed application site for template specialization.
 	c.expression(n.Function)
 	for i,arg:=range n.Arguments{
-		if !params[i].ByName{c.expression(arg);continue}
+		mode := info.Arguments[i].Mode
+		if mode == semantic.UnresolvedMode || (mode == semantic.ByName) != params[i].ByName {
+			c.fail(arg, "invalid checked argument mode")
+			return
+		}
+		if mode == semantic.Eager {
+			c.expression(arg)
+			continue
+		}
 		frame:=info.Arguments[i].Frame
 		f:=c.checked.Analysis.Frames[frame]
 		if f==nil||(f.Kind!=semantic.DeferredFrame&&f.Kind!=semantic.CandidateFrame){c.fail(arg,"missing delayed argument frame");return}
@@ -133,9 +156,7 @@ func(c *compiler) callCheckedValue(n *ast.CallExpression){
 	}
 	pc:=c.emit(bytecode.CallValue,uint32(len(params)),n.Span())
 	name:="<anonymous>"
-	callee:=n.Function
-	if index,ok:=callee.(*ast.IndexExpression);ok&&c.checked.Analysis.TypeApplications[index]{callee=index.Left}
-	if identifier,ok:=callee.(*ast.Identifier);ok{name=identifier.Value}
+	if identifier,ok:=info.Callee.(*ast.Identifier);ok{name=identifier.Value}
 	if c.program.CallNames==nil{c.program.CallNames=make(map[int]string)}
 	c.program.CallNames[pc]=name
 }

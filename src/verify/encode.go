@@ -292,17 +292,14 @@ func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings) (te
 		return e.numericConversion(n,typ,env)
 	}
 	if op,target:=e.checked.TensorConstructor(n);target!=nil{return e.tensorConstructor(n,op,env)}
-	if field:=e.callField(n);field!=nil{return e.fieldCall(n,field,env)}
-	name, ok := n.Function.(*ast.Identifier)
-	if index,explicit:=n.Function.(*ast.IndexExpression);explicit && e.analysis.TypeApplications[index] {
-		name,ok=index.Left.(*ast.Identifier)
-	}
-	if !ok { return term{}, unsupported(n, "only direct calls to checked top-level functions are supported") }
-	binding:=e.analysis.Bindings[e.analysis.References[name].Binding]
+	call := e.analysis.Calls[n]
+	if field := call.Field(); field != nil {return e.fieldCall(n, field, env)}
+	if call.Kind != semantic.BindingCall { return term{}, unsupported(n, "only direct calls to checked top-level functions are supported") }
+	binding := e.analysis.Bindings[call.Binding]
 	if binding.Kind==semantic.BuiltinBinding && (binding.Symbol.Name=="none" || binding.Symbol.Name=="some" || binding.Symbol.Name=="ok" || binding.Symbol.Name=="err") {
 		return e.tag(n,binding.Symbol.Name,n.Arguments,typ,env)
 	}
-	return e.directCall(n,e.functions[e.analysis.References[name].Binding],env)
+	return e.directCall(n,e.functions[call.Binding],env)
 }
 
 func(e *encoder)directCall(n *ast.CallExpression,fn function,env bindings)(term,error){
