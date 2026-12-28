@@ -24,11 +24,16 @@ def claims(prefix):
             yield name, body
 
 
-def check_registry():
+def registered_methods():
     registry = Path('src/methods/methods.go').read_text(encoding='utf8')
     table = registry.split('var operations = map[string]string{', 1)[1].split('}', 1)[0]
-    names = set(re.findall(r'"(\w+)":', table))
-    used = {name for _, body in claims('') for name in re.findall(r'\.(\w+)\(', body)}
+    return set(re.findall(r'"(\w+)":', table))
+
+
+def check_registry():
+    names = registered_methods()
+    bodies = '\n'.join(body for _, body in claims(''))
+    used = set(re.findall(r'\.(\w+)\(', bodies))
     if not names or names - used:
         raise ValueError(f'check intrinsic inventory: {sorted(names - used)}')
 
@@ -53,6 +58,10 @@ def check(app, source, claim, negative):
     replay(app, source, 'false' if negative else 'true')
     source.write_text(program, encoding='utf8')
     run = execute(app, source, 'verify', '--function', 'f', '--prove')
+    return classify(run, source, negative)
+
+
+def classify(run, source, negative):
     expected = 'f: failed' if negative else 'f: verified'
     if run.returncode == int(negative) and run.stdout.splitlines()[:1] == [expected]:
         return expected[3:]
@@ -74,20 +83,28 @@ def inventory(app, source, prefix):
                'passed': results == expected}
 
 
+def run_suite(prefix):
+    with tempfile.TemporaryDirectory(prefix='monkey-collection-check-') as tmp:
+        app = Path(tmp) / 'monkey'
+        subprocess.run(['go', 'build', '-o', app, '.'], check=True, timeout=180)
+        return list(inventory(app, Path(tmp) / 'case.mk', prefix))
+
+
+def report(rows):
+    if not rows or len(rows) != len({row['operation'] for row in rows}):
+        raise ValueError('no cases or duplicate operation')
+    print(json.dumps(rows, ensure_ascii=False, indent=2))
+    return all(row['passed'] for row in rows)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--observe', action='store_true')
     parser.add_argument('--prefix', default='')
     args = parser.parse_args()
     check_registry()
-    with tempfile.TemporaryDirectory(prefix='monkey-collection-check-') as tmp:
-        app = Path(tmp) / 'monkey'
-        subprocess.run(['go', 'build', '-o', app, '.'], check=True, timeout=180)
-        rows = list(inventory(app, Path(tmp) / 'case.mk', args.prefix))
-    if not rows or len(rows) != len({row['operation'] for row in rows}):
-        raise ValueError('no cases or duplicate operation')
-    print(json.dumps(rows, ensure_ascii=False, indent=2))
-    if not args.observe and not all(row['passed'] for row in rows):
+    passed = report(run_suite(args.prefix))
+    if not args.observe and not passed:
         raise SystemExit(1)
 
 
