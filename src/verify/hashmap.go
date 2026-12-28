@@ -136,7 +136,7 @@ func (e *encoder) keyMethod(n *ast.CallExpression, receiver, arg term, t *types.
 // Constrain a fresh array pointwise. Z3 4.13 can return unknown when
 // comparing lambda arrays, even for a Bool key and a simple counterexample.
 func (e *encoder) mergeMaps(left, right term) (term, error) {
-	if support := e.mapSupports[right.value]; support != nil {
+	if support := e.mapSupports[right.value]; support != nil && support.views == nil {
 		return e.mergeFiniteRight(left, right, support.keys)
 	}
 	e.next++
@@ -148,5 +148,6 @@ func (e *encoder) mergeMaps(left, right term) (term, error) {
 		return term{}, err
 	}
 	fmt.Fprintf(&e.out, "(declare-const %s %s)\n(assert %s)\n", name, e.sort(left.typ), rule)
-	return e.result(left.typ, name, all(left.safe, right.safe)), nil
+	out := e.result(left.typ, name, all(left.safe, right.safe))
+	return e.joinMapKeys(out, left, right), nil
 }

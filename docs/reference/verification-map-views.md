@@ -1,11 +1,15 @@
 # Verifying ordered HashMap views
 
 The [verifier](verification.md#hashmap-values) supports `len()`, `keys()`,
-`values()` and `entries()` for integer and String keys when it can track
-**every possible key** of the map. The keys and values need not be
-constants. Bool maps still use both possible keys, even for map parameters.
+`values()` and `entries()` for integer and String keys on literals and
+**direct map parameters of any finite size**. The keys and values need
+not be constants. Bool maps use both possible keys, even for parameters.
 
 ```monkey
+fn first(m: {String:i64}) {
+    m.len() == 0 || m.get(m.keys().first().unwrapOr("")) == m.values().first()
+}
+
 fn ordered() {
     let m = {10: 0, 2: 5, -3: 8, 2: 9}
     m.len() == 3 && m.entries() == [(-3, 8), (2, 9), (10, 0)]
@@ -24,6 +28,8 @@ Values follow their keys, not insertion order or payload order.
 
 ## How the verifier covers all entries
 
+### Literal candidates
+
 A literal supplies a finite list of candidate keys, including the empty
 list for `{}`. Indexed writes add candidates; `remove` cannot add one.
 A merge or conditional choice takes the union of both candidate lists.
@@ -36,16 +42,34 @@ stored `None`. This preserves the last write and right-biased merge even if
 symbolic keys coincide. An overwritten or removed expression must still be
 safe when evaluated.
 
+### Map parameters
+
+A typed map input is finite even when the verifier cannot list its keys.
+On the first projection the verifier introduces a symbolic sequence of keys.
+Starting with the full map, it checks each key is present, checks strict
+order against the next key and removes the current key. At the end the
+remaining map must be empty. This rules out repetitions, extra keys and
+omissions without guessing a maximum length. The check recurses once per
+key, not up to the source program's loop or recursion bound.
+
+`len()` reads the sequence length. `values()` and `entries()` have that
+same length and copy each payload from the original map at the corresponding
+key. Exact aliases share the sequence. Writes, removals, merges and choices
+between tracked maps preserve finiteness but get their own projections.
+Ordinary lookups alone do not introduce a sequence.
+
 ## Limits
 
-An arbitrary integer- or String-keyed map parameter has no tracked list.
-Removing or writing a key, merging in a literal, or stating a contract does
-not supply one. The verifier rejects projections when it loses this
-information, including at a join with an unknown map. It does not bound
-input maps, inspect only a prefix, or change the domain of ordinary lookups.
+Maps extracted from other values, such as record fields and optional
+payloads, do not inherit this guarantee. The verifier rejects projections
+on them or on a choice or merge with such a map. It does not assume
+finiteness for arbitrary SMT arrays on unevaluated paths.
 
-The comparison network can require quadratically many comparisons. The
+The literal comparison network can require quadratically many comparisons. The
 normal expansion limit rejects oversized queries rather than truncating
 the list. Known String keys can be sorted directly; symbolic byte comparisons
 run to a mismatch or the end of a string, without a fixed byte limit.
+Proofs over symbolic views can require induction or reasoning about nested
+sequences. For example, Z3 may return `unknown` on a search for a map with
+`m.keys() == ["z", "é"]` even when it can check the order for a given map.
 Solver timeouts and `unknown` are not proofs.

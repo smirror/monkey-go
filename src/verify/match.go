@@ -23,10 +23,19 @@ func(e *encoder)match(n *ast.MatchExpression,t *types.Type,env bindings)(term,er
 		if err!=nil{return term{},err}
 		arms=append(arms,checked)
 	}
-	next:=term{e.placeholder(t),"false",t}
+	next:=e.matchFallback(t,arms)
 	for j:=len(arms)-1;j>=0;j--{next=e.selectMatchArm(arms[j],next)}
 	next.safe=all(subject.safe,next.safe)
 	return next,nil
+}
+
+// A missed match is still unsafe. For maps use a finite arm as its dummy
+// value rather than imposing a finiteness constraint on arbitrary junk.
+func (e *encoder) matchFallback(t *types.Type, arms []verifiedMatchArm) term {
+	if len(arms) != 0 && e.mapSupports[arms[0].body.value] != nil {
+		return term{arms[0].body.value, "false", t}
+	}
+	return term{e.placeholder(t), "false", t}
 }
 
 type matchEncoding struct{node *ast.MatchExpression;subject term;target *types.Type;env bindings}
@@ -61,7 +70,7 @@ func(e *encoder)selectMatchArm(arm verifiedMatchArm,next term)term{
 	value:=e.define(e.sort(next.typ),app("ite",take,arm.body.value,next.value))
 	matchedSafety:=all(arm.guard.safe,app("ite",arm.guard.value,arm.body.safe,next.safe))
 	safe:=e.define("Bool",app("ite",arm.pattern,matchedSafety,next.safe))
-	return e.result(next.typ,value,safe)
+	return e.joinMapKeys(e.result(next.typ,value,safe),arm.body,next)
 }
 
 func(e *encoder)tagPattern(p *ast.Pattern,t *types.Type,value string,env bindings)(string,error){

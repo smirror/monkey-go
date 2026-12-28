@@ -5,15 +5,32 @@ import (
 	"slices"
 )
 
-// Each immutable list covers every possibly present key of a fresh SMT
-// array. A known empty list and missing information are different. Compact
-// identical terms to keep repeated merges from doubling the candidate set;
-// different terms can still denote the same key at run time.
+// A nil support means unknown. Literal candidates (even an empty list)
+// cover every possibly present key. Symbolic supports instead cache exact
+// projections, so only aliases may share them, never updates or deletions.
 type mapSupport struct {
 	keys    []string
-	ordered []string // share the sorting network across views and aliases
+	ordered []string          // share the sorting network across views and aliases
+	views   map[string]string // non-nil for finite maps without a candidate list
 }
 
+func (e *encoder) withSymbolicMap(out term) term {
+	e.mapSupports[out.value] = &mapSupport{views: make(map[string]string)}
+	return out
+}
+
+// Only direct inputs have the runtime finiteness guarantee here. In
+// particular a selector applied to an absent payload can denote any array.
+func (e *encoder) mapInput(arg term) term {
+	t := types.ScalarBase(arg.typ)
+	if t.Kind() == types.HashMap && types.ScalarBase(t.Arguments()[0]).Kind() != types.Boolean {
+		return e.withSymbolicMap(arg)
+	}
+	return arg
+}
+
+// Compact identical terms so repeated merges cannot double the list.
+// Different terms may still denote the same key at run time.
 func (e *encoder) withMapKeys(out term, groups ...[]string) term {
 	key := types.ScalarBase(out.typ).Arguments()[0]
 	if types.ScalarBase(key).Kind() != types.Boolean {
@@ -30,6 +47,9 @@ func (e *encoder) inheritMapKeys(out, src term, added ...string) term {
 	if support == nil {
 		return out
 	}
+	if support.views != nil {
+		return e.withSymbolicMap(out)
+	}
 	if len(added) == 0 {
 		e.mapSupports[out.value] = support
 		return out
@@ -38,10 +58,14 @@ func (e *encoder) inheritMapKeys(out, src term, added ...string) term {
 }
 
 func (e *encoder) joinMapKeys(out, left, right term) term {
-	if support := e.mapSupports[right.value]; support != nil {
-		return e.inheritMapKeys(out, left, support.keys...)
+	a, b := e.mapSupports[left.value], e.mapSupports[right.value]
+	if a == nil || b == nil {
+		return out
 	}
-	return out
+	if a.views != nil || b.views != nil {
+		return e.withSymbolicMap(out)
+	}
+	return e.withMapKeys(out, a.keys, b.keys)
 }
 
 // Outside the right support the left array is already the result. Reading
