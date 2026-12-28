@@ -210,6 +210,9 @@ func (e *encoder) linearLookup(site lookupSite, r term, coords []term) (term, er
 }
 
 func (e *encoder) collectionMethod(n *ast.CallExpression, field *ast.FieldExpression, t *types.Type, env bindings) (term, error) {
+	if field.Name.Literal == "iter" || e.nodeType(field.Left).Kind() == types.Iterator {
+		return e.iteratorMethod(n, field, env)
+	}
 	if field.Name.Literal == "map" {
 		receiver, err := e.expression(field.Left, env)
 		if err != nil {

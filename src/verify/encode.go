@@ -308,6 +308,9 @@ func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings) (te
 	}
 	if !ok { return term{}, unsupported(n, "only direct calls to checked top-level functions are supported") }
 	binding:=e.analysis.Bindings[e.analysis.References[name].Binding]
+	if binding.Kind == semantic.BuiltinBinding && binding.Symbol.Name == "range" {
+		return e.iteratorRange(n, env)
+	}
 	if binding.Kind==semantic.BuiltinBinding && (binding.Symbol.Name=="none" || binding.Symbol.Name=="some" || binding.Symbol.Name=="ok" || binding.Symbol.Name=="err") {
 		return e.tag(n,binding.Symbol.Name,n.Arguments,typ,env)
 	}

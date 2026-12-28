@@ -60,6 +60,7 @@ type encoder struct {
 	caseSources map[string]string
 	knownText map[string]string
 	knownShapes map[string][]int
+	iteratorPlans map[string]iteratorPlan
 	layouts map[types.ID]layout
 	registering map[types.ID]int
 	pending []pendingLayout
@@ -122,6 +123,9 @@ func(e *encoder)build(options Options)(Query,error){
 	if err != nil { return Query{}, err }
 	body, err := e.apply(target, args)
 	if err != nil { return Query{}, err }
+	if body.typ.Kind() == types.Iterator && len(e.iteratorPlans) != 0 {
+		return Query{}, unsupported(target.node, "consume the constructed Iterator inside the verification target")
+	}
 	post, err := e.postcondition(target, options, args, body)
 	if err != nil { return Query{}, err }
 	bad := app("or", app("not", pre.safe), app("and", pre.value,
