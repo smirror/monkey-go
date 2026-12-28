@@ -42,6 +42,7 @@ func TestTotalStructuralDescent(t *testing.T) {
 		{"use resolved function not latest spelling", `fn helper(){42}; fn f(){helper()}; fn helper()->i64{helper()}`},
 		{"arithmetic safety is separate", `fn f(x:i64){1/x}`},
 		{"record and builtin", `struct Item { n:Option<i64> }; fn f(x:i64){return Item{n:some(-x)}}`},
+		{"early return", `fn f(x:i64)->i64 { if x==0 {return 1}; x }`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if err := checkTotalSource(t, tc.source); err != nil {
@@ -89,6 +90,13 @@ func TestTotalUnknown(t *testing.T) {
 		{"generic", `fn f<T>(x:T)->T{x}`, "monomorphic"},
 		{"partial in record", `struct R {x:i64}; fn f()->i64 { R{x:f()}.x }`, decrease},
 		{"partial in condition", `fn f()->Bool { if f() {true} else {false} }`, decrease},
+		{"partial match subject", `fn f(x:Bool)->Bool { match f(x) {true=>false,false=>true} }`, decrease},
+		{"partial destructuring source", `fn f()->(i64,i64){let (x,y)=f(); (y,x)}`, decrease},
+		{"mutable destructuring", `fn f(){let mut (x,y)=(1,2); x+y}`, "mutable destructuring"},
+		{"nonlocal write", `let mut n=0; fn f(){n+=1}`, "assignment"},
+		{"local closure", `fn f(){let g=fn(x:i64){x}; g(1)}`, "unsupported expression"},
+		{"associated constant", `struct T{x:i64}; impl T{const N=1}; fn f(){T.N}`, "expected a record field"},
+		{"associated function", `struct T{x:i64}; impl T{make()->T{T{x:1}}}; fn f(){T.make()}`, "method call"},
 		{"capture", `let mut n=1; fn f(){n}`, "nonlocal"},
 		{"effects", `fn g(){print(1)}; fn f(){g()}`, "builtin"},
 		{"loop", `fn f(){while true {}; 0}`, "while"},

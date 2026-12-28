@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -61,6 +62,38 @@ func TestVerifyTotalRejectsSolverOptions(t *testing.T) {
 		if code != ExitUsage || !strings.Contains(errOut, "--total cannot be combined") {
 			t.Fatal(option, code, errOut)
 		}
+	}
+}
+
+func TestVerifyWithoutSolver(t *testing.T) {
+	t.Setenv("PATH", "")
+	path := writeProgram(t, `fn f(n:i64){1/n}`)
+	expectVerifyError(t, []string{"verify", "--function", "f", path}, "verification error", "install z3")
+	expectVerifyOutput(t, []string{"verify", "--total", "--function", "f", path},
+		"f: structurally terminating; matches exhaustive; arithmetic safety not checked\n")
+}
+
+func TestVerifyInputFailures(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "missing.mk")
+	expectVerifyError(t, []string{"verify", "--total", "--function", "f", missing}, "io error:", "missing.mk")
+	for _, option := range []string{"--timeout=0s", "--backend=total", "--total=invalid"} {
+		code, out, errOut := invoke([]string{"verify", "--function", "f", option, missing}, "")
+		if code != ExitUsage || out != "" {
+			t.Fatalf("%s: exit %d, stdout %q", option, code, out)
+		}
+		if !strings.Contains(errOut, usage) {
+			t.Fatalf("%s: missing usage: %s", option, errOut)
+		}
+	}
+}
+
+func TestVerifyOutputFailures(t *testing.T) {
+	path := writeProgram(t, `fn f(n:i64){n}`)
+	for _, mode := range []string{"--total", "--emit-smt"} {
+		var errOut strings.Builder
+		args := []string{"verify", mode, "--function", "f", path}
+		code := Run(args, Streams{Out: brokenWriter{}, Err: &errOut})
+		expectVerifyWriteFailure(t, code, errOut.String())
 	}
 }
 
