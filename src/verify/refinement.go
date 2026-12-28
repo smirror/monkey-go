@@ -54,14 +54,9 @@ func refinedQuery(checked *typecheck.Result, opts Options, specs []Refinement) (
 	if err != nil {
 		return Query{}, err
 	}
-	e.refinements = make(map[*ast.FunctionLiteral][]*boundaryRule)
-	var rules []*boundaryRule
-	for _, spec := range specs {
-		rule, err := e.boundary(spec)
-		if err != nil {
-			return Query{}, err
-		}
-		rules = append(rules, rule)
+	rules, err := e.resolveBoundaries(specs)
+	if err != nil {
+		return Query{}, err
 	}
 	q, err := e.build(opts)
 	if err != nil {
@@ -73,6 +68,19 @@ func refinedQuery(checked *typecheck.Result, opts Options, specs []Refinement) (
 		}
 	}
 	return q, nil
+}
+
+func (e *encoder) resolveBoundaries(specs []Refinement) ([]*boundaryRule, error) {
+	e.refinements = make(map[*ast.FunctionLiteral][]*boundaryRule)
+	var rules []*boundaryRule
+	for _, spec := range specs {
+		rule, err := e.boundary(spec)
+		if err != nil {
+			return nil, err
+		}
+		rules = append(rules, rule)
+	}
+	return rules, nil
 }
 
 func (e *encoder) boundary(spec Refinement) (*boundaryRule, error) {
