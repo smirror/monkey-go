@@ -2,6 +2,7 @@ package typecheck
 
 import (
 	"monkey-go/src/ast"
+	"monkey-go/src/semantic"
 	"monkey-go/src/types"
 )
 
@@ -57,9 +58,13 @@ func (c *checker) checkOwnership(previous map[types.ID]string) map[types.ID]stri
 				flow.bindOwner(param)
 			}
 			flow.statements(fn.Body.Statements, transfer)
+			flow.leave(fn.Body, 0, "function fallthrough")
 		}
 	}
-	o.newFlow().statements(program.Statements, discard)
+	root := o.newFlow()
+	root.root = true
+	root.statements(program.Statements, discard)
+	root.leave(program, 0, "end of submission")
 	return families
 }
 
@@ -110,6 +115,12 @@ func (o *ownershipCheck) checkShape(node ast.Node) {
 	}
 	o.checkPosition(node, t)
 	switch n := node.(type) {
+	case *ast.Identifier:
+		// Capture is a lexical property even when the read is unreachable.
+		ref := o.result.Analysis.References[n]
+		if ref.Access == semantic.CaptureAccess && o.owned(o.bindings[ref.Binding]) {
+			o.errorAt(n.Span(), "owned value %s cannot be captured", n.Value)
+		}
 	case *ast.StructStatement:
 		for _, field := range n.Fields {
 			o.rejectStorage(field.Type)

@@ -1,10 +1,11 @@
 # Checked ownership
 
-Use `check --types` or `run --types`. The contextual modifier `affine`
-before `struct` on the same line opts that declaration into **at most
-one use**. No names are reserved: `Handle`, `Open`, `Closed`, `send` and
-`close` below are ordinary user declarations. The modifier covers every
-application of this particular generic family.
+Use `check --types` or `run --types`. Put `affine` (**at most one use**)
+or `linear` (**exactly one use on each normal path**) before `struct` on
+the same line. Both modifiers are contextual. No names are reserved:
+`Handle`, `Open`, `Closed`, `send` and `close` below are ordinary user
+declarations. The modifier covers every application of this particular
+generic family.
 
 ```monkey
 struct Open {}
@@ -43,28 +44,71 @@ fn unused(h: Handle<Open>) { () }
 unused(open())
 ```
 
-This is valid for an affine handle: dropping it is allowed. A linear
-(exactly-once) rule would reject the same function because it neither
-consumes `h` nor returns it to its caller. Affinity alone does not guarantee
-release or insert cleanup code.
+This is valid for an affine handle: dropping it is allowed. Change just
+`affine struct Handle<S>` to `linear struct Handle<S>` and the checker
+rejects `unused`: it neither consumes `h` nor returns it to its caller.
+The complete `send`/`close` example still works: the final field read
+consumes the closed handle, which is also linear. Merely writing `h; ()`
+or discarding the result of `open()` does **not** satisfy linearity.
+
+Here the closed state is a separate copyable receipt, so `close` leaves no
+further obligation:
+
+```monkey
+struct Open {}
+struct Closed { id: i64 }
+linear struct Handle<S> { id: i64 }
+fn open() -> Handle<Open> { Handle { id: 42 } }
+fn close(h: Handle<Open>) -> Closed { Closed { id: h.id } }
+fn pass<S>(h: Handle<S>) -> Handle<S> { return h }
+fn finish(h: Handle<Open>, x: Option<i64>) -> Option<i64> {
+    let receipt = close(h);
+    let n = x?;
+    some(receipt.id + n)
+}
+finish(pass(open()), some(1)) // Some(43)
+```
+
+Moving `x?` before `close(h)` would leak `h` on the `None` path. Explicit
+`return`, function fallthrough, and [postfix `?`](./failure-propagation.md)
+returning `None` or `Err` are normal exits. `Result<T, Never>` has no error
+exit. A later argument that returns early can also prevent a callee from
+receiving a linear argument already evaluated. Finish fallible work before
+transferring that argument. At top level consume all linear values in the
+same checked submission; there is no checked caller to accept them.
+
+For a fieldless token use an empty struct pattern as an explicit consuming
+statement: `linear struct Ticket {}; fn finish(t: Ticket) { let Ticket {} = t; () }`.
+The pattern must not supply the block result.
+
+The check is static. A path known to have type `Never` has no normal
+fallthrough. A runtime diagnostic (such as division by zero), interruption
+or nontermination does not run implicit cleanup. The checker does not
+predict runtime faults, prove termination or insert destructors. Checking
+syntax alone and unchecked execution provide **no ownership guarantee**.
 
 ## Flow and limits
 
 - After `if b { close(h) }`, a later `send(h)` is unsafe: `h` must still
   be available on **every** continuing path. The same applies to `match`
-  arms and short-circuit operands. An arm that returns does not rejoin.
+  arms, short-circuit operands and optional subscript coordinates. An arm
+  that returns does not rejoin. Continuing branches must agree on which
+  linear bindings remain live; the checker does not correlate later tests.
 - Loops may run zero or many times. Use a fresh binding inside each
   iteration. Moving an outer value in a loop body, repeated condition or
-  match guard is rejected, even if a `break` looks inevitable.
+  match guard is rejected, even if a `break` looks inevitable. A linear
+  local must be consumed before the next iteration, `break` or `continue`,
+  including when a label targets an outer loop.
 - Use immutable eager bindings and direct functions. For example,
   `fn forward<S>(x: Handle<S>) -> Handle<S> { x }` works, but passing a
   handle as an unrestricted `T` does not: the generic body may copy `T`.
   Bind explicitly and return the name rather than using a trailing `let`
   as an owned block result.
 - No mutable slots, constants, lazy parameters, captured handles (even
-  globals), bound receivers, matching or destructuring of handles, dynamic
-  packing, nested ownership or storage in containers, other records, enums
-  or defined types. [Public Ref was removed](./ref-types.md); a user-defined
+  globals), bound receivers, matching or destructuring of handles (except
+  the empty pattern above), dynamic packing, nested ownership or storage
+  in containers, other records, enums or defined types.
+  [Public Ref was removed](./ref-types.md); a user-defined
   `Ref<T>` is just another container. Captured environments can be shared by
   function aliases, so moving a captured value is not safe.
 - Ownership declarations are local to a checked entry program, not imported

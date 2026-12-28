@@ -23,8 +23,11 @@ type liveOwners map[semantic.BindingID]int
 
 type ownershipFlow struct {
 	*ownershipCheck
-	live  liveOwners
-	depth int
+	live    liveOwners
+	depth   int
+	root    bool
+	loops   map[semantic.LoopID]int
+	pending int // depth + 1 of innermost linear argument awaiting invocation
 }
 
 func (o *ownershipCheck) newFlow() *ownershipFlow {
@@ -56,13 +59,14 @@ func (f *ownershipFlow) move(name *ast.Identifier) {
 	}
 }
 
-func mergeOwners(a, b liveOwners) liveOwners {
+func (f *ownershipFlow) mergeOwners(node ast.Node, a, b liveOwners) liveOwners {
 	if a == nil {
 		return b
 	}
 	if b == nil {
 		return a
 	}
+	f.checkJoin(node, a, b)
 	for id := range a {
 		if _, ok := b[id]; !ok {
 			delete(a, id)
@@ -95,29 +99,55 @@ func (f *ownershipFlow) statements(stmts []ast.Statement, tail ownerUse) {
 				f.errorAt(n.Span(), "return an owned binding explicitly, not a trailing let")
 			}
 		case *ast.DestructureStatement:
-			f.expr(n.Value, ordinary)
+			// An explicit empty record pattern consumes a token without
+			// binding any aliases. Never reuse the destructure's result.
+			if use == discard && n.Pattern.Kind == ast.StructPattern && len(n.Pattern.Elements) == 0 {
+				f.expr(n.Value, transfer)
+			} else {
+				f.expr(n.Value, ordinary)
+			}
 		case *ast.ReturnStatement:
-			f.expr(n.ReturnValue, transfer)
+			resultUse := transfer
+			if f.root {
+				resultUse = discard
+			}
+			f.expr(n.ReturnValue, resultUse)
+			f.leave(n, 0, "return")
 			f.live = nil
 		case *ast.BlockStatement:
 			f.statements(n.Statements, use)
 		case *ast.ForInStatement:
 			f.expr(n.Iterable, ordinary)
-			f.loop(nil, n.Body)
+			f.loop(n, nil, n.Body)
 		case *ast.WhileStatement:
-			f.loop(n.Condition, n.Body)
+			f.loop(n, n.Condition, n.Body)
 		case *ast.BreakStatement, *ast.ContinueStatement:
+			target := f.result.Analysis.Controls[stmt]
+			f.leave(stmt, f.loops[target], stmt.TokenLiteral())
 			f.live = nil
 		}
 	}
 }
 
-func (f *ownershipFlow) loop(condition ast.Expression, body *ast.BlockStatement) {
+func (f *ownershipFlow) loop(stmt ast.Statement, condition ast.Expression, body *ast.BlockStatement) {
 	entry := f.live
 	f.live = maps.Clone(entry)
 	f.depth++
-	f.expr(condition, ordinary)
+	if f.loops == nil {
+		f.loops = make(map[semantic.LoopID]int)
+	}
+	f.loops[f.result.Analysis.Loops[stmt].ID] = f.depth
+	if condition != nil {
+		f.expr(condition, ordinary)
+		f.leave(condition, f.depth, "loop condition")
+		if f.live == nil {
+			// A repeated condition runs at least once, unlike the body.
+			f.depth--
+			return
+		}
+	}
 	f.statements(body.Statements, discard)
+	f.leave(body, f.depth, "loop back edge")
 	f.depth--
 	// Zero iterations are possible; the body cannot move any outer value.
 	f.live = entry
@@ -171,11 +201,16 @@ func (f *ownershipFlow) expr(expr ast.Expression, use ownerUse) {
 		}
 	case *ast.PropagateExpression:
 		f.expr(n.Operand, ordinary)
+		if canPropagateFailure(f.nodes[n.Operand]) {
+			f.leave(n, 0, "? failure return")
+		}
 	default:
 		f.operands(expr)
 	}
 	if t.Kind() == types.Never {
 		f.live = nil
+	} else if f.live != nil && use == discard && f.linear(t) && len(f.result.Diagnostics) == 0 {
+		f.errorAt(expr.Span(), "discarded linear value %s; consume it or transfer ownership", Display(t))
 	}
 }
 
@@ -198,7 +233,7 @@ func (f *ownershipFlow) conditional(n *ast.IfExpression, use ownerUse) {
 		f.statements(n.Alternative.Statements, use)
 	}
 	if !known {
-		f.live = mergeOwners(left, f.live)
+		f.live = f.mergeOwners(n, left, f.live)
 	}
 }
 
@@ -210,10 +245,13 @@ func (f *ownershipFlow) match(n *ast.MatchExpression, use ownerUse) {
 		f.live = maps.Clone(entry)
 		// A failed guard falls through to a later arm.
 		f.depth++
-		f.expr(arm.Guard, ordinary)
+		if arm.Guard != nil {
+			f.expr(arm.Guard, ordinary)
+			f.leave(arm.Guard, f.depth, "match guard")
+		}
 		f.depth--
 		f.statements(arm.Body.Statements, use)
-		joined = mergeOwners(joined, f.live)
+		joined = f.mergeOwners(n, joined, f.live)
 	}
 	f.live = joined
 }
@@ -221,7 +259,7 @@ func (f *ownershipFlow) match(n *ast.MatchExpression, use ownerUse) {
 func (f *ownershipFlow) optional(expr ast.Expression) {
 	skipped := maps.Clone(f.live)
 	f.expr(expr, ordinary)
-	f.live = mergeOwners(skipped, f.live)
+	f.live = f.mergeOwners(expr, skipped, f.live)
 }
 
 // An unrestricted T is copyable in its definition, even when the instantiated
@@ -244,11 +282,14 @@ func (f *ownershipFlow) call(n *ast.CallExpression) {
 	if signature := unquantified(source); signature.Kind() == types.Function {
 		params = signature.Parameters()
 	}
+	pending := f.pending
 	modes := f.result.CallModes[n]
 	for i, arg := range n.Arguments {
 		if i < len(modes) && modes[i] != semantic.Eager {
 			// A thunk can run zero or many times, in its own return scope.
-			f.newFlow().expr(arg, ordinary)
+			thunk := f.newFlow()
+			thunk.expr(arg, ordinary)
+			thunk.leave(arg, 0, "lazy argument")
 			continue
 		}
 		use := ordinary
@@ -256,7 +297,12 @@ func (f *ownershipFlow) call(n *ast.CallExpression) {
 			use = transfer
 		}
 		f.expr(arg, use)
+		if f.linear(f.nodes[arg]) {
+			// A return or ? in a later argument can bypass the callee.
+			f.pending = f.depth + 1
+		}
 	}
+	f.pending = pending
 }
 
 func (f *ownershipFlow) operands(expr ast.Expression) {
@@ -281,8 +327,16 @@ func (f *ownershipFlow) operands(expr ast.Expression) {
 		}
 	case *ast.IndexExpression:
 		f.expr(n.Left, ordinary)
-		f.expr(n.Index, ordinary)
-		elements = n.AdditionalIndices
+		// An absent intermediate lookup skips later coordinates. A Tensor
+		// rank mismatch can skip even the first coordinate.
+		if f.nodes[n.Left].Kind() == types.Tensor {
+			f.optional(n.Index)
+		} else {
+			f.expr(n.Index, ordinary)
+		}
+		for _, index := range n.AdditionalIndices {
+			f.optional(index)
+		}
 	case *ast.SliceExpression:
 		f.expr(n.Left, ordinary)
 		for _, bound := range n.Bounds() {

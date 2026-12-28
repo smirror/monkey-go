@@ -23,3 +23,11 @@ func TestTypedOwnershipModuleBoundary(t *testing.T) {
 		t.Fatal(result.Diagnostics)
 	}
 }
+
+func TestTypedLinearOwnership(t *testing.T) {
+	s := NewSession(Options{Typed: true})
+	executeTypedWant(t, s, `struct Open{}; linear struct File<S>{id:i64}; fn pass<S>(f:File<S>){return f}; fn close(f:File<Open>){f.id}; ()`, "()")
+	typedFailureWant(t, s, `let file=File<Open>{id:42}; ()`, "linear value file not consumed")
+	executeTypedWant(t, s, `close(pass(File<Open>{id:42}))`, "42")
+	executeTypedWant(t, s, `linear struct Ticket{}; fn finish(t:Ticket){let Ticket{}=t; ()}; finish(Ticket{})`, "()")
+}
