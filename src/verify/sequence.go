@@ -221,6 +221,9 @@ func (e *encoder) collectionMethod(n *ast.CallExpression, field *ast.FieldExpres
 	if err != nil {
 		return term{}, err
 	}
+	if field.Name.Literal == "format" {
+		return e.scalarFormat(n, values[0], values[1])
+	}
 	return e.collectionCall(n, values[0], values[1:], t)
 }
 
