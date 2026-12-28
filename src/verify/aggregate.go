@@ -174,10 +174,11 @@ func (e *encoder) equalValue(t *types.Type,a,b string) (string,error) {
 	if t.Kind()==types.Defined{return e.equalValue(t.DefinedBase(),a,b)}
 	if t.Kind()==types.Float {return app("fp.eq",a,b),nil}
 	if scalar(t) {return app("=",a,b),nil}
-	return e.equalComposite(t,a,b)
+	return e.equalComposite(term{a,"true",t},term{b,"true",t})
 }
 
-func (e *encoder) equalComposite(t *types.Type,a,b string) (string,error) {
+func (e *encoder) equalComposite(left,right term) (string,error) {
+	t,a,b:=left.typ,left.value,right.value
 	if identityOnly(t) || t.Kind() == types.String {return app("=",a,b),nil}
 	l:=e.layouts[t.ID()]
 	if l.recursive {
