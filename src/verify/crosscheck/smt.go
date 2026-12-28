@@ -220,7 +220,7 @@ func (t *term) checkBinary() bool {
 		return false
 	}
 	switch t.op {
-	case "xor":
+	case "xor", "=>":
 		return t.allOfSort("Bool")
 	case "=", "distinct":
 		return t.args[0].sort == t.args[1].sort
@@ -246,6 +246,8 @@ func (t *term) eval() *big.Int {
 	switch t.op {
 	case "and", "or":
 		return t.logical()
+	case "=>":
+		return t.implication()
 	case "ite":
 		return t.branch()
 	}
@@ -260,6 +262,22 @@ func (t *term) eval() *big.Int {
 		return new(big.Int).Neg(x)
 	}
 	return t.binary(x, t.args[1].value)
+}
+
+// A false guard or a true obligation settles the implication even when
+// the other operand depends on an unspecified division by zero.
+func (t *term) implication() *big.Int {
+	guard, obligation := t.args[0].value, t.args[1].value
+	if guard != nil && guard.Sign() == 0 {
+		return one
+	}
+	if obligation != nil && obligation.Sign() != 0 {
+		return one
+	}
+	if guard == nil || obligation == nil {
+		return nil
+	}
+	return zero
 }
 
 func (t *term) logical() *big.Int {
