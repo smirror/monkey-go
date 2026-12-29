@@ -27,7 +27,7 @@ func TestVerifyAssociatedMembers(t *testing.T) {
 }
 
 func TestRejectIntrinsicWitnessProofs(t *testing.T) {
-	const header = `interface Sized{len(self)->i64};impl [i64]:Sized{};`
+	const header = `interface Sized{len(self)->i64};impl Array<i64>:Sized{};`
 	for source, reason := range map[string]string{
 		`fn size<T:Sized>(v:T){v.len()};fn f(){size([1])}`: "builtin interface dispatch",
 		`fn f(){let v:dyn Sized=[1];v.len()}`: "builtin dynamic packing",

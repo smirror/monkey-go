@@ -69,7 +69,7 @@ func TestGenericBoundMethodValues(t *testing.T) {
 		(map(fn(n){string(n)}).v,map(fn(n){n+1}).v)`, "(42, 43)")
 	checkValue(t, `interface Read{read(self)->i64};struct P{x:i64}
 		impl P:Read{read(self){self.x}}
-		method P.apply<T:Read,U>(self,x:T,y:U)->(i64,U){(x.read(),y)}
+		method P.apply<T:Read,U>(self,x:T,y:U)->Tuple<i64,U>{(x.read(),y)}
 		let p=P{x:42};let apply=p.apply;
 		(apply(p,1),apply(p,true))`, "((42, 1), (42, true))")
 	checkValue(t, `struct P{x:i64};method P.id<U>(self,x:U)->U{x}
@@ -78,8 +78,8 @@ func TestGenericBoundMethodValues(t *testing.T) {
 
 func TestBoundMethodPolymorphicCapture(t *testing.T) {
 	checkValue(t, `struct Box<T>{v:T}
-		method<T> Box<T>.pair<U>(self,x:U)->(T,U){(self.v,x)}
-		fn bind<T>(b:Box<T>)->fn<U>(U)->(T,U){b.pair}
+		method<T> Box<T>.pair<U>(self,x:U)->Tuple<T,U>{(self.v,x)}
+		fn bind<T>(b:Box<T>)->fn<U>(U)->Tuple<T,U>{b.pair}
 		let pair=bind(Box{v:42});(pair(2),pair(true))`, "((42, 2), (42, true))")
 	checkValue(t, `struct P{x:i64};method P.id<T>(self,x:T)->T{x}
 		fn use(f:fn<T>(T)->T){(f(42),f(true))}
