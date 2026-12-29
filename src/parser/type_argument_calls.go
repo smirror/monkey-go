@@ -44,7 +44,7 @@ func (p *Parser) tryTypeArgumentCall(left ast.Expression) *ast.IndexExpression {
 
 func (p *Parser) canStartTypeArgument() bool {
 	switch p.peekToken.Type {
-	case token.IDENT, token.FUNCTION, token.LPAREN, token.LBRACKET, token.LBRACE:
+	case token.IDENT, token.FUNCTION, token.LPAREN:
 		return true
 	default:
 		return false

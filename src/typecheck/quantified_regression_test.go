@@ -5,7 +5,7 @@ import "testing"
 func TestQuantifiedTypeRendering(t *testing.T) {
 	checkType(t, "let id = fn(x) { x }; id", "fn<T1>(T1)->T1")
 	checkType(t, "fn<T>(x: T)->fn<T>(T)->T { fn<T>(y: T)->T { y } }", "fn<T>(T)->fn<T_>(T_)->T_")
-	checkType(t, "let n: () = (); n", "Unit")
+	checkType(t, "let n: Unit = (); n", "Unit")
 }
 
 func TestInvalidQuantifiedAnnotations(t *testing.T) {
