@@ -55,8 +55,8 @@ fn choose(flag: Bool, x: i64) -> i64 {
   hides an outer one. Branch-local type narrowing applies. Builtin fallbacks,
   generated names and bindings not definitely in scope are omitted.
 - Put an identifier immediately after `?`, without a space or comment. A
-  question mark after an expression still means [failure propagation](failure-propagation.md),
-  and `T?` in a type still means an optional type. `fmt` preserves these forms.
+  question mark after an expression means [failure propagation](failure-propagation.md).
+  Write `Option<T>` for an optional type.
 - A hole is not a value, a default, or proof of a contract. Even unreachable
   holes prevent a successful check, execution, bytecode compilation or
   verification. An incomplete submission does not update the checked REPL.
@@ -232,8 +232,8 @@ Comma-separated and consecutive subscripts traverse the element types of
 nested collections. A read returns the leaf type or None if any coordinate
 is absent. Indexed assignments check the stored element type rather than
 the optional read result. `a[i][j]` is checked as `a[i, j]`, not as a
-second lookup on the possibly absent result of `a[i]`. For `a: [[T]]`,
-`a[i][:]` returns `[T] | None`: a missing lookup skips the bounds.
+second lookup on the possibly absent result of `a[i]`. For `a: Array<Array<T>>`,
+`a[i][:]` returns `Array<T> | None`: a missing lookup skips the bounds.
 `m[lo:hi, left:right]` on `Matrix<T>` retains `Matrix<T>`, even for empty
 ranges. Each supplied bound must be `i64`.
 See [value updates](value-updates.md).

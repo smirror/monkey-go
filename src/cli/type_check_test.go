@@ -92,7 +92,7 @@ func TestIntentionalPatternBindings(t *testing.T) {
 		"match some(1) { some => some }",
 		"match 1 { none => 0 }",
 		"match some(1) { None => 1, none => 0 }",
-		"struct S { none: i64? } match (S{none:some(1)}) { S{none} => 0 }",
+		"struct S { none: Option<i64> } match (S{none:some(1)}) { S{none} => 0 }",
 	} {
 		assertCheckResult(t, []string{"check", "--types", writeProgram(t, src)}, ExitOK)
 	}

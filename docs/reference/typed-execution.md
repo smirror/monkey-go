@@ -51,7 +51,7 @@ bytecode limits before running the submission.
 
 | Migration signal | How to preserve the intended behavior |
 | --- | --- |
-| Empty array or map with no element context | Supply a type, for example `let xs: [i64] = []` or `let h: {String: i64} = {}`. |
+| Empty array or map with no element context | Supply a type, for example `let xs: Array<i64> = []` or `let h: HashMap<String, i64> = {}`. |
 | An operation or call receives a value that may be `None` | Match the missing case, or use `xs.get(i).unwrapOr(0)` if zero is an appropriate fallback. The fallback expression runs eagerly. |
 | A binding changes type | Declare the intended alternatives, as in `let mut x: i64 \| String = 1`, and narrow them with `match` before type-specific operations. |
 | A condition uses truthiness | State a Boolean test such as `xs.len() > 0` or `result.isOk()`. |

@@ -87,11 +87,6 @@ func compactPositions(program *ast.Program) map[int]bool {
 			tight[e.Token.Span.Start.Offset] = true
 		case *ast.SliceExpression:
 			tight[e.Token.Span.Start.Offset] = true
-		case *ast.TypeExpression:
-			// Only map braces need compact spacing; a type's ? is postfix.
-			if e.Shorthand && spelling(e.Token) == token.LBRACE {
-				tight[e.Token.Span.Start.Offset] = true
-			}
 		}
 		return n, true
 	})
