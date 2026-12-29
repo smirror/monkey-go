@@ -69,7 +69,7 @@ for sequences, [search](docs/reference/standard-library.md#searching-iterators),
 assertions, math, byte conversion, checksums, CSV, JSON,
 [regular expressions](docs/reference/standard-library.md#regular-expressions)
 and [dates and times](docs/reference/standard-library.md#dates-and-times).
-For example, `import("std:math").sqrt(4.0)` returns `Ok(2.0)`. External
+For example, after `import std.math as math`, `math.sqrt(4.0)` returns `Ok(2.0)`. External
 file and module access requires an explicit directory grant. For binary files,
 use [std:fs](docs/reference/standard-library.md#binary-files) with a file grant.
 

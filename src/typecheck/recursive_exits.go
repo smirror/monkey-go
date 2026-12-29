@@ -144,6 +144,12 @@ func (p *returnPaths) block(block *ast.BlockStatement) *types.Type {
 func (p *returnPaths) statementPath(stmt ast.Statement) *types.Type {
 	switch n := stmt.(type) {
 	case *ast.ExpressionStatement:
+		if n.Deferred {
+			if !p.callOperands(n.Expression.(*ast.CallExpression)) {
+				return nil
+			}
+			return types.UnitType
+		}
 		return p.expression(n.Expression)
 	case *ast.LetStatement:
 		return p.letPath(n)
@@ -384,7 +390,7 @@ func (p *returnPaths) elements(elements []ast.Expression) bool {
 	return live
 }
 
-func (p *returnPaths) callPaths(n *ast.CallExpression) bool {
+func (p *returnPaths) callOperands(n *ast.CallExpression) bool {
 	live := p.expression(n.Function) != nil
 	modes := p.result.CallModes[n]
 	for i, arg := range n.Arguments {
@@ -399,7 +405,11 @@ func (p *returnPaths) callPaths(n *ast.CallExpression) bool {
 			p.skippedOperand(arg) // a lazy argument has its own return scope
 		}
 	}
-	if !live {
+	return live
+}
+
+func (p *returnPaths) callPaths(n *ast.CallExpression) bool {
+	if !p.callOperands(n) {
 		return false
 	}
 	// Direct calls are the common case; no product descriptor is needed.

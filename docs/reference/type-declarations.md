@@ -16,8 +16,8 @@ The same rule applies to function arguments and return values.
 **Migration:** remove `=` from `type Name = Base` to keep its independent
 identity. Transparent `alias` declarations are no longer supported. To keep
 the original identity, replace uses with the target type, substituting type
-arguments (for example, use `Array<i64>` in place of `List<i64>` for the old
-`alias List<T> = Array<T>`). Do not turn an alias into an independent type unless
+arguments (for example, use `[i64]` in place of `List<i64>` for the old
+`alias List<T> = [T]`). Do not turn an alias into an independent type unless
 you want a new identity. Generic independent declarations are rejected;
 `type Users Array<User>` is valid when `User` is already declared.
 `type(value)` and ordinary bindings named `alias` still work.
@@ -32,35 +32,28 @@ runtime error does not roll them back; a failed check commits nothing.
 Unchecked execution rejects type declarations.
 
 
-## Named collection, Option and Unit types
+## Collection and Option type shorthand
 
 ```monkey
-let numbers: Array<i64> = [1, 2, 3]
-let matrix: Matrix<i64> = [1, 2; 3, 4]
-let users: HashMap<String, i64> = {"alice": 42}
-let point: Tuple<i64, i64> = (10, 20)
-let name: Option<String> = none()
-let done: Unit = ()
-type Groups HashMap<String, Array<Option<i64>>>
-fn lookup<T>(value: Option<T>) -> Option<T> { value }
+let numbers: [i64] = [1, 2, 3]
+let matrix: [i64;] = [1, 2; 3, 4]
+let users: {String: i64} = {"alice": 42}
+let point: (i64, i64) = (10, 20)
+let name: String? = none()
+type Groups {String: [i64?]}
+fn lookup<T>(value: T?) -> T? { value }
 ```
 
-When migrating, replace the **type**, not the value. This also applies
-inside generic arguments, function signatures, record fields and receivers.
-
-| Removed type syntax | Named type |
-|---|---|
-| `[T]` | `Array<T>` |
-| `[T;]` | `Matrix<T>` |
-| `{K: V}` | `HashMap<K, V>` |
-| `(A, B)` or `(A,)` | `Tuple<A, B>` or `Tuple<A>` |
-| `T?` or `T??` | `Option<T>` or `Option<Option<T>>` |
-| `()` | `Unit` |
-
-`(T)` groups a type. `Option<A | B>` applies to the whole union, unlike
-`Option<A> | B`. Expressions still use postfix `?` for Option/Result
-propagation and `()` for the Unit value. Zero-argument calls and function
-parameter lists still use parentheses.
+The short forms are exactly the existing Array, Matrix, HashMap, Tuple and
+Option types. `[T;]` is `Matrix<T>`, distinct from `[[T]]`; `[T; N]` is not
+supported. Long spellings remain accepted and are used in canonical diagnostics
+and AST rendering. In type positions, `(T)` is grouping, `(T,)` is a
+one-element tuple, `()` is Unit, and `T??` is `Option<Option<T>>`.
+`(A | B)?` applies Option to the union; `A? | B` is a union of Option&lt;A>
+and B. `fn()->T?` returns Option&lt;T>, whereas `(fn()->T)?` is an Option
+of a function. The postfix question mark in an executable expression still
+propagates Option/Result failure. Array indexing and HashMap semantics,
+generic binders, and all type checking rules are unchanged.
 
 ## Fixed-rank Tensor spelling
 
@@ -109,6 +102,8 @@ string(Email(e)); // user@example.org
 
 A computed String cannot be passed directly to VerifiedEmail without first
 constructing Email. A contextual literal can fit every scalar layer.
+Despite its name, `VerifiedEmail` does not require validation. To restrict
+construction to a validator, see [validated inputs](typed-modules.md#validated-inputs).
 Direct comparison/arithmetic of different defined types or defined and
 primitive operands is rejected. A contextually fitted literal is not a
 primitive operand. Ordinary aggregate equality still uses structural

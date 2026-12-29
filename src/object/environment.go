@@ -15,6 +15,7 @@ type Environment struct {
 	macroContext *ast.SyntaxContext
 	arrayStorage ArrayStorageMode
 	shared       bool
+	InDeferBody  bool // inherited by blocks, reset at function boundaries
 	methods      *nominalMethodRegistry // shared session registry for checked nominal calls
 }
 
@@ -33,7 +34,7 @@ type bindingCell struct {
 func NewEnclosedEnvironment(outer *Environment) *Environment {
 	return &Environment{
 		outer: outer, builtins: outer.builtins,
-		methods: outer.methods, arrayStorage: outer.arrayStorage,
+		methods: outer.methods, arrayStorage: outer.arrayStorage, InDeferBody: outer.InDeferBody,
 	}
 }
 

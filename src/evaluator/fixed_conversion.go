@@ -8,7 +8,7 @@ import (
 )
 
 // Unchecked calls must still respect a local function named after a type.
-func evalTypeNameCall(name *ast.Identifier, node *ast.CallExpression, env *object.Environment) (object.Object, bool) {
+func evalTypeNameCall(name *ast.Identifier, node callSite, env *object.Environment) (object.Object, bool) {
 	target, hint := types.SourceScalarConversion(name.Value)
 	if target == nil && hint == "" {
 		return nil, false
@@ -19,12 +19,10 @@ func evalTypeNameCall(name *ast.Identifier, node *ast.CallExpression, env *objec
 	if hint != "" {
 		return withErrorSpan(newError("%s", hint), name.Span()), true
 	}
-	call := *node
-	call.ConversionTarget = target
-	return evalFixedConversion(&call, env), true
+	return evalFixedConversion(node, target, env), true
 }
 
-func evalFixedConversion(node *ast.CallExpression,env *object.Environment) object.Object {
+func evalFixedConversion(node callSite,target *types.Type,env *object.Environment) object.Object {
 	if len(node.Arguments)!=1 {
 		return newError("invalid checked scalar conversion arity")
 	}
@@ -32,5 +30,5 @@ func evalFixedConversion(node *ast.CallExpression,env *object.Environment) objec
 	if isEvaluationExit(value) {
 		return value
 	}
-	return builtin.ConvertScalar(node.ConversionTarget,value)
+	return node.intrinsic(func() object.Object { return builtin.ConvertScalar(target, value) })
 }

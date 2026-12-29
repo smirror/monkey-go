@@ -28,7 +28,7 @@ func testBoth(t *testing.T, status int, args ...string) (string, string) {
 
 func TestDiscoverAndRun(t *testing.T) {
 	dir := t.TempDir()
-	a := putModule(t, dir, "a_test.mk", `let t=import("std:test")
+	a := putModule(t, dir, "a_test.mk", `import std.test as t
 let mut n=0
 print("hidden")
 fn test_z() -> Result<Unit,String> {
@@ -51,7 +51,7 @@ fn helper(){fn test_nested(){false};test_nested()}`)
 
 func TestRunnerFailuresContinue(t *testing.T) {
 	dir := t.TempDir()
-	putModule(t, dir, "a_test.mk", `let t=import("std:test")
+	putModule(t, dir, "a_test.mk", `import std.test as t
 fn test_false(){false}
 fn test_err(){t.assert(false,"bad\nFAIL forged")}
 fn test_unequal(){t.equal([1],[2])}
@@ -152,7 +152,7 @@ func TestRunnerUsage(t *testing.T) {
 func TestRunnerPermissions(t *testing.T) {
 	dir := t.TempDir()
 	putModule(t, dir, "lib.mk", `let mut n=0;fn count(){n+=1;n};{"count":count}`)
-	a := putModule(t, dir, "case.mk", `let lib=import("lib.mk")
+	a := putModule(t, dir, "case.mk", `import lib as lib
 fn test_first(){lib.count()==1 && read_file("lib.mk")==err("permission_denied")}
 fn test_again(){lib.count()==1 && write_file("log","x")==err("permission_denied")}`)
 	testBoth(t, ExitOK, "--module-root", dir, a)

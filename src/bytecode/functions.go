@@ -81,6 +81,7 @@ func(p *Program) slotLimit(pc int)uint32{
 }
 
 func(p *Program) validateJumpRegion(from,to int)error{
+	if p.matchesInstruction(to-1, OpDefer, 0) { return fmt.Errorf("jump bypasses defer prefix") }
 	if p.functionAt(from)!=p.functionAt(to){return fmt.Errorf("jump crosses function boundary")}
 	if p.moduleAt(from)!=p.moduleAt(to){return fmt.Errorf("jump crosses module boundary")}
 	return nil

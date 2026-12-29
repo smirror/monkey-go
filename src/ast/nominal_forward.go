@@ -54,13 +54,16 @@ func forwardBindingEnd(n *LetStatement, end, next int) (int, bool) {
 	return next, false
 }
 
+// ImportMigration explains the replacement for the former callable loader.
+const ImportMigration = `import is a statement; use import std.math as math or import "path.mk" as name`
+
 func importCall(n *LetStatement) *CallExpression {
 	call, ok := n.Value.(*CallExpression)
 	if !ok {
 		return nil
 	}
 	name, ok := call.Function.(*Identifier)
-	if !ok || name.Value != "import" {
+	if !ok || !name.ModuleImport {
 		return nil
 	}
 	return call

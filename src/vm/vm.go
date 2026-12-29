@@ -45,6 +45,7 @@ type machine struct {
 	pc int
 	loops []loopFrame
 	calls []callFrame
+	defers deferStack
 	dynamicMethods map[dynamicKey]*compiledClosure
 	moduleCache map[uint32]*object.Record
 	loadingModules map[uint32]bool
@@ -77,11 +78,11 @@ func (m *machine) run() Result {
 		pc := m.pc
 		inst, err := bytecode.Decode(m.program.Code, pc)
 		if err != nil {
-			return failureResult(invalid(err.Error()))
+			return m.tracedFailure(invalid(err.Error()))
 		}
 		switch inst.Op {
 		case bytecode.Halt:
-			if len(m.calls)!=0{return failureResult(invalid("Halt inside function"))}
+			if len(m.calls)!=0{return m.tracedFailure(invalid("Halt inside function"))}
 			return m.halt()
 		case bytecode.Return:
 			if len(m.calls)==0{return m.returnValue(m.program.Spans[pc])}
@@ -111,16 +112,27 @@ func (m *machine) halt() Result {
 // The failing instruction can be inside a callback. The active pc and
 // each saved return pc point just past the instruction in that frame.
 func (m *machine) tracedFailure(failure *object.Error) Result {
+	return failureResult(m.unwind(failure, 0))
+}
+
+// A failed deferred invocation must stop at its registering frame, so the
+// remaining calls there can still run. Trace before releasing any frames.
+func (m *machine) unwind(failure *object.Error, depth int) *object.Error {
 	out := *failure
 	out.Stack = m.macroFrames(append([]diagnostic.Frame(nil), failure.Stack...), m.pc-1)
-	for i := len(m.calls)-1; i >= 0; i-- {
+	for i := len(m.calls)-1; i >= depth; i-- {
 		caller := &m.calls[i]
 		if caller.traced {
 			out.Stack = append(out.Stack, m.callSite(caller))
 		}
 		out.Stack = m.macroFrames(out.Stack, caller.pc-1)
 	}
-	return failureResult(&out)
+	failure = &out
+	for len(m.calls) > depth {
+		failure = m.drainFrame(failure)
+		m.restoreCaller()
+	}
+	return failure
 }
 
 func (m *machine) macroFrames(stack []diagnostic.Frame, pc int) []diagnostic.Frame {
@@ -151,7 +163,7 @@ func (m *machine) callSite(caller *callFrame) diagnostic.Frame {
 }
 
 func failureResult(failure *object.Error) Result {
-	return Result{Diagnostics: []diagnostic.Diagnostic{failure.Diagnostic()}}
+	return Result{Diagnostics: failure.Diagnostics()}
 }
 
 func invalid(message string) *object.Error {
