@@ -53,6 +53,8 @@ type encoder struct {
 	refinements map[*ast.FunctionLiteral][]*boundaryRule
 	maxRecursionDepth int
 	maxLoopIterations int
+	induction *inductionProof
+	inductiveLoop bool
 	out strings.Builder
 	next, budget int
 	usesFloat, usesBits bool
