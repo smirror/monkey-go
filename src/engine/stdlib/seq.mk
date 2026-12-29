@@ -6,6 +6,6 @@ export fn fold<T, U>(items: Iterator<T>, initial: U, combine: fn(U, T) -> U) -> 
     acc
 }
 
-export fn zip<A, B>(left: [A], right: [B]) -> Iterator<(A, B)> {
+export fn zip<A, B>(left: Array<A>, right: Array<B>) -> Iterator<Tuple<A, B>> {
     left.iter().zip(right.iter())
 }

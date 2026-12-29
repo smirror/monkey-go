@@ -61,7 +61,7 @@ func TestRejectBrokenUpdatePaths(t *testing.T) {
 }
 
 func TestNaturalShapeFailureAtRecordInstructions(t *testing.T) {
-	const decl = `struct Vec<const N>{data:[i64] shape(N)};`
+	const decl = `struct Vec<const N>{data:Array<i64> shape(N)};`
 	for _, source := range []string{
 		`Vec<0>{data:[1]}`,
 		`let mut v=Vec<0>{data:[]}; v.data=[1]`,

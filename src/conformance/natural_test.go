@@ -63,7 +63,7 @@ func TestNaturalArgumentsRejectedBeforeExecution(t *testing.T) {
 func TestNaturalShapeChecks(t *testing.T) {
 	for source, message := range map[string]string{
 		`let m = [1,2,3;4,5,6]; Mat<2,3>{data:m.transpose()}`:                                                  "got [3 2], want [2 3]",
-		`struct Square<const N>{m:[i64;] shape(N,N)}; Square<2>{m:[1,2,3;4,5,6]}`:                              "got [2 3], want [2 2]",
+		`struct Square<const N>{m:Matrix<i64> shape(N,N)}; Square<2>{m:[1,2,3;4,5,6]}`:                              "got [2 3], want [2 2]",
 		`Mat<0,3>{data:Tensor.zeros<i64>([0,4])}`:                                                              "got [0 4], want [0 3]",
 		`fn make<const R,const C>(m:Matrix<i64>)->Mat<R,C>{Mat{data:m}}; make<1,2>([1,2;]); make<2,1>([1,2;])`: "got [1 2], want [2 1]",
 		`let mut m = Mat<1,2>{data:[1,2;]}; m.data = [1;2]`:                                                    "got [2 1], want [1 2]",
@@ -80,7 +80,7 @@ func TestNaturalShapeChecks(t *testing.T) {
 }
 
 func TestNaturalSpecializations(t *testing.T) {
-	checkValue(t, `struct Vec<T,const N>{data:[T] shape(N)}
+	checkValue(t, `struct Vec<T,const N>{data:Array<T> shape(N)}
 fn copy<T,const N>(x:Vec<T,N>)->Vec<T,N>{Vec<T,N>{data:x.data}}
 let a = Vec<i64,0x2>{data:[1,2]}; let b = Vec<i64,0>{data:[]};
 (copy(a)==a,copy<i64,0>(b)==b,copy(a).data)`, "(true, true, [1, 2])")
@@ -131,7 +131,7 @@ func assertShapeFailure(t *testing.T, got Outcome, message string) {
 
 func TestNaturalFailedUpdatePreservesValue(t *testing.T) {
 	run := checkedPair(t, Case{Name: "shape update"})
-	setup := run(Step{File: "shape.mk", Source: `struct Vec<const N>{data:[i64] shape(N)}; let mut xs=[Vec<2>{data:[1,2]}];`})
+	setup := run(Step{File: "shape.mk", Source: `struct Vec<const N>{data:Array<i64> shape(N)}; let mut xs=[Vec<2>{data:[1,2]}];`})
 	if len(setup.Diagnostics) != 0 {
 		t.Fatal(setup)
 	}

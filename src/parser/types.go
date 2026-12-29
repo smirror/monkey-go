@@ -7,13 +7,11 @@ import (
 	"strconv"
 )
 
-// Type grammar in annotations, aliases and explicit type arguments:
+// Type grammar in annotations, declarations and explicit type arguments:
 // type = atom { "|" atom }
-// atom = primary { "?" }
-// primary = [ module "." ] name [ "<" type { "," type } ">" ]
+// atom = [ module "." ] name [ "<" type { "," type } ">" ]
 //
-//	| "[" type [ ";" ] "]" | "{" type ":" type "}"
-//	| "(" [ type [ "," [ type { "," type } [ "," ] ] ] ] ")"
+//	| "(" type ")"
 //	| "fn" "(" [ parameter { "," parameter } ] ")" "->" type
 //
 // parameter = [ "lazy" ] type
@@ -56,7 +54,16 @@ func (p *Parser) parseType() *ast.TypeExpression {
 }
 
 func (p *Parser) parseTypeAtom() *ast.TypeExpression {
-	return p.parseTypeAtomQualified(true)
+	atom := p.parseTypePrimaryQualified(true)
+	if atom == nil {
+		return nil
+	}
+	// A separate ?name can start the next statement; never consume it here.
+	if p.peekTokenIs(token.QUESTION) && p.curToken.Span.End.Offset == p.peekToken.Span.Start.Offset {
+		p.addError("use Option<T> for an optional type", p.peekToken)
+		return nil
+	}
+	return atom
 }
 
 // Member declarations and patterns reserve the final dot for the member.
@@ -65,27 +72,13 @@ func (p *Parser) parseMemberTypeAtom() *ast.TypeExpression {
 	qualified := false
 	if p.curTokenIs(token.IDENT) && p.peekTokenIs(token.DOT) {
 		before := p.checkpoint()
-		candidate:=p.parseTypeAtomQualified(true)
-		qualified=candidate!=nil && p.peekTokenIs(token.DOT) && len(p.errors)==len(before.parser.errors)
+		candidate := p.parseTypePrimaryQualified(true)
+		qualified = candidate != nil && p.peekTokenIs(token.DOT) && len(p.errors) == len(before.parser.errors)
 		p.restore(before)
 	}
-	return p.parseTypeAtomQualified(qualified)
+	return p.parseTypePrimaryQualified(qualified)
 }
 
-func (p *Parser) parseTypeAtomQualified(qualified bool) *ast.TypeExpression {
-	start := p.curToken.Span
-	result := p.parseTypePrimaryQualified(qualified)
-	if result == nil { return nil }
-	for p.peekTokenIs(token.QUESTION) {
-		p.nextToken()
-		result = shorthandType(p.curToken, "Option", result)
-		p.locate(result, start)
-	}
-	return result
-}
-
-// A record prefix probes only a primary, so an expression's propagation
-// operator can never become an outer Option record qualifier.
 func (p *Parser) parseTypePrimaryQualified(qualified bool) *ast.TypeExpression {
 	start := p.curToken.Span
 	var result *ast.TypeExpression
@@ -97,9 +90,11 @@ func (p *Parser) parseTypePrimaryQualified(qualified bool) *ast.TypeExpression {
 	case token.LPAREN:
 		result = p.parseGroupedType()
 	case token.LBRACKET:
-		result = p.parseSequenceType()
+		p.addError("use Array<T> for an array or Matrix<T> for a matrix type", p.curToken)
+		return nil
 	case token.LBRACE:
-		result = p.parseHashMapType()
+		p.addError("use HashMap<K, V> for a map type", p.curToken)
+		return nil
 	case token.FUNCTION:
 		result = p.parseFunctionType()
 	default:
@@ -153,30 +148,24 @@ func (p *Parser) parseNamedTypeArguments(named *ast.TypeExpression) *ast.TypeExp
 }
 
 func (p *Parser) parseGroupedType() *ast.TypeExpression {
-	group := &ast.TypeExpression{Token: p.curToken, Form: ast.GroupedType}
+	open := p.curToken
 	if p.peekTokenIs(token.RPAREN) {
-		p.nextToken()
-		return group
+		p.addError("use Unit for the type of ()", open)
+		return nil
 	}
 	p.nextToken()
 	member := p.parseType()
-	if member == nil { return nil }
-	if !p.peekTokenIs(token.COMMA) {
-		if !p.expectPeek(token.RPAREN) { return nil }
-		group.Arguments = []*ast.TypeExpression{member}
-		return group
+	if member == nil {
+		return nil
 	}
-	tuple := shorthandType(group.Token, "Tuple", member)
-	for p.peekTokenIs(token.COMMA) {
-		p.nextToken()
-		if p.peekTokenIs(token.RPAREN) { break }
-		p.nextToken()
-		element := p.parseType()
-		if element == nil { return nil }
-		tuple.Arguments = append(tuple.Arguments, element)
+	if p.peekTokenIs(token.COMMA) {
+		p.addError("use Tuple<...> for a tuple type", open)
+		return nil
 	}
-	if !p.expectPeek(token.RPAREN) { return nil }
-	return tuple
+	if !p.expectPeek(token.RPAREN) {
+		return nil
+	}
+	return &ast.TypeExpression{Token: open, Form: ast.GroupedType, Arguments: []*ast.TypeExpression{member}}
 }
 
 func (p *Parser) parseFunctionType() *ast.TypeExpression {
@@ -224,7 +213,7 @@ func (p *Parser) isLazyTypeParameter() bool {
 		return false
 	}
 	switch p.peekToken.Type {
-	case token.IDENT, token.LPAREN, token.FUNCTION, token.LBRACKET, token.LBRACE:
+	case token.IDENT, token.LPAREN, token.FUNCTION:
 		return true
 	default:
 		return false
@@ -268,14 +257,16 @@ func (p *Parser) parseFixedSequenceRank(named *ast.TypeExpression) *ast.TypeExpr
 	if p.peekTokenIs(token.COMMA) {
 		p.nextToken()
 	}
-	if !p.closeAngle() { return nil }
+	if !p.closeAngle() {
+		return nil
+	}
 	switch rank {
 	case 1:
-		return shorthandType(named.Token, "Array", named.Arguments[0])
+		named.Token.Literal = "Array"
 	case 2:
-		return shorthandType(named.Token, "Matrix", named.Arguments[0])
+		named.Token.Literal = "Matrix"
 	default:
-		named.TensorRank = strconv.FormatUint(rank,10)
-		return named
+		named.TensorRank = strconv.FormatUint(rank, 10)
 	}
+	return named
 }

@@ -7,7 +7,7 @@ import (
 
 func TestNaturalFailedUpdatePreservesNestedField(t *testing.T) {
 	s := engine.NewSession(engine.Options{Typed: true})
-	setup := s.Execute("shape.mk", `struct Vec<const N>{data:[i64] shape(N)}
+	setup := s.Execute("shape.mk", `struct Vec<const N>{data:Array<i64> shape(N)}
 struct Box{v:Vec<0>}
 let mut box=Box{v:Vec{data:[]}};`)
 	if len(setup.Diagnostics) != 0 {

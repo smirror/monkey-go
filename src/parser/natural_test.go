@@ -18,8 +18,8 @@ func TestNaturalSyntax(t *testing.T) {
 	parseLocatedProgram(t, `let f:fn<const N>(Tag<N>)->Tag<N> = id; f<0x41>(Tag<65>{})`)
 	for _, source := range []string{
 		`let x: Mat<-1,2> = 0`, `let x: Mat<1+1,2> = 0`, `let x: Mat<01,2> = 0`,
-		`struct V<const N>{x:[i64] shape(-1)}`, `struct V<const N>{x:[i64] shape(N+1)}`,
-		`struct V<const N>{x:[i64] shape N}`, `struct V<const N>{x:[i64] shape(N.)}`,
+		`struct V<const N>{x:Array<i64> shape(-1)}`, `struct V<const N>{x:Array<i64> shape(N+1)}`,
+		`struct V<const N>{x:Array<i64> shape N}`, `struct V<const N>{x:Array<i64> shape(N.)}`,
 		`fn f<const N,N>(){}`, `fn f<const N:Reader>(){}`,
 	} {
 		p := New(lexer.New(source))

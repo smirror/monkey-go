@@ -27,14 +27,13 @@ type TypeParameter struct {
 
 // TypeExpression is a source-located type syntax node, not an Expression.
 // NamedType carries constructor arguments; UnionType carries its members;
-// GroupedType has zero (Unit) or one member. FunctionType has parameters
+// GroupedType has exactly one member. FunctionType has parameters
 // and an explicit result. The parser does not resolve type names or arity.
 type TypeExpression struct {
 	SourceLocation
 	Token      token.Token
 	Qualifier token.Token // optional module namespace in a named type
 	Form       TypeForm
-	Shorthand  bool // normalized constructor syntax; parser ambiguity metadata only
 	TensorRank string // canonical nonnegative rank literal; empty for dynamic rank
 	Arguments  []*TypeExpression
 	Parameters []TypeParameter

@@ -11,7 +11,7 @@ func TestModuleExports(t *testing.T) {
 type Count i64
 type OrderId i64
 struct Pair<T> { value:T }
-type List [i64]
+type List Array<i64>
 enum Box<K,V> { Empty, Full(K,V) }
 fn id<T>(v:T) -> T { v }
 let secret = 40
@@ -55,7 +55,7 @@ func TestDeclaredModuleExportSites(t *testing.T) {
 export type Count i64
 export type OrderId i64
 export struct Pair<T> { value:T }
-export type List [i64]
+export type List Array<i64>
 export enum Box<K,V> { Empty, Full(K,V) }
 export fn id<T>(v:T) -> T { v }
 let private = 1

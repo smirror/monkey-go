@@ -43,7 +43,7 @@ With the same definitions, these fail at different stages:
 ## Rank, axes and limits
 
 ```monkey
-struct Vec<T, const N> { data: [T] shape(N) }
+struct Vec<T, const N> { data: Array<T> shape(N) }
 struct Batch<const B, const W> { data: Tensor<i64, 3> shape(B, 1, W) }
 let empty: Vec<i64, 0> = Vec { data: [] };
 let x = Batch<2, 65> { data: Tensor.zeros<i64>([2, 1, 65]) };
