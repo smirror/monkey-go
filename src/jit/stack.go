@@ -77,6 +77,8 @@ func closureSupported(fn bytecode.Function) bool {
 
 func checkInstruction(p *bytecode.Program, inst bytecode.Instruction) error {
 	switch inst.Op {
+	case bytecode.OpDefer, bytecode.OpDeferEnter, bytecode.OpDeferLeave:
+		return fmt.Errorf("unsupported defer statement")
 	case bytecode.Constant:
 		l := p.Constants[inst.Arg]
 		if !supportedLiteral(l) {

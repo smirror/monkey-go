@@ -80,6 +80,9 @@ func (e *encoder) block(block *ast.BlockStatement, env bindings, tailReturn, all
 		var err error
 		switch n := stmt.(type) {
 		case *ast.ExpressionStatement:
+			if n.Deferred {
+				return term{}, unsupported(n, "defer statements")
+			}
 			result, err = e.statementExpression(n.Expression, env, allowState)
 		case *ast.LetStatement:
 			if n.Constant || (n.Mutable && (!allowState || e.maxLoopIterations == 0)) { return term{}, unsupported(n, "mutable locals require explicit loop verification in a stateful block; const is unsupported") }

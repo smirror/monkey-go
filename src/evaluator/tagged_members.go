@@ -24,11 +24,15 @@ func uncheckedConstructor(field *ast.FieldExpression, env *object.Environment) s
 	return ast.BuiltinConstructor(field)
 }
 
-func evalBuiltinConstructor(name string, args []ast.Expression, env *object.Environment) object.Object {
-	values := evalArguments(args, nil, env)
+func (node callSite) evalBuiltinConstructor(name string, env *object.Environment) object.Object {
+	values := evalArguments(node.Arguments, nil, env)
 	if len(values) == 1 && isEvaluationExit(values[0]) {
 		return values[0]
 	}
+	return node.intrinsic(func() object.Object { return applyBuiltinConstructor(name, values) })
+}
+
+func applyBuiltinConstructor(name string, values []object.Object) object.Object {
 	if name == "Iterator.unfold" {
 		return builtin.Unfold(resolveCallback, values...)
 	}

@@ -58,12 +58,15 @@ func (c *compiler) expressionValue(node ast.Expression) {
 		// Only the non-returning callee/receiver can execute, and there is
 		// no callable signature to lower for the outer operation.
 		if typ.Kind() == types.Never {
-			if field, ok := n.Function.(*ast.FieldExpression); ok && c.nodeType(field.Left).Kind() == types.Never {
-				c.expression(field.Left)
-				return
+			target := n.Function
+			if field, ok := target.(*ast.FieldExpression); ok && c.nodeType(field.Left).Kind() == types.Never {
+				target = field.Left
 			}
-			if c.nodeType(n.Function).Kind() == types.Never {
-				c.expression(n.Function)
+			if c.nodeType(target).Kind() == types.Never {
+				if c.deferredCall == n {
+					c.deferredCall = nil // registration is unreachable
+				}
+				c.expression(target)
 				return
 			}
 		}

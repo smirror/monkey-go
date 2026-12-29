@@ -70,6 +70,7 @@ type Parser struct {
 	errors      []string
 	diagnostics []Diagnostic
 	holes       []*ast.HoleExpression
+	bodyKind    bodyKind
 	loopDepth   int
 	loopLabels  []ast.LoopLabel
 	blockHeader bool // a bare brace terminates an unparenthesized control header
@@ -216,6 +217,9 @@ func (p *Parser) parseStatementNode() ast.Statement {
 }
 
 func (p *Parser) parseContextualStatement() ast.Statement {
+	if p.deferStart() {
+		return p.parseDeferStatement()
+	}
 	if p.curTokenIs(token.IDENT) && p.curToken.Literal == "method" && p.receiverDeclarationStart() {
 		return p.parseNamedCallableDeclaration()
 	}
@@ -274,6 +278,9 @@ func (p *Parser) expectPeek(t token.TokenType) bool {
 }
 
 func (p *Parser) parseReturnStatement() ast.Statement {
+	if p.bodyKind == deferBody {
+		p.addError("return cannot leave a defer block", p.curToken)
+	}
 	stmt := &ast.ReturnStatement{Token: p.curToken}
 
 	switch p.peekToken.Type {
@@ -545,7 +552,7 @@ func (p *Parser) parseFunctionExpression() ast.Expression {
 	if !ok {
 		return nil
 	}
-	body := p.parseCallableBody()
+	body := p.parseCallableBody(functionBody)
 	if body == nil {
 		return nil
 	}

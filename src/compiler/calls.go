@@ -108,7 +108,7 @@ func callName(callee ast.Expression) string {
 // The diagnostic name belongs to the call instruction, not to the code
 // that evaluated the receiver, resolved a witness or built a thunk.
 func (c *compiler) emitNamedCall(n *ast.CallExpression, arity int, name string) {
-	pc := c.emit(bytecode.CallValue, uint32(arity), n.Span())
+	pc := c.emitInvocation(n, bytecode.CallValue, uint32(arity))
 	if c.program.CallNames == nil {
 		c.program.CallNames = make(map[int]string)
 	}

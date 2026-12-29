@@ -18,6 +18,8 @@ func (m *machine) step(inst bytecode.Instruction, span token.Span) *object.Error
 	case bytecode.Pop:
 		_, failure := m.take(1)
 		return failure
+	case bytecode.OpDeferEnter, bytecode.OpDeferLeave, bytecode.OpDefer:
+		return m.deferStep(inst.Op)
 	case bytecode.Call:
 		return m.call(inst.Arg)
 	case bytecode.MakeClosure:

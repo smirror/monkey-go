@@ -12,6 +12,7 @@ type compiledLoop struct{
 	marker uint32
 	start uint32
 	breaks []int
+	deferDepth int
 }
 
 func(c *compiler) allocateSlot(name *ast.Identifier)(uint32,bool){
@@ -40,7 +41,7 @@ func(c *compiler) beginLoop(node ast.Statement,iter ast.Expression)*compiledLoop
 		op=bytecode.ForEnter
 	}
 	c.emit(op,marker,node.Span())
-	loop:=&compiledLoop{marker:marker,start:uint32(len(c.instructions))}
+	loop:=&compiledLoop{marker:marker,start:uint32(len(c.instructions)),deferDepth:c.deferDepth}
 	c.loops[id]=loop
 	return loop
 }
@@ -83,6 +84,9 @@ func(c *compiler) forLoop(node *ast.ForInStatement){
 func(c *compiler) loopTransfer(node ast.Statement,again bool){
 	loop:=c.loops[c.checked.Analysis.Controls[node]]
 	if loop==nil{c.fail(node,"unavailable compiled loop target");return}
+	for depth := c.deferDepth; depth > loop.deferDepth; depth-- {
+		c.emit(bytecode.OpDeferLeave, 0, node.Span())
+	}
 	c.emit(bytecode.LoopReset,loop.marker,node.Span())
 	if again{c.emit(bytecode.JumpBack,loop.start,node.Span());return}
 	loop.breaks=append(loop.breaks,c.emit(bytecode.Jump,0,node.Span()))

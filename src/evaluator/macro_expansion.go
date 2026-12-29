@@ -50,27 +50,44 @@ type macroExpander struct {
 }
 
 func (e *macroExpander) expand(program ast.Node, scope macroScope, depth int) ast.Node {
-	walker := macroSyntaxWalker{
+	return e.walker(scope, depth, false).walk(program)
+}
+
+func (e *macroExpander) walker(scope macroScope, depth int, deferBody bool) macroSyntaxWalker {
+	return macroSyntaxWalker{
 		scope: scope,
 		rewrite: func(current ast.Node, scope macroScope) (ast.Node, bool) {
 			if e.failure != nil {
 				return current, false
 			}
-			call, ok := current.(*ast.CallExpression)
-			if !ok {
-				return current, true
+			switch node := current.(type) {
+			case *ast.FunctionLiteral:
+				// A template can move control flow past the parser's boundary.
+				if node.DeferBody != deferBody {
+					return e.walker(scope, depth, node.DeferBody).walkBindings(node)
+				}
+			case *ast.ReturnStatement, *ast.PropagateExpression:
+				if deferBody {
+					e.failure = newMacroExpansionError(node.Span(), "return or propagation cannot leave a defer block")
+				}
+			case *ast.ExpressionStatement:
+				if node.Deferred {
+					call, ok := node.Expression.(*ast.CallExpression)
+					if !ok || e.lookupMacro(call, scope) != nil {
+						e.failure = newMacroExpansionError(node.Span(), "defer requires a runtime call; use a defer block for a macro")
+					}
+				}
+			case *ast.CallExpression:
+				if macro := e.lookupMacro(node, scope); macro != nil {
+					return e.expandCall(node, macro, scope, depth, deferBody), false
+				}
 			}
-			macro := e.lookupMacro(call, scope)
-			if macro == nil {
-				return current, true
-			}
-			return e.expandCall(call, macro, scope, depth), false
+			return current, e.failure == nil
 		},
 	}
-	return walker.walk(program)
 }
 
-func (e *macroExpander) expandCall(call *ast.CallExpression, macro *object.Macro, scope macroScope, depth int) ast.Node {
+func (e *macroExpander) expandCall(call *ast.CallExpression, macro *object.Macro, scope macroScope, depth int, deferBody bool) ast.Node {
 	const maxDepth = 32
 	if depth >= maxDepth {
 		e.failure = newMacroExpansionError(call.Span(), "macro expansion exceeded %d nested expansions", maxDepth)
@@ -82,7 +99,7 @@ func (e *macroExpander) expandCall(call *ast.CallExpression, macro *object.Macro
 		return call
 	}
 	// Process generated bindings before moving to the next caller statement.
-	return e.expand(replacement, scope, depth+1)
+	return e.walker(scope, depth+1, deferBody).walk(replacement)
 }
 
 func (e *macroExpander) lookupMacro(call *ast.CallExpression, scope macroScope) *object.Macro {

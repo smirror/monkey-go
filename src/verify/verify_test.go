@@ -45,6 +45,24 @@ func TestBoundMethodVerificationBoundary(t *testing.T) {
 	}
 }
 
+func TestRejectDeferredStatements(t *testing.T) {
+	for _, source := range []string{
+		"fn clean(){()}; fn f(){defer clean(); 42}",
+		"fn g(){defer { () }; 42}; fn f(){g()}",
+		"fn clean(){()}; fn f(b:Bool)->i64{if b {defer clean(); return 1}; 0}",
+	} {
+		checked := engine.AnalyzeTypes("verify.mk", source)
+		if len(checked.Diagnostics) != 0 {
+			t.Fatal(checked.Diagnostics)
+		}
+		_, err := verify.Build(checked, verify.Options{Function: "f"})
+		if err == nil || !strings.Contains(err.Error(), "verification unsupported: defer") {
+			t.Fatalf("%s: expected defer diagnostic, got %v", source, err)
+		}
+	}
+	build(t, "fn defer(){()}; fn f(){defer(); 42}", verify.Options{Function: "f"})
+}
+
 func TestRejectUnsupportedVerification(t *testing.T) {
 	for _, tc := range []struct{source string; options verify.Options}{
 		{"fn f(x:String){i64(x)}",verify.Options{Function:"f"}},

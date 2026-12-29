@@ -57,7 +57,11 @@ func (c *compiler) storeFunction(node *ast.LetStatement, fn *ast.FunctionLiteral
 func (c *compiler) statement(node ast.Statement) {
 	switch n := node.(type) {
 	case *ast.ExpressionStatement:
-		c.expression(n.Expression)
+		if n.Deferred {
+			c.deferStatement(n)
+		} else {
+			c.expression(n.Expression)
+		}
 	case *ast.LetStatement:
 		c.declaration(n)
 	case *ast.DestructureStatement:
@@ -94,6 +98,16 @@ func (c *compiler) block(node *ast.BlockStatement) {
 	if len(node.Statements) == 0 {
 		c.constant(bytecode.Literal{Kind: types.Unit}, node.Span())
 		return
+	}
+	for _, stmt := range node.Statements {
+		if expr, ok := stmt.(*ast.ExpressionStatement); ok && expr.Deferred {
+			c.emit(bytecode.OpDeferEnter, 0, node.Span())
+			c.deferDepth++
+			c.statements(node.Statements)
+			c.deferDepth--
+			c.emit(bytecode.OpDeferLeave, 0, node.Span())
+			return
+		}
 	}
 	c.statements(node.Statements)
 }

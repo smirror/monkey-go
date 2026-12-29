@@ -40,7 +40,7 @@ func (c *compiler) emitCollectionCall(node *ast.CallExpression, name string, rec
 	for _, arg := range node.Arguments {
 		c.expression(arg)
 	}
-	c.emit(bytecode.CollectionMember, operand, node.Span())
+	c.emitInvocation(node, bytecode.CollectionMember, operand)
 	return true
 }
 

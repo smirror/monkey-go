@@ -34,6 +34,9 @@ func (c *checker) statementsExpected(nodes []ast.Statement, expected *types.Type
 				context = nil // an unreachable tail is not a result of this block
 			}
 			current = c.statementExpected(nodes[i], context, ret)
+			if ret.deferBody && i+1 < len(nodes) {
+				c.discardInDefer(nodes[i])
+			}
 			if result.Kind() == types.Never {
 				ret.values = ret.values[:before]
 			}
@@ -80,7 +83,14 @@ func (c *checker) statementExpected(node ast.Statement, expected *types.Type, re
 	var typ *types.Type
 	switch n := node.(type) {
 	case *ast.ExpressionStatement:
-		typ = c.expression(n.Expression, expected, ret)
+		if n.Deferred {
+			typ = c.deferredCall(n.Expression.(*ast.CallExpression), ret)
+			if expected != nil {
+				c.require(typ, expected, n.Span())
+			}
+		} else {
+			typ = c.expression(n.Expression, expected, ret)
+		}
 	case *ast.LetStatement:
 		if n.AssociatedType!=nil{typ=c.associatedDeclaration(n,ret)}else{typ=c.let(n,ret)}
 	case *ast.DestructureStatement:
@@ -139,6 +149,7 @@ func (c *checker) control(node ast.Statement, ret *returns) *types.Type {
 }
 
 func (c *checker) whileLoop(n *ast.WhileStatement, ret *returns) *types.Type {
+	c.discardTailInDefer(n.Body, ret)
 	c.flow = c.withoutMutableFacts(c.flow)
 	var condition *types.Type
 	if n.Pattern == nil {
@@ -170,6 +181,7 @@ func (c *checker) whilePattern(n *ast.WhileStatement, subject *types.Type, ret *
 }
 
 func (c *checker) forLoop(node *ast.ForInStatement, ret *returns) *types.Type {
+	c.discardTailInDefer(node.Body, ret)
 	iterable := c.expression(node.Iterable, nil, ret)
 	var element *types.Type
 	switch iterable.Kind() {

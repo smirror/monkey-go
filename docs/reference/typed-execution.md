@@ -15,6 +15,13 @@ unsupported operations in unchecked mode.
 | `run --types`, `repl --types` | Checked interpreter |
 | `run --engine=vm`, `repl --engine=vm` | Experimental checked bytecode VM |
 
+[Deferred cleanup](language-spec.md#deferred-cleanup) runs in both interpreter
+modes and in the VM. In checked code, a cleanup must type-check as Unit
+before execution. The unchecked interpreter checks the result when it runs
+the cleanup; it does not enable typed-only features. A failed cleanup can
+therefore occur after other effects. The verifier and native backends do
+not model deferred cleanup; they must not silently omit it.
+
 ## Default change
 
 Static checking will become the default in the first separately announced
