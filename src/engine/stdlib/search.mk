@@ -1,4 +1,4 @@
-export fn find<T>(items: Iterator<T>, test: fn(T) -> Bool) -> T? {
+export fn find<T>(items: Iterator<T>, test: fn(T) -> Bool) -> Option<T> {
     for item in items.filter(test) { return some(item) }
     none()
 }

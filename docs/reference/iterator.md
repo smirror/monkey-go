@@ -64,8 +64,8 @@ For a receiver of type `Iterator<T>`, these methods return reusable plans.
 
 | Method | Result | Per-traversal state |
 | --- | --- | --- |
-| `enumerate()` | `Iterator<(i64, T)>` | One counter starting at zero. Requesting a value beyond the largest i64 index fails. |
-| `zip(other: Iterator<U>)` | `Iterator<(T, U)>` | One cursor per input, even when both inputs are the same plan. |
+| `enumerate()` | `Iterator<Tuple<i64, T>>` | One counter starting at zero. Requesting a value beyond the largest i64 index fails. |
+| `zip(other: Iterator<U>)` | `Iterator<Tuple<T, U>>` | One cursor per input, even when both inputs are the same plan. |
 | `flatMap(f: fn(T) -> Iterator<U>)` | `Iterator<U>` | The outer cursor and at most one active inner cursor at a time. |
 
 The receiver and argument expressions run once, left to right, when the
@@ -127,7 +127,7 @@ starts with its own stack containing the root. Pushing children in reverse
 order visits the leftmost child first.
 
 ```monkey
-struct Node<T> { value: T, children: [Node<T>] }
+struct Node<T> { value: T, children: Array<Node<T>> }
 method<T> Node<T>.iter(self) -> Iterator<T> {
     Iterator.unfold([self], fn(stack) {
         let node = stack.last()?
