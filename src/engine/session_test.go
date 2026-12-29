@@ -5,6 +5,7 @@ import (
 	"errors"
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/object"
+	"monkey-go/src/typecheck"
 	"strings"
 	"testing"
 )
@@ -136,6 +137,47 @@ func assertCheckDiagnostics(t *testing.T, reports []diagnostic.Diagnostic, kind 
 	for _, report := range reports {
 		if report.Kind != kind || report.Span.Source.Name != "check.mk" {
 			t.Fatalf("unexpected check diagnostic: %+v", report)
+		}
+	}
+}
+
+func TestDiscardedMacroHolesRejectSubmission(t *testing.T) {
+	for _, typed := range []bool{false, true} {
+		s := NewSession(Options{Typed: typed})
+		s.Execute("setup.mk", `macro answer() { 42 }; macro ignore(x) { answer() }`)
+		for _, source := range []string{
+			`let answer = macro() { ?unused }; 42`,
+			`macro answer() quote { ?unused }; 42`,
+			`ignore(?unused)`,
+		} {
+			result := s.Execute("incomplete.mk", source)
+			checkDiagnostic(t, result, typecheck.DiagnosticKind, "typed hole ?unused")
+			assertValue(t, s.Execute("next.mk", "answer()"), "42")
+		}
+	}
+}
+
+func TestDiscardedHoleDoesNotMaskTypeInference(t *testing.T) {
+	result := AnalyzeTypes("quote.mk", `macro first(x,y) quote { unquote(x) }; let a:i64=first(?value, ?unused)`)
+	if result.Next != nil {
+		t.Fatal("accepted submission with unresolved holes")
+	}
+	assertHoleDiagnostics(t, result.Diagnostics, "typed hole ?value: expected i64", "typed hole ?unused")
+}
+
+func TestCheckReportsEachSplicedHoleOnce(t *testing.T) {
+	reports := Check("quote.mk", `macro pair(x) quote { [unquote(x), unquote(x)] }; pair(?first); ?second`)
+	assertHoleDiagnostics(t, reports, "typed hole ?first", "typed hole ?second")
+}
+
+func assertHoleDiagnostics(t *testing.T, reports []diagnostic.Diagnostic, want ...string) {
+	t.Helper()
+	if len(reports) != len(want) {
+		t.Fatalf("want %d hole diagnostics, got %+v", len(want), reports)
+	}
+	for i, message := range want {
+		if reports[i].Kind != typecheck.DiagnosticKind || !strings.Contains(reports[i].Message, message) {
+			t.Errorf("diagnostic %d: want type error containing %q, got %+v", i, message, reports[i])
 		}
 	}
 }

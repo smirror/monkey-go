@@ -19,7 +19,7 @@ func TestTensorKernelProofs(t *testing.T) {
 		{"fn f(){[1,2;3,4].transpose().flatten().matmul([1,2,3,4]).unwrapOr(Tensor.zeros<i64>([])).get([])==some(29)}", verify.Verified},
 		{"fn f(){let z=Tensor.zeros<i64>([0,9223372036854775807]);z.matmul(Tensor.zeros<i64>([9223372036854775807,0])).unwrapOr([1;]).shape()==[0,0]}", verify.Verified},
 		{"fn f(){[1,2;3,4].map(fn(x){x*2}).sliceAxis(1,0,1).toArray()==[[2],[6]]}", verify.Verified},
-		{"fn f(){let rows:[[i64]]=[[],[]];Tensor.zeros<i64>([2,0]).toArray()==rows}", verify.Verified},
+		{"fn f(){let rows:Array<Array<i64>>=[[],[]];Tensor.zeros<i64>([2,0]).toArray()==rows}", verify.Verified},
 		{"fn f(x:i64){[x,2;3,4].map(fn(v){v>0}).get(0,0)==some(x>0)}", verify.Verified},
 		{"fn f(x:u8){let a:Array<u8>=[x];a.map(fn(v){v+1}).size()==1}", verify.Failed},
 		{"fn f(){let b=Tensor.zeros<i64>([2,2,1]);let r=[2,3;].broadcastTo([2,1,2]).unwrapOr(b).matmul(b.map(fn(x){x+2})); r.unwrapOr(b).flatten()==[10,10]}", verify.Verified},

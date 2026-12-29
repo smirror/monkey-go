@@ -18,7 +18,7 @@ func TestScopedStream(t *testing.T) {
 		{`let s=input_stream();let r=s.use(fn(x){ok((input("blocked"),input_stream().next(),x.use(fn(y){y.next()})))});(r,input())`, "(Ok((Err(stream_busy), Err(stream_busy), Err(stream_busy))), Ok(Some(one)))"},
 		{`let s=input_stream();let a=s.map(fn(x){x.len()});(a.next(),s.use(fn(x){x.next()}),a.use(fn(x){x.next()}),input())`, "(Ok(Some(3)), Err(stream_busy), Ok(Some(3)), Ok(Some(three)))"},
 		{`let s=input_stream();(s.use(fn(x){x.close();x.close()}),s.use(fn(x){x.next()}),input())`, "(Ok(()), Err(stream_consumed), Ok(Some(one)))"},
-		{`fn first<T>(s:Stream<T>)->Result<T?,String>{s.next()};let s=input_stream().map(fn(x){x.len()});(s.use(first),input())`, "(Ok(Some(3)), Ok(Some(two)))"},
+		{`fn first<T>(s:Stream<T>)->Result<Option<T>,String>{s.next()};let s=input_stream().map(fn(x){x.len()});(s.use(first),input())`, "(Ok(Some(3)), Ok(Some(two)))"},
 		{`let s=input_stream();(s.use(fn(x){x.take(1).collect()}),s.close(),input())`, "(Ok([one]), Ok(()), Ok(Some(two)))"},
 		{`let r=input_stream().use(fn(x){ok(x)});(r.andThen(fn(x){x.next()}),input())`, "(Err(stream_consumed), Ok(Some(one)))"},
 		{`let s=input_stream();let other=s.map(fn(x){s.use(fn(y){y.next()})});(other.next(),other.close(),input())`, "(Ok(Some(Err(stream_busy))), Ok(()), Ok(Some(two)))"},

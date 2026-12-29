@@ -5,7 +5,7 @@ let time = import("std:time")
 let test = import("std:test")
 let search = import("std:search")
 
-struct Reply { status: i64, body: [u8] }
+struct Reply { status: i64, body: Array<u8> }
 
 fn publishedAt(get: fn(String) -> Result<Reply, String>) -> Result<time.Instant, String> {
     let reply = get("latest-release")?
