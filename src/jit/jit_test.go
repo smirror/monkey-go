@@ -56,6 +56,25 @@ func TestLowerScalarSubset(t *testing.T) {
 	}
 }
 
+func TestLowerRejectsDeferredStatements(t *testing.T) {
+	for _, source := range []string{
+		"fn f(){let clean=fn(){()}; defer clean(); 42}; f()",
+		"fn f(){defer { () }; 42}; f()",
+	} {
+		checked := engine.AnalyzeTypes("jit.mk", source)
+		if len(checked.Diagnostics) != 0 {
+			t.Fatal(checked.Diagnostics)
+		}
+		ir, err := Lower(checked)
+		if ir != "" {
+			t.Fatalf("generated native code for defer: %s", ir)
+		}
+		if err == nil || !strings.Contains(err.Error(), "unsupported defer") {
+			t.Fatalf("%s: expected subset rejection without IR, got %v %s", source, err, ir)
+		}
+	}
+}
+
 type nativeRunner func(context.Context, *typecheck.Result) (object.Object, error)
 
 func orcRunner(t *testing.T) nativeRunner {

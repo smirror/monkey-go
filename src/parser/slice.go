@@ -10,7 +10,11 @@ import (
 func (p *Parser) parseSlice(left ast.Expression, bracket token.Token, start ast.Expression) ast.Expression {
 	p.nextToken() // colon
 	node := &ast.SliceExpression{Token: bracket, Left: left, Start: start}
-	node.Stop = p.sliceStop()
+	var ok bool
+	node.Stop, ok = p.sliceStop()
+	if !ok {
+		return nil
+	}
 	if p.peekTokenIs(token.COMMA) {
 		p.nextToken()
 		node.Columns = p.columnRange()
@@ -24,12 +28,23 @@ func (p *Parser) parseSlice(left ast.Expression, bracket token.Token, start ast.
 	return node
 }
 
-func (p *Parser) sliceStop() ast.Expression {
-	if p.peekTokenIs(token.RBRACKET) || p.peekTokenIs(token.COMMA) {
-		return nil
+func (p *Parser) sliceStop() (ast.Expression, bool) {
+	var stop ast.Expression
+	switch p.peekToken.Type {
+	case token.RBRACKET, token.COMMA, token.COLON:
+		// Omitted upper bound.
+	default:
+		p.nextToken()
+		stop = p.parseExpression(LOWEST)
+		if stop == nil {
+			return nil, false
+		}
 	}
-	p.nextToken()
-	return p.parseExpression(LOWEST)
+	if p.peekTokenIs(token.COLON) {
+		p.addError("slice steps are not supported; use range(start, stop, step) to iterate indices", p.peekToken)
+		return nil, false
+	}
+	return stop, true
 }
 
 func (p *Parser) columnRange() *ast.SliceRange {
@@ -44,5 +59,9 @@ func (p *Parser) columnRange() *ast.SliceRange {
 	if !p.expectPeek(token.COLON) {
 		return nil
 	}
-	return &ast.SliceRange{Start: start, Stop: p.sliceStop()}
+	stop, ok := p.sliceStop()
+	if !ok {
+		return nil
+	}
+	return &ast.SliceRange{Start: start, Stop: stop}
 }

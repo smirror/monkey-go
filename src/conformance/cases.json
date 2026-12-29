@@ -1271,7 +1271,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "import(\"lib.mk\")",
+        "source": "import lib as lib;",
         "want": {
           "diagnostics": [
             {
@@ -1298,13 +1298,13 @@
     "name": "module-relative-cache",
     "entry": "app/main.mk",
     "modules": {
-      "app/lib.mk": "let m = import(\"../common.mk\"); print(\"init\"); {\"add\": fn(x) { m[\"n\"] + x }}",
+      "app/lib.mk": "import \"../common.mk\" as m; print(\"init\"); {\"add\": fn(x) { m[\"n\"] + x }}",
       "common.mk": "{\"n\": 40}"
     },
     "steps": [
       {
         "file": "app/main.mk",
-        "source": "let lib = import(\"lib.mk\"); lib[\"add\"](2)",
+        "source": "import lib as lib; lib[\"add\"](2)",
         "want": {
           "value": {
             "type": "INTEGER",
@@ -1315,7 +1315,7 @@
       },
       {
         "file": "next.mk",
-        "source": "import(\"./lib.mk\") == lib",
+        "source": "import \"./lib.mk\" as cached; cached == lib",
         "want": {
           "value": {
             "type": "BOOLEAN",
@@ -1343,7 +1343,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "import(\"lib.mk\")",
+        "source": "import lib as lib;",
         "want": {
           "diagnostics": [
             {
@@ -1372,7 +1372,7 @@
     "steps": [
       {
         "file": "case.mk",
-        "source": "import(\"missing.mk\")",
+        "source": "import missing as missing;",
         "want": {
           "diagnostics": [
             {

@@ -16,5 +16,5 @@ func TestRecursiveGenericValues(t *testing.T){
 func TestRecursiveGenericModule(t *testing.T){
 	files:=memoryModules{"list.mk":`enum List<T>{Nil,Cons(T,List<T>)}; fn one<T>(x:T)->List<T>{List<T>.Cons(x,List<T>.Nil)}; {"List":List,"one":one}`}
 	s:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:files}})
-	executeTypedWant(t,s,`let lib=import("list.mk"); match lib.one(42){lib.List<i64>.Nil=>0,lib.List<i64>.Cons(x,_)=>x}`,"42")
+	executeTypedWant(t,s,`import list as lib; match lib.one(42){lib.List<i64>.Nil=>0,lib.List<i64>.Cons(x,_)=>x}`,"42")
 }

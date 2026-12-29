@@ -8,8 +8,8 @@ Checked execution uses the same type rules in the interpreter and VM.
 ### Types and rank
 
 ```text
-Tensor<T, 1> == Array<T>
-Tensor<T, 2> == Matrix<T>
+Tensor<T, 1> == Array<T> == [T]
+Tensor<T, 2> == Matrix<T> == [T;]
 Tensor<T, 3>             // fixed rank three
 Tensor<T, 0>             // rank zero, one scalar element
 Tensor<T>                // runtime rank
@@ -23,17 +23,22 @@ Ranks range from 0 through 64. Rank variables, arithmetic and general
 constant type parameters are outside this grammar.
 
 ```monkey
-let a: Array<i64> = [1, 2, 3]
-let m: Matrix<i64> = [1, 2; 3, 4]
-let jagged: Array<Array<i64>> = [[1, 2], [3]]
+let a: [i64] = [1, 2, 3]
+let m: [i64;] = [1, 2; 3, 4]
+let jagged: [[i64]] = [[1, 2], [3]]
 let t: Tensor<i64, 3> = Tensor.zeros<i64>([2, 3, 4])
 let dynamic: Tensor<i64> = m
 ```
 
-Use `Array<T>` for rank one, `Matrix<T>` for rank two and `Tensor<T, N>`
-for other fixed ranks. Brackets and row separators belong to value literals,
-not type annotations. An `Array<Array<T>>` can be ragged; it is not a
-rectangular `Matrix<T>`. There is no implicit flattening or conversion.
+Rank-one Array uses `[T]`; rank-two Matrix uses `[T;]` as collection
+shorthand. The semicolon in the type annotation marks rank two, not a
+fixed axis length, and corresponds to the existing matrix value literal.
+Both forms normalize to their canonical fixed-rank Tensor types.
+`Matrix<T>` and `Tensor<T, 2>` remain valid equivalent spellings.
+No `[T; N]` type annotation or higher-rank shorthand is introduced;
+use `Tensor<T, N>` for other fixed ranks. A rank-one
+tensor of rank-one values can be ragged; it is not a rectangular rank-two
+tensor. No implicit flattening or rectangularization.
 
 Fixed rank widens implicitly to runtime rank with the same element type,
 without changing the value, shape or storage semantics. Runtime rank
@@ -46,8 +51,8 @@ cannot be assigned to each other. Widening preserves the element type.
 
 ```monkey
 let dynamic: Tensor<i64> = [1, 2; 3, 4];
-let matrix = Tensor.narrow<Matrix<i64>>(dynamic);
-let vector = Tensor.narrow<Array<i64>>(dynamic);
+let matrix = Tensor.narrow<[i64;]>(dynamic);
+let vector = Tensor.narrow<[i64]>(dynamic);
 (matrix, vector) // (Some([1, 2; 3, 4]), None)
 ```
 
