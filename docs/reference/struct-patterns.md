@@ -46,7 +46,7 @@ supports checked methods, match guards and records exported by modules.
 The native JIT subset excludes records.
 
 ```monkey
-struct Row { cells: [i64] }
+struct Row { cells: Array<i64> }
 method Row.firstValue(self) { self.cells.get(0).unwrapOr(0) }
 let mut row = Row { cells: [40] }
 let before = row
