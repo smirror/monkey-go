@@ -5,18 +5,16 @@ import (
 
 	"monkey-go/src/ast"
 	"monkey-go/src/bytecode"
+	"monkey-go/src/semantic"
 	"monkey-go/src/types"
 )
 
-func (c *compiler) collectionMember(node *ast.CallExpression) bool {
-	field, ok := node.Function.(*ast.FieldExpression)
-	if !ok {
-		return false
-	}
-	if c.checked.Analysis.TypeMembers[field] && ast.BuiltinConstructor(field) == "Iterator.unfold" {
+func (c *compiler) collectionMember(node *ast.CallExpression, call semantic.Call) bool {
+	field := call.Field()
+	if call.Kind == semantic.TypeMemberCall && ast.BuiltinConstructor(field) == "Iterator.unfold" {
 		return c.emitCollectionCall(node, "Iterator.unfold", nil)
 	}
-	if !c.intrinsicCollectionSite(node, field) {
+	if call.Kind != semantic.IntrinsicCall {
 		return false
 	}
 	name := field.Name.Literal
@@ -44,14 +42,6 @@ func (c *compiler) emitCollectionCall(node *ast.CallExpression, name string, rec
 	}
 	c.emit(bytecode.CollectionMember, operand, node.Span())
 	return true
-}
-
-func (c *compiler) intrinsicCollectionSite(node *ast.CallExpression, field *ast.FieldExpression) bool {
-	analysis := c.checked.Analysis
-	if analysis.TypeMembers[field] || analysis.MethodCalls[node] != 0 {
-		return false
-	}
-	return analysis.ConstraintCalls[node] == nil && analysis.ImportedMethodCalls[node].Receiver == nil
 }
 
 var collectionReceivers = map[string][]types.Kind{

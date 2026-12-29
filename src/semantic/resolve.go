@@ -17,6 +17,7 @@ type resolver struct {
 
 type context struct {
 	spacedTypeArgument *ast.Identifier // diagnostic only; never changes lookup
+	origin   *MacroOrigin
 	contract bool // only parameters and the postcondition result are in scope
 	scope    *scope
 	loops    []activeLoop
@@ -123,7 +124,7 @@ func (r *resolver) enterFrame(parent context, kind FrameKind, scopeKind ScopeKin
 	r.state.ids.frame++
 	id := r.state.ids.frame
 	r.result.Frames[id] = &Frame{ID: id, Parent: parent.scope.info.Frame, Kind: kind, Captures: make(map[BindingID]Capture)}
-	return context{scope: r.child(parent.scope, scopeKind, id)}
+	return context{scope: r.child(parent.scope, scopeKind, id), origin: parent.origin}
 }
 
 func (r *resolver) statements(nodes []ast.Statement, ctx context) {

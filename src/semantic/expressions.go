@@ -41,6 +41,7 @@ func (r *resolver) composite(node ast.Expression, ctx context) {
 		local := r.child(ctx.scope, MacroScope, ctx.scope.info.Frame)
 		local.context = node.Context
 		ctx.scope = local
+		ctx.origin = &MacroOrigin{Expansion: node, Parent: ctx.origin}
 		r.block(node.Body, ctx)
 	default:
 		r.collectionExpression(node, ctx)
