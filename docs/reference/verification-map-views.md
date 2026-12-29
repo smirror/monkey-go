@@ -6,7 +6,7 @@ The [verifier](verification.md#hashmap-values) supports `len()`, `keys()`,
 not be constants. Bool maps use both possible keys, even for parameters.
 
 ```monkey
-fn first(m: {String:i64}) {
+fn first(m: HashMap<String, i64>) {
     m.len() == 0 || m.get(m.keys().first().unwrapOr("")) == m.values().first()
 }
 

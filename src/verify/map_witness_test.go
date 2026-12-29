@@ -12,33 +12,33 @@ func TestMapInputViews(t *testing.T) {
 		source string
 		want   verify.Status
 	}{
-		{`fn f(m:{String:i64}){m.len()==m.keys().len() && m.values().len()==m.entries().len() && m.len()==m.values().len()}`, verify.Verified},
-		{`fn f(m:{i64:i64}){m.len()==0 || m.get(m.keys().first().unwrapOr(0))==m.values().first()}`, verify.Verified},
-		{`fn f(m:{String:i64}){m.len()==0 || m.get(m.keys().first().unwrapOr(""))==m.values().first()}`, verify.Verified},
-		{`fn f(m:{String:i64}){!m.contains("a") || m.len()>0}`, verify.Verified},
-		{`fn f(m:{String:i64}){m.len()==0}`, verify.Failed},
-		{`fn f(m:{String:i64}){m.len()==1}`, verify.Failed},
-		{`fn f(m:{i64:i64}){m.len()<=2}`, verify.Failed},
-		{`fn f(m:{i64:i64}){m.keys()!=[2,1] && m.keys()!=[1,1]}`, verify.Verified},
-		{`fn f(m:{String:i64}){m.keys()!=["é","z"]}`, verify.Verified},
-		{`fn f(m:{String:i64}){m!={"aa":3,"a":5} || m.keys()==["a","aa"] && m.entries()==[("a",5),("aa",3)] && m.values()==[5,3]}`, verify.Verified},
-		{`fn f(m:{String:i64}){let a=m.remove("a").merge({"b":1});a.entries().len()==a.len() && a.len()>0}`, verify.Verified},
-		{`fn f(m:{i64:i64}){let n={1:2}.merge(m);n.keys().len()>0}`, verify.Verified},
-		{`fn f(m:{i64:i64}){m!={1:0} || {1:1}.merge(m).entries()==[(1,0)]}`, verify.Verified},
-		{`fn f(m:{i64:i64}){m!={1:0} || {1:1}.merge(m).entries()==[(1,1)]}`, verify.Failed},
-		{`fn f(m:{i64:i64},b:Bool){let n=if b{m}else{{1:2}};n.len()==n.values().len()}`, verify.Verified},
-		{`fn f(m:{i64:i64},b:Bool){let n=match b{true=>m,false=>{{1:2}}};n.len()==n.keys().len()}`, verify.Verified},
-		{`fn f(m:{u8:i64},i:u8){let mut n=m;n[i]=2;n.values().len()>0}`, verify.Verified},
-		{`fn f(m:{i64:i64},i:i64){let mut n=m;let x=n.len();n[i]=2;x==n.len()}`, verify.Failed},
-		{`fn f(m:{i64:i64}){let mut n=m;let a=n.values();n[2]=1;m!={2:0} || (a==[0] && n.values()==[1])}`, verify.Verified},
-		{`fn f(m:{i64:i64}){let n=m.remove(0);n.len()==m.len()}`, verify.Failed},
-		{`fn f(m:{i64:i64}){m.merge({1:1/0}).keys().len()>=0}`, verify.Failed},
-		{`fn f(m:{i64:i64}){true || m.merge({1:1/0}).values().len()==0}`, verify.Verified},
-		{`fn f(m:{u128:i64}){let k:u128=18446744073709551616;let z:u128=1;m!={k:1,z:2} || m.entries()==[(z,2),(k,1)]}`, verify.Verified},
+		{`fn f(m:HashMap<String,i64>){m.len()==m.keys().len() && m.values().len()==m.entries().len() && m.len()==m.values().len()}`, verify.Verified},
+		{`fn f(m:HashMap<i64,i64>){m.len()==0 || m.get(m.keys().first().unwrapOr(0))==m.values().first()}`, verify.Verified},
+		{`fn f(m:HashMap<String,i64>){m.len()==0 || m.get(m.keys().first().unwrapOr(""))==m.values().first()}`, verify.Verified},
+		{`fn f(m:HashMap<String,i64>){!m.contains("a") || m.len()>0}`, verify.Verified},
+		{`fn f(m:HashMap<String,i64>){m.len()==0}`, verify.Failed},
+		{`fn f(m:HashMap<String,i64>){m.len()==1}`, verify.Failed},
+		{`fn f(m:HashMap<i64,i64>){m.len()<=2}`, verify.Failed},
+		{`fn f(m:HashMap<i64,i64>){m.keys()!=[2,1] && m.keys()!=[1,1]}`, verify.Verified},
+		{`fn f(m:HashMap<String,i64>){m.keys()!=["é","z"]}`, verify.Verified},
+		{`fn f(m:HashMap<String,i64>){m!={"aa":3,"a":5} || m.keys()==["a","aa"] && m.entries()==[("a",5),("aa",3)] && m.values()==[5,3]}`, verify.Verified},
+		{`fn f(m:HashMap<String,i64>){let a=m.remove("a").merge({"b":1});a.entries().len()==a.len() && a.len()>0}`, verify.Verified},
+		{`fn f(m:HashMap<i64,i64>){let n={1:2}.merge(m);n.keys().len()>0}`, verify.Verified},
+		{`fn f(m:HashMap<i64,i64>){m!={1:0} || {1:1}.merge(m).entries()==[(1,0)]}`, verify.Verified},
+		{`fn f(m:HashMap<i64,i64>){m!={1:0} || {1:1}.merge(m).entries()==[(1,1)]}`, verify.Failed},
+		{`fn f(m:HashMap<i64,i64>,b:Bool){let n=if b{m}else{{1:2}};n.len()==n.values().len()}`, verify.Verified},
+		{`fn f(m:HashMap<i64,i64>,b:Bool){let n=match b{true=>m,false=>{{1:2}}};n.len()==n.keys().len()}`, verify.Verified},
+		{`fn f(m:HashMap<u8,i64>,i:u8){let mut n=m;n[i]=2;n.values().len()>0}`, verify.Verified},
+		{`fn f(m:HashMap<i64,i64>,i:i64){let mut n=m;let x=n.len();n[i]=2;x==n.len()}`, verify.Failed},
+		{`fn f(m:HashMap<i64,i64>){let mut n=m;let a=n.values();n[2]=1;m!={2:0} || (a==[0] && n.values()==[1])}`, verify.Verified},
+		{`fn f(m:HashMap<i64,i64>){let n=m.remove(0);n.len()==m.len()}`, verify.Failed},
+		{`fn f(m:HashMap<i64,i64>){m.merge({1:1/0}).keys().len()>=0}`, verify.Failed},
+		{`fn f(m:HashMap<i64,i64>){true || m.merge({1:1/0}).values().len()==0}`, verify.Verified},
+		{`fn f(m:HashMap<u128,i64>){let k:u128=18446744073709551616;let z:u128=1;m!={k:1,z:2} || m.entries()==[(z,2),(k,1)]}`, verify.Verified},
 		{`type K u128;type M HashMap<K,i64>;fn f(m:M){let x=underlying(m);x.keys().len()==x.entries().len()}`, verify.Verified},
-		{`type K String;fn f(m:{K:i64}){m.keys().len()==m.len()}`, verify.Verified},
-		{`fn f(m:{i64:i64},n:{i64:i64}){let a=m.merge(n);!n.contains(7) || a.entries().len()>0}`, verify.Verified},
-		{`fn f(m:{i64:i64}){let mut a=m;for i in range(2){a[i]=i};a.keys().len()>0}`, verify.Verified},
+		{`type K String;fn f(m:HashMap<K,i64>){m.keys().len()==m.len()}`, verify.Verified},
+		{`fn f(m:HashMap<i64,i64>,n:HashMap<i64,i64>){let a=m.merge(n);!n.contains(7) || a.entries().len()>0}`, verify.Verified},
+		{`fn f(m:HashMap<i64,i64>){let mut a=m;for i in range(2){a[i]=i};a.keys().len()>0}`, verify.Verified},
 	} {
 		t.Run(tc.source, func(t *testing.T) {
 			q := build(t, tc.source, verify.Options{Function: "f", Prove: true, MaxLoopIterations: 3})
@@ -52,10 +52,10 @@ func TestMapInputViews(t *testing.T) {
 // exact views (SAT), and cannot produce any other views (UNSAT).
 func TestMapInputRuntimeWitness(t *testing.T) {
 	for _, tc := range []struct{ typ, input, views string }{
-		{`{i64:i64}`, `{1:5,-2:3}`, `m.len()==2 && m.keys()==[-2,1] && m.entries()==[(-2,3),(1,5)] && m.values()==[3,5]`},
-		{`{String:i64}`, `{"b":3,"a":1}`, `m.len()==2 && m.keys()==["a","b"] && m.entries()==[("a",1),("b",3)] && m.values()==[1,3]`},
-		{`{i64:i64?}`, `{2:some(3),1:none()}`, `m.len()==2 && m.values()==[none(),some(3)]`},
-		{`{i64:i64}`, `{2:3,-2:1,1:5}`, `m.entries()==[(-2,1),(1,5),(2,3)]`},
+		{`HashMap<i64,i64>`, `{1:5,-2:3}`, `m.len()==2 && m.keys()==[-2,1] && m.entries()==[(-2,3),(1,5)] && m.values()==[3,5]`},
+		{`HashMap<String,i64>`, `{"b":3,"a":1}`, `m.len()==2 && m.keys()==["a","b"] && m.entries()==[("a",1),("b",3)] && m.values()==[1,3]`},
+		{`HashMap<i64,Option<i64>>`, `{2:some(3),1:none()}`, `m.len()==2 && m.values()==[none(),some(3)]`},
+		{`HashMap<i64,i64>`, `{2:3,-2:1,1:5}`, `m.entries()==[(-2,1),(1,5),(2,3)]`},
 	} {
 		t.Run(tc.input, func(t *testing.T) {
 			prefix := `fn f(m:` + tc.typ + `){m!=` + tc.input + ` || `
@@ -87,13 +87,13 @@ func TestMapInputWitnessWithoutSolver(t *testing.T) {
 		source      string
 		keys, items int
 	}{
-		{`fn f(m:{String:i64}){m.get("key")}`, 0, 0},
-		{`fn f(m:{String:i64}){m.keys()}`, 1, 0},
-		{`fn f(m:{i64:i64}){m.len()}`, 1, 0},
-		{`fn f(m:{i64:i64}){m.entries()}`, 1, 1},
-		{`fn id(m:{String:i64}){m};fn f(m:{String:i64}){let n=id(m);(m.keys(),n.values(),m.values(),n.entries(),m.len())}`, 1, 2},
-		{`fn f(m:{i64:i64}){let mut n=m;let old=n.keys();n[1]=3;(old,n.values(),n.remove(2).entries())}`, 3, 2},
-		{`fn f(m:{String:i64},n:{String:i64}){(m.keys(),n.keys(),m.merge(n).keys())}`, 3, 0},
+		{`fn f(m:HashMap<String,i64>){m.get("key")}`, 0, 0},
+		{`fn f(m:HashMap<String,i64>){m.keys()}`, 1, 0},
+		{`fn f(m:HashMap<i64,i64>){m.len()}`, 1, 0},
+		{`fn f(m:HashMap<i64,i64>){m.entries()}`, 1, 1},
+		{`fn id(m:HashMap<String,i64>){m};fn f(m:HashMap<String,i64>){let n=id(m);(m.keys(),n.values(),m.values(),n.entries(),m.len())}`, 1, 2},
+		{`fn f(m:HashMap<i64,i64>){let mut n=m;let old=n.keys();n[1]=3;(old,n.values(),n.remove(2).entries())}`, 3, 2},
+		{`fn f(m:HashMap<String,i64>,n:HashMap<String,i64>){(m.keys(),n.keys(),m.merge(n).keys())}`, 3, 0},
 	} {
 		q := build(t, tc.source, verify.Options{Function: "f", MaxLoopIterations: 1})
 		if strings.Count(q.SMTLIB, "(declare-const mapKeys") != tc.keys || strings.Count(q.SMTLIB, "(declare-const mapItems") != tc.items {
@@ -103,7 +103,7 @@ func TestMapInputWitnessWithoutSolver(t *testing.T) {
 }
 
 func TestMapInputRulesWithoutSolver(t *testing.T) {
-	const source = `fn f(m:{String:i64}){(m.keys(),m.entries(),m.values())}`
+	const source = `fn f(m:HashMap<String,i64>){(m.keys(),m.entries(),m.values())}`
 	q := build(t, source, verify.Options{Function: "f"})
 	for _, rule := range []string{
 		"(Seq (Seq (_ BitVec 8)))", "(mapByteLE (seq.nth mapKeys", "(distinct (seq.nth mapKeys",

@@ -17,17 +17,17 @@ func TestStandardSequence(t *testing.T) {
 	checkValue(t, seqImport+`seq.fold(range(0).iter(),42,fn(a,n){a/0})`, "42")
 	checkValue(t, seqImport+`let mut a=[1,2];let pairs=seq.zip(a,["a","b","c"]);a[0]=7;
 		(pairs.take(1).collect(),pairs.collect(),a)`, "([(1, a)], [(1, a), (2, b)], [7, 2])")
-	checkValue(t, seqImport+`let empty:[String]=[];seq.zip([1],empty).collect()`, "[]")
+	checkValue(t, seqImport+`let empty:Array<String>=[];seq.zip([1],empty).collect()`, "[]")
 	checkValue(t, seqImport+`seq.fold(seq.zip([1,2,3],["a","b"]), "", fn(acc,p){acc+p[1]})`, "ab")
 	checkValue(t, seqImport+`seq.fold(Iterator.unfold(1,fn(n){some((n,n+1))}).take(3),0,fn(a,n){a+n})`, "6")
 }
 
 func TestStandardOption(t *testing.T) {
 	checkValue(t, optionImport+`let mut calls=0
-		fn next(x:i64)->String?{calls+=1;some(string(x))}
-		let absent:i64?=none();
+		fn next(x:i64)->Option<String>{calls+=1;some(string(x))}
+		let absent:Option<i64>=none();
 		(opt.andThen(absent,next),opt.andThen(some(42),next),calls)`, "(None, Some(42), 1)")
-	checkValue(t, optionImport+`opt.andThen(some(1),fn(x)->i64?{none()})`, "None")
+	checkValue(t, optionImport+`opt.andThen(some(1),fn(x)->Option<i64>{none()})`, "None")
 	checkValue(t, optionImport+seqImport+`opt.andThen(seq.zip([42],["a"]).collect().first(),fn(p){some(p[0])})`, "Some(42)")
 }
 
@@ -41,14 +41,14 @@ func TestSequenceSearch(t *testing.T) {
 	checkValue(t, searchImport+`let empty=range(0).iter()
 		fn fail(n:i64){n/0==1}
 		(search.find(empty,fail),search.any(empty,fail),search.all(empty,fail))`, "(None, false, true)")
-	checkValue(t, searchImport+`let items:[i64?]=[none(),some(1)];search.find(items.iter(),fn(x){!x.isSome()})`, "Some(None)")
+	checkValue(t, searchImport+`let items:Array<Option<i64>>=[none(),some(1)];search.find(items.iter(),fn(x){!x.isSome()})`, "Some(None)")
 	checkValue(t, searchImport+`let items="日本語".iter();
 		(search.find(items,fn(c){c=="本"}),search.any(items,fn(c){c=="a"}),search.all(items,fn(c){c.len()==1}))`, "(Some(本), false, true)")
 }
 
 func TestStandardTransforms(t *testing.T) {
 	checkValue(t, optionImport+`let mut calls=0
-		fn backup()->i64?{ calls+=1;some(7) }
+		fn backup()->Option<i64>{ calls+=1;some(7) }
 		let x=opt.orElse(some(1),backup)
 		let y=opt.orElse([0].get(1),backup)
 		let z=opt.map([0].get(2),fn(n){n/0});
@@ -62,8 +62,8 @@ func TestStandardTransforms(t *testing.T) {
 
 func TestOptionEvaluatesArgumentsInOrder(t *testing.T) {
 	checkValue(t, optionImport+`let mut log=""
-		fn initial()->i64?{log+="v";some(42)}
-		fn fallback()->fn()->i64?{log+="f";fn(){log+="b";some(7)}}
+		fn initial()->Option<i64>{log+="v";some(42)}
+		fn fallback()->fn()->Option<i64>{log+="f";fn(){log+="b";some(7)}}
 		let chosen=opt.orElse(initial(),fallback());
 		(chosen,log)`, "(Some(42), vf)")
 }

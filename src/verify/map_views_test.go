@@ -17,11 +17,11 @@ var mapViews = []struct {
 	{"defined integer", `type Key i64;fn f(){let m={Key(4):1,Key(-8):2};m.keys()==[Key(-8),Key(4)]}`, "true"},
 	{"equal byte keys", `fn f(){let m={"a"+"b":1,"ab":2};m.len()==1 && m.entries()==[("ab",2)]}`, "true"},
 	{"defined key", `type Key String;fn f(){let m={Key("ab"):1,Key("a"):2};m.entries()==[(Key("a"),2),(Key("ab"),1)]}`, "true"},
-	{"empty", `fn f(){let m:{i64:i64}={};m.len()==0 && m.keys().len()==0 && m.values().len()==0 && m.entries().len()==0}`, "true"},
+	{"empty", `fn f(){let m:HashMap<i64,i64>={};m.len()==0 && m.keys().len()==0 && m.values().len()==0 && m.entries().len()==0}`, "true"},
 	{"snapshot", `fn f(){let mut m={"b":5};let old=m;m["a"]=1;m["b"]+=2;old.keys()==["b"] && m.entries()==[("a",1),("b",7)]}`, "true"},
 	{"merge and remove", `fn f(){let a={3:7,-1:0};let b={3:8,1:2,-1:4}.remove(-1);let m=a.merge(b).remove(9);m.entries()==[(-1,0),(1,2),(3,8)] && m.remove(3).len()==2}`, "true"},
-	{"stored none", `fn f(){let m:{String:i64?}={"b":some(2)};let u=m.merge({"b":none()});u.len()==1 && u.values().first()==some(none())}`, "true"},
-	{"loop", `fn f(){let mut m:{i64:i64}={};for i in range(3){m[i]=3-i};m.values()==[3,2,1]}`, "true"},
+	{"stored none", `fn f(){let m:HashMap<String,Option<i64>>={"b":some(2)};let u=m.merge({"b":none()});u.len()==1 && u.values().first()==some(none())}`, "true"},
+	{"loop", `fn f(){let mut m:HashMap<i64,i64>={};for i in range(3){m[i]=3-i};m.values()==[3,2,1]}`, "true"},
 	{"not insertion order", `fn f(){{"z":1,"a":2}.values()==[1,2]}`, "false"},
 	{"not first writer", `fn f(){{1:2,1:3}.entries()==[(1,2)]}`, "false"},
 	{"not a prefix", `fn f(){{0:1,1:2,9223372036854775807:3}.keys()==[0,1]}`, "false"},
@@ -100,11 +100,11 @@ func TestMapViewsRejectIncompleteSupport(t *testing.T) {
 		pairs = append(pairs, fmt.Sprintf("%d:0", i))
 	}
 	for _, tc := range []struct{ source, diagnostic string }{
-		{`struct Box{m:{String:i64}};fn f(b:Box){b.m.remove("a").merge({"b":1}).entries()}`, "no known finite"},
-		{`struct Box{m:{i64:i64}};fn f(b:Box,n:{i64:i64}){n.merge(b.m).keys()}`, "no known finite"},
-		{`struct Box{m:{i64:i64}};fn f(b:Box,n:{i64:i64}){b.m.merge(n).keys()}`, "no known finite"},
-		{`struct Box{m:{i64:i64}};fn f(b:Box,n:{i64:i64},c:Bool){let m=if c{n}else{b.m};m.len()}`, "no known finite"},
-		{`struct Box{m:{u8:i64}};fn f(b:Box,i:u8){let mut n=b.m;n[i]=2;n.values()}`, "no known finite"},
+		{`struct Box{m:HashMap<String,i64>};fn f(b:Box){b.m.remove("a").merge({"b":1}).entries()}`, "no known finite"},
+		{`struct Box{m:HashMap<i64,i64>};fn f(b:Box,n:HashMap<i64,i64>){n.merge(b.m).keys()}`, "no known finite"},
+		{`struct Box{m:HashMap<i64,i64>};fn f(b:Box,n:HashMap<i64,i64>){b.m.merge(n).keys()}`, "no known finite"},
+		{`struct Box{m:HashMap<i64,i64>};fn f(b:Box,n:HashMap<i64,i64>,c:Bool){let m=if c{n}else{b.m};m.len()}`, "no known finite"},
+		{`struct Box{m:HashMap<u8,i64>};fn f(b:Box,i:u8){let mut n=b.m;n[i]=2;n.values()}`, "no known finite"},
 		{`fn f(a:Option<HashMap<String,i64>>){match a{Option.Some(m)=>m.len(),Option.None=>0}}`, "no known finite"},
 		{`fn f(){{` + strings.Join(pairs, ",") + `}.keys()}`, "expansion limit exceeded"},
 	} {

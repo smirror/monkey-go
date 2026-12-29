@@ -56,17 +56,17 @@ func TestOrderedHashQueryWithoutSolver(t *testing.T) {
 
 func TestHashMapValueMethods(t *testing.T) {
 	for source, want := range map[string]verify.Status{
-		`fn f(m:{i64:i64?}, k:i64){m.contains(k)==m.get(k).isSome()}`: verify.Verified,
-		`fn f(m:{i64:i64?}, k:i64, j:i64){
+		`fn f(m:HashMap<i64,Option<i64>>, k:i64){m.contains(k)==m.get(k).isSome()}`: verify.Verified,
+		`fn f(m:HashMap<i64,Option<i64>>, k:i64, j:i64){
 			let u=m.remove(k)
 			!u.contains(k) && (k==j || u.get(j)==m.get(j))
 		}`: verify.Verified,
-		`fn f(a:{i64:i64?},b:{i64:i64?},k:i64){
+		`fn f(a:HashMap<i64,Option<i64>>,b:HashMap<i64,Option<i64>>,k:i64){
 			let c=a.merge(b)
 			if b.contains(k){c.get(k)==b.get(k)}else{c.get(k)==a.get(k)}
 		}`: verify.Verified,
-		`fn f(a:{String:i64?}){a.merge({"x":none()}).get("x")==some(none())}`: verify.Verified,
-		`fn f(a:{Bool:i64},b:{Bool:i64}){a.merge(b)==b.merge(a)}`: verify.Failed,
+		`fn f(a:HashMap<String,Option<i64>>){a.merge({"x":none()}).get("x")==some(none())}`: verify.Verified,
+		`fn f(a:HashMap<Bool,i64>,b:HashMap<Bool,i64>){a.merge(b)==b.merge(a)}`: verify.Failed,
 		`fn f(x:i64){{0:1}.merge({0:1/x}).contains(0)}`: verify.Failed,
 	} {
 		t.Run(source, func(t *testing.T) {

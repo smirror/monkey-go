@@ -53,7 +53,7 @@ func TestRejectUnsupportedVerification(t *testing.T) {
 		{"fn f(it:Iterator<i64>){it.zip(it).enumerate()}",verify.Options{Function:"f"}},
 		{"fn f(x:i64){Iterator.unfold(x,fn(n){some((n,n+1))})}",verify.Options{Function:"f"}},
 		{"fn f(x:String){x.iter()}",verify.Options{Function:"f"}},
-		{"struct Box{m:{i64:i64}};fn f(b:Box){b.m.entries()}",verify.Options{Function:"f"}},
+		{"struct Box{m:HashMap<i64,i64>};fn f(b:Box){b.m.entries()}",verify.Options{Function:"f"}},
 		{`fn f(x:i64){f"value={x}"}`,verify.Options{Function:"f"}},
 		{"fn f(){input_stream().next()}",verify.Options{Function:"f"}},
 		{"fn f(x:Stream<String>){x.close()}",verify.Options{Function:"f"}},
