@@ -37,7 +37,7 @@ func TestAssociatedOwnerSpecialization(t *testing.T) {
 	}
 }
 func TestOwnerConstants(t *testing.T) {
-	const decl = `struct Box<T>{value:T};impl Box{const EMPTY:Array<T>=[];const ROW:Tuple<Array<T>,i64>=(Box<T>.EMPTY,42); count()->i64{Box<T>.EMPTY.len()} };`
+	const decl = `struct Box<T>{value:T};impl Box{const EMPTY:Array<T>=[];const ROW:(Array<T>,i64)=(Box<T>.EMPTY,42); count()->i64{Box<T>.EMPTY.len()} };`
 	for source, want := range map[string]string{
 		`const first=Box<i64>.EMPTY;(first,Box<String>.EMPTY,Box<Bool>.ROW,Box<String>.count())`: "([], [], ([], 42), 0)",
 		`let x=Box<i64>.EMPTY;let a=x.push(42);(a,Box<i64>.EMPTY)`:                                           "([42], [])",

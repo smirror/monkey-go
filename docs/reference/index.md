@@ -47,4 +47,5 @@ Use the following topic references for more detailed examples and rules.
 - [Pattern matching](./pattern-matching.md)
 - [Named Struct patterns](./struct-patterns.md)
 - [Option and Result propagation](./failure-propagation.md)
+- [Deferred cleanup at block exit](./language-spec.md#deferred-cleanup)
 - [Standard library](./standard-library.md)

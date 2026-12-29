@@ -18,7 +18,7 @@ func (p *Parser) parseMacroTemplate(open token.Token) ast.Expression {
 	if quoted {
 		p.nextToken()
 	}
-	body := p.parseCallableBody()
+	body := p.parseCallableBody(nonFunctionBody)
 	if body == nil {
 		return nil
 	}

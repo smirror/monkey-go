@@ -49,7 +49,7 @@ func (s *Session) executeChecked(program *ast.Program, tentative *typecheck.Stat
 	}
 	s.typedState = next.WithInitializedModules(s.modules.initializedNamespaces())
 	if failure, ok := value.(*object.Error); ok {
-		return Result{Diagnostics: []diagnostic.Diagnostic{failure.Diagnostic()}}
+		return Result{Diagnostics: failure.Diagnostics()}
 	}
 	return Result{Value: value}
 }

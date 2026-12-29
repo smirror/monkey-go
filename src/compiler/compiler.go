@@ -24,6 +24,8 @@ type compiler struct {
 	slots map[semantic.BindingID]uint32
 	loops map[semantic.LoopID]*compiledLoop
 	nextLoop uint32
+	deferDepth int
+	deferredCall *ast.CallExpression
 	frame semantic.FrameID
 	queued []queuedFunction
 	queuedStart int

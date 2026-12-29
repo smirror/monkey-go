@@ -19,8 +19,8 @@ func TestDynamicIntersections(t *testing.T) {
 		{`fn use<T:Reader+Writer>(x:T){x.write(x.read())};let a:dyn (Writer+Reader)=P{n:21};use(a)`, "42"},
 		{`fn pack<T:Reader+Writer>(v:T)->dyn (Reader+Writer){v};pack(P{n:40}).write(2)`, "42"},
 		{`let x:dyn (Reader+Writer)=P{n:40};let f=x.write;f(2)`, "42"},
-		{`struct Q{n:i64};impl Q:Reader{read(self){self.n*2}};impl Q:Writer{write(self,x){self.n-x}};let xs:Array<dyn (Reader+Writer)>=[P{n:20},Q{n:22}];xs.map(fn(x){x.write(2)+x.read()})`, "[42, 64]"},
-		{`interface Sized{len(self)->i64};interface Rows{iter(self)->Iterator<i64>};impl Array<i64>:Sized{};impl Array<i64>:Rows{};let xs:dyn (Sized+Rows)=[20,22];(xs.len(),xs.iter().collect())`, "(2, [20, 22])"},
+		{`struct Q{n:i64};impl Q:Reader{read(self){self.n*2}};impl Q:Writer{write(self,x){self.n-x}};let xs:[dyn (Reader+Writer)]=[P{n:20},Q{n:22}];xs.map(fn(x){x.write(2)+x.read()})`, "[42, 64]"},
+		{`interface Sized{len(self)->i64};interface Rows{iter(self)->Iterator<i64>};impl [i64]:Sized{};impl [i64]:Rows{};let xs:dyn (Sized+Rows)=[20,22];(xs.len(),xs.iter().collect())`, "(2, [20, 22])"},
 	} {
 		t.Run(tc.expr, func(t *testing.T) {
 			source := dynamicPair + tc.expr
@@ -50,7 +50,7 @@ func TestDynamicIntersectionsInModules(t *testing.T) {
 		"lib.mk": dynamicPair + `fn make()->dyn (Writer+Reader){P{n:40}};{"Reader":Reader,"Writer":Writer,"P":P,"make":make}`,
 	}}
 	run := checkedPair(t, c)
-	for _, src := range []string{`let m=import("lib.mk");let x:dyn (m.Reader + m.Writer)=m.make();x.write(2)`, `let y:dyn (m.Writer + m.Reader)=m.P{n:42};y.read()`} {
+	for _, src := range []string{`import lib as m;let x:dyn (m.Reader + m.Writer)=m.make();x.write(2)`, `let y:dyn (m.Writer + m.Reader)=m.P{n:42};y.read()`} {
 		got := run(Step{File: "main.mk", Source: src})
 		if got.Value == nil || got.Value.Inspect != "42" {
 			t.Fatalf("%+v", got)

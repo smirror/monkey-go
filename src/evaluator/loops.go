@@ -105,7 +105,7 @@ func whileScope(pattern *ast.Pattern, subject object.Object, outer *object.Envir
 // A continue finishes the current body; a break finishes this loop. A return
 // or error propagates unchanged, while the loop ignores ordinary body values.
 func evalLoopBody(body *ast.BlockStatement, env *object.Environment, label ast.LoopLabel) (object.Object, bool) {
-	result := eval(body, env)
+	result := evalBlockStatement(body, env, effectBlock)
 	if control, ok := result.(*loopControl); ok {
 		if !control.targets(label) {
 			return control, true

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"monkey-go/src/ast"
 	"monkey-go/src/literalfit"
+	"monkey-go/src/semantic"
 )
 
 // LowerInterpreter creates an executable copy only from a successful
@@ -128,11 +129,8 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 			return l.enumMember(n, nil, n.Span()), true
 		}
 	case *ast.CallExpression:
-		field, _ := n.Function.(*ast.FieldExpression)
-		if index, ok := n.Function.(*ast.IndexExpression); ok && l.result.Analysis.TypeApplications[index] {
-			field, _ = index.Left.(*ast.FieldExpression)
-		}
-		if out:=l.associatedCall(n, field);out!=nil{return out,false}
+		call := l.result.Analysis.Calls[n]
+		field := call.Field()
 		if out:=l.lowerTensorMember(n);out!=nil{return out,false}
 		if target:=l.result.NumericParser(field);target!=nil{
 			out:=*n
@@ -149,7 +147,10 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 			out.ConversionTarget = target
 			return &out, true
 		}
-		if field, ok := n.Function.(*ast.FieldExpression); ok && l.result.Analysis.TypeMembers[field] {
+		if call.Kind == semantic.TypeMemberCall {
+			if out := l.associatedCall(n, call); out != nil {
+				return out, false
+			}
 			if tag:=ast.BuiltinConstructor(field); tag!="" {
 				out:=*n
 				out.BuiltinTarget=tag
@@ -160,21 +161,16 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 			}
 			return l.enumMember(field, n.Arguments, n.Span()), true
 		}
-		if l.result.Analysis.ConstraintCalls[n]!=nil || l.result.Analysis.ImportedMethodCalls[n].Receiver!=nil {
-			out:=*n
-			out.ConstrainedMethod=true
-			out.CheckedSignature=l.result.callSignatures[n]
-			return &out,true
+		out := *n
+		out.Function = call.Callee
+		out.CheckedSignature = call.Signature
+		switch call.Kind {
+		case semantic.ConstraintCall, semantic.ImportedMethodCall:
+			out.ConstrainedMethod = true
+		case semantic.MethodCall:
+			out.ResolvedMethod = l.result.Analysis.Bindings[call.Binding].Symbol.Name
 		}
-		if id := l.result.Analysis.MethodCalls[n]; id != 0 {
-			out := *n
-			out.ResolvedMethod = l.result.Analysis.Bindings[id].Symbol.Name
-			out.CheckedSignature=l.result.callSignatures[n]
-			return &out, true
-		}
-		out:=*n
-		out.CheckedSignature=l.result.callSignatures[n]
-		return &out,true
+		return &out, true
 	case *ast.Pattern:
 		if n.Kind==ast.StructPattern {
 			out:=*n
@@ -190,7 +186,9 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 		return checkedPropagation(n), true
 	case *ast.IndexExpression:
 		if l.result.Analysis.TypeApplications[n] {
-			return n.Left, true
+			// Erase the type arguments, not the callee's own lowering (e.g.
+			// the checked signature on a factory call returning a function).
+			return ast.Rewrite(n.Left, l.node), false
 		}
 	}
 	if expr,ok:=node.(ast.Expression);ok {
