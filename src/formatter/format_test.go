@@ -15,7 +15,10 @@ func TestFormat(t *testing.T) {
 		{"fn<T, U,>(x: T, y: U,) -> T { x }", "fn<T, U,>(x: T, y: U,) -> T { x }"},
 		{"let x: Tensor<i64, 3,> = value", "let x: Tensor<i64, 3,> = value"},
 		{"interface R { f(self, n: i64,) -> i64, }", "interface R { f(self, n: i64,) -> i64, }"},
-		{"let h:{String : [i64]}={\"x\":[1,2]}", "let h: {String: [i64]} = {\"x\": [1, 2]}"},
+		{"let x:Option<i64>=?body ?+get(?xs,?i) ? ?", "let x: Option<i64> = ?body? + get(?xs, ?i)??"},
+		{"fn f(){return ?body}", "fn f() { return ?body }"},
+		{"!?flag||x ?&&(?other)", "!?flag || x? && (?other)"},
+		{"let h:HashMap<String,Array<i64>>={\"x\":[1,2]}", "let h: HashMap<String, Array<i64>> = {\"x\": [1, 2]}"},
 		{"fn f(x:i64)->i64\n requires{x> - 2} // bound\n ensures(r){r==x} {x}\n", "fn f(x: i64) -> i64\nrequires { x > -2 } // bound\nensures(r) { r == x } { x }\n"},
 		{"let xs:Array<Option<i64>>=[]", "let xs: Array<Option<i64>> = []"},
 		{"let xs:Array<Option<i64,>>=[]", "let xs: Array<Option<i64,>> = []"},
@@ -66,7 +69,7 @@ func checkStable(t *testing.T, in, out string) {
 }
 
 func TestFormatKeepsBadSource(t *testing.T) {
-	for _, src := range []string{"let = 1", "fn f( {", "1 + /*", `f"{x"`} {
+	for _, src := range []string{"let = 1", "fn f( {", "1 + /*", `f"{x"`, "let x=? body"} {
 		got, d := Format("invalid.mk", src)
 		if got != src {
 			t.Fatalf("rewrote invalid input %q as %q", src, got)

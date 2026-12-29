@@ -108,7 +108,7 @@ func (l *moduleLoader) evaluate(name modulePath) object.Object {
 	if err := validateModuleSource(source); err != nil {
 		return err
 	}
-	program, reports := prepareModule(name, source)
+	program, _, reports := prepareModule(name, source, false)
 	if len(reports) != 0 {
 		// The existing evaluator carries one diagnostic; preserve the first
 		// report's source and frames instead of replacing them with a string.

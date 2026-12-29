@@ -12,14 +12,14 @@ import (
 
 // K is a caller choice, not computed from N and M. The shape guard on the
 // returned record is the only check of that choice against the actual sum.
-const natural = `struct Vec<const N> { data: [i64] shape(N) }
+const natural = `struct Vec<const N> { data: Array<i64> shape(N) }
 fn join<const N, const M, const K>(x:Vec<N>, y:Vec<M>) -> Vec<K> {
     let mut out = x.data;
     for item in y.data { out = out.push(item); };
     Vec<K> { data: out }
 }
-fn positive<const N>(x:Vec<N>) -> Tuple<i64,[i64]> {
-    let mut out: [i64] = [];
+fn positive<const N>(x:Vec<N>) -> Tuple<i64,Array<i64>> {
+    let mut out: Array<i64> = [];
     for item in x.data { if item > 0 { out = out.push(item); } };
     (out.len(), out)
 }

@@ -14,7 +14,7 @@ func (xs Literal) check(s *scope) (value, error) {
 	for i, x := range xs {
 		items[i] = strconv.FormatInt(x, 10)
 	}
-	fmt.Fprintf(s.out, "let %s: [i64] = [%s];\n", s.name(), strings.Join(items, ", "))
+	fmt.Fprintf(s.out, "let %s: Array<i64> = [%s];\n", s.name(), strings.Join(items, ", "))
 	return value{ref: s.name(), length: normal{offset: int64(len(xs))}}, nil
 }
 
@@ -72,7 +72,7 @@ func (p Positive) check(s *scope) (value, error) {
 		return value{}, err
 	}
 	name := s.name()
-	fmt.Fprintf(s.out, "let mut %s: [i64] = [];\nfor item in %s { if item > 0 { %s = %s.push(item); } };\n", name, x.ref, name, name)
+	fmt.Fprintf(s.out, "let mut %s: Array<i64> = [];\nfor item in %s { if item > 0 { %s = %s.push(item); } };\n", name, x.ref, name, name)
 	return value{ref: name, length: normal{base: "len" + name}}, nil
 }
 

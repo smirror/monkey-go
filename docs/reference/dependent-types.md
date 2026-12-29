@@ -43,13 +43,13 @@ predicate to discover `k`.
 Here is the corresponding runnable Monkey program, with readable names:
 
 ```monkey
-fn join(x: [i64], y: [i64]) -> [i64] {
+fn join(x: Array<i64>, y: Array<i64>) -> Array<i64> {
     let mut out = x;
     for item in y { out = out.push(item); };
     out
 }
-fn positive(x: [i64]) -> Tuple<i64, [i64]> {
-    let mut out: [i64] = [];
+fn positive(x: Array<i64>) -> Tuple<i64, Array<i64>> {
+    let mut out: Array<i64> = [];
     for item in x { if item > 0 { out = out.push(item); } };
     (out.len(), out)
 }

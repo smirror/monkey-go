@@ -14,10 +14,10 @@ import (
 // Ordinary Monkey predicates, attached externally to the *same* erased loops.
 // No inferred index or fact from the dependent checker enters either query.
 const contracts = `
-fn small(x:[i64], y:[i64]) { x.len() <= 2 && y.len() <= 2 }
-fn summed(x:[i64], y:[i64], r:[i64]) { r.len() == x.len() + y.len() }
-fn short(x:[i64]) { x.len() <= 4 }
-fn packed(x:[i64], r:Tuple<i64,[i64]>) { r[0] == r[1].len() && r[0] <= x.len() }
+fn small(x:Array<i64>, y:Array<i64>) { x.len() <= 2 && y.len() <= 2 }
+fn summed(x:Array<i64>, y:Array<i64>, r:Array<i64>) { r.len() == x.len() + y.len() }
+fn short(x:Array<i64>) { x.len() <= 4 }
+fn packed(x:Array<i64>, r:Tuple<i64,Array<i64>>) { r[0] == r[1].len() && r[0] <= x.len() }
 `
 
 var appendQuery = verify.Options{Function: "f0", Requires: "small", Ensures: "summed", MaxLoopIterations: 2}

@@ -76,11 +76,11 @@ func (s *scope) define(fn Pi) error {
 		}
 		name := fmt.Sprintf("v%d", i)
 		s.slots = append(s.slots, value{ref: name, length: length})
-		params = append(params, name+": [i64]")
+		params = append(params, name+": Array<i64>")
 	}
-	result := "[i64]"
+	result := "Array<i64>"
 	if fn.Result.Sigma {
-		result = "Tuple<i64, [i64]>"
+		result = "Tuple<i64, Array<i64>>"
 	}
 	fmt.Fprintf(s.out, "fn f%d(%s) -> %s {\n", len(s.defs), strings.Join(params, ", "), result)
 	v, err := s.block(fn.Body)
