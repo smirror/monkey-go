@@ -27,7 +27,7 @@ var iteratorExamples = []struct{ name, body, want string }{
 	{"all", `![1,0].iter().all(fn(x){1/x==0})`, "true"},
 	{"first", `[2,1,0].iter().find(fn(x){4/x>0})==some(2)`, "true"},
 	{"miss", `[1,2].iter().find(fn(x){x>2})==none()`, "true"},
-	{"empty", `let a:[i64]=[]; let it=a.iter().map(fn(x){1/x}); it.all(fn(x){false}) && !it.any(fn(x){true}) && it.fold(4,fn(a,b){a/b})==4`, "true"},
+	{"empty", `let a:Array<i64>=[]; let it=a.iter().map(fn(x){1/x}); it.all(fn(x){false}) && !it.any(fn(x){true}) && it.fold(4,fn(a,b){a/b})==4`, "true"},
 	{"filterBeforeMap", `[2,0,4].iter().filter(fn(x){x!=0}).map(fn(x){8/x}).enumerate().collect()==[(0,4),(1,2)]`, "true"},
 	{"foldOrder", `[2,0,4].iter().filter(fn(x){x>0}).fold(1,fn(acc,n){10*acc+n})==124`, "true"},
 	{"zipLeftEnd", `[1].iter().zip([0,2,0].iter().filter(fn(x){x>0}).map(fn(x){4/x})).collect()==[(1,2)]`, "true"},
@@ -99,7 +99,7 @@ var iteratorBounds = []struct {
 	limit        int
 	want         verify.Status
 }{
-	{"symbolicArray", `fn f(xs:[i64]){xs.iter().take(1).collect().first()==xs.first()}`, 1, verify.Verified},
+	{"symbolicArray", `fn f(xs:Array<i64>){xs.iter().take(1).collect().first()==xs.first()}`, 1, verify.Verified},
 	{"symbolicText", `fn f(s:String){s.iter().take(1).collect().first()==s.get(0)}`, 1, verify.Verified},
 	{"immutableCapture", `fn f(x:i64){[x,0].iter().filter(fn(n){n==x}).map(fn(n){let y=n-x;y}).all(fn(y){y==0})}`, 2, verify.Verified},
 	{"symbolicCount", `fn f(n:i64) -> Bool requires {n>=0 && n<=3} {range(100).iter().take(n).collect().len()==n}`, 3, verify.Verified},

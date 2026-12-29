@@ -1,7 +1,8 @@
 # Static type checking
 
 Use `--types` with `check`, `run` or `repl` to check source before execution.
-Ordinary `check` checks syntax and macro expansion only. See [typed execution](typed-execution.md).
+Ordinary `check` checks syntax and macro expansion and rejects unresolved
+[typed holes](#typed-holes), but does not infer types. See [typed execution](typed-execution.md).
 `check --types` reports [pattern warnings](pattern-matching.md) and
 [typed `self` warnings](member-access.md#inherent-implementations) on
 standard error for the entry file and its checked imports. Warnings alone do not
@@ -13,6 +14,56 @@ let name: String = "Monkey";
 let xs: Array<i64> = [1, 2];
 let add = fn(a: i64, b: i64) -> i64 { a + b };
 ```
+
+## Typed holes
+
+Write `?name` where an expression is missing. For example, save the following
+as `id.mk` and run `monkey check --types id.mk`:
+
+```text
+fn id<T>(x: T) -> T { ?body }
+```
+
+The diagnostic points at `?body` (line 1, column 23):
+
+```text
+typed hole ?body: expected T; in scope: id: fn(T)->T, x: T
+```
+
+The language server publishes the same information as an error. Replacing
+`?body` with `x` completes the function without specializing `T` to a concrete
+type. The checker does not generate code or run candidate expressions.
+
+```monkey
+fn id<T>(x: T) -> T { x }
+(id(42), id(true))
+```
+
+Holes also work in separate branches of an unfinished definition:
+
+```text
+fn choose(flag: Bool, x: i64) -> i64 {
+    if flag { ?yes } else { ?no }
+}
+```
+
+- Each occurrence is independent, even if names repeat. Here both branches
+  expect `i64`. An unconstrained `?todo` reports `cannot infer expected type`;
+  later constraints can supply a type, as in `let x = ?todo; let y: Bool = x`.
+  An unresolved part of a displayed type is written `<unresolved>`.
+- Names are listed alphabetically at the hole's location. A nearer declaration
+  hides an outer one. Branch-local type narrowing applies. Builtin fallbacks,
+  generated names and bindings not definitely in scope are omitted.
+- Put an identifier immediately after `?`, without a space or comment. A
+  question mark after an expression means [failure propagation](failure-propagation.md).
+  Write `Option<T>` for an optional type.
+- A hole is not a value, a default, or proof of a contract. Even unreachable
+  holes prevent a successful check, execution, bytecode compilation or
+  verification. An incomplete submission does not update the checked REPL.
+  A hole in a macro definition or argument discarded during expansion still
+  prevents success, but has no expanded typing context to report.
+  Parse or name resolution errors can prevent detailed type inference;
+  correct those errors first.
 
 ## Core rules
 
@@ -181,8 +232,8 @@ Comma-separated and consecutive subscripts traverse the element types of
 nested collections. A read returns the leaf type or None if any coordinate
 is absent. Indexed assignments check the stored element type rather than
 the optional read result. `a[i][j]` is checked as `a[i, j]`, not as a
-second lookup on the possibly absent result of `a[i]`. For `a: [[T]]`,
-`a[i][:]` returns `[T] | None`: a missing lookup skips the bounds.
+second lookup on the possibly absent result of `a[i]`. For `a: Array<Array<T>>`,
+`a[i][:]` returns `Array<T> | None`: a missing lookup skips the bounds.
 `m[lo:hi, left:right]` on `Matrix<T>` retains `Matrix<T>`, even for empty
 ranges. Each supplied bound must be `i64`.
 See [value updates](value-updates.md).

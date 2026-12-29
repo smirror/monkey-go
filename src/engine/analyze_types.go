@@ -5,6 +5,7 @@ import (
 	"monkey-go/src/evaluator"
 	"monkey-go/src/object"
 	"monkey-go/src/semantic"
+	"monkey-go/src/token"
 	"monkey-go/src/typecheck"
 	"sync"
 )
@@ -65,11 +66,13 @@ var newTypeState = sync.OnceValue(func() *typecheck.State {
 // macro snapshot is installed here; its caller owns the commit policy.
 func analyzeSubmissionWithImports(filename,source string,state *typecheck.State,macros *object.Environment,dependencies typecheck.ModuleDependencies) (*typecheck.Result,*object.Environment) {
 	staged := macros.Capture()
-	program, diagnostics := prepare(filename, source, staged)
+	program, holes, diagnostics := prepare(token.Source{Name: filename, Text: source}, staged, true)
 	if len(diagnostics) != 0 {
 		return &typecheck.Result{Diagnostics: diagnostics}, staged
 	}
-	return typecheck.CheckWithDependencies(program.(*ast.Program), state, dependencies), staged
+	checked := typecheck.CheckWithDependencies(program, state, dependencies)
+	rejectUnreportedHoles(checked, holes)
+	return checked, staged
 }
 
 // Fork stages analysis and macro changes without changing the original
