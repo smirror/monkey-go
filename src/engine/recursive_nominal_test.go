@@ -18,5 +18,5 @@ func TestRecursiveNominalModule(t *testing.T){
 		"list.mk":`enum List{Nil,Cons(i64,List)}; fn make()->List{List.Cons(42,List.Nil)}; {"List":List,"make":make}`,
 	}
 	s:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:files}})
-	executeTypedWant(t,s,`let lib=import("list.mk"); match lib.make(){lib.List.Nil=>0,lib.List.Cons(n,_)=>n}`,"42")
+	executeTypedWant(t,s,`import list as lib; match lib.make(){lib.List.Nil=>0,lib.List.Cons(n,_)=>n}`,"42")
 }

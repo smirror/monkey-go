@@ -12,8 +12,8 @@ func TestDeferModuleCalls(t *testing.T) {
 		"b.mk": `let label="B";` + lib,
 	}})
 	got := run(Step{File: "main.mk", Source: `
-		let a=import("a.mk"); let b=import("b.mk");
-		let cleanup=import("a.mk").cleanup;
+		import a as a; import b as b;
+		from a import cleanup;
 		fn demo(){
 			defer cleanup(3);
 			defer b.log<i64>(2);

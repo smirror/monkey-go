@@ -47,7 +47,7 @@ func TestVerifyExitStatusWithZ3(t *testing.T) {
 	}
 }
 func TestVerifySourceOnlyModuleGrant(t *testing.T){
-	path:=writeProgram(t,`let lib=import("lib.mk");fn f(x:i64){lib.id(x)==x}`)
+	path:=writeProgram(t,`import lib as lib;fn f(x:i64){lib.id(x)==x}`)
 	dir:=filepath.Dir(path)
 	source:=`print("side effect");fn id<T>(x:T)->T{x};{"id":id}`
 	if err:=os.WriteFile(filepath.Join(dir,"lib.mk"),[]byte(source),0600);err!=nil{t.Fatal(err)}

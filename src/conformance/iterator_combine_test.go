@@ -65,7 +65,7 @@ func TestIteratorCompositionAcrossSubmissions(t *testing.T) {
 	run := checkedPair(t, Case{Name: t.Name(), Entry: "main.mk", Modules: map[string]string{
 		"seq.mk": `fn make(k:i64){[k].iter().flatMap(fn(x){range(3).iter().map(fn(n){x/(2-n)})})};{"make":make}`,
 	}})
-	init := run(Step{File: "main.mk", Source: `let it=import("seq.mk").make(6).enumerate();it.take(2).collect()`})
+	init := run(Step{File: "main.mk", Source: `import seq as seq;let it=seq.make(6).enumerate();it.take(2).collect()`})
 	if init.Value == nil || init.Value.Inspect != "[(0, 3), (1, 6)]" {
 		t.Fatal(init)
 	}

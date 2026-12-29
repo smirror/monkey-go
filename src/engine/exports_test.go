@@ -18,7 +18,7 @@ let secret = 40
 {"Read":Read,"Count":Count,"OrderId":OrderId,"Box":Box,"Pair":Pair,"List":List,"identifier":id,"answer":secret+2,"item":[secret][0]}`
 	file := &countingModuleSource{reads: map[string]int{}, files: memoryModules{"lib.mk": lib}}
 	s := NewTypeSessionWithModules(ModuleOptions{Source: file})
-	result := s.Analyze("entry.mk", `let lib=import("lib.mk");import("./lib.mk").identifier(42)`)
+	result := s.Analyze("entry.mk", `import lib as lib;import "./lib.mk" as again;again.identifier(42)`)
 	if len(result.Diagnostics) > 0 || len(result.Imports) != 2 {
 		t.Fatal(result.Diagnostics, result.Imports)
 	}
@@ -61,7 +61,7 @@ export fn id<T>(v:T) -> T { v }
 let private = 1
 export const answer = 42`
 	s := NewTypeSessionWithModules(ModuleOptions{Source: snapshotSources{"lib.mk": lib}})
-	result := s.Analyze("main.mk", `import("lib.mk").id(42)`)
+	result := s.Analyze("main.mk", `import lib as lib;lib.id(42)`)
 	if len(result.Diagnostics) != 0 {
 		t.Fatal(result.Diagnostics)
 	}
@@ -81,7 +81,7 @@ func TestModuleExportIsolation(t *testing.T) {
 	opts := ModuleOptions{Source: snapshotSources{"lib.mk": `{"x":42}`, "empty.mk": `{}`}}
 	first, second := NewTypeSessionWithModules(opts), NewTypeSessionWithModules(opts)
 	for _, s := range []*TypeSession{first, second} {
-		r := s.Analyze("entry.mk", `let a=import("lib.mk");let b=import("empty.mk");a.x`)
+		r := s.Analyze("entry.mk", `import lib as a;import empty as b;a.x`)
 		if len(r.Diagnostics) != 0 {
 			t.Fatal(r.Diagnostics)
 		}

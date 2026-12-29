@@ -7,10 +7,10 @@ import (
 	"monkey-go/src/engine"
 )
 
-const seqImport = `let seq=import("std:seq");`
-const optionImport = `let opt=import("std:option");`
-const searchImport = `let search=import("std:search");`
-const resultImport = `let res=import("std:result");`
+const seqImport = `import std.seq as seq;`
+const optionImport = `import std.option as opt;`
+const searchImport = `import std.search as search;`
+const resultImport = `import std.result as res;`
 
 func TestStandardSequence(t *testing.T) {
 	checkValue(t, seqImport+`seq.fold([1,2,3].iter(),"",fn(t,n){t+string(n)})`, "123")
@@ -104,7 +104,7 @@ func TestStandardModuleDiagnostics(t *testing.T) {
 		optionImport + `opt.orElse(some(1),fn(){some("a")})`,
 		resultImport + `res.map(i64.parse("1"),fn(n:String){n})`,
 		resultImport + `res.mapErr(i64.parse("1"),fn(e:Bool){e})`,
-		`import("std:missing")`, `import("std:seq.mk")`, `import("std:http")`, `import("seq.mk")`,
+		`import std.missing as missing;`, `import std.seq.mk as seq;`, `import std.http as http;`, `import seq as seq;`,
 	} {
 		got := compareChecked(t, "print(0);"+source)
 		if len(got.Diagnostics) == 0 || got.Stdout != "" {
@@ -130,18 +130,18 @@ func BenchmarkStandardModules(b *testing.B) {
 func benchmarkStandardSubmissions(b *testing.B, newSession Factory) {
 	for _, tc := range []struct{ name, source string }{
 		{"plain", "42"},
-		{"sqrt", `match import("std:math").sqrt(1764.0){Ok(v)=>i64(v),Err(_)=>0}`},
-		{"bytes", `let b=import("std:bytes");match b.readU32BE(b.u32BE(42)){Some(v)=>i64(v),None=>0}`},
-		{"csv", `match import("std:csv").decode("a,b\n1,2\n"){Ok(rows)=>40+rows.len(),Err(_)=>0}`},
-		{"json", `let j=import("std:json");match j.decode("[42,null]"){Ok(j.Value.List(xs))=>40+xs.len(),_=>0}`},
-		{"regex", `match import("std:regex").isMatch("^[0-9]+$","42"){Ok(true)=>42,_=>0}`},
-		{"time", `match import("std:time").parseInstant("1970-01-01T00:00:42Z"){Ok(v)=>v.unixSeconds,_=>0}`},
-		{"import", `import("std:seq");42`},
-		{"fold", `import("std:seq").fold(range(7).iter(),21,fn(a,n){a+n})`},
-		{"find", `import("std:search").find(range(1000).iter(),fn(n){n>41}).unwrapOr(0)`},
+		{"sqrt", `import std.math as math;match math.sqrt(1764.0){Ok(v)=>i64(v),Err(_)=>0}`},
+		{"bytes", `import std.bytes as b;match b.readU32BE(b.u32BE(42)){Some(v)=>i64(v),None=>0}`},
+		{"csv", `import std.csv as csv;match csv.decode("a,b\n1,2\n"){Ok(rows)=>40+rows.len(),Err(_)=>0}`},
+		{"json", `import std.json as j;match j.decode("[42,null]"){Ok(j.Value.List(xs))=>40+xs.len(),_=>0}`},
+		{"regex", `import std.regex as regex;match regex.isMatch("^[0-9]+$","42"){Ok(true)=>42,_=>0}`},
+		{"time", `import std.time as time;match time.parseInstant("1970-01-01T00:00:42Z"){Ok(v)=>v.unixSeconds,_=>0}`},
+		{"import", `import std.seq as seq;42`},
+		{"fold", `import std.seq as seq;seq.fold(range(7).iter(),21,fn(a,n){a+n})`},
+		{"find", `import std.search as search;search.find(range(1000).iter(),fn(n){n>41}).unwrapOr(0)`},
 		{"pipeline", `range(1000).iter().filter(fn(n){n>41}).take(1).collect().first().unwrapOr(0)`},
-		{"option", `import("std:option").map(some(21),fn(n){n*2}).unwrapOr(0)`},
-		{"result", `import("std:result").map(i64.parse("21"),fn(n){n*2}).unwrapOr(0)`},
+		{"option", `import std.option as option;option.map(some(21),fn(n){n*2}).unwrapOr(0)`},
+		{"result", `import std.result as result;result.map(i64.parse("21"),fn(n){n*2}).unwrapOr(0)`},
 	} {
 		b.Run(tc.name+"/fresh", func(b *testing.B) {
 			b.ReportAllocs()

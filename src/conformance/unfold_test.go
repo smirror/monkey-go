@@ -70,7 +70,7 @@ func TestUnfoldModuleAcrossSubmissions(t *testing.T) {
 	run := checkedPair(t, Case{Name: t.Name(), Entry: "main.mk", Modules: map[string]string{
 		"seq.mk": `fn make(k:i64){Iterator.unfold(0,fn(n){some((k/(2-n),n+1))})}; {"make":make}`,
 	}})
-	init := run(Step{File: "main.mk", Source: `let it=import("seq.mk").make(6); it.take(2).collect()`})
+	init := run(Step{File: "main.mk", Source: `import seq as seq;let it=seq.make(6); it.take(2).collect()`})
 	if init.Value == nil || init.Value.Inspect != "[3, 6]" {
 		t.Fatal(init)
 	}

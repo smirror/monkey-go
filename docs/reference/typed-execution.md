@@ -46,8 +46,8 @@ running them. A successful syntax-only `check` is not a migration test.
 | `enum E{A}; match E.A{E.A=>42}` | Type declaration requires checking | `42` |
 | `const n=42; n` | Constant requires checking | `42` |
 | `fn f()->Option<i64>{some(some(42)?)}; f()` | Annotation rejected first; `?` itself also requires checking | `Some(42)`; use a known Option or Result return type |
-| `let m=import("std:math"); m.sqrt(9.0)` | Embedded modules require checking | `Ok(3.0)` |
-| `let m=import("lib.mk"); m.n` with an exported `n=42` | Namespace is a HashMap; use `m["n"]` | `42`; string indexing rejected, use `.n` |
+| `import std.math as m; m.sqrt(9.0)` | Embedded modules require checking | `Ok(3.0)` |
+| `import lib as m; m.n` with an exported `n=42` | Namespace is a HashMap; use `m["n"]` | `42`; string indexing rejected, use `.n` |
 
 The file example requires a module root, not a data-file grant. Run
 `go test ./src/conformance -run 'ExecutionModeMigration|UncheckedMigration'`
@@ -174,7 +174,7 @@ next := func(name string, n int64) (int64, bool) {
     return n + 1, true
 }
 session := vmrepl.NewSession(vm.Options{CallI64: next})
-result := session.Execute("host.mk", `import("std:host").callI64("next",41)`)
+result := session.Execute("host.mk", `import std.host as host; host.callI64("next",41)`)
 if len(result.Diagnostics) == 0 {
     fmt.Println(result.Value.Inspect()) // Ok(42)
 }

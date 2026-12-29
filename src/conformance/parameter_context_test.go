@@ -65,7 +65,7 @@ func TestParameterRetryWithImportedNominal(t *testing.T) {
 	c := Case{Name: "imported parameter", Entry: "entry.mk", Modules: map[string]string{
 		"lib.mk": `print("init");struct P{x:i64};{"P":P,"p":P{x:42}}`,
 	}, Steps: []Step{
-		{File: "entry.mk", Source: `let lib=import("lib.mk");struct P{y:Bool};fn read(p){p.x};read(lib.p)`, Want: Outcome{Value: &Value{"INTEGER", "42"}, Stdout: "init\n"}},
+		{File: "entry.mk", Source: `import lib as lib;struct P{y:Bool};fn read(p){p.x};read(lib.p)`, Want: Outcome{Value: &Value{"INTEGER", "42"}, Stdout: "init\n"}},
 		{File: "entry.mk", Source: `fn access(m){m.p.x};access(lib)`, Want: Outcome{Value: &Value{"INTEGER", "42"}}},
 	}}
 	for _, factory := range []Factory{checkedInterpreter, checkedVM} {

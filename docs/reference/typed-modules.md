@@ -1,8 +1,8 @@
 # Typed modules
 
 Use `export` before a top-level declaration to publish its name. The
-existing final export map is also supported. Importers use `import(path)`
-with either form. Each export has its own static type.
+existing final export map is also supported. Both forms work with import
+statements. Each export has its own static type.
 
 ```monkey
 // math.mk
@@ -18,7 +18,7 @@ export const name = "math"
 
 ```monkey
 // main.mk
-let math = import("math.mk")
+import math
 print(math.add(2))           // 42
 print(math.identity("text")) // text
 print(math.identity<u8>(42)) // 42
@@ -52,8 +52,8 @@ are relative to the module root or use the basename when there is no root.
 - Indented `import` lines list direct dependencies by normalized logical
   path, sorted and deduplicated per source. A repeated import, an import
   inside a function or one introduced by macro expansion uses the same
-  resolution rules as a checked run. Shadowing the builtin with a local
-  function introduces no dependency.
+  resolution rules as a checked run. Calling a user-defined
+  function named `import` is not itself a dependency.
 - Indented `export` lines describe the public names in source order,
   including type-only entries. For example the math module above exports
   `add: fn(i64)->i64`, `identity: fn<T>(T)->T` and `name: String`. A
@@ -87,6 +87,35 @@ implicitly. A separate package file and lock resolver would be useful
 if independent projects need version selection, aliases shared across
 roots or distribution. There is no registry or network lookup.
 
+## Import statements
+
+```monkey
+// utils.mk
+export const n = 9.0
+```
+
+```monkey
+// main.mk
+import std.math as math
+import std.bytes as bytes
+import utils
+from std.math import sqrt
+from std.math import sqrt as squareRoot
+
+print(math.sqrt(utils.n), sqrt(utils.n), squareRoot(utils.n))
+print(bytes.readU32BE(bytes.u32BE(42)))
+```
+
+`import a.b` loads `a/b.mk` and binds it as `b`. The last path
+component names the module unless `as` supplies another name. Embedded
+modules such as `std.math` (`"std:math"`) require checked execution.
+
+For an exact path, write `import "../foo.mk" as foo;` (alias required).
+`from` binds one exported value, optionally renamed with `as`, as in
+`from "../foo.mk" import value as x`. It accepts
+neither lists nor wildcards. To use an exported type, import the module
+and qualify the type name, for example `geo.Point`.
+
 ## Export and import contract
 
 - Choose one form per module. Mark named top-level declarations with
@@ -113,8 +142,8 @@ roots or distribution. There is no registry or network lookup.
   Only the explicitly named entries are exposed. The final map in this
   context is lowered to a closed immutable namespace, not a homogeneous
   HashMap. Export expressions are evaluated once in source order.
-- An import must call the resolved builtin with exactly one string literal
-  path. A shadowing user function named import is an ordinary function.
+- Import statements invoke the builtin directly, regardless of shadowing.
+  A user-defined function named `import` remains callable.
   [Embedded modules](standard-library.md#embedded-monkey-modules) use fixed
   `std:` names and the same checked export, snapshot and cache rules.
   File paths are relative to the defining source's logical location, never the
@@ -136,7 +165,7 @@ roots or distribution. There is no registry or network lookup.
 Shorten the **module qualifier** without creating a new type:
 
 ```monkey
-let other_mod = import("std:time")
+import std.time as other_mod
 let m = other_mod
 let zone: m.Timezone = other_mod.utc
 zone.minutes
@@ -144,7 +173,7 @@ zone.minutes
 
 This is a normal lexical binding: it can shadow an earlier `m`, does not
 inject any exported names into the surrounding scope, and does not reload
-the module. Prefer `let m = import(...)` directly when possible. By contrast,
+the module. Prefer `import std.time as m` directly when possible. By contrast,
 `type Zone m.Timezone` creates a distinct type, so `let z: Zone = m.utc`
 is an error. There is no selective type import or unqualified type alias.
 
@@ -167,7 +196,7 @@ fn sum(p: Point) { p.x + p.y }
 
 ```monkey
 // main.mk
-let geo = import("geometry.mk")
+import geometry as geo
 let p: geo.Point = geo.Point { x: 20, y: 22 }
 let boxed: geo.Box<u8> = geo.Box { value: 42 }
 let count: geo.Count = 42
@@ -231,7 +260,7 @@ export fn batchSize(config: Validated) -> i64 {
 
 ```monkey
 // main.mk
-let config = import("config.mk")
+import config
 fn plan(raw: config.Raw) -> Result<i64, String> {
     let checked: config.Validated = config.validate(raw)?
     ok(config.batchSize(checked))
@@ -289,7 +318,7 @@ fn double<T: Reader>(x: T) { x.read()*2 }
 
 ```monkey
 // numbers.mk
-let api = import("reader.mk")
+import reader as api
 struct Number { value: i64 }
 impl Number: api.Reader {
     read(self) { self.value }
@@ -299,8 +328,8 @@ impl Number: api.Reader {
 
 ```monkey
 // main.mk
-let api = import("reader.mk")
-let numbers = import("numbers.mk")
+import reader as api
+import numbers
 
 let n = numbers.Number { value: 21 }
 print(n.read())       // 21
@@ -325,7 +354,7 @@ such as `interface Pair { api.Reader, api.Adder }` retains both original
 contracts. An exported composition also works directly as `dyn api.Pair`
 or `T: api.Pair`.
 
-A direct immutable top-level `let name = import("...")` makes the public
+A direct top-level module binding such as `import reader as api` makes the public
 methods and explicit impls of exported nominal receivers available to
 subsequent checking. An import inside a function or computed namespace
 expression does not create ambient conformance. An independent wrapper
@@ -358,7 +387,7 @@ nested dependency remains initialized even if its importer fails.
 Checking recursively reads and analyzes all literal dependencies (including
 imports in function bodies or untaken branches) without running user code.
 Dependency cycles are errors. Diagnostics preserve the dependency source
-and import call chain. A failed check discards newly staged dependency
+and import chain. A failed check discards newly staged dependency
 plans and does not execute any part of the entry program.
 
 A successful submission pins each normalized dependency's checked source
@@ -375,8 +404,8 @@ Analysis-only Go hosts can supply `engine.NewTypeSessionWithModules(options)`,
 which has no runtime environment and cannot execute module initialization.
 The default ungranted analysis API still rejects typed imports.
 
-Unchecked modules continue to return ordinary HashMaps and use
-`lib["member"]` access, preserving the existing dynamic-mode behavior.
+Unchecked local imports bind ordinary HashMaps. Use `utils["n"]` after
+`import utils`, or bind `n` directly with `from utils import n`.
 The VM uses the checked namespace and reports unsupported code at compilation.
 
 An exported scalar type

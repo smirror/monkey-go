@@ -5,9 +5,9 @@ import (
 	"testing"
 )
 
-const mathModule = `let math=import("std:math");`
-const bytesModule = `let b=import("std:bytes");`
-const csvModule = `let csv=import("std:csv");`
+const mathModule = `import std.math as math;`
+const bytesModule = `import std.bytes as b;`
+const csvModule = `import std.csv as csv;`
 
 func TestStandardMath(t *testing.T) {
 	checkValue(t, mathModule+`let f=math.sqrt; [0.0,4.0,9.0].map(f)`, "[Ok(0.0), Ok(2.0), Ok(3.0)]")
@@ -56,10 +56,10 @@ func TestStandardDataDiagnostics(t *testing.T) {
 }
 
 func TestStandardFileBoundaries(t *testing.T) {
-	checkValue(t, `let fs=import("std:fs");let load=fs.readBytes;(load("x"),fs.writeBytes("x",[42]))`, "(Err(permission_denied), Err(permission_denied))")
+	checkValue(t, `import std.fs as fs;let load=fs.readBytes;(load("x"),fs.writeBytes("x",[42]))`, "(Err(permission_denied), Err(permission_denied))")
 	checkValue(t, `fn fsReadBytes(x:i64){x+1};fsReadBytes(41)`, "42")
 	for _, call := range []string{`fs.readBytes(1)`, `fs.writeBytes("x",[256])`, `fs.writeBytes("x",[i64(2)])`, `fsReadBytes("x")`, `fs.fsWriteBytes("x",[0])`} {
-		got := compareChecked(t, `print("hidden");let fs=import("std:fs");`+call)
+		got := compareChecked(t, `print("hidden");import std.fs as fs;`+call)
 		if len(got.Diagnostics) == 0 || got.Stdout != "" {
 			t.Fatal(call, got)
 		}

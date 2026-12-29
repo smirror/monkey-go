@@ -432,10 +432,15 @@ func evalIdentifier(
 	node *ast.Identifier,
 	env *object.Environment,
 ) object.Object {
+	if node.ModuleImport {
+		return lookupBuiltin("import", env)
+	}
 	if val, ok := env.GetSymbol(node.Symbol()); ok {
 		return forceBinding(val)
 	}
-
+	if node.Value == "import" {
+		return newError(ast.ImportMigration)
+	}
 	return lookupBuiltin(node.Value, env)
 }
 

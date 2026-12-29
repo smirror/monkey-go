@@ -30,7 +30,7 @@ func TestValidatedOrder(t *testing.T) {
 
 func TestValidatedOrderRequiresChecking(t *testing.T) {
 	c := Case{Name: t.Name(), Modules: map[string]string{"order.mk": orderSource(t, "order.mk")}, Steps: []Step{
-		{File: "main.mk", Source: `import("order.mk")`, Want: Outcome{Diagnostics: []Diagnostic{{
+		{File: "main.mk", Source: `import order as order;`, Want: Outcome{Diagnostics: []Diagnostic{{
 			Kind: "runtime", Message: "type declarations require static checking", Location: Location{"order.mk", 1, 8},
 			Stack: []Frame{{"import", Location{"main.mk", 1, 1}}},
 		}}}},
@@ -69,13 +69,13 @@ func TestValidatedOrderBoundary(t *testing.T) {
 	// Result must survive intervening rejected REPL submissions.
 	run := checkedPair(t, Case{Name: t.Name(), Modules: map[string]string{
 		"order.mk":   orderSource(t, "order.mk"),
-		"forward.mk": `let o=import("./order.mk"); {"check":o.validate, "use":o.total}`,
-		"fake.mk": `let o=import("order.mk"); enum Seal{Checked(o.Raw)}; type Validated Seal
+		"forward.mk": `import "./order.mk" as o; {"check":o.validate, "use":o.total}`,
+		"fake.mk": `import order as o; enum Seal{Checked(o.Raw)}; type Validated Seal
 			export fn forge(x:o.Raw){Validated(Seal.Checked(x))}`,
-		"bypass.mk": `let o=import("order.mk"); export fn forge(x:o.Raw){o.Validated(x)}`,
+		"bypass.mk": `import order as o; export fn forge(x:o.Raw){o.Validated(x)}`,
 	}})
-	setup := run(Step{File: "setup.mk", Source: `let order=import("order.mk"); let alias=order
-		let api=import("forward.mk"); let mut raw=order.Raw{quantity:2,unitCents:21}
+	setup := run(Step{File: "setup.mk", Source: `import order as order; let alias=order
+		import forward as api; let mut raw=order.Raw{quantity:2,unitCents:21}
 		let saved:Result<alias.Validated,String>=api.check(raw)
 		fn id<T>(x:T)->T{x}
 		macro consume(x){api.use(x)}
@@ -94,8 +94,8 @@ func TestValidatedOrderBoundary(t *testing.T) {
 		{`order.Validated{quantity:1,unitCents:1}`, "record construction requires a declared struct"},
 		{`order.Seal.Checked(raw)`, "unknown field Seal"},
 		{`enum Seal{Checked(order.Raw)}; order.Validated(Seal.Checked(raw))`, "cannot convert Seal to Validated"},
-		{`order.total(import("fake.mk").forge(raw))`, "cannot assign Validated to Validated"},
-		{`import("bypass.mk")`, "cannot convert Raw to Validated"},
+		{`import fake as forged;order.total(forged.forge(raw))`, "cannot assign Validated to Validated"},
+		{`import bypass as bypass;`, "cannot convert Raw to Validated"},
 		{`type Copy alias.Validated; Copy(raw)`, "cannot convert Raw to Copy"},
 		{`id<order.Validated>(raw)`, "cannot assign Raw to Validated"},
 		{`api.use(id(raw))`, "cannot assign Raw to Validated"},

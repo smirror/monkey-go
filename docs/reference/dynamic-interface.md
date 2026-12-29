@@ -70,7 +70,7 @@ fn make() { Number { value:42 } }
 
 ```monkey
 // main.mk
-let lib = import("lib.mk");
+import lib;
 let mut current: dyn lib.Reader = lib.make();
 let snapshot = current;
 snapshot.read()
