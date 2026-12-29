@@ -46,6 +46,23 @@ func TestInlineContractMatchesExternal(t *testing.T) {
 	}
 }
 
+func TestInlineLengthContract(t *testing.T) {
+	for _, tc := range []struct {
+		source string
+		want   verify.Status
+	}{
+		{`fn f(xs:Array<i64>)->Array<i64> requires{xs.len()>0} ensures(r){r.len()==xs.len()} {xs}`, verify.Verified},
+		{`fn f(p:Tuple<Bool,i64>)->i64 ensures(r){r==p.len()} {2}`, verify.Verified},
+		{`fn f(xs:Array<i64>,x:Option<i64>)->i64 ensures(r){r==x.unwrapOr(xs.len())} {x.unwrapOr(xs.len())}`, verify.Verified},
+		{`fn f(xs:Array<i64>)->Array<i64> ensures(r){r.len()>xs.len()} {xs}`, verify.Failed},
+	} {
+		opts := verify.Options{Function: "f"}
+		q := build(t, tc.source, opts)
+		checkContractLayout(t, tc.source, opts, q)
+		checkQuery(t, q, tc.want)
+	}
+}
+
 func TestOptionContract(t *testing.T) {
 	const header = "fn lookup(x:i64)->Option<i64>"
 	const body = "{[10,0,30].get(x)}"

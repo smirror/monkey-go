@@ -76,18 +76,31 @@ func (c *checker) recordMemberCall(node *ast.CallExpression, field *ast.FieldExp
 
 // Contract observations cannot dispatch to a user-defined method of the same name.
 func (c *checker) contractCall(node *ast.CallExpression, expected *types.Type, ret *returns) *types.Type {
-	field := ast.ContractOptionMethod(node)
+	field := ast.ContractObservation(node)
 	if field == nil || c.result.Analysis.TypeMembers[field] {
-		c.errorAt(node.Span(), "contract calls require an Option value")
+		c.errorAt(node.Span(), "contract calls require an Option, Array or Tuple value, not a type")
 		return nil
 	}
 	receiver := c.expression(field.Left, nil, ret)
-	if receiver.Kind() != types.Option && receiver.Kind() != types.None {
-		c.errorAt(field.Left.Span(), "contract calls require an Option value")
+	if message := contractReceiverError(field.Name.Literal, receiver.Kind()); message != "" {
+		c.errorAt(field.Left.Span(), "%s", message)
 		return nil
 	}
 	op, _ := methods.Operation(field.Name.Literal)
 	return c.intrinsicMethodCall(node, field, op, receiver, expected, ret)
+}
+
+// The verifier models Array length and Tuple arity, not byte-string
+// decoding, map cardinality or user-defined methods named len.
+func contractReceiverError(name string, kind types.Kind) string {
+	if name == "len" {
+		if kind != types.Array && kind != types.Tuple {
+			return "contract len() requires an Array or Tuple parameter or result"
+		}
+	} else if kind != types.Option && kind != types.None {
+		return "contract calls require an Option value"
+	}
+	return ""
 }
 
 func (c *checker) intrinsicMethodCall(node *ast.CallExpression, field *ast.FieldExpression, op string, receiver, expected *types.Type, ret *returns) *types.Type {

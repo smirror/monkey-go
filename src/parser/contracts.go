@@ -71,7 +71,7 @@ func (p *Parser) conditionBody(name string) *ast.BlockStatement {
 	at := p.curToken
 	body := p.parseCallableBody()
 	if !pureCondition(body) {
-		p.addError(name+" expects one pure expression", at)
+		p.addError(name+" expects one pure expression; only direct isSome(), unwrapOr(value) and len() observations are allowed; use an external predicate for helper calls", at)
 	}
 	return body
 }
@@ -84,8 +84,8 @@ func pureCondition(block *ast.BlockStatement) bool {
 	return ok && pureFormula(expr.Expression)
 }
 
-func pureOptionCall(n *ast.CallExpression) bool {
-	if ast.ContractOptionMethod(n) == nil {
+func pureObservation(n *ast.CallExpression) bool {
+	if ast.ContractObservation(n) == nil {
 		return false
 	}
 	return len(n.Arguments) == 0 || pureFormula(n.Arguments[0])
@@ -101,7 +101,7 @@ func pureFormula(expr ast.Expression) bool {
 		}
 		return pureFormula(n.Left) && pureFormula(n.Right)
 	case *ast.CallExpression:
-		return pureOptionCall(n)
+		return pureObservation(n)
 	case *ast.PrefixExpression:
 		return pureFormula(n.Right)
 	}

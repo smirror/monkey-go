@@ -117,15 +117,20 @@ func macroLoopControl(macro *ast.MacroLiteral) ast.Statement {
 	return loop.Body.Statements[0]
 }
 
-func TestContractOptionMethod(t *testing.T) {
+func TestContractObservations(t *testing.T) {
 	for source, allowed := range map[string]bool{
-		"x.isSome()": true, "r.unwrapOr(0)": true,
+		"xs.len()": true, "x.isSome()": true, "r.unwrapOr(0)": true,
 		"isSome(x)": false, "f().isSome()": false, "x.unwrapOr()": false, "x.get(0)": false,
+		"xs.len(1)": false, "f()": false, "xs.first()": false, "p.xs.len()": false,
 	} {
 		p := parseModifyProgram(t, source)
 		call := p.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.CallExpression)
-		if (ast.ContractOptionMethod(call) != nil) != allowed {
-			t.Errorf("unexpected contract method recognition for %s", source)
+		option := allowed && source != "xs.len()"
+		if (ast.ContractOptionMethod(call) != nil) != option {
+			t.Errorf("unexpected Option method: %s", source)
+		}
+		if (ast.ContractObservation(call) != nil) != allowed {
+			t.Errorf("unexpected observation: %s", source)
 		}
 	}
 }
