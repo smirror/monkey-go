@@ -28,7 +28,8 @@ func Format(filename, source string) (string, []diagnostic.Diagnostic) {
 			return original, reports
 		}
 	}
-	f := printer{tight: compactPositions(program)}
+	f := printer{}
+	f.markSpacing(program)
 	f.angles = make(map[int]bool)
 	for _, pos := range p.GenericDelimiters() {
 		f.angles[pos] = true
@@ -75,10 +76,15 @@ func genericSpacing(source string, angles []int) string {
 
 // Prefix operators, map literals and slice colons need the parser's choice
 // between syntactically identical tokens.
-func compactPositions(program *ast.Program) map[int]bool {
+func (f *printer) markSpacing(program *ast.Program) {
+	f.deferred = make(map[int]bool)
 	tight := make(map[int]bool)
 	ast.Rewrite(program, func(n ast.Node) (ast.Node, bool) {
 		switch e := n.(type) {
+		case *ast.ExpressionStatement:
+			if e.Deferred {
+				f.deferred[e.Token.Span.Start.Offset] = true
+			}
 		case *ast.PrefixExpression:
 			tight[e.Token.Span.Start.Offset] = true
 		case *ast.HoleExpression:
@@ -87,10 +93,15 @@ func compactPositions(program *ast.Program) map[int]bool {
 			tight[e.Token.Span.Start.Offset] = true
 		case *ast.SliceExpression:
 			tight[e.Token.Span.Start.Offset] = true
+		case *ast.TypeExpression:
+			// Only map braces need compact spacing; a type's ? is postfix.
+			if e.Shorthand && spelling(e.Token) == token.LBRACE {
+				tight[e.Token.Span.Start.Offset] = true
+			}
 		}
 		return n, true
 	})
-	return tight
+	f.tight = tight
 }
 
 // Same-line decisions in the parser distinguish record literals and the
@@ -124,11 +135,12 @@ type group struct {
 }
 
 type printer struct {
-	out    strings.Builder
-	prev   token.Token
-	stack  []group
-	angles map[int]bool
-	tight  map[int]bool
+	out      strings.Builder
+	prev     token.Token
+	stack    []group
+	angles   map[int]bool
+	tight    map[int]bool
+	deferred map[int]bool
 }
 
 func (f *printer) layout(t token.Token) (int, token.TokenType) {
@@ -195,6 +207,9 @@ func (f *printer) space(t token.Token, compact token.TokenType) bool {
 	case token.RBRACE:
 		return prev != token.LBRACE && compact != token.LBRACE
 	case token.LPAREN, token.LBRACKET:
+		if f.deferred[f.prev.Span.Start.Offset] {
+			return true
+		}
 		if attached(prev) {
 			return false
 		}

@@ -11,15 +11,15 @@ Use `--types` or `--engine=vm`. Importing one requires no module root or data-fi
 require the corresponding [file grant](#file-access).
 
 ```monkey
-let seq = import("std:seq")
+import std.seq as seq
 let pairs = seq.zip(["a", "b", "c"], [10, 20])
 let total = seq.fold(pairs, 0, fn(acc, pair) { acc + pair[1] });
 (pairs.take(1).collect(), total) // ([(a, 10)], 30)
 ```
 
 ```monkey
-let opt = import("std:option")
-fn positive(n: i64) -> Option<i64> {
+import std.option as opt
+fn positive(n: i64) -> i64? {
     if n > 0 { some(n) } else { none() }
 }
 let a = opt.andThen([42].first(), positive)
@@ -30,8 +30,8 @@ let b = opt.andThen([-1].first(), positive);
 | Module and function | Result and evaluation |
 | --- | --- |
 | `std:seq` · `fold<T, U>(items: Iterator<T>, initial: U, combine: fn(U, T) -> U) -> U` | Traverse once from left to right. Return the initial value for an empty source. Call the function once per element. |
-| `std:seq` · `zip<A, B>(left: Array<A>, right: Array<B>) -> Iterator<Tuple<A, B>>` | Capture both array values. Produce pairs on demand in index order, ending at the shorter length. Repeatable like any [Iterator](iterator.md). |
-| `std:option` · `andThen<T, U>(value: Option<T>, next: fn(T) -> Option<U>) -> Option<U>` | Return None for None. Otherwise call the function exactly once and return its Option. |
+| `std:seq` · `zip<A, B>(left: [A], right: [B]) -> Iterator<(A, B)>` | Capture both array values. Produce pairs on demand in index order, ending at the shorter length. Repeatable like any [Iterator](iterator.md). |
+| `std:option` · `andThen<T, U>(value: T?, next: fn(T) -> U?) -> U?` | Return None for None. Otherwise call the function exactly once and return its Option. |
 
 Arguments evaluate eagerly, once in source order. A callback failure stops
 the operation and retains the call stack. A fold takes one step per input
@@ -68,12 +68,12 @@ traversal and tests items in order.
 
 | Operation | When it stops | If it reaches the end |
 | --- | --- | --- |
-| `find(items, test) -> Option<T>` | `Some(item)` at the first match | `None` |
+| `find(items, test) -> T?` | `Some(item)` at the first match | `None` |
 | `any(items, test) -> Bool` | `true` at the first match | `false` |
 | `all(items, test) -> Bool` | `false` at the first mismatch | `true` |
 
 ```monkey
-let search = import("std:search")
+import std.search as search
 let items = [12, 0, 9].iter()
 let first = search.find(items, fn(n) { n < 10 })
 let anyMissing = search.any(items, fn(n) { n == 0 })
@@ -95,7 +95,7 @@ answer. Use [take](iterator.md) to bound the search.
 computed only on absence.
 
 ```monkey
-let opt = import("std:option")
+import std.option as opt
 let names = {"default": "anonymous"}
 let user = opt.orElse(names.get("user"), fn() { names.get("default") })
 opt.map(user, fn(s) { s.upper() }) // Some(ANONYMOUS)
@@ -106,7 +106,7 @@ branch passes through unchanged. Use the existing Result methods
 `andThen` and `orElse` for callbacks that themselves return a Result.
 
 ```monkey
-let result = import("std:result")
+import std.result as result
 let units = result.map(i64.parse("21"), fn(n) { n * 2 })
 let bad = result.mapErr(i64.parse("x"), fn(e) { "line 2: " + e });
 (units, bad) // (Ok(42), Err(line 2: invalid_syntax))
@@ -114,8 +114,8 @@ let bad = result.mapErr(i64.parse("x"), fn(e) { "line 2: " + e });
 
 | Module | Signature | Callback runs once on |
 | --- | --- | --- |
-| `std:option` | `map<T, U>(Option<T>, fn(T) -> U) -> Option<U>` | Some |
-| `std:option` | `orElse<T>(Option<T>, fn() -> Option<T>) -> Option<T>` | None |
+| `std:option` | `map<T, U>(T?, fn(T) -> U) -> U?` | Some |
+| `std:option` | `orElse<T>(T?, fn() -> T?) -> T?` | None |
 | `std:result` | `map<T, U, E>(Result<T, E>, fn(T) -> U) -> Result<U, E>` | Ok |
 | `std:result` | `mapErr<T, E, F>(Result<T, E>, fn(E) -> F) -> Result<T, F>` | Err |
 
@@ -126,7 +126,7 @@ one branch cannot be inferred, e.g. `let x: Result<i64, String> = ok(21)`.
 
 ### Assertions
 
-Use `import("std:test")` in ordinary checked code or with
+Use `import std.test as t` in ordinary checked code or with
 [`monkey test`](source-tools.md#running-tests).
 `assert(condition: Bool, message: String)` and
 `equal<T>(actual: T, expected: T)` both return `Result<Unit, String>`.
@@ -141,7 +141,7 @@ Import `std:math` for `sqrt`, `log` (natural logarithm), `sin`, `cos`,
 arguments and return `Result<f64, String>`.
 
 ```monkey
-let math = import("std:math")
+import std.math as math
 let roots = [0.0, 4.0, 9.0].map(math.sqrt);
 (roots, math.sqrt(-1.0)) // ([Ok(0.0), Ok(2.0), Ok(3.0)], Err(domain))
 ```
@@ -162,18 +162,18 @@ division by zero, occur before the call.
 
 ### Bytes and checksums
 
-`std:bytes` uses ordinary `Array<u8>` arrays. Conversions preserve byte order
+`std:bytes` uses ordinary `[u8]` arrays. Conversions preserve byte order
 and produce independent values. `encodeUTF8(String)` and
-`decodeUTF8(Array<u8>)` return a Result with a byte array and a String,
+`decodeUTF8([u8])` return a Result with a byte array and a String,
 respectively. They preserve NUL bytes and Unicode spelling. Malformed
 text gives `Err(invalid_utf8)` without substituting replacement characters.
-`sha256(Array<u8>)` returns a Result containing 64 lowercase hex digits computed
+`sha256([u8])` returns a Result containing 64 lowercase hex digits computed
 with Go's `crypto/sha256`. Each of these three functions accepts at most
 1 MiB of input and returns `Err(too_large)` above it. Error payloads are
 strings.
 
 ```monkey
-let bytes = import("std:bytes")
+import std.bytes as bytes
 fn checksum(text: String) -> Result<String, String> {
     bytes.sha256(bytes.encodeUTF8(text)?)
 }
@@ -185,7 +185,7 @@ significant byte first. `readU32LE` and `readU32BE` accept exactly four
 bytes and return `Option<u32>`. A shorter or longer array gives `None`.
 
 ```monkey
-let bytes = import("std:bytes")
+import std.bytes as bytes
 let data = bytes.u32BE(305419896);
 (data, bytes.readU32BE(data), bytes.readU32LE([1])) // ([18, 52, 86, 120], Some(305419896), None)
 ```
@@ -193,14 +193,14 @@ let data = bytes.u32BE(305419896);
 ### CSV
 
 `std:csv` reads and writes comma-separated Unicode text. `decode(String)`
-returns `Result<Array<Array<String>>, String>` and `encode(Array<Array<String>>)` returns
+returns `Result<[[String]], String>` and `encode([[String]])` returns
 `Result<String, String>`. A header is an ordinary row. The codec preserves
 spaces and leading zeros, with no type inference.
 
 ```monkey
-let csv = import("std:csv")
+import std.csv as csv
 let rows = [["id", "name"], ["01", "Lima, Perú"]]
-fn roundTrip(table: Array<Array<String>>) -> Result<Array<Array<String>>, String> {
+fn roundTrip(table: [[String]]) -> Result<[[String]], String> {
     csv.decode(csv.encode(table)?)
 }
 roundTrip(rows) // Ok([[id, name], [01, Lima, Perú]])
@@ -232,11 +232,11 @@ to name its variants, including in [patterns](pattern-matching.md).
 | `Boolean(Bool)` | `true` or `false` |
 | `Number(String)` | One JSON number token, preserving digits, exponent spelling and negative zero |
 | `Text(String)` | A Unicode string |
-| `List(Array<Value>)` | An ordered array of JSON values |
-| `Object(Array<Tuple<String, Value>>)` | Members in input order, with unique names |
+| `List([Value])` | An ordered array of JSON values |
+| `Object([(String, Value)])` | Members in input order, with unique names |
 
 ```monkey
-let json = import("std:json")
+import std.json as json
 fn readId(text: String) -> Result<String, String> {
     let doc = json.decode(text)?
     if let json.Value.Object(fields) = doc {
@@ -252,7 +252,7 @@ readId("{\"id\":9007199254740993,\"note\":null}") // Ok(9007199254740993)
 ```
 
 ```monkey
-let json = import("std:json")
+import std.json as json
 let value = json.Value.Object([
     ("n", json.Value.Number("-0.00E+2")),
     ("note", json.Value.Null)
@@ -286,11 +286,11 @@ syntax and alternative order. The pattern, text and replacement are
 | Call | Success value inside `Result<_, String>` |
 | --- | --- |
 | `isMatch(pattern, text)` | `Bool` indicating whether a match exists |
-| `captures(pattern, text)` | `Option<Array<Option<String>>>` with the full match followed by numbered groups, or `None` if there is no match |
+| `captures(pattern, text)` | `[String?]?` with the full match followed by numbered groups, or `None` if there is no match |
 | `replaceFirst(pattern, text, literal)` | `String` with one literal substitution, unchanged if there is no match |
 
 ```monkey
-let re = import("std:regex")
+import std.regex as re
 let kanji = re.isMatch("^\\p{Han}+$", "言語")
 let fields = re.captures("([0-9]+)(%)?()", "score=42")
 let text = re.replaceFirst("[0-9]+", "42 and 7", "$1");
@@ -334,8 +334,8 @@ timezone database.
 | `Timezone { minutes: i64 }` | Fixed offset east of UTC, from -1439 through 1439 minutes. `utc` is zero |
 
 ```monkey
-let t = import("std:time")
-fn delivery(text: String) -> Result<Tuple<String, String>, String> {
+import std.time as t
+fn delivery(text: String) -> Result<(String, String), String> {
     let start = t.parseInstant(text)?
     let day = t.dateAt(start, t.utc)?
     let finish = t.add(start, t.Duration { seconds: 60 })?
@@ -625,7 +625,7 @@ Checked programs can call a function supplied by the embedding application.
 evaluates its arguments once in order and calls the host synchronously.
 
 ```monkey
-let host = import("std:host")
+import std.host as host
 host.callI64("next", 41) // Err(permission_denied) in the CLI
 ```
 
@@ -689,17 +689,17 @@ grants as for text. Importing the module by itself grants no file access.
 A module root is independent of data access.
 
 ```monkey
-let fs = import("std:fs")
-let bytes = import("std:bytes")
+import std.fs as fs
+import std.bytes as bytes
 fn checksum(path: String) -> Result<String, String> {
     bytes.sha256(fs.readBytes(path)?)
 }
 checksum("image.bin")
 ```
 
-- `readBytes(path: String) -> Result<Array<u8>, String>` returns an independent
+- `readBytes(path: String) -> Result<[u8], String>` returns an independent
   array with no UTF-8 or newline conversion. An empty file yields `Ok([])`.
-- `writeBytes(path: String, data: Array<u8>) -> Result<i64, String>` replaces
+- `writeBytes(path: String, data: [u8]) -> Result<i64, String>` replaces
   the file with the supplied bytes and returns the byte count on success.
   For example, `fs.writeBytes("word.bin", bytes.u32BE(42))` writes four bytes.
 
@@ -726,7 +726,8 @@ for input can give the session an interruptible
 | `range(end)`, `range(start, end)`, `range(start, end, step)` | Lazy integer range; end is exclusive and step must be nonzero. |
 | `Option.Some(value)`, `Option.None` | Construct an Option. |
 | `Result.Ok(value)`, `Result.Err(value)` | Construct a Result. |
-| `import(path)` | Load a source module; see [module loading](language-spec.md#8-module-loading). |
+
+For `import` and `from` statements, see [module loading](language-spec.md#8-module-loading).
 
 ```monkey
 print("Hello", 42);

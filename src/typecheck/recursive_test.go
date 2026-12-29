@@ -26,7 +26,7 @@ func TestRecursiveNominalRejections(t *testing.T){
 		{`struct Bad{next:Bad}`,"cannot construct a finite value"},
 		{`struct A{b:B}; struct B{a:A}`,"cannot construct a finite value"},
 		{`enum A{Next(B)}; enum B{Next(A)}`,"cannot construct a finite value"},
-		{`struct Bad{next:Tuple<Bad,i64>}`,"cannot construct a finite value"},
+		{`struct Bad{next:(Bad,i64)}`,"cannot construct a finite value"},
 		{`struct Bad{next:Option<Bad>,impossible:Never}`,"cannot construct a finite value"},
 
 		{`struct Node<T>{next:Option<Node<Array<T>>>}`,"recursive generic nominal types"},

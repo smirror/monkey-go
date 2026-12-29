@@ -77,6 +77,8 @@ func closureSupported(fn bytecode.Function) bool {
 
 func checkInstruction(p *bytecode.Program, inst bytecode.Instruction) error {
 	switch inst.Op {
+	case bytecode.OpDefer, bytecode.OpDeferEnter, bytecode.OpDeferLeave:
+		return fmt.Errorf("unsupported defer statement")
 	case bytecode.Constant:
 		l := p.Constants[inst.Arg]
 		if !supportedLiteral(l) {
@@ -88,13 +90,18 @@ func checkInstruction(p *bytecode.Program, inst bytecode.Instruction) error {
 			return fmt.Errorf("expected eager capture-free function")
 		}
 	case bytecode.Range:
-		if inst.Arg != 1 {
-			return fmt.Errorf("expected range(stop)")
-		}
+		return checkRangeArity(inst.Arg)
 	case bytecode.Pop, bytecode.Binary, bytecode.Negate, bytecode.Not, bytecode.Jump, bytecode.JumpFalse, bytecode.JumpTrue, bytecode.Halt, bytecode.Return,
 		bytecode.Reserve, bytecode.Bind, bytecode.Load, bytecode.Store, bytecode.CallValue, bytecode.JumpBack, bytecode.LoopEnter, bytecode.LoopLeave, bytecode.ForEnter, bytecode.ForNext:
 	default:
 		return fmt.Errorf("unsupported opcode %d", inst.Op)
+	}
+	return nil
+}
+
+func checkRangeArity(arity uint32) error {
+	if arity != 1 {
+		return fmt.Errorf("expected range(stop)")
 	}
 	return nil
 }

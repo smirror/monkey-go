@@ -50,8 +50,11 @@ type encoder struct {
 	unpacked ast.Expression
 	payloadType *types.Type
 	active map[*ast.FunctionLiteral]int
+	refinements map[*ast.FunctionLiteral][]*boundaryRule
 	maxRecursionDepth int
 	maxLoopIterations int
+	induction *inductionProof
+	inductiveLoop bool
 	out strings.Builder
 	next, budget int
 	usesFloat, usesBits bool

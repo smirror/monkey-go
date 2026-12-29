@@ -57,7 +57,7 @@ func (c *compiler) storeFunction(node *ast.LetStatement, fn *ast.FunctionLiteral
 func (c *compiler) statement(node ast.Statement) {
 	switch n := node.(type) {
 	case *ast.ExpressionStatement:
-		c.expression(n.Expression)
+		c.expressionStatement(n)
 	case *ast.LetStatement:
 		c.declaration(n)
 	case *ast.DestructureStatement:
@@ -69,12 +69,7 @@ func (c *compiler) statement(node ast.Statement) {
 	case *ast.TypeStatement, *ast.StructStatement, *ast.InterfaceStatement, *ast.EnumStatement:
 		c.constant(bytecode.Literal{Kind:types.Unit},n.Span())
 	case *ast.ReturnStatement:
-		if n.ReturnValue == nil {
-			c.constant(bytecode.Literal{Kind: types.Unit}, n.Span())
-		} else {
-			c.expression(n.ReturnValue)
-		}
-		c.emit(bytecode.Return, 0, n.Span())
+		c.returnStatement(n)
 	case *ast.BlockStatement:
 		c.block(n)
 	case *ast.WhileStatement:
@@ -90,10 +85,29 @@ func (c *compiler) statement(node ast.Statement) {
 	}
 }
 
+func (c *compiler) returnStatement(n *ast.ReturnStatement) {
+	if n.ReturnValue == nil {
+		c.constant(bytecode.Literal{Kind: types.Unit}, n.Span())
+	} else {
+		c.expression(n.ReturnValue)
+	}
+	c.emit(bytecode.Return, 0, n.Span())
+}
+
 func (c *compiler) block(node *ast.BlockStatement) {
 	if len(node.Statements) == 0 {
 		c.constant(bytecode.Literal{Kind: types.Unit}, node.Span())
 		return
+	}
+	for _, stmt := range node.Statements {
+		if expr, ok := stmt.(*ast.ExpressionStatement); ok && expr.Deferred {
+			c.emit(bytecode.OpDeferEnter, 0, node.Span())
+			c.deferDepth++
+			c.statements(node.Statements)
+			c.deferDepth--
+			c.emit(bytecode.OpDeferLeave, 0, node.Span())
+			return
+		}
 	}
 	c.statements(node.Statements)
 }

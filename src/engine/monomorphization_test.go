@@ -34,5 +34,5 @@ func TestGenericSpecializationCapturesAndRecursion(t *testing.T){
 func TestGenericSpecializationModuleBoundary(t *testing.T){
 	files:=memoryModules{"lib.mk":`struct Box<T>{value:T}; fn wrap<T>(x:T)->Box<T>{Box<T>{value:x}}; {"Box":Box,"wrap":wrap}`}
 	s:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:files}})
-	executeTypedWant(t,s,`let lib=import("lib.mk"); (lib.wrap<i64>(42).value,lib.wrap("text").value)`,"(42, text)")
+	executeTypedWant(t,s,`import lib as lib; (lib.wrap<i64>(42).value,lib.wrap("text").value)`,"(42, text)")
 }
