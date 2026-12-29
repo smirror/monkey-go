@@ -49,38 +49,52 @@ func (e *encoder) register(t *types.Type) error {
 
 func (e *encoder) registerComposite(t *types.Type) error {
 	switch t.Kind() {
+	case types.Dynamic:
+		return e.registerFields(t, e.dynamicVariants(t.DynamicContract()))
 	case types.HashMap:
 		return e.registerMap(t)
 	case types.Array:
 		return e.registerArray(t)
 	case types.Tensor, types.Matrix:
 		return e.registerDense(t)
-	case types.Struct:
-		return e.registerRecord(t)
 	case types.Union:
 		return e.registerUnion(t)
-	case types.Dynamic:
-		return e.registerDynamic(t)
+	case types.Struct:
+		return e.registerStruct(t)
 	default:
-		return e.registerVariants(t)
+		return e.registerProductOrSum(t)
 	}
 }
 
-func (e *encoder) registerDynamic(t *types.Type) error {
-	if e.declaringInputs {
-		return fmt.Errorf("a dynamic input has an open set of implementations")
+func (e *encoder) registerProductOrSum(t *types.Type) error {
+	var variants [][]*types.Type
+	switch t.Kind() {
+	case types.Tuple:
+		variants = [][]*types.Type{t.Arguments()}
+	case types.Enum:
+		for _, variant := range t.Variants() {
+			variants = append(variants, variant.Payload)
+		}
+	case types.None:
+		variants = [][]*types.Type{nil}
+	case types.Option:
+		variants = [][]*types.Type{nil, {t.Arguments()[0]}}
+	case types.Result:
+		args := t.Arguments()
+		variants = [][]*types.Type{{args[0]}, {args[1]}}
+	default:
+		return fmt.Errorf("unsupported verification type %s", t)
 	}
-	return e.registerFields(t, e.dynamicVariants(t.DynamicContract()))
+	return e.registerFields(t, variants)
 }
 
-func (e *encoder) registerRecord(t *types.Type) error {
+func (e *encoder) registerStruct(t *types.Type) error {
 	if t.IsModuleNamespace() {
 		return fmt.Errorf("module namespace values are unsupported")
 	}
 	var payload []*types.Type
 	for i, field := range t.Fields() {
-		// The SMT record constructor and update paths do not model
-		// runtime field-shape checks. Do not prove them safe by omission.
+		// SMT constructors and updates do not model runtime shape checks.
 		if t.FieldShape(i) != nil {
 			return fmt.Errorf("record shape constraints are unsupported")
 		}
@@ -100,28 +114,6 @@ func (e *encoder) registerUnion(t *types.Type) error {
 			return err
 		}
 		variants = append(variants, nil)
-	}
-	return e.registerFields(t, variants)
-}
-
-func (e *encoder) registerVariants(t *types.Type) error {
-	var variants [][]*types.Type
-	switch t.Kind() {
-	case types.Tuple:
-		variants = [][]*types.Type{t.Arguments()}
-	case types.Enum:
-		for _, variant := range t.Variants() {
-			variants = append(variants, variant.Payload)
-		}
-	case types.None:
-		variants = [][]*types.Type{nil}
-	case types.Option:
-		variants = [][]*types.Type{nil, t.Arguments()}
-	case types.Result:
-		args := t.Arguments()
-		variants = [][]*types.Type{{args[0]}, {args[1]}}
-	default:
-		return fmt.Errorf("unsupported verification type %s", t)
 	}
 	return e.registerFields(t, variants)
 }
@@ -194,16 +186,36 @@ func(e *encoder) validFields(l layout,value string)(string,error){
 	return all(cases...),nil
 }
 
-func (e *encoder) equalValue(t *types.Type,a,b string) (string,error) {
-	if err:=e.charge();err!=nil {return "",err}
-	switch t.Kind() {case types.Unit, types.Never: return "true",nil}
-	if t.Kind()==types.Defined{return e.equalValue(t.DefinedBase(),a,b)}
-	if t.Kind()==types.Float {return app("fp.eq",a,b),nil}
-	if scalar(t) {return app("=",a,b),nil}
-	if identityOnly(t) || t.Kind() == types.String {return app("=",a,b),nil}
-	if t.Kind()==types.Union {return e.equalAcross(t,a,t,b)}
-	if t.Kind()==types.HashMap {return e.equalMap(t,a,b)}
-	if t.Kind()==types.Array {return e.equalSequence(t,a,b)}
+func (e *encoder) equalValue(t *types.Type, a, b string) (string, error) {
+	if err := e.charge(); err != nil {
+		return "", err
+	}
+	switch t.Kind() {
+	case types.Unit, types.Never:
+		return "true", nil
+	case types.Defined:
+		return e.equalValue(t.DefinedBase(), a, b)
+	case types.Float:
+		return app("fp.eq", a, b), nil
+	}
+	if scalar(t) || t.Kind() == types.String {
+		return app("=", a, b), nil
+	}
+	return e.equalComposite(t, a, b)
+}
+
+func (e *encoder) equalComposite(t *types.Type, a, b string) (string, error) {
+	if identityOnly(t) || e.openDynamic(t) {
+		return app("=", a, b), nil
+	}
+	switch t.Kind() {
+	case types.Union:
+		return e.equalAcross(t, a, t, b)
+	case types.HashMap:
+		return e.equalMap(t, a, b)
+	case types.Array:
+		return e.equalSequence(t, a, b)
+	}
 	l:=e.layouts[t.ID()]
 	if l.recursive {
 		// Equality of identical SMT terms is sufficient for all valid values.
