@@ -8,7 +8,7 @@ rows and zero columns. A ragged input returns `Err("matrix requires
 rectangular rows")`. It does not mask a fault in an element expression.
 
 ```monkey
-fn rectangular(a: [i64], b: [i64]) {
+fn rectangular(a: Array<i64>, b: Array<i64>) {
     a.len() > 4611686018427387903 ||
         [a, b].toMatrix().isOk() == (a.len() == b.len())
 }

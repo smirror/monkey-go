@@ -15,7 +15,7 @@ impl Cell:Adder {add(self,n){self.value+n}};`
 		{"grouped", grouped + `fn read<T:Reader>(x:T){x.read()};let c=Cell{value:40};let a:dyn Adder=c; (read(c),a.add(2))`, "(40, 42)"},
 		{"diamond", separate + `interface More {ReadAdder, Reader};interface Both {Adder, More};let a:dyn Both=Cell{value:40};let b:dyn (Adder+Reader)=a;let c:dyn ReadAdder=b;(a==c,b.add(2))`, "(true, 42)"},
 		{"receiver", grouped + `struct Box<T>{v:T};impl<T:ReadAdder> Box<T>:Reader {read(self){self.v.add(2)}};let x:dyn Reader=Box{v:Cell{value:40}};x.read()`, "42"},
-		{"heterogeneous", separate + `struct N{v:i64};impl N:ReadAdder{read(self){self.v} add(self,n){self.v-n}};let a:[dyn ReadAdder]=[Cell{value:40},N{v:42}];a.map(fn(x){x.add(2)})`, "[42, 40]"},
+		{"heterogeneous", separate + `struct N{v:i64};impl N:ReadAdder{read(self){self.v} add(self,n){self.v-n}};let a:Array<dyn ReadAdder>=[Cell{value:40},N{v:42}];a.map(fn(x){x.add(2)})`, "[42, 40]"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			source := header + tc.source
@@ -26,7 +26,7 @@ impl Cell:Adder {add(self,n){self.value+n}};`
 }
 
 func TestInterfaceCompositionModules(t *testing.T) {
-	const builtins = `interface Sized{len(self)->i64};interface Rows{iter(self)->Iterator<i64>};export interface List{Sized, Rows};impl [i64]:List{}`
+	const builtins = `interface Sized{len(self)->i64};interface Rows{iter(self)->Iterator<i64>};export interface List{Sized, Rows};impl Array<i64>:List{}`
 	const lib = `export interface Reader{read(self)->i64};export interface Adder{add(self,n:i64)->i64};export interface Both{Reader,Adder};export struct N{v:i64};impl N:Both{read(self){self.v} add(self,n){self.v+n}}`
 	run := checkedPair(t, Case{Name: "composed contracts", Entry: "main.mk", Modules: map[string]string{"list.mk": builtins, "lib.mk": lib}})
 	for _, tc := range []struct{ src, want string }{
@@ -40,7 +40,7 @@ func TestInterfaceCompositionModules(t *testing.T) {
 			t.Fatalf("%s: %+v", tc.src, got)
 		}
 	}
-	got := run(Step{File: "main.mk", Source: `interface Local{l.List};impl [i64]:Local{}`})
+	got := run(Step{File: "main.mk", Source: `interface Local{l.List};impl Array<i64>:Local{}`})
 	assertImplFailure(t, got, "only the module declaring")
 }
 
