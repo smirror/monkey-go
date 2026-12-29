@@ -110,7 +110,7 @@ func TestStandardFilesInIsolatedTests(t *testing.T) {
 	program := writeProgram(t, `let fs=import("std:fs")
 let t=import("std:test")
 fn test_write()->Result<Unit,String>{
-    let data:[u8]=[0,255]
+    let data:Array<u8>=[0,255]
     t.equal(fs.writeBytes("case.bin",data)?,2)?
     t.equal(fs.readBytes("case.bin")?,data)
 }

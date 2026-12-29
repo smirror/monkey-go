@@ -157,7 +157,7 @@ apply.
 
 ```monkey
 struct Box<T> { value: T }
-method<T> Box<T>.pair<U>(self, x: U) -> (T, U) { (self.value, x) }
+method<T> Box<T>.pair<U>(self, x: U) -> Tuple<T, U> { (self.value, x) }
 let pair = Box { value: 42 }.pair;
 (pair(true), pair<String>("ok")) // ((42, true), (42, ok))
 ```

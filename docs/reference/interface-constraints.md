@@ -161,7 +161,7 @@ There are no parameters after `self`.
 
 ```monkey
 interface Rows { iter(self) -> Iterator<i64> }
-impl [i64]: Rows {}
+impl Array<i64>: Rows {}
 impl Range: Rows {}
 
 fn firstTwo<T: Rows>(source: T) {
@@ -172,8 +172,8 @@ let runtime: dyn Rows = range(4);
 (firstTwo([3, 4, 5]), firstTwo(runtime)) // ([3, 4], [0, 1])
 ```
 
-`impl [i64]: Rows {}` and `impl Array<i64>: Rows {}` register the same
-receiver. A second declaration is an error. This registration does not cover `Array<String>`. A defined type
+`impl Array<i64>: Rows {}` registers only that receiver, not `Array<String>`.
+A second declaration for the same receiver is an error. A defined type
 retains its own identity. A built-in impl cannot add a method, replace one
 or bind receiver type parameters. Use a named type for custom behavior.
 

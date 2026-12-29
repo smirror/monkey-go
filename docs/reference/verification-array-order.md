@@ -49,7 +49,7 @@ budget rejects the query rather than verifying a prefix.
 ## Symbolic length
 
 ```monkey
-fn ordered(a:[i64]) {
+fn ordered(a:Array<i64>) {
     let b = a.sort(fn(x,y) { x > y });
     b.len() == a.len() && b.first().unwrapOr(0) >= b.last().unwrapOr(0)
 }
