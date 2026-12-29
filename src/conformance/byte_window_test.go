@@ -19,7 +19,7 @@ var byteWindow string
 
 func TestByteWindowSnapshots(t *testing.T) {
 	checkValue(t, bytesModule+byteWindow+`
-		let mut data: [u8] = [0,1,18,52,86,120,6,7]
+		let mut data: Array<u8> = [0,1,18,52,86,120,6,7]
 		let mut dense: Tensor<u8> = data
 		let region = dense.sliceAxis(0,1,7)
 		let slice = data[1:7]
@@ -38,7 +38,7 @@ func TestByteWindowSnapshots(t *testing.T) {
 
 func TestByteWindowBounds(t *testing.T) {
 	checkValue(t, bytesModule+byteWindow+`
-		let data: [u8] = [0,255,255,255,255,0]
+		let data: Array<u8> = [0,255,255,255,255,0]
 		let v = part(whole(data),1,4).unwrapOr(whole([]))
 		let empty = part(v,4,0)
 		let max = 9223372036854775807;
@@ -143,8 +143,8 @@ func windowProgram(expr string) string {
 	return bytesModule + byteWindow + windowInput + `
 	let dense: Tensor<u8> = data
 	let root = whole(data)
-	fn field(p:i64) -> u32? { ` + expr + ` }
-	fn parse() -> i64? {
+	fn field(p:i64) -> Option<u32> { ` + expr + ` }
+	fn parse() -> Option<i64> {
 		let mut pos = 0
 		let mut sum = 0
 		while pos < data.len() {

@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-func TestShorthandImplReceivers(t *testing.T) {
-	for _, source := range []string{"[i64]", "[[i64]]", "(i64, String)", "{String:i64}"} {
+func TestNamedImplReceivers(t *testing.T) {
+	for _, source := range []string{"Array<i64>", "Array<Array<i64>>", "Tuple<i64, String>", "HashMap<String,i64>", "(i64)"} {
 		program := parseLocatedProgram(t, "impl "+source+": Sized {}")
 		decl := program.Statements[0].(*ast.ImplStatement)
 		if len(decl.ReceiverParameters) != 0 || decl.Contract.String() != "Sized" {

@@ -1,6 +1,6 @@
 # Reading small fields from binary frames (#605)
 
-**Keep ordinary `[u8]` slices. Do not add a public View.** For a field that
+**Keep ordinary `Array<u8>` slices. Do not add a public View.** For a field that
 escapes, copy the four slots or keep the decoded number. On both engines,
 retaining the prototype instead pinned about 4 MiB per 256 KiB file. Even
 when nothing escaped, the window created more allocation traffic than a
