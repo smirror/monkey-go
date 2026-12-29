@@ -14,7 +14,7 @@ func TestLetTypeAnnotation(t *testing.T) {
 		{"let mut xs: Array<Option<i64>>=[]", "Array<Option<i64>>", "Array<Option<i64>>"},
 		{"let x: i64|None = none()", "i64|None", "i64 | None"},
 		{"let x: (fn(lazy i64)->String)|None = none()", "(fn(lazy i64)->String)|None", "(fn(lazy i64) -> String) | None"},
-		{"let x: () = ()", "()", "()"},
+		{"let x: Unit = ()", "Unit", "Unit"},
 		{"let x: Missing<Other> = 1", "Missing<Other>", "Missing<Other>"},
 	} {
 		t.Run(tc.source, func(t *testing.T) {

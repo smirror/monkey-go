@@ -75,6 +75,8 @@ func (c *checker) infer(node ast.Expression, expected *types.Type, ret *returns)
 		return expected
 	}
 	switch n := node.(type) {
+	case *ast.HoleExpression:
+		return c.hole(n, expected)
 	case *ast.IntegerLiteral:
 		return c.integerLiteral(n, expected)
 	case *ast.WideIntegerLiteral:

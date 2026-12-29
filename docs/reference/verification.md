@@ -37,7 +37,7 @@ subset. A direct `len()` observes the number of Array elements or the arity
 of a Tuple, including in an Option fallback. For example:
 
 ```monkey
-fn keep(xs: [i64]) -> [i64]
+fn keep(xs: Array<i64>) -> Array<i64>
     requires { xs.len() > 0 }
     ensures(result) { result.len() == xs.len() }
 { xs }

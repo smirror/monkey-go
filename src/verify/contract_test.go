@@ -51,10 +51,10 @@ func TestInlineLengthContract(t *testing.T) {
 		source string
 		want   verify.Status
 	}{
-		{`fn f(xs:[i64])->[i64] requires{xs.len()>0} ensures(r){r.len()==xs.len()} {xs}`, verify.Verified},
-		{`fn f(p:(Bool,i64))->i64 ensures(r){r==p.len()} {2}`, verify.Verified},
-		{`fn f(xs:[i64],x:Option<i64>)->i64 ensures(r){r==x.unwrapOr(xs.len())} {x.unwrapOr(xs.len())}`, verify.Verified},
-		{`fn f(xs:[i64])->[i64] ensures(r){r.len()>xs.len()} {xs}`, verify.Failed},
+		{`fn f(xs:Array<i64>)->Array<i64> requires{xs.len()>0} ensures(r){r.len()==xs.len()} {xs}`, verify.Verified},
+		{`fn f(p:Tuple<Bool,i64>)->i64 ensures(r){r==p.len()} {2}`, verify.Verified},
+		{`fn f(xs:Array<i64>,x:Option<i64>)->i64 ensures(r){r==x.unwrapOr(xs.len())} {x.unwrapOr(xs.len())}`, verify.Verified},
+		{`fn f(xs:Array<i64>)->Array<i64> ensures(r){r.len()>xs.len()} {xs}`, verify.Failed},
 	} {
 		opts := verify.Options{Function: "f"}
 		q := build(t, tc.source, opts)

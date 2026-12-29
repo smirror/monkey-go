@@ -19,7 +19,7 @@ let total = seq.fold(pairs, 0, fn(acc, pair) { acc + pair[1] });
 
 ```monkey
 let opt = import("std:option")
-fn positive(n: i64) -> i64? {
+fn positive(n: i64) -> Option<i64> {
     if n > 0 { some(n) } else { none() }
 }
 let a = opt.andThen([42].first(), positive)
@@ -30,8 +30,8 @@ let b = opt.andThen([-1].first(), positive);
 | Module and function | Result and evaluation |
 | --- | --- |
 | `std:seq` · `fold<T, U>(items: Iterator<T>, initial: U, combine: fn(U, T) -> U) -> U` | Traverse once from left to right. Return the initial value for an empty source. Call the function once per element. |
-| `std:seq` · `zip<A, B>(left: [A], right: [B]) -> Iterator<(A, B)>` | Capture both array values. Produce pairs on demand in index order, ending at the shorter length. Repeatable like any [Iterator](iterator.md). |
-| `std:option` · `andThen<T, U>(value: T?, next: fn(T) -> U?) -> U?` | Return None for None. Otherwise call the function exactly once and return its Option. |
+| `std:seq` · `zip<A, B>(left: Array<A>, right: Array<B>) -> Iterator<Tuple<A, B>>` | Capture both array values. Produce pairs on demand in index order, ending at the shorter length. Repeatable like any [Iterator](iterator.md). |
+| `std:option` · `andThen<T, U>(value: Option<T>, next: fn(T) -> Option<U>) -> Option<U>` | Return None for None. Otherwise call the function exactly once and return its Option. |
 
 Arguments evaluate eagerly, once in source order. A callback failure stops
 the operation and retains the call stack. A fold takes one step per input
@@ -68,7 +68,7 @@ traversal and tests items in order.
 
 | Operation | When it stops | If it reaches the end |
 | --- | --- | --- |
-| `find(items, test) -> T?` | `Some(item)` at the first match | `None` |
+| `find(items, test) -> Option<T>` | `Some(item)` at the first match | `None` |
 | `any(items, test) -> Bool` | `true` at the first match | `false` |
 | `all(items, test) -> Bool` | `false` at the first mismatch | `true` |
 
@@ -114,8 +114,8 @@ let bad = result.mapErr(i64.parse("x"), fn(e) { "line 2: " + e });
 
 | Module | Signature | Callback runs once on |
 | --- | --- | --- |
-| `std:option` | `map<T, U>(T?, fn(T) -> U) -> U?` | Some |
-| `std:option` | `orElse<T>(T?, fn() -> T?) -> T?` | None |
+| `std:option` | `map<T, U>(Option<T>, fn(T) -> U) -> Option<U>` | Some |
+| `std:option` | `orElse<T>(Option<T>, fn() -> Option<T>) -> Option<T>` | None |
 | `std:result` | `map<T, U, E>(Result<T, E>, fn(T) -> U) -> Result<U, E>` | Ok |
 | `std:result` | `mapErr<T, E, F>(Result<T, E>, fn(E) -> F) -> Result<T, F>` | Err |
 
@@ -162,12 +162,12 @@ division by zero, occur before the call.
 
 ### Bytes and checksums
 
-`std:bytes` uses ordinary `[u8]` arrays. Conversions preserve byte order
+`std:bytes` uses ordinary `Array<u8>` arrays. Conversions preserve byte order
 and produce independent values. `encodeUTF8(String)` and
-`decodeUTF8([u8])` return a Result with a byte array and a String,
+`decodeUTF8(Array<u8>)` return a Result with a byte array and a String,
 respectively. They preserve NUL bytes and Unicode spelling. Malformed
 text gives `Err(invalid_utf8)` without substituting replacement characters.
-`sha256([u8])` returns a Result containing 64 lowercase hex digits computed
+`sha256(Array<u8>)` returns a Result containing 64 lowercase hex digits computed
 with Go's `crypto/sha256`. Each of these three functions accepts at most
 1 MiB of input and returns `Err(too_large)` above it. Error payloads are
 strings.
@@ -193,14 +193,14 @@ let data = bytes.u32BE(305419896);
 ### CSV
 
 `std:csv` reads and writes comma-separated Unicode text. `decode(String)`
-returns `Result<[[String]], String>` and `encode([[String]])` returns
+returns `Result<Array<Array<String>>, String>` and `encode(Array<Array<String>>)` returns
 `Result<String, String>`. A header is an ordinary row. The codec preserves
 spaces and leading zeros, with no type inference.
 
 ```monkey
 let csv = import("std:csv")
 let rows = [["id", "name"], ["01", "Lima, Perú"]]
-fn roundTrip(table: [[String]]) -> Result<[[String]], String> {
+fn roundTrip(table: Array<Array<String>>) -> Result<Array<Array<String>>, String> {
     csv.decode(csv.encode(table)?)
 }
 roundTrip(rows) // Ok([[id, name], [01, Lima, Perú]])
@@ -232,8 +232,8 @@ to name its variants, including in [patterns](pattern-matching.md).
 | `Boolean(Bool)` | `true` or `false` |
 | `Number(String)` | One JSON number token, preserving digits, exponent spelling and negative zero |
 | `Text(String)` | A Unicode string |
-| `List([Value])` | An ordered array of JSON values |
-| `Object([(String, Value)])` | Members in input order, with unique names |
+| `List(Array<Value>)` | An ordered array of JSON values |
+| `Object(Array<Tuple<String, Value>>)` | Members in input order, with unique names |
 
 ```monkey
 let json = import("std:json")
@@ -286,7 +286,7 @@ syntax and alternative order. The pattern, text and replacement are
 | Call | Success value inside `Result<_, String>` |
 | --- | --- |
 | `isMatch(pattern, text)` | `Bool` indicating whether a match exists |
-| `captures(pattern, text)` | `[String?]?` with the full match followed by numbered groups, or `None` if there is no match |
+| `captures(pattern, text)` | `Option<Array<Option<String>>>` with the full match followed by numbered groups, or `None` if there is no match |
 | `replaceFirst(pattern, text, literal)` | `String` with one literal substitution, unchanged if there is no match |
 
 ```monkey
@@ -335,7 +335,7 @@ timezone database.
 
 ```monkey
 let t = import("std:time")
-fn delivery(text: String) -> Result<(String, String), String> {
+fn delivery(text: String) -> Result<Tuple<String, String>, String> {
     let start = t.parseInstant(text)?
     let day = t.dateAt(start, t.utc)?
     let finish = t.add(start, t.Duration { seconds: 60 })?
@@ -697,9 +697,9 @@ fn checksum(path: String) -> Result<String, String> {
 checksum("image.bin")
 ```
 
-- `readBytes(path: String) -> Result<[u8], String>` returns an independent
+- `readBytes(path: String) -> Result<Array<u8>, String>` returns an independent
   array with no UTF-8 or newline conversion. An empty file yields `Ok([])`.
-- `writeBytes(path: String, data: [u8]) -> Result<i64, String>` replaces
+- `writeBytes(path: String, data: Array<u8>) -> Result<i64, String>` replaces
   the file with the supplied bytes and returns the byte count on success.
   For example, `fs.writeBytes("word.bin", bytes.u32BE(42))` writes four bytes.
 
