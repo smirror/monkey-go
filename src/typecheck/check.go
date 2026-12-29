@@ -85,6 +85,7 @@ type Result struct {
 }
 
 type checker struct {
+	deferDiscards      []*ast.ExpressionStatement
 	usedNoneBindings map[semantic.BindingID]bool
 	methodBounds map[*ast.TypeExpression]methodBound
 	imports ImportResolver
@@ -121,6 +122,7 @@ type checker struct {
 }
 
 type returns struct {
+	deferBody bool
 	contract bool
 	expected *types.Type
 	values   []*types.Type
@@ -272,6 +274,7 @@ func (c *checker) finish() {
 		}
 		c.nodes[node] = resolved
 	}
+	c.checkDeferDiscards()
 	for id, typ := range c.bindings {
 		c.bindings[id] = c.solver.Resolve(typ)
 	}

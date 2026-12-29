@@ -54,23 +54,36 @@ func (c *compiler) expressionValue(node ast.Expression) {
 	case *ast.FunctionLiteral:
 		c.functionValue(n)
 	case *ast.CallExpression:
-		// The checker still visits unreachable arguments for diagnostics.
-		// Only the non-returning callee/receiver can execute, and there is
-		// no callable signature to lower for the outer operation.
-		if typ.Kind() == types.Never {
-			if field, ok := n.Function.(*ast.FieldExpression); ok && c.nodeType(field.Left).Kind() == types.Never {
-				c.expression(field.Left)
-				return
-			}
-			if c.nodeType(n.Function).Kind() == types.Never {
-				c.expression(n.Function)
-				return
-			}
-		}
-		if !c.conversionCall(n){c.callValue(n)}
+		c.callExpression(n, typ)
 	default:
 		c.collection(node)
 	}
+}
+
+// A non-returning callee or receiver prevents argument evaluation and
+// deferred registration. The outer call has no signature to lower.
+func (c *compiler) callExpression(n *ast.CallExpression, typ *types.Type) {
+	if typ.Kind() == types.Never && c.emitExitingCallee(n) {
+		return
+	}
+	if !c.conversionCall(n) {
+		c.callValue(n)
+	}
+}
+
+func (c *compiler) emitExitingCallee(n *ast.CallExpression) bool {
+	target := n.Function
+	if field, ok := target.(*ast.FieldExpression); ok && c.nodeType(field.Left).Kind() == types.Never {
+		target = field.Left
+	}
+	if c.nodeType(target).Kind() != types.Never {
+		return false
+	}
+	if c.deferredCall == n {
+		c.deferredCall = nil
+	}
+	c.expression(target)
+	return true
 }
 
 func (c *compiler) literal(node ast.Expression) (bytecode.Literal, bool) {

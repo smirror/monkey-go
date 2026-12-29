@@ -28,7 +28,7 @@ func (c *compiler) sessionBuiltinCall(n *ast.CallExpression, name string) {
 		c.fail(n, "invalid %s arity", name)
 		return
 	}
-	c.emit(op, count, n.Span())
+	c.emitInvocation(n, op, count)
 }
 
 func sessionOperation(name string, count int) (bytecode.Opcode, uint32, bool) {

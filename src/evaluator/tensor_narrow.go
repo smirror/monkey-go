@@ -1,17 +1,16 @@
 package evaluator
 
 import (
-	"monkey-go/src/ast"
 	"monkey-go/src/builtin"
 	"monkey-go/src/object"
 	"monkey-go/src/types"
 )
 
-func evalTensorNarrow(node *ast.CallExpression,env *object.Environment)object.Object {
+func evalTensorNarrow(node callSite,env *object.Environment)object.Object {
 	if len(node.Arguments)!=1 { return newError("Tensor.narrow requires one value") }
 	value:=eval(node.Arguments[0],env)
 	if isEvaluationExit(value) { return value }
-	return ApplySequence("narrow",node.TensorNarrowTarget,[]object.Object{value})
+	return node.intrinsic(func() object.Object { return ApplySequence("narrow",node.TensorNarrowTarget,[]object.Object{value}) })
 }
 
 func narrowTensor(value object.Object,target *types.Type)object.Object{

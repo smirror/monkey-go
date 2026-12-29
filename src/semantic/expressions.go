@@ -147,6 +147,7 @@ func (r *resolver) function(node *ast.FunctionLiteral, ctx context) {
 	for _,param:=range node.Parameters {r.typeSyntax(param.Annotation,ctx)}
 	r.typeSyntax(node.ReturnType,ctx)
 	local := r.enterFrame(ctx, FunctionFrame, FunctionScope)
+	local.function = node
 	r.result.Functions[node] = local.scope.info.Frame
 	for _, param := range node.Parameters {
 		id := r.declare(declaration{name: param, kind: ParameterBinding, mutable: param.Mutable}, local)

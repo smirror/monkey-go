@@ -41,6 +41,7 @@ named `mut`, whereas `let mut x = 42` makes `x` mutable.
 | `method`, `impl` | Introduce a method or implementation with a receiver type | `fn impl<T>(x: T) { x }; impl<i64>(42)` |
 | `mut`, `lazy` | Modify bindings or parameters (`lazy` marks a by-name parameter) | `fn(lazy, mut) { lazy + mut }` |
 | `dyn` | Introduce a dynamic interface type such as `dyn Reader` | `let dyn = 42` |
+| `defer` | Register a cleanup call or block in a function | `let defer = 42` |
 | `export` | Publish a top-level declaration from a module | `let export = 42` |
 | `requires`, `ensures` | Introduce function preconditions and postconditions | `let requires = 42` |
 | `quote`, `unquote` | Quote a macro body and splice a parameter inside it | Ordinary names outside the quoted body |
@@ -423,6 +424,73 @@ let mut n = 0;
 let twice = fn(lazy x) { x + x };
 twice(n = n + 1); // 3; n is now 2
 ```
+
+### Deferred cleanup
+
+Inside a function, `defer` registers a call or block for the end of the
+**current block**, not necessarily the end of the function. The statement
+and its cleanup have type Unit. If an operation returns a Result, handle
+it explicitly inside a cleanup block or wrapper function. A standalone
+statement in a cleanup block cannot implicitly discard a Result, even
+when the block ends with `()`.
+
+```monkey
+fn demo() {
+    let mut x = 1;
+    defer print(x);
+    defer {
+        print(x);
+        print("done");
+    }
+    x = 2;
+    ()
+}
+demo() // prints 2, done, 1 on separate lines
+```
+
+- `defer f(args)` evaluates the callee (including any receiver) and eager
+  arguments once, in normal order, **at registration**. Only the outer call
+  is postponed. A `lazy` parameter retains its usual by-name behavior. If
+  evaluation exits before registration completes, the call is not queued.
+- `defer { statements }` registers one cleanup. Its statements run in source
+  order **at exit**, with normal closure capture. A `return`, `break`,
+  `continue` or `?` cannot transfer control out of this block. An inner
+  function or loop can still handle its own control transfers.
+- Registration is a statement, not an expression. Top-level registration,
+  `defer x = 1` and `defer cleanup()?` are invalid. Call a function named
+  `defer` with `defer(x)`. `defer (fn() { print(1) })()` registers the
+  closure call; `defer(fn() { print(1) })()` calls a function named `defer`
+  and then calls its result. Prefer a block to avoid this ambiguity.
+  Macros expand before execution, so place a macro invocation inside a
+  deferred block rather than registering it as a runtime call.
+
+```monkey
+fn visit() {
+    for i in range(3) {
+        defer print(i);
+        if i == 0 { continue }
+        if i == 1 { break }
+    }
+    print("after")
+}
+visit() // prints 0, 1, after
+```
+
+Each executed block (including a branch, match arm or loop iteration) runs
+its registrations exactly once, last first. Normal completion, `return`,
+propagation of `None` or `Err`, and loop transfers unwind only the blocks
+being left, innermost first. Evaluate the result before running cleanups;
+their Unit results do not replace it.
+
+Runtime errors also unwind pending cleanups. A failing cleanup does not
+skip other registrations. The original runtime error, or the first cleanup
+failure if there was none, is reported first. Later failures follow at
+their own source locations. `defer` is not an ownership check or a guarantee
+against nontermination or forced process termination. Cleanup code runs
+synchronously with the same host capabilities and call limits as ordinary
+code. The VM bounds pending registrations and saved operands. Neither
+engine provides a separate time or instruction budget for cleanup. A host
+that terminates execution cannot rely on pending cleanups to run.
 
 ### Functions
 

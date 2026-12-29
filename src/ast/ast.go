@@ -114,8 +114,9 @@ func (rs *ReturnStatement) String() string {
 
 type ExpressionStatement struct {
 	SourceLocation
-	Token      token.Token // 'return' token
+	Token      token.Token
 	Expression Expression
+	Deferred   bool // Expression is a CallExpression registered for block exit.
 }
 
 type BreakStatement struct {
@@ -141,6 +142,14 @@ func (cs *ContinueStatement) String() string       { return cs.Label.controlStri
 func (es *ExpressionStatement) statementNode()       {}
 func (es *ExpressionStatement) TokenLiteral() string { return es.Token.Literal }
 func (es *ExpressionStatement) String() string {
+	if es.Deferred {
+		if call, ok := es.Expression.(*CallExpression); ok {
+			if fn, ok := call.Function.(*FunctionLiteral); ok && fn.DeferBody {
+				return "defer { " + fn.Body.String() + " }"
+			}
+		}
+		return "defer " + es.Expression.String()
+	}
 	if es.Expression != nil {
 		return es.Expression.String()
 	}
@@ -385,6 +394,7 @@ type FunctionLiteral struct {
 	ReturnType     *TypeExpression
 	Contract       *Contract
 	Body           *BlockStatement
+	DeferBody      bool // Synthetic closure for defer { ... }.
 	CheckedSignature *types.Type // lowered callable template; nil in unchecked syntax
 	LocalCaptures []Symbol // immutable selection on a checked function; nil keeps dynamic lookup
 }

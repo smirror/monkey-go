@@ -12,11 +12,11 @@ import (
 // int-sized product to exhaust the interpreter process.
 const maxTensorZeroElements=sequence.MaxDenseElements
 
-func evalTensorZeros(node *ast.CallExpression,env *object.Environment)object.Object{
+func evalTensorZeros(node callSite,env *object.Environment)object.Object{
 	if len(node.Arguments)!=1{return newError("Tensor.zeros requires one shape")}
 	raw:=eval(node.Arguments[0],env)
 	if isEvaluationExit(raw){return raw}
-	return ApplySequence("zeros",node.TensorRankResult,[]object.Object{raw})
+	return node.intrinsic(func() object.Object { return ApplySequence("zeros",node.TensorRankResult,[]object.Object{raw}) })
 }
 
 func tensorZeros(raw object.Object,target *types.Type)object.Object{

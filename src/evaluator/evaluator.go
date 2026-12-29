@@ -49,6 +49,10 @@ func evalNode(node ast.Node, env *object.Environment) object.Object {
 }
 
 func applyFunction(fn object.Object, args []object.Object) object.Object {
+	return applyCallable(fn, args, false)
+}
+
+func applyCallable(fn object.Object, args []object.Object, deferBody bool) object.Object {
 	switch fn := fn.(type) {
 
 	case *object.Function:
@@ -57,6 +61,7 @@ func applyFunction(fn object.Object, args []object.Object) object.Object {
 			return newError("wrong number of arguments. got=%d, want=%d", len(args), len(fn.Parameters))
 		}
 		extendedEnv := extendFunctionEnv(fn, args)
+		extendedEnv.InDeferBody = deferBody
 		evaluated := Eval(fn.Body, extendedEnv)
 		return unwrapReturnValue(evaluated)
 
@@ -101,32 +106,60 @@ func nativeBoolToBooleanObject(input bool) object.Object {
 }
 
 func evalProgram(program *ast.Program, env *object.Environment) object.Object {
-	return unwrapReturnValue(evalStatements(program.Statements, env))
+	return unwrapReturnValue(evalStatements(program.Statements, env, programScope))
 }
 
-func evalBlockStatement(block *ast.BlockStatement, env *object.Environment) object.Object {
-	result := evalStatements(block.Statements, env)
+type statementScope uint8
+
+const (
+	programScope statementScope = iota
+	valueBlock
+	effectBlock
+)
+
+func evalBlockStatement(block *ast.BlockStatement, env *object.Environment, scope statementScope) object.Object {
+	result := evalStatements(block.Statements, env, scope)
 	if result == nil {
 		return UNIT
 	}
 	return result
 }
 
-func evalStatements(nodes []ast.Statement, env *object.Environment) object.Object {
+func evalStatements(nodes []ast.Statement, env *object.Environment, scope statementScope) object.Object {
+	var pending deferredCalls
 	var result object.Object
-	for i := 0; i < len(nodes); i++ {
-		if n, ok := nodes[i].(*ast.LetStatement); ok && n.FunctionGroupSize > 0 {
-			end := i + n.FunctionGroupSize
-			result = declareFunctionGroup(nodes[i:end], env)
-			i = end - 1
-		} else {
-			result = eval(nodes[i], env)
-		}
+	for len(nodes) > 0 {
+		result, nodes = evalNextStatement(nodes, env, scope, &pending)
 		if isEvaluationExit(result) {
-			return result
+			break
 		}
 	}
-	return result
+	return pending.unwind(result)
+}
+
+func evalNextStatement(nodes []ast.Statement, env *object.Environment, scope statementScope, pending *deferredCalls) (object.Object, []ast.Statement) {
+	if size := functionGroupSize(nodes[0]); size > 0 {
+		return declareFunctionGroup(nodes[:size], env), nodes[size:]
+	}
+	stmt, rest := nodes[0], nodes[1:]
+	expr, ok := stmt.(*ast.ExpressionStatement)
+	deferred := ok && expr.Deferred
+	if deferred && scope != programScope {
+		return pending.register(expr, env), rest
+	}
+	result := eval(stmt, env)
+	discarded := len(rest) > 0 || scope == effectBlock
+	if env.InDeferBody && discarded {
+		result = checkDeferDiscard(stmt, result)
+	}
+	return result, rest
+}
+
+func functionGroupSize(stmt ast.Statement) int {
+	if declaration, ok := stmt.(*ast.LetStatement); ok {
+		return declaration.FunctionGroupSize
+	}
+	return 0
 }
 
 // Only checked runs of immutable function literals reach here. Install all
@@ -272,7 +305,7 @@ func evalIfExpression(ie *ast.IfExpression, env *object.Environment) object.Obje
 // preserving all control-flow exits (return, break, continue, diagnostics).
 func evalIfWithoutElse(body *ast.BlockStatement, condition object.Object, env *object.Environment) object.Object {
 	if isTruthy(condition) {
-		result := eval(body, env)
+		result := evalBlockStatement(body, env, effectBlock)
 		if isEvaluationExit(result) {
 			return result
 		}
