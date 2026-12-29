@@ -7,10 +7,10 @@ import (
 
 func TestImplRenderingAndCopy(t *testing.T) {
 	for _, source := range []string{
-		"impl Box { const LIMIT = 42; fn make() { 42 } get(self) { 42 } }",
-		"impl Box<i64> { fn get(self) { 42 } }",
-		"impl<U: Reader> Box<U> { fn get(self) { 42 } }",
-		"impl<U: Reader> Box<U>: Reader { fn read(self) { 42 } }",
+		"impl Box { const LIMIT = 42; make() { 42 } get(self) { 42 } }",
+		"impl Box<i64> { get(self) { 42 } }",
+		"impl<U: Reader> Box<U> { get(self) { 42 } }",
+		"impl<U: Reader> Box<U>: Reader { read(self) { 42 } }",
 	} {
 		decl := parseModifyProgram(t, source).Statements[0].(*ast.ImplStatement)
 		clone := ast.Modify(decl, func(n ast.Node) ast.Node { return n }).(*ast.ImplStatement)

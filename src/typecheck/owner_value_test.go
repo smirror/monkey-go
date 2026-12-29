@@ -39,7 +39,7 @@ func TestTypedSelfInAssociatedFunctions(t *testing.T) {
 	const src = `struct Box<T> { value: T }
 impl Box {
     get(self: Box<T>) -> T { self.value }
-    fn set(mut self: Box<T>, v: T) -> T { self.value = v; self.value }
+    set(mut self: Box<T>, v: T) -> T { self.value = v; self.value }
     read(self) -> T { self.value }
     from(box: Box<T>) -> T { box.value }
     other(x: T, self: Box<T>) -> T { x }
@@ -67,5 +67,5 @@ Box.set(b, Box.get(b)) + b.read()`
 		}
 	}
 	check(0, 9, "get", "self")
-	check(1, 16, "set", "mut self")
+	check(1, 13, "set", "mut self")
 }

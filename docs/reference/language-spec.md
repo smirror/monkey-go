@@ -139,34 +139,26 @@ a function may specify its result after ->. The separate type grammar is:
 
 ```text
 type       = atom { "|" atom }
-atom       = primary { "?" }
-primary    = [ module "." ] name [ "<" type { "," type } [ "," ] ">" ]
+atom       = [ module "." ] name [ "<" type { "," type } [ "," ] ">" ]
            | "Tensor" "<" type "," rankLiteral [ "," ] ">"
            | "dyn" ( contract | "(" contract { "+" contract } ")" )
-           | "[" type [ ";" ] "]"
-           | "{" type ":" type "}"
-           | "(" [ type [ "," [ type { "," type } [ "," ] ] ] ] ")"
+           | "(" type ")"
            | "fn" [ "<" typeParameter { "," typeParameter } [ "," ] ">" ] "(" [ parameter { "," parameter } [ "," ] ] ")" "->" type
 parameter  = [ "lazy" ] type
 typeParameter = name [ ":" contract { "+" contract } ]
 contract   = [ module "." ] name
 ```
 
-Examples: i64, [i64?], {String: [i64?]}, (i64, Bool), i64 | None,
-fn(lazy i64) -> String, (fn(i64) -> i64) | None.
-The collection and Option shorthand is normalized to the existing named type
-constructors: `[T]` = `Array<T>`, `[T;]` = `Matrix<T>`, `{K: V}` = `HashMap<K,V>`,
-`(A, B)` = `Tuple<A,B>`, `T?` = `Option<T>`.
-`Tensor<T,1>` and `Tensor<T,2>` also resolve to `Array<T>` and `Matrix<T>`,
-respectively. These spellings do not introduce new runtime types or nullable references.
-`[T;]` denotes a rectangular rank-two Matrix, not a fixed-length Array.
-`[[T]]` remains an Array of Arrays. `[T; N]` is not a type annotation.
-`()` denotes Unit, `(T)` groups, and `(T,)` denotes a singleton tuple.
-Postfix `?` binds more tightly than union: `T? | U` differs from `(T | U)?`.
-Repeated suffixes nest Option rather than flattening it. A function result
-consumes a full type expression, so `fn()->T?` returns Option while
-`(fn()->T)?` is an optional callable. In value expressions `?` is still
-propagation. Likewise, `fn(i64) -> i64 | None` returns a union, while
+Use named types in all type positions, including generic arguments and
+receivers. Examples: `Array<Option<i64>>`, `HashMap<String, Array<i64>>`,
+`Matrix<i64>`, `Tuple<i64, Bool>`, `Tuple<i64>` and `Unit`.
+Parentheses group a single type. Literal syntax belongs to expressions:
+`let p: Tuple<i64> = (1,)` and `let u: Unit = ()`.
+
+Write `Option<T>` for an optional type; postfix `?` propagates failure in
+an expression. `fn() -> Option<T>` returns an Option, whereas
+`Option<fn() -> T>` is an optional callable. A function result consumes a
+full type expression: `fn(i64) -> i64 | None` returns a union, while
 `(fn(i64) -> i64) | None` is a union of a function and `None`. Editor
 hover text and module signatures use `|` and retain these parentheses.
 `Tensor<T, 1>` and `Tensor<T, 2>` normalize to Array and Matrix respectively. Fixed ranks range from 0 through 64. `Tensor<T>` has runtime rank. `rank()` and `size()` are available for Array, Matrix and
@@ -625,6 +617,9 @@ Err unchanged. result.orElse(fn) calls one only on Err, preserving Ok.
 Arguments are eager, callback bodies conditional; callable type and known
 arity are checked even on inactive branches. Callback diagnostics propagate
 unchanged. In typed functions, postfix `?` can propagate Option/Result failure.
+In expression-prefix position, `?` immediately followed by an identifier
+instead denotes a [typed hole](type-checking.md#typed-holes). It requests
+an expected type and visible bindings, and has no runtime value.
 See [failure propagation](failure-propagation.md) and the checked
 [Option and Result transformations](standard-library.md#option-and-result-transformations).
 There is no try/catch.
@@ -673,7 +668,7 @@ at most 16 MiB per operation. Read returns Ok(text); write returns Ok(byte
 count). Recoverable failures return Err(stable code), never raw OS paths or
 error strings. [Binary file operations](standard-library.md#binary-files)
 in `std:fs` use the same grants with a 1 MiB limit, preserve arbitrary bytes
-as `[u8]` and require checked execution. Writes are non-atomic. Grant only a
+as `Array<u8>` and require checked execution. Writes are non-atomic. Grant only a
 trusted, dedicated directory.
 
 input() / input(prompt) uses the session's single shared line reader. It
@@ -751,8 +746,8 @@ are source dependencies rather than general file-read Results. A syntax
 or macro failure in an imported module retains its first diagnostic and
 source location; runtime failures retain their original source and stack.
 Direct import call sites add frames; callback-invoked imports use the
-ordinary callback diagnostic contract. Plain `check` only parses and
-expands the supplied source. With `--types` the checker resolves granted
+ordinary callback diagnostic contract. Plain `check` parses and expands the
+supplied source and rejects unresolved holes. With `--types` the checker resolves granted
 literal-path imports and checks an immutable export namespace. Checked
 code uses dot access. See [typed modules](typed-modules.md).
 The ordinary unchecked HashMap module rules above remain unchanged.
@@ -921,7 +916,7 @@ explicitly if desired. See [user-defined methods](user-methods.md).
 
 An inherent `impl Type { ... }` block can declare instance methods,
 associated functions and constants. Both inherent and interface `impl`
-blocks accept an optional `fn` before a callable name. `const` is required
+blocks start a callable declaration with its name, not `fn`. `const` is required
 for a constant and is allowed only in a bare inherent block. An inherent
 block with explicit receiver arguments, such as `impl Box<i64>` or
 `impl<T: Reader> Box<T>`, groups one or more instance methods under the

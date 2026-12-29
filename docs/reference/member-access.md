@@ -108,13 +108,13 @@ See [recoverable decimal parsing](fixed-numeric.md#recoverable-decimal-parsing).
 
 A top-level `impl Type { ... }` declares operations belonging to a previously
 declared local nominal type. It does not register an interface conformance.
-Both kinds of `impl` accept `fn get(self)` and `get(self)` interchangeably.
-The optional `fn` does not affect dispatch. `method` introduces a standalone
+In both kinds of `impl`, start with the member name: `get(self)`.
+Do not prefix it with `fn`. `method` introduces a standalone
 receiver declaration, not a member inside a block. In a bare inherent block,
 only an unannotated first parameter of `self` or `mut self` defines an
 instance method. Other functions are associated functions.
 
-A parameter list identifies a callable even without `fn`. A folded binding
+A parameter list identifies a callable. A folded binding
 instead requires `const`: write `const LIMIT = 42`, not `LIMIT = 42`.
 An interface implementation supplies methods, not constants or associated
 functions.
@@ -231,10 +231,10 @@ let f = Box<i64>.apply;
 ```monkey
 interface Reader { read(self) -> i64 }
 struct Number { value: i64 }
-impl Number: Reader { fn read(self) { self.value } }
+impl Number: Reader { read(self) { self.value } }
 struct Box<T> { value: T }
 impl Box<i64> {
-    fn twice(self) -> i64 { self.value * 2 }
+    twice(self) -> i64 { self.value * 2 }
     plus(self, n: i64) -> i64 { self.value + n }
 }
 impl<U: Reader> Box<U> {

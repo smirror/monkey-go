@@ -9,7 +9,7 @@ import (
 )
 
 func TestExplicitImplKeepsReceiverSyntax(t *testing.T) {
-	const source = `impl<U: Reader> Box<U> { fn read(self) { self.value.read() } }`
+	const source = `impl<U: Reader> Box<U> { read(self) { self.value.read() } }`
 	program := parseLocatedProgram(t, source)
 	decl := program.Statements[0].(*ast.ImplStatement)
 	clone := ast.Modify(decl, func(n ast.Node) ast.Node { return n }).(*ast.ImplStatement)
@@ -23,18 +23,17 @@ func TestExplicitImplKeepsReceiverSyntax(t *testing.T) {
 	checkSpanText(t, method.Receiver.Span(), "Box<U>")
 	checkSpanText(t, method.ReceiverParameters[0].Span(), "U: Reader")
 	checkSpanText(t, method.Name.Span, "read")
-	short := parseLocatedProgram(t, strings.Replace(source, "fn read", "read", 1))
-	if short.String() != program.String() {
-		t.Fatal("fn spelling changed the normalized declaration")
+	if clone.String() != program.String() {
+		t.Fatal("copy changed the receiver declaration")
 	}
 }
 
 func TestImplMemberKinds(t *testing.T) {
 	program := parseLocatedProgram(t, `impl Box {
 		const LIMIT = 42;
-		fn make() { Box.LIMIT }
+		make() { Box.LIMIT }
 		get(self: Box) { self.value }
-		fn read(self) { self.value }
+		read(self) { self.value }
 	}`)
 	members := program.Statements[0].(*ast.ImplStatement).Members
 	if len(members) != 4 || !members[0].(*ast.LetStatement).Constant {
@@ -55,7 +54,9 @@ func TestMalformedImplPrefix(t *testing.T) {
 	for _, source := range []string{
 		`impl<T,T> Box<T> { f(self) {} }`, `impl Box<i64, {}`,
 		`impl Box: lib. {}`, `impl Box { const = 42 }`,
-		`impl Box { fn fn read(self) {} }`, `impl Box { fn const X = 1 }`,
+		`impl Box { fn read(self) {} }`, `impl Box { fn make() {} }`,
+		`impl Box: Reader { fn read(self) {} }`, `impl Box { fn const X = 1 }`,
+		`impl<T> Box<T> { fn read(self) {} }`, `impl Box<i64> { fn read(self) {} }`,
 	} {
 		p := New(lexer.New(source))
 		p.ParseProgram()
@@ -71,11 +72,11 @@ func TestImplMemberDiagnostics(t *testing.T) {
 		{`impl Box { LIMIT: i64 = 42 }`, "LIMIT", "use 'const'"},
 		{`impl Box: Reader { const LIMIT = 42 }`, "const", "only methods"},
 		{`impl Box<i64> { const LIMIT = 42 }`, "const", "'impl Box' without type arguments"},
-		{`impl<T> Box<T> { fn make(x:T) { x } }`, "make", "only instance methods"},
+		{`impl<T> Box<T> { make(x:T) { x } }`, "make", "only instance methods"},
 		{`impl Box<i64> { get(self: Box<i64>) { self.value } }`, "self", "unannotated self"},
 		{`impl Box<i64> {}`, "Box", "requires an instance method"},
 		{`impl<T> Box { get(self) { 42 } }`, "Box", "use receiver parameters"},
-		{`impl Box { fn get(x, self) { x } }`, "self", "first parameter"},
+		{`impl Box { get(x, self) { x } }`, "self", "first parameter"},
 		{`impl lib.Box<i64> { get(self) { 42 } }`, "Box", "local nominal"},
 	} {
 		p := New(lexer.New(tc.source))
