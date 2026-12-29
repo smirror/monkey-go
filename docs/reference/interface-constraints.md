@@ -69,9 +69,11 @@ definitions. A matching method alone never implies conformance.
 
 A standalone method uses `method Type.name(self, ...)`. Inside `interface`
 and `impl`, the enclosing declaration supplies its owner, so no method keyword
-is necessary. A separate inherent `impl Type { ... }` block defines type
-members without registering a contract; the explicit interface implementation
-syntax and its conditional receiver rules are unchanged.
+is necessary. In an `impl` block, write `read(self)` just as in the
+interface signature, without a `fn` prefix.
+An [inherent block](member-access.md#choosing-a-receiver) such as
+`impl Type { ... }` or `impl<T: Reader> Box<T> { ... }` defines members
+without registering a contract.
 
 ## Named composition
 

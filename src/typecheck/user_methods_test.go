@@ -69,6 +69,7 @@ func TestTypedMethodReceiver(t *testing.T) {
 	for _, source := range []string{
 		"method Pt.get(self: Pt) { self.x }",
 		"impl Pt: I { get(mut self: Pt) -> i64 { self.x } }",
+		"impl Pt: I { get(self: Pt) -> i64 { self.x } }",
 	} {
 		reject(t, decl+source, "without a type annotation")
 	}

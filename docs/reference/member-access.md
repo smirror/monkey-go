@@ -108,11 +108,16 @@ See [recoverable decimal parsing](fixed-numeric.md#recoverable-decimal-parsing).
 
 A top-level `impl Type { ... }` declares operations belonging to a previously
 declared local nominal type. It does not register an interface conformance.
-Like interface implementations, function definitions omit a redundant
-`fn` or `method` keyword. Only an unannotated first parameter of `self`
-or `mut self` defines an instance method. Other functions are associated
+In both kinds of `impl`, start with the member name: `get(self)`.
+Do not prefix it with `fn`. `method` introduces a standalone
+receiver declaration, not a member inside a block. In a bare inherent block,
+only an unannotated first parameter of `self` or `mut self` defines an
+instance method. Other functions are associated functions.
+
+A parameter list identifies a callable. A folded binding
+instead requires `const`: write `const LIMIT = 42`, not `LIMIT = 42`.
+An interface implementation supplies methods, not constants or associated
 functions.
-A `const` declaration defines a folded associated constant.
 
 ```monkey
 struct Point { x: i64, y: i64 }
@@ -150,8 +155,8 @@ values. Independent types do not inherit the members of their base. Duplicate as
 collisions and collisions with the numeric parse operation are rejected.
 Instance methods remain a separate member category.
 
-The owner must be its bare declared name; all nominal type parameters
-are inherited automatically, in their declaration order.
+With a bare owner name, all nominal type parameters are inherited
+automatically, in their declaration order.
 
 ```monkey
 struct Box<T> { value: T }
@@ -169,10 +174,7 @@ parameters are allowed and cannot shadow inherited ones. An inherited parameter 
 in the body. When the signature omits any owner parameter, select the
 owner explicitly, as in `Box<i64>.size()`. Otherwise ordinary inference remains available.
 Function-local binders must occur in the signature. A value such as
-`let f=Box<i64>.apply` retains any function-local binders. Inherent implementations do not introduce
-conditional or specialized owner syntax: `impl<T> Box<T> { ... }` and
-`impl Box<i64> { ... }` are not accepted. Existing explicit interface
-implementations and standalone instance methods retain their syntax.
+`let f=Box<i64>.apply` retains any function-local binders.
 
 Exporting a nominal type or a generic family from a checked module also
 exports its associated members. The defining closure and the original
@@ -206,14 +208,40 @@ let f = Box<i64>.apply;
 (Box<String>.size(), f(true), f(42))
 ```
 
-Choose the declaration by what it applies to:
+### Choosing a receiver
 
-- Use `impl Box { ... }` to group members that apply to every `Box<T>`.
-  The block inherits `T`; do not repeat the type parameter list.
-- Use a standalone `method Box<i64>.get(self)` for an instance method
-  on a specific receiver. `method<T> Box<T>.get(self)` is also valid
-  when the method applies to the entire family.
+- Use `impl Box { ... }` for the whole family. Associated functions and
+  constants are keyed by the nominal declaration, not by type arguments.
+  Keep them here even when a caller selects `Box<i64>.of` explicitly.
+- Use `method Box<i64>.get(self)` for one instance method, or group methods
+  with the same receiver in `impl Box<i64> { ... }`. With explicit arguments,
+  the block must contain at least one method and accepts only instance methods.
+  A typed first `self` is not silently converted to an instance receiver.
+- Use `impl<U> Box<U>` to name a receiver parameter explicitly or
+  `impl<U: Reader> Box<U>` to constrain it. Each method is checked as a
+  separate `method<U: Reader> Box<U>.name(self)` in the constrained case.
+  The same overlap checks apply: a specialization cannot override a method
+  on the whole family. Use `impl Box` rather than `impl<U> Box` to inherit
+  the owner's parameters.
 - Use `impl Box: Reader` to register conformance for every `Box<T>`,
   `impl<T: Reader> Box<T>: Reader` to require a constraint, or
   `impl Box<i64>: Reader` for one specialization. Declaring a method
   with the same name does not itself register conformance.
+
+```monkey
+interface Reader { read(self) -> i64 }
+struct Number { value: i64 }
+impl Number: Reader { read(self) { self.value } }
+struct Box<T> { value: T }
+impl Box<i64> {
+    twice(self) -> i64 { self.value * 2 }
+    plus(self, n: i64) -> i64 { self.value + n }
+}
+impl<U: Reader> Box<U> {
+    readInner(self) -> i64 { self.value.read() }
+}
+(Box{value: 21}.twice(), Box{value: Number{value: 42}}.readInner())
+```
+
+Here `Box<i64>` has `twice` and `plus`, but not `readInner`. The bound
+checks the **contained value**; the box itself does not implement `Reader`.

@@ -44,10 +44,14 @@ func (c *checker) warnTypedSelf(node *ast.LetStatement, fn *ast.FunctionLiteral)
 	if first.Value != "self" || first.Context != nil {
 		return
 	}
+	receiver := "self"
+	if first.Mutable {
+		receiver = "mut self"
+	}
 	c.result.Warnings = append(c.result.Warnings, diagnostic.Diagnostic{
 		Kind: diagnostic.Warning, Span: first.Token.Span,
-		Message: fmt.Sprintf("typed 'self' declares the associated function '%s.%s'. Rename the parameter to keep this call, or remove its type annotation for an instance method.",
-			node.AssociatedType.Token.Literal, node.AssociatedName.Literal),
+		Message: fmt.Sprintf("typed 'self' declares the associated function '%s.%s'. Rename the parameter and its uses to keep this call, or use '%s' without a type annotation for an instance method called as value.%s(...).",
+			node.AssociatedType.Token.Literal, node.AssociatedName.Literal, receiver, node.AssociatedName.Literal),
 	})
 }
 
