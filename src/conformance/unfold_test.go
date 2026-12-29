@@ -24,7 +24,7 @@ func TestUnfoldTraversal(t *testing.T) {
 	checkValue(t, `let it=Iterator.unfold(0,fn(n){some((none(),n+1))})
 		it.take(1).collect()`, "[None]")
 	checkValue(t, `Iterator<String>.unfold(0,fn(n){none()}).collect()`, "[]")
-	checkValue(t, `fn step<T>(x:T)->(T,T)?{some((x,x))}
+	checkValue(t, `fn step<T>(x:T)->Option<Tuple<T,T>>{some((x,x))}
 		Iterator.unfold("a",step).take(2).collect()`, "[a, a]")
 }
 

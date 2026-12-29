@@ -558,7 +558,7 @@ The equality encoding preserves IEEE signed-zero equality.
 
 Cycles may pass through Array, Matrix, Tensor and supported HashMap
 storage. For example, `fn f(t:Tree){t==t}` verifies with any one of
-`[Tree;]`, `Tensor<Tree>`, `{String:Tree}` or `{i64:Tree}` as the type of
+`Matrix<Tree>`, `Tensor<Tree>`, `HashMap<String, Tree>` or `HashMap<i64, Tree>` as the type of
 `children` in `struct Tree { children: ... }`.
 
 * Within a cycle, an Array is a finite list and a Bool map is a pair of
@@ -578,14 +578,14 @@ storage. For example, `fn f(t:Tree){t==t}` verifies with any one of
   payloads, not insertion order or float bit patterns.
 
 Representability does not guarantee that Z3 can settle a query. For
-`struct Tree { children: {String:Tree} }`, the claim
+`struct Tree { children: HashMap<String, Tree> }`, the claim
 `fn f(x:Tree){x.children.get("猿")==none()}` is false: try
 `f(Tree{children:{"猿":Tree{children:{}}}})`. Z3 4.13.3 and 5.5.0 timed
 out at 10 seconds on this symbolic input. Neither result is a proof.
 
 Cross-width map equality compares membership and payloads at **every**
 mathematical integer key, using list lookup or SMT selection as appropriate.
-For example, `{i64:Tree}` and `{u8:Tree}` can agree at 255, but a present
+For example, `HashMap<i64, Tree>` and `HashMap<u8, Tree>` can agree at 255, but a present
 key 256 in the former has no counterpart in the latter. A recursive union
 requiring comparison of incompatible internal storage (such as a Bool pair
 and an ordered map, or two different dense element layouts) is rejected.

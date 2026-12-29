@@ -11,9 +11,9 @@ const sizeOf = `fn size<T:Sized>(v:T){v.len()};`
 func TestIntrinsicWitnesses(t *testing.T) {
 	checkValue(t, sized+sizeOf+`
 		impl String:Sized{}
-		impl [i64]:Sized{}
-		impl {String:i64}:Sized{}
-		impl (i64,Bool):Sized{}
+		impl Array<i64>:Sized{}
+		impl HashMap<String,i64>:Sized{}
+		impl Tuple<i64,Bool>:Sized{}
 		struct Box{value:i64}
 		impl Box:Sized{len(self){self.value}}
 		(size("雪🌱"),size([1]),size({"a":1}),size((1,true)),size(Box{value:42}))`,
@@ -22,17 +22,17 @@ func TestIntrinsicWitnesses(t *testing.T) {
 		struct Box{value:i64}
 		impl Box:Sized{len(self){self.value}}
 		fn pack<T:Sized>(v:T)->dyn Sized{v}
-		let xs:[dyn Sized]=[pack("雪"),[1,2],Box{value:3}];
+		let xs:Array<dyn Sized>=[pack("雪"),[1,2],Box{value:3}];
 		xs.map(fn(x){x.len()})`, "[1, 2, 3]")
-	checkValue(t, sized+`impl [i64]:Sized{};impl [String]:Sized{}
-		let a:[i64]=[];let b:[String]=[]
+	checkValue(t, sized+`impl Array<i64>:Sized{};impl Array<String>:Sized{}
+		let a:Array<i64>=[];let b:Array<String>=[]
 		let x:dyn Sized=a;let y:dyn Sized=b;let z:dyn Sized=a;
 		(x==z,x==y,x.len(),y.len())`, "(true, false, 0, 0)")
 }
 
 func TestIntrinsicIterable(t *testing.T) {
-	const rows = `interface Rows {iter(self)->Iterator<i64>};impl [i64]:Rows{};impl Range:Rows{};`
-	checkValue(t, rows+sized+`impl [i64]:Sized{}
+	const rows = `interface Rows {iter(self)->Iterator<i64>};impl Array<i64>:Rows{};impl Range:Rows{};`
+	checkValue(t, rows+sized+`impl Array<i64>:Sized{}
 		fn read<T:Rows+Sized>(x:T){x.iter().take(x.len()).collect()}
 		let r:dyn Rows=range(3);
 		(read([4,5]),r.iter().collect(),r.iter().take(1).collect())`,
@@ -90,7 +90,7 @@ func TestIntrinsicImplVisibility(t *testing.T) {
 	for _, source := range []string{
 		`size("abc");impl String:Sized{}`,
 		`impl String:Sized{};type Title String;let title:Title="abc";size(title)`,
-		`impl [i64]:Sized{};size(["abc"])`,
+		`impl Array<i64>:Sized{};size(["abc"])`,
 		`let x:dyn Sized="abc"`,
 	} {
 		assertImplFailure(t, compareChecked(t, sized+sizeOf+"print(0);"+source), "missing explicit impl")
