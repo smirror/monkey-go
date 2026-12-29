@@ -9,19 +9,19 @@ import (
 )
 
 func TestIndexedSlicePropagation(t *testing.T) {
-	const prefix = `fn g(row:i64,i:i64?)->[i64]?{let a=[[1]][row][i?:1/0];some([1])};fn f(){`
+	const prefix = `fn g(row:i64,i:Option<i64>)->Option<Array<i64>>{let a=[[1]][row][i?:1/0];some([1])};fn f(){`
 	for _, tc := range []struct {
 		src   string
 		fault bool
 	}{
-		{`fn g(i:i64?)->[i64]?{let a=[[1]][0][i?:];some([1])};fn f(){g(none())==none() && g(some(0))==some([1])}`, false},
+		{`fn g(i:Option<i64>)->Option<Array<i64>>{let a=[[1]][0][i?:];some([1])};fn f(){g(none())==none() && g(some(0))==some([1])}`, false},
 		{prefix + `g(1,none())==some([1]) && g(0,none())==none() && g(-1,none())==none()}`, false},
 		{prefix + `g(0,some(0))==some([1])}`, true},
-		{`fn g(i:i64)->i64?{let a=[[1]][i][none()?:1/0];some(7)};fn f(){g(0)==none() && g(2)==some(7)}`, false},
-		{`fn g()->i64?{let a=[1][none()?:1/0];some(7)};fn f(){g()==none()}`, false},
-		{`fn g()->i64?{let a=[[1]][0][1/0:none()?];some(7)};fn f(){g()==none()}`, true},
-		{`fn g(i:i64?)->i64?{let a=[[1]][2][i?:];some(1/0)};fn f(){g(none())==none()}`, true},
-		{`fn g(i:i64?)->i64?{let a=[[1]][2][i?:];some(i?)};fn f(){g(none())==none() && g(some(1))==some(1)}`, false},
+		{`fn g(i:i64)->Option<i64>{let a=[[1]][i][none()?:1/0];some(7)};fn f(){g(0)==none() && g(2)==some(7)}`, false},
+		{`fn g()->Option<i64>{let a=[1][none()?:1/0];some(7)};fn f(){g()==none()}`, false},
+		{`fn g()->Option<i64>{let a=[[1]][0][1/0:none()?];some(7)};fn f(){g()==none()}`, true},
+		{`fn g(i:Option<i64>)->Option<i64>{let a=[[1]][2][i?:];some(1/0)};fn f(){g(none())==none()}`, true},
+		{`fn g(i:Option<i64>)->Option<i64>{let a=[[1]][2][i?:];some(i?)};fn f(){g(none())==none() && g(some(1))==some(1)}`, false},
 	} {
 		t.Run(tc.src, func(t *testing.T) {
 			program := tc.src + `;f()`
@@ -56,6 +56,6 @@ func checkSliceResult(t *testing.T, r engine.Result, fault bool) {
 }
 
 func TestSliceHitControlsExit(t *testing.T) {
-	q := build(t, `fn f(row:i64,i:i64?)->[i64]? ensures(r){r.isSome()==((row!=0 && row != -1) || i.isSome())}{let a=[[1]][row][i?:];some([1])}`, verify.Options{Function: "f"})
+	q := build(t, `fn f(row:i64,i:Option<i64>)->Option<Array<i64>> ensures(r){r.isSome()==((row!=0 && row != -1) || i.isSome())}{let a=[[1]][row][i?:];some([1])}`, verify.Options{Function: "f"})
 	checkQuery(t, q, verify.Verified)
 }

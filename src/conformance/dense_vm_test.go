@@ -35,21 +35,21 @@ func TestCheckedDenseSequenceVM(t *testing.T) {
 	}
 }
 
-func TestRankShorthandAndUnionSelection(t *testing.T) {
+func TestFixedRankAndUnionSelection(t *testing.T) {
 	for source, want := range map[string]string{
-		`let t:Tensor<i64>=[1,2;3,4];(Tensor.narrow<[i64;]>(t),Tensor.narrow<[i64]>(t))`: "(Some([1, 2; 3, 4]), None)",
-		`let t:Tensor<i64?>=[some(42)];Tensor.narrow<[i64?]>(t)`:                         "Some([Some(42)])",
-		`let a:[i64]|Tensor<i64>=[1];type(a)`:                                            "ARRAY",
-		`let a:Tensor<i64>|Tensor<String>=[1];type(a)`:                                   "TENSOR",
-		`fn f<T>(t:Tensor<T>)->[T;]?{Tensor.narrow<[T;]>(t)};f([42;])`:                   "Some([42;])",
+		`let t:Tensor<i64>=[1,2;3,4];(Tensor.narrow<Matrix<i64>>(t),Tensor.narrow<Array<i64>>(t))`: "(Some([1, 2; 3, 4]), None)",
+		`let t:Tensor<Option<i64>>=[some(42)];Tensor.narrow<Array<Option<i64>>>(t)`:                "Some([Some(42)])",
+		`let a:Array<i64>|Tensor<i64>=[1];type(a)`:                                                 "ARRAY",
+		`let a:Tensor<i64>|Tensor<String>=[1];type(a)`:                                             "TENSOR",
+		`fn f<T>(t:Tensor<T>)->Option<Matrix<T>>{Tensor.narrow<Matrix<T>>(t)};f([42;])`:            "Some([42;])",
 	} {
 		t.Run(source, func(t *testing.T) { checkValue(t, source, want) })
 	}
 	for source, message := range map[string]string{
 		`let r=ok([1]); let x:Result<Tensor<i64>,Bool>|Result<Tensor<i64>,String>=r`: "ambiguous Tensor widening",
 		`let a=[1];let t:Tensor<i64|String>=a`:                                       "cannot assign",
-		`let a:Tensor<i64>=[1];let x:[i64]=a`:                                        "cannot assign",
-		`let a:Tensor<i64>=[1];Tensor.narrow<[Bool]>(a)`:                             "cannot assign",
+		`let a:Tensor<i64>=[1];let x:Array<i64>=a`:                                   "cannot assign",
+		`let a:Tensor<i64>=[1];Tensor.narrow<Array<Bool>>(a)`:                        "cannot assign",
 	} {
 		got := compareChecked(t, "print(0);"+source)
 		if got.Stdout != "" {

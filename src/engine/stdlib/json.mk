@@ -3,8 +3,8 @@ export enum Value {
     Boolean(Bool),
     Number(String),
     Text(String),
-    List([Value]),
-    Object([(String, Value)])
+    List(Array<Value>),
+    Object(Array<Tuple<String, Value>>)
 }
 
 export fn decode(text: String) -> Result<Value, String> {
