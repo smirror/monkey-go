@@ -9,11 +9,15 @@ import (
 )
 
 func (e *encoder) tensorNumeric(n *ast.CallExpression, receiver, arg term, t *types.Type) (term, error) {
+	op := e.callField(n).Name.Literal
+	switch op {
+	case "add", "sub", "mul", "div":
+		return e.elementwise(n, receiver, arg, op)
+	}
 	left, err := e.tensorInput(n, receiver)
 	if err != nil {
 		return term{}, err
 	}
-	op := e.callField(n).Name.Literal
 	safe := all(receiver.safe, arg.safe)
 	switch op {
 	case "sum", "min", "max":
@@ -23,11 +27,10 @@ func (e *encoder) tensorNumeric(n *ast.CallExpression, receiver, arg term, t *ty
 	if err != nil {
 		return term{}, err
 	}
-	pair := tensorPair{left, right, safe}
-	if op == "matmul" {
-		return e.tensorProduct(t, pair)
+	if op != "matmul" {
+		return term{}, unsupported(n, "unsupported dense arithmetic")
 	}
-	return e.tensorZip(t, pair, op)
+	return e.tensorProduct(t, tensorPair{left, right, safe})
 }
 
 type tensorPair struct {
