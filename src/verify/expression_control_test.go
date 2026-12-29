@@ -44,7 +44,7 @@ func TestExpressionControlZ3(t *testing.T) {
 		{"range failure avoids cutoff", `fn g(x:Option<i64>)->Option<i64>{for i in range(2){x?}; some(1)};fn f(){g(none())==none()}`, "f()", "true", 1, verify.Verified},
 		{"range success owes cutoff", `fn g(x:Option<i64>)->Option<i64>{for i in range(2){x?}; some(1)};fn f(){g(some(1))==some(1)}`, "f()", "true", 1, verify.Failed},
 		{"range arguments", `fn g(x:Option<i64>)->Option<i64>{for i in range(x?,1/0,0){return some(i)}; some(1)};fn f(){g(none())==none()}`, "f()", "true", 1, verify.Verified},
-		{"array iterable", `fn g(x:Option<[i64]>)->Option<i64>{for i in x?{return some(i)};some(0)};fn f(){g(none())==none() && g(some([7,8]))==some(7)}`, "f()", "true", 1, verify.Verified},
+		{"array iterable", `fn g(x:Option<Array<i64>>)->Option<i64>{for i in x?{return some(i)};some(0)};fn f(){g(none())==none() && g(some([7,8]))==some(7)}`, "f()", "true", 1, verify.Verified},
 		{"while let subject", `fn g(x:Option<Option<i64>>)->Option<i64>{while let Some(n)=x?{return some(n)};some(0)};fn f(){g(none())==none() && g(some(none()))==some(0) && g(some(some(4)))==some(4)}`, "f()", "true", 1, verify.Verified},
 		{"short circuit skips state and signal", `fn f(){let mut n=0;for i in range(2){let x=i==1 && (if i==1{n+=3;continue}else{n=9;true});n+=1}; n==4}`, "f()", "true", 2, verify.Verified},
 		{"loop header returns to outer target", `fn f(){let mut n=0;for i in range(3){while (if i==1{break}else{false}){n+=100};n+=1};n==1}`, "f()", "true", 2, verify.Verified},

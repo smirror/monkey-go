@@ -37,7 +37,7 @@ func TestMacroControlZ3(t *testing.T) {
 
 func TestAssignmentControlZ3(t *testing.T) {
 	for _, tc := range []controlCase{
-		{"record path and snapshot", `struct Row{a:[i64],tag:i64};fn g(x:Option<i64>)->Option<Bool>{let mut r=Row{a:[2,3],tag:4};let old=r;let v=(r.a[x?]+=5);some(v==8 && r.a==[2,8] && r.tag==4 && old.a==[2,3])};fn f(){g(none())==none() && g(some(-1))==some(true)}`, "f()", "true", 1, verify.Verified},
+		{"record path and snapshot", `struct Row{a:Array<i64>,tag:i64};fn g(x:Option<i64>)->Option<Bool>{let mut r=Row{a:[2,3],tag:4};let old=r;let v=(r.a[x?]+=5);some(v==8 && r.a==[2,8] && r.tag==4 && old.a==[2,3])};fn f(){g(none())==none() && g(some(-1))==some(true)}`, "f()", "true", 1, verify.Verified},
 		{"record update skipped by break", `struct P{x:i64};fn f(){let mut a=[P{x:1}];for (i,stop) in [(0,true)]{a[i].x+=if stop{break}else{2}};a==[P{x:1}]}`, "f()", "true", 1, verify.Verified},
 		{"assignment payload", `fn g(x:Option<i64>)->Option<i64>{let mut a=0;some((a=x?))};fn f(x:Option<i64>){g(x)==x}`, "f(some(3))", "true", 1, verify.Verified},
 		{"mutation in nested branch", `fn f(n:i64){let mut i=n;let y=1+(if n>0{i=0}else{i=1});i==y-1}`, "f(7)", "true", 1, verify.Verified},
