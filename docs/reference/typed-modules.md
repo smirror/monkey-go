@@ -1,8 +1,8 @@
 # Typed modules
 
 Use `export` before a top-level declaration to publish its name. The
-existing final export map is also supported. Importers use `import(path)`
-with either form. Each export has its own static type.
+existing final export map is also supported. Both forms work with import
+statements and `import(path)`. Each export has its own static type.
 
 ```monkey
 // math.mk
@@ -86,6 +86,33 @@ at runtime. The CLI never installs dependencies or reads a manifest
 implicitly. A separate package file and lock resolver would be useful
 if independent projects need version selection, aliases shared across
 roots or distribution. There is no registry or network lookup.
+
+## Import statements
+
+```monkey
+// utils.mk
+export const n = 9.0
+```
+
+```monkey
+// main.mk
+import std.math as math
+import std.bytes as bytes
+import utils
+from std.math import sqrt
+from std.math import sqrt as squareRoot
+
+print(math.sqrt(utils.n), sqrt(utils.n), squareRoot(utils.n))
+print(bytes.readU32BE(bytes.u32BE(42)))
+```
+
+`import a.b` is shorthand for `let b = import("a/b.mk")`. The last path
+component names the module unless `as` supplies another name. Embedded
+modules such as `std.math` (`"std:math"`) require checked execution.
+
+`from` binds one exported value, optionally renamed with `as`. It accepts
+neither lists nor wildcards. To use an exported type, import the module
+and qualify the type name, for example `geo.Point`.
 
 ## Export and import contract
 
@@ -360,8 +387,8 @@ Analysis-only Go hosts can supply `engine.NewTypeSessionWithModules(options)`,
 which has no runtime environment and cannot execute module initialization.
 The default ungranted analysis API still rejects typed imports.
 
-Unchecked modules continue to return ordinary HashMaps and use
-`lib["member"]` access, preserving the existing dynamic-mode behavior.
+Unchecked local imports return ordinary HashMaps. Use `utils["n"]` after
+`import utils`, or bind `n` directly with `from utils import n`.
 The VM uses the checked namespace and reports unsupported code at compilation.
 
 An exported scalar type

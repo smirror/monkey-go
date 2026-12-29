@@ -42,6 +42,7 @@ named `mut`, whereas `let mut x = 42` makes `x` mutable.
 | `mut`, `lazy` | Modify bindings or parameters (`lazy` marks a by-name parameter) | `fn(lazy, mut) { lazy + mut }` |
 | `dyn` | Introduce a dynamic interface type such as `dyn Reader` | `let dyn = 42` |
 | `defer` | Register a cleanup call or block in a function | `let defer = 42` |
+| `import`, `from`, `as` | Bind a module or one exported value | `import("utils.mk")` |
 | `export` | Publish a top-level declaration from a module | `let export = 42` |
 | `requires`, `ensures` | Introduce function preconditions and postconditions | `let requires = 42` |
 | `quote`, `unquote` | Quote a macro body and splice a parameter inside it | Ordinary names outside the quoted body |
@@ -824,6 +825,22 @@ export fn add(a, b) { a + b }
 let math = import("math.mk");
 print(math["add"](20, 22)); // 42
 ```
+
+```ebnf
+importStmt = ( "import" path | "from" path "import" name ) [ "as" name ] [ ";" ]
+path       = name { "." name }
+```
+
+Import statements have the same scope and name lookup as an immutable
+`let` initialized with an `import` call, including when `import` is
+shadowed. `import a.b` binds `b` to `import("a/b.mk")`. A leading `std.`
+instead selects an embedded module (`std.math` becomes `"std:math"`),
+which requires checked execution. `as` overrides the default binding name.
+
+`from utils import n` binds the single exported value `n`, not the module.
+Types, wildcards and lists are not supported. In unchecked code this local
+import selects the same value as `import("utils.mk")["n"]`; after
+`import utils`, use `utils["n"]`, not `utils.n`.
 
 In checked code, `import(path)` requires one string-literal path. It accepts
 [embedded module names](standard-library.md#embedded-monkey-modules) and,

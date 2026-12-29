@@ -217,6 +217,9 @@ func (p *Parser) parseStatementNode() ast.Statement {
 }
 
 func (p *Parser) parseContextualStatement() ast.Statement {
+	if p.importStart() {
+		return p.parseImportStatement()
+	}
 	if p.deferStart() {
 		return p.parseDeferStatement()
 	}
@@ -228,6 +231,10 @@ func (p *Parser) parseContextualStatement() ast.Statement {
 			return declaration
 		}
 	}
+	return p.parseTypeOrExpressionStatement()
+}
+
+func (p *Parser) parseTypeOrExpressionStatement() ast.Statement {
 	if p.typeDeclarationStart() {
 		return p.parseTypeDeclaration()
 	}

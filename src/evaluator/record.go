@@ -30,6 +30,17 @@ func evalRecordLiteral(node *ast.RecordLiteral, env *object.Environment) object.
 	return record
 }
 
+// Unchecked modules expose a map, not a checked namespace record. Only
+// selective imports get this lookup; ordinary map field access is unchanged.
+func selectImport(exports *object.HashMap, name string) object.Object {
+	key := &object.String{Value: name}
+	pair, ok := exports.Pairs[key.HashKey()]
+	if !ok {
+		return newError("unknown module export %s", name)
+	}
+	return pair.Value
+}
+
 func evalRecordField(node *ast.FieldExpression, env *object.Environment) object.Object {
 	if node.AssociatedOwner!=""{return evalAssociated(node,env)}
 	if node.NumericParseTarget!=nil{return builtin.NumericParser(node.NumericParseTarget)}
@@ -38,6 +49,13 @@ func evalRecordField(node *ast.FieldExpression, env *object.Environment) object.
 	value := eval(node.Left, env)
 	if isEvaluationExit(value) {
 		return value
+	}
+	return lookupRecordField(node, value)
+}
+
+func lookupRecordField(node *ast.FieldExpression, value object.Object) object.Object {
+	if exports, ok := value.(*object.HashMap); ok && node.ImportMember {
+		return selectImport(exports, node.Name.Literal)
 	}
 	record, ok := value.(*object.Record)
 	if !ok {
