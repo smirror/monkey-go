@@ -336,6 +336,9 @@ func (e *encoder) namedCall(n *ast.CallExpression, typ *types.Type, env bindings
 	if binding.Kind == semantic.BuiltinBinding && tagName(binding.Symbol.Name) {
 		return e.tag(n, binding.Symbol.Name, n.Arguments, typ, env)
 	}
+	if cb, local := env[id]; local && cb.typ.Kind() == types.Function {
+		return e.callbackCall(n, cb.typ, env)
+	}
 	return e.directCall(n, e.functions[id], env)
 }
 

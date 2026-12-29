@@ -186,7 +186,7 @@ func (e *encoder) collectionMethod(n *ast.CallExpression, field *ast.FieldExpres
 		return term{}, err
 	}
 	if field.Name.Literal == "map" {
-		return e.tensorMap(n, receiver, t)
+		return e.tensorMap(n, receiver, t, env)
 	}
 	args, err := e.callArguments(n, env)
 	if err != nil {
