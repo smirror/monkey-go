@@ -66,7 +66,7 @@ size (bytes divided by 1024). Medians [min–max]:
 | I KiB | 6768 [6672–6912] | 6752 [6624–6864] | 6848 [6736–6976] |
 | V KiB | 6896 [6752–7008] | 6720 [6672–6832] | 6832 [6688–6960] |
 
-Recommend closing #525 after review. Retain the narrow immediate-operand
+The #525 investigation is closed. Retain the narrow immediate-operand
 and synchronous argument optimizations: the literal benchmark saves 2,000
 allocations per 1,000 iterations on each engine; the row parser saves
 1,802/900 allocations. The variable and capture controls show no allocation
