@@ -11,8 +11,11 @@ import (
 func evalStatement(node ast.Statement, env *object.Environment) object.Object {
 	switch node := node.(type) {
 	case *ast.BlockStatement:
-		return evalBlockStatement(node, env)
+		return evalBlockStatement(node, env, valueBlock)
 	case *ast.ExpressionStatement:
+		if node.Deferred {
+			return newError("defer outside function")
+		}
 		return eval(node.Expression, env)
 	case *ast.LetStatement:
 		return evalLetStatement(node, env)
@@ -54,7 +57,7 @@ func evalExpression(node ast.Expression, env *object.Environment) object.Object 
 	case *ast.Identifier:
 		return evalIdentifier(node, env)
 	case *ast.CallExpression:
-		return evalCallExpression(node, env)
+		return evalCallExpression(callSite{CallExpression: node}, env)
 	case *ast.DynamicExpression:
 		return evalDynamicExpression(node,env)
 	case *ast.SpecializedExpression:
@@ -187,15 +190,15 @@ func declareFunction(node *ast.LetStatement, literal *ast.FunctionLiteral, env *
 	return fn
 }
 
-func evalCallExpression(node *ast.CallExpression, env *object.Environment) object.Object {
+func evalCallExpression(node callSite, env *object.Environment) object.Object {
 	if node.TensorZerosTarget!=nil{return evalTensorZeros(node,env)}
 	if node.TensorNarrowTarget!=nil{return evalTensorNarrow(node,env)}
-	if node.NumericParseTarget!=nil{return evalNumericParse(node.NumericParseTarget,node.Arguments,env)}
+	if node.NumericParseTarget!=nil{return node.evalNumericParse(node.NumericParseTarget,env)}
 	if node.ConversionTarget!=nil {
-		return evalFixedConversion(node,env)
+		return evalFixedConversion(node,node.ConversionTarget,env)
 	}
 	if node.BuiltinTarget!="" {
-		return evalBuiltinConstructor(node.BuiltinTarget,node.Arguments,env)
+		return node.evalBuiltinConstructor(node.BuiltinTarget,env)
 	}
 	if name, ok := node.Function.(*ast.Identifier); ok {
 		if value, handled := evalTypeNameCall(name, node, env); handled {
@@ -209,7 +212,7 @@ func evalCallExpression(node *ast.CallExpression, env *object.Environment) objec
 	return evalResolvedCall(node, function, env)
 }
 
-func evalResolvedCall(node *ast.CallExpression, function object.Object, env *object.Environment) object.Object {
+func evalResolvedCall(node callSite, function object.Object, env *object.Environment) object.Object {
 	if isEvaluationExit(function) {
 		return function
 	}
@@ -224,11 +227,7 @@ func evalResolvedCall(node *ast.CallExpression, function object.Object, env *obj
 	if len(args) == 1 && isEvaluationExit(args[0]) {
 		return args[0]
 	}
-	value := applyFunction(function, args)
-	if traceFunctionCall(function, len(args)) {
-		return withCallFrame(value, node)
-	}
-	return value
+	return node.invoke(function, args)
 }
 
 func traceFunctionCall(function object.Object, argc int) bool {

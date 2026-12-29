@@ -77,7 +77,7 @@ func windowFile(t testing.TB, data []byte) *os.Root {
 	return root
 }
 
-const windowInput = `let fs=import("std:fs");let data=fs.readBytes("data").unwrapOr([]);`
+const windowInput = `import std.fs as fs;let data=fs.readBytes("data").unwrapOr([]);`
 
 func TestByteWindowFileLifetime(t *testing.T) {
 	for _, backend := range windowEngines {
@@ -85,7 +85,7 @@ func TestByteWindowFileLifetime(t *testing.T) {
 			root := windowFile(t, []byte{9, 0, 255, 0, 42, 8})
 			s := backend.new(engine.Options{Files: fileio.Access{Root: root, Read: true}})
 			setup := byteWindow + `
-			let fs=import("std:fs")
+			import std.fs as fs
 			fn load() {
 				let data=fs.readBytes("data").unwrapOr([])
 				part(whole(data),1,4).unwrapOr(whole([]))

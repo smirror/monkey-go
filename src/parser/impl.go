@@ -5,12 +5,14 @@ import (
 	"monkey-go/src/token"
 )
 
-// A following colon distinguishes a grouped receiver from a call on impl.
+// A following colon distinguishes a shorthand type from a subscript,
+// call or record literal on a value named impl.
 func (p *Parser) tryImpl() (ast.Statement, bool) {
 	if p.receiverDeclarationStart() {
 		return p.parseImplDeclaration(), true
 	}
-	if p.peekTokenIs(token.LPAREN) {
+	switch p.peekToken.Type {
+	case token.LBRACKET, token.LBRACE, token.LPAREN:
 		before := p.checkpoint()
 		p.nextToken()
 		receiver := p.parseTypeAtom()

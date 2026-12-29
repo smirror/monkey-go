@@ -19,7 +19,8 @@ preserve known locals and the exact operand stack. Each call resolves
 to one static function. LLVM receives i64 slots, no Monkey heap pointers,
 GC roots or host capabilities. Capturing closures, recursion via captured
 names, lazy parameters, generics, boxed values, arbitrary builtins, I/O,
-break and continue are rejected before launch. There is no fallback.
+`break`, `continue` and `defer` are rejected before JIT or AOT code generation.
+There is no fallback.
 Checked overflow and signed division/remainder faults return an error
 class with the operator location. Full interpreter call traces are outside
 this scalar protocol. Supply a deadline for nonterminating loops.

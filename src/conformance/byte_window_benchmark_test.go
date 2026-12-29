@@ -71,7 +71,7 @@ func BenchmarkByteWindowKeep(b *testing.B) {
 func (f windowFixture) keepIDs(b *testing.B, keep windowVariant) {
 	count := min(128, (2<<20)/f.size)
 	program := byteWindow + `
-	let fs=import("std:fs")
+	import std.fs as fs
 	fn keep(i:i64) {
 		let data=fs.readBytes("data").unwrapOr([])
 		let dense:Tensor<u8>=data
