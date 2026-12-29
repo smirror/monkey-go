@@ -3,6 +3,7 @@ package parser
 import (
 	"monkey-go/src/ast"
 	"monkey-go/src/lexer"
+	"strings"
 	"testing"
 )
 
@@ -47,6 +48,18 @@ func checkSliceCopy(t *testing.T, node *ast.SliceExpression) {
 	}
 	if copyNode.String() != node.String() {
 		t.Fatal("copied slice AST changed")
+	}
+}
+
+func TestSliceStepDiagnostic(t *testing.T) {
+	for _, source := range []string{"a[::2]", "a[1:3:2]", "m[:, 2::-1]"} {
+		p := New(lexer.New(source))
+		p.ParseProgram()
+		d := p.Diagnostics()
+		if len(d) == 0 || !strings.Contains(d[0].Message, "slice steps") {
+			t.Fatalf("%s: %v", source, d)
+		}
+		checkSpanText(t, d[0].Span, ":")
 	}
 }
 

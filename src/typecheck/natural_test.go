@@ -37,7 +37,7 @@ func TestImportedNaturalParameters(t *testing.T) {
 	s := engine.NewTypeSessionWithModules(engine.ModuleOptions{Source: associatedModuleSources{
 		"lib.mk": `struct V<const N>{data:Array<i64> shape(N)}; {"V":V}`,
 	}})
-	checkAssociatedType(t, s, `let lib=import("lib.mk"); let x:lib.V<0>=lib.V{data:[]}; x`, "V<0>")
+	checkAssociatedType(t, s, `import "lib.mk" as lib; let x:lib.V<0>=lib.V{data:[]}; x`, "V<0>")
 	rejectAssociatedType(t, s, `let y:lib.V<1>=x`, "cannot assign")
 }
 

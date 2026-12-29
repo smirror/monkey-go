@@ -121,11 +121,10 @@ func (c *checker) resolveAnnotation(node *ast.TypeExpression) *types.Type {
 	case ast.DynamicType:
 		return types.DynamicInterface(c.resolveConstraint(node.Constraint, types.IntersectDynamicInterfaces))
 	case ast.GroupedType:
-		if len(node.Arguments) != 1 {
-			c.errorAt(node.Span(), "expected one type inside parentheses")
-			return nil
+		if len(node.Arguments) == 1 {
+			return c.annotation(node.Arguments[0])
 		}
-		return c.annotation(node.Arguments[0])
+		return types.UnitType
 	case ast.UnionType:
 		return c.join(c.annotationArguments(node.Arguments)...)
 	case ast.FunctionType:

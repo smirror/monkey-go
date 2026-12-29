@@ -8,7 +8,7 @@ import (
 )
 
 func (c *checker) explicitCall(node *ast.CallExpression, index *ast.IndexExpression, ret *returns) *types.Type {
-	fn := c.explicitSignature(index)
+	fn := c.explicitSignature(index, ret)
 	if fn == nil {
 		return nil
 	}
@@ -16,15 +16,24 @@ func (c *checker) explicitCall(node *ast.CallExpression, index *ast.IndexExpress
 	return c.callFunction(node, fn, ret)
 }
 
-func (c *checker) explicitSignature(index *ast.IndexExpression) *types.Type {
-	name, ok := index.Left.(*ast.Identifier)
-	if !ok {
-		c.errorAt(index.Span(), "explicit type arguments require a named generic function")
+func (c *checker) explicitSignature(index *ast.IndexExpression, ret *returns) *types.Type {
+	if name, ok := index.Left.(*ast.Identifier); ok {
+		id := c.result.Analysis.References[name].Binding
+		s, recursive := c.explicitScheme(id)
+		return c.specializeScheme(index, s, recursive)
+	}
+	// Evaluate the callee's type once, before argument checking. Do not
+	// implicitly unwrap a potentially missing array or map element.
+	poly := c.solver.Resolve(c.expression(index.Left, nil, ret))
+	if poly == nil || poly.Kind() == types.Never {
+		return poly
+	}
+	if poly.Kind() != types.Quantified {
+		c.errorAt(index.Span(), "explicit type arguments require a generic callable, got %s%s", Display(poly), callHint(poly))
 		return nil
 	}
-	id := c.result.Analysis.References[name].Binding
-	s, recursive := c.explicitScheme(id)
-	return c.specializeScheme(index,s,recursive)
+	c.result.polymorphicSources[index.Left] = poly
+	return c.specializeScheme(index, schemeFromQuantified(poly), false)
 }
 
 // Member and bare-name calls share the same quantified binder rules.

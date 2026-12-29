@@ -8,12 +8,7 @@ import (
 )
 
 func (e *encoder) callField(n *ast.CallExpression) *ast.FieldExpression {
-	callee := n.Function
-	if index, ok := callee.(*ast.IndexExpression); ok && e.analysis.TypeApplications[index] {
-		callee = index.Left
-	}
-	field, _ := callee.(*ast.FieldExpression)
-	return field
+	return e.analysis.Calls[n].Field()
 }
 
 // Only checked, pure const declarations are expanded. Their lexical

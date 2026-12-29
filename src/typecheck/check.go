@@ -85,6 +85,7 @@ type Result struct {
 }
 
 type checker struct {
+	deferDiscards      []*ast.ExpressionStatement
 	usedNoneBindings map[semantic.BindingID]bool
 	methodBounds map[*ast.TypeExpression]methodBound
 	imports ImportResolver
@@ -121,6 +122,7 @@ type checker struct {
 }
 
 type returns struct {
+	deferBody bool
 	contract bool
 	expected *types.Type
 	values   []*types.Type
@@ -272,6 +274,7 @@ func (c *checker) finish() {
 		}
 		c.nodes[node] = resolved
 	}
+	c.checkDeferDiscards()
 	for id, typ := range c.bindings {
 		c.bindings[id] = c.solver.Resolve(typ)
 	}
@@ -366,7 +369,7 @@ func (r *Result) FunctionTemplate(fn *ast.FunctionLiteral) *types.Type {
 // explicit receiver for user methods and interface calls.
 func (r *Result) CallSignature(node *ast.CallExpression) *types.Type {
 	if !canLower(r) {return nil}
-	return r.callSignatures[node]
+	return r.Analysis.Calls[node].Signature
 }
 
 // AssociatedLayout identifies an owner selected independently of a callable signature.

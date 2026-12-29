@@ -17,7 +17,7 @@ fn mono(x:i64){x}
 {"Choice":Choice,"Box":Box,"identity":identity,"keep":keep,"inferred":inferred,"mono":mono,"values":[42],"functions":(fn(x:i64){x},fn(x:i64){x+1})}
 `}
 	s:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:files}})
-	executeTypedWant(t,s,`let lib=import("lib.mk"); type(lib.identity<u8>(42))`,"U8")
+	executeTypedWant(t,s,`import lib as lib; type(lib.identity<u8>(42))`,"U8")
 	executeTypedWant(t,s,`let u8="shadow"; type(lib.identity<u8>(42))`,"U8")
 	executeTypedWant(t,s,`let c=lib.Choice<u8>.Value(42); match c{lib.Choice<u8>.Empty=>"empty",lib.Choice<u8>.Value(v)=>type(v)}`,"U8")
 	executeTypedWant(t,s,`let c=lib.Choice<u8>.Empty; match c{lib.Choice<u8>.Empty=>42,lib.Choice<u8>.Value(v)=>i64(v)}`,"42")
@@ -52,7 +52,7 @@ fn mono(x:i64){x}
 
 func TestMemberBracketDoesNotCaptureUnusedValueAlternative(t *testing.T) {
 	a:=NewTypeSessionWithModules(ModuleOptions{Source:memoryModules{"lib.mk":`fn identity<T>(x:T){x}; {"identity":identity}`}})
-	result:=a.Analyze("entry.mk",`let lib=import("lib.mk"); let u8=7; fn f(){lib.identity<u8>(42)}; f()`)
+	result:=a.Analyze("entry.mk",`import lib as lib; let u8=7; fn f(){lib.identity<u8>(42)}; f()`)
 	if len(result.Diagnostics)!=0 {t.Fatal(result.Diagnostics)}
 	shadow:=result.Analysis.Program.Statements[1].(*ast.LetStatement).Name
 	id:=result.Analysis.Declarations[shadow]
