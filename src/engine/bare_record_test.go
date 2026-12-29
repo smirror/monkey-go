@@ -15,5 +15,5 @@ func TestBareRecordLiteralExecution(t *testing.T) {
 func TestBareRecordModuleQualifier(t *testing.T) {
 	files:=memoryModules{"lib.mk":"struct Box<T>{value:T}; {\"Box\":Box}"}
 	s:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:files}})
-	executeTypedWant(t,s,"let lib=import(\"lib.mk\");lib.Box<i64>{value:42}.value","42")
+	executeTypedWant(t,s,"import lib as lib;lib.Box<i64>{value:42}.value","42")
 }

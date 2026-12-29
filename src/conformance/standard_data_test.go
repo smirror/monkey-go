@@ -5,9 +5,9 @@ import (
 	"testing"
 )
 
-const mathModule = `let math=import("std:math");`
-const bytesModule = `let b=import("std:bytes");`
-const csvModule = `let csv=import("std:csv");`
+const mathModule = `import std.math as math;`
+const bytesModule = `import std.bytes as b;`
+const csvModule = `import std.csv as csv;`
 
 func TestStandardMath(t *testing.T) {
 	checkValue(t, mathModule+`let f=math.sqrt; [0.0,4.0,9.0].map(f)`, "[Ok(0.0), Ok(2.0), Ok(3.0)]")
@@ -35,7 +35,7 @@ func TestStandardBytes(t *testing.T) {
 
 func TestStandardCSV(t *testing.T) {
 	checkValue(t, csvModule+`csv.decode("a,b\r\n\"x,y\",\"a\r\nb\"\r\n")`, "Ok([[a, b], [x,y, a\nb]])")
-	checkValue(t, csvModule+`fn round(xs:Array<Array<String>>)->Result<Array<Array<String>>,String>{csv.decode(csv.encode(xs)?)}
+	checkValue(t, csvModule+`fn round(xs:[[String]])->Result<[[String]],String>{csv.decode(csv.encode(xs)?)}
 		let rows=[["先頭"],[""],["a,b"],["x\"y"],["z\nx"]];round(rows)==csv.decode("\"先頭\"\n\"\"\n\"a,b\"\n\"x\"\"y\"\n\"z\nx\"\n")`, "true")
 	checkValue(t, csvModule+`(csv.encode([[]]),csv.encode([["x"],["y","z"]]),csv.decode("\"oops"),csv.decode("a,b\nc\n"))`, "(Err(row_width), Err(row_width), Err(invalid_csv), Err(row_width))")
 	checkValue(t, csvModule+`(csv.encode([]),csv.decode(""),csv.decode("\n\na\n\n"))`, "(Ok(), Ok([]), Ok([[a]]))")
@@ -56,10 +56,10 @@ func TestStandardDataDiagnostics(t *testing.T) {
 }
 
 func TestStandardFileBoundaries(t *testing.T) {
-	checkValue(t, `let fs=import("std:fs");let load=fs.readBytes;(load("x"),fs.writeBytes("x",[42]))`, "(Err(permission_denied), Err(permission_denied))")
+	checkValue(t, `import std.fs as fs;let load=fs.readBytes;(load("x"),fs.writeBytes("x",[42]))`, "(Err(permission_denied), Err(permission_denied))")
 	checkValue(t, `fn fsReadBytes(x:i64){x+1};fsReadBytes(41)`, "42")
 	for _, call := range []string{`fs.readBytes(1)`, `fs.writeBytes("x",[256])`, `fs.writeBytes("x",[i64(2)])`, `fsReadBytes("x")`, `fs.fsWriteBytes("x",[0])`} {
-		got := compareChecked(t, `print("hidden");let fs=import("std:fs");`+call)
+		got := compareChecked(t, `print("hidden");import std.fs as fs;`+call)
 		if len(got.Diagnostics) == 0 || got.Stdout != "" {
 			t.Fatal(call, got)
 		}

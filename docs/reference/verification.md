@@ -146,7 +146,9 @@ unsigned mathematical value. Shifts check both count bounds. Left shift
 must round-trip through the corresponding right shift to rule out overflow.
 A reachable invalid shift is a counterexample even when its result is unused.
 
-Unbounded recursion and loops, escaping references, nonlocal mutation, I/O,
+The CLI and `verify.Build` reject unbounded recursion and loops. See the
+[opt-in induction API](#induction-and-termination) for the exception.
+Escaping references, nonlocal mutation, I/O,
 calls through unknown function values, open generic targets and other unsupported expressions are
 rejected, including in unreachable branches. Verification is for the selected
 function under its input assumptions, not for module initialization, arbitrary
@@ -173,6 +175,74 @@ Save this as `double.mk`. Run
 the equality where the result fits in i64. Omitting `--requires fits`
 exposes overflow. As in the caller, local mutation requires the explicit
 loop/state bound; nonlocal mutation and I/O remain unsupported.
+
+## Induction and termination
+
+The Go API `verify.BuildInduction` uses the same successful type analysis,
+contract selection and `verify.Solve` as ordinary verification. Leave both
+unfolding bounds zero. Supply proof functions as ordinary Monkey code;
+the verifier does not infer them or change program execution.
+
+```monkey
+fn count(n: i64) -> i64 requires { n >= 0 } ensures(r) { r == n } {
+    let mut i = 0
+    while i < n { i += 1; }
+    i
+}
+fn bounds(n: i64, i: i64) { i >= 0 && i <= n }
+fn left(n: i64, i: i64) { n - i }
+```
+
+```go
+checked := engine.AnalyzeTypes("count.mk", source)
+q, err := verify.BuildInduction(checked, verify.Options{Function: "count"},
+    verify.Induction{Invariant: "bounds", Decreases: "left"})
+if err != nil { return err }
+result, err := verify.Solve(ctx, q) // require err == nil and result.Status == verify.Verified
+```
+
+The Bool invariant and integer measure take the target parameters followed
+by all mutable prefix locals in declaration order. Initialization must be
+safe and establish the invariant. The verifier then replaces **every** such
+cell with a fresh value of its declared width. At any head satisfying the
+invariant, the guard and nonnegative measure must be safe. A true guard
+requires a safe body, preservation of the invariant and a strictly smaller
+nonnegative measure. A false guard requires a safe suffix and the target's
+postcondition. This proves `count` for all nonnegative i64 inputs. Changing
+`i += 1` to `i += 0` fails strict decrease.
+
+For direct recursion, omit `Invariant` and supply a measure of the target
+parameters alone. Use `verify.Options{Function: "copyN"}` and
+`verify.Induction{Decreases: "size"}` for this separate example:
+
+```monkey
+fn copyN(n: u64) -> u64 ensures(r) { r == n } {
+    if n == 0 { 0 } else { 1 + copyN(n - 1) }
+}
+fn size(n: u64) { n }
+```
+
+The measure must be safe and nonnegative throughout the precondition.
+Every executed self-call must have safe arguments, meet the precondition
+and strictly decrease the measure. Only for such smaller inputs may the
+proof assume that a fresh result satisfies the postcondition (including
+`Prove`). The body must be safe and establish the postcondition for every
+result so allowed. This checks the base case too. The example verifies for
+all u64 inputs; `copyN(n)` instead of `copyN(n - 1)` fails termination.
+
+- Targets have immutable eager integer or Bool parameters and integer or Bool
+  results. Loop induction handles a `let` prefix, one top-level plain `while`
+  with integer or Bool cells, then a value-producing suffix. No nested loops,
+  `break`, `continue` or early returns in this form. Recursive induction does
+  not cover mutual recursion, loops or structural recursion on data. Proof
+  functions and other callees must translate without loops or recursion.
+- Only UNSAT proves the obligations. A SAT model can include an unreachable
+  `head.*` state or a `call.*` value permitted by a weak contract. It need
+  not replay as a concrete execution. Empty preconditions are still vacuous.
+  Termination is in the checked semantics, not a guarantee of stack space,
+  memory or a time budget on a particular engine.
+- Run `MONKEY_REQUIRE_Z3=1 go test -count=1 ./src/verify -run TestInduction`
+  for both proofs, failed 32-step unfoldings and falsification cases.
 
 ## Bounded recursion
 

@@ -25,7 +25,7 @@ func TestOrdinaryRefNameAndReadWriteMethods(t *testing.T){
 
 func TestRefUnavailableInModule(t *testing.T){
 	s:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:memoryModules{"bad.mk":`let x=ref(1); {"x":x}`}}})
-	r:=s.Execute("caller.mk",`import("bad.mk")`)
+	r:=s.Execute("caller.mk",`import bad as bad`)
 	if r.Value!=nil || len(r.Diagnostics)==0{t.Fatalf("expected module failure: %+v",r)}
 	for _,d:=range r.Diagnostics{
 		if strings.Contains(d.Message,"identifier not found: ref") && d.Span.Source!=nil && d.Span.Source.Name=="bad.mk"{return}

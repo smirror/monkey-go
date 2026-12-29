@@ -74,6 +74,15 @@ require a definite mode. By-name arguments are analyzed even if
 not forced, so an unused missing identifier is not statically accepted.
 These are conservative checker boundaries, not changes to dynamic execution.
 
+## Checked call operations
+
+Only the final successful type check normalizes `Analysis.Calls`. Consumers
+use the selected kind, callee, binding and signature rather than deciding
+from bracket syntax or a member name. The original call remains the key for
+source spans and ordered operands; `Origin` links lexical macro expansions.
+See [checked calls](../../docs/design/checked-calls.md) for the consumer
+boundaries, measurements and migration decision.
+
 ## Session state and diagnostics
 State snapshots keep definite/ambiguous root names, builtin identities,
 global slot counters and earlier globals referenced by existing closures.

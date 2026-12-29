@@ -36,7 +36,7 @@ func (p *Parser) parseDeclaredFunction(open token.Token) *ast.FunctionLiteral {
 	if open.Type == token.FUNCTION {
 		contract = p.parseContract(header)
 	}
-	body := p.parseCallableBody()
+	body := p.parseCallableBody(functionBody)
 	if body == nil { return nil }
 	fnToken := open
 	fnToken.Type, fnToken.Literal = token.FUNCTION, "fn"

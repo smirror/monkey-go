@@ -54,7 +54,7 @@ type updateTarget struct {
 }
 
 func (e *encoder) assignment(n *ast.InfixExpression, t *types.Type, env bindings) (term, error) {
-	if e.maxLoopIterations == 0 {
+	if !e.localState() {
 		return term{}, unsupported(n, "assignment requires explicit local-state verification")
 	}
 	target, err := e.captureTarget(n, env)
