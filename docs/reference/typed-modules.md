@@ -162,6 +162,21 @@ and qualify the type name, for example `geo.Point`.
 
 ## Public type names
 
+Shorten the **module qualifier** without creating a new type:
+
+```monkey
+import std.time as other_mod
+let m = other_mod
+let zone: m.Timezone = other_mod.utc
+zone.minutes
+```
+
+This is a normal lexical binding: it can shadow an earlier `m`, does not
+inject any exported names into the surrounding scope, and does not reload
+the module. Prefer `import std.time as m` directly when possible. By contrast,
+`type Zone m.Timezone` creates a distinct type, so `let z: Zone = m.utc`
+is an error. There is no selective type import or unqualified type alias.
+
 Marking a type declaration with `export` or naming a bare declared type in
 the final export map publishes its type name,
 without creating a runtime value. Concrete structs, enums, independent

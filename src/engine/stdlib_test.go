@@ -8,6 +8,22 @@ import (
 	"testing"
 )
 
+func TestBytesExportOrder(t *testing.T) {
+	s := NewTypeSessionWithModules(ModuleOptions{})
+	result := s.Analyze("main.mk", `import std.bytes as b; b.u32LE(42)`)
+	if len(result.Diagnostics) > 0 {
+		t.Fatal(result.Diagnostics)
+	}
+	var names []string
+	for _, item := range s.ModuleExports(s.CheckedModules()[0].Layout) {
+		names = append(names, item.Name)
+	}
+	want := []string{"encodeUTF8", "decodeUTF8", "sha256", "u32LE", "u32BE", "readU32LE", "readU32BE"}
+	if !slices.Equal(names, want) {
+		t.Fatalf("std:bytes export order: %v", names)
+	}
+}
+
 func TestStandardModuleCache(t *testing.T) {
 	host := &countingModuleSource{reads: map[string]int{}, files: memoryModules{
 		"std:seq":    `{"wrong":true}`,
