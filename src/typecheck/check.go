@@ -62,6 +62,7 @@ type Result struct {
 	Imports     map[*ast.CallExpression]*types.Type // resolved static imports, including forward references
 	Type        *types.Type
 	Diagnostics []diagnostic.Diagnostic
+	Holes       []TypedHole // in source order, even though an incomplete program has no Next
 	Warnings    []diagnostic.Diagnostic // Non-fatal, separate from the execution gate.
 	Operations  map[*ast.InfixExpression]types.Operation
 	CallModes   map[*ast.CallExpression][]semantic.ArgumentMode
@@ -104,6 +105,7 @@ type checker struct {
 	order              []ast.Node
 	solver             types.Solver
 	pendingOperators   []pendingOperator
+	holes              map[*ast.HoleExpression]TypedHole
 	returnUses         *returnUses
 	exitHints          recursiveExitHints
 	inputShapes        map[inputKey]*types.Type
@@ -199,6 +201,7 @@ func (r *memberModeReconciliation) checkPass(program *ast.Program, previous *Sta
 	normal := c.statements(program.Statements, ret)
 	result.Type = c.join(append(ret.values, normal)...)
 	c.finishOperators()
+	c.reportHoles()
 	c.finish()
 	r.exits.found = c.exitHints.found
 	if !maps.Equal(r.exits.known, r.exits.found) {

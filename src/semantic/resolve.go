@@ -16,6 +16,7 @@ type resolver struct {
 }
 
 type context struct {
+	spacedTypeArgument *ast.Identifier // diagnostic only; never changes lookup
 	origin   *MacroOrigin
 	contract bool // only parameters and the postcondition result are in scope
 	scope    *scope

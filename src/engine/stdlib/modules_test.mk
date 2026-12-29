@@ -39,12 +39,12 @@ fn test_csv() -> Result<Unit, String> {
 }
 
 fn test_json() -> Result<Unit, String> {
-    let text = "[null,9007199254740993,-0.00E+2]"
+    let text = `{"name":"言語","data":[null,9007199254740993,-0.00E+2]}`
     test.equal(json.encode(json.decode(text)?)?, text)
 }
 
 fn test_regex() -> Result<Unit, String> {
-    test.assert(regex.isMatch("^\\p{Han}+$", "言語")?, "expected Han text")?
+    test.assert(regex.isMatch(`^\p{Han}+$`, "\u{8A00}語")?, "expected Han text")?
     let groups: [String?] = [some("x"), none(), some("")]
     test.equal(regex.captures("(a)?x()", "x")?, some(groups))?
     test.equal(regex.replaceFirst("x", "xx", "$1")?, "$1x")

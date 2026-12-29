@@ -85,6 +85,10 @@ func (r *resolver) lookup(name *ast.Identifier, ctx context) BindingID {
 	if id = r.state.builtins[name.Value]; id != 0 {
 		return id
 	}
+	if name == ctx.spacedTypeArgument {
+		r.errorAt(name.Span(), "identifier not found: %s; for a generic call remove the space before '<' (a space starts a comparison)", name.Value)
+		return 0
+	}
 	r.errorAt(name.Span(), "identifier not found: %s", name.Value)
 	return 0
 }

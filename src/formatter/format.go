@@ -81,12 +81,15 @@ func compactPositions(program *ast.Program) map[int]bool {
 		switch e := n.(type) {
 		case *ast.PrefixExpression:
 			tight[e.Token.Span.Start.Offset] = true
+		case *ast.HoleExpression:
+			tight[e.Token.Span.Start.Offset] = true
 		case *ast.HashMapLiteral:
 			tight[e.Token.Span.Start.Offset] = true
 		case *ast.SliceExpression:
 			tight[e.Token.Span.Start.Offset] = true
 		case *ast.TypeExpression:
-			if e.Shorthand {
+			// Only map braces need compact spacing; a type's ? is postfix.
+			if e.Shorthand && spelling(e.Token) == token.LBRACE {
 				tight[e.Token.Span.Start.Offset] = true
 			}
 		}
@@ -188,8 +191,12 @@ func (f *printer) space(t token.Token, compact token.TokenType) bool {
 	}
 	prev := f.prev.Type
 	switch next {
-	case token.EOF, token.COMMA, token.SEMICOLON, token.RPAREN, token.RBRACKET, token.QUESTION, token.DOT, token.COLON, token.INTERP_END, token.INTERP_MIDDLE, token.FORMAT_SPEC:
+	case token.EOF, token.COMMA, token.SEMICOLON, token.RPAREN, token.RBRACKET, token.DOT, token.COLON, token.INTERP_END, token.INTERP_MIDDLE, token.FORMAT_SPEC:
 		return false
+	case token.QUESTION:
+		if !f.tight[t.Span.Start.Offset] {
+			return false
+		}
 	case token.RBRACE:
 		return prev != token.LBRACE && compact != token.LBRACE
 	case token.LPAREN, token.LBRACKET:
@@ -207,7 +214,7 @@ func (f *printer) spaceAfter(next, compact token.TokenType) bool {
 		return next == token.LBRACE
 	case "", token.LPAREN, token.LBRACKET, token.DOT:
 		return false
-	case token.LBRACE, token.MINUS, token.BANG, token.COMPLEMENT:
+	case token.LBRACE, token.MINUS, token.BANG, token.COMPLEMENT, token.QUESTION:
 		return !f.tight[f.prev.Span.Start.Offset]
 	case token.COLON:
 		return compact != token.LBRACKET

@@ -8,8 +8,8 @@ unsupported operations in unchecked mode.
 | --- | --- |
 | [`fmt`](source-tools.md#formatting) | Parse and format without expanding macros or running the program |
 | [`test`](source-tools.md#running-tests) | Run each test in a fresh checked interpreter or, with `--engine=vm`, a checked VM |
-| `check` | Parse and expand macros without running the program |
-| `check --types` | Also resolve names, types and granted literal module dependencies |
+| `check` | Parse, expand macros and reject unresolved holes without running the program |
+| `check --types` | Also resolve names, types and granted literal module dependencies; report [typed hole](type-checking.md#typed-holes) contexts |
 | [`check --modules`](typed-modules.md#inspecting-a-project) | Type check and report the reachable modules, source hashes and exports |
 | `run`, `repl`, no subcommand | Unchecked interpreter, with the REPL when no subcommand is given |
 | `run --types`, `repl --types` | Checked interpreter |
