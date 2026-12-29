@@ -55,8 +55,11 @@ func (p *Parser) parseType() *ast.TypeExpression {
 
 func (p *Parser) parseTypeAtom() *ast.TypeExpression {
 	atom := p.parseTypePrimaryQualified(true)
+	if atom == nil {
+		return nil
+	}
 	// A separate ?name can start the next statement; never consume it here.
-	if atom != nil && p.peekTokenIs(token.QUESTION) && p.curToken.Span.End.Offset == p.peekToken.Span.Start.Offset {
+	if p.peekTokenIs(token.QUESTION) && p.curToken.Span.End.Offset == p.peekToken.Span.Start.Offset {
 		p.addError("use Option<T> for an optional type", p.peekToken)
 		return nil
 	}

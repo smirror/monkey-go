@@ -1,9 +1,20 @@
 package typecheck_test
 
-import "testing"
+import (
+	"strings"
+	"testing"
+
+	"monkey-go/src/ast"
+	"monkey-go/src/lexer"
+	"monkey-go/src/parser"
+	"monkey-go/src/typecheck"
+)
 
 func TestNamedCollectionTypeIdentity(t *testing.T) {
 	for _, tc := range []struct{ source, want string }{
+		{`let u:(Unit)=(); u`, "Unit"},
+		{`let xs:(Array<(i64)>)=[42]; xs`, "Array<i64>"},
+		{`let f:(fn()->Unit)=fn(){()}; f()`, "Unit"},
 		{`let a:Array<i64>=[42]; let b:Tensor<i64,1>=a; b`, "Array<i64>"},
 		{`let a:Tensor<i64,1>=[42]; let b:Array<i64>=a; b`, "Array<i64>"},
 		{`let a:Tensor<i64,2>=[1;2]; let b:Matrix<i64>=a; b`, "Matrix<i64>"},
@@ -35,4 +46,36 @@ func TestNamedCollectionTypeIdentity(t *testing.T) {
 	reject(t, `let x:Tensor<i64,1>=[1;2]`, "cannot assign")
 	reject(t, `let x:Matrix<i64>=[[1,2],[3,4]]`, "cannot assign")
 	reject(t, `let x:Array<Array<i64>>=[1,2;3,4]`, "cannot assign")
+}
+
+// Clients can pass an AST to Check without going through the source parser.
+// An empty group must not silently become Unit, nor can a named collection
+// acquire a rank by carrying the Tensor-specific metadata.
+func TestNamedTypeASTValidation(t *testing.T) {
+	for _, tc := range []struct {
+		name, source, message string
+		modify                func(*ast.TypeExpression)
+	}{
+		{"empty group", "let x:(Unit)=()", "expected one type inside parentheses", func(a *ast.TypeExpression) { a.Arguments = nil }},
+		{"tuple as group", "let x:(i64)=1", "expected one type inside parentheses", func(a *ast.TypeExpression) { a.Arguments = append(a.Arguments, a.Arguments[0]) }},
+		{"rank on array", "let x:Array<i64>=[1]", "invalid type arguments for Array", func(a *ast.TypeExpression) { a.TensorRank = "1" }},
+		{"invalid rank", "let x:Tensor<i64>=[1]", "invalid type arguments for Tensor", func(a *ast.TypeExpression) { a.TensorRank = "65" }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := parser.New(lexer.New(tc.source))
+			program := p.ParseProgram()
+			if d := p.Diagnostics(); len(d) > 0 {
+				t.Fatal(d)
+			}
+			ann := program.Statements[0].(*ast.LetStatement).Name.Annotation
+			tc.modify(ann)
+			got := typecheck.Check(program, nil)
+			if got.Next != nil {
+				t.Fatal("malformed annotation produced an accepted type state")
+			}
+			if len(got.Diagnostics) == 0 || !strings.Contains(got.Diagnostics[0].Message, tc.message) {
+				t.Fatalf("expected %q, got %v", tc.message, got.Diagnostics)
+			}
+		})
+	}
 }

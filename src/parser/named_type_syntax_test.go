@@ -80,6 +80,10 @@ func TestMalformedCollectionTypes(t *testing.T) {
 		"let x: {i64, Bool} = {}", "let x: (?,) = (1,)",
 		"let x: (i64,,) = (1,)", "let x: ?i64 = 1",
 		"fn() -> {}", "let x: [i64 = []", "impl [i64]: Sized {}", "impl {String:i64}: Sized {}",
+		"let x: (Array<i64> = []", "let x: fn<i64>Array<i64> = 1",
+		"let x: fn(lazy [i64])->Unit = 1", "impl<T,T> Box<T>: Sized {}",
+		"impl Array<i64?>: Sized {}", "impl Array<i64>: lib. {}",
+		"impl Matrix<i64>: Sized { size(self) -> () {} }",
 	} {
 		p := New(lexer.New(source))
 		p.ParseProgram()
