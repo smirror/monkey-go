@@ -42,17 +42,36 @@ func TestLowerDeferredCallAndBlock(t *testing.T) {
 	for _, i := range []int{1, 2} {
 		stmt := body(program)[i].(*ast.ExpressionStatement)
 		original := body(checked.Analysis.Program)[i].(*ast.ExpressionStatement)
-		if !stmt.Deferred || stmt == original || stmt.Span() != original.Span() {
-			t.Fatal("lost defer registration or source location")
+		if !stmt.Deferred || stmt == original {
+			t.Fatal("expected a fresh defer registration")
+		}
+		if stmt.Span() != original.Span() {
+			t.Fatal("lost defer source location")
 		}
 	}
-	call := body(program)[1].(*ast.ExpressionStatement).Expression.(*ast.CallExpression)
-	if _, ok := call.Function.(*ast.Identifier); !ok || call.CheckedSignature == nil || !call.CheckedSignature.Parameters()[0].ByName {
+	checkDeferredLazyCall(t, body(program)[1])
+	checkDeferredClosure(t, body(program)[2])
+}
+
+func checkDeferredLazyCall(t *testing.T, stmt ast.Statement) {
+	t.Helper()
+	call := stmt.(*ast.ExpressionStatement).Expression.(*ast.CallExpression)
+	if _, ok := call.Function.(*ast.Identifier); !ok {
+		t.Fatal("expected a specialized identifier")
+	}
+	if call.CheckedSignature == nil || !call.CheckedSignature.Parameters()[0].ByName {
 		t.Fatal("lost specialized lazy call")
 	}
-	block := body(program)[2].(*ast.ExpressionStatement).Expression.(*ast.CallExpression).Function.(*ast.FunctionLiteral)
-	if !block.DeferBody || block.CheckedSignature == nil || len(block.LocalCaptures) != 1 || block.LocalCaptures[0].Name != "x" {
+}
+
+func checkDeferredClosure(t *testing.T, stmt ast.Statement) {
+	t.Helper()
+	block := stmt.(*ast.ExpressionStatement).Expression.(*ast.CallExpression).Function.(*ast.FunctionLiteral)
+	if !block.DeferBody || block.CheckedSignature == nil {
 		t.Fatal("lost deferred closure metadata")
+	}
+	if len(block.LocalCaptures) != 1 || block.LocalCaptures[0].Name != "x" {
+		t.Fatal("lost deferred closure capture")
 	}
 }
 
@@ -65,7 +84,10 @@ func TestLowerDeferredMethod(t *testing.T) {
 	}
 	body := program.Statements[2].(*ast.LetStatement).Value.(*ast.FunctionLiteral).Body.Statements
 	method := body[1].(*ast.ExpressionStatement)
-	if !method.Deferred || method.Expression.(*ast.CallExpression).ResolvedMethod == "" || !body[2].(*ast.ExpressionStatement).Deferred {
-		t.Fatal("method expansion lost defer or resolved method identity")
+	if !method.Deferred || !body[2].(*ast.ExpressionStatement).Deferred {
+		t.Fatal("method expansion lost defer")
+	}
+	if method.Expression.(*ast.CallExpression).ResolvedMethod == "" {
+		t.Fatal("method expansion lost resolved method identity")
 	}
 }

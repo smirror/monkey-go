@@ -65,7 +65,11 @@ func TestLowerRejectsDeferredStatements(t *testing.T) {
 		if len(checked.Diagnostics) != 0 {
 			t.Fatal(checked.Diagnostics)
 		}
-		if ir, err := Lower(checked); err == nil || !strings.Contains(err.Error(), "unsupported defer") || ir != "" {
+		ir, err := Lower(checked)
+		if ir != "" {
+			t.Fatalf("generated native code for defer: %s", ir)
+		}
+		if err == nil || !strings.Contains(err.Error(), "unsupported defer") {
 			t.Fatalf("%s: expected subset rejection without IR, got %v %s", source, err, ir)
 		}
 	}

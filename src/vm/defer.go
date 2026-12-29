@@ -117,23 +117,31 @@ func (m *machine) leaveDeferScope(failure *object.Error) *object.Error {
 	return failure
 }
 
+func (m *machine) runDeferred(depth int) *object.Error {
+	for {
+		if failure := m.callbackStep(); failure != nil {
+			return m.unwind(failure, depth)
+		}
+		if len(m.calls) <= depth {
+			break
+		}
+	}
+	if len(m.stack) != 1 {
+		return invalid("unbalanced deferred call")
+	}
+	if _, ok := m.stack[0].(*object.Unit); !ok {
+		return &object.Error{Kind: diagnostic.Runtime, Message: "deferred call must return Unit"}
+	}
+	return nil
+}
+
 // Execute the original call at its own source location with an isolated
 // operand stack. Keep the real machine, call depth, session and captures.
 func (m *machine) invokeDeferred(call deferredCall) *object.Error {
 	depth := len(m.calls)
 	pc, stack := m.pc, m.stack
 	m.pc, m.stack = call.pc, call.values
-	failure := m.callbackStep()
-	for failure == nil && len(m.calls) > depth {
-		failure = m.callbackStep()
-	}
-	if failure != nil {
-		failure = m.unwind(failure, depth)
-	} else if len(m.stack) != 1 {
-		failure = invalid("unbalanced deferred call")
-	} else if _, ok := m.stack[0].(*object.Unit); !ok {
-		failure = &object.Error{Kind: diagnostic.Runtime, Message: "deferred call must return Unit"}
-	}
+	failure := m.runDeferred(depth)
 	m.pc, m.stack = pc, stack
 	if failure != nil {
 		return located(failure, m.program.Spans[call.pc])

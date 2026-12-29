@@ -23,7 +23,11 @@ func TestDeferBoundariesAfterRewrite(t *testing.T) {
 			body.Statements = loop.Body.Statements[1:]
 			loop.Body.Statements = loop.Body.Statements[:1]
 			result := semantic.Resolve(a.Program, nil)
-			if len(result.Diagnostics) != 1 || !strings.Contains(result.Diagnostics[0].Message, tc.message) || result.Diagnostics[0].Span.Start != body.Statements[0].Span().Start {
+			if len(result.Diagnostics) != 1 {
+				t.Fatalf("expected one diagnostic: %+v", result.Diagnostics)
+			}
+			d := result.Diagnostics[0]
+			if !strings.Contains(d.Message, tc.message) || d.Span.Start != body.Statements[0].Span().Start {
 				t.Fatalf("unexpected diagnostics: %+v", result.Diagnostics)
 			}
 		})

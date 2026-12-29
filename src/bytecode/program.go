@@ -39,11 +39,22 @@ func (p *Program) Validate() error {
 	if err:=p.validateMacroSites(count);err!=nil{return err}
 	if err:=p.validateFunctions(count);err!=nil{return err}
 	if err:=p.validateModules(count);err!=nil{return err}
+	if err := p.validateCallNames(count); err != nil {
+		return err
+	}
+	return p.validateInstructions(count)
+}
+
+func (p *Program) validateCallNames(count int) error {
 	for pc,name:=range p.CallNames{
 		if pc<0||pc>=count||name==""{return fmt.Errorf("invalid call site metadata")}
 		inst,err:=Decode(p.Code,pc)
 		if err!=nil||(inst.Op!=Call&&inst.Op!=CallValue){return fmt.Errorf("invalid call site instruction")}
 	}
+	return nil
+}
+
+func (p *Program) validateInstructions(count int) error {
 	var deferFunctions []int
 	for pc := 0; pc < count; pc++ {
 		inst, err := Decode(p.Code, pc)
@@ -53,23 +64,17 @@ func (p *Program) Validate() error {
 		if err := p.validateOperand(inst, pc, count); err != nil {
 			return err
 		}
-		switch inst.Op {
-		case OpDeferEnter, OpDeferLeave, OpDefer:
-			fn := p.functionAt(pc)
-			if fn < 0 {
-				return fmt.Errorf("defer requires a function block")
-			}
-			if inst.Op == OpDefer && !p.deferredInvocation(pc+1) {
-				return fmt.Errorf("defer requires an immediately following call")
-			}
-			if len(deferFunctions) == 0 || deferFunctions[len(deferFunctions)-1] != fn {
-				deferFunctions = append(deferFunctions, fn)
-			}
+		if err := p.collectDeferFunction(pc, inst.Op, &deferFunctions); err != nil {
+			return err
 		}
 		if pc == count-1 && inst.Op != Halt {
 			return fmt.Errorf("program does not end with Halt")
 		}
 	}
+	return p.validateDeferFunctions(deferFunctions)
+}
+
+func (p *Program) validateDeferFunctions(deferFunctions []int) error {
 	for _, fn := range deferFunctions {
 		if err := p.validateDeferScopes(p.Functions[fn]); err != nil {
 			return err

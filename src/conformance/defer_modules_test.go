@@ -20,12 +20,8 @@ func TestDeferModuleCalls(t *testing.T) {
 			print("body");
 			42
 		}; demo()`})
-	if len(got.Diagnostics) != 0 || got.Value == nil || got.Value.Inspect != "42" || got.Stdout != "A\nB\nbody\nB\n2\nA\n3\n" {
-		t.Fatalf("deferred imports: %+v", got)
-	}
+	assertDeferOutcome(t, got, "42", "A\nB\nbody\nB\n2\nA\n3\n")
 
 	got = run(Step{File: "next.mk", Source: `print(b.work(4)); a.work(5)`})
-	if len(got.Diagnostics) != 0 || got.Value == nil || got.Value.Inspect != "6" || got.Stdout != "B\n4\n5\nA\n5\n" {
-		t.Fatalf("normal calls: %+v", got)
-	}
+	assertDeferOutcome(t, got, "6", "B\n4\n5\nA\n5\n")
 }

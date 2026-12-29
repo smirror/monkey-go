@@ -31,14 +31,7 @@ func (m *machine) step(inst bytecode.Instruction, span token.Span) *object.Error
 		if !ok{return invalid("compiled builtin unavailable")}
 		return m.push(fn)
 	case bytecode.Print:
-		values, failure := m.take(inst.Arg)
-		if failure != nil {
-			return failure
-		}
-		if m.stdout == nil && len(values) != 0 {
-			return &object.Error{Kind: diagnostic.IO, Message: "VM output is not granted"}
-		}
-		return m.push(evaluator.PrintValues(m.stdout, values))
+		return m.printValues(inst.Arg)
 	case bytecode.Arguments:
 		return m.push(m.arguments.Fn())
 	case bytecode.BindOwner,bytecode.ResolveGeneric,bytecode.MakeTemplate,bytecode.Specialize:
@@ -67,6 +60,17 @@ func (m *machine) step(inst bytecode.Instruction, span token.Span) *object.Error
 	default:
 		return m.operation(inst, span)
 	}
+}
+
+func (m *machine) printValues(count uint32) *object.Error {
+	values, failure := m.take(count)
+	if failure != nil {
+		return failure
+	}
+	if m.stdout == nil && len(values) != 0 {
+		return &object.Error{Kind: diagnostic.IO, Message: "VM output is not granted"}
+	}
+	return m.push(evaluator.PrintValues(m.stdout, values))
 }
 
 func (m *machine) load(slot uint32) *object.Error {

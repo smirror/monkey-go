@@ -128,24 +128,38 @@ func evalBlockStatement(block *ast.BlockStatement, env *object.Environment, scop
 func evalStatements(nodes []ast.Statement, env *object.Environment, scope statementScope) object.Object {
 	var pending deferredCalls
 	var result object.Object
-	for i := 0; i < len(nodes); i++ {
-		if n, ok := nodes[i].(*ast.LetStatement); ok && n.FunctionGroupSize > 0 {
-			end := i + n.FunctionGroupSize
-			result = declareFunctionGroup(nodes[i:end], env)
-			i = end - 1
-		} else if stmt, ok := nodes[i].(*ast.ExpressionStatement); ok && stmt.Deferred && scope != programScope {
-			result = pending.register(stmt, env)
-		} else {
-			result = eval(nodes[i], env)
-			if env.InDeferBody && (i+1 < len(nodes) || scope == effectBlock) {
-				result = checkDeferDiscard(nodes[i], result)
-			}
-		}
+	for len(nodes) > 0 {
+		result, nodes = evalNextStatement(nodes, env, scope, &pending)
 		if isEvaluationExit(result) {
 			break
 		}
 	}
 	return pending.unwind(result)
+}
+
+func evalNextStatement(nodes []ast.Statement, env *object.Environment, scope statementScope, pending *deferredCalls) (object.Object, []ast.Statement) {
+	if size := functionGroupSize(nodes[0]); size > 0 {
+		return declareFunctionGroup(nodes[:size], env), nodes[size:]
+	}
+	stmt, rest := nodes[0], nodes[1:]
+	expr, ok := stmt.(*ast.ExpressionStatement)
+	deferred := ok && expr.Deferred
+	if deferred && scope != programScope {
+		return pending.register(expr, env), rest
+	}
+	result := eval(stmt, env)
+	discarded := len(rest) > 0 || scope == effectBlock
+	if env.InDeferBody && discarded {
+		result = checkDeferDiscard(stmt, result)
+	}
+	return result, rest
+}
+
+func functionGroupSize(stmt ast.Statement) int {
+	if declaration, ok := stmt.(*ast.LetStatement); ok {
+		return declaration.FunctionGroupSize
+	}
+	return 0
 }
 
 // Only checked runs of immutable function literals reach here. Install all

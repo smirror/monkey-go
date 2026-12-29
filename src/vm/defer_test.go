@@ -40,7 +40,10 @@ func TestDeferLeaveAndReturnPreserveOperands(t *testing.T) {
 	})
 	var out bytes.Buffer
 	got := RunWithOptions(p, Options{Stdout: &out})
-	if len(got.Diagnostics) != 0 || out.String() != "2\n1\n" || got.Value.Inspect() != "(1, 2)" {
+	if len(got.Diagnostics) != 0 || out.String() != "2\n1\n" {
+		t.Fatal(got, out.String())
+	}
+	if got.Value.Inspect() != "(1, 2)" {
 		t.Fatal(got, out.String())
 	}
 }
@@ -55,25 +58,38 @@ func TestDeferNestedFailureOrderAndLocations(t *testing.T) {
 		{Op: bytecode.MatchFail}, {Op: bytecode.Return},
 	})
 	// With no output grant both deferred prints fail too.
-	got := Run(p)
+	assertDeferFailureLocations(t, Run(p), p)
+
+	var out bytes.Buffer
+	s := NewSession(Options{Stdout: &out})
+	got, ok := s.Append(p)
+	d := s.machine.defers
+	if !ok || len(got.Diagnostics) != 2 {
+		t.Fatal(got, out.String(), d)
+	}
+	if out.String() != "2\n1\n" || len(d.calls)+len(d.scopes)+d.operands != 0 {
+		t.Fatal(got, out.String(), d)
+	}
+}
+
+func assertDeferFailureLocations(t *testing.T, got Result, p *bytecode.Program) {
+	t.Helper()
 	want := []int{11, 19, 17, 5}
 	if len(got.Diagnostics) != len(want) {
 		t.Fatal(got)
 	}
 	for i, pc := range want {
-		if got.Diagnostics[i].Span != p.Spans[pc] {
-			t.Fatalf("failure %d: %+v", i, got.Diagnostics)
-		}
+		assertDeferFailureSpan(t, got, i, p.Spans[pc])
 	}
 	if frames := got.Diagnostics[1].Stack; len(frames) != 1 || frames[0].Span != p.Spans[9] {
 		t.Fatal(frames)
 	}
-	var out bytes.Buffer
-	s := NewSession(Options{Stdout: &out})
-	got, ok := s.Append(p)
-	d := s.machine.defers
-	if !ok || len(got.Diagnostics) != 2 || out.String() != "2\n1\n" || len(d.calls)+len(d.scopes)+d.operands != 0 {
-		t.Fatal(got, out.String(), d)
+}
+
+func assertDeferFailureSpan(t *testing.T, got Result, i int, want token.Span) {
+	t.Helper()
+	if got.Diagnostics[i].Span != want {
+		t.Fatalf("failure %d: %+v", i, got.Diagnostics)
 	}
 }
 
@@ -86,7 +102,10 @@ func TestDeferMemberRequiresUnitAndContinues(t *testing.T) {
 	})
 	var out bytes.Buffer
 	got := RunWithOptions(p, Options{Stdout: &out})
-	if len(got.Diagnostics) != 1 || !strings.Contains(got.Diagnostics[0].Message, "Unit") || out.String() != "1\n" {
+	if len(got.Diagnostics) != 1 || !strings.Contains(got.Diagnostics[0].Message, "Unit") {
+		t.Fatal(got, out.String())
+	}
+	if out.String() != "1\n" {
 		t.Fatal(got, out.String())
 	}
 }
@@ -100,7 +119,10 @@ func TestDeferredRecursionSharesCallLimit(t *testing.T) {
 	})
 	var out bytes.Buffer
 	got := RunWithOptions(p, Options{Stdout: &out})
-	if len(got.Diagnostics) != 1 || !strings.Contains(got.Diagnostics[0].Message, "call stack overflow") || out.String() != strings.Repeat("1\n", bytecode.MaxCallDepth) {
+	if len(got.Diagnostics) != 1 || !strings.Contains(got.Diagnostics[0].Message, "call stack overflow") {
+		t.Fatal(got, out.String())
+	}
+	if out.String() != strings.Repeat("1\n", bytecode.MaxCallDepth) {
 		t.Fatal(got, out.String())
 	}
 }
@@ -119,9 +141,17 @@ func TestDeferPropagationAndRegistrationBounds(t *testing.T) {
 	}
 	none := &object.Option{}
 	m.stack = append(m.stack, none)
-	if err := m.propagate(); err != nil || len(m.stack) != 1 || m.stack[0] != none || out.String() != "2\n" {
+	if err := m.propagate(); err != nil || len(m.stack) != 1 {
 		t.Fatal(err, m.stack, out.String())
 	}
+	if m.stack[0] != none || out.String() != "2\n" {
+		t.Fatal(m.stack, out.String())
+	}
+	assertDeferRegistrationBounds(t, m)
+}
+
+func assertDeferRegistrationBounds(t *testing.T, m *machine) {
+	t.Helper()
 	m.pc = 0
 	m.calls = []callFrame{{}}
 	if err := m.deferStep(bytecode.OpDeferEnter); err != nil {

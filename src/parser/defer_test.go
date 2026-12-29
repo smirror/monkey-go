@@ -15,7 +15,8 @@ func TestDeferSyntaxAndLocations(t *testing.T) {
 	copy := ast.Modify(program, func(n ast.Node) ast.Node { return n })
 	rewritten := ast.Rewrite(copy, func(n ast.Node) (ast.Node, bool) { return n, true })
 	body := rewritten.(*ast.Program).Statements[0].(*ast.LetStatement).Value.(*ast.FunctionLiteral).Body
-	for i, want := range []string{"out.write<i64>(x)", "{ close() }", "(fn() { close() })()"} {
+	registration := func(i int, want string) *ast.ExpressionStatement {
+		t.Helper()
 		stmt := body.Statements[i].(*ast.ExpressionStatement)
 		if !stmt.Deferred || stmt.TokenLiteral() != "defer" {
 			t.Fatalf("not a registration: %v", stmt)
@@ -23,21 +24,32 @@ func TestDeferSyntaxAndLocations(t *testing.T) {
 		call := stmt.Expression.(*ast.CallExpression)
 		checkSpanText(t, call.Span(), want)
 		checkSpanText(t, stmt.Token.Span, "defer")
-		if i == 0 && stmt.String() != "defer "+call.String() {
-			t.Fatalf("rendered %q", stmt.String())
-		}
-		if i == 1 {
-			checkSpanText(t, stmt.Span(), "defer /* later */ { close() };")
-			fn := call.Function.(*ast.FunctionLiteral)
-			checkSpanText(t, fn.Span(), want)
-			checkSpanText(t, fn.Body.Span(), want)
-			if !fn.DeferBody || len(fn.Parameters) != 0 || len(call.Arguments) != 0 || stmt.String() != "defer "+want {
-				t.Fatalf("wrong synthetic closure: %v", stmt)
-			}
-		}
-		if i == 2 && call.Function.(*ast.FunctionLiteral).DeferBody {
-			t.Fatal("explicit closure marked synthetic")
-		}
+		return stmt
+	}
+	method := registration(0, "out.write<i64>(x)")
+	if method.String() != "defer "+method.Expression.String() {
+		t.Fatalf("rendered %q", method.String())
+	}
+	const block = "{ close() }"
+	checkDeferredBlock(t, registration(1, block), block)
+	explicit := registration(2, "(fn() { close() })()")
+	if explicit.Expression.(*ast.CallExpression).Function.(*ast.FunctionLiteral).DeferBody {
+		t.Fatal("explicit closure marked synthetic")
+	}
+}
+
+func checkDeferredBlock(t *testing.T, stmt *ast.ExpressionStatement, want string) {
+	t.Helper()
+	checkSpanText(t, stmt.Span(), "defer /* later */ { close() };")
+	call := stmt.Expression.(*ast.CallExpression)
+	fn := call.Function.(*ast.FunctionLiteral)
+	checkSpanText(t, fn.Span(), want)
+	checkSpanText(t, fn.Body.Span(), want)
+	if !fn.DeferBody || stmt.String() != "defer "+want {
+		t.Fatalf("wrong synthetic closure: %v", stmt)
+	}
+	if len(fn.Parameters) != 0 || len(call.Arguments) != 0 {
+		t.Fatalf("expected a zero-argument closure call: %v", call)
 	}
 }
 

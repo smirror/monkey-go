@@ -18,7 +18,10 @@ func (c *checker) deferredCall(call *ast.CallExpression, ret *returns) *types.Ty
 	}
 	modes := c.result.CallModes[call]
 	for i, arg := range call.Arguments {
-		if (i >= len(modes) || modes[i] == semantic.Eager) && c.nodes[arg].Kind() == types.Never {
+		if i < len(modes) && modes[i] != semantic.Eager {
+			continue
+		}
+		if c.nodes[arg].Kind() == types.Never {
 			return types.NeverType
 		}
 	}
@@ -29,7 +32,10 @@ func (c *checker) deferredCall(call *ast.CallExpression, ret *returns) *types.Ty
 // a loop iteration or a branch with no else. Bindings and assignments
 // retain the value; nested functions check their own bodies independently.
 func (c *checker) discardTailInDefer(body *ast.BlockStatement, ret *returns) {
-	if ret.deferBody && body != nil && len(body.Statements) != 0 {
+	if !ret.deferBody || body == nil {
+		return
+	}
+	if len(body.Statements) != 0 {
 		c.discardInDefer(body.Statements[len(body.Statements)-1])
 	}
 }
@@ -55,5 +61,8 @@ func (c *checker) checkDeferDiscards() {
 }
 
 func includesResult(t *types.Type) bool {
-	return t.Kind() == types.Result || (t.Kind() == types.Union && slices.ContainsFunc(t.Arguments(), includesResult))
+	if t.Kind() == types.Result {
+		return true
+	}
+	return t.Kind() == types.Union && slices.ContainsFunc(t.Arguments(), includesResult)
 }

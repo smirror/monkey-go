@@ -50,56 +50,71 @@ type macroExpander struct {
 }
 
 func (e *macroExpander) expand(program ast.Node, scope macroScope, depth int) ast.Node {
-	return e.walker(scope, depth, false).walk(program)
+	ctx := expansionContext{macroExpander: e, depth: depth}
+	return ctx.walker(scope).walk(program)
 }
 
-func (e *macroExpander) walker(scope macroScope, depth int, deferBody bool) macroSyntaxWalker {
-	return macroSyntaxWalker{
-		scope: scope,
-		rewrite: func(current ast.Node, scope macroScope) (ast.Node, bool) {
-			if e.failure != nil {
-				return current, false
-			}
-			switch node := current.(type) {
-			case *ast.FunctionLiteral:
-				// A template can move control flow past the parser's boundary.
-				if node.DeferBody != deferBody {
-					return e.walker(scope, depth, node.DeferBody).walkBindings(node)
-				}
-			case *ast.ReturnStatement, *ast.PropagateExpression:
-				if deferBody {
-					e.failure = newMacroExpansionError(node.Span(), "return or propagation cannot leave a defer block")
-				}
-			case *ast.ExpressionStatement:
-				if node.Deferred {
-					call, ok := node.Expression.(*ast.CallExpression)
-					if !ok || e.lookupMacro(call, scope) != nil {
-						e.failure = newMacroExpansionError(node.Span(), "defer requires a runtime call; use a defer block for a macro")
-					}
-				}
-			case *ast.CallExpression:
-				if macro := e.lookupMacro(node, scope); macro != nil {
-					return e.expandCall(node, macro, scope, depth, deferBody), false
-				}
-			}
-			return current, e.failure == nil
-		},
+// Depth and defer boundaries are local to a traversal branch. All branches
+// share the expander's failure and syntax budget.
+type expansionContext struct {
+	*macroExpander
+	depth     int
+	deferBody bool
+}
+
+func (ctx expansionContext) walker(scope macroScope) macroSyntaxWalker {
+	return macroSyntaxWalker{scope: scope, rewrite: ctx.rewrite}
+}
+
+func (ctx expansionContext) rewrite(current ast.Node, scope macroScope) (ast.Node, bool) {
+	if ctx.failure != nil {
+		return current, false
+	}
+	switch node := current.(type) {
+	case *ast.FunctionLiteral:
+		// A template can move control flow past the parser's boundary.
+		ctx.deferBody = node.DeferBody
+		return ctx.walker(scope).walkBindings(node)
+	case *ast.ReturnStatement, *ast.PropagateExpression:
+		if ctx.deferBody {
+			ctx.failure = newMacroExpansionError(node.Span(), "return or propagation cannot leave a defer block")
+		}
+	case *ast.ExpressionStatement:
+		ctx.checkDeferredCall(node, scope)
+	case *ast.CallExpression:
+		return ctx.expandCall(node, scope)
+	}
+	return current, ctx.failure == nil
+}
+
+func (ctx expansionContext) checkDeferredCall(stmt *ast.ExpressionStatement, scope macroScope) {
+	if !stmt.Deferred {
+		return
+	}
+	call, ok := stmt.Expression.(*ast.CallExpression)
+	if !ok || ctx.lookupMacro(call, scope) != nil {
+		ctx.failure = newMacroExpansionError(stmt.Span(), "defer requires a runtime call; use a defer block for a macro")
 	}
 }
 
-func (e *macroExpander) expandCall(call *ast.CallExpression, macro *object.Macro, scope macroScope, depth int, deferBody bool) ast.Node {
+func (ctx expansionContext) expandCall(call *ast.CallExpression, scope macroScope) (ast.Node, bool) {
+	macro := ctx.lookupMacro(call, scope)
+	if macro == nil {
+		return call, true
+	}
 	const maxDepth = 32
-	if depth >= maxDepth {
-		e.failure = newMacroExpansionError(call.Span(), "macro expansion exceeded %d nested expansions", maxDepth)
-		return call
+	if ctx.depth >= maxDepth {
+		ctx.failure = newMacroExpansionError(call.Span(), "macro expansion exceeded %d nested expansions", maxDepth)
+		return call, false
 	}
-	replacement, err := e.expandMacroCall(call, macro)
+	replacement, err := ctx.expandMacroCall(call, macro)
 	if err != nil {
-		e.failure = err
-		return call
+		ctx.failure = err
+		return call, false
 	}
 	// Process generated bindings before moving to the next caller statement.
-	return e.walker(scope, depth+1, deferBody).walk(replacement)
+	ctx.depth++
+	return ctx.walker(scope).walk(replacement), false
 }
 
 func (e *macroExpander) lookupMacro(call *ast.CallExpression, scope macroScope) *object.Macro {

@@ -7,6 +7,16 @@ import (
 	"testing"
 )
 
+func assertDeferOutcome(t *testing.T, got Outcome, result, trace string) {
+	t.Helper()
+	if len(got.Diagnostics) != 0 || got.Value == nil {
+		t.Fatalf("got %+v, want %s with output %q", got, result, trace)
+	}
+	if got.Value.Inspect != result || got.Stdout != trace {
+		t.Fatalf("got %s with output %q, want %s with output %q", got.Value.Inspect, got.Stdout, result, trace)
+	}
+}
+
 // The checked pair also compares the full diagnostic spans and stack frames.
 func TestDeferAcrossEngines(t *testing.T) {
 	for _, tc := range []struct{ name, source, trace, result string }{
@@ -32,11 +42,8 @@ func TestDeferAcrossEngines(t *testing.T) {
 			var buf bytes.Buffer
 			s := engine.NewSession(engine.Options{Stdout: &buf})
 			u := snapshot(s.Execute("unchecked.mk", tc.source), buf.String())
-			for name, result := range map[string]Outcome{"checked": got, "unchecked": u} {
-				if len(result.Diagnostics) != 0 || result.Value == nil || result.Value.Inspect != tc.result || result.Stdout != tc.trace {
-					t.Fatalf("%s: got %+v, want %s with output %q", name, result, tc.result, tc.trace)
-				}
-			}
+			assertDeferOutcome(t, got, tc.result, tc.trace)
+			assertDeferOutcome(t, u, tc.result, tc.trace)
 		})
 	}
 }
@@ -52,9 +59,7 @@ func TestDeferCheckedCalls(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := compareChecked(t, tc.source)
-			if len(got.Diagnostics) != 0 || got.Value == nil || got.Value.Inspect != tc.result || got.Stdout != tc.trace {
-				t.Fatalf("got %+v, want %s with output %q", got, tc.result, tc.trace)
-			}
+			assertDeferOutcome(t, got, tc.result, tc.trace)
 		})
 	}
 }
@@ -71,23 +76,27 @@ fn f(x:i64){
 	if len(defs.Diagnostics) != 0 {
 		t.Fatal(defs)
 	}
-	for _, arg := range []string{"0", "1"} {
-		got := run(Step{File: "call.mk", Source: `f(` + arg + `)`})
-		lines := []int{1}
-		if arg == "0" {
-			lines = []int{6, 1}
-		}
-		if got.Stdout != "2\n1\n" || len(got.Diagnostics) != len(lines) {
-			t.Fatalf("f(%s): %+v", arg, got)
-		}
-		for i, line := range lines {
-			d := got.Diagnostics[i]
-			if d.Kind != "runtime" || !strings.Contains(d.Message, "division by zero") || d.File != "defs.mk" || d.Line != line {
-				t.Fatalf("report %d: %+v", i, d)
-			}
-		}
+	assertDeferErrors(t, run(Step{File: "call.mk", Source: `f(0)`}), 6, 1)
+	assertDeferErrors(t, run(Step{File: "call.mk", Source: `f(1)`}), 1)
+	assertDeferOutcome(t, run(Step{File: "next.mk", Source: `42`}), "42", "")
+}
+
+func assertDeferErrors(t *testing.T, got Outcome, lines ...int) {
+	t.Helper()
+	if got.Stdout != "2\n1\n" || len(got.Diagnostics) != len(lines) {
+		t.Fatalf("got %+v, want errors on lines %v", got, lines)
 	}
-	if got := run(Step{File: "next.mk", Source: `42`}); got.Stdout != "" || len(got.Diagnostics) != 0 || got.Value == nil || got.Value.Inspect != "42" {
-		t.Fatal(got)
+	for i, line := range lines {
+		assertDeferDiagnostic(t, got.Diagnostics[i], i, line)
+	}
+}
+
+func assertDeferDiagnostic(t *testing.T, d Diagnostic, i, line int) {
+	t.Helper()
+	if d.Kind != "runtime" || !strings.Contains(d.Message, "division by zero") {
+		t.Fatalf("report %d: %+v", i, d)
+	}
+	if d.File != "defs.mk" || d.Line != line {
+		t.Fatalf("report %d: %+v, want defs.mk:%d", i, d, line)
 	}
 }

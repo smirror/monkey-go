@@ -34,6 +34,10 @@ func TestDeferValidation(t *testing.T) {
 			t.Errorf("accepted invalid defer instructions %v", body)
 		}
 	}
+}
+
+func TestDeferOpcodeRestrictions(t *testing.T) {
+	call := Instruction{Op: Print}
 	for _, op := range []Opcode{OpDeferEnter, OpDeferLeave, OpDefer} {
 		if _, err := Encode([]Instruction{{op, 1}}); err == nil {
 			t.Errorf("accepted operand for %v", op)

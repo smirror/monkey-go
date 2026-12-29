@@ -57,11 +57,7 @@ func (c *compiler) storeFunction(node *ast.LetStatement, fn *ast.FunctionLiteral
 func (c *compiler) statement(node ast.Statement) {
 	switch n := node.(type) {
 	case *ast.ExpressionStatement:
-		if n.Deferred {
-			c.deferStatement(n)
-		} else {
-			c.expression(n.Expression)
-		}
+		c.expressionStatement(n)
 	case *ast.LetStatement:
 		c.declaration(n)
 	case *ast.DestructureStatement:
@@ -73,12 +69,7 @@ func (c *compiler) statement(node ast.Statement) {
 	case *ast.TypeStatement, *ast.StructStatement, *ast.InterfaceStatement, *ast.EnumStatement:
 		c.constant(bytecode.Literal{Kind:types.Unit},n.Span())
 	case *ast.ReturnStatement:
-		if n.ReturnValue == nil {
-			c.constant(bytecode.Literal{Kind: types.Unit}, n.Span())
-		} else {
-			c.expression(n.ReturnValue)
-		}
-		c.emit(bytecode.Return, 0, n.Span())
+		c.returnStatement(n)
 	case *ast.BlockStatement:
 		c.block(n)
 	case *ast.WhileStatement:
@@ -92,6 +83,15 @@ func (c *compiler) statement(node ast.Statement) {
 	default:
 		c.fail(node, "unsupported compiled statement %T", node)
 	}
+}
+
+func (c *compiler) returnStatement(n *ast.ReturnStatement) {
+	if n.ReturnValue == nil {
+		c.constant(bytecode.Literal{Kind: types.Unit}, n.Span())
+	} else {
+		c.expression(n.ReturnValue)
+	}
+	c.emit(bytecode.Return, 0, n.Span())
 }
 
 func (c *compiler) block(node *ast.BlockStatement) {

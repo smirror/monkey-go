@@ -148,15 +148,7 @@ func (r *resolver) block(block *ast.BlockStatement, ctx context) {
 func (r *resolver) statement(node ast.Statement, ctx context) {
 	switch node := node.(type) {
 	case *ast.ExpressionStatement:
-		if node.Deferred {
-			if ctx.function == nil || ctx.contract {
-				r.errorAt(node.Span(), "defer requires a function body")
-			}
-			if _, ok := node.Expression.(*ast.CallExpression); !ok {
-				r.errorAt(node.Span(), "defer requires a call or block")
-			}
-		}
-		r.expression(node.Expression, ctx)
+		r.expressionStatement(node, ctx)
 	case *ast.LetStatement:
 		r.let(node, ctx)
 	case *ast.DestructureStatement:
@@ -172,6 +164,18 @@ func (r *resolver) statement(node ast.Statement, ctx context) {
 	default:
 		r.controlStatement(node, ctx)
 	}
+}
+
+func (r *resolver) expressionStatement(node *ast.ExpressionStatement, ctx context) {
+	if node.Deferred {
+		if ctx.function == nil || ctx.contract {
+			r.errorAt(node.Span(), "defer requires a function body")
+		}
+		if _, ok := node.Expression.(*ast.CallExpression); !ok {
+			r.errorAt(node.Span(), "defer requires a call or block")
+		}
+	}
+	r.expression(node.Expression, ctx)
 }
 
 func (r *resolver) controlStatement(node ast.Statement, ctx context) {

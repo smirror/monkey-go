@@ -19,6 +19,18 @@ fn f(){
   defer print(if true { defer print(0); 1 } else { 2 });
   ()
 }`)
+	got := deferredOperations(t, p)
+	want := []string{"enter", "print", "member", "consume", "show", "<anonymous>", "enter", "print", "leave", "print", "leave"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("defer operations %v, want %v", got, want)
+	}
+	if !slices.ContainsFunc(p.Functions, func(fn bytecode.Function) bool { return fn.Thunk }) {
+		t.Fatal("missing lazy argument thunk")
+	}
+}
+
+func deferredOperations(t *testing.T, p *bytecode.Program) []string {
+	t.Helper()
 	var got []string
 	for pc := 0; pc < len(p.Spans); pc++ {
 		inst, err := bytecode.Decode(p.Code, pc)
@@ -31,26 +43,25 @@ fn f(){
 		case bytecode.OpDeferLeave:
 			got = append(got, "leave")
 		case bytecode.OpDefer:
-			next, err := bytecode.Decode(p.Code, pc+1)
-			if err != nil {
-				t.Fatal(err)
-			}
-			switch next.Op {
-			case bytecode.CollectionMember:
-				got = append(got, "member")
-			case bytecode.Print:
-				got = append(got, "print")
-			default:
-				got = append(got, p.CallNames[pc+1])
-			}
+			got = append(got, deferredTarget(t, p, pc+1))
 		}
 	}
-	want := []string{"enter", "print", "member", "consume", "show", "<anonymous>", "enter", "print", "leave", "print", "leave"}
-	if !slices.Equal(got, want) {
-		t.Fatalf("defer operations %v, want %v", got, want)
+	return got
+}
+
+func deferredTarget(t *testing.T, p *bytecode.Program, pc int) string {
+	t.Helper()
+	next, err := bytecode.Decode(p.Code, pc)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !slices.ContainsFunc(p.Functions, func(fn bytecode.Function) bool { return fn.Thunk }) {
-		t.Fatal("missing lazy argument thunk")
+	switch next.Op {
+	case bytecode.CollectionMember:
+		return "member"
+	case bytecode.Print:
+		return "print"
+	default:
+		return p.CallNames[pc]
 	}
 }
 
