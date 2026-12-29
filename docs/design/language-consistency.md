@@ -9,8 +9,8 @@ every project on the roadmap. This is a review record, not a second grammar.
 
 - **1A, merged [#610](https://github.com/smirror/monkey-go/pull/610).**
   [Language specification](../reference/language-spec.md): type arguments,
-  Tensor ranks and function binders use `<...>`; `[T]`, `[T;]` and value
-  indexing retain brackets. The contextual-word table covers `export`,
+  Tensor ranks and function binders use `<...>`. Use `Array<T>` and
+  `Matrix<T>` in types; keep brackets for value literals and indexing. The contextual-word table covers `export`,
   `requires`, `ensures`, `quote` and `unquote`. `std:` selects embedded
   modules only; relative `.mk` imports require a module root, not a file I/O
   grant. See [typed modules](../reference/typed-modules.md) and
@@ -68,8 +68,8 @@ array or second traversal is needed.
 
 `method Box<i64>.get(self)` names a single receiver. #611 groups methods
 under the same explicit receiver rules, keeps bare `impl Box` for shared
-associated bindings and reserves `: Reader` for conformance. Optional `fn`
-does not affect dispatch; a folded declaration needs `const`. Per #584,
+associated bindings and reserves `: Reader` for conformance. Callables in
+an `impl` start with their name; a folded declaration needs `const`. Per #584,
 `get(self: Pt)` still means `Pt.get(p)` with a warning. Rename the argument
 and uses to preserve callers; remove its annotation only to switch to `p.get()`.
 Do not implement a second dispatch mechanism here.

@@ -4,7 +4,7 @@ let json = import("std:json")
 let time = import("std:time")
 let test = import("std:test")
 
-struct Reply { status: i64, body: [u8] }
+struct Reply { status: i64, body: Array<u8> }
 
 fn publishedAt(get: fn(String) -> Result<Reply, String>) -> Result<time.Instant, String> {
     let reply = get("latest-release")?
