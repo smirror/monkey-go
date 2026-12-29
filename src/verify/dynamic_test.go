@@ -45,8 +45,8 @@ fn f(){let a:dyn RA=Cell{x:40};a.add(2)==a.read()+2}`
 	checkQuery(t, build(t, source, verify.Options{Function: "f", Prove: true}), verify.Verified)
 }
 
-func TestRejectOpenDynamicInputs(t *testing.T) {
-	for _, source := range []string{`fn f(v:dyn R){v.read()}`, `struct Outer{v:dyn R};fn f(x:Outer){x.v.read()}`, `fn f(xs:Array<dyn R>){xs.len()}`} {
+func TestRejectMixedDynamicLayouts(t *testing.T) {
+	for _, source := range []string{`fn f(v:dyn R){let w:dyn R=P{x:1};v==w}`, `struct Outer{v:dyn R};fn f(x:Outer){use(P{x:42})}`} {
 		checked := engine.AnalyzeTypes("dyn.mk", dispatchPrelude+`let known:dyn R=P{x:42};`+source)
 		if len(checked.Diagnostics) != 0 {
 			t.Fatal(checked.Diagnostics)
