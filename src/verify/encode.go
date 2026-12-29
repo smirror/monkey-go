@@ -35,17 +35,7 @@ func (e *encoder) apply(fn function, args []term) (term, error) {
 	if depth > 0 && e.maxRecursionDepth == 0 {
 		return e.inductiveCall(fn, args)
 	}
-	env, safe, err := e.bindArguments(fn, args)
-	if err != nil {
-		return term{}, err
-	}
-	// A reachable cutoff is an unsatisfied safety obligation, never a
-	// successful proof obtained by assuming recursion away.
-	if depth > 0 && depth >= e.maxRecursionDepth {
-		typ := fn.typ.Arguments()[0]
-		return term{e.placeholder(typ), "false", typ}, nil
-	}
-	return e.applyBody(fn, env, safe, depth)
+	return e.applyBody(fn, args, depth)
 }
 
 func (e *encoder) bindArguments(fn function, args []term) (bindings, string, error) {
@@ -70,7 +60,19 @@ func (e *encoder) bindArguments(fn function, args []term) (bindings, string, err
 	return env, safe, nil
 }
 
-func (e *encoder) applyBody(fn function, env bindings, safe string, depth int) (term, error) {
+// Keep the argument terms available at the result boundary. Bindings alone
+// omit the safety conditions carried by the original arguments.
+func (e *encoder) applyBody(fn function, args []term, depth int) (term, error) {
+	env, safe, err := e.bindArguments(fn, args)
+	if err != nil {
+		return term{}, err
+	}
+	// A reachable cutoff is an unsatisfied safety obligation, never a
+	// successful proof obtained by assuming recursion away.
+	if depth > 0 && depth >= e.maxRecursionDepth {
+		typ := fn.typ.Arguments()[0]
+		return term{e.placeholder(typ), "false", typ}, nil
+	}
 	e.active[fn.node] = depth + 1
 	defer func() {
 		if depth == 0 {
@@ -79,16 +81,10 @@ func (e *encoder) applyBody(fn function, env bindings, safe string, depth int) (
 			e.active[fn.node] = depth
 		}
 	}()
-	result := fn.typ.Arguments()[0]
-	e.controlResult = result
-	body, err := e.functionBlock(fn.node.Body, result, env)
-	if err != nil {
-		return term{}, err
-	}
-	body, err = e.widen(fn.node, body, result)
-	if err != nil {
-		return term{}, err
-	}
+	e.controlResult=fn.typ.Arguments()[0]
+	body, err := e.functionBlock(fn.node.Body, fn.typ.Arguments()[0], env)
+	if err != nil { return term{}, err }
+	body,err=e.widen(fn.node,body,fn.typ.Arguments()[0]);if err!=nil {return term{},err}
 	return e.result(body.typ, body.value, app("and", safe, body.safe)), nil
 }
 
