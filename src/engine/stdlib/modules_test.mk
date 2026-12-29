@@ -45,7 +45,7 @@ fn test_json() -> Result<Unit, String> {
 
 fn test_regex() -> Result<Unit, String> {
     test.assert(regex.isMatch(`^\p{Han}+$`, "\u{8A00}語")?, "expected Han text")?
-    let groups: [String?] = [some("x"), none(), some("")]
+    let groups: Array<Option<String>> = [some("x"), none(), some("")]
     test.equal(regex.captures("(a)?x()", "x")?, some(groups))?
     test.equal(regex.replaceFirst("x", "xx", "$1")?, "$1x")
 }

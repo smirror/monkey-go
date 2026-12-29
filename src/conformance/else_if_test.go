@@ -4,7 +4,7 @@ import "testing"
 
 func TestElseIfEvaluationOrder(t *testing.T) {
 	checkValue(t, `let mut calls = 0
-        fn step() -> i64? { calls += 1; [2].get(calls-1) }
+        fn step() -> Option<i64> { calls += 1; [2].get(calls-1) }
         fn choose(first:Bool) {
             if first { 1 } else if let Some(x) = step() { x }
             else if calls == 2 { 3 } else { 4 } + 10

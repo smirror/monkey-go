@@ -35,7 +35,7 @@ func TestStandardBytes(t *testing.T) {
 
 func TestStandardCSV(t *testing.T) {
 	checkValue(t, csvModule+`csv.decode("a,b\r\n\"x,y\",\"a\r\nb\"\r\n")`, "Ok([[a, b], [x,y, a\nb]])")
-	checkValue(t, csvModule+`fn round(xs:[[String]])->Result<[[String]],String>{csv.decode(csv.encode(xs)?)}
+	checkValue(t, csvModule+`fn round(xs:Array<Array<String>>)->Result<Array<Array<String>>,String>{csv.decode(csv.encode(xs)?)}
 		let rows=[["先頭"],[""],["a,b"],["x\"y"],["z\nx"]];round(rows)==csv.decode("\"先頭\"\n\"\"\n\"a,b\"\n\"x\"\"y\"\n\"z\nx\"\n")`, "true")
 	checkValue(t, csvModule+`(csv.encode([[]]),csv.encode([["x"],["y","z"]]),csv.decode("\"oops"),csv.decode("a,b\nc\n"))`, "(Err(row_width), Err(row_width), Err(invalid_csv), Err(row_width))")
 	checkValue(t, csvModule+`(csv.encode([]),csv.decode(""),csv.decode("\n\na\n\n"))`, "(Ok(), Ok([]), Ok([[a]]))")

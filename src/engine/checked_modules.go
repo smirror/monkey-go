@@ -84,11 +84,12 @@ func (g *moduleGraph) check(name modulePath) (*checkedModule,[]diagnostic.Diagno
 	source,failure:=g.options.checkedSource(name)
 	if failure!="" {return nil,moduleReports(token.Span{},"cannot import %s: %s",name,failure)}
 	if err:=validateModuleSource(source);err!=nil {return nil,moduleReports(token.Span{},"%s",err.Message)}
-	parsed,reports:=prepareModule(name,source)
+	parsed,holes,reports:=prepareModule(name,source,true)
 	if len(reports)!=0 {return nil,reports}
 	program,names,reports:=moduleExportProgram(parsed)
 	if len(reports)!=0 {return nil,reports}
 	checked:=typecheck.CheckModuleWithDependencies(program,moduleTypeState(name),g.dependencies(name))
+	rejectUnreportedHoles(checked,holes)
 	if len(checked.Diagnostics)!=0 {return nil,checked.Diagnostics}
 	layout,reports:=moduleLayout(name,names,checked)
 	if len(reports)!=0 {return nil,reports}
