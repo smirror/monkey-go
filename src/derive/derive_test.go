@@ -87,8 +87,8 @@ func TestInspectDenied(t *testing.T) {
 		`struct Secret{}; export struct P{}; impl P { leak(self)->Secret{Secret{}} }`,
 		`struct Secret{}; export struct P{children:Array<Secret>}`,
 		`export struct P{}; impl P { id<T>(self,x:T)->T{x} }`,
-		`let a=import("outside.mk"); export struct P{}`,
-		`let a=import("schema.mk"); export struct P{}`,
+		`import outside as a; export struct P{}`,
+		`import schema as a; export struct P{}`,
 	} {
 		info, d := s.Inspect("P")
 		if info.Root != nil || len(d) == 0 {

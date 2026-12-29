@@ -29,7 +29,7 @@ func TestCommandErrors(t *testing.T) {
 		{nil, schema, "usage:", 2},
 		{[]string{"Packet"}, "export struct Packet { data: String }", "schema.mk:1:", 1},
 		{[]string{"Packet"}, "\xff", "UTF-8", 1},
-		{[]string{"Packet"}, `let x = import("file.mk"); ` + schema, "not_found", 1},
+		{[]string{"Packet"}, `import file as x; ` + schema, "not_found", 1},
 	} {
 		var out, stderr strings.Builder
 		exit := run(tc.args, strings.NewReader(tc.input), &out, &stderr)

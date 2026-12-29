@@ -41,7 +41,7 @@ func sessionInstructions(t *testing.T, p *bytecode.Program) []bytecode.Opcode {
 
 func TestPrivateSessionCalls(t *testing.T) {
 	analysis := engine.NewTypeSession()
-	checked := analysis.Analyze("test.mk", `let fs=import("std:fs");fs.readBytes("a");import("std:host").callI64("echo",42)`)
+	checked := analysis.Analyze("test.mk", `import std.fs as fs;fs.readBytes("a");import std.host as host;host.callI64("echo",42)`)
 	if len(checked.Diagnostics) != 0 {
 		t.Fatal(checked.Diagnostics)
 	}

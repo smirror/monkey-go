@@ -81,8 +81,8 @@ func TestCodecIsolation(t *testing.T) {
 		{`export struct P{}`, "P", "1 to 32"},
 		{`export struct P{x:i64}`, "P", "u8 or Bool for x"},
 		{`export struct P{x:Array<u8>}`, "P", "u8 or Bool for x"},
-		{`let x=import("schema.mk");export struct P{x:u8}`, "P", "cyclic"},
-		{`let x=import("other.mk");export struct P{x:u8}`, "P", "not_found"},
+		{`import schema as x;export struct P{x:u8}`, "P", "cyclic"},
+		{`import other as x;export struct P{x:u8}`, "P", "not_found"},
 	} {
 		source, d := tc.s.Codec(tc.name)
 		r := requireRejection(t, source, d, tc.reason)

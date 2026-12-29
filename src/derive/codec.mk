@@ -1,5 +1,5 @@
 // Input: a public struct name and (field name, is Bool) pairs in layout order.
-let seq = import("std:seq")
+import std.seq as seq
 
 struct Parts { index: i64, writes: String, guards: String, reads: String }
 

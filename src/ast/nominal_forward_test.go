@@ -12,7 +12,7 @@ struct First { next: Later }
 let key = 1
 let value = lookup(key)
 enum Later { Empty }
-let m = import("data.mk")
+import data as m
 let tail = 2
 type UserId i64
 struct User { id: UserId }
@@ -38,11 +38,10 @@ func TestForwardImportBoundaries(t *testing.T) {
 		eligible bool
 		end      int
 	}{
-		{`let lib=import("lib.mk")`, true, 3},
-		{`let lib=import(path)`, false, 1},
-		{`let lib=import()`, false, 1},
-		{`let mut lib=import("lib.mk")`, false, 1},
-		{`let lib:Unit=import("lib.mk")`, false, 1},
+		{`import lib`, true, 3},
+		{`import "../lib.mk" as lib`, true, 3},
+		{`from lib import value`, false, 3},
+		{`let lib=import("lib.mk")`, false, 3},
 		{`let lib=load("lib.mk")`, false, 3},
 		{`let lib=1`, false, 3},
 	} {
@@ -53,6 +52,22 @@ func TestForwardImportBoundaries(t *testing.T) {
 		}
 		if end, _ := ast.NominalForwardGroup(nodes, 0); end != tc.end {
 			t.Errorf("%s: end=%d, want %d", tc.binding, end, tc.end)
+		}
+	}
+}
+
+func TestInvalidRewrittenImportDelimitsForwardGroup(t *testing.T) {
+	for _, change := range []func(*ast.LetStatement){
+		func(n *ast.LetStatement) { n.Value.(*ast.CallExpression).Arguments = nil },
+		func(n *ast.LetStatement) { n.Value.(*ast.CallExpression).Arguments[0] = n.Name },
+		func(n *ast.LetStatement) { n.Mutable = true },
+		func(n *ast.LetStatement) { n.Name.Annotation = &ast.TypeExpression{} },
+	} {
+		nodes := parseModifyProgram(t, `struct A{x:i64};import lib;struct B{x:i64}`).Statements
+		binding := nodes[1].(*ast.LetStatement)
+		change(binding)
+		if end, _ := ast.NominalForwardGroup(nodes, 0); end != 1 || ast.ForwardImport(binding) {
+			t.Errorf("crossed invalid import: end=%d", end)
 		}
 	}
 }

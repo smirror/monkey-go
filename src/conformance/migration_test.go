@@ -75,11 +75,11 @@ func runCheckedCase(t *testing.T, c Case) {
 
 func TestModuleMigration(t *testing.T) {
 	runCheckedCase(t, Case{Name: "module member access", Entry: "app/main.mk", Modules: map[string]string{
-		"app/lib.mk": `let m=import("../common.mk");print("init");{"add":fn(x:i64){m.n+x}}`,
+		"app/lib.mk": `import "../common.mk" as m;print("init");{"add":fn(x:i64){m.n+x}}`,
 		"common.mk":  `{"n":40}`,
 	}, Steps: []Step{
-		{File: "app/main.mk", Source: `let lib=import("lib.mk");lib.add(2)`, Want: Outcome{Value: &Value{"INTEGER", "42"}, Stdout: "init\n"}},
-		{File: "next.mk", Source: `import("./lib.mk")==lib`, Want: Outcome{Value: &Value{"BOOLEAN", "true"}}},
+		{File: "app/main.mk", Source: `import lib as lib;lib.add(2)`, Want: Outcome{Value: &Value{"INTEGER", "42"}, Stdout: "init\n"}},
+		{File: "next.mk", Source: `import "./lib.mk" as cached;cached==lib`, Want: Outcome{Value: &Value{"BOOLEAN", "true"}}},
 		{File: "next.mk", Source: `lib.private`, Want: Outcome{Diagnostics: []Diagnostic{{Kind: "type", Message: "unknown field private on module app/lib.mk", Location: Location{"next.mk", 1, 5}}}}},
 	}})
 }
@@ -87,7 +87,7 @@ func TestModuleMigration(t *testing.T) {
 func TestModuleInitializationFailureAfterMigration(t *testing.T) {
 	c := Case{Name: "module initialization failure", Modules: map[string]string{"lib.mk": `print("start");1 / 0; {}`}}
 	run := checkedPair(t, c)
-	got := run(Step{File: "entry.mk", Source: `import("lib.mk")`})
+	got := run(Step{File: "entry.mk", Source: `import lib as lib;`})
 	if got.Stdout != "start\n" || len(got.Diagnostics) != 1 {
 		t.Fatal(got)
 	}

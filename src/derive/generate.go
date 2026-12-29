@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	prelude   = "let schema = import(\"schema.mk\")\n"
+	prelude   = "import schema as schema\n"
 	maxFields = 32
 	maxBytes  = 16 << 10
 	maxNodes  = 512

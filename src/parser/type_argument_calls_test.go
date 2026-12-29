@@ -71,8 +71,29 @@ func TestGenericMigration(t *testing.T) {
 	}
 }
 
+func TestComputedLookaheadKeepsListSeparators(t *testing.T) {
+	for _, input := range []string{"[one()<x,y>(0)]", "pair(one()<x,y>(0))", "pair(a[0]<x, /* gap */ y>(0))"} {
+		expr := parseLocatedProgram(t, input).Statements[0].(*ast.ExpressionStatement).Expression
+		var items []ast.Expression
+		switch node := expr.(type) {
+		case *ast.ArrayLiteral:
+			items = node.Elements
+		case *ast.CallExpression:
+			items = node.Arguments
+		}
+		if len(items) != 2 {
+			t.Fatalf("%s: lost outer separator: %s", input, expr)
+		}
+		for i, op := range []string{"<", ">"} {
+			if cmp, ok := items[i].(*ast.InfixExpression); !ok || cmp.Operator != op {
+				t.Errorf("%s: expected comparison %s at %d", input, op, i)
+			}
+		}
+	}
+}
+
 func TestComparisonAndGenericCall(t *testing.T) {
-	for _, src := range []string{"f < a > (b)", "a<b", "x>>1", "x>=y"} {
+	for _, src := range []string{"f < a > (b)", "make() <T>(x)", "fs[0] < x", "make()<x", "fs[0]<x + 1", "a<b", "x>>1", "x>=y"} {
 		expr := parseLocatedProgram(t, src).Statements[0].(*ast.ExpressionStatement).Expression
 		if _, ok := expr.(*ast.InfixExpression); !ok {
 			t.Fatalf("%s became %T", src, expr)

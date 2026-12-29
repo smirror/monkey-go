@@ -6,7 +6,7 @@ func TestDefinedBaseParity(t *testing.T) {
 	for source, want := range map[string]string{
 		`type UserId i64;type OrderId i64;let user:UserId=42;OrderId(i64(user))`:                                                                      "OrderId(42)",
 		`type Id i64;const id:Id=42;const n=underlying(id);n`:                                                                                         "42",
-		`type Scores Array<i64>;const scores=Scores([42]);const xs=underlying(scores);xs`:                                                                  "[42]",
+		`type Scores [i64];const scores=Scores([42]);const xs=underlying(scores);xs`:                                                                  "[42]",
 		`type Id i64;let mut n=0;let x=underlying(Id(n+=1));(x,n)`:                                                                                    "(1, 1)",
 		`type UserId i64;type Verified UserId;underlying(Verified(42))`:                                                                               "UserId(42)",
 		`let underlying=fn(n:i64){n+1};underlying(41)`:                                                                                                "42",
@@ -32,13 +32,13 @@ func TestDefinedBaseParity(t *testing.T) {
 
 func TestDefinedBaseRejections(t *testing.T) {
 	for _, source := range []string{
-		"alias Id = i64", "type Id = i64", "type List<T> Array<T>",
+		"alias Id = i64", "type Id = i64", "type List<T> [T]",
 		"type UserId i64;type OrderId i64;let user:UserId=42;let order:OrderId=user",
 		"type UserId i64;type OrderId i64;fn lookup(id:UserId){42};lookup(OrderId(1))",
 		"type UserId i64;let user:UserId=42;let n:i64=user",
 		"let underlying=fn(n:i64){n};const n=underlying(1)", "underlying()", "underlying(42,43)",
 		"type A Array<i64>;let a:A=[1]", "type A Array<i64>;A([1])[0]",
-		"type A Array<i64>;type B A;let xs:Array<i64>=underlying(B(A([1])))", "type A Array<i64>;A([1])==[1]",
+		"type A Array<i64>;type B A;let xs:[i64]=underlying(B(A([1])))", "type A Array<i64>;A([1])==[1]",
 		"type A Array<i64>;type B Array<i64>;A([1])==B([1])", "type A Array<i64>;{A([1]):1}",
 		"underlying([1])", "type F fn(i64)->i64;F(fn(x:i64){x})(42)",
 		"struct P{x:i64};method P.get(self){self.x};type A P;A(P{x:1}).get()",

@@ -35,21 +35,21 @@ func TestCheckedDenseSequenceVM(t *testing.T) {
 	}
 }
 
-func TestFixedRankAndUnionSelection(t *testing.T) {
+func TestRankShorthandAndUnionSelection(t *testing.T) {
 	for source, want := range map[string]string{
-		`let t:Tensor<i64>=[1,2;3,4];(Tensor.narrow<Matrix<i64>>(t),Tensor.narrow<Array<i64>>(t))`: "(Some([1, 2; 3, 4]), None)",
-		`let t:Tensor<Option<i64>>=[some(42)];Tensor.narrow<Array<Option<i64>>>(t)`:                "Some([Some(42)])",
-		`let a:Array<i64>|Tensor<i64>=[1];type(a)`:                                                 "ARRAY",
-		`let a:Tensor<i64>|Tensor<String>=[1];type(a)`:                                             "TENSOR",
-		`fn f<T>(t:Tensor<T>)->Option<Matrix<T>>{Tensor.narrow<Matrix<T>>(t)};f([42;])`:            "Some([42;])",
+		`let t:Tensor<i64>=[1,2;3,4];(Tensor.narrow<[i64;]>(t),Tensor.narrow<[i64]>(t))`: "(Some([1, 2; 3, 4]), None)",
+		`let t:Tensor<i64?>=[some(42)];Tensor.narrow<[i64?]>(t)`:                         "Some([Some(42)])",
+		`let a:[i64]|Tensor<i64>=[1];type(a)`:                                            "ARRAY",
+		`let a:Tensor<i64>|Tensor<String>=[1];type(a)`:                                   "TENSOR",
+		`fn f<T>(t:Tensor<T>)->[T;]?{Tensor.narrow<[T;]>(t)};f([42;])`:                   "Some([42;])",
 	} {
 		t.Run(source, func(t *testing.T) { checkValue(t, source, want) })
 	}
 	for source, message := range map[string]string{
 		`let r=ok([1]); let x:Result<Tensor<i64>,Bool>|Result<Tensor<i64>,String>=r`: "ambiguous Tensor widening",
 		`let a=[1];let t:Tensor<i64|String>=a`:                                       "cannot assign",
-		`let a:Tensor<i64>=[1];let x:Array<i64>=a`:                                   "cannot assign",
-		`let a:Tensor<i64>=[1];Tensor.narrow<Array<Bool>>(a)`:                        "cannot assign",
+		`let a:Tensor<i64>=[1];let x:[i64]=a`:                                        "cannot assign",
+		`let a:Tensor<i64>=[1];Tensor.narrow<[Bool]>(a)`:                             "cannot assign",
 	} {
 		got := compareChecked(t, "print(0);"+source)
 		if got.Stdout != "" {
@@ -113,7 +113,7 @@ func TestDenseModuleAcrossSubmissions(t *testing.T) {
 	c := Case{Name: "dense module", Entry: "entry.mk", Modules: map[string]string{
 		"grid.mk": `fn make()->Tensor<i64>{[1,2;3,4]};fn add(x:i64){x+1};fn narrow<T>(v:Tensor<T>)->Option<Matrix<T>>{Tensor.narrow<Matrix<T>>(v)};{"make":make,"narrow":narrow,"add":add}`,
 	}, Steps: []Step{
-		{File: "entry.mk", Source: `let lib=import("grid.mk");let mut grid=lib.make();let old=grid;lib.add(41)`, Want: Outcome{Value: &Value{"INTEGER", "42"}}},
+		{File: "entry.mk", Source: `import grid as lib;let mut grid=lib.make();let old=grid;lib.add(41)`, Want: Outcome{Value: &Value{"INTEGER", "42"}}},
 		{File: "entry.mk", Source: `grid[0,1]+=40;lib.narrow(grid)`, Want: Outcome{Value: &Value{"OPTION", "Some([1, 42; 3, 4])"}}},
 		{File: "entry.mk", Source: `(old.get(0,1),grid.shape(),grid[0,1])`, Want: Outcome{Value: &Value{"TUPLE", "(Some(2), [2, 2], 42)"}}},
 	}}

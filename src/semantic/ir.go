@@ -125,10 +125,6 @@ type Argument struct {
 	Frame FrameID // zero for eager; candidate for unresolved callable modes
 }
 
-type Call struct {
-	Arguments []Argument
-}
-
 // Analysis retains the exact expanded AST and side tables. Zero IDs mean
 // unresolved/absent, never a valid slot. Types and BindingTypes are filled
 // by the subsequent checker, not guessed during name resolution.

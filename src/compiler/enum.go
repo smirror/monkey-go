@@ -23,14 +23,7 @@ func(c *compiler) enumPlan(site ast.Node,layout *types.Type,name string,arity in
 	return index,true
 }
 
-func(c *compiler) constructorCall(node *ast.CallExpression)bool{
-	field,ok:=node.Function.(*ast.FieldExpression)
-	if !ok{return false}
-	return c.constructor(field,node.Arguments,node.Span())
-}
-
 func(c *compiler) constructor(field *ast.FieldExpression,args []ast.Expression,span token.Span)bool{
-	if !c.checked.Analysis.TypeMembers[field]{return false}
 	if tag:=ast.TaggedConstructor(field);tag!=""{
 		return c.taggedConstructor(field,tag,args,span)
 	}

@@ -24,7 +24,7 @@ func TestUnfoldTraversal(t *testing.T) {
 	checkValue(t, `let it=Iterator.unfold(0,fn(n){some((none(),n+1))})
 		it.take(1).collect()`, "[None]")
 	checkValue(t, `Iterator<String>.unfold(0,fn(n){none()}).collect()`, "[]")
-	checkValue(t, `fn step<T>(x:T)->Option<Tuple<T,T>>{some((x,x))}
+	checkValue(t, `fn step<T>(x:T)->(T,T)?{some((x,x))}
 		Iterator.unfold("a",step).take(2).collect()`, "[a, a]")
 }
 
@@ -70,7 +70,7 @@ func TestUnfoldModuleAcrossSubmissions(t *testing.T) {
 	run := checkedPair(t, Case{Name: t.Name(), Entry: "main.mk", Modules: map[string]string{
 		"seq.mk": `fn make(k:i64){Iterator.unfold(0,fn(n){some((k/(2-n),n+1))})}; {"make":make}`,
 	}})
-	init := run(Step{File: "main.mk", Source: `let it=import("seq.mk").make(6); it.take(2).collect()`})
+	init := run(Step{File: "main.mk", Source: `import seq as seq;let it=seq.make(6); it.take(2).collect()`})
 	if init.Value == nil || init.Value.Inspect != "[3, 6]" {
 		t.Fatal(init)
 	}

@@ -19,7 +19,7 @@ const (
 	ExitUsage   = 2
 )
 
-const usage = "Usage: monkey [repl [--engine=interp|vm] [--types] [--module-root DIR] | run [--engine=interp|vm] [--types] [--module-root DIR] [--fs-root DIR] [--fs-write] <file> [args...] | check [--types] [--modules] [--module-root DIR] <file> | verify --function NAME [options] <file> | fmt [--check|--diff|--write] <file>... | test [--engine=interp|vm] [--module-root DIR] [--fs-root DIR] [--fs-write] <file|dir>... | help]\n"
+const usage = "Usage: monkey [repl [--engine=interp|vm] [--types] [--module-root DIR] | run [--engine=interp|vm] [--types] [--module-root DIR] [--fs-root DIR] [--fs-write] <file> [args...] | check [--types] [--modules] [--module-root DIR] <file> | verify --function NAME [options] <file> | synth --function NAME [options] <file> | fmt [--check|--diff|--write] <file>... | test [--engine=interp|vm] [--module-root DIR] [--fs-root DIR] [--fs-write] <file|dir>... | help]\n"
 
 // Streams separates the process boundary from the command implementation.
 // Callers supply non-nil readers and writers.
@@ -38,16 +38,25 @@ func Run(args []string, streams Streams) int {
 		return runREPL(args[1:], streams)
 	case "run", "test":
 		return runFile(args[0], args[1:], streams)
-	case "check":
-		return runCheck(args[1:], streams)
-	case "fmt":
-		return runFormat(args[1:], streams)
-	case "verify":
-		return runVerify(args[1:], streams)
 	case "help", "-h", "--help":
 		return showHelp(args[1:], streams)
 	default:
-		return usageError(streams.Err, "unknown command: "+args[0])
+		return runStaticCommand(args[0], args[1:], streams)
+	}
+}
+
+func runStaticCommand(command string, args []string, streams Streams) int {
+	switch command {
+	case "check":
+		return runCheck(args, streams)
+	case "fmt":
+		return runFormat(args, streams)
+	case "verify":
+		return runVerify(args, streams)
+	case "synth":
+		return runSynth(args, streams)
+	default:
+		return usageError(streams.Err, "unknown command: "+command)
 	}
 }
 
