@@ -35,6 +35,25 @@ not select the VM.
 
 ## Migrating a program
 
+Check the mode first. An unchecked interpreter can fail when it reaches a
+construct; the checked interpreter and VM reject invalid programs before
+running them. A successful syntax-only `check` is not a migration test.
+
+| Example | Default `run` | `run --types` and `run --engine=vm` |
+| --- | --- | --- |
+| `let n:i64=42; n` | Annotation requires checking | `42` |
+| `struct P{x:i64}; P{x:42}.x` | Type declaration requires checking | `42` |
+| `enum E{A}; match E.A{E.A=>42}` | Type declaration requires checking | `42` |
+| `const n=42; n` | Constant requires checking | `42` |
+| `fn f()->Option<i64>{some(some(42)?)}; f()` | Annotation rejected first; `?` itself also requires checking | `Some(42)`; use a known Option or Result return type |
+| `let m=import("std:math"); m.sqrt(9.0)` | Embedded modules require checking | `Ok(3.0)` |
+| `let m=import("lib.mk"); m.n` with an exported `n=42` | Namespace is a HashMap; use `m["n"]` | `42`; string indexing rejected, use `.n` |
+
+The file example requires a module root, not a data-file grant. Run
+`go test ./src/conformance -run 'ExecutionModeMigration|UncheckedMigration'`
+for the cases above, including the old indexing form and the isolated `?`
+diagnostic. The [default change](#default-change) is a separate release decision.
+
 First check a file without executing it. Then compare both engines using
 the same arguments, input and independent copies of any writable data.
 
