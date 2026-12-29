@@ -325,18 +325,41 @@ func (e *encoder) conditional(n *ast.IfExpression, typ *types.Type, env bindings
 
 func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings) (term, error) {
 	if e.checked.ConversionTarget(n) != nil {
-		if typ.Kind()==types.Defined || (len(n.Arguments)==1 && e.nodeType(n.Arguments[0]).Kind()==types.Defined){return e.definedConversion(n,typ,env)}
-		return e.numericConversion(n,typ,env)
+		return e.conversionCall(n, typ, env)
 	}
-	if op,target:=e.checked.TensorConstructor(n);target!=nil{return e.tensorConstructor(n,op,env)}
+	if op, target := e.checked.TensorConstructor(n); target != nil {
+		return e.tensorConstructor(n, op, env)
+	}
 	call := e.analysis.Calls[n]
-	if field := call.Field(); field != nil {return e.fieldCall(n, field, env)}
-	if call.Kind != semantic.BindingCall { return term{}, unsupported(n, "only direct calls to checked top-level functions are supported") }
-	binding := e.analysis.Bindings[call.Binding]
-	if binding.Kind==semantic.BuiltinBinding && (binding.Symbol.Name=="none" || binding.Symbol.Name=="some" || binding.Symbol.Name=="ok" || binding.Symbol.Name=="err") {
-		return e.tag(n,binding.Symbol.Name,n.Arguments,typ,env)
+	if field := call.Field(); field != nil {
+		return e.fieldCall(n, field, env)
 	}
-	return e.directCall(n,e.functions[call.Binding],env)
+	if call.Kind != semantic.BindingCall {
+		return term{}, unsupported(n, "only direct calls to checked top-level functions are supported")
+	}
+	return e.namedCall(n, call.Binding, env)
+}
+
+func (e *encoder) conversionCall(n *ast.CallExpression, typ *types.Type, env bindings) (term, error) {
+	fromDefined := len(n.Arguments) == 1 && e.nodeType(n.Arguments[0]).Kind() == types.Defined
+	if typ.Kind() == types.Defined || fromDefined {
+		return e.definedConversion(n, typ, env)
+	}
+	return e.numericConversion(n, typ, env)
+}
+
+func (e *encoder) namedCall(n *ast.CallExpression, id semantic.BindingID, env bindings) (term, error) {
+	binding := e.analysis.Bindings[id]
+	if binding.Kind == semantic.BuiltinBinding {
+		switch binding.Symbol.Name {
+		case "none", "some", "ok", "err":
+			return e.tag(n, binding.Symbol.Name, n.Arguments, e.nodeType(n), env)
+		}
+	}
+	if cb, local := env[id]; local && cb.typ.Kind() == types.Function {
+		return e.callbackCall(n, cb.typ, env)
+	}
+	return e.directCall(n, e.functions[id], env)
 }
 
 func(e *encoder)directCall(n *ast.CallExpression,fn function,env bindings)(term,error){

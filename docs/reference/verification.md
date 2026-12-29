@@ -148,12 +148,13 @@ A reachable invalid shift is a counterexample even when its result is unused.
 
 The CLI and `verify.Build` reject unbounded recursion and loops. See the
 [opt-in induction API](#induction-and-termination) for the exception.
-Escaping references, nonlocal mutation, I/O,
-calls through unknown function values, open generic targets and other unsupported expressions are
-rejected, including in unreachable branches. Verification is for the selected
-function under its input assumptions, not for module initialization, arbitrary
-callers or the entire program. The current backend trusts the translation
-and Z3's result; it is not an independently checked proof certificate.
+Escaping references, nonlocal mutation, I/O, open generic targets and other
+unsupported expressions are rejected, including in unreachable branches.
+For [unknown calls](verification-opaque.md), the verifier can instead check
+that an invocation is unreachable. Verification is for the selected function
+under its input assumptions, not for module initialization, arbitrary callers
+or the entire program. The current backend trusts the translation and Z3's
+result; it is not an independently checked proof certificate.
 
 ### Expanded macros
 
@@ -401,10 +402,12 @@ fn identity(x:i64) {
 }
 ```
 
-Axes, bounds and permutations must be literals. These operations share
-the query expansion budget with calls and control flow. A missing shape,
-excessive expansion, an unknown callback or a nonlocal capture used by
-a callback produces a verification diagnostic. The verifier never
+This expansion requires literal axes, bounds and permutations and shares
+the query budget with calls and control flow. Excessive expansion and
+unsupported captures produce a verification diagnostic. See also the
+[symbolic cases](verification-opaque.md) for transposes, literal broadcast
+targets, leading-axis slices, elementwise arithmetic with one known shape
+and empty maps. The verifier never
 truncates a view or contraction. Invalid axes are safety failures.
 Recoverable shape errors keep the runtime Result payload, and unwrapOr
 evaluates its fallback even when the result is known to be Ok.
@@ -423,8 +426,9 @@ Direct calls to local associated functions use the checked declaration
 and owner type arguments. The verifier expands checked constants, including
 generic associated constants, in their declaration scope. A direct numeric
 `parse` on a string literal contributes the corresponding `Result`, including
-invalid syntax and overflow. A symbolic input to `parse`, an unavailable
-body or an unknown callback remains a diagnostic.
+invalid syntax and overflow. A symbolic input to `parse` or an unavailable
+body remains a diagnostic. An [opaque callback](verification-opaque.md)
+cannot be assumed safe from its signature.
 
 ## Local value effects
 
@@ -684,4 +688,5 @@ payloads from checked nominal conformance witnesses. It evaluates the receiver
 and arguments once and tests the safety obligation of the selected
 method. An external `dyn` parameter, including one nested in a record or
 array, can have implementations beyond the checked program. The verifier
-rejects such an input instead of assuming a closed set of callers.
+models [open inputs](verification-opaque.md) without assuming a closed set
+of callers. A reachable dispatch on such an input fails verification.
