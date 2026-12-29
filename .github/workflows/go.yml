@@ -7,22 +7,30 @@ on:
       - 'README.md'
       - '.gitignore'
       - '.gitattributes'
-      - '.github/**/*'
   pull_request:
     paths-ignore:
       - 'README.md'
       - '.gitignore'
       - '.gitattributes'
-      - '.github/**/*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   coverage:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
 
@@ -42,16 +50,12 @@ jobs:
 
       - name: Preserve failing property cases
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: property-failures
           path: '**/testdata/rapid/'
           if-no-files-found: ignore
 
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v7
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
 
   fuzz:
     name: Fuzz ${{ matrix.target }}
@@ -76,16 +80,18 @@ jobs:
           - directory: src/builtin
             target: FuzzArrayIndex
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Set up Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - name: Fuzz
         run: go test ./${{ matrix.directory }} -run='^$' -fuzz='^${{ matrix.target }}$' -fuzztime=15s -parallel=2 -timeout=2m
       - name: Preserve failing fuzz inputs
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: fuzz-${{ matrix.target }}
           path: ${{ matrix.directory }}/testdata/fuzz/

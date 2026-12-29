@@ -114,8 +114,9 @@ func (rs *ReturnStatement) String() string {
 
 type ExpressionStatement struct {
 	SourceLocation
-	Token      token.Token // 'return' token
+	Token      token.Token
 	Expression Expression
+	Deferred   bool // Expression is a CallExpression registered for block exit.
 }
 
 type BreakStatement struct {
@@ -141,6 +142,14 @@ func (cs *ContinueStatement) String() string       { return cs.Label.controlStri
 func (es *ExpressionStatement) statementNode()       {}
 func (es *ExpressionStatement) TokenLiteral() string { return es.Token.Literal }
 func (es *ExpressionStatement) String() string {
+	if es.Deferred {
+		if call, ok := es.Expression.(*CallExpression); ok {
+			if fn, ok := call.Function.(*FunctionLiteral); ok && fn.DeferBody {
+				return "defer { " + fn.Body.String() + " }"
+			}
+		}
+		return "defer " + es.Expression.String()
+	}
 	if es.Expression != nil {
 		return es.Expression.String()
 	}
@@ -178,6 +187,17 @@ func (i *Identifier) ParameterString() string {
 	}
 	return prefix + i.Value + annotationString(": ", i.Annotation)
 }
+
+// HoleExpression is a named expression placeholder, written ?name.
+type HoleExpression struct {
+	SourceLocation
+	Token token.Token // the leading ?
+	Name  string
+}
+
+func (h *HoleExpression) expressionNode()      {}
+func (h *HoleExpression) TokenLiteral() string { return h.Token.Literal }
+func (h *HoleExpression) String() string       { return "?" + h.Name }
 
 // UnitLiteral represents the explicit expression ().
 type UnitLiteral struct {
@@ -374,6 +394,7 @@ type FunctionLiteral struct {
 	ReturnType     *TypeExpression
 	Contract       *Contract
 	Body           *BlockStatement
+	DeferBody      bool // Synthetic closure for defer { ... }.
 	CheckedSignature *types.Type // lowered callable template; nil in unchecked syntax
 	LocalCaptures []Symbol // immutable selection on a checked function; nil keeps dynamic lookup
 }

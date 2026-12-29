@@ -50,39 +50,71 @@ type macroExpander struct {
 }
 
 func (e *macroExpander) expand(program ast.Node, scope macroScope, depth int) ast.Node {
-	walker := macroSyntaxWalker{
-		scope: scope,
-		rewrite: func(current ast.Node, scope macroScope) (ast.Node, bool) {
-			if e.failure != nil {
-				return current, false
-			}
-			call, ok := current.(*ast.CallExpression)
-			if !ok {
-				return current, true
-			}
-			macro := e.lookupMacro(call, scope)
-			if macro == nil {
-				return current, true
-			}
-			return e.expandCall(call, macro, scope, depth), false
-		},
-	}
-	return walker.walk(program)
+	ctx := expansionContext{macroExpander: e, depth: depth}
+	return ctx.walker(scope).walk(program)
 }
 
-func (e *macroExpander) expandCall(call *ast.CallExpression, macro *object.Macro, scope macroScope, depth int) ast.Node {
-	const maxDepth = 32
-	if depth >= maxDepth {
-		e.failure = newMacroExpansionError(call.Span(), "macro expansion exceeded %d nested expansions", maxDepth)
-		return call
+// Depth and defer boundaries are local to a traversal branch. All branches
+// share the expander's failure and syntax budget.
+type expansionContext struct {
+	*macroExpander
+	depth     int
+	deferBody bool
+}
+
+func (ctx expansionContext) walker(scope macroScope) macroSyntaxWalker {
+	return macroSyntaxWalker{scope: scope, rewrite: ctx.rewrite}
+}
+
+func (ctx expansionContext) rewrite(current ast.Node, scope macroScope) (ast.Node, bool) {
+	if ctx.failure != nil {
+		return current, false
 	}
-	replacement, err := e.expandMacroCall(call, macro)
+	switch node := current.(type) {
+	case *ast.FunctionLiteral:
+		// A template can move control flow past the parser's boundary.
+		ctx.deferBody = node.DeferBody
+		return ctx.walker(scope).walkBindings(node)
+	case *ast.ReturnStatement, *ast.PropagateExpression:
+		if ctx.deferBody {
+			ctx.failure = newMacroExpansionError(node.Span(), "return or propagation cannot leave a defer block")
+		}
+	case *ast.ExpressionStatement:
+		ctx.checkDeferredCall(node, scope)
+	case *ast.CallExpression:
+		return ctx.expandCall(node, scope)
+	}
+	return current, ctx.failure == nil
+}
+
+func (ctx expansionContext) checkDeferredCall(stmt *ast.ExpressionStatement, scope macroScope) {
+	if !stmt.Deferred {
+		return
+	}
+	call, ok := stmt.Expression.(*ast.CallExpression)
+	if !ok || ctx.lookupMacro(call, scope) != nil {
+		ctx.failure = newMacroExpansionError(stmt.Span(), "defer requires a runtime call; use a defer block for a macro")
+	}
+}
+
+func (ctx expansionContext) expandCall(call *ast.CallExpression, scope macroScope) (ast.Node, bool) {
+	macro := ctx.lookupMacro(call, scope)
+	if macro == nil {
+		return call, true
+	}
+	const maxDepth = 32
+	if ctx.depth >= maxDepth {
+		ctx.failure = newMacroExpansionError(call.Span(), "macro expansion exceeded %d nested expansions", maxDepth)
+		return call, false
+	}
+	replacement, err := ctx.expandMacroCall(call, macro)
 	if err != nil {
-		e.failure = err
-		return call
+		ctx.failure = err
+		return call, false
 	}
 	// Process generated bindings before moving to the next caller statement.
-	return e.expand(replacement, scope, depth+1)
+	ctx.depth++
+	return ctx.walker(scope).walk(replacement), false
 }
 
 func (e *macroExpander) lookupMacro(call *ast.CallExpression, scope macroScope) *object.Macro {

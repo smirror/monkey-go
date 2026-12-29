@@ -133,6 +133,21 @@ roots or distribution. There is no registry or network lookup.
 
 ## Public type names
 
+Shorten the **module qualifier** without creating a new type:
+
+```monkey
+let other_mod = import("std:time")
+let m = other_mod
+let zone: m.Timezone = other_mod.utc
+zone.minutes
+```
+
+This is a normal lexical binding: it can shadow an earlier `m`, does not
+inject any exported names into the surrounding scope, and does not reload
+the module. Prefer `let m = import(...)` directly when possible. By contrast,
+`type Zone m.Timezone` creates a distinct type, so `let z: Zone = m.utc`
+is an error. There is no selective type import or unqualified type alias.
+
 Marking a type declaration with `export` or naming a bare declared type in
 the final export map publishes its type name,
 without creating a runtime value. Concrete structs, enums, independent
@@ -187,6 +202,81 @@ new nominal types, even across REPL submissions. Different modules that
 declare identically shaped records or enums still have distinct identities.
 Only listed type names are public; private names cannot be used in
 qualified annotations.
+
+## Validated inputs
+
+Give the consumer a different parameter type from the validator's input.
+Keep a single-variant enum **private** and
+export an [independent type](type-declarations.md#composite-and-callable-bases)
+over it. This lets callers name the result without giving them a constructor
+from raw data.
+
+```monkey
+// config.mk
+export struct Raw { workers: i64 }
+enum Seal { Checked(Raw) }
+export type Validated Seal
+
+export fn validate(raw: Raw) -> Result<Validated, String> {
+    if raw.workers < 1 || raw.workers > 64 { return err("invalid_workers") }
+    ok(Validated(Seal.Checked(raw)))
+}
+
+export fn batchSize(config: Validated) -> i64 {
+    match underlying(config) {
+        Seal.Checked(raw) => 64 / raw.workers,
+    }
+}
+```
+
+```monkey
+// main.mk
+let config = import("config.mk")
+fn plan(raw: config.Raw) -> Result<i64, String> {
+    let checked: config.Validated = config.validate(raw)?
+    ok(config.batchSize(checked))
+}
+print(plan(config.Raw { workers: 4 })) // Ok(16)
+print(plan(config.Raw { workers: 0 })) // Err(invalid_workers)
+```
+
+`?` propagates the error; `match` on `Ok` and `Err` works too. Neither a
+`Raw` nor the whole `Result` can be passed to `batchSize`. The validator
+checks the input **at runtime**. The checker enforces which values can reach
+`batchSize`; it does not prove the predicate. Review every use of
+`Seal.Checked` in the defining module and never export `Seal` under any name.
+
+- `config.Validated(raw)` cannot skip a layer. Its immediate base is the
+  exact private enum. `underlying(checked)` gives an existing `Seal`, not a
+  `Raw`. The caller can copy or rewrap it, but cannot name its constructor
+  or payload pattern. Neither layer has fields to update, even through a
+  mutable binding or an array. A later edit to `raw` leaves the validated
+  snapshot unchanged. Validate the edited input again.
+- A namespace alias or forwarded function retains the original identity.
+  `type Copy config.Validated` makes a distinct wrapper, not an alias.
+  A lookalike enum in another module is a different type. Generic identity
+  functions preserve the distinction, and macro expansions are checked in
+  the same way as handwritten code, including across checked REPL inputs.
+- Hiding a struct name alone does not prevent field updates on inferred
+  copies. An exported wrapper over `Raw` would accept `Raw` directly. Even
+  private scalar layers can admit contextual literals or arithmetic. None
+  of these alternatives establishes validation.
+
+Use this pattern for copyable value data, not shared mutable state, closures
+that observe changes, or single-use resources. It protects construction, not
+secrecy: displaying a value can reveal its contents. Both checked engines
+need no second predicate check at the consumer. The unchecked interpreter
+rejects these declarations and provides no such guarantee. Code accepting
+untyped or deserialized input must validate it dynamically before use.
+
+For a runnable order example that checks quantity, price and multiplication
+overflow, run from the repository root:
+
+```sh
+root=examples/validated-order
+./monkey run --types --module-root "$root" "$root/main.mk"
+./monkey run --engine=vm --module-root "$root" "$root/main.mk"
+```
 
 ## Public interfaces and methods
 

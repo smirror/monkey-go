@@ -33,19 +33,39 @@ func (e *encoder) apply(fn function, args []term) (term, error) {
 	if err := e.signature(fn); err != nil { return term{}, unsupported(fn.node, err.Error()) }
 	depth := e.active[fn.node]
 	if depth > 0 && e.maxRecursionDepth == 0 {
-		return term{}, unsupported(fn.node, "recursive calls require an explicit recursion bound")
+		return e.inductiveCall(fn, args)
 	}
-	if len(args) != len(fn.node.Parameters) { return term{}, fmt.Errorf("contract or call parameter count mismatch") }
+	return e.applyBody(fn, args, depth)
+}
+
+func (e *encoder) bindArguments(fn function, args []term) (bindings, string, error) {
+	if len(args) != len(fn.node.Parameters) {
+		return nil, "", fmt.Errorf("contract or call parameter count mismatch")
+	}
 	env := make(bindings)
 	safe := "true"
+	params := fn.typ.Parameters()
 	for i, param := range fn.node.Parameters {
-		arg := args[i]
-		var err error
-		arg,err=e.widen(param,arg,fn.typ.Parameters()[i].Type);if err!=nil {return term{},err}
+		arg, err := e.widen(param, args[i], params[i].Type)
+		if err != nil {
+			return nil, "", err
+		}
 		id := e.analysis.Declarations[param]
-		if id == 0 { return term{}, unsupported(param, "missing resolved parameter") }
+		if id == 0 {
+			return nil, "", unsupported(param, "missing resolved parameter")
+		}
 		env[id] = term{arg.value, "true", arg.typ}
 		safe = app("and", safe, arg.safe)
+	}
+	return env, safe, nil
+}
+
+// Keep the argument terms available at the result boundary. Bindings alone
+// omit the safety conditions carried by the original arguments.
+func (e *encoder) applyBody(fn function, args []term, depth int) (term, error) {
+	env, safe, err := e.bindArguments(fn, args)
+	if err != nil {
+		return term{}, err
 	}
 	// A reachable cutoff is an unsatisfied safety obligation, never a
 	// successful proof obtained by assuming recursion away.
@@ -55,13 +75,18 @@ func (e *encoder) apply(fn function, args []term) (term, error) {
 	}
 	e.active[fn.node] = depth + 1
 	defer func() {
-		if depth == 0 { delete(e.active, fn.node) } else { e.active[fn.node] = depth }
+		if depth == 0 {
+			delete(e.active, fn.node)
+		} else {
+			e.active[fn.node] = depth
+		}
 	}()
 	e.controlResult=fn.typ.Arguments()[0]
 	body, err := e.functionBlock(fn.node.Body, fn.typ.Arguments()[0], env)
 	if err != nil { return term{}, err }
 	body,err=e.widen(fn.node,body,fn.typ.Arguments()[0]);if err!=nil {return term{},err}
-	return e.result(body.typ, body.value, app("and", safe, body.safe)), nil
+	result := e.result(body.typ, body.value, app("and", safe, body.safe))
+	return e.checkBoundaries(fn, args, result)
 }
 
 // Plain blocks carry ordinary values only. Structured statement-level
@@ -79,9 +104,12 @@ func (e *encoder) block(block *ast.BlockStatement, env bindings, tailReturn, all
 		var err error
 		switch n := stmt.(type) {
 		case *ast.ExpressionStatement:
+			if n.Deferred {
+				return term{}, unsupported(n, "defer statements")
+			}
 			result, err = e.statementExpression(n.Expression, env, allowState)
 		case *ast.LetStatement:
-			if n.Constant || (n.Mutable && (!allowState || e.maxLoopIterations == 0)) { return term{}, unsupported(n, "mutable locals require explicit loop verification in a stateful block; const is unsupported") }
+			if n.Constant || (n.Mutable && (!allowState || !e.localState())) { return term{}, unsupported(n, "mutable locals require explicit loop verification in a stateful block; const is unsupported") }
 			id:=e.analysis.Declarations[n.Name]
 			if id==0 {return term{},unsupported(n,"missing local binding")}
 			target:=e.bindingType(id)
@@ -248,7 +276,7 @@ func (e *encoder) prefix(n *ast.PrefixExpression, typ *types.Type, env bindings)
 
 // Only a statement-level conditional may update surrounding local values.
 func (e *encoder) statementValue(n ast.Expression,env bindings,allowState bool)(term,error){
-	if e.propagation==nil && allowState && e.maxLoopIterations>0 {
+	if e.propagation==nil && allowState && e.localState() {
 		if x,ok:=n.(*ast.IfExpression);ok {
 			if err:=e.charge();err!=nil{return term{},err}
 			typ:=e.nodeType(n)
@@ -293,17 +321,14 @@ func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings) (te
 	if op, target := e.checked.TensorConstructor(n); target != nil {
 		return e.tensorConstructor(n, op, env)
 	}
-	if field := e.callField(n); field != nil {
+	call := e.analysis.Calls[n]
+	if field := call.Field(); field != nil {
 		return e.fieldCall(n, field, env)
 	}
-	name, ok := n.Function.(*ast.Identifier)
-	if index, explicit := n.Function.(*ast.IndexExpression); explicit && e.analysis.TypeApplications[index] {
-		name, ok = index.Left.(*ast.Identifier)
-	}
-	if !ok {
+	if call.Kind != semantic.BindingCall {
 		return term{}, unsupported(n, "only direct calls to checked top-level functions are supported")
 	}
-	return e.namedCall(n, name, env)
+	return e.namedCall(n, call.Binding, env)
 }
 
 func (e *encoder) conversionCall(n *ast.CallExpression, typ *types.Type, env bindings) (term, error) {
@@ -314,8 +339,7 @@ func (e *encoder) conversionCall(n *ast.CallExpression, typ *types.Type, env bin
 	return e.numericConversion(n, typ, env)
 }
 
-func (e *encoder) namedCall(n *ast.CallExpression, name *ast.Identifier, env bindings) (term, error) {
-	id := e.analysis.References[name].Binding
+func (e *encoder) namedCall(n *ast.CallExpression, id semantic.BindingID, env bindings) (term, error) {
 	binding := e.analysis.Bindings[id]
 	if binding.Kind == semantic.BuiltinBinding {
 		switch binding.Symbol.Name {
@@ -323,8 +347,8 @@ func (e *encoder) namedCall(n *ast.CallExpression, name *ast.Identifier, env bin
 			return e.tag(n, binding.Symbol.Name, n.Arguments, e.nodeType(n), env)
 		}
 	}
-	if cb := e.localCallback(name, env); cb != nil {
-		return e.callbackCall(n, cb, env)
+	if cb, local := env[id]; local && cb.typ.Kind() == types.Function {
+		return e.callbackCall(n, cb.typ, env)
 	}
 	return e.directCall(n, e.functions[id], env)
 }

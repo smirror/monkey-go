@@ -85,6 +85,9 @@ const (
 	WriteBytes
 	HostCallI64
 	SliceGuard
+	OpDeferEnter
+	OpDeferLeave
+	OpDefer
 )
 
 type Instruction struct {
@@ -124,7 +127,7 @@ func (i Instruction) validate() error {
 			return nil
 		}
 		return fmt.Errorf("unknown binary operator %d", i.Arg)
-	case Pop, Negate, Not, Index, Halt, Return, CheckHashKey, Arguments, MatchFail, ReadFile, WriteFile, ReadBytes, WriteBytes, HostCallI64, Complement, InputStream, IndexAdvance, Propagate:
+	case Pop, Negate, Not, Index, Halt, Return, CheckHashKey, Arguments, MatchFail, ReadFile, WriteFile, ReadBytes, WriteBytes, HostCallI64, Complement, InputStream, IndexAdvance, Propagate, OpDeferEnter, OpDeferLeave, OpDefer:
 		if i.Arg == 0 {
 			return nil
 		}

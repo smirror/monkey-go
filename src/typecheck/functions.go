@@ -104,7 +104,7 @@ func (c *checker) bodyResult(node *ast.FunctionLiteral, shape functionShape) *ty
 	if node.Contract != nil {
 		c.checkContract(node.Contract, shape.result)
 	}
-	ret := &returns{}
+	ret := &returns{deferBody: node.DeferBody}
 	if shape.explicitResult {
 		ret.expected = shape.result
 	}

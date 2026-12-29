@@ -9,18 +9,17 @@ func (r *resolver) expression(node ast.Expression, ctx context) {
 	switch node := node.(type) {
 	case nil, *ast.IntegerLiteral, *ast.WideIntegerLiteral, *ast.FloatLiteral, *ast.Boolean, *ast.StringLiteral, *ast.UnitLiteral:
 		// Literal types are assigned by the subsequent type checker.
+	case *ast.HoleExpression:
+		if r.result.HoleScopes == nil {
+			r.result.HoleScopes = make(map[*ast.HoleExpression]map[string]BindingID)
+		}
+		r.result.HoleScopes[node] = r.holeScope(ctx)
 	case *ast.Identifier:
 		r.reference(node, Read, ctx)
 	case *ast.PrefixExpression:
 		r.expression(node.Right, ctx)
 	case *ast.InfixExpression:
 		r.infix(node, ctx)
-	case *ast.IfExpression:
-		r.conditional(node, ctx)
-	case *ast.MatchExpression:
-		r.matchExpression(node, ctx)
-	case *ast.FunctionLiteral:
-		r.function(node, ctx)
 	default:
 		r.composite(node, ctx)
 	}
@@ -28,6 +27,12 @@ func (r *resolver) expression(node ast.Expression, ctx context) {
 
 func (r *resolver) composite(node ast.Expression, ctx context) {
 	switch node := node.(type) {
+	case *ast.IfExpression:
+		r.conditional(node, ctx)
+	case *ast.MatchExpression:
+		r.matchExpression(node, ctx)
+	case *ast.FunctionLiteral:
+		r.function(node, ctx)
 	case *ast.CallExpression:
 		r.call(node, ctx)
 	case *ast.PropagateExpression:
@@ -36,6 +41,7 @@ func (r *resolver) composite(node ast.Expression, ctx context) {
 		local := r.child(ctx.scope, MacroScope, ctx.scope.info.Frame)
 		local.context = node.Context
 		ctx.scope = local
+		ctx.origin = &MacroOrigin{Expansion: node, Parent: ctx.origin}
 		r.block(node.Body, ctx)
 	default:
 		r.collectionExpression(node, ctx)
@@ -81,9 +87,34 @@ func (r *resolver) infix(node *ast.InfixExpression, ctx context) {
 	case token.IsLogical(node.Operator):
 		r.shortCircuit(node, ctx)
 	default:
-		r.expression(node.Left, ctx)
+		left := ctx
+		if node.Operator == ">" {
+			left.spacedTypeArgument = spacedTypeArgument(node)
+		}
+		r.expression(node.Left, left)
 		r.expression(node.Right, ctx)
 	}
+}
+
+// A gap before '<' preserves comparison syntax. Only explain the alternative
+// when resolution already failed on the name between the two operators.
+func spacedTypeArgument(node *ast.InfixExpression) *ast.Identifier {
+	left, ok := node.Left.(*ast.InfixExpression)
+	if !ok || left.Operator != "<" {
+		return nil
+	}
+	if left.Left.Span().End.Offset >= left.Token.Span.Start.Offset {
+		return nil
+	}
+	rhs := node.Right.Span()
+	if rhs.Source == nil || rhs.Start.Offset >= len(rhs.Source.Text) {
+		return nil
+	}
+	if rhs.Source.Text[rhs.Start.Offset] != '(' {
+		return nil
+	}
+	arg, _ := left.Right.(*ast.Identifier)
+	return arg
 }
 
 func (r *resolver) assignment(node *ast.InfixExpression, use Use, ctx context) {
@@ -116,6 +147,7 @@ func (r *resolver) function(node *ast.FunctionLiteral, ctx context) {
 	for _,param:=range node.Parameters {r.typeSyntax(param.Annotation,ctx)}
 	r.typeSyntax(node.ReturnType,ctx)
 	local := r.enterFrame(ctx, FunctionFrame, FunctionScope)
+	local.function = node
 	r.result.Functions[node] = local.scope.info.Frame
 	for _, param := range node.Parameters {
 		id := r.declare(declaration{name: param, kind: ParameterBinding, mutable: param.Mutable}, local)
