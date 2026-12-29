@@ -58,6 +58,24 @@ syntax inside a block comment has no effect. Double-quoted strings decode
 backslash-n, backslash-t, backslash-r, escaped backslash and escaped double
 quote. Unknown escapes are syntax errors. Raw newlines are accepted.
 
+- `\xHH` consumes exactly two hexadecimal digits and emits **one byte**.
+  `"\xC3\xA9"` equals `"é"`; `"\xFF"` is one byte, not U+00FF. As with
+  other byte-preserving String operations this does not guarantee valid UTF-8.
+- `\u{H}` consumes one to six hexadecimal digits and emits the UTF-8 encoding
+  of one Unicode scalar. Empty braces, signs, separators, surrogates and
+  values above U+10FFFF are errors. Both forms work in the literal parts of
+  `f"..."`; decoded braces cannot start interpolation.
+- Backticks enclose raw text. The next backtick ends it. Backslashes,
+  double quotes, line endings, comments and braces inside are literal.
+  To include a backtick, concatenate an ordinary quoted string. There is
+  no raw interpolation prefix. `fmt` preserves the original token spelling.
+
+```monkey
+let pattern = `^\p{Han}+$`  // equivalent to "^\\p{Han}+$"
+let document = `{"name":"言語"}`
+let name = "\u{8A00}語"
+```
+
 An `f` immediately followed by a double quote starts an interpolated string.
 Use a separator if an identifier `f` and a string begin consecutive statements.
 Ordinary strings keep literal braces. In an interpolated string, `{{` and `}}`
