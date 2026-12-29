@@ -558,7 +558,7 @@ The equality encoding preserves IEEE signed-zero equality.
 
 Cycles may pass through Array, Matrix, Tensor and supported HashMap
 storage. For example, `fn f(t:Tree){t==t}` verifies with any one of
-`[Tree;]`, `Tensor<Tree>`, `{String:Tree}` or `{i64:Tree}` as the type of
+`Matrix<Tree>`, `Tensor<Tree>`, `HashMap<String, Tree>` or `HashMap<i64, Tree>` as the type of
 `children` in `struct Tree { children: ... }`.
 
 * Within a cycle, an Array is a finite list and a Bool map is a pair of
@@ -578,24 +578,24 @@ storage. For example, `fn f(t:Tree){t==t}` verifies with any one of
   payloads, not insertion order or float bit patterns.
 
 Representability does not guarantee that Z3 can settle a query. For
-`struct Tree { children: {String:Tree} }`, the claim
+`struct Tree { children: HashMap<String, Tree> }`, the claim
 `fn f(x:Tree){x.children.get("猿")==none()}` is false: try
 `f(Tree{children:{"猿":Tree{children:{}}}})`. Z3 4.13.3 and 5.5.0 timed
 out at 10 seconds on this symbolic input. Neither result is a proof.
 
 Cross-width map equality compares membership and payloads at **every**
 mathematical integer key, using list lookup or SMT selection as appropriate.
-For example, `{i64:Tree}` and `{u8:Tree}` can agree at 255, but a present
+For example, `HashMap<i64, Tree>` and `HashMap<u8, Tree>` can agree at 255, but a present
 key 256 in the former has no counterpart in the latter.
 
 A recursive union's tag selects a layout, not a runtime identity. For
-`struct Tree { children: [Tree] | [i64] }`, the two empty arrays compare
+`struct Tree { children: Array<Tree> | Array<i64> }`, the two empty arrays compare
 equal, but a `Tree` element never equals an integer. The verifier compares
 list and sequence heads recursively and requires both tails to end together.
 Matrix and Tensor comparisons also require the same shape, even at zero
 volume: a `0 × 3` matrix differs from a `3 × 0` matrix.
 
-For `{Bool:Tree} | {String:Tree}`, the key identities are disjoint, so
+For `HashMap<Bool, Tree> | HashMap<String, Tree>`, the key identities are disjoint, so
 only two empty maps agree across alternatives. With compatible keys the
 verifier compares both Bool slots, or walks the complete ordered list,
 checking each lookup and removing its key from the other map. The remainder
@@ -603,9 +603,9 @@ must be empty. Membership and stored payload are separate: a stored `None`
 is not a missing key. These checks use no collection or recursion bound.
 
 Solver versions can differ on symbolic comparisons. For
-`struct Tree { children: [Tree] | [u8] }`, the claim
+`struct Tree { children: Array<Tree> | Array<u8> }`, the claim
 `fn f(x:Tree){x.children!=[0,255]}` is false: try
-`let y:[u8]=[0,255]; f(Tree{children:y})`. Z3 5.5.0 found a counterexample;
+`let y:Array<u8>=[0,255]; f(Tree{children:y})`. Z3 5.5.0 found a counterexample;
 Z3 4.13.3 timed out at 10 seconds. Both proved `x.children!=[0,256]`.
 
 For these recursive integer and String maps, `keys()`, `values()`,

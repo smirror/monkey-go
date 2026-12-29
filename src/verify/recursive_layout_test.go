@@ -8,14 +8,14 @@ import (
 
 func TestRecursiveStorageInputs(t *testing.T) {
 	for _, source := range []string{
-		`struct Tree{children:{Bool:Tree}|{String:Tree}};fn f(x:Tree){x==x}`,
-		`struct Tree{children:[Tree;]|[i64;]};fn f(x:Tree){x==x}`,
+		`struct Tree{children:HashMap<Bool,Tree>|HashMap<String,Tree>};fn f(x:Tree){x==x}`,
+		`struct Tree{children:Matrix<Tree>|Matrix<i64>};fn f(x:Tree){x==x}`,
 		`struct Tree{children:Tensor<Tree>|Tensor<i64>};fn f(x:Tree){x==x}`,
-		`struct Tree{children:[Tree]|[i64]};fn f(x:Tree){x==x}`,
-		`struct Tree{children:[Tree;]}; fn f(t:Tree){t==t}`,
+		`struct Tree{children:Array<Tree>|Array<i64>};fn f(x:Tree){x==x}`,
+		`struct Tree{children:Matrix<Tree>}; fn f(t:Tree){t==t}`,
 		`struct Tree{children:Tensor<Tree>}; fn f(t:Tree){t==t}`,
-		`struct Tree{children:{String:Tree}}; fn f(t:Tree){t==t}`,
-		`struct Tree{children:{i64:Tree}}; fn f(t:Tree){t==t}`,
+		`struct Tree{children:HashMap<String,Tree>}; fn f(t:Tree){t==t}`,
+		`struct Tree{children:HashMap<i64,Tree>}; fn f(t:Tree){t==t}`,
 		`struct Tree{children:HashMap<String,Tree>};type Wrapped Tree;fn f(x:Wrapped){x==x}`,
 		`enum List{Nil,Cons(i64,HashMap<i64,List>)}; fn f(xs:List)->Bool{xs==xs}`,
 		`struct Tree{children:Array<HashMap<String,Tree>>}; fn f(xs:Tree)->Bool{xs==xs}`,
@@ -30,35 +30,35 @@ func TestRecursiveStorageInputs(t *testing.T) {
 }
 
 const (
-	matrix = `struct Tree{children:[Tree;]};`
+	matrix = `struct Tree{children:Matrix<Tree>};`
 	tensor = `struct Tree{children:Tensor<Tree>};`
-	ints   = `struct Tree{n:u8,children:{i64:Tree}};`
-	texts  = `struct Tree{children:{String:Tree}};`
+	ints   = `struct Tree{n:u8,children:HashMap<i64,Tree>};`
+	texts  = `struct Tree{children:HashMap<String,Tree>};`
 )
 
 var recursiveStorageCases = []struct {
 	name, source, replay string
 	want                 verify.Status
 }{
-	{"union symbolic child", `struct Tree{children:[Tree]|[i64]};fn f(x:Tree){
+	{"union symbolic child", `struct Tree{children:Array<Tree>|Array<i64>};fn f(x:Tree){
 		Tree{children:[x]}==Tree{children:[1]}
 	}`, `f(Tree{children:[1]})`, verify.Failed},
-	{"union last byte in range", `struct Tree{children:[Tree]|[u8]};fn f(x:Tree){
-		let y:[u8]=[0,255];x!=Tree{children:y}
-	}`, `let y:[u8]=[0,255];f(Tree{children:y})`, verify.Failed},
-	{"union last byte overflow", `struct Tree{children:[Tree]|[u8]};fn f(x:Tree){
+	{"union last byte in range", `struct Tree{children:Array<Tree>|Array<u8>};fn f(x:Tree){
+		let y:Array<u8>=[0,255];x!=Tree{children:y}
+	}`, `let y:Array<u8>=[0,255];f(Tree{children:y})`, verify.Failed},
+	{"union last byte overflow", `struct Tree{children:Array<Tree>|Array<u8>};fn f(x:Tree){
 		x.children!=[0,256]
-	}`, `let y:[u8]=[0,255];f(Tree{children:y})`, verify.Verified},
-	{"union symbolic key", `struct Tree{children:{Bool:Tree?}|{Bool:i64?}};fn f(k:Bool){
-		let x:{Bool:Tree?}={k:none()};let y:{Bool:i64?}={k:none()};Tree{children:x}==Tree{children:y}
+	}`, `let y:Array<u8>=[0,255];f(Tree{children:y})`, verify.Verified},
+	{"union symbolic key", `struct Tree{children:HashMap<Bool,Option<Tree>>|HashMap<Bool,Option<i64>>};fn f(k:Bool){
+		let x:HashMap<Bool,Option<Tree>>={k:none()};let y:HashMap<Bool,Option<i64>>={k:none()};Tree{children:x}==Tree{children:y}
 	}`, `f(false) && f(true)`, verify.Verified},
 	{"cross-width hit", ints + `fn f(){
 		let leaf=Tree{n:0,children:{}};let a=Tree{n:1,children:{255:leaf}};
-		let b:{u8:Tree}={255:leaf};a.children==b && b==a.children
+		let b:HashMap<u8,Tree>={255:leaf};a.children==b && b==a.children
 	}`, `f()`, verify.Verified},
 	{"cross-width absence", ints + `fn f(){
 		let leaf=Tree{n:0,children:{}};let a=Tree{n:1,children:{256:leaf}};
-		let b:{u8:Tree}={0:leaf};a.children==b
+		let b:HashMap<u8,Tree>={0:leaf};a.children==b
 	}`, `f()`, verify.Failed},
 	{"integer projections", ints + `fn f(){
 		let leaf=Tree{n:0,children:{}};let other=Tree{n:1,children:{}};
@@ -69,19 +69,19 @@ var recursiveStorageCases = []struct {
 		let leaf=Tree{children:{}};let m=Tree{children:{"é":leaf,"a":leaf}}.children;
 		m.keys()==["é","a"]
 	}`, `f()`, verify.Failed},
-	{"nested absence is a value", `struct Node{edges:{i64:Node?}};fn f(){
+	{"nested absence is a value", `struct Node{edges:HashMap<i64,Option<Node>>};fn f(){
 		let n=Node{edges:{0:none()}}; n.edges.values().first()==some(none()) && n.edges.remove(0).len()==0
 	}`, `f()`, verify.Verified},
 	{"matrix zero axis", matrix + `fn f(x:Tree){
 			let m=x.children; m.shape().get(0)!=some(0) || m.size()==0
-		}`, `let a:[Tree]=[];match a.reshape([0,3]){Result.Ok(m)=>f(Tree{children:m}),Result.Err(_)=>false}`, verify.Verified},
+		}`, `let a:Array<Tree>=[];match a.reshape([0,3]){Result.Ok(m)=>f(Tree{children:m}),Result.Err(_)=>false}`, verify.Verified},
 	{"matrix nonempty", matrix + `fn f(x:Tree){x.children.size()==0}`,
-		`let a:[Tree]=[];match a.reshape([0,3]){
+		`let a:Array<Tree>=[];match a.reshape([0,3]){
 				Result.Ok(m)=>f(Tree{children:[Tree{children:m};]}),Result.Err(_)=>true
 			}`, verify.Failed},
 	{"tensor nonempty", tensor + `fn f(x:Tree){x.children.size()==0}`,
-		`let a:[Tree]=[];let leaf=Tree{children:a};f(Tree{children:[leaf]})`, verify.Failed},
-	{"matrix shape and signed zero", `enum T{End(f64),Node([T;])};fn f(){
+		`let a:Array<Tree>=[];let leaf=Tree{children:a};f(Tree{children:[leaf]})`, verify.Failed},
+	{"matrix shape and signed zero", `enum T{End(f64),Node(Matrix<T>)};fn f(){
 			let x=T.End(0.0);let y=T.Node([x,x;]);
 			y==T.Node([T.End(-0.0),x;]) && y!=T.Node([x;x])
 		}`, `f()`, verify.Verified},
@@ -112,10 +112,10 @@ var recursiveStorageCases = []struct {
 			let a=Tree{n:1,children:{}};let b=Tree{n:2,children:{k:a}};
 			let c=b.children.merge({k:b});c.get(k)==some(a)
 		}`, `f(3)`, verify.Failed},
-	{"nested map", `enum T{End(f64),Node([{String:T}])};fn f(){
+	{"nested map", `enum T{End(f64),Node(Array<HashMap<String,T>>)};fn f(){
 			let x=T.Node([{"a":T.End(-0.0)}]);x==T.Node([{"a":T.End(0.0)}])
 		}`, `f()`, verify.Verified},
-	{"stored none", `struct Tree{children:{u8:Tree?}};fn f(){
+	{"stored none", `struct Tree{children:HashMap<u8,Option<Tree>>};fn f(){
 			let a=Tree{children:{255:none()}};a.children.get(255)==some(none()) && !a.children.contains(0)
 		}`, `f()`, verify.Verified},
 }
@@ -131,7 +131,7 @@ func TestRecursiveStorageParity(t *testing.T) {
 }
 
 func TestRecursiveMapComparisonInputs(t *testing.T) {
-	q := build(t, `struct Tree{children:{i64:Tree}};fn f(x:Tree,y:{u8:Tree}){x.children==y}`, verify.Options{Function: "f", Prove: true})
+	q := build(t, `struct Tree{children:HashMap<i64,Tree>};fn f(x:Tree,y:HashMap<u8,Tree>){x.children==y}`, verify.Options{Function: "f", Prove: true})
 	if !strings.Contains(q.Script(), "(forall ") || !strings.Contains(q.Script(), "(select p1 ") {
 		t.Fatal("map equality must cover the entire key domain")
 	}
@@ -148,7 +148,7 @@ func TestRecursiveViewInputs(t *testing.T) {
 // a duplicate slot, an absent entry or an out-of-range u8. With a false
 // claim a valid representation must still give SAT, not a vacuous proof.
 func TestRecursiveMapStorageDomain(t *testing.T) {
-	const source = `struct Tree{n:u8,children:{u8:Tree}}; fn f(x:Tree){false}`
+	const source = `struct Tree{n:u8,children:HashMap<u8,Tree>}; fn f(x:Tree){false}`
 	// This declaration group is Option<Tree> (d0), map (storage1), Tree (d2).
 	const leaf = `(d0c1 (d2c0 255 storage1c0))`
 	const last = `(storage1c1 255 ` + leaf + ` storage1c0)`
