@@ -42,6 +42,10 @@ func Assess(ctx context.Context, checked *typecheck.Result, opts Options) Assess
 	if err != nil {
 		return Assessment{Status: Unsupported, Detail: err.Error()}
 	}
+	return assessObligations(ctx, q, domain)
+}
+
+func assessObligations(ctx context.Context, q Query, domain *Query) Assessment {
 	if _, err := exec.LookPath("z3"); err != nil {
 		return Assessment{Status: Unavailable, Detail: err.Error()}
 	}
@@ -64,6 +68,10 @@ func contractDomain(checked *typecheck.Result, opts Options) (*Query, bool, erro
 	if target.clause(true) == nil && opts.Ensures == "" {
 		return nil, false, nil
 	}
+	return e.inputDomain(opts)
+}
+
+func (e *encoder) inputDomain(opts Options) (*Query, bool, error) {
 	fn, args, err := e.probeTarget(opts, false)
 	if err != nil {
 		return nil, false, err
