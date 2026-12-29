@@ -1,8 +1,11 @@
 # Engine sessions and static analysis
 
 `monkey check --types program.mk` parses, expands macros, resolves names,
-and checks types without evaluating the program. Existing `monkey check`
-remains syntax/macro-only. Static semantic/type errors use the existing
+and checks types without evaluating the program. `monkey check` also rejects
+unresolved [typed holes](../../docs/reference/type-checking.md#typed-holes)
+but does not resolve names or infer types. `Result.Holes` exposes the typed
+analysis of incomplete expressions even when `Result.Next` is nil.
+Static semantic/type errors use the existing
 source-located diagnostic format and failure exit code; syntax/macro errors
 retain their usage exit code. No program output, input or data-file operations are performed. By default
 only the entry source is read from disk. `--types --module-root DIR`

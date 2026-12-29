@@ -137,6 +137,7 @@ type Analysis struct {
 	Bindings         map[BindingID]Binding
 	Declarations     map[*ast.Identifier]BindingID
 	References       map[*ast.Identifier]Reference
+	HoleScopes       map[*ast.HoleExpression]map[string]BindingID // definite source bindings visible at each hole
 	Frames           map[FrameID]*Frame
 	Scopes           map[ScopeID]Scope
 	Functions        map[*ast.FunctionLiteral]FrameID

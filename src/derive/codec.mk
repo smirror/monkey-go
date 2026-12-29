@@ -8,7 +8,7 @@ macro column(previous, expression) {
     if prefix == "" { expression } else { prefix + ", " + expression }
 }
 
-fn addField(parts: Parts, field: (String, Bool)) -> Parts {
+fn addField(parts: Parts, field: Tuple<String, Bool>) -> Parts {
     let name = field[0]
     let flag = field[1]
     let access = f"value.{name}"
@@ -24,11 +24,11 @@ fn addField(parts: Parts, field: (String, Bool)) -> Parts {
     }
 }
 
-fn codec(name: String, fields: [(String, Bool)]) -> String {
+fn codec(name: String, fields: Array<Tuple<String, Bool>>) -> String {
     let empty = Parts { index: 0, writes: "", guards: "", reads: "" }
     let p = seq.fold(fields.iter(), empty, addField)
-    let encode = f"fn encode(value: schema.{name}) -> [u8] {{\n    [{p.writes}]\n}}\n"
-    let decode = f"fn decode(data: [u8]) -> schema.{name}? {{\n"
+    let encode = f"fn encode(value: schema.{name}) -> Array<u8> {{\n    [{p.writes}]\n}}\n"
+    let decode = f"fn decode(data: Array<u8>) -> Option<schema.{name}> {{\n"
     let size = f"    if data.len() != {p.index} {{ return none() }}\n"
     encode + decode + size + p.guards + f"    some(schema.{name} {{ {p.reads} }})\n}}\n"
 }

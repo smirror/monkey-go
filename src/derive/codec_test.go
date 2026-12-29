@@ -12,11 +12,11 @@ import (
 
 const packet Schema = `export struct Packet { id:u8, active:Bool, code:u8 }`
 
-const handCodec = `fn handEncode(p:schema.Packet)->[u8] {
+const handCodec = `fn handEncode(p:schema.Packet)->Array<u8> {
     let bit:u8 = if p.active { 1 } else { 0 };
     [p.id,bit,p.code]
 }
-fn handDecode(b:[u8])->schema.Packet? {
+fn handDecode(b:Array<u8>)->Option<schema.Packet> {
     if b.len() != 3 { return none() }
     let bit = b.get(1)?
     if bit > 1 { return none() }
@@ -36,11 +36,11 @@ func packetCodec(t testing.TB, s Schema) string {
 func TestCodecRoundTrip(t *testing.T) {
 	source := packetCodec(t, packet)
 	runBoth(t, packet, source+handCodec+`
-fn valid(p:schema.Packet, expected:[u8])->Bool {
+fn valid(p:schema.Packet, expected:Array<u8>)->Bool {
     encode(p)==expected && encode(p)==handEncode(p) &&
     decode(encode(p))==some(p) && decode(expected)==handDecode(expected)
 }
-fn invalid(input:[u8])->Bool {
+fn invalid(input:Array<u8>)->Bool {
     !decode(input).isSome() && decode(input)==handDecode(input)
 }
 let a = schema.Packet{id:0,active:true,code:255}
@@ -80,7 +80,7 @@ func TestCodecIsolation(t *testing.T) {
 		{packet, `Packet"); print(0); ("`, "public closed"},
 		{`export struct P{}`, "P", "1 to 32"},
 		{`export struct P{x:i64}`, "P", "u8 or Bool for x"},
-		{`export struct P{x:[u8]}`, "P", "u8 or Bool for x"},
+		{`export struct P{x:Array<u8>}`, "P", "u8 or Bool for x"},
 		{`let x=import("schema.mk");export struct P{x:u8}`, "P", "cyclic"},
 		{`let x=import("other.mk");export struct P{x:u8}`, "P", "not_found"},
 	} {
@@ -131,10 +131,10 @@ func goCodec(name string, info Info) (string, []diagnostic.Diagnostic) {
 		writes = append(writes, write)
 		reads = append(reads, field.Name+": "+read)
 	}
-	return codecHeader(info) + fmt.Sprintf(`fn encode(value: schema.%s) -> [u8] {
+	return codecHeader(info) + fmt.Sprintf(`fn encode(value: schema.%s) -> Array<u8> {
     [%s]
 }
-fn decode(data: [u8]) -> schema.%s? {
+fn decode(data: Array<u8>) -> Option<schema.%s> {
     if data.len() != %d { return none() }
 %s    some(schema.%s { %s })
 }

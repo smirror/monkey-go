@@ -97,7 +97,7 @@ print(decode([7, 2, 255]))         // None
 
 Wire v1 uses one byte per field in declaration order. Only flat structs of
 1–32 `u8` or `Bool` fields are candidates; the shared node budget can reject
-smaller inputs too (32 Boolean fields exceed it). `decode([u8])` returns
+smaller inputs too (32 Boolean fields exceed it). `decode(Array<u8>)` returns
 `None` on wrong length or a Boolean byte other than 0 or 1. There is no
 in-band version tag, padding, compatibility negotiation or inferred schema
 evolution. Reordering fields changes the protocol, even if types still check.

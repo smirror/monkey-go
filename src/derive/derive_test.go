@@ -85,7 +85,7 @@ func TestInspectDenied(t *testing.T) {
 		`struct Secret{}; export struct Phantom<T>{}; export struct P{x:Phantom<Secret>}`,
 		`struct Secret{}; export struct P{}; impl P { leak(self, x:Secret)->Bool{true} }`,
 		`struct Secret{}; export struct P{}; impl P { leak(self)->Secret{Secret{}} }`,
-		`struct Secret{}; export struct P{children:[Secret]}`,
+		`struct Secret{}; export struct P{children:Array<Secret>}`,
 		`export struct P{}; impl P { id<T>(self,x:T)->T{x} }`,
 		`let a=import("outside.mk"); export struct P{}`,
 		`let a=import("schema.mk"); export struct P{}`,
@@ -195,7 +195,7 @@ func TestEqualityLimits(t *testing.T) {
 		name, reason string
 	}{
 		{`export enum P{One}`, "P", "requires a struct"},
-		{`export struct P{next:P?}`, "P", "unsupported equality field .next"},
+		{`export struct P{next:Option<P>}`, "P", "unsupported equality field .next"},
 		{record, `Item; print(1)`, "public closed"},
 		{Schema(wide), "P", "field limit"},
 		{Schema(deep), "A9", "path limit"},
