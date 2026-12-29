@@ -155,7 +155,7 @@ next := func(name string, n int64) (int64, bool) {
     return n + 1, true
 }
 session := vmrepl.NewSession(vm.Options{CallI64: next})
-result := session.Execute("host.mk", `import("std:host").callI64("next",41)`)
+result := session.Execute("host.mk", `import std.host as host; host.callI64("next",41)`)
 if len(result.Diagnostics) == 0 {
     fmt.Println(result.Value.Inspect()) // Ok(42)
 }

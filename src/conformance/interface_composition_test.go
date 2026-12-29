@@ -30,10 +30,10 @@ func TestInterfaceCompositionModules(t *testing.T) {
 	const lib = `export interface Reader{read(self)->i64};export interface Adder{add(self,n:i64)->i64};export interface Both{Reader,Adder};export struct N{v:i64};impl N:Both{read(self){self.v} add(self,n){self.v+n}}`
 	run := checkedPair(t, Case{Name: "composed contracts", Entry: "main.mk", Modules: map[string]string{"list.mk": builtins, "lib.mk": lib}})
 	for _, tc := range []struct{ src, want string }{
-		{`let m=import("lib.mk");interface Pair{m.Adder,m.Reader};let x:dyn Pair=m.N{v:40};x.add(2)`, "42"},
+		{`import lib as m;interface Pair{m.Adder,m.Reader};let x:dyn Pair=m.N{v:40};x.add(2)`, "42"},
 		{`fn f<T:m.Both>(a:T){a.read()};f(x)`, "40"},
 		{`struct P{n:i64};impl P:m.Both{read(self){self.n} add(self,n){self.n+n}};let a:dyn Pair=P{n:40};a.add(2)`, "42"},
-		{`let l=import("list.mk");let xs:dyn l.List=[40,2];(xs.len(),xs.iter().collect())`, "(2, [40, 2])"},
+		{`import list as l;let xs:dyn l.List=[40,2];(xs.len(),xs.iter().collect())`, "(2, [40, 2])"},
 	} {
 		got := run(Step{File: "main.mk", Source: tc.src})
 		if got.Value == nil || got.Value.Inspect != tc.want {

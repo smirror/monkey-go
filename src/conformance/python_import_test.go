@@ -11,6 +11,20 @@ func TestPythonImportStandard(t *testing.T) {
 		"(Ok(2.0), Some(42), Ok(3.0), Ok(4.0))")
 }
 
+func TestPythonImportShadowing(t *testing.T) {
+	checkValue(t, `let import = fn(x) { x }; import std.math as m; (import(42), m.sqrt(4.0))`, "(42, Ok(2.0))")
+}
+
+func TestPythonImportRejectsLegacyLoader(t *testing.T) {
+	for _, source := range []string{`let math = import("std:math")`, `let load = import; load("utils.mk")`} {
+		run := checkedPair(t, Case{Name: t.Name()})
+		got := run(Step{File: "main.mk", Source: source})
+		if len(got.Diagnostics) != 1 || got.Diagnostics[0].Kind != "semantic" {
+			t.Fatalf("%s: %+v", source, got)
+		}
+	}
+}
+
 func TestPythonImportRelativeAndCached(t *testing.T) {
 	runCheckedCase(t, Case{Name: "relative selective import", Entry: "app/main.mk", Modules: map[string]string{
 		"app/utils.mk":      `from lib.values import answer; export let result=answer`,

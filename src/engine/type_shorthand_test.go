@@ -18,7 +18,7 @@ func TestTypeShorthandExecution(t *testing.T) {
 func TestTypeShorthandModuleIdentity(t *testing.T) {
 	files:=memoryModules{"lib.mk":`type Values [i64?]; fn make()->Values{Values([some(42)])}; {"Values":Values,"make":make}`}
 	s:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:files}})
-	executeTypedWant(t,s,`let lib=import("lib.mk"); let b:lib.Values=lib.make(); let a:[i64?]=underlying(b); lib.Values(a)==b`,"true")
+	executeTypedWant(t,s,`import lib as lib; let b:lib.Values=lib.make(); let a:[i64?]=underlying(b); lib.Values(a)==b`,"true")
 }
 
 func TestMatrixTypeShorthandExecution(t *testing.T) {

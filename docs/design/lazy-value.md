@@ -14,7 +14,7 @@ Copy [lazy_value.mk](../../src/conformance/testdata/lazy_value.mk) next to
 or `monkey run --engine=vm --module-root . main.mk` there:
 
 ```monkey
-let lib = import("lazy_value.mk")
+import lazy_value as lib
 let raw = "42"
 let force = lib.delay(fn() { i64.parse(raw) })
 let alias = force

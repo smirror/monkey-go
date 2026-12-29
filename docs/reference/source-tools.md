@@ -42,7 +42,7 @@ An I/O failure on a later rename does not undo earlier replacements.
 Save this example as `numbers_test.mk`.
 
 ```monkey
-let t = import("std:test")
+import std.test as t
 
 fn test_sum() -> Bool {
     20 + 22 == 42

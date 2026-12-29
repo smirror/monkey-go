@@ -27,12 +27,13 @@ import app.utils`)
 }
 
 func TestImportWordsRemainIdentifiers(t *testing.T) {
-	parseLocatedProgram(t, `let from = fn(as) { as }; from(42); import("utils.mk");
+	parseLocatedProgram(t, `let from = fn(as) { as }; from(42);
 		let import = from; import(1); obj.from; obj.import; obj.as`)
 }
 
 func TestInvalidImportStatements(t *testing.T) {
 	for _, input := range []string{
+		`import "lib.mk"`, `import "lib.mk" as`, `from "lib.mk" import`,
 		"import std.", "import utils as", "import a as x as y", "import a, b",
 		"from utils", "from utils import", "from utils import *", "from utils import a, b",
 		"from utils import n as", "from utils import f()",

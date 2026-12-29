@@ -65,8 +65,8 @@ func TestLazyValue(t *testing.T) {
 
 func TestLazyValueModule(t *testing.T) {
 	const source = `
-		let lib=import("lazy.mk")
-		let json=import("std:json")
+		import lazy as lib
+		import std.json as json
 		struct Row { field: fn()->Result<json.Value,String> }
 		let mut calls=0
 		let row=Row{field:lib.delay(fn(){calls+=1;json.decode("[42]")})}

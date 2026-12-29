@@ -22,5 +22,5 @@ func TestGenericMethodsAndImplAcrossModules(t *testing.T){
 		"lib.mk":`interface Reader{read(self)->i64}; struct Box<T>{value:T}; method<T> Box<T>.map<U>(self,f:fn(T)->U)->Box<U>{Box<U>{value:f(self.value)}}; impl<T> Box<T>:Reader{read(self){42}}; fn make<T>(x:T)->Box<T>{Box<T>{value:x}}; {"Box":Box,"Reader":Reader,"make":make}`,
 	}
 	s:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:files}})
-	executeTypedWant(t,s,`let lib=import("lib.mk"); fn read<R:lib.Reader>(x:R){x.read()}; let b=lib.make(42); (b.map<String>(fn(x){string(x)}).value,read(lib.make(true)))`,"(42, 42)")
+	executeTypedWant(t,s,`import lib as lib; fn read<R:lib.Reader>(x:R){x.read()}; let b=lib.make(42); (b.map<String>(fn(x){string(x)}).value,read(lib.make(true)))`,"(42, 42)")
 }

@@ -104,7 +104,7 @@ func TestHoleActionSelection(t *testing.T) {
 func TestHoleActionModuleOverlay(t *testing.T) {
 	w := project(t)
 	w.add("lib.mk", `{"flag":true}`)
-	d := w.add("main.mk", `let lib=import("lib.mk");fn f(x:Bool)->Bool{?body};f(lib.flag)`)
+	d := w.add("main.mk", `import lib as lib;fn f(x:Bool)->Bool{?body};f(lib.flag)`)
 	s := server{workspace: *w}
 	n := strings.Index(d.text, "?")
 	snapshot := d.result

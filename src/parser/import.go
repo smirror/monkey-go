@@ -8,7 +8,10 @@ import (
 
 // These words remain identifiers in calls, bindings and member expressions.
 func (p *Parser) importStart() bool {
-	if !p.curTokenIs(token.IDENT) || !p.peekTokenIs(token.IDENT) {
+	if !p.curTokenIs(token.IDENT) {
+		return false
+	}
+	if !p.peekTokenIs(token.IDENT) && !p.peekTokenIs(token.STRING) {
 		return false
 	}
 	if p.curToken.Span.End.Line != p.peekToken.Span.Start.Line {
@@ -56,6 +59,9 @@ func (p *Parser) importBinding(start, name token.Token, value ast.Expression) as
 			return nil
 		}
 		name = p.curToken
+	} else if name.Type == token.STRING {
+		p.addError("quoted module paths require an alias: import \"path.mk\" as name", name)
+		return nil
 	}
 	p.finishImport()
 	start.Type, start.Literal = token.LET, "let"
@@ -76,6 +82,9 @@ func (p *Parser) finishImport() {
 
 func (p *Parser) importPath() (token.Token, bool) {
 	path := p.curToken
+	if path.Type == token.STRING {
+		return path, true
+	}
 	parts := []string{path.Literal}
 	for p.peekTokenIs(token.DOT) {
 		p.nextToken()
@@ -98,7 +107,9 @@ func importCall(start, path token.Token) *ast.CallExpression {
 	start.Literal = "import"
 	arg := &ast.StringLiteral{Token: path, Value: path.Literal}
 	ast.SetSpan(arg, path.Span)
-	call := &ast.CallExpression{Token: start, Function: identifier(start), Arguments: []ast.Expression{arg}}
+	loader := identifier(start)
+	loader.ModuleImport = true
+	call := &ast.CallExpression{Token: start, Function: loader, Arguments: []ast.Expression{arg}}
 	span := start.Span
 	span.End = path.Span.End
 	ast.SetSpan(call, span)

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-const regexModule = `let r=import("std:regex");`
+const regexModule = `import std.regex as r;`
 
 func TestStandardRegex(t *testing.T) {
 	for _, tc := range []struct{ expr, want string }{
