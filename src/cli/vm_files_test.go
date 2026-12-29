@@ -19,7 +19,7 @@ func checkSeparateRoots(t *testing.T, flag string) {
 	if err := os.WriteFile(filepath.Join(data, "math.mk"), []byte("data"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	source := `let m=import("math.mk");print(m.add(2));print(read_file("math.mk"));print(write_file("math.mk","changed"))`
+	source := `import math as m;print(m.add(2));print(read_file("math.mk"));print(write_file("math.mk","changed"))`
 	if err := os.WriteFile(entry, []byte(source), 0600); err != nil {
 		t.Fatal(err)
 	}

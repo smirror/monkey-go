@@ -119,7 +119,10 @@ func (ctx expansionContext) expandCall(call *ast.CallExpression, scope macroScop
 
 func (e *macroExpander) lookupMacro(call *ast.CallExpression, scope macroScope) *object.Macro {
 	identifier, ok := call.Function.(*ast.Identifier)
-	if !ok || scope[identifier.Symbol()] {
+	if !ok || identifier.ModuleImport {
+		return nil
+	}
+	if scope[identifier.Symbol()] {
 		return nil
 	}
 	// A template's free macro name belongs to the definition's top-level

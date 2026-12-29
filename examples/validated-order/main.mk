@@ -1,4 +1,4 @@
-let order = import("order.mk")
+import order
 
 fn quote(raw: order.Raw) -> Result<i64, String> {
     let checked = order.validate(raw)?

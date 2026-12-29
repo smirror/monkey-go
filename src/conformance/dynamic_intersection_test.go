@@ -50,7 +50,7 @@ func TestDynamicIntersectionsInModules(t *testing.T) {
 		"lib.mk": dynamicPair + `fn make()->dyn (Writer+Reader){P{n:40}};{"Reader":Reader,"Writer":Writer,"P":P,"make":make}`,
 	}}
 	run := checkedPair(t, c)
-	for _, src := range []string{`let m=import("lib.mk");let x:dyn (m.Reader + m.Writer)=m.make();x.write(2)`, `let y:dyn (m.Writer + m.Reader)=m.P{n:42};y.read()`} {
+	for _, src := range []string{`import lib as m;let x:dyn (m.Reader + m.Writer)=m.make();x.write(2)`, `let y:dyn (m.Writer + m.Reader)=m.P{n:42};y.read()`} {
 		got := run(Step{File: "main.mk", Source: src})
 		if got.Value == nil || got.Value.Inspect != "42" {
 			t.Fatalf("%+v", got)

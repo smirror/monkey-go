@@ -75,12 +75,19 @@ func (r *resolver) recordSignature(id BindingID, sig signature) {
 }
 
 func (r *resolver) lookup(name *ast.Identifier, ctx context) BindingID {
+	if name.ModuleImport {
+		return r.state.builtins["import"]
+	}
 	id, found := ctx.scope.resolve(name.Symbol())
 	if found {
 		if id == 0 {
 			r.errorAt(name.Span(), "path-dependent binding: %s", name.Value)
 		}
 		return id
+	}
+	if name.Value == "import" {
+		r.errorAt(name.Span(), ast.ImportMigration)
+		return 0
 	}
 	if id = r.state.builtins[name.Value]; id != 0 {
 		return id

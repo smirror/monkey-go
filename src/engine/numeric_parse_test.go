@@ -31,6 +31,6 @@ func TestRecoverableNumericParsing(t *testing.T){
 func TestRecoverableNumericParseModuleType(t *testing.T){
 	files:=memoryModules{"lib.mk":`type Byte u8; {"Byte":Byte}`}
 	s:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:files}})
-	executeTypedWant(t,s,`let lib=import("lib.mk"); (lib.Byte.parse("255"),lib.Byte.parse("256"))`,"(Ok(Byte(255)), Err(overflow))")
+	executeTypedWant(t,s,`import lib as lib; (lib.Byte.parse("255"),lib.Byte.parse("256"))`,"(Ok(Byte(255)), Err(overflow))")
 	executeTypedWant(t,s,`let parseByte=lib.Byte.parse; (parseByte("255"),parseByte("256"))`,"(Ok(Byte(255)), Err(overflow))")
 }

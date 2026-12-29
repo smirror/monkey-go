@@ -119,10 +119,10 @@ func TestBoundMethodModuleSession(t *testing.T) {
             {"Box":Box,"make":make}`,
 	}})
 	for _, step := range []struct{ source, want string }{
-		{`let m=import("point.mk");let f=m.p.add;(m.add(2),f(1))`, "(42, 41)"},
+		{`import point as m;let f=m.p.add;(m.add(2),f(1))`, "(42, 41)"},
 		{`let p:m.P=m.p; let g=p.move; (g(2).x,f(2),m.add==m.add)`, "(42, 42, true)"},
-		{`let b=import("box.mk");let read=b.make("ok").get;read()`, "ok"},
-		{`let r=import("read.mk");let other=r.n.readOther;(r.read(r.n),other(r.n))`, "(42, 42)"},
+		{`import box as b;let read=b.make("ok").get;read()`, "ok"},
+		{`import read as r;let other=r.n.readOther;(r.read(r.n),other(r.n))`, "(42, 42)"},
 		{`(read(),f(2))`, "(ok, 42)"},
 	} {
 		out := run(Step{File: "main.mk", Source: step.source})

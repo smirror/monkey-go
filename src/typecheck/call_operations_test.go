@@ -173,7 +173,7 @@ func TestNormalizedImportedMethod(t *testing.T) {
 	s := engine.NewTypeSessionWithModules(engine.ModuleOptions{Source: associatedModuleSources{
 		"lib.mk": `struct P{x:i64};method P.id<T>(self,x:T)->T{x};let p=P{x:0};{"P":P,"p":p}`,
 	}})
-	checked := s.Analyze("calls.mk", `let lib=import("lib.mk");lib.p.id<i64>(42)`)
+	checked := s.Analyze("calls.mk", `import lib;lib.p.id<i64>(42)`)
 	if checked.Next == nil {
 		t.Fatal(checked.Diagnostics)
 	}

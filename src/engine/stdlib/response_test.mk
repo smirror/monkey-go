@@ -1,8 +1,8 @@
 // A captured HTTP response. This test never opens a connection.
-let bytes = import("std:bytes")
-let json = import("std:json")
-let time = import("std:time")
-let test = import("std:test")
+import std.bytes as bytes
+import std.json as json
+import std.time as time
+import std.test as test
 
 struct Reply { status: i64, body: [u8] }
 

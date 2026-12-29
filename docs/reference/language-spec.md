@@ -42,6 +42,7 @@ named `mut`, whereas `let mut x = 42` makes `x` mutable.
 | `mut`, `lazy` | Modify bindings or parameters (`lazy` marks a by-name parameter) | `fn(lazy, mut) { lazy + mut }` |
 | `dyn` | Introduce a dynamic interface type such as `dyn Reader` | `let dyn = 42` |
 | `defer` | Register a cleanup call or block in a function | `let defer = 42` |
+| `import`, `from`, `as` | Bind a module or one exported value | `import utils` |
 | `export` | Publish a top-level declaration from a module | `let export = 42` |
 | `requires`, `ensures` | Introduce function preconditions and postconditions | `let requires = 42` |
 | `quote`, `unquote` | Quote a macro body and splice a parameter inside it | Ordinary names outside the quoted body |
@@ -747,7 +748,7 @@ functions, loops, operators, macros and builtin callbacks. They carry
 kind, message, location and entered user-function/macro call frames ordered
 innermost first. Operand errors preserve their original location and stack.
 The host distinguishes syntax, macro, runtime and IO diagnostics from values.
-Direct calls to module-loading builtins also trace their import call sites.
+Import statements also trace their source locations.
 No Go panic is a language-level failure mechanism. A failed submission does
 not roll back earlier executed statements or registered macro definitions.
 A parse failure prevents runtime evaluation and macro registration.
@@ -821,11 +822,38 @@ export fn add(a, b) { a + b }
 
 ```monkey
 // main.mk (run with --module-root .)
-let math = import("math.mk");
+import math;
 print(math["add"](20, 22)); // 42
 ```
 
-In checked code, `import(path)` requires one string-literal path. It accepts
+```ebnf
+importStmt = ( "import" path [ "as" name ] | "import" string "as" name
+             | "from" ( path | string ) "import" name [ "as" name ] ) ( newline | ";" )
+path       = name { "." name }
+```
+
+Imports introduce immutable bindings in the current scope. `import a.b`
+binds `b` to the module at `a/b.mk`. A leading `std.` selects an embedded
+module (`std.math` becomes `"std:math"`), which requires checked execution.
+`as` overrides the default name. A quoted path is used as written, without
+adding `.mk`, and requires an alias for a whole-module import:
+`import "../foo.mk" as foo;`.
+
+`from utils import n` binds one exported value, not the module. Both
+`from utils import n as x` and `from "utils.mk" import n as x` bind it
+as `x`. Types, wildcards and lists are not supported. Unchecked code
+selects `utils["n"]` from the export map; checked code uses `utils.n`
+on the namespace.
+
+**Migration:** The old `import(...)` expression no longer loads modules.
+Replace a call that loaded `lib.mk` into `m` with `import lib as m;`.
+For an inline call, bind the module locally first, then use the binding:
+`import std.math as math; math.sqrt(4.0)`. End each import statement with
+a newline or semicolon. Statements invoke the builtin directly, even if a
+user-defined function named `import` is in scope. That function remains
+callable like any other function.
+
+Checked imports accept
 [embedded module names](standard-library.md#embedded-monkey-modules) and,
 when a module root is supplied, rooted relative `.mk` file paths.
 The reserved `std:` prefix never resolves to a host file. Loading a file
@@ -863,7 +891,7 @@ and source initialization errors terminate the current submission. Imports
 are source dependencies rather than general file-read Results. A syntax
 or macro failure in an imported module retains its first diagnostic and
 source location; runtime failures retain their original source and stack.
-Direct import call sites add frames; callback-invoked imports use the
+Import statements add frames; callback-invoked imports use the
 ordinary callback diagnostic contract. Plain `check` parses and expands the
 supplied source and rejects unresolved holes. With `--types` the checker resolves granted
 literal-path imports and checks an immutable export namespace. Checked

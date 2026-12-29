@@ -1,13 +1,13 @@
-let test = import("std:test")
-let seq = import("std:seq")
-let option = import("std:option")
-let math = import("std:math")
-let bytes = import("std:bytes")
-let csv = import("std:csv")
-let json = import("std:json")
-let regex = import("std:regex")
-let time = import("std:time")
-let host = import("std:host")
+import std.test as test
+import std.seq as seq
+import std.option as option
+import std.math as math
+import std.bytes as bytes
+import std.csv as csv
+import std.json as json
+import std.regex as regex
+import std.time as time
+import std.host as host
 
 fn test_host_denied() -> Result<Unit, String> {
     test.equal(host.callI64("next", 41).errorValue(), some("permission_denied"))

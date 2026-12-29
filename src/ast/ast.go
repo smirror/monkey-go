@@ -163,6 +163,7 @@ type Identifier struct {
 	Token               token.Token // token/IDENT
 	Value               string
 	Context             *SyntaxContext
+	ModuleImport        bool // Synthetic loader reference, never a user-level call.
 	ByName              bool            // Only set on function parameters declared with lazy.
 	Mutable             bool            // Only set on explicitly mutable parameters or loop binders.
 	IdentifierParameter bool            // Only set on macro parameters declared with : ident.

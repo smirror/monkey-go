@@ -18,5 +18,5 @@ func TestFiniteRecursiveModule(t *testing.T){
 	s:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:memoryModules{
 		"alt.mk":`enum Alt<A,B>{End(A),Next(Alt<B,A>)};fn make()->Alt<i64,String>{Alt<i64,String>.Next(Alt<String,i64>.End("ok"))};{"Alt":Alt,"make":make}`,
 	}}})
-	executeTypedWant(t,s,`let lib=import("alt.mk");match lib.make(){lib.Alt<i64,String>.End(_)=>"end",lib.Alt<i64,String>.Next(lib.Alt<String,i64>.End(s))=>s,_=>"other"}`,"ok")
+	executeTypedWant(t,s,`import alt as lib;match lib.make(){lib.Alt<i64,String>.End(_)=>"end",lib.Alt<i64,String>.Next(lib.Alt<String,i64>.End(s))=>s,_=>"other"}`,"ok")
 }
