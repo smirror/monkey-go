@@ -50,7 +50,7 @@ func TestResolveTypeOnlyBracketWithoutValueFallback(t *testing.T) {
 	}
 }
 
-func TestMemberShorthandKeepsValueCapturesSeparate(t *testing.T) {
+func TestMemberSubscriptsKeepValueCapturesSeparate(t *testing.T) {
 	for _, arg := range []string{"[i]", "[i;]", "(i,i?)", "{i:[i]}", "i[i]", "i.T"} {
 		t.Run(arg, func(t *testing.T) {
 			result := accepted(t, "let mut i=0; let box=0; let f=fn(){box.values["+arg+"]()}", nil)

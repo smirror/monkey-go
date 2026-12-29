@@ -91,7 +91,7 @@ func TestTotalUnknown(t *testing.T) {
 		{"partial in record", `struct R {x:i64}; fn f()->i64 { R{x:f()}.x }`, decrease},
 		{"partial in condition", `fn f()->Bool { if f() {true} else {false} }`, decrease},
 		{"partial match subject", `fn f(x:Bool)->Bool { match f(x) {true=>false,false=>true} }`, decrease},
-		{"partial destructuring source", `fn f()->(i64,i64){let (x,y)=f(); (y,x)}`, decrease},
+		{"partial destructuring source", `fn f()->Tuple<i64,i64>{let (x,y)=f(); (y,x)}`, decrease},
 		{"mutable destructuring", `fn f(){let mut (x,y)=(1,2); x+y}`, "mutable destructuring"},
 		{"nonlocal write", `let mut n=0; fn f(){n+=1}`, "assignment"},
 		{"local closure", `fn f(){let g=fn(x:i64){x}; g(1)}`, "unsupported expression"},

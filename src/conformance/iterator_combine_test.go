@@ -30,7 +30,7 @@ func TestIteratorComposition(t *testing.T) {
         (xs.take(3).collect(),count)
     `, "([0, 1, 2], 3)")
 	checkValue(t, `
-        let rows:[[i64]]=[[],[1,2],[],[3]]
+        let rows:Array<Array<i64>>=[[],[1,2],[],[3]]
         let xs=rows.iter().flatMap(fn(row){row.iter()}).enumerate()
         xs.zip("日本".iter()).collect()
     `, "[((0, 1), 日), ((1, 2), 本)]")
