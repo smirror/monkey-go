@@ -32,30 +32,30 @@ func canLower(result *Result) bool {
 }
 
 type interpreterLowering struct {
-	result *Result
+	result             *Result
 	skipSpecialization ast.Node
-	skipDynamic ast.Node
+	skipDynamic        ast.Node
 }
 
 func (l interpreterLowering) node(node ast.Node) (ast.Node, bool) {
-	if expr,ok:=node.(ast.Expression);ok && node!=l.skipDynamic {
-		if packed,exists:=l.result.dynamicCoercions[expr];exists {
-			inner:=l
-			inner.skipDynamic=node
-			value:=ast.Rewrite(node,inner.node).(ast.Expression)
-			out:=&ast.DynamicExpression{Value:value,Source:packed.source,Target:packed.target}
-			ast.SetSpan(out,node.Span())
-			return out,false
+	if expr, ok := node.(ast.Expression); ok && node != l.skipDynamic {
+		if packed, exists := l.result.dynamicCoercions[expr]; exists {
+			inner := l
+			inner.skipDynamic = node
+			value := ast.Rewrite(node, inner.node).(ast.Expression)
+			out := &ast.DynamicExpression{Value: value, Source: packed.source, Target: packed.target}
+			ast.SetSpan(out, node.Span())
+			return out, false
 		}
 	}
-	if expr,ok:=node.(ast.Expression);ok && node!=l.skipSpecialization {
-		if sig:=l.result.specializedValues[expr];sig!=nil {
-			inner:=l
-			inner.skipSpecialization=node
-			value:=ast.Rewrite(node,inner.node).(ast.Expression)
-			out:=&ast.SpecializedExpression{Value:value,Signature:sig,Owner:l.result.AssociatedLayout(expr)}
-			ast.SetSpan(out,node.Span())
-			return out,false
+	if expr, ok := node.(ast.Expression); ok && node != l.skipSpecialization {
+		if sig := l.result.specializedValues[expr]; sig != nil {
+			inner := l
+			inner.skipSpecialization = node
+			value := ast.Rewrite(node, inner.node).(ast.Expression)
+			out := &ast.SpecializedExpression{Value: value, Signature: sig, Owner: l.result.AssociatedLayout(expr)}
+			ast.SetSpan(out, node.Span())
+			return out, false
 		}
 	}
 	switch n := node.(type) {
@@ -69,7 +69,7 @@ func (l interpreterLowering) node(node ast.Node) (ast.Node, bool) {
 		out.Name = &name
 		out.ResolvedBinding = uint64(l.result.Analysis.Declarations[n.Name])
 		out.FunctionGroupSize = l.result.Analysis.FunctionGroups[n]
-		out.AssociatedOwner=l.result.associatedOwners[n]
+		out.AssociatedOwner = l.result.associatedOwners[n]
 		return &out, true
 	case *ast.DestructureStatement:
 		return l.destructure(n), true
@@ -87,13 +87,13 @@ func (l interpreterLowering) node(node ast.Node) (ast.Node, bool) {
 	case *ast.EnumStatement:
 		return erasedTypeDeclaration(n.Token, n.Span()), false
 	case *ast.InterfaceStatement:
-		return erasedTypeDeclaration(n.Token,n.Span()),false
+		return erasedTypeDeclaration(n.Token, n.Span()), false
 	case *ast.ImplStatement:
 		return l.impl(n), false
 	case *ast.MethodStatement:
 		out := *n
 		out.ResolvedBinding = uint64(l.result.Analysis.Declarations[n.Binding])
-		out.ReceiverLayout=l.result.Analysis.Types[n.Receiver]
+		out.ReceiverLayout = l.result.Analysis.Types[n.Receiver]
 		return &out, true
 	default:
 		return l.valueNode(node)
@@ -103,44 +103,58 @@ func (l interpreterLowering) node(node ast.Node) (ast.Node, bool) {
 func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 	switch n := node.(type) {
 	case *ast.FunctionLiteral:
-		out:=eraseFunctionAnnotations(n)
+		out := eraseFunctionAnnotations(n)
 		out.LocalCaptures = l.localCaptures(n)
-		out.CheckedSignature=l.result.functionTemplates[n]
-		if out.CheckedSignature==nil {out.CheckedSignature=l.result.Analysis.Types[n]}
+		out.CheckedSignature = l.result.functionTemplates[n]
+		if out.CheckedSignature == nil {
+			out.CheckedSignature = l.result.Analysis.Types[n]
+		}
 		return out, true
 	case *ast.RecordLiteral:
 		return l.recordLiteral(n), true
 	case *ast.TupleLiteral:
-		if n.ModuleExports {return l.moduleExportTuple(n),true}
+		if n.ModuleExports {
+			return l.moduleExportTuple(n), true
+		}
 	case *ast.FieldExpression:
-		if id:=l.result.associatedValues[n];id!=0{return l.associatedIdentifier(n,id),false}
-		if owner:=l.result.importedAssociated[n];owner!=""{out:=*n;out.AssociatedOwner=owner;return &out,false}
-		if target:=l.result.numericParseValues[n];target!=nil{
-			out:=*n
-			out.NumericParseTarget=target
-			return &out,false
+		if id := l.result.associatedValues[n]; id != 0 {
+			return l.associatedIdentifier(n, id), false
+		}
+		if owner := l.result.importedAssociated[n]; owner != "" {
+			out := *n
+			out.AssociatedOwner = owner
+			return &out, false
+		}
+		if target := l.result.numericParseValues[n]; target != nil {
+			out := *n
+			out.NumericParseTarget = target
+			return &out, false
 		}
 		if l.result.Analysis.TypeMembers[n] {
-			if tag:=ast.TaggedConstructor(n); tag!="" {
-				out:=&ast.CallExpression{Token:n.Token,Function:ast.Modify(n,func(node ast.Node) ast.Node{return node}).(ast.Expression),BuiltinTarget:tag}
-				ast.SetSpan(out,n.Span())
-				return out,false
+			if tag := ast.TaggedConstructor(n); tag != "" {
+				out := &ast.CallExpression{Token: n.Token, Function: ast.Modify(n, func(node ast.Node) ast.Node { return node }).(ast.Expression), BuiltinTarget: tag}
+				ast.SetSpan(out, n.Span())
+				return out, false
 			}
 			return l.enumMember(n, nil, n.Span()), true
 		}
 	case *ast.CallExpression:
 		call := l.result.Analysis.Calls[n]
 		field := call.Field()
-		if out:=l.lowerTensorMember(n);out!=nil{return out,false}
-		if target:=l.result.NumericParser(field);target!=nil{
-			out:=*n
-			out.NumericParseTarget=target
+		if out := l.lowerTensorMember(n); out != nil {
+			return out, false
+		}
+		if target := l.result.NumericParser(field); target != nil {
+			out := *n
+			out.NumericParseTarget = target
 			// A type qualifier is not a value expression. Only lower the
 			// arguments, just as for the existing tagged constructors.
-			out.Function=ast.Modify(n.Function,func(node ast.Node)ast.Node{return node}).(ast.Expression)
-			out.Arguments=make([]ast.Expression,len(n.Arguments))
-			for i,arg:=range n.Arguments{out.Arguments[i]=ast.Rewrite(arg,l.node).(ast.Expression)}
-			return &out,false
+			out.Function = ast.Modify(n.Function, func(node ast.Node) ast.Node { return node }).(ast.Expression)
+			out.Arguments = make([]ast.Expression, len(n.Arguments))
+			for i, arg := range n.Arguments {
+				out.Arguments[i] = ast.Rewrite(arg, l.node).(ast.Expression)
+			}
+			return &out, false
 		}
 		if target := l.result.ConversionTarget(n); target != nil {
 			out := *n
@@ -151,13 +165,15 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 			if out := l.associatedCall(n, call); out != nil {
 				return out, false
 			}
-			if tag:=ast.BuiltinConstructor(field); tag!="" {
-				out:=*n
-				out.BuiltinTarget=tag
-				out.Function=ast.Modify(field,func(node ast.Node) ast.Node{return node}).(ast.Expression)
-				out.Arguments=make([]ast.Expression,len(n.Arguments))
-				for i,arg:=range n.Arguments {out.Arguments[i]=ast.Rewrite(arg,l.node).(ast.Expression)}
-				return &out,false
+			if tag := ast.BuiltinConstructor(field); tag != "" {
+				out := *n
+				out.BuiltinTarget = tag
+				out.Function = ast.Modify(field, func(node ast.Node) ast.Node { return node }).(ast.Expression)
+				out.Arguments = make([]ast.Expression, len(n.Arguments))
+				for i, arg := range n.Arguments {
+					out.Arguments[i] = ast.Rewrite(arg, l.node).(ast.Expression)
+				}
+				return &out, false
 			}
 			return l.enumMember(field, n.Arguments, n.Span()), true
 		}
@@ -172,10 +188,10 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 		}
 		return &out, true
 	case *ast.Pattern:
-		if n.Kind==ast.StructPattern {
-			out:=*n
-			out.StructLayout=l.result.Analysis.Types[n.StructType]
-			return &out,true
+		if n.Kind == ast.StructPattern {
+			out := *n
+			out.StructLayout = l.result.Analysis.Types[n.StructType]
+			return &out, true
 		}
 		if n.Kind == ast.EnumPattern {
 			out := *n
@@ -191,14 +207,16 @@ func (l interpreterLowering) valueNode(node ast.Node) (ast.Node, bool) {
 			return ast.Rewrite(n.Left, l.node), false
 		}
 	}
-	if expr,ok:=node.(ast.Expression);ok {
-		typ:=l.result.Analysis.Types[node]
-		if packed,ok:=l.result.dynamicCoercions[expr];ok {typ=packed.source}
-		if fitsDefinedLiteral(expr,typ){
-			return lowerDefinedLiteral(expr,typ),false
+	if expr, ok := node.(ast.Expression); ok {
+		typ := l.result.Analysis.Types[node]
+		if packed, ok := l.result.dynamicCoercions[expr]; ok {
+			typ = packed.source
 		}
-		if literal:=literalfit.Materialize(expr,typ);literal!=nil {
-			return literal,false
+		if fitsDefinedLiteral(expr, typ) {
+			return lowerDefinedLiteral(expr, typ), false
+		}
+		if literal := literalfit.Materialize(expr, typ); literal != nil {
+			return literal, false
 		}
 	}
 	return node, true
@@ -217,6 +235,7 @@ func eraseFunctionAnnotations(node *ast.FunctionLiteral) *ast.FunctionLiteral {
 	}
 	return &out
 }
+
 // FunctionDisplay erases annotations and renders the checked body before
 // compilation. Bytecode only retains the printable text.
 

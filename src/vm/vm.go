@@ -4,20 +4,20 @@ package vm
 import (
 	"fmt"
 	"io"
-	"monkey-go/src/evaluator"
 	"monkey-go/src/builtin"
-	"monkey-go/src/programio"
-	"monkey-go/src/fileio"
 	"monkey-go/src/bytecode"
 	"monkey-go/src/diagnostic"
+	"monkey-go/src/evaluator"
+	"monkey-go/src/fileio"
 	"monkey-go/src/object"
+	"monkey-go/src/programio"
 	"monkey-go/src/token"
 )
 
 const DiagnosticKind diagnostic.Kind = "bytecode"
 
 type Result struct {
-	Value object.Object
+	Value       object.Object
 	Diagnostics []diagnostic.Diagnostic
 }
 
@@ -25,29 +25,29 @@ type Result struct {
 // A nil Stdout does not grant output. Run retains the no-output default.
 type Options struct {
 	Stdout io.Writer
-	Args []string
-	Stdin *programio.Lines
-	Files fileio.Access
+	Args   []string
+	Stdin  *programio.Lines
+	Files  fileio.Access
 	// CallI64 grants std:host calls to this session and its imports.
 	CallI64 builtin.I64Host
 }
 
 type machine struct {
-	stdout io.Writer
-	arguments *object.Builtin
-	input object.BuiltinFunction
-	stdin *programio.Lines
-	files fileio.Access
-	host builtin.I64Host
-	program *bytecode.Program
-	globals []object.Object
-	stack []object.Object
-	pc int
-	loops []loopFrame
-	calls []callFrame
-	defers deferStack
+	stdout         io.Writer
+	arguments      *object.Builtin
+	input          object.BuiltinFunction
+	stdin          *programio.Lines
+	files          fileio.Access
+	host           builtin.I64Host
+	program        *bytecode.Program
+	globals        []object.Object
+	stack          []object.Object
+	pc             int
+	loops          []loopFrame
+	calls          []callFrame
+	defers         deferStack
 	dynamicMethods map[dynamicKey]*compiledClosure
-	moduleCache map[uint32]*object.Record
+	moduleCache    map[uint32]*object.Record
 	loadingModules map[uint32]bool
 }
 
@@ -82,11 +82,17 @@ func (m *machine) run() Result {
 		}
 		switch inst.Op {
 		case bytecode.Halt:
-			if len(m.calls)!=0{return m.tracedFailure(invalid("Halt inside function"))}
+			if len(m.calls) != 0 {
+				return m.tracedFailure(invalid("Halt inside function"))
+			}
 			return m.halt()
 		case bytecode.Return:
-			if len(m.calls)==0{return m.returnValue(m.program.Spans[pc])}
-			if err:=m.returnFromCall();err!=nil{return m.tracedFailure(located(err,m.program.Spans[pc]))}
+			if len(m.calls) == 0 {
+				return m.returnValue(m.program.Spans[pc])
+			}
+			if err := m.returnFromCall(); err != nil {
+				return m.tracedFailure(located(err, m.program.Spans[pc]))
+			}
 			continue
 		}
 		m.pc++
@@ -98,7 +104,9 @@ func (m *machine) run() Result {
 }
 
 func (m *machine) halt() Result {
-	if len(m.loops)!=0{return failureResult(invalid("active loop at Halt"))}
+	if len(m.loops) != 0 {
+		return failureResult(invalid("active loop at Halt"))
+	}
 	switch len(m.stack) {
 	case 0:
 		return Result{}
@@ -120,7 +128,7 @@ func (m *machine) tracedFailure(failure *object.Error) Result {
 func (m *machine) unwind(failure *object.Error, depth int) *object.Error {
 	out := *failure
 	out.Stack = m.macroFrames(append([]diagnostic.Frame(nil), failure.Stack...), m.pc-1)
-	for i := len(m.calls)-1; i >= depth; i-- {
+	for i := len(m.calls) - 1; i >= depth; i-- {
 		caller := &m.calls[i]
 		if caller.traced {
 			out.Stack = append(out.Stack, m.callSite(caller))
@@ -137,7 +145,7 @@ func (m *machine) unwind(failure *object.Error, depth int) *object.Error {
 
 func (m *machine) macroFrames(stack []diagnostic.Frame, pc int) []diagnostic.Frame {
 	sites := m.program.MacroSites
-	for i := len(sites)-1; i >= 0; i-- {
+	for i := len(sites) - 1; i >= 0; i-- {
 		if sites[i].Start <= pc && pc < sites[i].End {
 			stack = append(stack, sites[i].Frame)
 		}
@@ -172,8 +180,8 @@ func invalid(message string) *object.Error {
 
 func located(failure *object.Error, span token.Span) *object.Error {
 	if failure.Span.Source == nil {
-		copy:=*failure
-		copy.Span=span
+		copy := *failure
+		copy.Span = span
 		return &copy
 	}
 	return failure
@@ -194,7 +202,7 @@ func (m *machine) take(count uint32) ([]object.Object, *object.Error) {
 	if uint64(count) > uint64(len(m.stack)) {
 		return nil, invalid(fmt.Sprintf("stack underflow: need %d values", count))
 	}
-	offset := len(m.stack)-int(count)
+	offset := len(m.stack) - int(count)
 	values := m.stack[offset:]
 	m.stack = m.stack[:offset]
 	return values, nil
@@ -209,8 +217,10 @@ func (m *machine) returnValue(span token.Span) Result {
 	return Result{Value: values[0]}
 }
 
-func sessionInput(options Options)object.BuiltinFunction{
-	out:=options.Stdout
-	if out==nil{out=io.Discard}
-	return builtin.Input(options.Stdin,out)
+func sessionInput(options Options) object.BuiltinFunction {
+	out := options.Stdout
+	if out == nil {
+		out = io.Discard
+	}
+	return builtin.Input(options.Stdin, out)
 }

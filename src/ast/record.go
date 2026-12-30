@@ -14,13 +14,13 @@ type StructField struct {
 
 type StructStatement struct {
 	SourceLocation
-	Token token.Token
-	Name token.Token
+	Token          token.Token
+	Name           token.Token
 	TypeParameters []*TypeExpression
-	Fields []StructField
+	Fields         []StructField
 }
 
-func (s *StructStatement) statementNode() {}
+func (s *StructStatement) statementNode()       {}
 func (s *StructStatement) TokenLiteral() string { return s.Token.Literal }
 func (s *StructStatement) String() string {
 	fields := make([]string, len(s.Fields))
@@ -31,24 +31,26 @@ func (s *StructStatement) String() string {
 		}
 	}
 	name := s.Name.Literal
-	if len(s.TypeParameters) != 0 { name += "<" + typeStrings(s.TypeParameters, ", ") + ">" }
+	if len(s.TypeParameters) != 0 {
+		name += "<" + typeStrings(s.TypeParameters, ", ") + ">"
+	}
 	return "struct " + name + " {" + strings.Join(fields, ", ") + "}"
 }
 
 type RecordField struct {
-	Name token.Token
+	Name  token.Token
 	Value Expression
 }
 
 type RecordLiteral struct {
 	SourceLocation
-	Token token.Token
-	Type *TypeExpression
+	Token  token.Token
+	Type   *TypeExpression
 	Fields []RecordField
 	Layout *types.Type // set only by checked lowering
 }
 
-func (r *RecordLiteral) expressionNode() {}
+func (r *RecordLiteral) expressionNode()      {}
 func (r *RecordLiteral) TokenLiteral() string { return r.Token.Literal }
 func (r *RecordLiteral) String() string {
 	fields := make([]string, len(r.Fields))
@@ -60,15 +62,15 @@ func (r *RecordLiteral) String() string {
 
 type FieldExpression struct {
 	SourceLocation
-	Token token.Token
-	Left Expression
-	Name token.Token
-	ImportMember bool // from ... import ... also selects from unchecked module export maps
+	Token              token.Token
+	Left               Expression
+	Name               token.Token
+	ImportMember       bool        // from ... import ... also selects from unchecked module export maps
 	NumericParseTarget *types.Type // checked associated callable, no runtime receiver
-	AssociatedOwner types.ID // checked imported associated member
+	AssociatedOwner    types.ID    // checked imported associated member
 }
 
-func (f *FieldExpression) expressionNode() {}
+func (f *FieldExpression) expressionNode()      {}
 func (f *FieldExpression) TokenLiteral() string { return f.Token.Literal }
 func (f *FieldExpression) String() string {
 	return "(" + f.Left.String() + "." + f.Name.Literal + ")"

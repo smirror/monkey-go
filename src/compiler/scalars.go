@@ -10,69 +10,96 @@ import (
 	"monkey-go/src/types"
 )
 
-func(c *compiler) fixedLiteral(n *ast.FixedLiteral){
-	c.constant(bytecode.Literal{Kind:n.Descriptor.Kind(),Descriptor:n.Descriptor,FixedInteger:n.Integer,Float:float64(n.Float)},n.Span())
+func (c *compiler) fixedLiteral(n *ast.FixedLiteral) {
+	c.constant(bytecode.Literal{Kind: n.Descriptor.Kind(), Descriptor: n.Descriptor, FixedInteger: n.Integer, Float: float64(n.Float)}, n.Span())
 }
 
-func(c *compiler) emitConversion(target *types.Type,span token.Span){
+func (c *compiler) emitConversion(target *types.Type, span token.Span) {
 	c.emit(bytecode.Convert, c.typeTarget(target), span)
 }
 
 // Fitting is based on the accepted contextual descriptor, never on an
 // implicit runtime conversion of an already computed expression.
-func(c *compiler) definedLiteral(node ast.Expression,t *types.Type)bool{
-	base:=types.ScalarBase(t)
-	switch node.(type){
+func (c *compiler) definedLiteral(node ast.Expression, t *types.Type) bool {
+	base := types.ScalarBase(t)
+	switch node.(type) {
 	case *ast.Boolean:
-		if !types.Equal(base,types.Bool){return false}
+		if !types.Equal(base, types.Bool) {
+			return false
+		}
 	case *ast.StringLiteral:
-		if !types.Equal(base,types.Text){return false}
+		if !types.Equal(base, types.Text) {
+			return false
+		}
 	default:
-		if !literalfit.NumericLiteral(node)||!types.RuntimeNumeric(base){return false}
+		if !literalfit.NumericLiteral(node) || !types.RuntimeNumeric(base) {
+			return false
+		}
 	}
-	if !c.primitiveLiteral(node,base){c.fail(node,"could not materialize defined scalar literal");return true}
-	c.wrapLiteral(t,node.Span())
+	if !c.primitiveLiteral(node, base) {
+		c.fail(node, "could not materialize defined scalar literal")
+		return true
+	}
+	c.wrapLiteral(t, node.Span())
 	return true
 }
 
-func(c *compiler) wrapLiteral(t *types.Type,span token.Span){
-	if t.Kind()!=types.Defined{return}
-	c.wrapLiteral(t.DefinedBase(),span)
-	c.emitConversion(t,span)
+func (c *compiler) wrapLiteral(t *types.Type, span token.Span) {
+	if t.Kind() != types.Defined {
+		return
+	}
+	c.wrapLiteral(t.DefinedBase(), span)
+	c.emitConversion(t, span)
 }
 
-func(c *compiler) primitiveLiteral(node ast.Expression,t *types.Type)bool{
-	if fitted:=literalfit.Materialize(node,t);fitted!=nil{
-		switch n:=fitted.(type){
-		case *ast.FixedLiteral:c.fixedLiteral(n);return true
-		case *ast.IntegerLiteral:c.constant(bytecode.Literal{Kind:types.Integer,Integer:n.Value},node.Span());return true
-		case *ast.FloatLiteral:c.constant(bytecode.Literal{Kind:types.Float,Float:n.Value},node.Span());return true
+func (c *compiler) primitiveLiteral(node ast.Expression, t *types.Type) bool {
+	if fitted := literalfit.Materialize(node, t); fitted != nil {
+		switch n := fitted.(type) {
+		case *ast.FixedLiteral:
+			c.fixedLiteral(n)
+			return true
+		case *ast.IntegerLiteral:
+			c.constant(bytecode.Literal{Kind: types.Integer, Integer: n.Value}, node.Span())
+			return true
+		case *ast.FloatLiteral:
+			c.constant(bytecode.Literal{Kind: types.Float, Float: n.Value}, node.Span())
+			return true
 		}
 	}
-	if n,ok:=literalfit.IntegerValue(node);ok{
-		if types.Equal(t,types.I64)&&n.IsInt64(){c.constant(bytecode.Literal{Kind:types.Integer,Integer:n.Int64()},node.Span());return true}
-		if types.Equal(t,types.F64){
-			f,_:=new(big.Float).SetInt(n).Float64()
-			if p,ok:=node.(*ast.PrefixExpression);ok&&p.Operator=="-"&&n.Sign()==0{f=math.Copysign(0,-1)}
-			c.constant(bytecode.Literal{Kind:types.Float,Float:f},node.Span());return true
+	if n, ok := literalfit.IntegerValue(node); ok {
+		if types.Equal(t, types.I64) && n.IsInt64() {
+			c.constant(bytecode.Literal{Kind: types.Integer, Integer: n.Int64()}, node.Span())
+			return true
+		}
+		if types.Equal(t, types.F64) {
+			f, _ := new(big.Float).SetInt(n).Float64()
+			if p, ok := node.(*ast.PrefixExpression); ok && p.Operator == "-" && n.Sign() == 0 {
+				f = math.Copysign(0, -1)
+			}
+			c.constant(bytecode.Literal{Kind: types.Float, Float: f}, node.Span())
+			return true
 		}
 	}
-	switch n:=node.(type){
+	switch n := node.(type) {
 	case *ast.FloatLiteral:
-		c.constant(bytecode.Literal{Kind:types.Float,Float:n.Value},node.Span());return true
+		c.constant(bytecode.Literal{Kind: types.Float, Float: n.Value}, node.Span())
+		return true
 	case *ast.PrefixExpression:
-		if f,ok:=n.Right.(*ast.FloatLiteral);ok&&n.Operator=="-"{
-			c.constant(bytecode.Literal{Kind:types.Float,Float:-f.Value},node.Span());return true
+		if f, ok := n.Right.(*ast.FloatLiteral); ok && n.Operator == "-" {
+			c.constant(bytecode.Literal{Kind: types.Float, Float: -f.Value}, node.Span())
+			return true
 		}
 	case *ast.Boolean:
-		c.constant(bytecode.Literal{Kind:types.Boolean,Bool:n.Value},node.Span());return true
+		c.constant(bytecode.Literal{Kind: types.Boolean, Bool: n.Value}, node.Span())
+		return true
 	case *ast.StringLiteral:
-		c.constant(bytecode.Literal{Kind:types.String,Text:n.Value},node.Span());return true
+		c.constant(bytecode.Literal{Kind: types.String, Text: n.Value}, node.Span())
+		return true
 	}
 	return false
 }
 
-func(c *compiler) conversionCall(n *ast.CallExpression)bool{
+func (c *compiler) conversionCall(n *ast.CallExpression) bool {
 	target := c.checked.ConversionTarget(n)
 	if target == nil {
 		return false
@@ -85,6 +112,6 @@ func(c *compiler) conversionCall(n *ast.CallExpression)bool{
 		return true
 	}
 	c.expression(n.Arguments[0])
-	c.emitConversion(target,n.Span())
+	c.emitConversion(target, n.Span())
 	return true
 }

@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"monkey-go/src/ast"
 	"monkey-go/src/types"
-	"strings"
 	"strconv"
+	"strings"
 )
 
 type typeRenderer struct {
@@ -50,9 +50,13 @@ func (r typeRenderer) render(t *types.Type) string {
 }
 
 func (r typeRenderer) nominal(name string, args []*types.Type) string {
-	if len(args) == 0 { return name }
+	if len(args) == 0 {
+		return name
+	}
 	items := make([]string, len(args))
-	for i, arg := range args { items[i] = r.render(arg) }
+	for i, arg := range args {
+		items[i] = r.render(arg)
+	}
 	return name + "<" + strings.Join(items, ",") + ">"
 }
 
@@ -157,8 +161,8 @@ func (c *checker) namedType(node *ast.TypeExpression) *types.Type {
 	if typ := c.declaredTypes[name]; typ != nil {
 		return c.declaredAnnotation(node, typ)
 	}
-	if c.interfaces[name]!=nil {
-		c.errorAt(node.Span(),"interface %s is only a generic constraint",name)
+	if c.interfaces[name] != nil {
+		c.errorAt(node.Span(), "interface %s is only a generic constraint", name)
 		return nil
 	}
 	if primitive, ok := types.SourcePrimitive(name); ok {
@@ -217,16 +221,18 @@ func (c *checker) constructorAnnotation(node *ast.TypeExpression, kind types.Kin
 	return typ
 }
 
-func checkedConstructor(node *ast.TypeExpression, kind types.Kind, args []*types.Type) (*types.Type,error) {
-	if node.TensorRank == "" { return types.Apply(kind,args...) }
-	if kind != types.Tensor || len(args)!=1 {
+func checkedConstructor(node *ast.TypeExpression, kind types.Kind, args []*types.Type) (*types.Type, error) {
+	if node.TensorRank == "" {
+		return types.Apply(kind, args...)
+	}
+	if kind != types.Tensor || len(args) != 1 {
 		return nil, fmt.Errorf("invalid fixed Tensor descriptor")
 	}
-	rank, err := strconv.ParseUint(node.TensorRank,10,8)
-	if err != nil || rank>types.MaxSourceTensorRank {
-		return nil,fmt.Errorf("invalid fixed Tensor rank")
+	rank, err := strconv.ParseUint(node.TensorRank, 10, 8)
+	if err != nil || rank > types.MaxSourceTensorRank {
+		return nil, fmt.Errorf("invalid fixed Tensor rank")
 	}
-	return types.FixedTensor(args[0],int(rank))
+	return types.FixedTensor(args[0], int(rank))
 }
 
 func (c *checker) functionAnnotation(node *ast.TypeExpression) *types.Type {

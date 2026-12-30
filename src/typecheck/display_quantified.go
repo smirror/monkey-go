@@ -18,8 +18,12 @@ func (r typeRenderer) quantified(typ *types.Type) string {
 		name := uniqueTypeParameterName(variable, i, used)
 		r.names[variable.ID()] = name
 		rendered[i] = name
-		if variable.IsNatural() { rendered[i] = "const " + name }
-		if bound:=variable.Constraint();bound!=nil {rendered[i]+=":"+bound.Name()}
+		if variable.IsNatural() {
+			rendered[i] = "const " + name
+		}
+		if bound := variable.Constraint(); bound != nil {
+			rendered[i] += ":" + bound.Name()
+		}
 	}
 	body := r.render(typ.Arguments()[0])
 	return "fn<" + strings.Join(rendered, ",") + ">" + strings.TrimPrefix(body, "fn")

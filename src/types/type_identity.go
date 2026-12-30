@@ -43,7 +43,6 @@ func canonicalArguments(args []*Type, names map[ID]string, depth int) []string {
 	return out
 }
 
-
 func canonicalQuantified(t *Type, names map[ID]string, depth int) string {
 	local := maps.Clone(names)
 	if local == nil {
@@ -55,13 +54,15 @@ func canonicalQuantified(t *Type, names map[ID]string, depth int) string {
 		if variable.IsNatural() {
 			constraints = append(constraints, fmt.Sprintf("%d:nat", i))
 		}
-		if variable.constraint!=nil {
-			constraints=append(constraints,fmt.Sprintf("%d:%s",i,variable.constraint.ID()))
+		if variable.constraint != nil {
+			constraints = append(constraints, fmt.Sprintf("%d:%s", i, variable.constraint.ID()))
 		}
 	}
-	prefix:=fmt.Sprintf("forall[%d]",len(t.bound))
-	if len(constraints)!=0 {prefix+="<"+strings.Join(constraints,",")+">"}
-	return prefix+"("+canonicalType(t.args[0],local,depth+1)+")"
+	prefix := fmt.Sprintf("forall[%d]", len(t.bound))
+	if len(constraints) != 0 {
+		prefix += "<" + strings.Join(constraints, ",") + ">"
+	}
+	return prefix + "(" + canonicalType(t.args[0], local, depth+1) + ")"
 }
 
 func canonicalCallable(t *Type, names map[ID]string, depth int) string {

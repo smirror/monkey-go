@@ -9,7 +9,9 @@ func (c *checker) structDeclaration(node *ast.StructStatement) *types.Type {
 	if !c.typeNameAvailable(node.Name) {
 		return nil
 	}
-	if len(node.TypeParameters) != 0 { return c.genericStructDeclaration(node) }
+	if len(node.TypeParameters) != 0 {
+		return c.genericStructDeclaration(node)
+	}
 	fields := c.nominalFields(node)
 	layout, err := types.NewStruct(node.Name.Literal, fields)
 	if err != nil {
@@ -17,7 +19,7 @@ func (c *checker) structDeclaration(node *ast.StructStatement) *types.Type {
 		return nil
 	}
 	c.declaredTypes[node.Name.Literal] = layout
-	c.ownedNominals[layout.NominalIdentity()]=true
+	c.ownedNominals[layout.NominalIdentity()] = true
 	return types.UnitType
 }
 
@@ -46,7 +48,7 @@ func (c *checker) recordLiteral(node *ast.RecordLiteral, expected *types.Type, r
 
 type recordFields struct {
 	layout *types.Type
-	seen map[string]bool
+	seen   map[string]bool
 }
 
 func (c *checker) recordInitializerType(fields *recordFields, field ast.RecordField) *types.Type {
@@ -71,9 +73,11 @@ func (c *checker) requireRecordFields(node *ast.RecordLiteral, fields recordFiel
 }
 
 func (c *checker) recordField(node *ast.FieldExpression, expected *types.Type, ret *returns) *types.Type {
-	if qualifier,chosen:=c.typeMemberQualifier(node);chosen{
-		if qualifier==nil{return nil}
-		return c.typeMemberValue(node,qualifier,expected,ret)
+	if qualifier, chosen := c.typeMemberQualifier(node); chosen {
+		if qualifier == nil {
+			return nil
+		}
+		return c.typeMemberValue(node, qualifier, expected, ret)
 	}
 	receiver := c.expression(node.Left, nil, ret)
 	if receiver.Kind() == types.Never {

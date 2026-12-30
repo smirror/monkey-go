@@ -42,10 +42,18 @@ func selectImport(exports *object.HashMap, name string) object.Object {
 }
 
 func evalRecordField(node *ast.FieldExpression, env *object.Environment) object.Object {
-	if node.AssociatedOwner!=""{return evalAssociated(node,env)}
-	if node.NumericParseTarget!=nil{return builtin.NumericParser(node.NumericParseTarget)}
-	if target:=uncheckedNumericParse(node,env);target!=nil{return builtin.NumericParser(target)}
-	if tag:=uncheckedConstructor(node,env);tag!="" {return applyBuiltinConstructor(tag,nil)}
+	if node.AssociatedOwner != "" {
+		return evalAssociated(node, env)
+	}
+	if node.NumericParseTarget != nil {
+		return builtin.NumericParser(node.NumericParseTarget)
+	}
+	if target := uncheckedNumericParse(node, env); target != nil {
+		return builtin.NumericParser(target)
+	}
+	if tag := uncheckedConstructor(node, env); tag != "" {
+		return applyBuiltinConstructor(tag, nil)
+	}
 	value := eval(node.Left, env)
 	if isEvaluationExit(value) {
 		return value

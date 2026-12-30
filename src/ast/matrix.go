@@ -9,12 +9,12 @@ import (
 // in source (row-major) order, rather than as nested ArrayLiteral nodes.
 type MatrixLiteral struct {
 	SourceLocation
-	Token    token.Token
+	Token         token.Token
 	Rows, Columns int
-	Elements []Expression
+	Elements      []Expression
 }
 
-func (m *MatrixLiteral) expressionNode() {}
+func (m *MatrixLiteral) expressionNode()      {}
 func (m *MatrixLiteral) TokenLiteral() string { return m.Token.Literal }
 
 func (m *MatrixLiteral) ValidShape() bool {

@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"sync/atomic"
 	"sync"
+	"sync/atomic"
 )
 
 type Kind uint8
@@ -53,30 +53,30 @@ type Parameter struct {
 }
 
 type Type struct {
-	kind         Kind
-	id           ID
-	bits         int
-	signed       bool
+	kind            Kind
+	id              ID
+	bits            int
+	signed          bool
 	fixedTensorRank bool // zero-value is the dynamic Tensor descriptor
 	naturalVariable bool // variable ranges over naturals, not value types
-	tensorRank int
-	args         []*Type
-	params       []Parameter
-	naturalValue int64 // canonical payload of a Natural
-	variableName string // source label for an explicitly declared type variable
-	constraint *Interface // immutable method requirement on a quantified variable
-	bound []*Type // universally quantified variables
-	ownerArity int // explicit inherited binders not recoverable from the callable type
-	structName string
-	moduleNamespace bool // internal closed module export layout, not a source type name
-	moduleMembers ModuleMembers // immutable checked public signatures and impls
-	moduleTypes map[string]ExportedType // static-only namespace exports; never runtime fields
-	nominal *Nominal
-	layoutOnce sync.Once // generic layout materialized one level at a time
-	fields []Field
-	variants []Variant
-	definedBase *Type
-	definedOrder uint64
+	tensorRank      int
+	args            []*Type
+	params          []Parameter
+	naturalValue    int64      // canonical payload of a Natural
+	variableName    string     // source label for an explicitly declared type variable
+	constraint      *Interface // immutable method requirement on a quantified variable
+	bound           []*Type    // universally quantified variables
+	ownerArity      int        // explicit inherited binders not recoverable from the callable type
+	structName      string
+	moduleNamespace bool                    // internal closed module export layout, not a source type name
+	moduleMembers   ModuleMembers           // immutable checked public signatures and impls
+	moduleTypes     map[string]ExportedType // static-only namespace exports; never runtime fields
+	nominal         *Nominal
+	layoutOnce      sync.Once // generic layout materialized one level at a time
+	fields          []Field
+	variants        []Variant
+	definedBase     *Type
+	definedOrder    uint64
 }
 
 func (t *Type) Kind() Kind {

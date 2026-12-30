@@ -9,11 +9,13 @@ import (
 func TestExecutionValues(t *testing.T) {
 	c := func(arg uint32) bytecode.Instruction { return bytecode.Instruction{Op: bytecode.Constant, Arg: arg} }
 	op := func(code bytecode.Opcode) bytecode.Instruction { return bytecode.Instruction{Op: code} }
-	arg := func(code bytecode.Opcode, n uint32) bytecode.Instruction { return bytecode.Instruction{Op: code, Arg: n} }
+	arg := func(code bytecode.Opcode, n uint32) bytecode.Instruction {
+		return bytecode.Instruction{Op: code, Arg: n}
+	}
 	for _, tc := range []struct {
-		name string
+		name         string
 		instructions []bytecode.Instruction
-		want string
+		want         string
 	}{
 		{"constant", []bytecode.Instruction{c(0)}, "1"},
 		{"global", []bytecode.Instruction{c(0), arg(bytecode.Store, 0), op(bytecode.Pop), arg(bytecode.Load, 0)}, "1"},
@@ -26,7 +28,7 @@ func TestExecutionValues(t *testing.T) {
 		{"branch false", []bytecode.Instruction{c(3), arg(bytecode.JumpFalse, 4), c(0), arg(bytecode.Jump, 5), c(1)}, "42"},
 		{"branch not taken", []bytecode.Instruction{c(3), arg(bytecode.JumpTrue, 4), c(0), arg(bytecode.Jump, 5), c(1)}, "1"},
 		{"return pending", []bytecode.Instruction{c(0), c(1), op(bytecode.Return)}, "42"},
-	}{
+	} {
 		t.Run(tc.name, func(t *testing.T) {
 			program := programForTest(t, append(tc.instructions, op(bytecode.Halt))...)
 			program.Constants = append(program.Constants, bytecode.Literal{Kind: types.Integer, Integer: 42}, bytecode.Literal{Kind: types.Boolean, Bool: true}, bytecode.Literal{Kind: types.Boolean, Bool: false})

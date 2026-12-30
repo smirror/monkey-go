@@ -16,7 +16,10 @@ func TestMatrixStorageShapeAndCopy(t *testing.T) {
 	if rows != 2 || columns != 2 {
 		t.Fatal("shape lost")
 	}
-	for _, tc := range []struct{ r, c int64; want string }{{0, 0, "1"}, {-1, -1, "4"}, {1, 0, "3"}} {
+	for _, tc := range []struct {
+		r, c int64
+		want string
+	}{{0, 0, "1"}, {-1, -1, "4"}, {1, 0, "3"}} {
 		value, present := m.At(tc.r, tc.c)
 		if !present || value.Inspect() != tc.want {
 			t.Fatal("incorrect coordinate", tc)
@@ -48,7 +51,10 @@ func TestMatrixStorageShapeAndCopy(t *testing.T) {
 }
 
 func TestMatrixValidationAndEquality(t *testing.T) {
-	for _, tc := range []struct{ rows, columns int; values []Object }{
+	for _, tc := range []struct {
+		rows, columns int
+		values        []Object
+	}{
 		{-1, 0, nil}, {1, -1, nil}, {2, 2, []Object{&Integer{}}},
 		{1, 1, []Object{nil}}, {1, 1, []Object{&Null{}}},
 		{math.MaxInt, math.MaxInt, []Object{&Integer{}}},
@@ -64,7 +70,10 @@ func TestMatrixValidationAndEquality(t *testing.T) {
 	if m.Inspect() != "[1, 2;]" {
 		t.Fatal(m.Inspect())
 	}
-	for _, tc := range []struct{ other Object; want bool }{{same, true}, {other, false}, {m.ToArray(), false}} {
+	for _, tc := range []struct {
+		other Object
+		want  bool
+	}{{same, true}, {other, false}, {m.ToArray(), false}} {
 		got, err := EqualValues(m, tc.other)
 		if err != nil || got != tc.want {
 			t.Fatalf("matrix equality = %v, %v", got, err)

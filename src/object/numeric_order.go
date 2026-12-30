@@ -9,21 +9,21 @@ import (
 // Integer to binary64. Callers must validate the numeric types and finiteness.
 func CompareNumbers(left, right Object) int {
 	if wideInteger(left) || wideInteger(right) {
-		return compareWideNumbers(left,right)
+		return compareWideNumbers(left, right)
 	}
 	if l, ok := IntegerNumber(left); ok {
 		if r, ok := IntegerNumber(right); ok {
-			return cmp.Compare(l,r)
+			return cmp.Compare(l, r)
 		}
-		r,_ := FloatingNumber(right)
-		return compareIntFloat(l,r)
+		r, _ := FloatingNumber(right)
+		return compareIntFloat(l, r)
 	}
-	l,_ := FloatingNumber(left)
-	if r,ok := IntegerNumber(right); ok {
-		return -compareIntFloat(r,l)
+	l, _ := FloatingNumber(left)
+	if r, ok := IntegerNumber(right); ok {
+		return -compareIntFloat(r, l)
 	}
-	r,_ := FloatingNumber(right)
-	return cmp.Compare(l,r)
+	r, _ := FloatingNumber(right)
+	return cmp.Compare(l, r)
 }
 
 // Avoid rounding the integer to float64 before comparing. Converting a
@@ -52,21 +52,23 @@ func compareIntFloat(i int64, f float64) int {
 }
 
 func wideInteger(value Object) bool {
-	v,ok:=value.(*FixedInteger)
-	if !ok {return false}
-	_,fits:=v.value.Int64()
+	v, ok := value.(*FixedInteger)
+	if !ok {
+		return false
+	}
+	_, fits := v.value.Int64()
 	return !fits
 }
 
-func compareWideNumbers(left,right Object) int {
-	if l,ok:=FixedIntegerNumber(left);ok {
-		if r,ok:=FixedIntegerNumber(right);ok {
+func compareWideNumbers(left, right Object) int {
+	if l, ok := FixedIntegerNumber(left); ok {
+		if r, ok := FixedIntegerNumber(right); ok {
 			return l.Cmp(r)
 		}
-		f,_:=FloatingNumber(right)
+		f, _ := FloatingNumber(right)
 		return l.CmpFloat64(f)
 	}
-	f,_:=FloatingNumber(left)
-	r,_:=FixedIntegerNumber(right)
+	f, _ := FloatingNumber(left)
+	r, _ := FixedIntegerNumber(right)
 	return -r.CmpFloat64(f)
 }

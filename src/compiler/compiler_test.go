@@ -2,8 +2,8 @@ package compiler_test
 
 import (
 	"bytes"
-	"monkey-go/src/compiler"
 	"monkey-go/src/bytecode"
+	"monkey-go/src/compiler"
 	"monkey-go/src/engine"
 	"monkey-go/src/object"
 	"monkey-go/src/vm"
@@ -103,7 +103,7 @@ func TestCheckedBytecodeRuntimeErrors(t *testing.T) {
 }
 
 func TestCompilerRejectsUnsupportedAndUncheckedSource(t *testing.T) {
-	for _, source := range []string{"1 + true", "fn<T>(x: T) -> T { 1 }", "fn unused() { return 1; ?body }", "["+strings.Repeat("1,",bytecode.MaxStack)+"1;]"} {
+	for _, source := range []string{"1 + true", "fn<T>(x: T) -> T { 1 }", "fn unused() { return 1; ?body }", "[" + strings.Repeat("1,", bytecode.MaxStack) + "1;]"} {
 		t.Run(source, func(t *testing.T) {
 			if p, reports := compiler.Compile(engine.AnalyzeTypes("vm.mk", source)); p != nil || len(reports) == 0 {
 				t.Fatal("unsupported source compiled")
@@ -135,38 +135,45 @@ func TestCompilerDeterministicBytecode(t *testing.T) {
 
 func TestCheckedConstantPoolUsesFoldedInitializers(t *testing.T) {
 	source := "const n=6*7; const values=[n,2]; values[0]"
-	checked := engine.AnalyzeTypes("const.mk",source)
+	checked := engine.AnalyzeTypes("const.mk", source)
 	program, reports := compiler.Compile(checked)
-	if len(reports)!=0 {t.Fatal(reports)}
-	actual:=vm.Run(program)
-	expected:=engine.NewSession(engine.Options{Typed:true}).Execute("const.mk",source)
-	if len(actual.Diagnostics)!=0 || len(expected.Diagnostics)!=0 {t.Fatal(actual.Diagnostics,expected.Diagnostics)}
-	assertSameValue(t,actual.Value,expected.Value)
-	for _, literal:=range program.Constants {
-		if literal.Integer==6 || literal.Integer==7 {
+	if len(reports) != 0 {
+		t.Fatal(reports)
+	}
+	actual := vm.Run(program)
+	expected := engine.NewSession(engine.Options{Typed: true}).Execute("const.mk", source)
+	if len(actual.Diagnostics) != 0 || len(expected.Diagnostics) != 0 {
+		t.Fatal(actual.Diagnostics, expected.Diagnostics)
+	}
+	assertSameValue(t, actual.Value, expected.Value)
+	for _, literal := range program.Constants {
+		if literal.Integer == 6 || literal.Integer == 7 {
 			t.Fatal("unfolded constant operands entered the pool")
 		}
 	}
-	if _,reports:=compiler.Compile(engine.AnalyzeTypes("const.mk","const n=1/0; n"));len(reports)==0 {
+	if _, reports := compiler.Compile(engine.AnalyzeTypes("const.mk", "const n=1/0; n")); len(reports) == 0 {
 		t.Fatal("invalid constant was compiled")
 	}
 }
 
 func TestFixedWidthAndWideLiteralBackendParity(t *testing.T) {
-	for _,source:=range []string{
-		"let x:i32=42; x","let x:f32=0.1; x","const x:u8=42; x","const a:Array<u8>=[1,2]; a","u32(42)",
+	for _, source := range []string{
+		"let x:i32=42; x", "let x:f32=0.1; x", "const x:u8=42; x", "const a:Array<u8>=[1,2]; a", "u32(42)",
 		"let x:u64=18446744073709551615; x",
 		"const x:i128=-170141183460469231731687303715884105728; x",
 		"const a:Array<u128>=[18446744073709551616]; a",
-		"-9223372036854775808","let x:f64=18446744073709551616; x",
+		"-9223372036854775808", "let x:f64=18446744073709551616; x",
 	} {
-		checked:=engine.AnalyzeTypes("fixed.mk",source)
-		program,reports:=compiler.Compile(checked)
-		if len(reports)!=0 {t.Fatal(reports)}
-		actual:=vm.Run(program)
-		expected:=engine.NewSession(engine.Options{Typed:true}).Execute("fixed.mk",source)
-		if len(actual.Diagnostics)!=0 || len(expected.Diagnostics)!=0 {t.Fatal(actual.Diagnostics,expected.Diagnostics)}
-		assertSameValue(t,actual.Value,expected.Value)
+		checked := engine.AnalyzeTypes("fixed.mk", source)
+		program, reports := compiler.Compile(checked)
+		if len(reports) != 0 {
+			t.Fatal(reports)
+		}
+		actual := vm.Run(program)
+		expected := engine.NewSession(engine.Options{Typed: true}).Execute("fixed.mk", source)
+		if len(actual.Diagnostics) != 0 || len(expected.Diagnostics) != 0 {
+			t.Fatal(actual.Diagnostics, expected.Diagnostics)
+		}
+		assertSameValue(t, actual.Value, expected.Value)
 	}
 }
-

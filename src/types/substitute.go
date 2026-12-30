@@ -5,21 +5,23 @@ import "maps"
 // Instantiate replaces only the outer quantified variables with fresh
 // inference variables. Inner quantified parameters remain universally bound.
 func Instantiate(t *Type) *Type {
-	body,_ := InstantiateWithBindings(t)
+	body, _ := InstantiateWithBindings(t)
 	return body
 }
 
 // InstantiateWithBindings lets the checker retain obligations for every
 // fresh constrained argument, including variables nested in a signature.
-func InstantiateWithBindings(t *Type) (*Type,map[ID]*Type) {
-	if t.Kind()!=Quantified {return t,nil}
-	replacements:=make(map[ID]*Type,len(t.bound))
-	for _,variable:=range t.bound {
-		fresh:=FreshArgument(variable)
-		fresh.constraint=variable.constraint
-		replacements[variable.ID()]=fresh
+func InstantiateWithBindings(t *Type) (*Type, map[ID]*Type) {
+	if t.Kind() != Quantified {
+		return t, nil
 	}
-	return Substitute(t.args[0],replacements),replacements
+	replacements := make(map[ID]*Type, len(t.bound))
+	for _, variable := range t.bound {
+		fresh := FreshArgument(variable)
+		fresh.constraint = variable.constraint
+		replacements[variable.ID()] = fresh
+	}
+	return Substitute(t.args[0], replacements), replacements
 }
 
 // Substitute is simultaneous and capture avoiding. It is independent of

@@ -67,7 +67,9 @@ func arrayToMatrix(array *object.Array) object.Object {
 			elements = append(elements, item)
 		}
 	}
-	if columns < 0 {columns=0}
+	if columns < 0 {
+		columns = 0
+	}
 	matrix, ok := object.NewMatrix(array.Len(), columns, elements)
 	if !ok {
 		return runtimeError("matrix requires ordinary non-null elements")

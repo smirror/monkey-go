@@ -14,7 +14,9 @@ func (p *Parser) parseStructDeclaration() ast.Statement {
 	p.nextToken()
 	node.Name = p.curToken
 	params, ok := p.parseOptionalGenericParameters(token.FUNCTION)
-	if !ok { return nil }
+	if !ok {
+		return nil
+	}
 	node.TypeParameters = params
 	if !p.expectPeek(token.LBRACE) {
 		return nil

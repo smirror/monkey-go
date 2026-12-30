@@ -19,7 +19,7 @@ func (m *machine) newRecord(plan bytecode.RecordPlan) *object.Error {
 	if failure != nil {
 		return failure
 	}
-	values := make([]object.Object,len(args))
+	values := make([]object.Object, len(args))
 	for i, name := range plan.Fields {
 		index, _, _ := plan.Layout.FieldIndex(name)
 		values[index] = args[i]
@@ -31,12 +31,12 @@ func (m *machine) newRecord(plan bytecode.RecordPlan) *object.Error {
 	return m.push(record)
 }
 
-func checkedRecord(value object.Object, layout *types.Type) (*object.Record,*object.Error) {
+func checkedRecord(value object.Object, layout *types.Type) (*object.Record, *object.Error) {
 	record, ok := value.(*object.Record)
 	if !ok || !record.HasLayout(layout) {
 		return nil, invalid("record layout mismatch")
 	}
-	return record,nil
+	return record, nil
 }
 
 func (m *machine) readRecord(plan bytecode.RecordPlan) *object.Error {

@@ -50,4 +50,6 @@ func (p *Parser) parseProductBindingPattern(context string) *ast.Pattern {
 	return pattern
 }
 
-func destructureRoot(p *ast.Pattern)bool{return p.Kind==ast.TuplePattern||p.Kind==ast.StructPattern}
+func destructureRoot(p *ast.Pattern) bool {
+	return p.Kind == ast.TuplePattern || p.Kind == ast.StructPattern
+}
