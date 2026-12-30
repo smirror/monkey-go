@@ -26,6 +26,9 @@ func (e *encoder) fieldCall(n *ast.CallExpression, field *ast.FieldExpression, e
 	if call.Kind == semantic.TypeMemberCall {
 		return e.constructorCall(n, field, t, env)
 	}
+	if active, ok := taggedVariant(e.nodeType(field.Left).Kind(), field.Name.Literal); ok {
+		return e.taggedMethod(n, active, env)
+	}
 	return e.collectionMethod(n, field, t, env)
 }
 
