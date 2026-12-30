@@ -29,6 +29,10 @@ func (e *encoder) registerMap(t *types.Type)error{
 	opt:=e.mapOptionType(t)
 	if err:=e.register(opt);err!=nil{return err}
 	if e.layouts==nil{e.layouts=make(map[types.ID]layout)}
+	if e.pending[e.registering[t.ID()]].recursive {
+		e.registerStorage(t,[][]*types.Type{{opt,opt}})
+		return nil
+	}
 	e.layouts[t.ID()]=layout{name:app("Array",e.sort(args[0]),e.sort(opt))}
 	return nil
 }
@@ -98,6 +102,9 @@ func (e *encoder) mapMethod(n *ast.CallExpression, receiver term, args []term, t
 	if name == "get" {
 		return e.mapLookup(n, receiver, args, t, true)
 	}
+	if len(args) == 0 {
+		return e.mapProjection(n, receiver, t)
+	}
 	if len(args) != 1 {
 		return term{}, unsupported(n, "unsupported collection method "+name)
 	}
@@ -105,6 +112,11 @@ func (e *encoder) mapMethod(n *ast.CallExpression, receiver term, args []term, t
 	if name == "merge" && types.Equal(arg.typ, receiver.typ) {
 		return e.mergeMaps(receiver, arg)
 	}
+	return e.keyMethod(n, receiver, arg, t)
+}
+
+func (e *encoder) keyMethod(n *ast.CallExpression, receiver, arg term, t *types.Type) (term, error) {
+	name := e.callField(n).Name.Literal
 	safe := all(receiver.safe, arg.safe)
 	if !types.Equal(arg.typ, receiver.typ.Arguments()[0]) {
 		return term{}, unsupported(n, "HashMap key type mismatch")
