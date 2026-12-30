@@ -13,7 +13,7 @@ Use the following topic references for more detailed examples and rules.
 - [Typed execution](./typed-execution.md)
 - [Source tools](./source-tools.md) and [editor support](./source-tools.md#editor-support)
 - [Static type checking](./type-checking.md)
-- [SMT verification](./verification.md)
+- [SMT verification](./verification.md) and [structural termination](./verification.md#structural-termination)
 - [Typed modules](./typed-modules.md)
 - [Fixed-width numeric values](./fixed-numeric.md)
 - [Constants](./constants.md)

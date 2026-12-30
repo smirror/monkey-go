@@ -73,7 +73,7 @@ func (e *encoder) sequenceMethod(n *ast.CallExpression, receiver term, args []te
 		return e.tensorNumeric(n,receiver,args[0],t)
 	}
 	if receiver.typ.Kind() == types.Array {
-		return e.arrayMethod(n, name, receiver, args, t)
+		return e.arrayMethod(n, receiver, args, t)
 	}
 	return e.sequenceMetadata(n, name, receiver, t)
 }

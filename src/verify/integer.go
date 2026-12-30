@@ -40,7 +40,7 @@ func (e *encoder) binary(n *ast.InfixExpression, typ *types.Type, env bindings) 
 		return term{},unsupported(n,"defined operands require identical nominal type")
 	}
 	if n.Operator == "+" && types.Equal(types.ScalarBase(typ), types.Text) {
-		return e.result(typ, app("seq.++", a.value, b.value), all(a.safe, b.safe)), nil
+		return e.concatText(typ, a, b), nil
 	}
 	if !scalar(a.typ) || !scalar(b.typ) {
 		if (n.Operator!="==" && n.Operator!="!=") || !types.Equal(typ,types.Bool) {
