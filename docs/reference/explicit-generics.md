@@ -16,8 +16,8 @@ each use. Same-instantiation recursion is supported; polymorphic recursion
 is not. The declared type parameter order is used for explicit calls.
 To migrate, change `fn id[T](x: T)` to `fn id<T>(x: T)`,
 `Box[T]` to `Box<T>` and `id[i64](42)` to `id<i64>(42)`.
-A subscript such as `fs[i]` always indexes a value. Use the same named
-types as in annotations for explicit arguments: `id<Array<i64>>([42])`.
+A subscript such as `fs[i]` always indexes a value. Keep array shorthand
+such as `[i64]` inside type arguments, as in `id<[i64]>([42])`.
 
 Attach the opening angle to the callee. When a type list is followed by
 a call or member access, `f<a>(b)` specializes a function, while
@@ -115,7 +115,7 @@ limit. Payloads can remain boxed.
 
 ```monkey
 fn id<T>(x:T)->T { x }
-fn use(f:fn<U>(U)->U)->Tuple<i64,Bool> { (f(42), f(true)) }
+fn use(f:fn<U>(U)->U)->(i64,Bool) { (f(42), f(true)) }
 use(id)
 ```
 

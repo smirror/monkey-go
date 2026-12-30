@@ -114,7 +114,7 @@ func (u *proofUnit) indexExports(fields []types.Field, values []ast.Expression) 
 }
 
 // Only direct immutable root imports refer to already initialized units.
-// In particular, import(...).member() in a function has a runtime effect.
+// An import statement inside a function has a runtime effect.
 func (e *encoder) exported(field *ast.FieldExpression) (*proofUnit, semantic.BindingID) {
 	name, ok := field.Left.(*ast.Identifier)
 	if !ok {

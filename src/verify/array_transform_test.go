@@ -112,7 +112,7 @@ func checkTransformRun(t *testing.T, r engine.Result, want string) {
 }
 
 var unsupportedTransforms = []struct{ source, reason string }{
-	{`fn f(cb:fn(i64)->i64){[1].map(cb)}`, "unknown Array callback"},
+	{`fn f(cb:fn(i64)->i64){[1].map(if true {cb} else {cb})}`, "unknown Array callback"},
 	{`fn f(cb:fn(i64)->Bool){let a:Array<i64>=[];a.filter(cb)}`, "unknown Array callback"},
 	{`fn f(){let mut n=0;[1].map(fn(x){n+=x;n})}`, "mutable Array callback capture"},
 	{`fn f(){let a:Array<i64>=[];a.map(fn(x){print(x);x})}`, "builtin"},

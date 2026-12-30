@@ -1,7 +1,6 @@
 package verify
 
 import (
-	"maps"
 	"monkey-go/src/ast"
 	"monkey-go/src/semantic"
 	"monkey-go/src/types"
@@ -19,11 +18,11 @@ type arrayCallback struct {
 
 func (e *encoder) transformCallback(n *ast.CallExpression, r term, env bindings) (term, error) {
 	filter := e.callField(n).Name.Literal == "filter"
-	if r.typ.Kind() != types.Array {
+	if r.typ.Kind() != types.Array || (!filter && e.localCallback(n.Arguments[0], env) != nil) {
 		if filter {
 			return term{}, unsupported(n, "filter requires Array")
 		}
-		return e.tensorMap(n, r, e.nodeType(n))
+		return e.tensorMap(n, r, e.nodeType(n), env)
 	}
 	cb := arrayCallback{node: n, result: e.nodeType(n), filter: filter}
 	apply, err := e.resolveCallback(&cb, env)
@@ -118,7 +117,7 @@ func (e *encoder) literalCallback(lit *ast.FunctionLiteral, t *types.Type, env b
 		return nil, unsupported(lit, err.Error())
 	}
 	fn := function{e.proofUnit, lit, signature}
-	return func(item term) (term, error) { return e.applyWithBindings(fn, []term{item}, maps.Clone(captures)) }, nil
+	return func(item term) (term, error) { return e.applyWithBindings(fn, []term{item}, captures) }, nil
 }
 
 // Top-level immutable function declarations also remain ordinary direct
@@ -154,7 +153,7 @@ func (e *proofUnit) conversionCallback(expr ast.Expression) bool {
 // A non-tail immutable callback declaration has no runtime work other
 // than capturing values. Keep the syntax by resolved ID, never as a term
 // that could escape, be compared by identity or be called indirectly.
-func (e *encoder) localCallback(decl *ast.LetStatement, block *ast.BlockStatement) bool {
+func (e *encoder) localArrayCallback(decl *ast.LetStatement, block *ast.BlockStatement) bool {
 	if decl.Mutable || block.Statements[len(block.Statements)-1] == decl {
 		return false
 	}

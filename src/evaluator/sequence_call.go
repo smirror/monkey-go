@@ -1,14 +1,13 @@
 package evaluator
 
 import (
-	"monkey-go/src/ast"
 	"monkey-go/src/builtin"
 	"monkey-go/src/methods"
 	"monkey-go/src/object"
 	"monkey-go/src/types"
 )
 
-func evalSequenceMember(node *ast.CallExpression, op string, receiver object.Object, env *object.Environment) object.Object {
+func evalSequenceMember(node callSite, op string, receiver object.Object, env *object.Environment) object.Object {
 	args := memberArguments(receiver, node.Arguments, env)
 	if len(args) == 1 && isEvaluationExit(args[0]) {
 		return args[0]
@@ -17,7 +16,7 @@ func evalSequenceMember(node *ast.CallExpression, op string, receiver object.Obj
 	if node.CheckedSignature.Kind() == types.Function {
 		target = node.CheckedSignature.Arguments()[0]
 	}
-	return ApplySequence(op, target, args)
+	return node.intrinsic(func() object.Object { return ApplySequence(op, target, args) })
 }
 
 // ApplySequence uses evaluated values and the checked destination, including

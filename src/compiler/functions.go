@@ -29,10 +29,30 @@ func(c *compiler) functionValue(fn *ast.FunctionLiteral){
 		if typ.Kind()==types.Function{c.resolveGeneric(types.Substitute(poly,c.substitution),typ,fn)}
 		return
 	}
-	if typ.Kind()!=types.Function||!types.Concrete(typ)||len(fn.TypeParameters)!=0{
+	if !concreteCallable(typ) || len(fn.TypeParameters) != 0 {
 		c.fail(fn,"unsupported compiled expression: function requires a monomorphic signature");return
 	}
 	c.queueFunction(queuedFunction{node:fn,frame:c.checked.Analysis.Functions[fn],params:fn.Parameters,body:fn.Body}, typ, c.checked.FunctionDisplay(fn))
+}
+
+func concreteCallable(typ *types.Type) bool {
+	return typ.Kind() == types.Function && types.Concrete(typ)
+}
+
+// Ordinary closures and generic instances use the same parameter layout.
+// An all-eager function needs no mode table.
+func byNameParameters(params []*ast.Identifier) []bool {
+	var modes []bool
+	for i, p := range params {
+		if !p.ByName {
+			continue
+		}
+		if modes == nil {
+			modes = make([]bool, len(params))
+		}
+		modes[i] = true
+	}
+	return modes
 }
 
 func (c *compiler) queueFunction(q queuedFunction, signature *types.Type, display string) {
@@ -48,14 +68,11 @@ func (c *compiler) queueFunction(q queuedFunction, signature *types.Type, displa
 		if !ok{c.fail(q.node,"captured binding is not available in parent frame");return}
 		sources=append(sources,slot)
 	}
-	var modes []bool
-	for _,p:=range q.params{if p.ByName{modes=make([]bool,len(q.params));break}}
-	for i:=range modes{modes[i]=q.params[i].ByName}
 	index:=uint32(len(c.queued))
 	c.queued=append(c.queued,q)
 	c.program.Functions=append(c.program.Functions,bytecode.Function{
 		Signature: signature, Display: display,
-		Arity:uint32(len(q.params)),Captures:sources,ByName:modes,Thunk:q.expr!=nil,
+		Arity:uint32(len(q.params)),Captures:sources,ByName:byNameParameters(q.params),Thunk:q.expr!=nil,
 	})
 	c.emit(bytecode.MakeClosure,index,q.node.Span())
 }
@@ -91,52 +108,3 @@ func(c *compiler) compileQueued(){
 	c.entryMethods,c.entryTemplates=nil,nil
 	c.frame=0;c.slots,c.program.Slots,c.loops,c.nextLoop=rootSlots,rootCount,rootLoops,rootNext
 }
-
-func(c *compiler) callValue(n *ast.CallExpression){
-	if c.constructorCall(n) {return}
-	if c.methodCall(n) {return}
-	if c.sequenceCall(n) || c.collectionMember(n) || c.directBuiltinCall(n) {return}
-	c.callCheckedValue(n)
-}
-
-func(c *compiler) directBuiltinCall(n *ast.CallExpression)bool{
-	if name,ok:=n.Function.(*ast.Identifier);ok{
-		b:=c.checked.Analysis.Bindings[c.checked.Analysis.References[name].Binding]
-		if b.Kind==semantic.BuiltinBinding {
-			switch b.Symbol.Name {
-			case "import":
-				c.moduleImport(n);return true
-			case "range":
-				c.rangeCall(n); return true
-			case "print", "args", "input", "inputStream", "readFile", "writeFile", "input_stream", "read_file", "write_file", "fsReadBytes", "fsWriteBytes", "hostCallI64":
-				c.sessionBuiltinCall(n,b.Symbol.Name); return true
-			}
-		}
-	}
-	return false
-}
-
-func(c *compiler) callCheckedValue(n *ast.CallExpression){
-	typ:=c.nodeType(n.Function)
-	if typ.Kind()!=types.Function||!types.Concrete(typ){c.fail(n,"compiled call requires a checked monomorphic callable");return}
-	params:=typ.Parameters()
-	if len(params)!=len(n.Arguments){c.fail(n,"invalid compiled call arity");return}
-	info:=c.checked.Analysis.Calls[n]
-	if len(info.Arguments)!=len(params){c.fail(n,"missing checked call arguments");return}
-	c.expression(n.Function)
-	for i,arg:=range n.Arguments{
-		if !params[i].ByName{c.expression(arg);continue}
-		frame:=info.Arguments[i].Frame
-		f:=c.checked.Analysis.Frames[frame]
-		if f==nil||(f.Kind!=semantic.DeferredFrame&&f.Kind!=semantic.CandidateFrame){c.fail(arg,"missing delayed argument frame");return}
-		c.queueFunction(queuedFunction{node:arg,frame:frame,expr:arg}, nil, "")
-	}
-	pc:=c.emit(bytecode.CallValue,uint32(len(params)),n.Span())
-	name:="<anonymous>"
-	callee:=n.Function
-	if index,ok:=callee.(*ast.IndexExpression);ok&&c.checked.Analysis.TypeApplications[index]{callee=index.Left}
-	if identifier,ok:=callee.(*ast.Identifier);ok{name=identifier.Value}
-	if c.program.CallNames==nil{c.program.CallNames=make(map[int]string)}
-	c.program.CallNames[pc]=name
-}
-

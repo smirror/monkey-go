@@ -53,7 +53,9 @@ An invalid conversion such as `["10", "bad"].map(int)` also fails safety.
   ASCII digits in i64 range. Integer and Bool formatting are supported.
   String-to-float parsing needs known text; float-to-string formatting is
   unsupported. These callback rules do not extend direct conversion calls.
-- Unknown callable parameters, computed callbacks, mutable captures, I/O and
+- `map` accepts [opaque callback parameters](verification-opaque.md) only
+  when the verifier can prove the callback is never invoked. `filter` still
+  requires a known callback. Computed callbacks, mutable captures, I/O and
   unsupported bodies are diagnostics, including on empty input. The verifier
   does not guess a function body from an identity token. This support is for
   Arrays, not Iterator or Stream pipelines, Option/Result combinators or sort.

@@ -62,7 +62,7 @@ func newPerformanceSession() *engine.Session {
 }
 
 const performanceModuleSource=`const OFFSET=40; fn add(x:i64){x+OFFSET}; {"add":add}`
-const performanceModuleCall=`import("math.mk").add(2)`
+const performanceModuleCall=`import math as math;math.add(2)`
 const performanceREPLSetup=`fn twice(x:i64){x*2}; ()`
 const performanceREPLCall=`twice(21)`
 

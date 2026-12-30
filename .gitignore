@@ -21,3 +21,9 @@ outer-codes/**
 /node_modules/
 /.blume/
 /dist/
+
+# Pi: share project settings and model definitions only.
+**/.pi/*
+!**/.pi/settings.json
+!**/.pi/models.json
+**/.pi/*/

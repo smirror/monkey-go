@@ -54,9 +54,6 @@ func(c *compiler) dynamicMethod(site checkedMethodSite)bool{
 	c.program.DynamicCalls=append(c.program.DynamicCalls,bytecode.DynamicCallPlan{Contract:site.contract,Name:site.field.Name.Literal})
 	c.expression(site.field.Left)
 	c.emit(bytecode.DynamicResolve,index,site.field.Span())
-	for _,arg:=range site.node.Arguments{c.expression(arg)}
-	pc:=c.emit(bytecode.CallValue,uint32(len(site.node.Arguments)+1),site.node.Span())
-	if c.program.CallNames==nil{c.program.CallNames=make(map[int]string)}
-	c.program.CallNames[pc]=site.field.Name.Literal
+	c.emitMethodCall(site)
 	return true
 }
