@@ -35,48 +35,58 @@ func TestBoundedLoopRejectsUnsupportedState(t *testing.T) {
 		"fn f(n:i64){while false {print(n);} n}",
 		"fn f(n:i64){while let Some(x)=some(n) {print(x);break;} n}",
 	} {
-		r:=engine.AnalyzeTypes("loops.mk",source)
-		if len(r.Diagnostics)!=0 { t.Fatal(r.Diagnostics) }
-		depth:=4
-		if source=="fn f(n:i64){let mut i=n; while i>0 {i=i-1;} i}" { depth=0 }
-		if _,err:=verify.Build(r,verify.Options{Function:"f",MaxLoopIterations:depth});err==nil { t.Fatal("accepted",source) }
+		r := engine.AnalyzeTypes("loops.mk", source)
+		if len(r.Diagnostics) != 0 {
+			t.Fatal(r.Diagnostics)
+		}
+		depth := 4
+		if source == "fn f(n:i64){let mut i=n; while i>0 {i=i-1;} i}" {
+			depth = 0
+		}
+		if _, err := verify.Build(r, verify.Options{Function: "f", MaxLoopIterations: depth}); err == nil {
+			t.Fatal("accepted", source)
+		}
 	}
 }
 
 func TestBoundedLoopsZ3(t *testing.T) {
-	if _,err:=exec.LookPath("z3");err!=nil {
-		if os.Getenv("MONKEY_REQUIRE_Z3")=="1" { t.Fatal(err) }
+	if _, err := exec.LookPath("z3"); err != nil {
+		if os.Getenv("MONKEY_REQUIRE_Z3") == "1" {
+			t.Fatal(err)
+		}
 		t.Skip("optional z3 executable not installed")
 	}
-	for _,tc:=range []struct{
-		name,source string
-		options verify.Options
-		want verify.Status
+	for _, tc := range []struct {
+		name, source string
+		options      verify.Options
+		want         verify.Status
 	}{
-		{"if let","fn f(x:Option<i64>) {if let Some(n)=x {n==n} else {true}}",verify.Options{Function:"f",Prove:true},verify.Verified},
-		{"while let",boundedPattern,verify.Options{Function:"f",Prove:true,MaxLoopIterations:3},verify.Verified},
-		{"while let cutoff",boundedPattern,verify.Options{Function:"f",Prove:true,MaxLoopIterations:2},verify.Failed},
-		{"while let false","fn f()->Bool{let mut n=0;while let false=(n>0){n+=1};n==1}",verify.Options{Function:"f",Prove:true,MaxLoopIterations:1},verify.Verified},
-		{"while let subject fault","fn f(d:i64)->Bool{while let 0=1/d {break};true}",verify.Options{Function:"f",Prove:true,MaxLoopIterations:1},verify.Failed},
-		{"while",boundedWhile,verify.Options{Function:"f",Requires:"allowed",Ensures:"post",MaxLoopIterations:3},verify.Verified},
-		{"while cutoff",boundedWhile,verify.Options{Function:"f",Requires:"allowed",Ensures:"post",MaxLoopIterations:2},verify.Failed},
-		{"range",boundedRange,verify.Options{Function:"f",Requires:"allowed",Ensures:"post",MaxLoopIterations:4},verify.Verified},
-		{"range cutoff",boundedRange,verify.Options{Function:"f",Requires:"allowed",Ensures:"post",MaxLoopIterations:3},verify.Failed},
-		{"signed remainder assignment","fn f()->Bool{let mut x=-17; x%=5; x == -2}",verify.Options{Function:"f",Prove:true,MaxLoopIterations:1},verify.Verified},
-		{"unsafe remainder assignment","fn f(d:i64)->Bool{let mut x=17; x%=d; true}",verify.Options{Function:"f",Prove:true,MaxLoopIterations:1},verify.Failed},
-		{"descending","fn f()->Bool{let mut s=0; for i in range(3,0,-1){s+=i;} s==6}",verify.Options{Function:"f",Prove:true,MaxLoopIterations:3},verify.Verified},
-		{"zero step","fn f(step:i64){for i in range(0,0,step){} true}",verify.Options{Function:"f",Prove:true,MaxLoopIterations:1},verify.Failed},
-		{"empty range","fn f()->Bool{let mut s=0; for i in range(0){s=1/0;} s==0}",verify.Options{Function:"f",Prove:true,MaxLoopIterations:1},verify.Verified},
-		{"range upper overflow","fn f()->Bool{let mut s=0; for i in range(9223372036854775806,9223372036854775807,2){s+=1;} s==1}",verify.Options{Function:"f",Prove:true,MaxLoopIterations:1},verify.Verified},
-		{"overflow in body","fn f(x:u8)->u8{let mut n=x; for i in range(1){n=n+1;} n}",verify.Options{Function:"f",MaxLoopIterations:1},verify.Failed},
-		{"nested","fn f()->Bool{let mut n=0; for i in range(2){let mut j=0; while j<2{j+=1; n+=1;}} n==4}",verify.Options{Function:"f",Prove:true,MaxLoopIterations:2},verify.Verified},
+		{"if let", "fn f(x:Option<i64>) {if let Some(n)=x {n==n} else {true}}", verify.Options{Function: "f", Prove: true}, verify.Verified},
+		{"while let", boundedPattern, verify.Options{Function: "f", Prove: true, MaxLoopIterations: 3}, verify.Verified},
+		{"while let cutoff", boundedPattern, verify.Options{Function: "f", Prove: true, MaxLoopIterations: 2}, verify.Failed},
+		{"while let false", "fn f()->Bool{let mut n=0;while let false=(n>0){n+=1};n==1}", verify.Options{Function: "f", Prove: true, MaxLoopIterations: 1}, verify.Verified},
+		{"while let subject fault", "fn f(d:i64)->Bool{while let 0=1/d {break};true}", verify.Options{Function: "f", Prove: true, MaxLoopIterations: 1}, verify.Failed},
+		{"while", boundedWhile, verify.Options{Function: "f", Requires: "allowed", Ensures: "post", MaxLoopIterations: 3}, verify.Verified},
+		{"while cutoff", boundedWhile, verify.Options{Function: "f", Requires: "allowed", Ensures: "post", MaxLoopIterations: 2}, verify.Failed},
+		{"range", boundedRange, verify.Options{Function: "f", Requires: "allowed", Ensures: "post", MaxLoopIterations: 4}, verify.Verified},
+		{"range cutoff", boundedRange, verify.Options{Function: "f", Requires: "allowed", Ensures: "post", MaxLoopIterations: 3}, verify.Failed},
+		{"signed remainder assignment", "fn f()->Bool{let mut x=-17; x%=5; x == -2}", verify.Options{Function: "f", Prove: true, MaxLoopIterations: 1}, verify.Verified},
+		{"unsafe remainder assignment", "fn f(d:i64)->Bool{let mut x=17; x%=d; true}", verify.Options{Function: "f", Prove: true, MaxLoopIterations: 1}, verify.Failed},
+		{"descending", "fn f()->Bool{let mut s=0; for i in range(3,0,-1){s+=i;} s==6}", verify.Options{Function: "f", Prove: true, MaxLoopIterations: 3}, verify.Verified},
+		{"zero step", "fn f(step:i64){for i in range(0,0,step){} true}", verify.Options{Function: "f", Prove: true, MaxLoopIterations: 1}, verify.Failed},
+		{"empty range", "fn f()->Bool{let mut s=0; for i in range(0){s=1/0;} s==0}", verify.Options{Function: "f", Prove: true, MaxLoopIterations: 1}, verify.Verified},
+		{"range upper overflow", "fn f()->Bool{let mut s=0; for i in range(9223372036854775806,9223372036854775807,2){s+=1;} s==1}", verify.Options{Function: "f", Prove: true, MaxLoopIterations: 1}, verify.Verified},
+		{"overflow in body", "fn f(x:u8)->u8{let mut n=x; for i in range(1){n=n+1;} n}", verify.Options{Function: "f", MaxLoopIterations: 1}, verify.Failed},
+		{"nested", "fn f()->Bool{let mut n=0; for i in range(2){let mut j=0; while j<2{j+=1; n+=1;}} n==4}", verify.Options{Function: "f", Prove: true, MaxLoopIterations: 2}, verify.Verified},
 	} {
-		t.Run(tc.name,func(t *testing.T){
-			q:=build(t,tc.source,tc.options)
-			ctx,cancel:=context.WithTimeout(context.Background(),10*time.Second)
+		t.Run(tc.name, func(t *testing.T) {
+			q := build(t, tc.source, tc.options)
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
-			r,err:=verify.Solve(ctx,q)
-			if err!=nil || r.Status!=tc.want { t.Fatalf("got %+v, %v; want %s",r,err,tc.want) }
+			r, err := verify.Solve(ctx, q)
+			if err != nil || r.Status != tc.want {
+				t.Fatalf("got %+v, %v; want %s", r, err, tc.want)
+			}
 		})
 	}
 }

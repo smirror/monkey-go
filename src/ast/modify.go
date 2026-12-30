@@ -107,20 +107,20 @@ func modifyDeclarationChildren(node Statement, visit Modifier) Statement {
 	case *EnumStatement:
 		return modifyEnum(n, visit)
 	case *InterfaceStatement:
-		return modifyInterface(n,visit)
+		return modifyInterface(n, visit)
 	case *ImplStatement:
 		return modifyImpl(n, visit)
 	case *MethodStatement:
 		out := *n
 		out.Binding = copyIdentifier(n.Binding, visit)
 		out.Receiver = modifyType(n.Receiver, visit)
-		out.ReceiverParameters=modifyNodes(n.ReceiverParameters,visit)
+		out.ReceiverParameters = modifyNodes(n.ReceiverParameters, visit)
 		out.Function = visit(n.Function).(*FunctionLiteral)
 		return &out
 	case *LetStatement:
 		copyNode := *n
 		copyNode.Name = copyIdentifier(n.Name, visit)
-		copyNode.AssociatedType = modifyType(n.AssociatedType,visit)
+		copyNode.AssociatedType = modifyType(n.AssociatedType, visit)
 		copyNode.Value = modifyExpression(n.Value, visit)
 		return &copyNode
 	}
@@ -130,12 +130,12 @@ func modifyDeclarationChildren(node Statement, visit Modifier) Statement {
 func modifyExpressionChildren(node Expression, visit Modifier) Expression {
 	switch n := node.(type) {
 	case *DynamicExpression:
-		out:=*n
-		out.Value=modifyExpression(n.Value,visit)
+		out := *n
+		out.Value = modifyExpression(n.Value, visit)
 		return &out
 	case *SpecializedExpression:
-		out:=*n
-		out.Value=modifyExpression(n.Value,visit)
+		out := *n
+		out.Value = modifyExpression(n.Value, visit)
 		return &out
 	case *PrefixExpression:
 		copyNode := *n
@@ -221,7 +221,7 @@ func modifyLiteralChildren(node Expression, visit Modifier) Expression {
 	case *TupleLiteral:
 		return modifyTuple(n, visit)
 	case *HashMapLiteral:
-		return modifyHashLiteral(n,visit)
+		return modifyHashLiteral(n, visit)
 	}
 	return copyLiteral(node, visit)
 }
@@ -325,10 +325,14 @@ func modifyTuple(node *TupleLiteral, visit Modifier) *TupleLiteral {
 	return &copyNode
 }
 
-func modifyHashLiteral(n *HashMapLiteral,visit Modifier)*HashMapLiteral{
-	copyNode:=*n
-	if n.Pairs==nil{return &copyNode}
-	copyNode.Pairs=make([]HashLiteralPair,len(n.Pairs))
-	for i,pair:=range n.Pairs{copyNode.Pairs[i]=HashLiteralPair{Key:modifyExpression(pair.Key,visit),Value:modifyExpression(pair.Value,visit)}}
+func modifyHashLiteral(n *HashMapLiteral, visit Modifier) *HashMapLiteral {
+	copyNode := *n
+	if n.Pairs == nil {
+		return &copyNode
+	}
+	copyNode.Pairs = make([]HashLiteralPair, len(n.Pairs))
+	for i, pair := range n.Pairs {
+		copyNode.Pairs[i] = HashLiteralPair{Key: modifyExpression(pair.Key, visit), Value: modifyExpression(pair.Value, visit)}
+	}
 	return &copyNode
 }

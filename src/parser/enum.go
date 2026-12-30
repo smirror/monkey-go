@@ -14,7 +14,9 @@ func (p *Parser) parseEnumDeclaration() ast.Statement {
 	p.nextToken()
 	node.Name = p.curToken
 	params, ok := p.parseOptionalGenericParameters(token.FUNCTION)
-	if !ok { return nil }
+	if !ok {
+		return nil
+	}
 	node.TypeParameters = params
 	if !p.expectPeek(token.LBRACE) {
 		return nil
@@ -89,7 +91,9 @@ func (p *Parser) parseEnumPayload(read func() bool) bool {
 
 func (p *Parser) enumQualifier() (*ast.TypeExpression, token.Token, bool) {
 	typ := p.parseMemberTypeAtom()
-	if typ == nil || !p.expectPeek(token.DOT) { return nil, token.Token{}, false }
+	if typ == nil || !p.expectPeek(token.DOT) {
+		return nil, token.Token{}, false
+	}
 	if !p.expectPeek(token.IDENT) {
 		return nil, token.Token{}, false
 	}

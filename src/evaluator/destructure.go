@@ -25,7 +25,9 @@ func bindDestructuredValue(pattern *ast.Pattern, value object.Object, env *objec
 		return failure
 	}
 	if !matched {
-		if pattern.Kind==ast.StructPattern{return newError("struct destructuring pattern does not match value")}
+		if pattern.Kind == ast.StructPattern {
+			return newError("struct destructuring pattern does not match value")
+		}
 		return newError("tuple destructuring pattern does not match value")
 	}
 	installDestructuredBindings(pattern, local, env, mutable, ids)
