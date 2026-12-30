@@ -69,7 +69,7 @@ func (p *Parser) resultBinder(h callableHeader) *ast.Identifier {
 
 func (p *Parser) conditionBody(name string) *ast.BlockStatement {
 	at := p.curToken
-	body := p.parseCallableBody()
+	body := p.parseCallableBody(nonFunctionBody)
 	if !pureCondition(body) {
 		p.addError(name+" expects one pure expression", at)
 	}

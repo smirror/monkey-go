@@ -42,7 +42,7 @@ fn total(line:Line){line.n}
 	if err := w.root.WriteFile("lib.mk", []byte(lib), 0600); err != nil {
 		t.Fatal(err)
 	}
-	main := w.add("main.mk", `let a=import("lib.mk");a.sum(a.Line{n:42})`)
+	main := w.add("main.mk", `import lib as a;a.sum(a.Line{n:42})`)
 	noProblems(t, main)
 	site := main.symbolAt(strings.Index(main.text, "sum"))
 	if site.detail != "sum: fn(Line)->i64" {
@@ -72,8 +72,8 @@ func TestMissingAndBrokenDependencies(t *testing.T) {
 	w := project(t)
 	other := w.add("other.mk", "42")
 	snapshot := other.result
-	main := w.add("main.mk", `let m=import("middle.mk");m.x`)
-	mid := w.add("middle.mk", `let a=import("base.mk");{"x":a.x}`)
+	main := w.add("main.mk", `import middle as m;m.x`)
+	mid := w.add("middle.mk", `import base as a;{"x":a.x}`)
 	if len(main.result.Diagnostics) == 0 {
 		t.Fatal("missing import accepted")
 	}
@@ -97,10 +97,10 @@ func checkDependencyError(t *testing.T, main *document) {
 	if len(p) != 1 || !strings.Contains(p[0].Message, "base.mk:1:") {
 		t.Fatal(p)
 	}
-	if p[0].Range.Start != (position{0, 6}) {
+	if p[0].Range.Start != (position{0, 0}) {
 		t.Fatal(p)
 	}
-	if main.symbolAt(4).detail != "" {
+	if main.symbolAt(strings.Index(main.text, "m;")).detail != "" {
 		t.Fatal("stale hover after broken import")
 	}
 }
@@ -108,18 +108,18 @@ func checkDependencyError(t *testing.T, main *document) {
 func TestIncompleteMember(t *testing.T) {
 	w := project(t)
 	mod := w.add("lib.mk", `struct S { n:i64 }; let hidden=0;{"S":S,"y":true}`)
-	main := w.add("main.mk", `let m=import("lib.mk");m.y`)
+	main := w.add("main.mk", `import lib as m;m.y`)
 	noProblems(t, main, mod)
 	want := []completion{{"S", "type S"}, {"y", "y: Bool"}}
 	for _, suffix := range []string{"m.", "m.y", "m.missing"} {
-		main.text = `let m=import("lib.mk");` + suffix
+		main.text = `import lib as m;` + suffix
 		w.refresh(main.name)
 		noProblems(t, mod)
 		if got := w.complete(main, len(main.text)); !slices.Equal(got, want) {
 			t.Fatal(suffix, got)
 		}
 	}
-	main.text = `let m=import("lib.mk");m.`
+	main.text = `import lib as m;m.`
 	w.refresh(main.name)
 	mod.text = `{"z":42}`
 	w.refresh(mod.name)
@@ -158,7 +158,7 @@ func TestMemberCompletionBoundaries(t *testing.T) {
 	if got := w.complete(record, len(record.text)); !slices.Equal(got, []completion{{"x", "i64"}}) {
 		t.Fatal(got)
 	}
-	d := w.add("entry.mk", `let m=import("std:time");m.utc`)
+	d := w.add("entry.mk", `import std.time as m;m.utc`)
 	noProblems(t, d)
 	if loc := w.definition(d.symbolAt(strings.Index(d.text, "utc"))); loc != nil {
 		t.Fatal(loc)
@@ -183,8 +183,8 @@ func TestURIGrant(t *testing.T) {
 func TestIncompleteMemberInBlock(t *testing.T) {
 	w := project(t)
 	for _, source := range []string{
-		`let s=import("std:test");fn f(){s.}`,
-		`let s=import("std:test");s.a;let later=`,
+		`import std.test as s;fn f(){s.}`,
+		`import std.test as s;s.a;let later=`,
 	} {
 		d := w.add("main.mk", source)
 		if got := w.complete(d, strings.Index(source, "s.")+2); len(got) != 2 || got[0].Label != "assert" {

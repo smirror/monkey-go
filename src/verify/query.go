@@ -50,8 +50,11 @@ type encoder struct {
 	unpacked ast.Expression
 	payloadType *types.Type
 	active map[*ast.FunctionLiteral]int
+	refinements map[*ast.FunctionLiteral][]*boundaryRule
 	maxRecursionDepth int
 	maxLoopIterations int
+	induction *inductionProof
+	inductiveLoop bool
 	out strings.Builder
 	next, budget int
 	usesFloat, usesBits bool
@@ -161,7 +164,7 @@ func (e *proofUnit) collectFunctions() {
 	}
 }
 
-func (e *encoder) lookup(name string) (function, error) {
+func (e *proofUnit) lookup(name string) (function, error) {
 	binding, ok := e.analysis.Next.Lookup(name)
 	if ok {
 		if fn, found := e.functions[binding.ID]; found {
