@@ -1,8 +1,65 @@
-# SMT verification
+# Function verification
 
-Install Z3 and make `z3` available on PATH. The optional verifier uses
-inline clauses or separate predicate functions and sends SMT-LIB to Z3.
-Running, checking and building Monkey do not require Z3.
+By default `verify` checks safety and optional contracts using SMT. It sends
+SMT-LIB to Z3, using inline clauses or separate predicate functions. Install
+Z3 and make `z3` available on PATH for this mode. You do not need Z3 for
+`verify --total` or to run, check or build Monkey.
+
+## Structural termination
+
+Save this program as `list.mk`:
+
+```monkey
+enum List { Nil, Cons(i64, List) }
+
+fn length(xs: List) -> i64 {
+    match xs {
+        List.Nil => 0,
+        List.Cons(_, tail) => 1 + length(tail),
+    }
+}
+
+fn size(xs: List) -> i64 { length(xs) }
+```
+
+```sh
+./monkey verify --total --function size list.mk
+```
+
+```text
+size: structurally terminating; matches exhaustive; arithmetic safety not checked
+```
+
+`--total` checks only the selected function and its direct and transitive
+callees after normal static checking of the file. It never runs the program.
+The [pattern checker](pattern-matching.md#coverage) already reports a missing
+`List.Nil` arm at the match; guarded arms alone do not cover a case.
+Replacing `length(tail)` with `length(xs)` reports the recursive call and
+also prevents `size` from passing. Ordinary functions need no annotation and
+can still recurse without this check.
+
+For finite inputs, every self call must pass a **proper part of the same
+parameter in the same position**. Other arguments can change. The checker
+tracks nested pattern binders, struct fields and immutable aliases by binding
+identity. A bare binder names the entire subject. Matching a newly built
+value, rebuilding a list or decrementing a number does not establish descent.
+All branches, guards and arguments are checked, even in dead code.
+
+Use immutable top-level monomorphic functions in the entry file with eager,
+immutable parameters. The pure subset includes literals, operators, `if`,
+`match`, immutable locals, returns, tuples, records and tagged constructors.
+Mutual recursion, indirect calls, methods, calls into modules, loops, mutation,
+I/O, captures of nonlocal data and unsupported syntax give **unknown** and a
+nonzero exit. Functions with `requires` are rejected even as helpers. The
+check neither assumes nor proves `ensures`.
+
+Success rules out unbounded recursion in this subset, **not** runtime errors
+or resource exhaustion. For example, `fn divide(x:i64) { 1/x }` passes this
+check but fails SMT safety at zero. Even `1 + length(tail)` could overflow.
+Run ordinary `verify` separately for arithmetic safety where supported.
+`--total` accepts only `--function` and an optional `--module-root` for static
+checking, not SMT flags such as `--max-recursion-depth`. A successful
+[bounded verification](#bounded-recursion) is never used as a structural proof.
 
 ## Verify arithmetic safety
 
@@ -106,7 +163,7 @@ so `r.unwrapOr(1 / 0)` fails verification even when `r` holds a value.
 ./monkey verify --function withdraw --requires allowed --ensures conserved --timeout 30s program.mk
 ```
 
-Only a successful UNSAT solver response exits with status 0. A counterexample,
+In SMT solving mode, only a successful UNSAT response exits with status 0. A counterexample,
 unknown, timeout, missing solver, unsupported feature or solver error
 exits nonzero. SAT results include input values when the solver can retrieve
 them. `--emit-smt` explicitly exports a query without solving; its exit
@@ -246,7 +303,7 @@ all u64 inputs; `copyN(n)` instead of `copyN(n - 1)` fails termination.
 
 ## Bounded recursion
 
-Recursion is rejected by default. Opt in with `--max-recursion-depth N`
+SMT verification rejects recursion by default. Opt in with `--max-recursion-depth N`
 (1–32 active frames per function, counting the initial invocation).
 
 ```monkey
