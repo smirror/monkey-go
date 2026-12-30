@@ -70,9 +70,11 @@ func (t *pathTarget) captureStep(step ast.Expression, insert bool, env *object.E
 
 func (t *pathTarget) captureSubscript(indices []ast.Expression, insert bool, env *object.Environment) object.Object {
 	for i, step := range indices {
-		if tensor,ok:=t.old.(*object.Tensor);ok{
-			slot,failure:=captureTensorSlot(tensor,indices[i:],env)
-			if failure!=nil{return failure}
+		if tensor, ok := t.old.(*object.Tensor); ok {
+			slot, failure := captureTensorSlot(tensor, indices[i:], env)
+			if failure != nil {
+				return failure
+			}
 			t.appendSlot(slot)
 			return nil
 		}
@@ -111,7 +113,7 @@ func captureUpdateSlot(parent object.Object, step ast.Expression, insert bool, e
 }
 
 func (t pathTarget) install(value object.Object) {
-	for i := len(t.slots)-1; i >= 0; i-- {
+	for i := len(t.slots) - 1; i >= 0; i-- {
 		value = t.slots[i].replace(value)
 	}
 	t.binding.Set(value)

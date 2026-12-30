@@ -25,11 +25,11 @@ func NewRuntimeEnvironmentWithFiles(out io.Writer, args []string, access fileio.
 
 // RuntimeOptions contains the explicitly supplied session capabilities.
 type RuntimeOptions struct {
-	Out    io.Writer
-	Args   []string
-	Files  fileio.Access
-	Stdin  *programio.Lines
-	Import func(string) object.Object
+	Out                      io.Writer
+	Args                     []string
+	Files                    fileio.Access
+	Stdin                    *programio.Lines
+	Import                   func(string) object.Object
 	ExperimentalArrayStorage object.ArrayStorageMode
 }
 
@@ -40,9 +40,9 @@ func NewRuntimeEnvironmentWithOptions(options RuntimeOptions) *object.Environmen
 				return writePrint(options.Out, values)
 			},
 		},
-		"args":       newArgsBuiltin(options.Args),
-		"input":      {Fn: builtin.Input(options.Stdin, options.Out)},
-		"import":     {Fn: builtin.Import(options.Import), TraceCall: true},
+		"args":   newArgsBuiltin(options.Args),
+		"input":  {Fn: builtin.Input(options.Stdin, options.Out)},
+		"import": {Fn: builtin.Import(options.Import), TraceCall: true},
 	}
 	builtin.RegisterIO(functions, options.Files, options.Stdin)
 	env := object.NewEnvironmentWithBuiltins(functions)

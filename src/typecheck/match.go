@@ -7,12 +7,12 @@ import (
 )
 
 type matchContext struct {
-	subject    ast.Expression
-	expected   *types.Type
-	ret        *returns
-	base       flowFacts
-	guarded    bool
-	refutable  *ast.Pattern // the explicit pattern in if let or while let
+	subject   ast.Expression
+	expected  *types.Type
+	ret       *returns
+	base      flowFacts
+	guarded   bool
+	refutable *ast.Pattern // the explicit pattern in if let or while let
 }
 
 type matchCheck struct {
@@ -36,7 +36,9 @@ func (c *checker) matchExpression(node *ast.MatchExpression, expected *types.Typ
 		ctx.refutable = node.Arms[0].Pattern
 	}
 	ctx.guarded = hasMatchGuard(node.Arms)
-	if ctx.guarded { ctx.base = c.withoutMutableFacts(ctx.base) }
+	if ctx.guarded {
+		ctx.base = c.withoutMutableFacts(ctx.base)
+	}
 	before := len(c.result.Diagnostics)
 	result := c.checkMatchArms(node.Arms, regions, ctx)
 	if len(c.result.Diagnostics) != before {
@@ -68,9 +70,13 @@ func (c *checker) checkMatchArms(arms []ast.MatchArm, regions []matchRegion, ctx
 			result.remaining = nil
 			break
 		}
-		if arm.Guard == nil { result.remaining = rest }
+		if arm.Guard == nil {
+			result.remaining = rest
+		}
 		branch := c.checkMatchArm(arm, matched, ctx)
-		if arm.Guard != nil { ctx.base = c.withoutMutableFacts(ctx.base) }
+		if arm.Guard != nil {
+			ctx.base = c.withoutMutableFacts(ctx.base)
+		}
 		result.addBranch(branch)
 	}
 	return result
@@ -115,6 +121,6 @@ func (c *checker) bindPattern(pattern *ast.Pattern, matched []matchRegion) {
 		c.bindPattern(pattern.Payload, regionPayloads(matched))
 	}
 	for i, element := range pattern.Elements {
-		c.bindPattern(element, tupleFieldRegions(matched, patternFieldIndex(pattern,typ,i)))
+		c.bindPattern(element, tupleFieldRegions(matched, patternFieldIndex(pattern, typ, i)))
 	}
 }

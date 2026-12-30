@@ -33,21 +33,21 @@ func TypeOf(args ...object.Object) object.Object {
 // Int explicitly converts scalar values to a signed 64-bit integer.
 func Int(args ...object.Object) object.Object {
 	return unary("int", args, func(value object.Object) object.Object {
-		return ConvertScalar(types.I64,value)
+		return ConvertScalar(types.I64, value)
 	})
 }
 
 // Float explicitly converts scalar values to a finite binary64 value.
 func Float(args ...object.Object) object.Object {
 	return unary("float", args, func(value object.Object) object.Object {
-		return ConvertScalar(types.F64,value)
+		return ConvertScalar(types.F64, value)
 	})
 }
 
 // String formats a scalar value. It is not a general serialization operation.
 func String(args ...object.Object) object.Object {
 	return unary("string", args, func(value object.Object) object.Object {
-		return ConvertScalar(types.Text,value)
+		return ConvertScalar(types.Text, value)
 	})
 }
 
@@ -63,7 +63,7 @@ func toString(value object.Object) object.Object {
 		if !object.FiniteNumber(value) {
 			return runtimeError("non-finite float value")
 		}
-		return &object.String{Value:value.Inspect()}
+		return &object.String{Value: value.Inspect()}
 	default:
 		return unsupportedConversion(object.STRING_OBJ, value)
 	}
@@ -78,31 +78,48 @@ func formatFloat(value *object.Float) object.Object {
 
 // ConvertScalar is shared by checked type-name calls and primitive conversion
 // functions. Defined-type wrapping also supports checked aggregate bases.
-func ConvertScalar(target *types.Type,value object.Object) object.Object {
-	if target.Kind()==types.Defined{return convertDefined(target,value)}
-	if defined,ok:=value.(object.DefinedValue);ok {
-		if types.Equal(target,defined.DefinedType().DefinedBase()){return defined.BaseValue()}
-		return runtimeError("cannot convert %s to %s",defined.DefinedType().DefinedName(),target)
+func ConvertScalar(target *types.Type, value object.Object) object.Object {
+	if target.Kind() == types.Defined {
+		return convertDefined(target, value)
+	}
+	if defined, ok := value.(object.DefinedValue); ok {
+		if types.Equal(target, defined.DefinedType().DefinedBase()) {
+			return defined.BaseValue()
+		}
+		return runtimeError("cannot convert %s to %s", defined.DefinedType().DefinedName(), target)
 	}
 	switch {
-	case types.Equal(target,types.I64): return integerConversion.convert(value)
-	case types.Equal(target,types.F64): return floatConversion.convert(value)
-	case types.Equal(target,types.Text): return toString(value)
-	case types.Equal(target,types.Bool): return toBoolIdentity(value)
-	default: return ConvertFixed(target,value)
+	case types.Equal(target, types.I64):
+		return integerConversion.convert(value)
+	case types.Equal(target, types.F64):
+		return floatConversion.convert(value)
+	case types.Equal(target, types.Text):
+		return toString(value)
+	case types.Equal(target, types.Bool):
+		return toBoolIdentity(value)
+	default:
+		return ConvertFixed(target, value)
 	}
 }
 
-func convertDefined(target *types.Type,value object.Object)object.Object{
-	if types.Equal(target,object.ScalarDescriptor(value)){return value}
-	if defined,ok:=value.(object.DefinedValue);ok{
-		if types.Equal(target,defined.DefinedType().DefinedBase()){return defined.BaseValue()}
+func convertDefined(target *types.Type, value object.Object) object.Object {
+	if types.Equal(target, object.ScalarDescriptor(value)) {
+		return value
 	}
-	if out,ok:=object.NewDefinedValue(target,value);ok{return out}
-	return runtimeError("cannot convert %s to %s",value.Type(),target.DefinedName())
+	if defined, ok := value.(object.DefinedValue); ok {
+		if types.Equal(target, defined.DefinedType().DefinedBase()) {
+			return defined.BaseValue()
+		}
+	}
+	if out, ok := object.NewDefinedValue(target, value); ok {
+		return out
+	}
+	return runtimeError("cannot convert %s to %s", value.Type(), target.DefinedName())
 }
 
-func toBoolIdentity(value object.Object)object.Object{
-	if b,ok:=value.(*object.Boolean);ok{return b}
-	return unsupportedConversion(object.BOOLEAN_OBJ,value)
+func toBoolIdentity(value object.Object) object.Object {
+	if b, ok := value.(*object.Boolean); ok {
+		return b
+	}
+	return unsupportedConversion(object.BOOLEAN_OBJ, value)
 }

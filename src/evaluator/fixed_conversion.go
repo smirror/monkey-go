@@ -22,11 +22,11 @@ func evalTypeNameCall(name *ast.Identifier, node callSite, env *object.Environme
 	return evalFixedConversion(node, target, env), true
 }
 
-func evalFixedConversion(node callSite,target *types.Type,env *object.Environment) object.Object {
-	if len(node.Arguments)!=1 {
+func evalFixedConversion(node callSite, target *types.Type, env *object.Environment) object.Object {
+	if len(node.Arguments) != 1 {
 		return newError("invalid checked scalar conversion arity")
 	}
-	value:=eval(node.Arguments[0],env)
+	value := eval(node.Arguments[0], env)
 	if isEvaluationExit(value) {
 		return value
 	}

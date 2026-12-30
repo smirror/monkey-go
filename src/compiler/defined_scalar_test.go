@@ -1,14 +1,14 @@
 package compiler_test
 
-import(
+import (
 	"monkey-go/src/compiler"
 	"monkey-go/src/engine"
 	"monkey-go/src/vm"
 	"testing"
 )
 
-func TestDefinedScalarBackendParity(t *testing.T){
-	for _,source:=range []string{
+func TestDefinedScalarBackendParity(t *testing.T) {
+	for _, source := range []string{
 		"type Wrapped Array<i64>; Wrapped([1])",
 		"type Bytes Array<u8>; type Data Bytes; underlying(Bytes(Data(Bytes([1,255]))))",
 		"type Coordinates Tuple<i64,i64>; const c=Coordinates((1,2)); underlying(c)",
@@ -26,26 +26,36 @@ func TestDefinedScalarBackendParity(t *testing.T){
 		"type A i64; type B i64; let h={A(1):42,B(1):9,1:7}; h[A(1)]",
 		"type A i64; type B i64; [A(1)]==[B(1)]",
 		"type Id i64; fn next(x:Id)->Id{x+1}; next(Id(41))",
-	}{
-		t.Run(source,func(t *testing.T){
-			p,reports:=compiler.Compile(engine.AnalyzeTypes("defined.mk",source))
-			if len(reports)!=0{t.Fatal(reports)}
-			got:=vm.Run(p)
-			want:=engine.NewSession(engine.Options{Typed:true}).Execute("defined.mk",source)
-			if len(got.Diagnostics)!=0||len(want.Diagnostics)!=0{t.Fatal(got.Diagnostics,want.Diagnostics)}
+	} {
+		t.Run(source, func(t *testing.T) {
+			p, reports := compiler.Compile(engine.AnalyzeTypes("defined.mk", source))
+			if len(reports) != 0 {
+				t.Fatal(reports)
+			}
+			got := vm.Run(p)
+			want := engine.NewSession(engine.Options{Typed: true}).Execute("defined.mk", source)
+			if len(got.Diagnostics) != 0 || len(want.Diagnostics) != 0 {
+				t.Fatal(got.Diagnostics, want.Diagnostics)
+			}
 			// Independent analyses allocate different nominal identities. Compare
 			// the stable external representation; identity is tested inside a
 			// single execution by the hash and equality cases above.
-			if got.Value.Type()!=want.Value.Type()||got.Value.Inspect()!=want.Value.Inspect(){t.Fatalf("VM %v; interpreter %v",got.Value,want.Value)}
+			if got.Value.Type() != want.Value.Type() || got.Value.Inspect() != want.Value.Inspect() {
+				t.Fatalf("VM %v; interpreter %v", got.Value, want.Value)
+			}
 		})
 	}
 }
 
-func TestDefinedScalarBackendErrors(t *testing.T){
-	source:="type Byte u8; let b:Byte=255; b+1"
-	p,reports:=compiler.Compile(engine.AnalyzeTypes("defined.mk",source))
-	if len(reports)!=0{t.Fatal(reports)}
-	got:=vm.Run(p)
-	want:=engine.NewSession(engine.Options{Typed:true}).Execute("defined.mk",source)
-	if len(got.Diagnostics)!=1||len(want.Diagnostics)!=1||got.Diagnostics[0].Message!=want.Diagnostics[0].Message{t.Fatal(got.Diagnostics,want.Diagnostics)}
+func TestDefinedScalarBackendErrors(t *testing.T) {
+	source := "type Byte u8; let b:Byte=255; b+1"
+	p, reports := compiler.Compile(engine.AnalyzeTypes("defined.mk", source))
+	if len(reports) != 0 {
+		t.Fatal(reports)
+	}
+	got := vm.Run(p)
+	want := engine.NewSession(engine.Options{Typed: true}).Execute("defined.mk", source)
+	if len(got.Diagnostics) != 1 || len(want.Diagnostics) != 1 || got.Diagnostics[0].Message != want.Diagnostics[0].Message {
+		t.Fatal(got.Diagnostics, want.Diagnostics)
+	}
 }
