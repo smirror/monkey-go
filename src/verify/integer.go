@@ -54,7 +54,7 @@ func (e *encoder) strictBinary(n *ast.InfixExpression, t *types.Type, a, b term)
 		return e.nominalBinary(n, t, a, b)
 	}
 	if n.Operator == "+" && types.Equal(types.ScalarBase(t), types.Text) {
-		return e.result(t, app("seq.++", a.value, b.value), all(a.safe, b.safe)), nil
+		return e.concatText(t, a, b), nil
 	}
 	if !scalar(a.typ) || !scalar(b.typ) {
 		return e.aggregateComparison(n, t, a, b)

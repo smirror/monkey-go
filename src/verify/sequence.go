@@ -165,19 +165,48 @@ func (e *encoder) arrayItem(receiver term, p string) string {
 	return app("seq.nth", receiver.value, p)
 }
 
-func (e *encoder) collectionLookup(n ast.Node,receiver term,coords []term,t *types.Type,eager bool)(term,error){
-	if receiver.typ.Kind()==types.HashMap{return e.mapLookup(n,receiver,coords,t,eager)}
-	for _,coord:=range coords {if !types.Equal(coord.typ,types.I64){return term{},unsupported(n,"coordinates must be i64")}}
-	switch receiver.typ.Kind(){
-	case types.Array:
-		if len(coords)!=1 {return term{},unsupported(n,"array lookup arity")}
-		p,present:=position(app("seq.len",receiver.value),coords[0].value)
-		return e.lookupValue(n,t,receiver.typ.Arguments()[0],present,e.arrayItem(receiver,p),all(receiver.safe,coords[0].safe),eager)
-	case types.Tensor, types.Matrix:
-		p := e.eagerAddress(receiver, coords)
-		return e.lookupValue(n, t, receiver.typ.Arguments()[0], p.present, p.item(), p.safe, eager)
-	default:return term{},unsupported(n,"unsupported collection lookup")
+type lookupSite struct {
+	node     ast.Node
+	result   *types.Type
+	explicit bool // get wraps a present payload in Option; raw reads do not.
+}
+
+func (e *encoder) collectionLookup(site lookupSite, r term, coords []term) (term, error) {
+	if r.typ.Kind() == types.HashMap {
+		return e.mapLookup(site.node, r, coords, site.result, site.explicit)
 	}
+	for _, coord := range coords {
+		if !types.Equal(coord.typ, types.I64) {
+			return term{}, unsupported(site.node, "coordinates must be i64")
+		}
+	}
+	switch r.typ.Kind() {
+	case types.String, types.Array:
+		return e.linearLookup(site, r, coords)
+	case types.Tensor, types.Matrix:
+		p := e.eagerAddress(r, coords)
+		return e.lookupValue(site.node, site.result, r.typ.Arguments()[0], p.present, p.item(), p.safe, site.explicit)
+	default:
+		return term{}, unsupported(site.node, "unsupported collection lookup")
+	}
+}
+
+func (e *encoder) linearLookup(site lookupSite, r term, coords []term) (term, error) {
+	if len(coords) != 1 {
+		if r.typ.Kind() == types.String {
+			return term{}, unsupported(site.node, "string lookup arity")
+		}
+		return term{}, unsupported(site.node, "array lookup arity")
+	}
+	element := types.Text
+	if r.typ.Kind() == types.String {
+		r.value = e.textUnits(r.value)
+	} else {
+		element = r.typ.Arguments()[0]
+	}
+	p, present := position(app("seq.len", r.value), coords[0].value)
+	safe := all(r.safe, coords[0].safe)
+	return e.lookupValue(site.node, site.result, element, present, e.arrayItem(r, p), safe, site.explicit)
 }
 
 func (e *encoder) collectionMethod(n *ast.CallExpression, field *ast.FieldExpression, t *types.Type, env bindings) (term, error) {
@@ -202,60 +231,78 @@ func (e *encoder) collectionMethod(n *ast.CallExpression, field *ast.FieldExpres
 
 func neverArgument(arg term) bool { return arg.typ.Kind() == types.Never }
 
-func (e *encoder) collectionCall(n *ast.CallExpression, receiver term, args []term, t *types.Type) (term, error) {
-	name := e.callField(n).Name.Literal
-	switch receiver.typ.Kind() {
+func (e *encoder) collectionCall(n *ast.CallExpression, r term, args []term, t *types.Type) (term, error) {
+	switch r.typ.Kind() {
+	case types.String:
+		return e.textMethod(n, r, args, t)
 	case types.HashMap:
-		return e.mapMethod(n, receiver, args, t)
+		return e.mapMethod(n, r, args, t)
 	case types.Array, types.Matrix, types.Tensor:
-		return e.sequenceMethod(n, receiver, args, t)
+		return e.sequenceMethod(n, r, args, t)
 	case types.Tuple:
-		return e.tupleMethod(n, name, receiver, args, t)
+		return e.tupleMethod(n, r, args, t)
 	case types.Result:
-		return e.resultMethod(n, name, receiver, args, t)
+		return e.resultMethod(n, e.callField(n).Name.Literal, r, args, t)
 	case types.Option, types.None:
-		return e.optionMethod(n, name, receiver, args, t)
+		return e.optionMethod(n, e.callField(n).Name.Literal, r, args, t)
+	}
+	return term{}, unsupported(n, "unsupported collection method "+e.callField(n).Name.Literal)
+}
+
+func (e *encoder) tupleMethod(n *ast.CallExpression, r term, args []term, t *types.Type) (term, error) {
+	name := e.callField(n).Name.Literal
+	if name == "get" && len(args) == 1 {
+		return e.tupleLookup(lookupSite{n, t, true}, r, n.Arguments[0], args[0])
+	}
+	if name == "len" && len(args) == 0 {
+		if types.Equal(t, types.I64) {
+			return e.result(t, strconv.Itoa(len(r.typ.Arguments())), r.safe), nil
+		}
 	}
 	return term{}, unsupported(n, "unsupported collection method "+name)
 }
 
-func (e *encoder) tupleMethod(n *ast.CallExpression, name string, receiver term, args []term, t *types.Type) (term, error) {
-	if name == "get" && len(args) == 1 {
-		return e.tupleLookup(n, receiver, n.Arguments[0], args[0], t, true)
-	}
-	if name == "len" && len(args) == 0 {
-		if !types.Equal(t, types.I64) {
-			return term{}, unsupported(n, "tuple length result type")
+func (e *encoder) arrayMethod(n *ast.CallExpression, r term, args []term, t *types.Type) (term, error) {
+	name := e.callField(n).Name.Literal
+	switch name {
+	case "shape", "len", "size", "rank", "flatten":
+		return e.sequenceMetadata(n, name, r, t)
+	case "first", "last":
+		if len(args) != 0 {
+			return term{}, unsupported(n, "unsupported array method "+name)
 		}
-		return e.result(t, strconv.Itoa(len(receiver.typ.Arguments())), receiver.safe), nil
+		p := "0"
+		if name == "last" {
+			p = "(- 1)"
+		}
+		return e.collectionLookup(lookupSite{n, t, true}, r, []term{{p, "true", types.I64}})
 	}
-	return term{}, unsupported(n, "unsupported tuple method "+name)
+	if !types.Equal(t, r.typ) {
+		return term{}, unsupported(n, "unsupported array method "+name)
+	}
+	return e.arrayTransform(n, r, args)
 }
 
-func (e *encoder) arrayMethod(n *ast.CallExpression,name string,receiver term,args []term,t *types.Type)(term,error){
-	length:=app("seq.len",receiver.value)
-	switch name {
-	case "shape","len","size","rank","flatten":
-		return e.sequenceMetadata(n,name,receiver,t)
-	case "first","last":
-		if len(args)==0 {
-			p:="0";if name=="last"{p="(- 1)"}
-			return e.collectionLookup(n,receiver,[]term{{p,"true",types.I64}},t,true)
+func (e *encoder) arrayTransform(n *ast.CallExpression, r term, args []term) (term, error) {
+	name := e.callField(n).Name.Literal
+	if name == "push" && len(args) == 1 {
+		arg, err := e.widen(n, args[0], r.typ.Arguments()[0])
+		if err != nil {
+			return term{}, err
 		}
-	case "push":
-		if len(args)==1 && types.Equal(t,receiver.typ){
-			arg,err:=e.widen(n,args[0],t.Arguments()[0]);if err!=nil {return term{},err}
-			value:=e.define(e.sort(t),app("seq.++",receiver.value,app("seq.unit",arg.value)))
-			return e.result(t,value,all(receiver.safe,arg.safe,inRange(app("seq.len",value),types.I64))),nil
-		}
-	case "rest":
-		if len(args)==0 && types.Equal(t,receiver.typ){
-			value:=app("seq.extract",receiver.value,"1",app("-",length,"1"))
-			empty:=app("as seq.empty",e.sort(t))
-			return e.result(t,app("ite",app("=","0",length),empty,value),receiver.safe),nil
-		}
+		value := e.define(e.sort(r.typ), app("seq.++", r.value, app("seq.unit", arg.value)))
+		return e.result(r.typ, value, all(r.safe, arg.safe, inRange(app("seq.len", value), types.I64))), nil
 	}
-	return term{},unsupported(n,"unsupported array method "+name)
+	if name == "reverse" && len(args) == 0 {
+		return e.reverseArray(r)
+	}
+	if name == "rest" && len(args) == 0 {
+		length := app("seq.len", r.value)
+		value := app("seq.extract", r.value, "1", app("-", length, "1"))
+		empty := app("as seq.empty", e.sort(r.typ))
+		return e.result(r.typ, app("ite", app("=", "0", length), empty, value), r.safe), nil
+	}
+	return term{}, unsupported(n, "unsupported array method "+name)
 }
 
 func (e *encoder) optionMethod(n ast.Node,name string,receiver term,args []term,t *types.Type)(term,error){
