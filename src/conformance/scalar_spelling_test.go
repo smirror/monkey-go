@@ -19,8 +19,8 @@ func TestConversionSpelling(t *testing.T) {
 		{`type Name String; const x=Name("a"); const base=string(x); base`, "a"},
 		{`type Id i64; const x=Id(42); const base=int(x); base`, "42"},
 		{`type Amount f64; const x=Amount(1.5); const base=float(x); base`, "1.5"},
-		{`let a:Array<i64>=[42]; let b:Tensor<i64,1>=a; let c:Array<i64>=b; c`, "[42]"},
-		{`let a:Matrix<i64>=[42;]; let b:Tensor<i64,2>=a; let c:Matrix<i64>=b; c`, "[42;]"},
+		{`let a:[i64]=[42]; let b:Tensor<i64,1>=a; let c:Array<i64>=b; c`, "[42]"},
+		{`let a:[i64;]=[42;]; let b:Tensor<i64,2>=a; let c:Matrix<i64>=b; c`, "[42;]"},
 	} {
 		checkValue(t, tc.source, tc.want)
 	}

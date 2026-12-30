@@ -22,7 +22,7 @@ func evalMethodDeclaration(node *ast.MethodStatement, env *object.Environment) o
 	return UNIT
 }
 
-func evalUserMethod(node *ast.CallExpression, receiver object.Object, env *object.Environment) object.Object {
+func evalUserMethod(node callSite, receiver object.Object, env *object.Environment) object.Object {
 	value, ok := env.Get(node.ResolvedMethod)
 	if !ok {
 		return newError("checked method is not available")
@@ -34,7 +34,7 @@ func evalUserMethod(node *ast.CallExpression, receiver object.Object, env *objec
 
 // Only lowered, checked constraint calls may use this registry. No
 // ordinary receiver lookup or global free-function fallback is introduced.
-func evalConstrainedMethod(node *ast.CallExpression,field *ast.FieldExpression,receiver object.Object,env *object.Environment) object.Object {
+func evalConstrainedMethod(node callSite,field *ast.FieldExpression,receiver object.Object,env *object.Environment) object.Object {
 	if packed,ok:=receiver.(*object.DynamicValue);ok {return evalDynamicMethod(node,field,packed,env)}
 	if types.IntrinsicReceiver(types.MethodReceiver(node.CheckedSignature)) {
 		return evalIntrinsicMember(node, field.Name.Literal, receiver, env)
@@ -44,7 +44,7 @@ func evalConstrainedMethod(node *ast.CallExpression,field *ast.FieldExpression,r
 	return applyUserMethod(node,receiver,fn,env)
 }
 
-func applyUserMethod(node *ast.CallExpression,receiver object.Object,fn *object.Function,env *object.Environment) object.Object {
+func applyUserMethod(node callSite,receiver object.Object,fn *object.Function,env *object.Environment) object.Object {
 	specialized:=specializeCallable(fn,node.CheckedSignature,nil)
 	if isEvaluationExit(specialized){return specialized}
 	fn=specialized.(*object.Function)
@@ -56,9 +56,5 @@ func applyUserMethod(node *ast.CallExpression,receiver object.Object,fn *object.
 		return args[0]
 	}
 	args=append([]object.Object{receiver},args...)
-	result := applyFunction(fn,args)
-	if traceFunctionCall(fn,len(args)) {
-		return withCallFrame(result,node)
-	}
-	return result
+	return node.invoke(fn, args)
 }

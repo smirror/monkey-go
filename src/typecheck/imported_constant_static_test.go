@@ -8,16 +8,16 @@ import(
 
 func TestPublicImportedConstantTyping(t *testing.T){
 	s:=associatedModuleSession()
-	checkAssociatedType(t,s,`let lib=import("lib.mk");const n=lib.P.N+2;n`,"i64")
+	checkAssociatedType(t,s,`import lib;const n=lib.P.N+2;n`,"i64")
 	checkAssociatedType(t,s,`const n=lib.Pair<i64,Bool>.N;n`,"i64")
 	checkAssociatedType(t,s,`let q=lib;const n=q.P.N;n`,"i64")
 	checkAssociatedType(t,s,`const n=lib.Pair<Bool,i64>.N;n`,"i64")
-	checkAssociatedType(t,s,`let other=import("other.mk");const n=lib.Pair<Bool,i64>.N+other.Q.N;n`,"i64")
+	checkAssociatedType(t,s,`import other;const n=lib.Pair<Bool,i64>.N+other.Q.N;n`,"i64")
 }
 
 func TestPublicImportedConstantRejections(t *testing.T){
 	s:=associatedModuleSession()
-	checkAssociatedType(t,s,`let lib=import("lib.mk");()`,"Unit")
+	checkAssociatedType(t,s,`import lib;()`,"Unit")
 	rejectAssociatedType(t,s,`const n=lib.P.missing`,"previously declared associated constants")
 	rejectAssociatedType(t,s,`const n=lib.Hidden.N`,"previously declared associated constants")
 	rejectAssociatedType(t,s,`const n=lib.Pair<i64,Bool>.of`,"previously declared associated constants")

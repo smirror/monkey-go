@@ -91,6 +91,10 @@ func (c *checker) contractCall(node *ast.CallExpression, expected *types.Type, r
 }
 
 func (c *checker) intrinsicMethodCall(node *ast.CallExpression, field *ast.FieldExpression, op string, receiver, expected *types.Type, ret *returns) *types.Type {
+	// Record the operation selected by receiver typing, not merely a matching name.
+	site := c.result.Analysis.Calls[node]
+	site.Intrinsic = op
+	c.result.Analysis.Calls[node] = site
 	// Reuse the existing builtin typing rules with the receiver in slot 0.
 	// This synthetic call is never evaluated or added to the checked AST;
 	// real call metadata has exactly the source-level argument count.

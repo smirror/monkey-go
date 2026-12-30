@@ -90,7 +90,7 @@ func (e *encoder) conditionalSlice(n *ast.SliceExpression, r term, env bindings)
 
 // Only a hit evaluates an endpoint. A miss rejoins the continuation
 // unchanged, whereas a failed ? on a hit must skip every later endpoint.
-func (e *encoder) sliceEndpoint(expr ast.Expression, env bindings, take string) (term, error) {
+func (e *encoder) guardedSliceEndpoint(expr ast.Expression, env bindings, take string) (term, error) {
 	flow := e.propagation
 	if flow == nil || take == "true" {
 		return e.expression(expr, env)
@@ -110,7 +110,7 @@ func (e *encoder) sliceBounds(n *ast.SliceExpression, env bindings, take string)
 		if expr == nil {
 			continue
 		}
-		v, err := e.sliceEndpoint(expr, env, take)
+		v, err := e.guardedSliceEndpoint(expr, env, take)
 		if err != nil {
 			return nil, err
 		}

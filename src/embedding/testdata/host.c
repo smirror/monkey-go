@@ -29,7 +29,7 @@ static void run(int engine) {
     assert(monkey_register_i64(id, text("bad"), NULL, NULL) == MONKEY_BAD_ARGUMENT);
 
     const char program[] =
-        "let host = import(\"std:host\"); let mut seen = 0;"
+        "import std.host as host; let mut seen = 0;"
         "fn step(n:i64){ seen += 1; host.callI64(\"next\", n).unwrapOr(0) + seen };"
         "fn id(n:i64){n}; fn flag(n:i64){false}; fn narrow(n:u8){1}; seen";
     char *source = malloc(sizeof program);

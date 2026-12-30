@@ -1,0 +1,142 @@
+# operation<TAB>body of claim() -> Bool; also replay the negated claim
+Array.map	[3,1,2].map(fn(x){x*2})==[6,2,4]
+Array.map.int	["10","20"].map(int)==[10,20]
+Array.map.float	[1,2].map(float)==[1.0,2.0]
+Array.map.string	[1,2].map(string)==["1","2"]
+Array.filter	[3,1,2].filter(fn(x){x>1})==[3,2]
+Array.filter.text	["src/main.mk","src/test.txt","docs/main.mk"].filter(fn(path){path.startsWith("src/") && path.endsWith(".mk") && path.contains("main")})==["src/main.mk"]
+Array.sort	let a=[3,1,2];a.sort()==[1,2,3] && a==[3,1,2]
+Array.sort.comparator	[3,1,2].sort(fn(x,y){x>y})==[3,2,1]
+Array.sort.text	["雪","A","é"].sort()==["A","é","雪"]
+Array.reverse	let a=[3,1,2];a.reverse()==[2,1,3] && a==[3,1,2]
+Array.len	[1,2,3].len()==3
+Array.first	[2,1].first()==some(2)
+Array.last	[2,1].last()==some(1)
+Array.rest	[2,1].rest()==[1]
+Array.push	let a=[2];a.push(1)==[2,1] && a==[2]
+Array.get	[2,1].get(-1)==some(1) && [2,1].get(2)==none()
+Array.index	[2,1][-1]==1 && [2,1][2]==none()
+Array.slice	[2,1][-1:]==[1]
+Array.toMatrix	[[1,2],[3,4]].toMatrix()==ok([1,2;3,4]) && ![[1],[2,3]].toMatrix().isOk()
+Tuple.get	(1,true).get(1)==some(true)
+Tuple.index	(1,true)[0]==1
+Tuple.len	(1,true).len()==2
+HashMap.len	{"b":2,"a":1,"a":3}.len()==2
+HashMap.keys	{"b":2,"a":1}.keys()==["a","b"]
+HashMap.values	{"b":2,"a":1}.values()==[1,2]
+HashMap.entries	{"b":2,"a":1}.entries()==[("a",1),("b",2)]
+HashMap.integer	{10:1,-3:2}.keys()==[-3,10]
+HashMap.bool	{true:1,false:2}.keys()==[false,true]
+HashMap.contains	{1:2}.contains(1) && !{1:2}.contains(0)
+HashMap.remove	!{1:2}.remove(1).contains(1)
+HashMap.merge	{1:2}.merge({1:3}).get(1)==some(3)
+HashMap.get	{1:2}.get(0)==none()
+HashMap.index	{1:2}[1]==2
+String.format	"猫".format("3s")=="  猫"
+Integer.format	let x= -42;x.format("05X")=="-002A"
+Float.format	(3.125).format(".2f")=="3.12"
+Bool.format	true.format("")=="true"
+String.len	"a雪🌱".len()==3
+String.get	"a雪🌱".get(-1)==some("🌱")
+String.index	"a雪🌱"[1]=="雪"
+String.slice	"a雪🌱"[1:]=="雪🌱"
+String.split	"日本🙂".split("")==["日","本","🙂"] && "a,,b".split(",")==["a","","b"]
+String.replace	"猫と猫".replace("猫","犬")=="犬と犬"
+String.trim	"　text\t".trim()=="text"
+String.upper	"école".upper()=="ÉCOLE"
+String.lower	"ÉCOLE".lower()=="école"
+String.startsWith	"雪だるま".startsWith("雪")
+String.endsWith	"雪だるま".endsWith("るま")
+String.contains	"雪だるま".contains("だる")
+Matrix.shape	[1,2;3,4].shape()==[2,2]
+Matrix.toArray	[1,2;3,4].toArray()==[[1,2],[3,4]]
+Matrix.map	[1,2;3,4].map(fn(x){x*2})==[2,4;6,8]
+Matrix.transpose	[1,2;3,4].transpose()==[1,3;2,4]
+Matrix.slice	[1,2;3,4][:1,1:].toArray()==[[2]]
+Tensor.rank	let t:Tensor<i64>=[1,2;3,4];t.rank()==2
+Tensor.size	Tensor.zeros<i64>([2,3]).size()==6
+Tensor.shape	Tensor.zeros<i64>([2,3]).shape()==[2,3]
+Tensor.get	Tensor.zeros<i64>([2,3,4]).get(0,1,2)==some(0)
+Array.shape	[1,2].shape()==[2]
+Array.rank	[1,2].rank()==1
+Array.size	[1,2].size()==2
+Array.coordinates	[1,2].get([1])==some(2)
+Array.flatten	[1,2].flatten()==[1,2]
+Array.reshape	[1,2].reshape([1,2]).isOk()
+Array.transpose	[1,2].transpose([0])==[1,2]
+Array.sliceAxis	[1,2,3].sliceAxis(-1,-2,5)==[2,3]
+Array.broadcastTo	[1,2].broadcastTo([2,2]).unwrapOr([0;]).flatten()==[1,2,1,2]
+Array.sum	[1,2].sum(0).get([])==some(3)
+Array.min	[1,2].min(0).isOk()
+Array.max	[1,2].max(0).isOk()
+Array.matmul	[1,2].matmul([3,4]).unwrapOr(Tensor.zeros<i64>([])).get([])==some(11)
+Array.add	[1,2].add([3,4]).unwrapOr([])==[4,6]
+Array.sub	[1,2].sub([3,4]).unwrapOr([])==[-2,-2]
+Array.mul	[1,2].mul([3,4]).unwrapOr([])==[3,8]
+Array.div	[8,12].div([4,3]).unwrapOr([])==[2,4]
+Matrix.rank	[1,2;3,4].rank()==2
+Matrix.size	[1,2;3,4].size()==4
+Matrix.get	[1,2;3,4].get(0,1)==some(2)
+Matrix.coordinates	[1,2;3,4].get([1,0])==some(3)
+Matrix.axes	[1,2;3,4].transpose([1,0])==[1,3;2,4]
+Matrix.flatten	[1,2;3,4].transpose().flatten()==[1,3,2,4]
+Matrix.reshape	[1,2;3,4].reshape([1,4,1]).isOk()
+Matrix.sliceAxis	[1,2;3,4].sliceAxis(0,0,1).flatten()==[1,2]
+Matrix.broadcastTo	[1,2;3,4].broadcastTo([2,2,2]).isOk()
+Matrix.sum	[1,2;3,4].sum(0)==[4,6]
+Matrix.min	[1,2;3,4].min(1).unwrapOr([])==[1,3]
+Matrix.max	[1,2;3,4].max(0).unwrapOr([])==[3,4]
+Matrix.matmul	let m=[1,2;3,4];m.matmul(m).unwrapOr(m)==[7,10;15,22]
+Matrix.add	let m=[1,2;3,4];m.add(m).unwrapOr(m)==[2,4;6,8]
+Matrix.sub	let m=[1,2;3,4];m.sub(m).unwrapOr(m)==[0,0;0,0]
+Matrix.mul	let m=[1,2;3,4];m.mul(m).unwrapOr(m)==[1,4;9,16]
+Matrix.div	let m=[1,2;3,4];m.div(m).unwrapOr(m)==[1,1;1,1]
+Tensor.coordinates	Tensor.zeros<i64>([2,3,4]).get([0,1,2])==some(0)
+Tensor.map	Tensor.zeros<i64>([1,2,1]).map(fn(x){x+1}).flatten()==[1,1]
+Tensor.flatten	Tensor.zeros<i64>([1,2,1]).flatten()==[0,0]
+Tensor.reshape	Tensor.zeros<i64>([1,2,1]).reshape([2,1]).isOk()
+Tensor.transpose	Tensor.zeros<i64>([1,2,1]).transpose([1,0,2]).shape()==[2,1,1]
+Tensor.sliceAxis	Tensor.zeros<i64>([1,2,1]).sliceAxis(1,0,1).shape()==[1,1,1]
+Tensor.broadcastTo	Tensor.zeros<i64>([1,2,1]).broadcastTo([2,2,1]).isOk()
+Tensor.sum	Tensor.zeros<i64>([1,2,1]).sum(1).shape()==[1,1]
+Tensor.min	Tensor.zeros<i64>([1,2,1]).min(1).isOk()
+Tensor.max	Tensor.zeros<i64>([1,2,1]).max(1).isOk()
+Tensor.matmul	let t=Tensor.zeros<i64>([1,2,2]);t.matmul(t).isOk()
+Tensor.add	let t=Tensor.zeros<i64>([1,2,1]);t.add(t).isOk()
+Tensor.sub	let t=Tensor.zeros<i64>([1,2,1]);t.sub(t).isOk()
+Tensor.mul	let t=Tensor.zeros<i64>([1,2,1]);t.mul(t).isOk()
+Tensor.div	let t=Tensor.zeros<i64>([1,2,1]);t.div(t.map(fn(x){x+1})).isOk()
+Option.isSome	some(1).isSome()
+Option.unwrapOr	let a:Option<i64>=none();a.unwrapOr(2)==2
+Result.isOk	let a:Result<i64,String>=ok(2);a.isOk()
+Result.errorValue	let a:Result<i64,String>=err("x");a.errorValue()==some("x")
+Result.unwrapOr	let a:Result<i64,String>=err("x");a.unwrapOr(3)==3
+Option.map	let a:Option<i64>=some(2);a.map(fn(x){x+1})==some(3)
+Option.andThen	let a:Option<i64>=some(2);a.andThen(fn(x){some(x+1)})==some(3)
+Option.orElse	let a:Option<i64>=none();a.orElse(fn(){some(3)})==some(3)
+Result.map	let a:Result<i64,String>=ok(2);a.map(fn(x){x+1}).unwrapOr(0)==3
+Result.andThen	let a:Result<i64,String>=ok(2);a.andThen(fn(x){ok(x+1)}).unwrapOr(0)==3
+Result.orElse	let a:Result<i64,String>=err("x");a.orElse(fn(e){ok(3)}).unwrapOr(0)==3
+Result.mapErr	let a:Result<i64,String>=err("x");a.mapErr(fn(e){e+"!"}).errorValue()==some("x!")
+Iterator.collect	[1,2].iter().collect()==[1,2]
+Iterator.range	range(3).iter().collect()==[0,1,2]
+Iterator.text	"雪🙂".iter().collect()==["雪","🙂"]
+Iterator.take	[1,2].iter().take(1).collect()==[1]
+Iterator.map	[1,2].iter().map(fn(x){x+1}).collect()==[2,3]
+Iterator.filter	[1,2].iter().filter(fn(x){x>1}).collect()==[2]
+Iterator.enumerate	[2,1].iter().enumerate().collect()==[(0,2),(1,1)]
+Iterator.zip	[2,1].iter().zip([3].iter()).collect()==[(2,3)]
+Iterator.flatMap	[2,1].iter().flatMap(fn(x){[x,x].iter()}).collect()==[2,2,1,1]
+Iterator.fold	[2,1].iter().fold(0,fn(a,b){a+b})==3
+Iterator.any	[2,1].iter().any(fn(x){x==1})
+Iterator.all	[2,1].iter().all(fn(x){x>0})
+Iterator.find	[2,1].iter().find(fn(x){x<2})==some(1)
+Iterator.unfold	Iterator.unfold(0,fn(n){some((n,n+1))}).take(2).collect()==[0,1]
+# Host effects are outside ordinary verify. Both directions MUST refuse.
+Stream.next	inputStream().next()==ok(some("a"))
+Stream.map	inputStream().map(fn(s){s.len()}).collect()==ok([1,2])
+Stream.filter	inputStream().filter(fn(s){s.len()>1}).collect()==ok(["bb"])
+Stream.take	inputStream().take(1).collect()==ok(["a"])
+Stream.collect	inputStream().collect()==ok(["a","bb"])
+Stream.close	let s=inputStream();s.close().isOk() && !s.next().isOk()
+Stream.use	inputStream().use(fn(s){s.next()})==ok(some("a"))

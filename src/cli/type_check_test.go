@@ -71,7 +71,7 @@ func TestNonePatternWarning(t *testing.T) {
 func TestNonePatternInImportedModule(t *testing.T) {
 	dir := t.TempDir()
 	putModule(t, dir, "lib.mk", `let x = match some(1) { none => 0 }; {"x": x}`)
-	path := putModule(t, dir, "main.mk", `let lib = import("lib.mk"); lib.x`)
+	path := putModule(t, dir, "main.mk", `import lib as lib; lib.x`)
 	assertCheckResult(t, []string{"check", "--types", "--module-root", dir, path}, ExitOK,
 		"lib.mk:1:25: warning: 'none' binds")
 }
@@ -92,7 +92,7 @@ func TestIntentionalPatternBindings(t *testing.T) {
 		"match some(1) { some => some }",
 		"match 1 { none => 0 }",
 		"match some(1) { None => 1, none => 0 }",
-		"struct S { none: Option<i64> } match (S{none:some(1)}) { S{none} => 0 }",
+		"struct S { none: i64? } match (S{none:some(1)}) { S{none} => 0 }",
 	} {
 		assertCheckResult(t, []string{"check", "--types", writeProgram(t, src)}, ExitOK)
 	}
