@@ -70,7 +70,7 @@ func(c *compiler) loadIdentifier(name *ast.Identifier,typ *types.Type){
 	binding:=c.checked.Analysis.Bindings[c.checked.Analysis.References[name].Binding]
 	if binding.Kind==semantic.BuiltinBinding{
 		operand,ok:=bytecode.BuiltinOperand(binding.Symbol.Name)
-		if !ok||typ.Kind()!=types.Function||!types.Concrete(typ){c.fail(name,"unsupported compiled builtin %s",name.Value);return}
+		if !ok || !concreteCallable(typ) {c.fail(name,"unsupported compiled builtin %s",name.Value);return}
 		c.emit(bytecode.BuiltinValue,operand,name.Span());return
 	}
 	slot,ok:=c.slot(name)
@@ -105,13 +105,10 @@ func(c *compiler) queueSpecialization(template genericTemplate,instance,owner *t
 	fn:=template.fn
 	q:=queuedFunction{checked:template.checked,moduleID:template.moduleID,node:fn,frame:template.frame,params:fn.Parameters,captures:template.captures,body:fn.Body,substitution:sub}
 	c.queued=append(c.queued,q)
-	var modes []bool
-	for _,p:=range fn.Parameters{if p.ByName{modes=make([]bool,len(fn.Parameters));break}}
-	for i:=range modes{modes[i]=fn.Parameters[i].ByName}
 	c.program.Functions=append(c.program.Functions,bytecode.Function{
 		Signature: instance,
 		Arity:uint32(len(fn.Parameters)),Captures:c.program.Templates[template.index].Captures,
-		ByName:modes,Template:template.index+1,
+		ByName:byNameParameters(fn.Parameters),Template:template.index+1,
 	})
 	return index,true
 }

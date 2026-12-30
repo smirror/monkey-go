@@ -39,6 +39,15 @@ type editRange struct {
 	End   inputPosition `json:"end"`
 }
 
+func (r editRange) offsets(text buffer) (int, int, bool) {
+	start, left := r.Start.offset(text)
+	end, right := r.End.offset(text)
+	if !left || !right {
+		return 0, 0, false
+	}
+	return start, end, start <= end
+}
+
 type change struct {
 	Range *editRange `json:"range"`
 	Text  *string    `json:"text"`
@@ -116,12 +125,8 @@ func (text buffer) edit(e change) (buffer, bool) {
 	if e.Range == nil {
 		return buffer(*e.Text), true
 	}
-	a, left := e.Range.Start.offset(text)
-	b, right := e.Range.End.offset(text)
-	if !left || !right {
-		return "", false
-	}
-	if a > b || len(text)-(b-a)+len(*e.Text) > fileio.MaxTextBytes {
+	a, b, ok := e.Range.offsets(text)
+	if !ok || len(text)-(b-a)+len(*e.Text) > fileio.MaxTextBytes {
 		return "", false
 	}
 	return text[:a] + buffer(*e.Text) + text[b:], true

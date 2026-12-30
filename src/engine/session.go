@@ -92,7 +92,7 @@ func (s *Session) Execute(filename, source string) Result {
 	}
 	value := evaluator.Eval(program, s.env)
 	if err, ok := value.(*object.Error); ok {
-		return Result{Diagnostics: []diagnostic.Diagnostic{err.Diagnostic()}}
+		return Result{Diagnostics: err.Diagnostics()}
 	}
 	return Result{Value: value}
 }

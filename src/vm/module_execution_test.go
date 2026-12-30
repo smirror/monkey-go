@@ -28,7 +28,7 @@ func compileVMModuleFixture(t *testing.T,source string,modules vmModuleSource)*b
 }
 
 func TestModuleMachineCachesNamespace(t *testing.T){
-	program:=compileVMModuleFixture(t,`let lib=import("lib.mk");let other=import("lib.mk");lib.add(20)+other.add(2)`,
+	program:=compileVMModuleFixture(t,`import lib as lib;import lib as other;lib.add(20)+other.add(2)`,
 		vmModuleSource{"lib.mk":`fn add(x:i64)->i64{x+10};{"add":add}`})
 	runtime:=NewSession(Options{})
 	result,ok:=runtime.Append(program)
@@ -39,7 +39,7 @@ func TestModuleMachineCachesNamespace(t *testing.T){
 }
 
 func TestModuleCallTrace(t *testing.T) {
-	program := compileVMModuleFixture(t, `let lib=import("lib.mk");lib.x`,
+	program := compileVMModuleFixture(t, `import lib as lib;lib.x`,
 		vmModuleSource{"lib.mk": `fn divide(n:i64)->i64{1/n};let x=divide(0);{"x":x}`})
 	check := func(want string) {
 		t.Helper()
@@ -59,7 +59,7 @@ func TestModuleCallTrace(t *testing.T) {
 }
 
 func TestFailedModuleMachineClearsSlots(t *testing.T){
-	program:=compileVMModuleFixture(t,`let lib=import("lib.mk");lib.x`,
+	program:=compileVMModuleFixture(t,`import lib as lib;lib.x`,
 		vmModuleSource{"lib.mk":`let x=42;1/0;{"x":x}`})
 	runtime:=NewSession(Options{})
 	result,ok:=runtime.Append(program)
