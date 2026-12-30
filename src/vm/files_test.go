@@ -62,7 +62,7 @@ func TestHostOperationsRejectMissingOperands(t *testing.T) {
 }
 
 func TestVMByteFileAuthority(t *testing.T) {
-	program := compileVMModuleFixture(t, `let fs=import("std:fs"); let dump=fs.writeBytes;(dump("blob",[255,0]),fs.readBytes("blob"))`, nil)
+	program := compileVMModuleFixture(t, `import std.fs as fs; let dump=fs.writeBytes;(dump("blob",[255,0]),fs.readBytes("blob"))`, nil)
 	root, err := os.OpenRoot(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -74,7 +74,7 @@ func TestVMByteFileAuthority(t *testing.T) {
 }
 
 func TestVMHostGrantBelongsToExecution(t *testing.T) {
-	program := compileVMModuleFixture(t, `import("std:host").callI64("twice",21)`, nil)
+	program := compileVMModuleFixture(t, `import std.host as host;host.callI64("twice",21)`, nil)
 	opts := Options{CallI64: func(name string, n int64) (int64, bool) { return 2 * n, name == "twice" }}
 	assertHostExecution(t, program, opts, "Ok(42)")
 	assertHostExecution(t, program, Options{}, "Err(permission_denied)")

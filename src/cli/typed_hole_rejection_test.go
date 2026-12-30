@@ -34,7 +34,7 @@ if (false) { ?body } else { 0 }`)
 func TestExportedFunctionRejectsHole(t *testing.T) {
 	dir := t.TempDir()
 	putModule(t, dir, "lib.mk", `export fn id<T>(x:T)->T { ?body }`)
-	main := putModule(t, dir, "main.mk", `let lib = import("lib.mk")`)
+	main := putModule(t, dir, "main.mk", `import lib as lib;`)
 	assertCheckResult(t, []string{"check", "--types", "--module-root", dir, main}, ExitFailure,
 		"lib.mk:1:", "typed hole ?body: expected T", "x: T")
 	assertCheckResult(t, []string{"run", "--module-root", dir, main}, ExitFailure,
@@ -44,7 +44,7 @@ func TestExportedFunctionRejectsHole(t *testing.T) {
 func TestModuleRejectsHoleInUnusedMacro(t *testing.T) {
 	dir := t.TempDir()
 	putModule(t, dir, "lib.mk", `macro pending() quote { ?body }; print(42); {"n": 1}`)
-	main := putModule(t, dir, "main.mk", `let lib = import("lib.mk")`)
+	main := putModule(t, dir, "main.mk", `import lib as lib;`)
 	for _, mode := range []string{"--engine=interp", "--types", "--engine=vm"} {
 		assertCheckResult(t, []string{"run", mode, "--module-root", dir, main}, ExitFailure,
 			"lib.mk:1:", "unresolved typed hole ?body")

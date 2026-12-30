@@ -7,7 +7,7 @@ import (
 
 func TestAnalyzeModuleUsesExportRules(t *testing.T) {
 	files := snapshotSources{
-		"app/lib.mk": `let helper=import("../helper.mk");struct S{n:i64};{"S":S,"v":helper.v}`,
+		"app/lib.mk": `import "../helper.mk" as helper;struct S{n:i64};{"S":S,"v":helper.v}`,
 		"helper.mk":  `{"v":42}`,
 	}
 	s := NewTypeSessionWithModules(ModuleOptions{Source: files})
@@ -19,14 +19,14 @@ func TestAnalyzeModuleUsesExportRules(t *testing.T) {
 	if s.AnalyzeModule("app/./lib.mk") != first {
 		t.Fatal("reloaded successful snapshot")
 	}
-	execute := s.Analyze("main.mk", `let lib=import("app/lib.mk");lib.S{n:lib.v}.n`)
+	execute := s.Analyze("main.mk", `import app.lib as lib;lib.S{n:lib.v}.n`)
 	if len(execute.Diagnostics) != 0 {
 		t.Fatal(execute.Diagnostics)
 	}
 }
 
 func TestAnalyzeModuleStagesFailures(t *testing.T) {
-	files := snapshotSources{"lib.mk": `let a=import("base.mk");{"v":bad}`, "base.mk": `{}`}
+	files := snapshotSources{"lib.mk": `import base as a;{"v":bad}`, "base.mk": `{}`}
 	s := NewTypeSessionWithModules(ModuleOptions{Source: files})
 	result := s.AnalyzeModule("lib.mk")
 	if len(result.Diagnostics) == 0 || len(s.CheckedModules()) != 0 {

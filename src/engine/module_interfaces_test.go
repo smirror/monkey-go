@@ -16,7 +16,7 @@ fn compare<T: Reader>(a:T,b:T){a.read()==b.read()}
 {"Reader":Reader,"double":double,"compare":compare}
 `,
 		"numbers.mk": `
-let api=import("api.mk")
+import api as api
 let offset=2
 struct Number {value:i64}
 impl Number: api.Reader {read(self){self.value+offset}}
@@ -31,15 +31,15 @@ fn hidden(){Hidden{value:3}}
 let initial=api.double(Number{value:19})
 {"Number":Number,"Box":Box,"Signal":Signal,"initial":initial,"hidden":hidden}
 `,
-		"reexport.mk": `let numbers=import("numbers.mk"); type N numbers.Number; {"N":N}`,
+		"reexport.mk": `import numbers as numbers; type N numbers.Number; {"N":N}`,
 		"other.mk": `interface Reader{read(self)->i64}; fn use<T:Reader>(v:T){v.read()}; {"Reader":Reader,"use":use}`,
-		"extension.mk": `let numbers=import("numbers.mk"); method numbers.Number.foreign(self){42}; {}`,
+		"extension.mk": `import numbers as numbers; method numbers.Number.foreign(self){42}; {}`,
 	}
 }
 
 func TestPublicModuleInterfacesAndMethods(t *testing.T) {
 	s:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:moduleContractFiles()}})
-	executeTypedWant(t,s,`let api=import("api.mk"); let nums=import("numbers.mk"); nums.initial`,"42")
+	executeTypedWant(t,s,`import api as api; import numbers as nums; nums.initial`,"42")
 	executeTypedWant(t,s,`let n=nums.Number{value:19}; n.read()+n.times(2)`,"59")
 	executeTypedWant(t,s,`api.double(n)`,"42")
 	executeTypedWant(t,s,`api.compare<nums.Number>(n,n)`,"true")
@@ -49,14 +49,14 @@ func TestPublicModuleInterfacesAndMethods(t *testing.T) {
 	executeTypedWant(t,s,`fn read<T:api.Reader>(x:T){x.read()}; read<nums.Number>(n)`,"21")
 	executeTypedWant(t,s,`struct Local{value:i64}; impl Local: api.Reader {read(self){self.value}}; let local=Local{value:21}; api.double(local)`,"42")
 	executeTypedWant(t,s,`let alias=api; let f:fn<T:alias.Reader>(T)->i64=api.double; f(local)`,"42")
-	executeTypedWant(t,s,`let re=import("reexport.mk"); let copy:re.N=re.N(n); underlying(copy).read()`,"21")
+	executeTypedWant(t,s,`import reexport as re; let copy:re.N=re.N(n); underlying(copy).read()`,"21")
 	executeTypedWant(t,s,`interface Own{read(self)->i64}; impl nums.Number: Own {}; fn own<T:Own>(x:T){x.read()}; own(n)`,"21")
 	executeTypedWant(t,s,`method nums.Number.extra(self){self.read()+1}; n.extra()`,"22")
 	for _,tc:=range []struct{source,want string}{
 		{`n.times("wrong")`,"cannot assign"},
 		{`method nums.Number.read(self){0}`,"duplicate method"},
 		{`impl nums.Number: api.Reader {}`,"duplicate impl"},
-		{`let other=import("other.mk"); other.use(n)`,"missing explicit impl"},
+		{`import other as other; other.use(n)`,"missing explicit impl"},
 		{`fn readPrivate<T:api.Private>(x:T){x.secret()}`,"no exported type Private"},
 		{`nums.hidden().secret()`,"unknown field"},
 		{`api.double(nums.Box<u8>{value:1})`,"missing explicit impl"},
@@ -65,7 +65,7 @@ func TestPublicModuleInterfacesAndMethods(t *testing.T) {
 	}{
 		typedFailureWant(t,s,tc.source,tc.want)
 	}
-	result:=s.Execute("entry.mk",`import("extension.mk")`)
+	result:=s.Execute("entry.mk",`import extension as extension`)
 	if len(result.Diagnostics)==0 || !strings.Contains(result.Diagnostics[0].Message,"receiver must be locally declared") {
 		t.Fatalf("foreign extension accepted: %+v",result.Diagnostics)
 	}
@@ -73,11 +73,11 @@ func TestPublicModuleInterfacesAndMethods(t *testing.T) {
 
 func TestModuleMethodsRequireActivatedImport(t *testing.T) {
 	s:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:moduleContractFiles()}})
-	executeTypedWant(t,s,`let api=import("api.mk"); fn load(){import("numbers.mk")}; let ns=load(); let n=ns.Number{value:19}; n.value`,"19")
+	executeTypedWant(t,s,`import api as api; fn load(){import numbers as m; m}; let ns=load(); let n=ns.Number{value:19}; n.value`,"19")
 	typedFailureWant(t,s,`n.read()`,"unknown field")
 	typedFailureWant(t,s,`api.double(n)`,"missing explicit impl")
 	typedFailureWant(t,s,`method ns.Number.read(self){0}`,"receiver must be locally declared")
-	executeTypedWant(t,s,`let numbers=import("numbers.mk"); api.double(n)`,"42")
+	executeTypedWant(t,s,`import numbers as numbers; api.double(n)`,"42")
 	// Shadowing a successfully initialized import does not undo its
 	// already executed nominal declarations.
 	executeTypedWant(t,s,`let numbers=0; n.read()`,"21")
@@ -88,7 +88,7 @@ func TestModuleMethodInitializationRollback(t *testing.T) {
 	var out bytes.Buffer
 	files:=moduleContractFiles()
 	files["bad.mk"]=`
-let nums=import("numbers.mk")
+import numbers as nums
 struct Bad{value:i64}
 method Bad.read(self){self.value}
 print(nums.initial)
@@ -97,20 +97,20 @@ print(nums.initial)
 `
 	s:=NewSession(Options{Typed:true,Stdout:&out,Modules:ModuleOptions{Source:files}})
 	for range 2 {
-		res:=s.Execute("entry.mk",`let bad=import("bad.mk")`)
+		res:=s.Execute("entry.mk",`import bad as bad`)
 		if len(res.Diagnostics)==0 || !strings.Contains(res.Diagnostics[0].Message,"division by zero") {
 			t.Fatalf("failed module retry leaked registry entries: %+v",res.Diagnostics)
 		}
 	}
 	if out.String()!="42\n42\n" {t.Fatal(out.String())}
 	// Nested dependencies remain initialized and usable after parent failure.
-	executeTypedWant(t,s,`let nums=import("numbers.mk"); let api=import("api.mk"); api.double(nums.Number{value:19})`,"42")
+	executeTypedWant(t,s,`import numbers as nums; import api as api; api.double(nums.Number{value:19})`,"42")
 }
 
 func TestModuleContractRegistryIsSessionLocal(t *testing.T) {
 	files:=moduleContractFiles()
 	for range 2 {
 		s:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:files}})
-		executeTypedWant(t,s,`let api=import("api.mk"); let nums=import("numbers.mk"); api.double(nums.Number{value:19})`,"42")
+		executeTypedWant(t,s,`import api as api; import numbers as nums; api.double(nums.Number{value:19})`,"42")
 	}
 }

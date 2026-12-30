@@ -74,7 +74,7 @@ func TestVerifyContractNotes(t *testing.T) {
 
 func TestVerifyImportedContractIsNotAssumed(t *testing.T) {
 	requireZ3(t)
-	path := writeProgram(t, `let lib=import("lib.mk");fn f(x:i64){lib.inc(x)}`)
+	path := writeProgram(t, `import lib as lib;fn f(x:i64){lib.inc(x)}`)
 	dir := filepath.Dir(path)
 	source := `print("side effect");fn inc(x:i64)->i64 requires{false}{x+1};{"inc":inc}`
 	if err := os.WriteFile(filepath.Join(dir, "lib.mk"), []byte(source), 0600); err != nil {

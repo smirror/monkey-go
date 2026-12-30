@@ -15,7 +15,7 @@ func evalDynamicExpression(node *ast.DynamicExpression,env *object.Environment)o
 	return packed
 }
 
-func evalDynamicMethod(node *ast.CallExpression,field *ast.FieldExpression,packed *object.DynamicValue,env *object.Environment)object.Object{
+func evalDynamicMethod(node callSite,field *ast.FieldExpression,packed *object.DynamicValue,env *object.Environment)object.Object{
 	required,ok:=packed.Contract().Method(field.Name.Literal)
 	if !ok{return newError("method not in dynamic interface contract")}
 	if types.IntrinsicReceiver(packed.Layout()) {
@@ -25,7 +25,9 @@ func evalDynamicMethod(node *ast.CallExpression,field *ast.FieldExpression,packe
 	if !ok{return newError("checked dynamic method is not available")}
 	signature:=types.BindReceiverOnly(fn.Signature,packed.Layout())
 	if !types.MatchesBoundMethod(signature,required,packed.Layout()) {return newError("invalid checked dynamic method signature")}
-	call:=*node
+	call:=node
+	copyNode:=*node.CallExpression
+	call.CallExpression=&copyNode
 	call.CheckedSignature=signature
-	return applyUserMethod(&call,packed.Value(),fn,env)
+	return applyUserMethod(call,packed.Value(),fn,env)
 }

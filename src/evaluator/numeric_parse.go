@@ -17,9 +17,10 @@ func uncheckedNumericParse(field *ast.FieldExpression,env *object.Environment)*t
 	if !types.RuntimeNumeric(target){return nil}
 	return target
 }
-func evalNumericParse(target *types.Type,args []ast.Expression,env *object.Environment)object.Object{
+func (node callSite) evalNumericParse(target *types.Type,env *object.Environment)object.Object{
+	args:=node.Arguments
 	if len(args)!=1{return newError("numeric parse requires exactly one argument")}
 	value:=eval(args[0],env)
 	if isEvaluationExit(value){return value}
-	return builtin.ParseNumeric(target,value)
+	return node.intrinsic(func() object.Object { return builtin.ParseNumeric(target, value) })
 }

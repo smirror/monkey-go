@@ -6,7 +6,8 @@ import (
 )
 
 // A caller outside the checked graph can supply additional implementations.
-// Reject open inputs, including dynamic values nested inside another layout.
+// Register open packages before any internal packs of the same contract,
+// including when nested inside another input layout.
 func (e *encoder) registerInputs(fn function) error {
 	e.declaringInputs = true
 	defer func() { e.declaringInputs = false }()
@@ -16,6 +17,12 @@ func (e *encoder) registerInputs(fn function) error {
 		}
 	}
 	return nil
+}
+
+// Open packages have an atomic layout. They can be copied and compared,
+// but no tag test can recover a concrete receiver from their equality token.
+func (e *encoder) openDynamic(t *types.Type) bool {
+	return t.Kind() == types.Dynamic && len(e.layouts[t.ID()].variants) == 0
 }
 
 // Internal packs and checked witnesses form a finite sum of nominal payloads.
@@ -86,6 +93,9 @@ func (e *encoder) packDynamic(node ast.Node, value term, target *types.Type) (te
 	if err := e.register(target); err != nil {
 		return term{}, unsupported(node, err.Error())
 	}
+	if e.openDynamic(target) {
+		return term{}, unsupported(node, "cannot mix a dynamic input with a concrete pack of the same contract")
+	}
 	l := e.layouts[target.ID()]
 	for i, fields := range l.variants {
 		if types.Equal(fields[0], value.typ) {
@@ -97,6 +107,9 @@ func (e *encoder) packDynamic(node ast.Node, value term, target *types.Type) (te
 
 func (e *encoder) dynamicCall(n *ast.CallExpression, contract *types.Interface, args []term) (term, error) {
 	receiver := args[0]
+	if e.openDynamic(receiver.typ) {
+		return e.opaqueCall(e.nodeType(n)), nil
+	}
 	l := e.layouts[receiver.typ.ID()]
 	result := e.nodeType(n)
 	value, safe := e.placeholder(result), "false"
