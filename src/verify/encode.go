@@ -239,6 +239,15 @@ func (e *encoder) compositeExpression(node ast.Expression, typ *types.Type, env 
 		return e.field(n, typ, env)
 	case *ast.IndexExpression:
 		return e.index(n, typ, env)
+	case *ast.SliceExpression:
+		return e.slice(n, typ, env)
+	default:
+		return e.collectionLiteral(node, typ, env)
+	}
+}
+
+func (e *encoder) collectionLiteral(node ast.Expression, typ *types.Type, env bindings) (term, error) {
+	switch n := node.(type) {
 	case *ast.ArrayLiteral:
 		return e.arrayLiteral(n,typ,env)
 	case *ast.HashMapLiteral:
