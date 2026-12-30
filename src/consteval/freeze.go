@@ -14,16 +14,16 @@ func freeze(value object.Object, span token.Span) ast.Expression {
 	var expr ast.Expression
 	switch v := value.(type) {
 	case object.DefinedValue:
-		expr=freezeDefined(v,span)
+		expr = freezeDefined(v, span)
 	case *object.Integer:
 		expr = &ast.IntegerLiteral{Token: constantToken(token.INT, v.Inspect(), span), Value: v.Value}
 	case *object.Float:
 		expr = &ast.FloatLiteral{Token: constantToken(token.FLOAT, v.Inspect(), span), Value: v.Value}
 	case *object.FixedInteger:
-		integer,_:=object.FixedIntegerNumber(v)
-		expr = &ast.FixedLiteral{Token:constantToken(token.INT,v.Inspect(),span),Descriptor:v.Descriptor(),Integer:integer}
+		integer, _ := object.FixedIntegerNumber(v)
+		expr = &ast.FixedLiteral{Token: constantToken(token.INT, v.Inspect(), span), Descriptor: v.Descriptor(), Integer: integer}
 	case *object.Float32:
-		expr = &ast.FixedLiteral{Token:constantToken(token.FLOAT,v.Inspect(),span),Descriptor:types.F32,Float:v.Value}
+		expr = &ast.FixedLiteral{Token: constantToken(token.FLOAT, v.Inspect(), span), Descriptor: types.F32, Float: v.Value}
 	case *object.Boolean:
 		kind := token.FALSE
 		if v.Value {
@@ -67,10 +67,10 @@ func constantToken(kind token.TokenType, literal string, span token.Span) token.
 	return token.Token{Type: kind, Literal: literal, Span: span}
 }
 
-func freezeDefined(v object.DefinedValue,span token.Span)ast.Expression{
-	typ:=v.DefinedType()
-	tok:=constantToken(token.IDENT,typ.DefinedName(),span)
-	name:=&ast.Identifier{Token:tok,Value:tok.Literal}
-	ast.SetSpan(name,span)
-	return &ast.CallExpression{Token:tok,Function:name,ConversionTarget:typ,Arguments:[]ast.Expression{freeze(v.BaseValue(),span)}}
+func freezeDefined(v object.DefinedValue, span token.Span) ast.Expression {
+	typ := v.DefinedType()
+	tok := constantToken(token.IDENT, typ.DefinedName(), span)
+	name := &ast.Identifier{Token: tok, Value: tok.Literal}
+	ast.SetSpan(name, span)
+	return &ast.CallExpression{Token: tok, Function: name, ConversionTarget: typ, Arguments: []ast.Expression{freeze(v.BaseValue(), span)}}
 }

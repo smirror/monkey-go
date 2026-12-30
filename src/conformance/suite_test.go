@@ -74,89 +74,89 @@ func TestTypedRecordUpdateConformance(t *testing.T) {
 		{"mixed-path", "struct P{x:i64}; struct B{m:Matrix<P>}; let a=B{m:[P{x:1};]}; let mut b=a; b.m[0,0].x=42; (a.m[0,0], b.m[0,0])", "TUPLE", "(P {x: 1}, P {x: 42})"},
 		{"record-value-boundary", "struct P{r:i64}; let a=P{r:1}; let mut b=a; b.r=42; a.r", "INTEGER", "1"},
 	} {
-		t.Run(tc.name,func(t *testing.T){
-			c := Case{Name:tc.name, Steps:[]Step{{File:"case.mk",Source:tc.source,Want:Outcome{Value:&Value{Type:tc.kind,Inspect:tc.inspect}}}}}
+		t.Run(tc.name, func(t *testing.T) {
+			c := Case{Name: tc.name, Steps: []Step{{File: "case.mk", Source: tc.source, Want: Outcome{Value: &Value{Type: tc.kind, Inspect: tc.inspect}}}}}
 			runCheckedCase(t, c)
 		})
 	}
 }
 
 func TestTypedConstantConformance(t *testing.T) {
-	for _, tc:=range []struct{ name,source,kind,inspect string }{
-		{"constant-fold", "const a=6*7; const b=a+1; b", "INTEGER","43"},
-		{"constant-array-update", "const a=[1,2]; let mut b=a; b[0]=42; (a,b)", "TUPLE","([1, 2], [42, 2])"},
-		{"constant-short-circuit", "const n=if (true){42}else{1/0}; n", "INTEGER","42"},
+	for _, tc := range []struct{ name, source, kind, inspect string }{
+		{"constant-fold", "const a=6*7; const b=a+1; b", "INTEGER", "43"},
+		{"constant-array-update", "const a=[1,2]; let mut b=a; b[0]=42; (a,b)", "TUPLE", "([1, 2], [42, 2])"},
+		{"constant-short-circuit", "const n=if (true){42}else{1/0}; n", "INTEGER", "42"},
 	} {
-		t.Run(tc.name,func(t *testing.T){
-			c:=Case{Name:tc.name,Steps:[]Step{{File:"case.mk",Source:tc.source,Want:Outcome{Value:&Value{Type:tc.kind,Inspect:tc.inspect}}}}}
+		t.Run(tc.name, func(t *testing.T) {
+			c := Case{Name: tc.name, Steps: []Step{{File: "case.mk", Source: tc.source, Want: Outcome{Value: &Value{Type: tc.kind, Inspect: tc.inspect}}}}}
 			runCheckedCase(t, c)
 		})
 	}
 }
 
 func TestTypedEnumConformance(t *testing.T) {
-	for _,tc:=range []struct{name,source,kind,inspect string}{
-		{"enum-nullary","enum Status{Idle,Running(i64)}; Status.Idle","ENUM","Status.Idle"},
-		{"enum-payload","enum E{A,B(i64,i64)}; match E.B(20,22){E.A=>0,E.B(x,y)=>x+y}","INTEGER","42"},
-		{"enum-nominal","enum E{A}; enum F{A}; E.A==F.A","BOOLEAN","false"},
-		{"enum-nested","enum E{A,B(i64)}; match some(E.B(42)){None=>0,Some(E.A)=>0,Some(E.B(x))=>x}","INTEGER","42"},
-	}{
-		t.Run(tc.name,func(t *testing.T){
-			c:=Case{Name:tc.name,Steps:[]Step{{File:"case.mk",Source:tc.source,Want:Outcome{Value:&Value{Type:tc.kind,Inspect:tc.inspect}}}}}
+	for _, tc := range []struct{ name, source, kind, inspect string }{
+		{"enum-nullary", "enum Status{Idle,Running(i64)}; Status.Idle", "ENUM", "Status.Idle"},
+		{"enum-payload", "enum E{A,B(i64,i64)}; match E.B(20,22){E.A=>0,E.B(x,y)=>x+y}", "INTEGER", "42"},
+		{"enum-nominal", "enum E{A}; enum F{A}; E.A==F.A", "BOOLEAN", "false"},
+		{"enum-nested", "enum E{A,B(i64)}; match some(E.B(42)){None=>0,Some(E.A)=>0,Some(E.B(x))=>x}", "INTEGER", "42"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := Case{Name: tc.name, Steps: []Step{{File: "case.mk", Source: tc.source, Want: Outcome{Value: &Value{Type: tc.kind, Inspect: tc.inspect}}}}}
 			runCheckedCase(t, c)
 		})
 	}
 }
 
 func TestTypedUserMethodConformance(t *testing.T) {
-	for _,tc:=range []struct{name,source,kind,inspect string}{
-		{"method-value","struct P{x:i64}; method P.shift(mut self,n:i64)->P{self.x+=n;self}; let a=P{x:1}; (a,a.shift(41))","TUPLE","(P {x: 1}, P {x: 42})"},
-		{"enum-method","enum E{A,B(i64)}; method E.value(self){match self{E.A=>0,E.B(n)=>n}}; E.B(42).value()","INTEGER","42"},
-	}{
-		t.Run(tc.name,func(t *testing.T){
-			c:=Case{Name:tc.name,Steps:[]Step{{File:"case.mk",Source:tc.source,Want:Outcome{Value:&Value{Type:tc.kind,Inspect:tc.inspect}}}}}
+	for _, tc := range []struct{ name, source, kind, inspect string }{
+		{"method-value", "struct P{x:i64}; method P.shift(mut self,n:i64)->P{self.x+=n;self}; let a=P{x:1}; (a,a.shift(41))", "TUPLE", "(P {x: 1}, P {x: 42})"},
+		{"enum-method", "enum E{A,B(i64)}; method E.value(self){match self{E.A=>0,E.B(n)=>n}}; E.B(42).value()", "INTEGER", "42"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := Case{Name: tc.name, Steps: []Step{{File: "case.mk", Source: tc.source, Want: Outcome{Value: &Value{Type: tc.kind, Inspect: tc.inspect}}}}}
 			runCheckedCase(t, c)
 		})
 	}
 }
 
 func TestFixedNumericConformance(t *testing.T) {
-	for _,tc:=range []struct{name,source,kind,inspect string}{
-		{"i32-arithmetic","let a:i32=20; a+22","I32","42"},
-		{"u8-constant","const a:u8=41; const b=a+1; b","U8","42"},
-		{"f32-rounding","let n:f32=16777216; (n+1)-n","F32","0.0"},
-		{"u32-exact-comparison","let n:u32=4294967295; n==4294967295.0","BOOLEAN","true"},
-	}{
-		t.Run(tc.name,func(t *testing.T){
-			c:=Case{Name:tc.name,Steps:[]Step{{File:"case.mk",Source:tc.source,Want:Outcome{Value:&Value{Type:tc.kind,Inspect:tc.inspect}}}}}
+	for _, tc := range []struct{ name, source, kind, inspect string }{
+		{"i32-arithmetic", "let a:i32=20; a+22", "I32", "42"},
+		{"u8-constant", "const a:u8=41; const b=a+1; b", "U8", "42"},
+		{"f32-rounding", "let n:f32=16777216; (n+1)-n", "F32", "0.0"},
+		{"u32-exact-comparison", "let n:u32=4294967295; n==4294967295.0", "BOOLEAN", "true"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := Case{Name: tc.name, Steps: []Step{{File: "case.mk", Source: tc.source, Want: Outcome{Value: &Value{Type: tc.kind, Inspect: tc.inspect}}}}}
 			runCheckedCase(t, c)
 		})
 	}
 }
 
 func TestAllIntegerWidthsConformance(t *testing.T) {
-	for _,tc:=range []struct{name,source,kind,inspect string}{
-		{"i8-arithmetic","let x:i8=41; x+1","I8","42"},
-		{"i16-arithmetic","let x:i16=-32768; x+1","I16","-32767"},
-		{"u16-arithmetic","let x:u16=65535; x-1","U16","65534"},
-		{"u64-max","let x:u64=18446744073709551615; x","U64","18446744073709551615"},
-		{"i128-min","let x:i128=-170141183460469231731687303715884105728; x","I128","-170141183460469231731687303715884105728"},
-		{"u128-constant","const x:u128=18446744073709551616; const y=x+1; y","U128","18446744073709551617"},
-	}{
-		t.Run(tc.name,func(t *testing.T){
-			c:=Case{Name:tc.name,Steps:[]Step{{File:"case.mk",Source:tc.source,Want:Outcome{Value:&Value{Type:tc.kind,Inspect:tc.inspect}}}}}
+	for _, tc := range []struct{ name, source, kind, inspect string }{
+		{"i8-arithmetic", "let x:i8=41; x+1", "I8", "42"},
+		{"i16-arithmetic", "let x:i16=-32768; x+1", "I16", "-32767"},
+		{"u16-arithmetic", "let x:u16=65535; x-1", "U16", "65534"},
+		{"u64-max", "let x:u64=18446744073709551615; x", "U64", "18446744073709551615"},
+		{"i128-min", "let x:i128=-170141183460469231731687303715884105728; x", "I128", "-170141183460469231731687303715884105728"},
+		{"u128-constant", "const x:u128=18446744073709551616; const y=x+1; y", "U128", "18446744073709551617"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := Case{Name: tc.name, Steps: []Step{{File: "case.mk", Source: tc.source, Want: Outcome{Value: &Value{Type: tc.kind, Inspect: tc.inspect}}}}}
 			runCheckedCase(t, c)
 		})
 	}
 }
 
 func TestInterfaceConstraintConformance(t *testing.T) {
-	for _,tc:=range []struct{name,source,kind,inspect string}{
-		{"struct-constraint","interface Reader{read(self)->i64}; let f=fn<T:Reader>(x:T)->i64{x.read()}; struct P{x:i64}; impl P: Reader {read(self){self.x}}; f(P{x:42})","INTEGER","42"},
-		{"enum-constraint","interface Reader{read(self)->i64}; enum E{Value(i64)}; impl E: Reader {read(self){match self{E.Value(n)=>n}}}; let f=fn<T:Reader>(x:T)->i64{x.read()}; f<E>(E.Value(42))","INTEGER","42"},
-	}{
-		t.Run(tc.name,func(t *testing.T){
-			c:=Case{Name:tc.name,Steps:[]Step{{File:"case.mk",Source:tc.source,Want:Outcome{Value:&Value{Type:tc.kind,Inspect:tc.inspect}}}}}
+	for _, tc := range []struct{ name, source, kind, inspect string }{
+		{"struct-constraint", "interface Reader{read(self)->i64}; let f=fn<T:Reader>(x:T)->i64{x.read()}; struct P{x:i64}; impl P: Reader {read(self){self.x}}; f(P{x:42})", "INTEGER", "42"},
+		{"enum-constraint", "interface Reader{read(self)->i64}; enum E{Value(i64)}; impl E: Reader {read(self){match self{E.Value(n)=>n}}}; let f=fn<T:Reader>(x:T)->i64{x.read()}; f<E>(E.Value(42))", "INTEGER", "42"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := Case{Name: tc.name, Steps: []Step{{File: "case.mk", Source: tc.source, Want: Outcome{Value: &Value{Type: tc.kind, Inspect: tc.inspect}}}}}
 			runCheckedCase(t, c)
 		})
 	}

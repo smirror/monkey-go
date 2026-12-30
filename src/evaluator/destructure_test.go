@@ -50,7 +50,6 @@ func TestMacroTupleDestructure(t *testing.T) {
 	testIntegerObject(t, Eval(p, object.NewEnvironment()), 42)
 }
 
-
 func TestExpandedDuplicateDestructureIsAtomic(t *testing.T) {
 	source := "let m = macro(a: ident, b: ident) { let (a,b)=(1,2); }; m(x,x)"
 	p := expandMacroProgram(t, source, object.NewEnvironment())

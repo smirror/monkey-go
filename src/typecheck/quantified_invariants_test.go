@@ -26,7 +26,7 @@ func TestGeneralizeRejectsNonCallableDescriptor(t *testing.T) {
 	fn := &ast.FunctionLiteral{}
 	c := checker{result: &Result{Analysis: &semantic.Analysis{
 		Functions: map[*ast.FunctionLiteral]semantic.FrameID{fn: 1},
-		Frames: map[semantic.FrameID]*semantic.Frame{1: {}},
+		Frames:    map[semantic.FrameID]*semantic.Frame{1: {}},
 	}}}
 	if c.generalize(fn, 0, array) != nil {
 		t.Fatal("generalized a non-callable descriptor")

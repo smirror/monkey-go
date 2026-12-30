@@ -8,19 +8,19 @@ import (
 
 // EnumVariant describes a tag with zero or more ordered payload types.
 type EnumVariant struct {
-	Name token.Token
+	Name    token.Token
 	Payload []*TypeExpression
 }
 
 type EnumStatement struct {
 	SourceLocation
-	Token token.Token
-	Name token.Token
+	Token          token.Token
+	Name           token.Token
 	TypeParameters []*TypeExpression
-	Variants []EnumVariant
+	Variants       []EnumVariant
 }
 
-func (e *EnumStatement) statementNode() {}
+func (e *EnumStatement) statementNode()       {}
 func (e *EnumStatement) TokenLiteral() string { return e.Token.Literal }
 func (e *EnumStatement) String() string {
 	variants := make([]string, len(e.Variants))
@@ -31,7 +31,9 @@ func (e *EnumStatement) String() string {
 		}
 	}
 	name := e.Name.Literal
-	if len(e.TypeParameters) != 0 { name += "<" + typeStrings(e.TypeParameters, ", ") + ">" }
+	if len(e.TypeParameters) != 0 {
+		name += "<" + typeStrings(e.TypeParameters, ", ") + ">"
+	}
 	return "enum " + name + " {" + strings.Join(variants, ", ") + "}"
 }
 
@@ -39,14 +41,14 @@ func (e *EnumStatement) String() string {
 // The parser represents a qualified construction as ordinary member access.
 type EnumLiteral struct {
 	SourceLocation
-	Token token.Token // .
-	Type *TypeExpression
-	Variant token.Token
+	Token    token.Token // .
+	Type     *TypeExpression
+	Variant  token.Token
 	Elements []Expression
-	Layout *types.Type // set by checked lowering
+	Layout   *types.Type // set by checked lowering
 }
 
-func (e *EnumLiteral) expressionNode() {}
+func (e *EnumLiteral) expressionNode()      {}
 func (e *EnumLiteral) TokenLiteral() string { return e.Token.Literal }
 func (e *EnumLiteral) String() string {
 	items := make([]string, len(e.Elements))
@@ -66,7 +68,9 @@ func variantString(name, variant string, items []string) string {
 
 func modifyEnum(node *EnumStatement, visit Modifier) *EnumStatement {
 	out := *node
-	if node.TypeParameters != nil { out.TypeParameters = modifyNodes(node.TypeParameters, visit) }
+	if node.TypeParameters != nil {
+		out.TypeParameters = modifyNodes(node.TypeParameters, visit)
+	}
 	out.Variants = make([]EnumVariant, len(node.Variants))
 	for i, variant := range node.Variants {
 		out.Variants[i] = EnumVariant{Name: variant.Name, Payload: modifyNodes(variant.Payload, visit)}
