@@ -37,19 +37,21 @@ func (c *checker) explicitSignature(index *ast.IndexExpression, ret *returns) *t
 }
 
 // Member and bare-name calls share the same quantified binder rules.
-func (c *checker) specializeScheme(index *ast.IndexExpression,s scheme,recursive bool) *types.Type {
+func (c *checker) specializeScheme(index *ast.IndexExpression, s scheme, recursive bool) *types.Type {
 	if !s.explicit {
 		c.errorAt(index.Span(), "explicit type arguments require declared generic parameters")
 		return nil
 	}
 	// All explicit binders are named and have one source declaration order.
 	replacements := make(map[types.ID]*types.Type, len(s.vars))
-	if !c.bindTypeArguments(index, s.vars, replacements, "type arguments") { return nil }
+	if !c.bindTypeArguments(index, s.vars, replacements, "type arguments") {
+		return nil
+	}
 	if recursive && !preservesInstantiation(replacements) {
 		c.errorAt(index.Span(), "recursive calls must preserve the current type arguments")
 		return nil
 	}
-	c.addConstraintObligations(types.FreeVariables(s.typ),replacements,index.Span())
+	c.addConstraintObligations(types.FreeVariables(s.typ), replacements, index.Span())
 	fn := substitute(c.solver.Resolve(s.typ), replacements)
 	c.note(index.Left, fn)
 	return fn

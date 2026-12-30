@@ -53,9 +53,11 @@ func (m *Matrix) Window(rowStart, rowStop, colStart, colStop int64) *Matrix {
 	r0, r1 := sequence.SliceBounds(rows, rowStart, rowStop)
 	c0, c1 := sequence.SliceBounds(cols, colStart, colStop)
 	out := m.storage
-	out.shape = []int{r1-r0, c1-c0}
-	out.size = out.shape[0]*out.shape[1] // bounded by the original size
-	if out.size == 0 { return &Matrix{emptyDense(out.shape)} }
+	out.shape = []int{r1 - r0, c1 - c0}
+	out.size = out.shape[0] * out.shape[1] // bounded by the original size
+	if out.size == 0 {
+		return &Matrix{emptyDense(out.shape)}
+	}
 	out.offset += r0*out.strides[0] + c0*out.strides[1]
 	return &Matrix{out.compactSelection()}
 }
@@ -65,11 +67,11 @@ func emptyDense(shape []int) denseStorage {
 }
 
 func (s denseStorage) compactSelection() denseStorage {
-	length:=s.backingLen()
+	length := s.backingLen()
 	if s.size >= length-length/2 {
 		return s
 	}
-	return denseStorage{shape: s.shape, strides: rowMajorStrides(s.shape,s.size),
+	return denseStorage{shape: s.shape, strides: rowMajorStrides(s.shape, s.size),
 		size: s.size, data: s.materialize()}
 }
 
@@ -91,22 +93,22 @@ func (s denseStorage) broadcastTo(shape []int, limit int) (denseStorage, bool) {
 	if size == 0 {
 		return emptyDense(slices.Clone(shape)), true
 	}
-	return denseStorage{shape:slices.Clone(shape),strides:strides,
-		offset:s.offset,size:size,data:s.data,backing:s.backing,mode:s.mode}, true
+	return denseStorage{shape: slices.Clone(shape), strides: strides,
+		offset: s.offset, size: size, data: s.data, backing: s.backing, mode: s.mode}, true
 }
 
 func (s denseStorage) broadcastStrides(shape []int) ([]int, bool) {
-	strides := make([]int,len(shape))
-	shift := len(shape)-len(s.shape)
-	for i,n := range s.shape {
+	strides := make([]int, len(shape))
+	shift := len(shape) - len(s.shape)
+	for i, n := range s.shape {
 		switch n {
 		case shape[i+shift]:
-			strides[i+shift]=s.strides[i]
+			strides[i+shift] = s.strides[i]
 		case 1:
 			// Singleton axis expands with stride zero.
 		default:
-			return nil,false
+			return nil, false
 		}
 	}
-	return strides,true
+	return strides, true
 }

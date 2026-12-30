@@ -20,22 +20,22 @@ func putModule(t *testing.T, dir, name, source string) string {
 }
 
 func TestStandardLibraryWithoutFileGrants(t *testing.T) {
-	const source=`import std.seq as s;print(s.fold(range(4).iter(),0,fn(a,n){a+n}));print(read_file("seq.mk"))`
-	main := putModule(t,t.TempDir(),"main.mk",source)
-	checkFileCommand(t, []string{"check","--types",main}, "")
-	for _, flag := range []string{"--types","--engine=vm"} {
-		checkFileCommand(t, []string{"run",flag,main}, "6\nErr(permission_denied)\n")
-		input:=`import std.option as opt
+	const source = `import std.seq as s;print(s.fold(range(4).iter(),0,fn(a,n){a+n}));print(read_file("seq.mk"))`
+	main := putModule(t, t.TempDir(), "main.mk", source)
+	checkFileCommand(t, []string{"check", "--types", main}, "")
+	for _, flag := range []string{"--types", "--engine=vm"} {
+		checkFileCommand(t, []string{"run", flag, main}, "6\nErr(permission_denied)\n")
+		input := `import std.option as opt
 opt.andThen(some(21),fn(x){some(x*2)})
 import std.option as other;opt==other
 exit
 `
-		out, reports := assertTypedCommand(t, []string{"repl",flag}, input, ExitOK)
-		if reports!="" || !strings.Contains(out,">> Some(42)\n>> true\n") {
-			t.Fatalf("%s: %s %s",flag,out,reports)
+		out, reports := assertTypedCommand(t, []string{"repl", flag}, input, ExitOK)
+		if reports != "" || !strings.Contains(out, ">> Some(42)\n>> true\n") {
+			t.Fatalf("%s: %s %s", flag, out, reports)
 		}
 	}
-	checkModuleFailure(t, []string{"run",main}, "standard modules require static checking")
+	checkModuleFailure(t, []string{"run", main}, "standard modules require static checking")
 }
 
 func TestStandardDataFormatsWithoutFileGrants(t *testing.T) {

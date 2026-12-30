@@ -10,7 +10,7 @@ import (
 // String() and the checker see the ordinary constructor name.
 func shorthandType(open token.Token, name string, args ...*ast.TypeExpression) *ast.TypeExpression {
 	open.Type, open.Literal = token.IDENT, name
-	return &ast.TypeExpression{Token:open, Form:ast.NamedType, Arguments:args, Shorthand:true}
+	return &ast.TypeExpression{Token: open, Form: ast.NamedType, Arguments: args, Shorthand: true}
 }
 
 func (p *Parser) parseSequenceType() *ast.TypeExpression {
@@ -35,9 +35,13 @@ func (p *Parser) parseHashMapType() *ast.TypeExpression {
 	open := p.curToken
 	p.nextToken()
 	key := p.parseType()
-	if key == nil || !p.expectPeek(token.COLON) { return nil }
+	if key == nil || !p.expectPeek(token.COLON) {
+		return nil
+	}
 	p.nextToken()
 	value := p.parseType()
-	if value == nil || !p.expectPeek(token.RBRACE) { return nil }
+	if value == nil || !p.expectPeek(token.RBRACE) {
+		return nil
+	}
 	return shorthandType(open, "HashMap", key, value)
 }

@@ -80,12 +80,18 @@ func BenchmarkArrayHostCopyComparisonSlice(b *testing.B) {
 				out[i], _ = view.At(int64(i))
 			}
 		}
-		if len(out) != view.Len() { b.Fatal("wrong length") }
+		if len(out) != view.Len() {
+			b.Fatal("wrong length")
+		}
 	})
 	b.Run("bulk", func(b *testing.B) {
 		b.ReportAllocs()
 		var out []Object
-		for b.Loop() { out = view.CopyElements() }
-		if len(out) != view.Len() { b.Fatal("wrong length") }
+		for b.Loop() {
+			out = view.CopyElements()
+		}
+		if len(out) != view.Len() {
+			b.Fatal("wrong length")
+		}
 	})
 }

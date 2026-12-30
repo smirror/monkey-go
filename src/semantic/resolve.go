@@ -10,18 +10,18 @@ import (
 )
 
 type resolver struct {
-	result *Analysis
-	state  *State
+	result    *Analysis
+	state     *State
 	callModes map[*ast.CallExpression][]ArgumentMode // checked member signatures from a prior analysis pass
 }
 
 type context struct {
 	spacedTypeArgument *ast.Identifier // diagnostic only; never changes lookup
-	origin   *MacroOrigin
-	function *ast.FunctionLiteral // lexical function, including across argument frames
-	contract bool // only parameters and the postcondition result are in scope
-	scope    *scope
-	loops    []activeLoop
+	origin             *MacroOrigin
+	function           *ast.FunctionLiteral // lexical function, including across argument frames
+	contract           bool                 // only parameters and the postcondition result are in scope
+	scope              *scope
+	loops              []activeLoop
 }
 
 type activeLoop struct {
@@ -69,16 +69,16 @@ func newAnalysis(program *ast.Program, state *State) *Analysis {
 		Loops:     make(map[ast.Statement]Loop), Controls: make(map[ast.Statement]LoopID),
 		Calls: make(map[*ast.CallExpression]Call), TypeApplications: make(map[*ast.IndexExpression]bool),
 		CandidateBoundaryErrors: make(map[FrameID]bool),
-		MemberBrackets: make(map[*ast.IndexExpression]bool),
-		TypeCalls: make(map[*ast.CallExpression]bool),
-		RootModuleImports: make(map[*ast.LetStatement]bool),
-		ImportedMethodCalls: make(map[*ast.CallExpression]types.ModuleMethod),
-		TypeExports: make(map[*ast.Identifier]bool),
-		TypeQualifiers: make(map[*ast.TypeExpression]BindingID),
-		TypeMembers: make(map[*ast.FieldExpression]bool),
-		MethodCalls: make(map[*ast.CallExpression]BindingID),
-		ConstraintCalls: make(map[*ast.CallExpression]*types.Interface),
-		Types: make(map[ast.Node]*types.Type), BindingTypes: make(map[BindingID]*types.Type),
+		MemberBrackets:          make(map[*ast.IndexExpression]bool),
+		TypeCalls:               make(map[*ast.CallExpression]bool),
+		RootModuleImports:       make(map[*ast.LetStatement]bool),
+		ImportedMethodCalls:     make(map[*ast.CallExpression]types.ModuleMethod),
+		TypeExports:             make(map[*ast.Identifier]bool),
+		TypeQualifiers:          make(map[*ast.TypeExpression]BindingID),
+		TypeMembers:             make(map[*ast.FieldExpression]bool),
+		MethodCalls:             make(map[*ast.CallExpression]BindingID),
+		ConstraintCalls:         make(map[*ast.CallExpression]*types.Interface),
+		Types:                   make(map[ast.Node]*types.Type), BindingTypes: make(map[BindingID]*types.Type),
 	}
 }
 
