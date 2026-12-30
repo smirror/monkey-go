@@ -6,21 +6,28 @@ import "monkey-go/src/types"
 // value retains ordinary value semantics, including closure identity.
 type DynamicValue struct {
 	contract *types.Interface
-	layout *types.Type
-	value Object
+	layout   *types.Type
+	value    Object
 }
-func (d *DynamicValue) Type() ObjectType {return "DYN"}
-func (d *DynamicValue) Inspect() string {return d.contract.DynamicName()+"("+d.value.Inspect()+")"}
-func (d *DynamicValue) Contract() *types.Interface {return d.contract}
-func (d *DynamicValue) Layout() *types.Type {return d.layout}
-func (d *DynamicValue) Value() Object {return d.value}
+
+func (d *DynamicValue) Type() ObjectType { return "DYN" }
+func (d *DynamicValue) Inspect() string {
+	return d.contract.DynamicName() + "(" + d.value.Inspect() + ")"
+}
+func (d *DynamicValue) Contract() *types.Interface { return d.contract }
+func (d *DynamicValue) Layout() *types.Type        { return d.layout }
+func (d *DynamicValue) Value() Object              { return d.value }
 
 func nominalDescriptor(value Object) *types.Type {
-	switch v:=value.(type) {
-	case *Record:return v.layout
-	case *Enum:return v.layout
-	case DefinedValue:return v.DefinedType()
-	default:return nil
+	switch v := value.(type) {
+	case *Record:
+		return v.layout
+	case *Enum:
+		return v.layout
+	case DefinedValue:
+		return v.DefinedType()
+	default:
+		return nil
 	}
 }
 
@@ -36,12 +43,16 @@ func PackDynamicValue(contract *types.Interface, layout *types.Type, value Objec
 	return &DynamicValue{contract: contract, layout: layout, value: value}, true
 }
 
-func NewDynamicValue(contract *types.Interface,value Object)(*DynamicValue,bool){
-	if contract==nil{return nil,false}
-	if d,ok:=value.(*DynamicValue);ok {
-		return d,d.contract.Includes(contract)
+func NewDynamicValue(contract *types.Interface, value Object) (*DynamicValue, bool) {
+	if contract == nil {
+		return nil, false
 	}
-	layout:=nominalDescriptor(value)
-	if layout==nil||layout.IsModuleNamespace(){return nil,false}
-	return &DynamicValue{contract:contract,layout:layout,value:value},true
+	if d, ok := value.(*DynamicValue); ok {
+		return d, d.contract.Includes(contract)
+	}
+	layout := nominalDescriptor(value)
+	if layout == nil || layout.IsModuleNamespace() {
+		return nil, false
+	}
+	return &DynamicValue{contract: contract, layout: layout, value: value}, true
 }

@@ -12,25 +12,34 @@ type implKey struct {
 }
 
 type implementation struct {
-	marker semantic.BindingID
-	methods map[string]semantic.BindingID
+	marker          semantic.BindingID
+	methods         map[string]semantic.BindingID
 	importedMethods map[string]types.ModuleMethod
-	receiver *types.Type
-	contract *types.Interface
+	receiver        *types.Type
+	contract        *types.Interface
 }
 
 func (c *checker) implDeclaration(node *ast.ImplStatement) *types.Type {
-	restore:=c.enterTypeParameterScope();defer restore()
-	vars:=c.declareTypeParameters(node.ReceiverParameters)
-	if len(vars)!=len(node.ReceiverParameters){return nil}
+	restore := c.enterTypeParameterScope()
+	defer restore()
+	vars := c.declareTypeParameters(node.ReceiverParameters)
+	if len(vars) != len(node.ReceiverParameters) {
+		return nil
+	}
 	layout := c.annotation(node.Receiver)
 	if types.IntrinsicReceiver(layout) {
 		return c.intrinsicImpl(node, layout)
 	}
-	if !c.validMethodOwner(layout,node.Receiver.Span(),"impl") {return nil}
-	if !c.validateGenericReceiver(layout,vars,node.Receiver.Span()){return nil}
-	contract:=c.interfaceNamed(node.Contract)
-	if contract==nil {return nil}
+	if !c.validMethodOwner(layout, node.Receiver.Span(), "impl") {
+		return nil
+	}
+	if !c.validateGenericReceiver(layout, vars, node.Receiver.Span()) {
+		return nil
+	}
+	contract := c.interfaceNamed(node.Contract)
+	if contract == nil {
+		return nil
+	}
 	parts := contract.Components()
 	for _, part := range parts {
 		if c.implConflict(layout, part) {
@@ -142,13 +151,17 @@ func (c *checker) intrinsicImpl(node *ast.ImplStatement, receiver *types.Type) *
 	return c.registerImpl(node, receiver, parts)
 }
 
-func(c *checker) implConflict(receiver *types.Type,contract *types.Interface)bool{
-	for _,impl:=range c.impls{
-		if impl.contract.ID()==contract.ID()&&types.ReceiverTemplatesOverlap(receiver,impl.receiver){return true}
+func (c *checker) implConflict(receiver *types.Type, contract *types.Interface) bool {
+	for _, impl := range c.impls {
+		if impl.contract.ID() == contract.ID() && types.ReceiverTemplatesOverlap(receiver, impl.receiver) {
+			return true
+		}
 	}
-	for _,ns:=range c.moduleImports{
-		for _,impl:=range ns.PublicModuleMembers().Impls{
-			if impl.Contract.ID()==contract.ID()&&types.ReceiverTemplatesOverlap(receiver,impl.Receiver){return true}
+	for _, ns := range c.moduleImports {
+		for _, impl := range ns.PublicModuleMembers().Impls {
+			if impl.Contract.ID() == contract.ID() && types.ReceiverTemplatesOverlap(receiver, impl.Receiver) {
+				return true
+			}
 		}
 	}
 	return false

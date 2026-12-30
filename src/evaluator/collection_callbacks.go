@@ -15,11 +15,15 @@ func init() {
 		return builtin.FlatMap(resolveCallback, args...)
 	}}
 	builtins["map"] = &object.Builtin{Fn: func(args ...object.Object) object.Object {
-		if isLazyIteratorReceiver(args){return lazyIteratorCallback(false,args)}
+		if isLazyIteratorReceiver(args) {
+			return lazyIteratorCallback(false, args)
+		}
 		return builtin.Map(resolveCallback, args...)
 	}}
 	builtins["filter"] = &object.Builtin{Fn: func(args ...object.Object) object.Object {
-		if isLazyIteratorReceiver(args){return lazyIteratorCallback(true,args)}
+		if isLazyIteratorReceiver(args) {
+			return lazyIteratorCallback(true, args)
+		}
 		return builtin.Filter(resolveCallback, args...)
 	}}
 	builtins["sort"] = &object.Builtin{Fn: func(args ...object.Object) object.Object {

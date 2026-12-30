@@ -7,9 +7,9 @@ import (
 
 func TestSliceBoundsClipping(t *testing.T) {
 	for _, tc := range []struct {
-		length int
+		length      int
 		start, stop int64
-		lo, hi int
+		lo, hi      int
 	}{
 		{4, 1, 3, 1, 3},
 		{4, -3, -1, 1, 3},
