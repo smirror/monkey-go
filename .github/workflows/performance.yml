@@ -27,13 +27,19 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   baseline:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - name: Test measurement report
@@ -41,7 +47,7 @@ jobs:
       - name: Measure checked workloads and CLI
         run: python3 scripts/performance.py --output "${RUNNER_TEMP}/monkey-performance" --repeats 3 --benchtime 100ms --process-samples 7
       - name: Preserve measurements
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: monkey-performance-${{ github.sha }}
           path: ${{ runner.temp }}/monkey-performance/
@@ -51,8 +57,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - name: Compare experimental storage
@@ -70,7 +78,7 @@ jobs:
           go test ./src/conformance -run '^TestExperimentalArray' -bench '^BenchmarkRuntimeArrayStorage' -benchmem -count=3 -cpu=1 -benchtime=100ms | tee "${RUNNER_TEMP}/array-storage/runtime-bench.txt"
           go test ./src/object -run '^TestArrayBulk' -bench '^BenchmarkArrayHostCopyComparison' -benchmem -count=3 -cpu=1 -benchtime=50ms | tee "${RUNNER_TEMP}/array-storage/host-copy-bench.txt"
         shell: bash
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: array-storage-${{ github.sha }}
           path: ${{ runner.temp }}/array-storage/

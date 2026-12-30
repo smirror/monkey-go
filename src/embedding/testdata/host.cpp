@@ -33,7 +33,7 @@ int main() {
     for (int engine : {MONKEY_INTERP, MONKEY_VM}) {
         Context c(engine), other(engine);
         assert(monkey_register_i64(c.id, text("echo"), echo, &c) == MONKEY_OK);
-        auto src = text(R"(fn run(n:i64){import("std:host").callI64("echo",n).unwrapOr(0)})");
+        auto src = text(R"(fn run(n:i64){import std.host as host; host.callI64("echo",n).unwrapOr(0)})");
         assert(monkey_eval(c.id, src).status == MONKEY_OK);
         assert(monkey_eval(other.id, src).status == MONKEY_OK);
         auto failure = monkey_call_i64(c.id, text("run"), -1);

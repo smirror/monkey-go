@@ -21,11 +21,11 @@ func moduleProof(t *testing.T, body string, want verify.Status) {
 	t.Helper()
 	src := proofFiles{
 		"pair.mk":  `print("never execute");const N=40;interface Read{get(self)->i64};struct Pair<A,B>{a:A,b:B};impl<T> Pair<T,T>:Read{get(self){N+2}};impl Pair<i64,Bool>:Read{get(self){23}};method<T> Pair<T,T>.pick(self)->T{self.a};impl Pair{const Empty:Array<A>=[];size()->i64{Pair<A,B>.Empty.len()} choose<U>(x:U)->U{x}};fn use<T:Read>(x:T)->i64{x.get()};fn id<T>(x:T)->T{x};{"Pair":Pair,"Read":Read,"use":use,"id":id,"base":N}`,
-		"re.mk":    `let lib=import("pair.mk");fn via(x:lib.Pair<i64,i64>)->i64{lib.use(x)};{"via":via}`,
+		"re.mk":    `import pair as lib;fn via(x:lib.Pair<i64,i64>)->i64{lib.use(x)};{"via":via}`,
 		"other.mk": `const N=66;fn id<T>(x:T)->i64{N};{"id":id}`,
 	}
 	s := engine.NewTypeSessionWithModules(engine.ModuleOptions{Source: src})
-	entry := `let lib=import("pair.mk");let re=import("re.mk");let other=import("other.mk");const N=5;fn use<T:lib.Read>(x:T)->i64{x.get()};`
+	entry := `import pair as lib;import re as re;import other as other;const N=5;fn use<T:lib.Read>(x:T)->i64{x.get()};`
 	checked := s.Analyze("entry.mk", entry+body)
 	if len(checked.Diagnostics) != 0 {
 		t.Fatal(checked.Diagnostics)
@@ -54,7 +54,7 @@ func TestVerifyModuleMembers(t *testing.T) {
 }
 
 func TestVerifyStandardByteOrder(t *testing.T) {
-	const source = `let b=import("std:bytes")
+	const source = `import std.bytes as b;
 fn f(x:u32){
     let le=b.u32LE(x)
     let be=b.u32BE(x)
@@ -68,7 +68,7 @@ fn f(x:u32){
 }
 
 func TestVerifyTimeArithmetic(t *testing.T) {
-	const source = `let t = import("std:time")
+	const source = `import std.time as t;
 fn valid(n: i64) { n >= -62135596800 && n <= 253402300799 }
 fn roundtrip(a: i64, b: i64) {
     let start = t.Instant { unixSeconds: a }
@@ -108,14 +108,14 @@ func proveStandard(t *testing.T, source string, functions ...string) {
 
 func TestVerifyStandardPrimitivesAreUnsupported(t *testing.T) {
 	for _, source := range []string{
-		`let m=import("std:math");fn f(x:f64){m.sqrt(x).isOk()}`,
-		`let b=import("std:bytes");fn f(x:String){b.encodeUTF8(x).isOk()}`,
-		`let c=import("std:csv");fn f(x:String){c.decode(x).isOk()}`,
-		`let j=import("std:json");fn f(x:String){j.decode(x).isOk()}`,
-		`let r=import("std:regex");fn f(x:String){r.isMatch("a",x).isOk()}`,
-		`let t=import("std:time");fn f(x:String){t.parseInstant(x).isOk()}`,
-		`let fs=import("std:fs");fn f(x:String){fs.readBytes(x).isOk()}`,
-		`let h=import("std:host");fn f(x:i64){h.callI64("foo",x).isOk()}`,
+		`import std.math as m;fn f(x:f64){m.sqrt(x).isOk()}`,
+		`import std.bytes as b;fn f(x:String){b.encodeUTF8(x).isOk()}`,
+		`import std.csv as c;fn f(x:String){c.decode(x).isOk()}`,
+		`import std.json as j;fn f(x:String){j.decode(x).isOk()}`,
+		`import std.regex as r;fn f(x:String){r.isMatch("a",x).isOk()}`,
+		`import std.time as t;fn f(x:String){t.parseInstant(x).isOk()}`,
+		`import std.fs as fs;fn f(x:String){fs.readBytes(x).isOk()}`,
+		`import std.host as h;fn f(x:i64){h.callI64("foo",x).isOk()}`,
 	} {
 		s := engine.NewTypeSession()
 		checked := s.Analyze("entry.mk", source)
@@ -131,7 +131,7 @@ func TestVerifyStandardPrimitivesAreUnsupported(t *testing.T) {
 func TestVerifyRequiresMatchingSnapshot(t *testing.T) {
 	files := proofFiles{"lib.mk": `fn id<T>(x:T)->T{x};{"id":id}`}
 	s := engine.NewTypeSessionWithModules(engine.ModuleOptions{Source: files})
-	checked := s.Analyze("entry.mk", `let lib=import("lib.mk");fn f(x:i64){lib.id(x)==x}`)
+	checked := s.Analyze("entry.mk", `import lib as lib;fn f(x:i64){lib.id(x)==x}`)
 	if len(checked.Diagnostics) != 0 {
 		t.Fatal(checked.Diagnostics)
 	}

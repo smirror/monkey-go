@@ -17,8 +17,8 @@ func TestMixedRecursiveModuleIdentity(t *testing.T){
 	s:=NewSession(Options{Typed:true,Modules:ModuleOptions{Source:memoryModules{
 		"mixed.mk":`struct Root{child:Branch<i64>};struct Branch<T>{value:T,parent:Option<Root>};fn make()->Root{Root{child:Branch{value:42,parent:none()}}};{"Root":Root,"Branch":Branch,"make":make}`,
 	}}})
-	executeTypedWant(t,s,`let lib=import("mixed.mk");let root:lib.Root=lib.make();let b:lib.Branch<i64>=root.child;b.value`,"42")
-	executeTypedWant(t,s,`let again=import("./mixed.mk");lib.make()==again.make()`,"true")
+	executeTypedWant(t,s,`import mixed as lib;let root:lib.Root=lib.make();let b:lib.Branch<i64>=root.child;b.value`,"42")
+	executeTypedWant(t,s,`import "./mixed.mk" as again;lib.make()==again.make()`,"true")
 }
 func TestMixedRecursiveFailedGroupDoesNotPublish(t *testing.T){
 	s:=NewSession(Options{Typed:true})

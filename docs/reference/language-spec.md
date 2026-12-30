@@ -41,6 +41,8 @@ named `mut`, whereas `let mut x = 42` makes `x` mutable.
 | `method`, `impl` | Introduce a method or implementation with a receiver type | `fn impl<T>(x: T) { x }; impl<i64>(42)` |
 | `mut`, `lazy` | Modify bindings or parameters (`lazy` marks a by-name parameter) | `fn(lazy, mut) { lazy + mut }` |
 | `dyn` | Introduce a dynamic interface type such as `dyn Reader` | `let dyn = 42` |
+| `defer` | Register a cleanup call or block in a function | `let defer = 42` |
+| `import`, `from`, `as` | Bind a module or one exported value | `import utils` |
 | `export` | Publish a top-level declaration from a module | `let export = 42` |
 | `requires`, `ensures` | Introduce function preconditions and postconditions | `let requires = 42` |
 | `quote`, `unquote` | Quote a macro body and splice a parameter inside it | Ordinary names outside the quoted body |
@@ -57,6 +59,24 @@ begin with /* and end with */. Comment syntax inside a string is literal; string
 syntax inside a block comment has no effect. Double-quoted strings decode
 backslash-n, backslash-t, backslash-r, escaped backslash and escaped double
 quote. Unknown escapes are syntax errors. Raw newlines are accepted.
+
+- `\xHH` consumes exactly two hexadecimal digits and emits **one byte**.
+  `"\xC3\xA9"` equals `"é"`; `"\xFF"` is one byte, not U+00FF. As with
+  other byte-preserving String operations this does not guarantee valid UTF-8.
+- `\u{H}` consumes one to six hexadecimal digits and emits the UTF-8 encoding
+  of one Unicode scalar. Empty braces, signs, separators, surrogates and
+  values above U+10FFFF are errors. Both forms work in the literal parts of
+  `f"..."`; decoded braces cannot start interpolation.
+- Backticks enclose raw text. The next backtick ends it. Backslashes,
+  double quotes, line endings, comments and braces inside are literal.
+  To include a backtick, concatenate an ordinary quoted string. There is
+  no raw interpolation prefix. `fmt` preserves the original token spelling.
+
+```monkey
+let pattern = `^\p{Han}+$`  // equivalent to "^\\p{Han}+$"
+let document = `{"name":"言語"}`
+let name = "\u{8A00}語"
+```
 
 An `f` immediately followed by a double quote starts an interpolated string.
 Use a separator if an identifier `f` and a string begin consecutive statements.
@@ -139,33 +159,65 @@ a function may specify its result after ->. The separate type grammar is:
 
 ```text
 type       = atom { "|" atom }
-atom       = [ module "." ] name [ "<" type { "," type } [ "," ] ">" ]
+atom       = primary { "?" }
+primary    = [ module "." ] name [ "<" type { "," type } [ "," ] ">" ]
            | "Tensor" "<" type "," rankLiteral [ "," ] ">"
            | "dyn" ( contract | "(" contract { "+" contract } ")" )
-           | "(" type ")"
+           | "[" type [ ";" ] "]"
+           | "{" type ":" type "}"
+           | "(" [ type [ "," [ type { "," type } [ "," ] ] ] ] ")"
            | "fn" [ "<" typeParameter { "," typeParameter } [ "," ] ">" ] "(" [ parameter { "," parameter } [ "," ] ] ")" "->" type
 parameter  = [ "lazy" ] type
 typeParameter = name [ ":" contract { "+" contract } ]
 contract   = [ module "." ] name
 ```
 
-Use named types in all type positions, including generic arguments and
-receivers. Examples: `Array<Option<i64>>`, `HashMap<String, Array<i64>>`,
-`Matrix<i64>`, `Tuple<i64, Bool>`, `Tuple<i64>` and `Unit`.
-Parentheses group a single type. Literal syntax belongs to expressions:
-`let p: Tuple<i64> = (1,)` and `let u: Unit = ()`.
-
-Write `Option<T>` for an optional type; postfix `?` propagates failure in
-an expression. `fn() -> Option<T>` returns an Option, whereas
-`Option<fn() -> T>` is an optional callable. A function result consumes a
-full type expression: `fn(i64) -> i64 | None` returns a union, while
+Examples: i64, [i64?], {String: [i64?]}, (i64, Bool), i64 | None,
+fn(lazy i64) -> String, (fn(i64) -> i64) | None.
+The collection and Option shorthand is normalized to the existing named type
+constructors: `[T]` = `Array<T>`, `[T;]` = `Matrix<T>`, `{K: V}` = `HashMap<K,V>`,
+`(A, B)` = `Tuple<A,B>`, `T?` = `Option<T>`.
+`Tensor<T,1>` and `Tensor<T,2>` also resolve to `Array<T>` and `Matrix<T>`,
+respectively. These spellings do not introduce new runtime types or nullable references.
+`[T;]` denotes a rectangular rank-two Matrix, not a fixed-length Array.
+`[[T]]` remains an Array of Arrays. `[T; N]` is not a type annotation.
+`()` denotes Unit, `(T)` groups, and `(T,)` denotes a singleton tuple.
+Postfix `?` binds more tightly than union: `T? | U` differs from `(T | U)?`.
+Repeated suffixes nest Option rather than flattening it. A function result
+consumes a full type expression, so `fn()->T?` returns Option while
+`(fn()->T)?` is an optional callable. In value expressions `?` is still
+propagation. Likewise, `fn(i64) -> i64 | None` returns a union, while
 `(fn(i64) -> i64) | None` is a union of a function and `None`. Editor
 hover text and module signatures use `|` and retain these parentheses.
 `Tensor<T, 1>` and `Tensor<T, 2>` normalize to Array and Matrix respectively. Fixed ranks range from 0 through 64. `Tensor<T>` has runtime rank. `rank()` and `size()` are available for Array, Matrix and
 Tensor. The latter counts logical elements, including broadcast repetitions.
 Angle brackets delimit type parameters and arguments. For example,
 `fn id<T>(x: T) -> T { x }` declares a generic function and `id<i64>(42)`
-selects its type argument. Use `fs[i](42)` to call an indexed value.
+selects its type argument. In declarations (`fn id <T>`) and type annotations
+(`Array <i64>`) there is no competing comparison, so a gap is harmless.
+In an expression the opening `<` must touch the callee: `id <i64>(42)`
+parses as comparisons, and `fmt` preserves that distinction. Ordinary
+comparisons such as `x<y` do not have a complete call suffix.
+
+A call result or an indexed callable can also take explicit type arguments:
+
+```monkey
+fn make() -> fn<T>(T)->T { fn<U>(x: U) -> U { x } }
+let fns = (make(), make());
+((make())<String>("a"), fns[0]<i64>(42))
+```
+
+For a call result or index with **multiple** explicit type arguments,
+write a final comma before `>`: `make()<i64, Bool,>(42, true)`. Without
+it, `[one()<x,y>(0)]` still means `[one() < x, y > (0)]`, two comparisons.
+This also applies inside a call's argument list. A single type such as
+`Tuple<i64,Bool>` has no outer separator. Named calls and field selections
+keep their existing optional trailing comma.
+
+The callee is evaluated once before its arguments. Use `fs[i](42)` for an
+ordinary indexed call. A constant in-range tuple index is definite. An Array
+or HashMap lookup can be missing: handle `None` before calling, even with
+explicit type arguments. There is no implicit unwrap.
 Quantified callable types such as `fn<T>(T) -> T` may occur in annotations.
 A type parameter may have a named [interface bound](interface-constraints.md),
 for example `fn<T: Reader>(T) -> i64`.
@@ -373,6 +425,73 @@ let mut n = 0;
 let twice = fn(lazy x) { x + x };
 twice(n = n + 1); // 3; n is now 2
 ```
+
+### Deferred cleanup
+
+Inside a function, `defer` registers a call or block for the end of the
+**current block**, not necessarily the end of the function. The statement
+and its cleanup have type Unit. If an operation returns a Result, handle
+it explicitly inside a cleanup block or wrapper function. A standalone
+statement in a cleanup block cannot implicitly discard a Result, even
+when the block ends with `()`.
+
+```monkey
+fn demo() {
+    let mut x = 1;
+    defer print(x);
+    defer {
+        print(x);
+        print("done");
+    }
+    x = 2;
+    ()
+}
+demo() // prints 2, done, 1 on separate lines
+```
+
+- `defer f(args)` evaluates the callee (including any receiver) and eager
+  arguments once, in normal order, **at registration**. Only the outer call
+  is postponed. A `lazy` parameter retains its usual by-name behavior. If
+  evaluation exits before registration completes, the call is not queued.
+- `defer { statements }` registers one cleanup. Its statements run in source
+  order **at exit**, with normal closure capture. A `return`, `break`,
+  `continue` or `?` cannot transfer control out of this block. An inner
+  function or loop can still handle its own control transfers.
+- Registration is a statement, not an expression. Top-level registration,
+  `defer x = 1` and `defer cleanup()?` are invalid. Call a function named
+  `defer` with `defer(x)`. `defer (fn() { print(1) })()` registers the
+  closure call; `defer(fn() { print(1) })()` calls a function named `defer`
+  and then calls its result. Prefer a block to avoid this ambiguity.
+  Macros expand before execution, so place a macro invocation inside a
+  deferred block rather than registering it as a runtime call.
+
+```monkey
+fn visit() {
+    for i in range(3) {
+        defer print(i);
+        if i == 0 { continue }
+        if i == 1 { break }
+    }
+    print("after")
+}
+visit() // prints 0, 1, after
+```
+
+Each executed block (including a branch, match arm or loop iteration) runs
+its registrations exactly once, last first. Normal completion, `return`,
+propagation of `None` or `Err`, and loop transfers unwind only the blocks
+being left, innermost first. Evaluate the result before running cleanups;
+their Unit results do not replace it.
+
+Runtime errors also unwind pending cleanups. A failing cleanup does not
+skip other registrations. The original runtime error, or the first cleanup
+failure if there was none, is reported first. Later failures follow at
+their own source locations. `defer` is not an ownership check or a guarantee
+against nontermination or forced process termination. Cleanup code runs
+synchronously with the same host capabilities and call limits as ordinary
+code. The VM bounds pending registrations and saved operands. Neither
+engine provides a separate time or instruction budget for cleanup. A host
+that terminates execution cannot rely on pending cleanups to run.
 
 ### Functions
 
@@ -629,7 +748,7 @@ functions, loops, operators, macros and builtin callbacks. They carry
 kind, message, location and entered user-function/macro call frames ordered
 innermost first. Operand errors preserve their original location and stack.
 The host distinguishes syntax, macro, runtime and IO diagnostics from values.
-Direct calls to module-loading builtins also trace their import call sites.
+Import statements also trace their source locations.
 No Go panic is a language-level failure mechanism. A failed submission does
 not roll back earlier executed statements or registered macro definitions.
 A parse failure prevents runtime evaluation and macro registration.
@@ -668,7 +787,7 @@ at most 16 MiB per operation. Read returns Ok(text); write returns Ok(byte
 count). Recoverable failures return Err(stable code), never raw OS paths or
 error strings. [Binary file operations](standard-library.md#binary-files)
 in `std:fs` use the same grants with a 1 MiB limit, preserve arbitrary bytes
-as `Array<u8>` and require checked execution. Writes are non-atomic. Grant only a
+as `[u8]` and require checked execution. Writes are non-atomic. Grant only a
 trusted, dedicated directory.
 
 input() / input(prompt) uses the session's single shared line reader. It
@@ -703,11 +822,38 @@ export fn add(a, b) { a + b }
 
 ```monkey
 // main.mk (run with --module-root .)
-let math = import("math.mk");
+import math;
 print(math["add"](20, 22)); // 42
 ```
 
-In checked code, `import(path)` requires one string-literal path. It accepts
+```ebnf
+importStmt = ( "import" path [ "as" name ] | "import" string "as" name
+             | "from" ( path | string ) "import" name [ "as" name ] ) ( newline | ";" )
+path       = name { "." name }
+```
+
+Imports introduce immutable bindings in the current scope. `import a.b`
+binds `b` to the module at `a/b.mk`. A leading `std.` selects an embedded
+module (`std.math` becomes `"std:math"`), which requires checked execution.
+`as` overrides the default name. A quoted path is used as written, without
+adding `.mk`, and requires an alias for a whole-module import:
+`import "../foo.mk" as foo;`.
+
+`from utils import n` binds one exported value, not the module. Both
+`from utils import n as x` and `from "utils.mk" import n as x` bind it
+as `x`. Types, wildcards and lists are not supported. Unchecked code
+selects `utils["n"]` from the export map; checked code uses `utils.n`
+on the namespace.
+
+**Migration:** The old `import(...)` expression no longer loads modules.
+Replace a call that loaded `lib.mk` into `m` with `import lib as m;`.
+For an inline call, bind the module locally first, then use the binding:
+`import std.math as math; math.sqrt(4.0)`. End each import statement with
+a newline or semicolon. Statements invoke the builtin directly, even if a
+user-defined function named `import` is in scope. That function remains
+callable like any other function.
+
+Checked imports accept
 [embedded module names](standard-library.md#embedded-monkey-modules) and,
 when a module root is supplied, rooted relative `.mk` file paths.
 The reserved `std:` prefix never resolves to a host file. Loading a file
@@ -745,7 +891,7 @@ and source initialization errors terminate the current submission. Imports
 are source dependencies rather than general file-read Results. A syntax
 or macro failure in an imported module retains its first diagnostic and
 source location; runtime failures retain their original source and stack.
-Direct import call sites add frames; callback-invoked imports use the
+Import statements add frames; callback-invoked imports use the
 ordinary callback diagnostic contract. Plain `check` parses and expands the
 supplied source and rejects unresolved holes. With `--types` the checker resolves granted
 literal-path imports and checks an immutable export namespace. Checked
@@ -820,7 +966,11 @@ m[:, 2:1]       // Matrix(3, 0)
 
 The interpreter in both modes and the checked VM support these bracket slices.
 Array, Matrix and Tensor also expose `sliceAxis(axis,start,stop)`.
-Step syntax, mixed coordinate/range pairs, slice assignment and constant
+For non-unit steps, iterate `range(start, stop, step)` and explicitly
+handle missing indices. Unlike a clipped slice, this visits the specified
+indices, including out-of-bounds ones. `sliceAxis` selects one contiguous
+axis and is not a stride operation either. Step syntax, mixed
+coordinate/range pairs, slice assignment and constant
 folding of bracket slices are unsupported. For the verifier's separate
 `sliceAxis` subset see [SMT verification](verification.md).
 

@@ -92,7 +92,7 @@ func TestIncrementalEditing(t *testing.T) {
 
 func TestCompletionAfterFullReplacement(t *testing.T) {
 	open := openText("42")
-	edit := documentMessage("didChange", fields{"version": 2}, fields{"contentChanges": []change{{Text: new(`let s=import("std:test");s.`)}}})
+	edit := documentMessage("didChange", fields{"version": 2}, fields{"contentChanges": []change{{Text: new(`import std.test as s;s.`)}}})
 	out := exchange(t, initialize, open, edit, ask("completion", position{0, 200}), shutdown, exit)
 	if len(diagnostics(t, out[2])) == 0 {
 		t.Fatal(out)
@@ -108,7 +108,7 @@ func TestCompletionAfterFullReplacement(t *testing.T) {
 
 func TestNoImplicitWorkspace(t *testing.T) {
 	out := exchange(t, `{"jsonrpc":"2.0","method":"initialize","params":{"rootUri":"file:///"},"id":1}`,
-		openText(`print("no execution");import("file.mk")`), shutdown, exit)
+		openText(`print("no execution");import file as file;`), shutdown, exit)
 	p := diagnostics(t, out[1])
 	if !strings.Contains(p[0].(fields)["message"].(string), "module loading is disabled") {
 		t.Fatal(out)

@@ -137,7 +137,7 @@ func TestBuiltinsAndModuleClassification(t *testing.T) {
 		Builtins:  evaluator.BuiltinNames(),
 		Externals: []semantic.External{{Name: "external", Module: true}},
 	})
-	result := accepted(t, "let math = import(\"math.mk\"); external; math; let len = 3; len", state)
+	result := accepted(t, "import math; external; math; let len = 3; len", state)
 	math := declarationAt(t, result, 0)
 	if math.Kind != semantic.ModuleBinding {
 		t.Fatal("module namespace not identified")
