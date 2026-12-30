@@ -62,6 +62,7 @@ type Result struct {
 	Imports     map[*ast.CallExpression]*types.Type // resolved static imports, including forward references
 	Type        *types.Type
 	Diagnostics []diagnostic.Diagnostic
+	Holes       []TypedHole // in source order, even though an incomplete program has no Next
 	Warnings    []diagnostic.Diagnostic // Non-fatal, separate from the execution gate.
 	Operations  map[*ast.InfixExpression]types.Operation
 	CallModes   map[*ast.CallExpression][]semantic.ArgumentMode
@@ -84,6 +85,7 @@ type Result struct {
 }
 
 type checker struct {
+	deferDiscards      []*ast.ExpressionStatement
 	usedNoneBindings map[semantic.BindingID]bool
 	methodBounds map[*ast.TypeExpression]methodBound
 	imports ImportResolver
@@ -104,6 +106,7 @@ type checker struct {
 	order              []ast.Node
 	solver             types.Solver
 	pendingOperators   []pendingOperator
+	holes              map[*ast.HoleExpression]TypedHole
 	returnUses         *returnUses
 	exitHints          recursiveExitHints
 	inputShapes        map[inputKey]*types.Type
@@ -119,6 +122,7 @@ type checker struct {
 }
 
 type returns struct {
+	deferBody bool
 	contract bool
 	expected *types.Type
 	values   []*types.Type
@@ -199,6 +203,7 @@ func (r *memberModeReconciliation) checkPass(program *ast.Program, previous *Sta
 	normal := c.statements(program.Statements, ret)
 	result.Type = c.join(append(ret.values, normal)...)
 	c.finishOperators()
+	c.reportHoles()
 	c.finish()
 	r.exits.found = c.exitHints.found
 	if !maps.Equal(r.exits.known, r.exits.found) {
@@ -269,6 +274,7 @@ func (c *checker) finish() {
 		}
 		c.nodes[node] = resolved
 	}
+	c.checkDeferDiscards()
 	for id, typ := range c.bindings {
 		c.bindings[id] = c.solver.Resolve(typ)
 	}
@@ -363,7 +369,7 @@ func (r *Result) FunctionTemplate(fn *ast.FunctionLiteral) *types.Type {
 // explicit receiver for user methods and interface calls.
 func (r *Result) CallSignature(node *ast.CallExpression) *types.Type {
 	if !canLower(r) {return nil}
-	return r.callSignatures[node]
+	return r.Analysis.Calls[node].Signature
 }
 
 // AssociatedLayout identifies an owner selected independently of a callable signature.

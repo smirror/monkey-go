@@ -77,8 +77,8 @@ func TestProgramArgumentsAreNotGrantFlags(t *testing.T) {
 }
 
 func TestStandardFileRoundTrip(t *testing.T) {
-	const src = `let fs=import("std:fs")
-let bytes=import("std:bytes")
+	const src = `import std.fs as fs
+import std.bytes as bytes
 fn go()->Result<String,String>{
     let raw=fs.readBytes("input.bin")?
     let mut next=raw
@@ -107,8 +107,8 @@ print(go())`
 func TestStandardFilesInIsolatedTests(t *testing.T) {
 	dir := t.TempDir()
 	original := putModule(t, dir, "case.bin", "original")
-	program := writeProgram(t, `let fs=import("std:fs")
-let t=import("std:test")
+	program := writeProgram(t, `import std.fs as fs
+import std.test as t
 fn test_write()->Result<Unit,String>{
     let data:[u8]=[0,255]
     t.equal(fs.writeBytes("case.bin",data)?,2)?

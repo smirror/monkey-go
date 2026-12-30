@@ -215,7 +215,7 @@ func (e *encoder) collectionMethod(n *ast.CallExpression, field *ast.FieldExpres
 		if err != nil {
 			return term{}, err
 		}
-		return e.tensorMap(n, receiver, t)
+		return e.tensorMap(n, receiver, t, env)
 	}
 	values, err := e.methodArguments(n, env)
 	if err != nil {

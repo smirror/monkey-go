@@ -1,3 +1,7 @@
+export let encodeUTF8 = bytesEncodeUTF8
+export let decodeUTF8 = bytesDecodeUTF8
+export let sha256 = bytesSHA256
+
 export fn u32LE(x: u32) -> [u8] {
     let high = x / 65536;
     [u8(x % 256), u8(x / 256 % 256), u8(high % 256), u8(high / 256)]
@@ -21,7 +25,3 @@ export fn readU32LE(b: [u8]) -> u32? {
 export fn readU32BE(b: [u8]) -> u32? {
     if b.len() == 4 { assembleU32(b, 3, 2, 1, 0) } else { none() }
 }
-
-export let encodeUTF8 = bytesEncodeUTF8
-export let decodeUTF8 = bytesDecodeUTF8
-export let sha256 = bytesSHA256

@@ -2,7 +2,7 @@ package conformance
 
 import "testing"
 
-const timeModule = `let t=import("std:time");`
+const timeModule = `import std.time as t;`
 
 func TestStandardDates(t *testing.T) {
 	for _, tc := range []struct{ expr, want string }{
@@ -40,11 +40,11 @@ func TestTimeArithmetic(t *testing.T) {
 
 func TestTimeIdentity(t *testing.T) {
 	run := checkedPair(t, Case{Name: t.Name(), Entry: "main.mk", Modules: map[string]string{
-		"clock.mk": `let t=import("std:time");let epoch=t.Instant{unixSeconds:0};{"epoch":epoch}`,
+		"clock.mk": `import std.time as t;let epoch=t.Instant{unixSeconds:0};{"epoch":epoch}`,
 	}})
 	for _, src := range []string{
-		timeModule + `let start:t.Instant=import("clock.mk").epoch;t.formatInstant(start,t.utc)`,
-		`import("std:time").formatInstant(start,t.utc)`,
+		timeModule + `import clock as clock;let start:t.Instant=clock.epoch;t.formatInstant(start,t.utc)`,
+		`from std.time import formatInstant;formatInstant(start,t.utc)`,
 	} {
 		got := run(Step{File: "main.mk", Source: src})
 		if got.Value == nil || got.Value.Inspect != "Ok(1970-01-01T00:00:00Z)" {

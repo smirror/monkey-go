@@ -50,7 +50,7 @@ func TestIntrinsicImplActivation(t *testing.T) {
 		"sizes.mk": sized + sizeOf + `impl String:Sized{};{"Sized":Sized,"size":size}`,
 		"other.mk": sized + sizeOf + `{"Sized":Sized,"size":size}`,
 	}})
-	first := run(Step{File: "main.mk", Source: `let api=import("sizes.mk");let x:dyn api.Sized="雪";api.size("abc")`})
+	first := run(Step{File: "main.mk", Source: `import sizes as api;let x:dyn api.Sized="雪";api.size("abc")`})
 	if first.Value == nil || first.Value.Inspect != "3" {
 		t.Fatal(first)
 	}
@@ -58,7 +58,7 @@ func TestIntrinsicImplActivation(t *testing.T) {
 	if got.Value == nil || got.Value.Inspect != "(1, 1)" {
 		t.Fatal(got)
 	}
-	bad := run(Step{File: "later.mk", Source: `let second=import("other.mk");print(0);second.size("abc")`})
+	bad := run(Step{File: "later.mk", Source: `import other as second;print(0);second.size("abc")`})
 	assertImplFailure(t, bad, "missing explicit impl")
 	foreign := run(Step{File: "last.mk", Source: `impl Array<i64>:api.Sized{}`})
 	assertImplFailure(t, foreign, "only the module declaring")

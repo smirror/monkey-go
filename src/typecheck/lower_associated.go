@@ -14,12 +14,10 @@ func (l interpreterLowering) associatedIdentifier(field *ast.FieldExpression, id
 	return out
 }
 
-func (l interpreterLowering) associatedCall(n *ast.CallExpression, field *ast.FieldExpression) *ast.CallExpression {
-	if field == nil {
-		return nil
-	}
+func (l interpreterLowering) associatedCall(n *ast.CallExpression, call semantic.Call) *ast.CallExpression {
+	field := call.Field()
 	out := *n
-	if id := l.result.associatedValues[field]; id != 0 {
+	if id := call.Binding; id != 0 {
 		out.Function = l.associatedIdentifier(field, id)
 	} else if owner := l.result.importedAssociated[field]; owner != "" {
 		callee := *field
@@ -28,7 +26,7 @@ func (l interpreterLowering) associatedCall(n *ast.CallExpression, field *ast.Fi
 	} else {
 		return nil
 	}
-	out.CheckedSignature = l.result.callSignatures[n]
+	out.CheckedSignature = call.Signature
 	if layout := l.result.AssociatedLayout(field); layout != nil {
 		specialized := &ast.SpecializedExpression{Value: out.Function, Signature: out.CheckedSignature, Owner: layout}
 		ast.SetSpan(specialized, field.Span())

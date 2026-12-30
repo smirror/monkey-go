@@ -17,7 +17,7 @@ func (e *encoder) statementExpression(node ast.Expression, env bindings, allowSt
 		return e.statementValue(node, env, allowState)
 	}
 	arithmetic := token.CompoundOperator(n.Operator)
-	if !allowState || e.maxLoopIterations==0 { return term{}, unsupported(n, "assignment requires explicit local-state verification") }
+	if !allowState || !e.localState() { return term{}, unsupported(n, "assignment requires explicit local-state verification") }
 	path:=ast.AssignmentPathOf(n.Left)
 	if path.Root==nil {return term{},unsupported(n,"unsupported assignment path")}
 	ref:=e.analysis.References[path.Root]

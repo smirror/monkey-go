@@ -113,7 +113,7 @@ func TestDenseModuleAcrossSubmissions(t *testing.T) {
 	c := Case{Name: "dense module", Entry: "entry.mk", Modules: map[string]string{
 		"grid.mk": `fn make()->Tensor<i64>{[1,2;3,4]};fn add(x:i64){x+1};fn narrow<T>(v:Tensor<T>)->Option<Matrix<T>>{Tensor.narrow<Matrix<T>>(v)};{"make":make,"narrow":narrow,"add":add}`,
 	}, Steps: []Step{
-		{File: "entry.mk", Source: `let lib=import("grid.mk");let mut grid=lib.make();let old=grid;lib.add(41)`, Want: Outcome{Value: &Value{"INTEGER", "42"}}},
+		{File: "entry.mk", Source: `import grid as lib;let mut grid=lib.make();let old=grid;lib.add(41)`, Want: Outcome{Value: &Value{"INTEGER", "42"}}},
 		{File: "entry.mk", Source: `grid[0,1]+=40;lib.narrow(grid)`, Want: Outcome{Value: &Value{"OPTION", "Some([1, 42; 3, 4])"}}},
 		{File: "entry.mk", Source: `(old.get(0,1),grid.shape(),grid[0,1])`, Want: Outcome{Value: &Value{"TUPLE", "(Some(2), [2, 2], 42)"}}},
 	}}

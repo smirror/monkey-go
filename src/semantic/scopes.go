@@ -3,6 +3,7 @@ package semantic
 import (
 	"maps"
 	"monkey-go/src/ast"
+	"strings"
 )
 
 type scope struct {
@@ -45,6 +46,26 @@ func (s *scope) resolve(symbol ast.Symbol) (BindingID, bool) {
 		return s.root().find(ast.Symbol{Name: symbol.Name})
 	}
 	return 0, false
+}
+
+// Snapshot lexical names without recording reads, captures or builtin fallbacks.
+func (r *resolver) holeScope(ctx context) map[string]BindingID {
+	visible := make(map[string]BindingID)
+	for s := ctx.scope; s != nil; s = s.outer {
+		for symbol, id := range s.names {
+			if symbol.Context != nil || strings.HasPrefix(symbol.Name, "$") {
+				continue // macro-private or generated binding
+			}
+			if _, nearer := visible[symbol.Name]; !nearer {
+				visible[symbol.Name] = id
+			}
+		}
+	}
+	// Even a path-dependent name hides an outer declaration.
+	maps.DeleteFunc(visible, func(_ string, id BindingID) bool {
+		return id == 0 || (ctx.contract && r.result.Bindings[id].Kind != ParameterBinding)
+	})
+	return visible
 }
 
 func (s *scope) fork() *scope {
