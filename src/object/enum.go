@@ -9,9 +9,9 @@ import (
 // Enum owns an immutable ordered payload and its nominal declaration/tag.
 // Payload types are checked by the source type checker, as for Record.
 type Enum struct {
-	layout *types.Type
+	layout  *types.Type
 	variant string
-	values []Object
+	values  []Object
 }
 
 func NewEnum(layout *types.Type, variant string, values []Object) (*Enum, bool) {

@@ -1,61 +1,72 @@
 package typecheck
 
 import (
- "monkey-go/src/ast"
- "monkey-go/src/semantic"
- "monkey-go/src/types"
+	"monkey-go/src/ast"
+	"monkey-go/src/semantic"
+	"monkey-go/src/types"
 )
 
-type associatedSource struct{
+type associatedSource struct {
 	identity types.ID
-	layout *types.Type
-	imports []*types.Type
+	layout   *types.Type
+	imports  []*types.Type
 }
 
-func (c *checker) resolveAssociatedSource(qualifier *ast.TypeExpression)(associatedSource,bool){
-	if qualifier==nil {return associatedSource{},false}
-	family,layout,imports,failed:=c.associatedQualifier(qualifier)
-	source:=associatedSource{imports:imports}
-	if failed {return source,true}
-	if family!=nil {source.identity=family.ID()} else if layout!=nil {
-		source.identity=layout.NominalIdentity()
-		source.layout=layout
+func (c *checker) resolveAssociatedSource(qualifier *ast.TypeExpression) (associatedSource, bool) {
+	if qualifier == nil {
+		return associatedSource{}, false
 	}
-	return source,false
+	family, layout, imports, failed := c.associatedQualifier(qualifier)
+	source := associatedSource{imports: imports}
+	if failed {
+		return source, true
+	}
+	if family != nil {
+		source.identity = family.ID()
+	} else if layout != nil {
+		source.identity = layout.NominalIdentity()
+		source.layout = layout
+	}
+	return source, false
 }
 
-func (c *checker) associatedQualifier(q *ast.TypeExpression)(*types.Nominal,*types.Type,[]*types.Type,bool){
-	if q.Qualifier.Literal!=""{
-		entry,ok:=c.moduleType(q)
-		if !ok {return nil,nil,nil,true}
-		namespace:=c.solver.Resolve(c.bindings[c.result.Analysis.TypeQualifiers[q]])
-		return entry.Generic,entry.Closed,[]*types.Type{namespace},false
+func (c *checker) associatedQualifier(q *ast.TypeExpression) (*types.Nominal, *types.Type, []*types.Type, bool) {
+	if q.Qualifier.Literal != "" {
+		entry, ok := c.moduleType(q)
+		if !ok {
+			return nil, nil, nil, true
+		}
+		namespace := c.solver.Resolve(c.bindings[c.result.Analysis.TypeQualifiers[q]])
+		return entry.Generic, entry.Closed, []*types.Type{namespace}, false
 	}
-	name:=q.Token.Literal
+	name := q.Token.Literal
 	var imports []*types.Type
-	for _,ns:=range c.moduleImports {imports=append(imports,ns)}
-	return c.genericTypes[name],c.declaredTypes[name],imports,false
+	for _, ns := range c.moduleImports {
+		imports = append(imports, ns)
+	}
+	return c.genericTypes[name], c.declaredTypes[name], imports, false
 }
 
-func (c *checker) lookupAssociated(field *ast.FieldExpression,source associatedSource)(*types.Type,semantic.BindingID){
-	id:=c.associated[methodKey{source.identity,field.Name.Literal}]
-	if id!=0{
-		c.result.associatedValues[field]=id
-		return c.solver.Resolve(c.bindings[id]),id
+func (c *checker) lookupAssociated(field *ast.FieldExpression, source associatedSource) (*types.Type, semantic.BindingID) {
+	id := c.associated[methodKey{source.identity, field.Name.Literal}]
+	if id != 0 {
+		c.result.associatedValues[field] = id
+		return c.solver.Resolve(c.bindings[id]), id
 	}
-	for _,ns:=range source.imports{
-		if typ:=importedAssociatedType(ns,source.identity,field.Name.Literal);typ!=nil {
-			c.result.importedAssociated[field]=source.identity
-			return typ,0
+	for _, ns := range source.imports {
+		if typ := importedAssociatedType(ns, source.identity, field.Name.Literal); typ != nil {
+			c.result.importedAssociated[field] = source.identity
+			return typ, 0
 		}
 	}
-	return nil,0
+	return nil, 0
 }
 
-func importedAssociatedType(ns *types.Type,owner types.ID,name string)*types.Type{
-	for _,member:=range ns.PublicModuleMembers().Associated{
-		if member.Owner==owner && member.Name==name {return member.Type}
+func importedAssociatedType(ns *types.Type, owner types.ID, name string) *types.Type {
+	for _, member := range ns.PublicModuleMembers().Associated {
+		if member.Owner == owner && member.Name == name {
+			return member.Type
+		}
 	}
 	return nil
 }
-

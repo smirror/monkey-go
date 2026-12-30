@@ -42,23 +42,23 @@ func RunWithModules(in io.Reader, out, errOut io.Writer, modules engine.ModuleOp
 func RunWithOptions(in io.Reader, out, errOut io.Writer, options engine.Options) bool {
 	lines := programio.NewLines(in)
 	options.Stdout, options.Stdin = out, lines
-	return runWithExecution(lines,replSession{execution:engine.NewSession(options),out:out,errOut:errOut})
+	return runWithExecution(lines, replSession{execution: engine.NewSession(options), out: out, errOut: errOut})
 }
 
 // RunWithVM selects the checked persistent bytecode backend. The same
 // multiline input and diagnostic loop is shared with the interpreter.
-func RunWithVM(in io.Reader,out,errOut io.Writer)bool{
-	return RunWithVMModules(in,out,errOut,engine.ModuleOptions{})
+func RunWithVM(in io.Reader, out, errOut io.Writer) bool {
+	return RunWithVMModules(in, out, errOut, engine.ModuleOptions{})
 }
 
-func RunWithVMModules(in io.Reader,out,errOut io.Writer,modules engine.ModuleOptions)bool{
-	lines:=programio.NewLines(in)
-	session:=vmrepl.NewSessionWithModules(vm.Options{Stdout:out,Stdin:lines},modules)
-	return runWithExecution(lines,replSession{execution:session,out:out,errOut:errOut})
+func RunWithVMModules(in io.Reader, out, errOut io.Writer, modules engine.ModuleOptions) bool {
+	lines := programio.NewLines(in)
+	session := vmrepl.NewSessionWithModules(vm.Options{Stdout: out, Stdin: lines}, modules)
+	return runWithExecution(lines, replSession{execution: session, out: out, errOut: errOut})
 }
 
-func runWithExecution(lines *programio.Lines,session replSession)bool{
-	out:=session.out
+func runWithExecution(lines *programio.Lines, session replSession) bool {
+	out := session.out
 	var input strings.Builder
 	for {
 		source, done, err := nextREPLSource(lines, out, &input)
@@ -76,7 +76,9 @@ func runWithExecution(lines *programio.Lines,session replSession)bool{
 }
 
 type replSession struct {
-	execution   interface{Execute(string,string)engine.Result}
+	execution interface {
+		Execute(string, string) engine.Result
+	}
 	out, errOut io.Writer
 	submission  int
 }

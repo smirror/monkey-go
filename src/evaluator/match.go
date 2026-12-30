@@ -16,10 +16,16 @@ func evalMatchExpression(node *ast.MatchExpression, env *object.Environment) obj
 		if failure != nil {
 			return failure
 		}
-		if !matched { continue }
+		if !matched {
+			continue
+		}
 		matched, failure = evalMatchGuard(arm.Guard, local)
-		if failure != nil { return failure }
-		if matched { return eval(arm.Body, local) }
+		if failure != nil {
+			return failure
+		}
+		if matched {
+			return eval(arm.Body, local)
+		}
 	}
 	return newError("non-exhaustive match")
 }
@@ -42,7 +48,7 @@ func matchValue(pattern *ast.Pattern, value object.Object, env *object.Environme
 	case ast.EnumPattern:
 		return matchEnum(pattern, value, env)
 	case ast.StructPattern:
-		return matchStruct(pattern,value,env)
+		return matchStruct(pattern, value, env)
 	default:
 		return false, nil
 	}

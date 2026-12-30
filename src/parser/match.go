@@ -52,7 +52,9 @@ func (p *Parser) parseMatchArm() (ast.MatchArm, bool) {
 		return ast.MatchArm{}, false
 	}
 	guard, ok := p.parseMatchGuard()
-	if !ok { return ast.MatchArm{}, false }
+	if !ok {
+		return ast.MatchArm{}, false
+	}
 	if !p.expectPeek(token.FAT_ARROW) {
 		return ast.MatchArm{}, false
 	}
@@ -104,7 +106,9 @@ func (p *Parser) parsePatternAtom(pattern *ast.Pattern) bool {
 }
 
 func (p *Parser) parseNamedPattern(pattern *ast.Pattern) bool {
-	if p.structPatternStart(){return p.parseStructPattern(pattern)}
+	if p.structPatternStart() {
+		return p.parseStructPattern(pattern)
+	}
 	if p.peekTokenIs(token.DOT) || p.peekTokenIs(token.LT) {
 		return p.parseEnumPattern(pattern)
 	}

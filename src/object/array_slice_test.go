@@ -77,7 +77,7 @@ func assertSliceUpdates(t *testing.T, base, wide *Array) {
 }
 
 type sliceExpectation struct {
-	length int
+	length      int
 	first, last int64
 }
 

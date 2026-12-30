@@ -60,4 +60,3 @@ func TestInvalidFixedTensor(t *testing.T) {
 		t.Fatal("invalid element accepted")
 	}
 }
-
