@@ -48,7 +48,11 @@ func (e *encoder) equalAcross(a *types.Type,av string,b *types.Type,bv string)(s
 			equal=append(equal,part)
 		}
 		return all(equal...),nil
-	case types.Array:
+	case types.Array, types.HashMap:
+		if e.layouts[a.ID()].recursive || e.layouts[b.ID()].recursive {
+			return "",fmt.Errorf("cross-type equality within recursive collection storage is unsupported")
+		}
+		if a.Kind()==types.HashMap{return e.equalMapsAcross(a,av,b,bv)}
 		return e.equalArraysAcross(a,av,b,bv)
 	case types.Tensor:
 		left,right:=e.sequenceLayout(term{av,"true",a}),e.sequenceLayout(term{bv,"true",b})
@@ -59,8 +63,6 @@ func (e *encoder) equalAcross(a *types.Type,av string,b *types.Type,bv string)(s
 		al,bl:=e.layouts[a.ID()],e.layouts[b.ID()]
 		equal,err:=e.equalArraysAcross(al.variants[0][2],al.field(0,2,av),bl.variants[0][2],bl.field(0,2,bv));if err!=nil{return "",err}
 		return all(app("=",al.field(0,0,av),bl.field(0,0,bv)),app("=",al.field(0,1,av),bl.field(0,1,bv)),equal),nil
-	case types.HashMap:
-		return e.equalMapsAcross(a,av,b,bv)
 	default:return "",fmt.Errorf("unsupported equality between %s and %s",a,b)
 	}
 }
