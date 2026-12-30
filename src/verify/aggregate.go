@@ -10,14 +10,20 @@ type layout struct {
 	name string
 	variants [][]*types.Type
 	recursive bool
+	codecs map[types.ID]collectionCodec
 }
 
 func (l layout) ctor(v int) string { return fmt.Sprintf("%sc%d",l.name,v) }
 func (l layout) selector(v,f int) string { return fmt.Sprintf("%sf%d",l.ctor(v),f) }
 func (l layout) test(v int,value string) string { return app("(_ is "+l.ctor(v)+")",value) }
-func (l layout) field(v,f int,value string) string { return app(l.selector(v,f),value) }
+func (l layout) field(v,f int,value string) string {
+	out:=app(l.selector(v,f),value)
+	if len(l.codecs)>0 {return l.codec(v,f).unpack(out)}
+	return out
+}
 func (l layout) construct(v int,values []string) string {
 	if len(values)==0 { return l.ctor(v) }
+	if len(l.codecs)>0 {values=l.packFields(v,values)}
 	return app(l.ctor(v),values...)
 }
 
@@ -128,6 +134,10 @@ func (e *encoder) registerArray(t *types.Type) error {
 		if !types.Concrete(t) {return fmt.Errorf("open array type")}
 		if err:=e.register(t.Arguments()[0]);err!=nil {return err}
 		if e.layouts==nil {e.layouts=make(map[types.ID]layout)}
+		if e.pending[e.registering[t.ID()]].recursive {
+			e.registerStorage(t,[][]*types.Type{nil,{t.Arguments()[0],t}})
+			return nil
+		}
 		e.layouts[t.ID()]=layout{name:app("Seq",e.sort(t.Arguments()[0]))}
 		return nil
 }
@@ -160,12 +170,12 @@ func (e *encoder) valid(t *types.Type,value string) (string,error) {
 	case types.Boolean: return "true",nil
 	case types.Unit: return value,nil
 	case types.Never: return "false",nil
-	case types.HashMap: return e.validMap(t,value)
-	case types.Array: return e.validSequence(t,value)
 	case types.Tensor,types.Matrix: return e.validDense(t,value)
 	}
 	l:=e.layouts[t.ID()]
 	if l.recursive {return app("ok"+l.name,value),nil}
+	if t.Kind()==types.HashMap {return e.validMap(t,value)}
+	if t.Kind()==types.Array {return e.validSequence(t,value)}
 	return e.validFields(l,value)
 }
 
@@ -204,13 +214,8 @@ func (e *encoder) equalComposite(t *types.Type, a, b string) (string, error) {
 	if identityOnly(t) || e.openDynamic(t) {
 		return app("=", a, b), nil
 	}
-	switch t.Kind() {
-	case types.Union:
+	if t.Kind() == types.Union {
 		return e.equalAcross(t, a, t, b)
-	case types.HashMap:
-		return e.equalMap(t, a, b)
-	case types.Array:
-		return e.equalSequence(t, a, b)
 	}
 	l:=e.layouts[t.ID()]
 	if l.recursive {
@@ -218,6 +223,8 @@ func (e *encoder) equalComposite(t *types.Type, a, b string) (string, error) {
 		// The recursive branch also equates e.g. -0.0 and 0.0.
 		return app("or", app("=",a,b), app("eq"+l.name,a,b)),nil
 	}
+	if t.Kind()==types.HashMap {return e.equalMap(t,a,b)}
+	if t.Kind()==types.Array {return e.equalSequence(t,a,b)}
 	return e.equalFields(l,a,b)
 }
 
