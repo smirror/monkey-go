@@ -30,8 +30,10 @@ func (c *checker) updateSubscriptType(target *types.Type, access *ast.IndexExpre
 		if target.Kind() == types.Matrix {
 			return c.matrixWrite(target, indices[i:], access, ret)
 		}
-		if target.Kind()==types.Tensor{return c.tensorWrite(target,indices[i:],ret)}
-		index := c.expression(step, c.hashKeyHint(target,step), ret)
+		if target.Kind() == types.Tensor {
+			return c.tensorWrite(target, indices[i:], ret)
+		}
+		index := c.expression(step, c.hashKeyHint(target, step), ret)
 		target = c.updateElementType(target, index, step)
 	}
 	return target
@@ -43,7 +45,7 @@ func (c *checker) updateFieldType(collection *types.Type, field *ast.FieldExpres
 		return collection
 	}
 	if collection.IsModuleNamespace() {
-		c.errorAt(field.Span(),"module exports are immutable; copy the exported value into a local binding")
+		c.errorAt(field.Span(), "module exports are immutable; copy the exported value into a local binding")
 		return nil
 	}
 	if collection.Kind() != types.Struct {
@@ -59,7 +61,7 @@ func (c *checker) updateFieldType(collection *types.Type, field *ast.FieldExpres
 
 // Assignment traverses existing storage, rather than reading an optional
 // index result. No implicit unwrapping or widening of containers occurs.
-func (c *checker) updateElementType(collection,index *types.Type, step ast.Expression) *types.Type {
+func (c *checker) updateElementType(collection, index *types.Type, step ast.Expression) *types.Type {
 	collection = c.solver.Resolve(collection)
 	if collection.Kind() == types.Never || index.Kind() == types.Never {
 		return types.NeverType
@@ -69,14 +71,14 @@ func (c *checker) updateElementType(collection,index *types.Type, step ast.Expre
 	}
 	switch collection.Kind() {
 	case types.Array:
-		c.require(index,types.I64,step.Span())
+		c.require(index, types.I64, step.Span())
 		return collection.Arguments()[0]
 	case types.HashMap:
-		args:=collection.Arguments()
-		c.require(index,args[0],step.Span())
+		args := collection.Arguments()
+		c.require(index, args[0], step.Span())
 		return args[1]
 	default:
-		c.errorAt(step.Span(),"cannot update indexed storage of %s",Display(collection))
+		c.errorAt(step.Span(), "cannot update indexed storage of %s", Display(collection))
 		return nil
 	}
 }

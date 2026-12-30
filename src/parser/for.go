@@ -48,13 +48,13 @@ func (p *Parser) parseForInStatement(forToken token.Token, label ast.LoopLabel) 
 	}
 
 	return &ast.ForInStatement{
-		Token:    forToken,
-		Label:    label,
-		Variable: variable,
-		Pattern: pattern,
+		Token:          forToken,
+		Label:          label,
+		Variable:       variable,
+		Pattern:        pattern,
 		PatternMutable: pattern != nil && mutable,
-		Iterable: iterable,
-		Body:     p.parseLoopBody(label),
+		Iterable:       iterable,
+		Body:           p.parseLoopBody(label),
 	}
 }
 

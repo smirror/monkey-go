@@ -11,7 +11,7 @@ import (
 func TestReceiverCheckedArgumentFrames(t *testing.T) {
 	for _, tc := range []struct {
 		name, source string
-		mode semantic.ArgumentMode
+		mode         semantic.ArgumentMode
 	}{
 		{"bound method", "struct P{x:i64}; method P.add(self,x:i64){self.x+x}; let f=P{x:40}.add; let mut n=1; f(n+=1)", semantic.Eager},
 		{"stored lazy field", "struct Q{get:fn(lazy i64)->i64}; let f=Q{get:fn(lazy x:i64){x}}.get; let mut n=0; f(n+=1)", semantic.ByName},

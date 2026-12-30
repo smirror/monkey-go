@@ -20,7 +20,7 @@ func TestDestructureResolutionAndDistinctCells(t *testing.T) {
 	if x == y || x == old.ID {
 		t.Fatal("declaration IDs not distinct")
 	}
-	for _, id := range []semantic.BindingID{x,y} {
+	for _, id := range []semantic.BindingID{x, y} {
 		if result.Bindings[id].Kind != semantic.GlobalBinding {
 			t.Fatal("missing global binding")
 		}
@@ -47,7 +47,6 @@ func TestDestructuredCallableSignature(t *testing.T) {
 		})
 	}
 }
-
 
 func TestExpandedDuplicateDestructureIsRejected(t *testing.T) {
 	assertDiagnostic(t, "let m = macro(a: ident, b: ident) { let (a,b)=(1,2); }; m(x,x)", "duplicate pattern binding: x")

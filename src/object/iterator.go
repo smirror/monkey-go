@@ -81,7 +81,9 @@ type arrayIterator struct {
 
 func (it *arrayIterator) Next() (Object, bool) {
 	value, ok := it.array.At(int64(it.index))
-	if !ok { return nil, false }
+	if !ok {
+		return nil, false
+	}
 	it.index++
 	return value, true
 }

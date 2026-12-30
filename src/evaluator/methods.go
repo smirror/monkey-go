@@ -9,9 +9,15 @@ import (
 // Record fields retain their own values and calling conventions. Intrinsics
 // are only resolved on non-record receivers, never through the environment.
 func evalMemberCall(node callSite, field *ast.FieldExpression, env *object.Environment) object.Object {
-	if field.AssociatedOwner!=""{return evalResolvedCall(node,evalAssociated(field,env),env)}
-	if target:=uncheckedNumericParse(field,env);target!=nil{return node.evalNumericParse(target,env)}
-	if tag:=uncheckedConstructor(field,env);tag!="" {return node.evalBuiltinConstructor(tag,env)}
+	if field.AssociatedOwner != "" {
+		return evalResolvedCall(node, evalAssociated(field, env), env)
+	}
+	if target := uncheckedNumericParse(field, env); target != nil {
+		return node.evalNumericParse(target, env)
+	}
+	if tag := uncheckedConstructor(field, env); tag != "" {
+		return node.evalBuiltinConstructor(tag, env)
+	}
 	receiver := eval(field.Left, env)
 	if isEvaluationExit(receiver) {
 		return receiver
@@ -20,7 +26,7 @@ func evalMemberCall(node callSite, field *ast.FieldExpression, env *object.Envir
 		return evalUserMethod(node, receiver, env)
 	}
 	if node.ConstrainedMethod {
-		return evalConstrainedMethod(node,field,receiver,env)
+		return evalConstrainedMethod(node, field, receiver, env)
 	}
 	if record, ok := receiver.(*object.Record); ok {
 		function, present := record.Get(field.Name.Literal)
@@ -33,11 +39,13 @@ func evalMemberCall(node callSite, field *ast.FieldExpression, env *object.Envir
 	if !ok {
 		return withErrorSpan(newError("unknown method %s on %s", field.Name.Literal, receiver.Type()), field.Span())
 	}
-	return evalIntrinsicMember(node,op,receiver,env)
+	return evalIntrinsicMember(node, op, receiver, env)
 }
 
-func evalIntrinsicMember(node callSite,op string,receiver object.Object,env *object.Environment)object.Object{
-	if methods.TypedSequence(op){return evalSequenceMember(node,op,receiver,env)}
+func evalIntrinsicMember(node callSite, op string, receiver object.Object, env *object.Environment) object.Object {
+	if methods.TypedSequence(op) {
+		return evalSequenceMember(node, op, receiver, env)
+	}
 	function, ok := builtins[op]
 	if !ok {
 		return newError("unimplemented method %s", op)

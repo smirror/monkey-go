@@ -8,7 +8,9 @@ import (
 )
 
 func numeral(n *big.Int) string {
-	if n.Sign() < 0 { return "(- " + new(big.Int).Abs(n).String() + ")" }
+	if n.Sign() < 0 {
+		return "(- " + new(big.Int).Abs(n).String() + ")"
+	}
 	return n.String()
 }
 
@@ -27,32 +29,47 @@ func inRange(value string, typ *types.Type) string {
 
 func (e *encoder) binary(n *ast.InfixExpression, typ *types.Type, env bindings) (term, error) {
 	a, err := e.expression(n.Left, env)
-	if err != nil { return term{}, err }
+	if err != nil {
+		return term{}, err
+	}
 	b, err := e.expression(n.Right, env)
-	if err != nil { return term{}, err }
+	if err != nil {
+		return term{}, err
+	}
 	if definedScalar(a.typ) || definedScalar(b.typ) {
-		if a.typ.Kind()==types.Defined && b.typ.Kind()==types.Defined && types.Equal(a.typ,b.typ){return e.definedBinary(n,typ,a,b)}
-		if n.Operator=="=="||n.Operator=="!="{
-			value,err:=e.compareAggregate(n,a,b);if err!=nil{return term{},err}
-			if n.Operator=="!="{value=app("not",value)}
-			return e.result(typ,value,all(a.safe,b.safe)),nil
+		if a.typ.Kind() == types.Defined && b.typ.Kind() == types.Defined && types.Equal(a.typ, b.typ) {
+			return e.definedBinary(n, typ, a, b)
 		}
-		return term{},unsupported(n,"defined operands require identical nominal type")
+		if n.Operator == "==" || n.Operator == "!=" {
+			value, err := e.compareAggregate(n, a, b)
+			if err != nil {
+				return term{}, err
+			}
+			if n.Operator == "!=" {
+				value = app("not", value)
+			}
+			return e.result(typ, value, all(a.safe, b.safe)), nil
+		}
+		return term{}, unsupported(n, "defined operands require identical nominal type")
 	}
 	if n.Operator == "+" && types.Equal(types.ScalarBase(typ), types.Text) {
 		return e.concatText(typ, a, b), nil
 	}
 	if !scalar(a.typ) || !scalar(b.typ) {
-		if (n.Operator!="==" && n.Operator!="!=") || !types.Equal(typ,types.Bool) {
-			return term{},unsupported(n,"unsupported aggregate comparison")
+		if (n.Operator != "==" && n.Operator != "!=") || !types.Equal(typ, types.Bool) {
+			return term{}, unsupported(n, "unsupported aggregate comparison")
 		}
-		value, err := e.compareAggregate(n,a,b)
-		if err != nil { return term{},err }
-		if n.Operator=="!=" { value=app("not",value) }
-		return e.result(typ,value,app("and",a.safe,b.safe)),nil
+		value, err := e.compareAggregate(n, a, b)
+		if err != nil {
+			return term{}, err
+		}
+		if n.Operator == "!=" {
+			value = app("not", value)
+		}
+		return e.result(typ, value, app("and", a.safe, b.safe)), nil
 	}
-	if a.typ.Kind()==types.Float || b.typ.Kind()==types.Float {
-		return e.floatBinary(n,typ,a,b)
+	if a.typ.Kind() == types.Float || b.typ.Kind() == types.Float {
+		return e.floatBinary(n, typ, a, b)
 	}
 	switch n.Operator {
 	case "&&", "||":
@@ -78,10 +95,16 @@ func (e *encoder) binary(n *ast.InfixExpression, typ *types.Type, env bindings) 
 }
 
 func (e *encoder) compare(n *ast.InfixExpression, typ *types.Type, a, b term) (term, error) {
-	if !types.Equal(typ, types.Bool) { return term{}, unsupported(n, "comparison result") }
+	if !types.Equal(typ, types.Bool) {
+		return term{}, unsupported(n, "comparison result")
+	}
 	op := n.Operator
-	if op == "==" { op = "=" }
-	if op == "!=" { op = "distinct" }
+	if op == "==" {
+		op = "="
+	}
+	if op == "!=" {
+		op = "distinct"
+	}
 	ints := a.typ.Kind() == types.Integer && b.typ.Kind() == types.Integer
 	bools := types.Equal(a.typ, types.Bool) && types.Equal(b.typ, types.Bool)
 	if !ints && (!bools || (op != "=" && op != "distinct")) {

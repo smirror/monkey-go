@@ -27,4 +27,3 @@ func collectFreeVariables(t *Type, bound map[ID]bool, out map[ID]*Type) {
 		collectFreeVariables(param.Type, bound, out)
 	}
 }
-
