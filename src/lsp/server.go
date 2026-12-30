@@ -58,6 +58,7 @@ func capabilities() fields {
 		"positionEncoding":   "utf-16",
 		"textDocumentSync":   fields{"openClose": true, "change": 2, "save": true},
 		"hoverProvider":      true,
+		"codeActionProvider": fields{"codeActionKinds": []string{"quickfix"}},
 		"definitionProvider": true,
 		"completionProvider": fields{"triggerCharacters": []string{"."}},
 	}
@@ -80,7 +81,7 @@ func (s *server) request(m message) error {
 		result = fields{"capabilities": capabilities()}
 	case "shutdown":
 		s.shutdown = true
-	case "textDocument/hover", "textDocument/definition", "textDocument/completion":
+	case "textDocument/hover", "textDocument/definition", "textDocument/completion", "textDocument/codeAction":
 		return s.query(m)
 	default:
 		return s.reject(m.ID, -32601, "Method not found")
@@ -95,17 +96,28 @@ type params struct {
 		Version *int    `json:"version"`
 	} `json:"textDocument"`
 	Position inputPosition `json:"position"`
-	Changes  []change      `json:"contentChanges"`
+	Range    editRange     `json:"range"`
+	Context  struct {
+		Only []string `json:"only"`
+	} `json:"context"`
+	Changes []change `json:"contentChanges"`
 }
 
 func (s *server) query(m message) error {
+	codeAction := m.Method == "textDocument/codeAction"
 	var p params
 	if json.Unmarshal(m.Params, &p) != nil {
+		if codeAction {
+			return s.reject(m.ID, -32602, "Invalid code action parameters")
+		}
 		return s.reject(m.ID, -32602, "Invalid position")
 	}
 	d := s.document(p.Document.URI)
 	if d == nil {
 		return s.reject(m.ID, -32602, "Document is not open")
+	}
+	if codeAction {
+		return s.holeActions(m, p, d)
 	}
 	n, ok := p.Position.offset(buffer(d.text))
 	if !ok {

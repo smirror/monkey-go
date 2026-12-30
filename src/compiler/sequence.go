@@ -4,6 +4,7 @@ import (
 	"monkey-go/src/ast"
 	"monkey-go/src/bytecode"
 	"monkey-go/src/methods"
+	"monkey-go/src/semantic"
 	"monkey-go/src/types"
 )
 
@@ -20,32 +21,28 @@ func (c *compiler) widenSequence(n ast.Expression) bool {
 	return true
 }
 
-func (c *compiler) sequenceCall(n *ast.CallExpression) bool {
+func (c *compiler) sequenceCall(n *ast.CallExpression, call semantic.Call) bool {
 	if op, target := c.checked.TensorConstructor(n); target != nil {
 		c.expression(n.Arguments[0])
 		c.sequenceInstruction(n, op, target)
 		return true
 	}
-	field, ok := n.Function.(*ast.FieldExpression)
-	if !ok || !c.intrinsicCollectionSite(n, field) {
+	if call.Kind != semantic.IntrinsicCall || !methods.TypedSequence(call.Intrinsic) {
 		return false
 	}
+	field := call.Field()
 	switch c.nodeType(field.Left).Kind() {
 	case types.Array, types.Tensor, types.Matrix:
 	default:
 		return false
 	}
-	op, _ := methods.Operation(field.Name.Literal)
-	if !methods.TypedSequence(op) {
-		return false
-	}
-	sig := c.checked.CallSignature(n)
+	sig := call.Signature
 	if sig.Kind() != types.Function {
 		return false
 	}
 	c.expression(field.Left)
 	c.expression(n.Arguments[0])
-	c.sequenceInstruction(n, op, sig.Arguments()[0])
+	c.sequenceInstruction(n, call.Intrinsic, sig.Arguments()[0])
 	return true
 }
 

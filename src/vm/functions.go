@@ -163,6 +163,14 @@ func(m *machine) returnFromCall()*object.Error{
 	values,err:=m.take(1)
 	if err!=nil{return err}
 	value:=values[0]
+	if len(m.defers.scopes) != 0 {
+		if failure := m.drainFrame(nil); failure != nil { return failure }
+	}
+	m.restoreCaller()
+	return m.push(value)
+}
+
+func (m *machine) restoreCaller() {
 	i:=len(m.calls)-1
 	caller:=m.calls[i]
 	m.calls[i] = callFrame{}
@@ -185,5 +193,4 @@ func(m *machine) returnFromCall()*object.Error{
 	m.globals=caller.slots
 	m.stack=caller.stack
 	m.loops=caller.loops
-	return m.push(value)
 }

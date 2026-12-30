@@ -12,8 +12,8 @@ import (
 func TestModuleReport(t *testing.T) {
 	dir := t.TempDir()
 	const base = `print("never");let private=40;fn add(n:i64){n+private};{"plus":add}`
-	const lib = `let b=import("../base.mk");{"answer":b.plus(2)}`
-	const main = `let a=import("lib.mk");let b=import("./lib.mk");let d=import("../base.mk");print(a.answer)`
+	const lib = `import "../base.mk" as b;{"answer":b.plus(2)}`
+	const main = `import lib as a;import "./lib.mk" as b;import "../base.mk" as d;print(a.answer)`
 	dep := putModule(t, dir, "base.mk", base)
 	putModule(t, dir, "app/lib.mk", lib)
 	file := putModule(t, dir, "app/main.mk", main)
@@ -37,7 +37,7 @@ module "app/lib.mk" sha256=%x
 }
 
 func TestReportHandlesStandardAndShadowedImports(t *testing.T) {
-	path := writeProgram(t, `let seq=import("std:seq");let import=fn(x:String){x};import("missing.mk")`)
+	path := writeProgram(t, `import std.seq as seq;fn call(seq:fn(String)->String){seq("missing.mk")};call(fn(x:String){x})`)
 	args := []string{"check", "--types", "--modules", path}
 	code, out, errOut := invoke(args, "")
 	if code != ExitOK || errOut != "" {
@@ -62,16 +62,16 @@ func TestModuleReportWriteFailure(t *testing.T) {
 
 func TestModuleReportIsAllOrNothing(t *testing.T) {
 	root := t.TempDir()
-	entry := putModule(t, root, "main.mk", `import("good.mk");import("lib.mk")`)
+	entry := putModule(t, root, "main.mk", `import good as good;import lib as lib;`)
 	putModule(t, root, "good.mk", `{}`)
 	args := []string{"check", "--modules", "--module-root", root, entry}
 	assertCheckResult(t, []string{"check", "--modules", entry}, ExitFailure, "module loading is disabled")
 	assertCheckResult(t, args, ExitFailure, "not_found")
 	for _, tc := range []struct{ source, message string }{
-		{`import("main.mk");{}`, "cyclic module import"},
+		{`import main as main;{}`, "cyclic module import"},
 		{`{"x":1,"x":2}`, "duplicate typed module export"},
 		{`let x:i64="text";{"x":x}`, "cannot assign"},
-		{`import("../escape.mk");{}`, "invalid module path"},
+		{`import "../escape.mk" as escape;{}`, "invalid module path"},
 	} {
 		putModule(t, root, "lib.mk", tc.source)
 		assertCheckResult(t, args, ExitFailure, tc.message)
@@ -80,8 +80,8 @@ func TestModuleReportIsAllOrNothing(t *testing.T) {
 
 func TestMacroIntroducedDependency(t *testing.T) {
 	dir := t.TempDir()
-	main := putModule(t, dir, "main.mk", `import("lib.mk")`)
-	const lib = `let load=macro(){import("leaf.mk")};let m=load();{"x":m.n}`
+	main := putModule(t, dir, "main.mk", `import lib as lib;`)
+	const lib = `let load=macro(){fn(){import leaf as dep;dep.n}()};{"x":load()}`
 	putModule(t, dir, "lib.mk", lib)
 	putModule(t, dir, "leaf.mk", `{"n":42}`)
 	code, out, d := invoke([]string{"check", "--modules", "--module-root", dir, main}, "")
