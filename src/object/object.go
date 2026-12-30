@@ -112,6 +112,8 @@ type Error struct {
 	Message string
 	Span    token.Span
 	Stack   []diagnostic.Frame
+	// Additional reports are failures encountered while unwinding this error.
+	Additional []diagnostic.Diagnostic
 }
 
 func (e *Error) Type() ObjectType { return ERROR_OBJ }
@@ -122,6 +124,26 @@ func (e *Error) Diagnostic() diagnostic.Diagnostic {
 		Kind: e.Kind, Message: e.Message, Span: e.Span,
 		Stack: append([]diagnostic.Frame(nil), e.Stack...),
 	}
+}
+
+// CombineDeferredErrors keeps the first failure primary. A cleanup can itself
+// unwind other cleanups, so keep all of its reports in execution order.
+func CombineDeferredErrors(primary, secondary *Error) *Error {
+	if primary == nil {
+		return secondary
+	}
+	if secondary == nil {
+		return primary
+	}
+	out := *primary
+	out.Additional = append(out.Additional, secondary.Diagnostic())
+	out.Additional = append(out.Additional, secondary.Additional...)
+	return &out
+}
+
+// Diagnostics returns the fault followed by all subsequent cleanup failures.
+func (e *Error) Diagnostics() []diagnostic.Diagnostic {
+	return append([]diagnostic.Diagnostic{e.Diagnostic()}, e.Additional...)
 }
 
 type Function struct {

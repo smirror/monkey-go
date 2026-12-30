@@ -30,7 +30,7 @@ func TestIteratorComposition(t *testing.T) {
         (xs.take(3).collect(),count)
     `, "([0, 1, 2], 3)")
 	checkValue(t, `
-        let rows:Array<Array<i64>>=[[],[1,2],[],[3]]
+        let rows:[[i64]]=[[],[1,2],[],[3]]
         let xs=rows.iter().flatMap(fn(row){row.iter()}).enumerate()
         xs.zip("日本".iter()).collect()
     `, "[((0, 1), 日), ((1, 2), 本)]")
@@ -65,7 +65,7 @@ func TestIteratorCompositionAcrossSubmissions(t *testing.T) {
 	run := checkedPair(t, Case{Name: t.Name(), Entry: "main.mk", Modules: map[string]string{
 		"seq.mk": `fn make(k:i64){[k].iter().flatMap(fn(x){range(3).iter().map(fn(n){x/(2-n)})})};{"make":make}`,
 	}})
-	init := run(Step{File: "main.mk", Source: `let it=import("seq.mk").make(6).enumerate();it.take(2).collect()`})
+	init := run(Step{File: "main.mk", Source: `import seq as seq;let it=seq.make(6).enumerate();it.take(2).collect()`})
 	if init.Value == nil || init.Value.Inspect != "[(0, 3), (1, 6)]" {
 		t.Fatal(init)
 	}

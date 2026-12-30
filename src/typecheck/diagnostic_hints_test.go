@@ -14,5 +14,5 @@ func TestMigrationHints(t *testing.T) {
 		t.Run(tc.source, func(t *testing.T) { reject(t, tc.source, tc.hint) })
 	}
 	s := associatedModuleSession()
-	rejectAssociatedType(t, s, `let m=import("lib.mk");m["P"]`, "access module exports with .name")
+	rejectAssociatedType(t, s, `import lib as m;m["P"]`, "access module exports with .name")
 }
