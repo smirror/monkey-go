@@ -3,7 +3,7 @@ package evaluator
 import "testing"
 
 func TestTupleEvaluation(t *testing.T) {
-	for _, tc := range []struct{source,want string}{
+	for _, tc := range []struct{ source, want string }{
 		{"(42, true)", "(42, true)"},
 		{"(42,)", "(42,)"},
 		{"type((1,))", "TUPLE"},

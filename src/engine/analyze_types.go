@@ -14,8 +14,8 @@ import (
 // environment or program I/O capabilities. A separate module-source grant
 // may be supplied for static dependencies. Calls must be serialized.
 type TypeSession struct {
-	state  *typecheck.State
-	macros *object.Environment
+	state   *typecheck.State
+	macros  *object.Environment
 	modules *moduleGraph
 }
 
@@ -27,8 +27,8 @@ func NewTypeSession() *TypeSession {
 func NewTypeSessionWithModules(options ModuleOptions) *TypeSession {
 	return &TypeSession{
 		modules: newModuleGraph(options),
-		state:  newTypeState(),
-		macros: object.NewEnvironment(),
+		state:   newTypeState(),
+		macros:  object.NewEnvironment(),
 	}
 }
 
@@ -41,11 +41,11 @@ func (s *TypeSession) Analyze(filename, source string) *typecheck.Result {
 		*s = *NewTypeSession()
 	}
 	staged := s.modules.stage()
-	result, macros := analyzeSubmissionWithImports(filename,source,s.state,s.macros,staged.dependencies(modulePath(staged.options.Entry)))
+	result, macros := analyzeSubmissionWithImports(filename, source, s.state, s.macros, staged.dependencies(modulePath(staged.options.Entry)))
 	if result.Next != nil && len(result.Diagnostics) == 0 {
 		s.state = result.Next
 		s.macros = macros
-		s.modules=staged
+		s.modules = staged
 	}
 	return result
 }
@@ -64,7 +64,7 @@ var newTypeState = sync.OnceValue(func() *typecheck.State {
 // Analyze a tentative source submission using the same boundary for
 // analysis-only clients and checked execution. Neither the lexical nor
 // macro snapshot is installed here; its caller owns the commit policy.
-func analyzeSubmissionWithImports(filename,source string,state *typecheck.State,macros *object.Environment,dependencies typecheck.ModuleDependencies) (*typecheck.Result,*object.Environment) {
+func analyzeSubmissionWithImports(filename, source string, state *typecheck.State, macros *object.Environment, dependencies typecheck.ModuleDependencies) (*typecheck.Result, *object.Environment) {
 	staged := macros.Capture()
 	program, holes, diagnostics := prepare(token.Source{Name: filename, Text: source}, staged, true)
 	if len(diagnostics) != 0 {
@@ -77,17 +77,19 @@ func analyzeSubmissionWithImports(filename,source string,state *typecheck.State,
 
 // Fork stages analysis and macro changes without changing the original
 // session. Analyze replaces the immutable snapshots on success.
-func(s *TypeSession) Fork()*TypeSession{
-	copy:=*s
+func (s *TypeSession) Fork() *TypeSession {
+	copy := *s
 	return &copy
 }
 
 // ReconcileExecuted applies the same runtime-root binding contract used by
 // the interpreter after partial execution. This is for execution backends
 // without module initialization; analysis-only clients do not call it.
-func(s *TypeSession) ReconcileExecuted(visible map[ast.Symbol]uint64)error{
-	next,err:=s.state.WithExecutedBindings(visible)
-	if err!=nil{return err}
-	s.state=next
+func (s *TypeSession) ReconcileExecuted(visible map[ast.Symbol]uint64) error {
+	next, err := s.state.WithExecutedBindings(visible)
+	if err != nil {
+		return err
+	}
+	s.state = next
 	return nil
 }

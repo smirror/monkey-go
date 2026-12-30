@@ -8,13 +8,17 @@ import (
 // ArrayIndex returns Some(value) or None. Negative indices count from the end.
 func ArrayIndex(array *object.Array, index object.Object) object.Object {
 	integer, ok := index.(*object.Integer)
-	if !ok { return runtimeError("array index must be INTEGER, got %s", index.Type()) }
+	if !ok {
+		return runtimeError("array index must be INTEGER, got %s", index.Type())
+	}
 	return arrayAt(array, integer.Value)
 }
 
 func arrayAt(array *object.Array, index int64) object.Object {
 	value, present := array.At(index)
-	if !present { return &object.Option{} }
+	if !present {
+		return &object.Option{}
+	}
 	return presentElement(value)
 }
 
@@ -100,7 +104,7 @@ func lookup(collection, index object.Object) object.Object {
 func arrayGet(array *object.Array, args []object.Object) object.Object {
 	if len(args) == 1 {
 		if _, vector := args[0].(*object.Array); !vector {
-			return ArrayIndex(array,args[0])
+			return ArrayIndex(array, args[0])
 		}
 	}
 	return sequenceGet(args, 1, func(coords []int64) (object.Object, bool) {

@@ -7,7 +7,10 @@ import (
 )
 
 func TestTuplePatternSyntax(t *testing.T) {
-	for _, tc := range []struct{ source, rendering string; count int }{
+	for _, tc := range []struct {
+		source, rendering string
+		count             int
+	}{
 		{"(x,)", "(x,)", 1},
 		{"(x, _,)", "(x, _)", 2},
 		{"((x,), Some(y), ())", "((x,), Some(y), ())", 3},
@@ -32,7 +35,7 @@ func TestTuplePatternSyntax(t *testing.T) {
 func TestInvalidTuplePatterns(t *testing.T) {
 	for _, source := range []string{"(x)", "(x,,y)", "(x,y", "(x,y z)", "(x, x)", "(Some(x), (x,))"} {
 		t.Run(source, func(t *testing.T) {
-			p := New(lexer.New("match x { "+source+" => 42 }"))
+			p := New(lexer.New("match x { " + source + " => 42 }"))
 			p.ParseProgram()
 			if len(p.Diagnostics()) == 0 {
 				t.Fatal("accepted invalid tuple pattern")

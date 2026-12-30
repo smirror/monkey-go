@@ -12,7 +12,7 @@ func (l interpreterLowering) impl(node *ast.ImplStatement) *ast.BlockStatement {
 	}
 	binding := *node.Binding
 	marker := &ast.LetStatement{Token: node.Token, Name: &binding,
-		Value: &ast.UnitLiteral{Token: node.Token},
+		Value:           &ast.UnitLiteral{Token: node.Token},
 		ResolvedBinding: uint64(l.result.Analysis.Declarations[node.Binding])}
 	ast.SetSpan(marker, node.Span())
 	out.Statements = append(out.Statements, marker)

@@ -40,6 +40,6 @@ func TestTuplePatternCoverageRejectsMissingAndRedundantCases(t *testing.T) {
 func TestWideTupleCoverageDoesNotExpandAllBooleanCombinations(t *testing.T) {
 	fields := strings.Repeat("true,", 40)
 	wildcards := strings.Repeat("_,", 39)
-	source := "match ("+fields+") { (true,"+wildcards+") => 1, (false,"+wildcards+") => 0 }"
+	source := "match (" + fields + ") { (true," + wildcards + ") => 1, (false," + wildcards + ") => 0 }"
 	checkType(t, source, "i64")
 }
