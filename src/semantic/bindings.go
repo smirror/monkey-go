@@ -75,6 +75,9 @@ func (r *resolver) recordSignature(id BindingID, sig signature) {
 }
 
 func (r *resolver) lookup(name *ast.Identifier, ctx context) BindingID {
+	if name.ModuleImport {
+		return r.state.builtins["import"]
+	}
 	id, found := ctx.scope.resolve(name.Symbol())
 	if found {
 		if id == 0 {
@@ -82,8 +85,16 @@ func (r *resolver) lookup(name *ast.Identifier, ctx context) BindingID {
 		}
 		return id
 	}
+	if name.Value == "import" {
+		r.errorAt(name.Span(), ast.ImportMigration)
+		return 0
+	}
 	if id = r.state.builtins[name.Value]; id != 0 {
 		return id
+	}
+	if name == ctx.spacedTypeArgument {
+		r.errorAt(name.Span(), "identifier not found: %s; for a generic call remove the space before '<' (a space starts a comparison)", name.Value)
+		return 0
 	}
 	r.errorAt(name.Span(), "identifier not found: %s", name.Value)
 	return 0

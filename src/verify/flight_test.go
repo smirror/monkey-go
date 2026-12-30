@@ -194,7 +194,7 @@ func TestFlightGo(t *testing.T) {
 		t.Fatal(err)
 	}
 	script := strings.Replace(string(source), "-- GENERATED FUNCTIONS", arity+position+addition, 1)
-	path := artifact(t, "Flight.lean", script)
+	path := artifact(t, "Flight.lean", script+readSource(t))
 	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
 	defer cancel()
 	log := testCommand(t, exec.CommandContext(ctx, "lean", "-DwarningAsError=true", path))
@@ -202,7 +202,12 @@ func TestFlightGo(t *testing.T) {
 	const axioms = `'arity_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
 'position_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
 'add_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
-'lookup_checked' depends on axioms: [propext, Classical.choice, Quot.sound]`
+'lookup_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Reads.boxes_checked' depends on axioms: [propext, Quot.sound]
+'Reads.object_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Reads.array_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Reads.newSome_checked' depends on axioms: [propext]
+'Reads.lookup_checked' depends on axioms: [propext, Classical.choice, Quot.sound]`
 	if strings.TrimSpace(log) != axioms {
 		t.Fatalf("unexpected axiom report: %s", log)
 	}

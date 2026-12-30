@@ -48,14 +48,22 @@ func (p *Parser) parseOptionalResultType(kind token.TokenType) (*ast.TypeExpress
 	return result, result != nil
 }
 
+type bodyKind uint8
+
+const (
+	nonFunctionBody bodyKind = iota
+	functionBody
+	deferBody
+)
+
 // A callable definition cannot inherit an outer loop's control targets.
-func (p *Parser) parseCallableBody() *ast.BlockStatement {
+func (p *Parser) parseCallableBody(kind bodyKind) *ast.BlockStatement {
 	if !p.expectPeek(token.LBRACE) {
 		return nil
 	}
-	enclosingDepth, enclosingLabels := p.loopDepth, p.loopLabels
-	p.loopDepth, p.loopLabels = 0, nil
+	enclosingKind, enclosingDepth, enclosingLabels := p.bodyKind, p.loopDepth, p.loopLabels
+	p.bodyKind, p.loopDepth, p.loopLabels = kind, 0, nil
 	body := p.parseBlockStatement()
-	p.loopDepth, p.loopLabels = enclosingDepth, enclosingLabels
+	p.bodyKind, p.loopDepth, p.loopLabels = enclosingKind, enclosingDepth, enclosingLabels
 	return body
 }

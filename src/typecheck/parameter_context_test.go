@@ -61,6 +61,6 @@ func TestRejectUnresolvedParameterUses(t *testing.T) {
 }
 func TestParameterContextIdentifiesImportedType(t *testing.T) {
 	s := associatedModuleSession()
-	checkAssociatedType(t, s, `let lib=import("lib.mk");struct P{a:Bool};fn get(p){p.x};get(lib.P{x:3})`, "i64")
+	checkAssociatedType(t, s, `import lib;struct P{a:Bool};fn get(p){p.x};get(lib.P{x:3})`, "i64")
 	rejectAssociatedType(t, s, `get(P{a:true})`, "cannot assign")
 }
