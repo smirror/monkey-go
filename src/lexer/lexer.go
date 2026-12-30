@@ -138,6 +138,9 @@ func (l *Lexer) readToken() token.Token {
 	if l.r == '"' {
 		return l.readString()
 	}
+	if l.r == '`' {
+		return l.readRawString()
+	}
 	if isLetter(l.r) {
 		return l.readIdentifier()
 	}

@@ -23,7 +23,7 @@ func TestIndependentTypeMigration(t *testing.T) {
 	s := NewSession(Options{Typed: true})
 	typedFailureWant(t, s, `alias Id = i64`, "alias declarations were removed")
 	typedFailureWant(t, s, `type Id = i64`, "remove '='")
-	typedFailureWant(t, s, `type List<T> Array<T>`, "generic independent types are not supported")
+	typedFailureWant(t, s, `type List<T> [T]`, "generic independent types are not supported")
 	executeTypedWant(t, s, `type Id i64; let n:Id=42; i64(n)`, "42")
 	executeTypedWant(t, s, `struct Point{x:i64}; type Position Point; let p=Position(Point{x:42}); underlying(p).x`, "42")
 	executeTypedWant(t, s, `enum E{A(i64)}; type Tag E; match underlying(Tag(E.A(42))){E.A(n)=>n}`, "42")

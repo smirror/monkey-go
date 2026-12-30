@@ -28,6 +28,7 @@ execution. This follows the approach of
 | [Z3 and Option](lookup_test.go) | Proves the result for every index into `[10,0,30]` by enumerating both spellings of each valid position. Finds witnesses for three changed functions. | The existing Monkey encoder. This check does not lower Option to LLVM or read Go code. |
 | [Direct Lean](testdata/lean/Scalar.lean) | Proves the model compiler preserves the value or fault for every expression, input, initial stack and continuation. Proves when lookup returns None and which element both index forms select. | Source and machine models share primitives. The Go projection, implementation of the compiler, VM and native binaries remain outside the induction proof. |
 | [Code Proof Flight](testdata/flight/Properties.lean) | Proves properties of four functions translated from the current Go sources. | The extraction and 64-bit normalization below, the pinned Go frontend and its Lean semantics. |
+| [Array reads and Option](testdata/flight/Storage.lean) | Proves the value, presence bit and constructed result for all signed indices into valid snapshots. | Flight for `Position`; a separate, restricted Go AST projection for the reads, boxers and Option path. |
 | [Breeze LHL](testdata/breeze/Counterexamples.lean) | Proves `¬ Holds` for 10 deliberately changed programs at given witnesses. | A hand encoding for each case, explicit i64 bounds, fault codes and Option tags. The library does not discover those inputs here. |
 
 The [source comparison](first_fault_test.go) uses the verifier's value
@@ -76,13 +77,58 @@ for arity and 64 for position and addition. For a slice of length `n`,
 by blocks of 64 for length and indexing. The proof covers both charges
 and rules out an index panic in this model.
 
-The extraction, specialization and translation remain trusted. The
-[boxed array path](../object/array.go) uses `At<object.Object>`. The
-proof covers `At<int64>` and leaves boxed values, other storage layouts
-and [construction of the Option](../builtin/collection_lookup.go) under
-test. The Go package as a whole, Go compiler and 32-bit targets remain
-outside the proof. The pinned frontend rejects division in
-`checkedMultiply`. Runtime guards remain in place.
+### Array reads and Option (#188)
+
+The pinned Flight frontend rejects methods, selectors, type parameters,
+`/` and `%`; its values are `int`, `bool` and `[]int`. It cannot directly
+check the storage methods (or division in `checkedMultiply`). Instead,
+`TestFlightGo` also runs a [read-only projection](storage_lean_test.go).
+It matches Go signatures, finds callback literals by enclosing function
+and signature, and generates Lean definitions from their current bodies.
+It accepts only the listed fields, calls, operators and statement forms.
+The `positionRun` adapter calls the same Flight program as `position_spec`.
+An invalid load, nil interface method call or unexpected Flight outcome
+produces an **outer** `none`; each read theorem requires `some`, even on a
+miss. The proof does not replace a failed read with an absent element.
+
+| Kernel-checked statement | Input domain and result |
+| --- | --- |
+| `Reads.object_checked` | [sequence.At](../sequence/index.go) is projected polymorphically, not via integer IDs. For any slice of representable length and any `Int64`, `At[object.Object]` returns the selected interface and `true`, including a present nil, or `(nil,false)`. |
+| `Reads.array_checked` | [Array.At](../object/array.go) returns the same pair as indexing the logical contents. [Flat and Chunked](../arraystore/store.go) use the slice and the concatenation of the blocks, respectively. The directory proof derives both loads by induction, using Go's truncating division and remainder. [Hybrid and typed storage](../object/array_storage.go) select the active store and apply its box function on a hit. [Views](../object/array_slice.go) select `take length (drop offset base)`; the proof rules out signed offset overflow. |
+| `Reads.boxes_checked` | Separately checks invocation of the boxed identity and packed callbacks, including the primitive constructors and [FromInt64](../fixedint/value.go) on the u8 path. Covers every i64, f32/f64 bit pattern and byte (nonnegative low limb, zero high limb, U8 descriptor). No float arithmetic or pointer identity is inferred. |
+| `Reads.newSome_checked`, `Reads.lookup_checked` | [NewSome](../object/option.go) rejects nil and the legacy Null tag. [arrayAt and presentElement](../builtin/collection_lookup.go) return a non-nil empty Option on a miss, the legacy error on a present nil/Null, or a present Option with the unchanged payload, including Unit or a stored None. |
+
+The four policies share `Array.At`: boxed uses `Elements` directly;
+chunked uses boxed hybrid storage; packed uses primitive hybrid storage or
+falls back to boxed slots; adaptive reads either before or after promotion.
+The theorems quantify over these representations, not a sampled set of
+policy flags. Active lengths must be nonnegative and below `2^63`.
+Chunk lengths equal the sum of block lengths; blocks have 64 entries
+except for a possibly shorter last block. A view has a nonnegative offset
+and length within a non-view base. Inactive fields are immaterial.
+
+**Trust boundary.** Neither Go extraction is verified. The new projection
+reads the files on disk (not Go overlays) and trusts name and field bindings,
+64-bit conversions, value copies, nil and zero values, scalar tags and the
+dispatch table.
+It abstracts a non-nil interface by an opaque payload and whether `Type()`
+returns `NULL_OBJ`. Construction assumes `Type()` returns normally without
+side effects, not that every host method does so. It models error class,
+not formatting or allocation. The storage theorem is parametric in a pure
+total boxer; checking the callback bodies does not prove their installation.
+Construction, unboxing, updates, promotion and slicing must establish the
+layout and callback invariants; these operations, nil receivers, arbitrary
+host code, races, `Get`/`Index` dispatch outside `arrayAt`, the Go compiler,
+32-bit targets and distributed binaries are not proved. Keep runtime guards
+and the [storage](../arraystore/README.md) and [lookup tests](../builtin/collection_lookup_test.go).
+
+As a sensitivity check, changing the directory quotient to a remainder,
+dropping the view offset, inverting `hybrid.At`'s branch, putting the
+nonnegative magnitude in the high limb, testing `Type()` before nil, or
+clearing `NewSome`'s present bit each broke a regenerated Lean proof.
+Adding an identity `int64(index)` cast in the flat branch passed. These
+were separate edits to isolated Go sources read by `TestFlightGo`, not
+proofs of inequivalence or tests of compiled mutant binaries.
 
 ## Detection and cost
 
@@ -144,13 +190,14 @@ These are illustrative wall times with dependencies installed.
 | Z3 and LLVM | 28 originals, seven mutations including native replay | 0.88 s + 2.04 s |
 | Z3 lookup | One proof and three counterexamples | 0.17 s |
 | Direct Lean | Four reported theorems, 36 instruction lists and 325 observations | 1.44 s |
-| Flight | Four source-derived proofs, frontend and interpreter prebuilt | 6.35 s |
+| Flight (before the storage extension) | Four source-derived proofs, frontend and interpreter prebuilt | 6.35 s |
+| `TestFlightGo` with the storage extension (separate run, same Go and Lean versions) | Four Flight and five `Reads` reports, frontend and interpreter prebuilt | 7.81 s |
 | LHL | Ten manual refutations with a warm library build | 3.12 s |
 
 Keep cheap boundary tests and randomized checks. Z3 adds witness search.
 Direct Lean covers composition. Flight adds a check on shared Go helpers,
-at the cost of four hand-written specifications and proofs plus the
-adapter. Changes to control flow can require updating proof tactics.
+at the cost of hand-written specifications, proofs and adapters.
+Changes to control flow can require updating proof tactics.
 Extending the supported Monkey grammar also requires updating the projection,
 semantics and any applicable fault and IR readers. LHL duplicated ten
 mutants and found no extra discrepancy. Keep it as a comparison fixture.
@@ -205,7 +252,11 @@ Use Bash and the same output directory.
 
 [Verification CI](../../.github/workflows/verification.yml) saves source,
 promoted IR, SMT-LIB, results, witnesses and replay files. [Lean CI](../../.github/workflows/lean.yml)
-saves `Cases.lean`, `Flight.lean`, normalized Go functions and proof logs.
+saves `Cases.lean`, `Flight.lean` (including generated reads and boxers),
+normalized Go functions and proof logs. `TestFlightReadSource` alone checks
+projection and rejection cases, **not** proofs. For the proofs use the
+pinned tools above and require a non-skipped `TestFlightGo` (60 s Lean
+timeout, warnings as errors, four Flight and five `Reads` axiom reports).
 The harness checks axiom reports against `propext`, `Quot.sound` and,
 where required, `Classical.choice`. Rerun after changing the language,
 checker, runtime, IR emitter, supported grammar, solver or toolchain.

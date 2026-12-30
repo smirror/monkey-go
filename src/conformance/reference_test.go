@@ -128,7 +128,7 @@ func TestUserReferenceNamesAcrossSubmissions(t *testing.T) {
 			{"Ref":Ref,"ref":ref,"counter":counter}`,
 	}})
 	for _, step := range []struct{ source, want string }{
-		{`let lib=import("state.mk"); let a=lib.ref(1); let b=a.write(42); (a.read(),b.read())`, "(1, 42)"},
+		{`import state as lib; let a=lib.ref(1); let b=a.write(42); (a.read(),b.read())`, "(1, 42)"},
 		{`let next=lib.counter();let shared=next;let other=lib.counter();(next(),shared(),other())`, "(1, 2, 1)"},
 		{`(shared(),other(),a.read())`, "(3, 2, 1)"},
 	} {

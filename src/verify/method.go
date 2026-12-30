@@ -7,14 +7,14 @@ import (
 )
 
 func (e *encoder) fieldCall(n *ast.CallExpression, field *ast.FieldExpression, env bindings) (term, error) {
-	if id := e.analysis.MethodCalls[n]; id != 0 {
-		return e.checkedMethodCall(n, e.functions[id], env)
-	}
-	if contract := e.analysis.ConstraintCalls[n]; contract != nil {
-		return e.constrainedCall(n, contract, env)
-	}
-	if method := e.analysis.ImportedMethodCalls[n]; method.Signature != nil {
-		return e.checkedMethodCall(n, e.importedMethod(method), env)
+	call := e.analysis.Calls[n]
+	switch call.Kind {
+	case semantic.MethodCall:
+		return e.checkedMethodCall(n, e.functions[call.Binding], env)
+	case semantic.ConstraintCall:
+		return e.constrainedCall(n, e.analysis.ConstraintCalls[n], env)
+	case semantic.ImportedMethodCall:
+		return e.checkedMethodCall(n, e.importedMethod(e.analysis.ImportedMethodCalls[n]), env)
 	}
 	t := e.nodeType(n)
 	if target := e.checked.NumericParser(field); target != nil {
@@ -23,8 +23,11 @@ func (e *encoder) fieldCall(n *ast.CallExpression, field *ast.FieldExpression, e
 	if u, id := e.memberBinding(field); u != nil {
 		return e.directCall(n, u.functions[id], env)
 	}
-	if e.analysis.TypeMembers[field] {
+	if call.Kind == semantic.TypeMemberCall {
 		return e.constructorCall(n, field, t, env)
+	}
+	if active, ok := taggedVariant(e.nodeType(field.Left).Kind(), field.Name.Literal); ok {
+		return e.taggedMethod(n, active, env)
 	}
 	return e.collectionMethod(n, field, t, env)
 }
