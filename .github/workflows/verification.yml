@@ -9,6 +9,7 @@ on:
       - 'go.sum'
       - '.github/workflows/verification.yml'
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
     paths:
       - 'src/**'
       - 'go.mod'
@@ -36,10 +37,10 @@ jobs:
           go-version-file: go.mod
       - name: Install optional SMT solver
         run: sudo apt-get update && sudo apt-get install -y z3
-      - name: Verify checked integer semantics
+      - name: Verify checked integer semantics and synthesis
         env:
           MONKEY_REQUIRE_Z3: '1'
-        run: go test ./src/verify ./src/cli ./src/parser -count=1
+        run: go test ./src/verify ./src/cli ./src/parser ./src/synthesis -count=1 -v
 
   orc:
     runs-on: ubuntu-26.04
