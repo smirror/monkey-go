@@ -7,16 +7,16 @@ import (
 
 type DestructureStatement struct {
 	SourceLocation
-	Token token.Token
-	Pattern *Pattern
+	Token      token.Token
+	Pattern    *Pattern
 	Annotation *TypeExpression
-	Value Expression
-	Mutable bool
+	Value      Expression
+	Mutable    bool
 	// Populated only by checked lowering. Each leaf has its own stable ID.
 	ResolvedBindings map[Symbol]uint64
 }
 
-func (d *DestructureStatement) statementNode() {}
+func (d *DestructureStatement) statementNode()       {}
 func (d *DestructureStatement) TokenLiteral() string { return d.Token.Literal }
 func (d *DestructureStatement) String() string {
 	prefix := "let "

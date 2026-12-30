@@ -17,12 +17,12 @@ func TestStructAndRecordSyntax(t *testing.T) {
 	}
 	assertTypeSyntax(t, decl.Fields[0].Type, "f64", "f64")
 	value := p.Statements[1].(*ast.LetStatement).Value.(*ast.RecordLiteral)
-	checkSpanText(t,value.Span(),"Point {y:2,x:1,}")
+	checkSpanText(t, value.Span(), "Point {y:2,x:1,}")
 	if value.Fields[0].Name.Literal != "y" {
 		t.Fatal("initializer order changed")
 	}
 	access := p.Statements[2].(*ast.ExpressionStatement).Expression.(*ast.FieldExpression)
-	checkSpanText(t,access.Span(),"p.x")
+	checkSpanText(t, access.Span(), "p.x")
 }
 
 func TestMalformedRecordSyntax(t *testing.T) {
@@ -30,10 +30,10 @@ func TestMalformedRecordSyntax(t *testing.T) {
 		"struct P", "struct P { x i64 }", "struct P { x: }", "struct P { x:i64 y:i64 }",
 		"P { 1:2 }", "P { x 1 }", "P { x: }", "P { x:1 y:2 }", "p.",
 	} {
-		t.Run(source,func(t *testing.T){
-			p:=New(lexer.New(source))
+		t.Run(source, func(t *testing.T) {
+			p := New(lexer.New(source))
 			p.ParseProgram()
-			if len(p.Diagnostics())==0 {
+			if len(p.Diagnostics()) == 0 {
 				t.Fatal("accepted malformed record syntax")
 			}
 		})
@@ -41,8 +41,8 @@ func TestMalformedRecordSyntax(t *testing.T) {
 }
 
 func TestRecordKeywordsRemainContextual(t *testing.T) {
-	p := parseLocatedProgram(t,"let new=1; let struct=2; new+struct")
-	if len(p.Statements)!=3 {
+	p := parseLocatedProgram(t, "let new=1; let struct=2; new+struct")
+	if len(p.Statements) != 3 {
 		t.Fatal("contextual names broke ordinary let")
 	}
 }
@@ -52,12 +52,12 @@ func TestRemovedRecordPrefixRejected(t *testing.T) {
 		"new P{x:42}", "new lib.P{x:42}", "new Box<i64>{value:42}",
 		"let p=new P{x:42}", "match new P{x:42} { _=>0 }", "new P",
 	} {
-		t.Run(source,func(t *testing.T){
-			p:=New(lexer.New(source))
+		t.Run(source, func(t *testing.T) {
+			p := New(lexer.New(source))
 			p.ParseProgram()
-			diagnostics:=p.Diagnostics()
-			if len(diagnostics)==0 || diagnostics[0].Message!="record construction no longer uses new; write Type { fields }" {
-				t.Fatalf("missing migration diagnostic: %+v",diagnostics)
+			diagnostics := p.Diagnostics()
+			if len(diagnostics) == 0 || diagnostics[0].Message != "record construction no longer uses new; write Type { fields }" {
+				t.Fatalf("missing migration diagnostic: %+v", diagnostics)
 			}
 		})
 	}

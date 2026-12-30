@@ -35,10 +35,14 @@ func (r *resolver) qualifiedMember(field *ast.FieldExpression, ctx context, writ
 		r.errorAt(field.Span(), "cannot assign to type member %s.%s", name.Value, field.Name.Literal)
 		return true
 	}
-	for _,arg:=range args {r.typeSyntax(arg,ctx)}
-	for _,id:=range ctx.scope.root().names {
-		b:=r.result.Bindings[id]
-		if strings.HasPrefix(b.Symbol.Name,"$associated$")&&strings.HasSuffix(b.Symbol.Name,"."+field.Name.Literal){r.access(b,ctx.scope.info.Frame)}
+	for _, arg := range args {
+		r.typeSyntax(arg, ctx)
+	}
+	for _, id := range ctx.scope.root().names {
+		b := r.result.Bindings[id]
+		if strings.HasPrefix(b.Symbol.Name, "$associated$") && strings.HasSuffix(b.Symbol.Name, "."+field.Name.Literal) {
+			r.access(b, ctx.scope.info.Frame)
+		}
 	}
 	r.result.TypeMembers[field] = true
 	return true

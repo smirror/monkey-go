@@ -7,7 +7,10 @@ import (
 
 func TestTupleLookup(t *testing.T) {
 	tuple := &object.Tuple{Elements: []object.Object{&object.Option{}, &object.String{Value: "text"}}}
-	for _, tc := range []struct{ index int64; raw, optional string }{
+	for _, tc := range []struct {
+		index         int64
+		raw, optional string
+	}{
 		{0, "None", "Some(None)"},
 		{1, "text", "Some(text)"},
 		{-1, "text", "Some(text)"},
