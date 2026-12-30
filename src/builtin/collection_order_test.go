@@ -48,7 +48,10 @@ func TestCollectionOrderMisuse(t *testing.T) {
 func TestHashProjectionsWideIntegerOrder(t *testing.T) {
 	// Include identical low words on distinct positive/negative values,
 	// signed boundaries and a u64 that cannot fit into int64.
-	specs := []struct{ typ *types.Type; number string }{
+	specs := []struct {
+		typ    *types.Type
+		number string
+	}{
 		{types.I128, "-170141183460469231731687303715884105728"},
 		{types.I128, "-18446744073709551616"},
 		{types.I128, "-9223372036854775809"},
@@ -66,47 +69,53 @@ func TestHashProjectionsWideIntegerOrder(t *testing.T) {
 	wantValues := make([]object.Object, len(specs))
 	for i, spec := range specs {
 		n, ok := new(big.Int).SetString(spec.number, 10)
-		if !ok { t.Fatal(spec.number) }
+		if !ok {
+			t.Fatal(spec.number)
+		}
 		var key object.Object
 		if types.Equal(spec.typ, types.I64) {
-			key = &object.Integer{Value:n.Int64()}
+			key = &object.Integer{Value: n.Int64()}
 		} else {
-			fixed, valid := object.NewFixedIntegerBig(spec.typ,n)
-			if !valid { t.Fatalf("invalid %s fixture %s",spec.typ,spec.number) }
+			fixed, valid := object.NewFixedIntegerBig(spec.typ, n)
+			if !valid {
+				t.Fatalf("invalid %s fixture %s", spec.typ, spec.number)
+			}
 			key = fixed
 		}
 		value := intIndex(int64(i))
-		wantKeys[i],wantValues[i] = key,value
-		hash.Pairs[key.(object.Hashable).HashKey()] = object.HashPair{Key:key,Value:value}
+		wantKeys[i], wantValues[i] = key, value
+		hash.Pairs[key.(object.Hashable).HashKey()] = object.HashPair{Key: key, Value: value}
 	}
-	if len(hash.Pairs)!=len(specs){t.Fatal("fixture key collision")}
+	if len(hash.Pairs) != len(specs) {
+		t.Fatal("fixture key collision")
+	}
 	// Assert every pair in the strict numeric order deterministically;
 	// this catches the original bug independently of randomized map order.
-	for i,key := range wantKeys {
-		for j,other := range wantKeys {
-			got := compareHashKeys(hash,key.(object.Hashable).HashKey(),other.(object.Hashable).HashKey())
-			if (i<j && got>=0)||(i>j && got<=0)||(i==j && got!=0) {
-				t.Fatalf("compare(%s, %s) = %d",key.Inspect(),other.Inspect(),got)
+	for i, key := range wantKeys {
+		for j, other := range wantKeys {
+			got := compareHashKeys(hash, key.(object.Hashable).HashKey(), other.(object.Hashable).HashKey())
+			if (i < j && got >= 0) || (i > j && got <= 0) || (i == j && got != 0) {
+				t.Fatalf("compare(%s, %s) = %d", key.Inspect(), other.Inspect(), got)
 			}
 		}
 	}
 	for range 20 {
-		assertValue(t, Keys(hash), object.ARRAY_OBJ, (&object.Array{Elements:wantKeys}).Inspect())
-		assertValue(t, Values(hash), object.ARRAY_OBJ, (&object.Array{Elements:wantValues}).Inspect())
+		assertValue(t, Keys(hash), object.ARRAY_OBJ, (&object.Array{Elements: wantKeys}).Inspect())
+		assertValue(t, Values(hash), object.ARRAY_OBJ, (&object.Array{Elements: wantValues}).Inspect())
 	}
 }
 
 func TestEntriesMixedAndNominalKeys(t *testing.T) {
-	first,_:=types.NewDefined("Id",types.I64)
-	second,_:=types.NewDefined("Id",types.I64)
-	a,_:=object.NewDefinedValue(first,intIndex(1))
-	b,_:=object.NewDefinedValue(second,intIndex(1))
-	wide,_:=object.NewFixedIntegerBig(types.U128,big.NewInt(1))
-	h:=&object.HashMap{Pairs:make(map[object.HashKey]object.HashPair)}
-	for i,k:=range []object.Object{b,stringValue("a"),a,intIndex(1),wide,&object.Boolean{Value:true}} {
-		h.Pairs[k.(object.Hashable).HashKey()]=object.HashPair{Key:k,Value:intIndex(int64(i))}
+	first, _ := types.NewDefined("Id", types.I64)
+	second, _ := types.NewDefined("Id", types.I64)
+	a, _ := object.NewDefinedValue(first, intIndex(1))
+	b, _ := object.NewDefinedValue(second, intIndex(1))
+	wide, _ := object.NewFixedIntegerBig(types.U128, big.NewInt(1))
+	h := &object.HashMap{Pairs: make(map[object.HashKey]object.HashPair)}
+	for i, k := range []object.Object{b, stringValue("a"), a, intIndex(1), wide, &object.Boolean{Value: true}} {
+		h.Pairs[k.(object.Hashable).HashKey()] = object.HashPair{Key: k, Value: intIndex(int64(i))}
 	}
-	assertValue(t,Entries(h),object.ARRAY_OBJ,"[(true, 5), (1, 4), (Id(1), 2), (Id(1), 0), (a, 1)]")
-	assertValue(t,Entries(&object.HashMap{}),object.ARRAY_OBJ,"[]")
-	assertError(t,Entries(ints()),"argument to `entries` must be HASHMAP, got ARRAY")
+	assertValue(t, Entries(h), object.ARRAY_OBJ, "[(true, 5), (1, 4), (Id(1), 2), (Id(1), 0), (a, 1)]")
+	assertValue(t, Entries(&object.HashMap{}), object.ARRAY_OBJ, "[]")
+	assertError(t, Entries(ints()), "argument to `entries` must be HASHMAP, got ARRAY")
 }

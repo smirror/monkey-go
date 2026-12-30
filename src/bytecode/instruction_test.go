@@ -10,7 +10,7 @@ import (
 
 func TestInstructionRoundTrip(t *testing.T) {
 	instructions := []Instruction{{Constant, 0}, {Store, 1}, {Load, 1}, {Binary, 0}, {Negate, 0}, {Not, 0}, {Pop, 0}, {Jump, 12}, {JumpFalse, 12}, {JumpTrue, 12}, {Array, 2}, {Tuple, 2}, {Destructure, 0}, {Index, 0}, {Halt, 0}, {Return, 0}, {CheckHashKey, 0}, {HashMap, 2}}
-	for op := Constant; op <= SliceGuard; op++ {
+	for op := Constant; op <= OpDefer; op++ {
 		instructions = append(instructions, Instruction{Op: op})
 	}
 	encoded, err := Encode(instructions)
@@ -69,7 +69,10 @@ func TestBinaryOperatorRoundTrip(t *testing.T) {
 }
 
 func TestLiteralValues(t *testing.T) {
-	for _, tc := range []struct{ literal Literal; inspect string }{
+	for _, tc := range []struct {
+		literal Literal
+		inspect string
+	}{
 		{Literal{Kind: types.Integer, Integer: 42}, "42"},
 		{Literal{Kind: types.Float, Float: 42}, "42.0"},
 		{Literal{Kind: types.Boolean, Bool: true}, "true"},
@@ -98,7 +101,7 @@ func TestProgramValidation(t *testing.T) {
 		func(p *Program) { p.Version++ },
 		func(p *Program) { p.Code = []byte{0} },
 		func(p *Program) { p.Spans = nil },
-		func(p *Program) { p.Slots = MaxSlots+1 },
+		func(p *Program) { p.Slots = MaxSlots + 1 },
 		func(p *Program) { p.Constants[0].Kind = types.Invalid },
 		func(p *Program) { p.Constants = nil },
 	} {
@@ -115,7 +118,7 @@ func TestProgramValidation(t *testing.T) {
 }
 
 func TestOperandValidation(t *testing.T) {
-	for _, inst := range []Instruction{{Load, 1}, {Store, 1}, {Jump, 0}, {JumpFalse, 2}, {Array, MaxStack+1}, {Tuple, 0}, {Tuple, MaxStack+1}, {HashMap, MaxStack/2+1}, {HashMap, ^uint32(0)}} {
+	for _, inst := range []Instruction{{Load, 1}, {Store, 1}, {Jump, 0}, {JumpFalse, 2}, {Array, MaxStack + 1}, {Tuple, 0}, {Tuple, MaxStack + 1}, {HashMap, MaxStack/2 + 1}, {HashMap, ^uint32(0)}} {
 		data, _ := Encode([]Instruction{inst, {Halt, 0}})
 		p := &Program{Version: Version, Code: data, Spans: make([]token.Span, 2), Slots: 1}
 		if err := p.Validate(); err == nil {

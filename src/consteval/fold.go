@@ -4,23 +4,25 @@ import (
 	"math"
 	"monkey-go/src/ast"
 	"monkey-go/src/builtin"
-	"monkey-go/src/types"
 	"monkey-go/src/evaluator"
 	"monkey-go/src/object"
+	"monkey-go/src/types"
 )
 
 // Fold returns a fresh literal tree, independent of runtime objects. Integer
 // literal fitting uses the checked type of each original source literal.
 func Fold(expr ast.Expression, lookup Lookup, materialize func(ast.Expression) ast.Expression) (ast.Expression, *Failure) {
-	return FoldConversions(expr,lookup,materialize,nil)
+	return FoldConversions(expr, lookup, materialize, nil)
 }
 
-func FoldConversions(expr ast.Expression,lookup Lookup,materialize func(ast.Expression)ast.Expression,conversion ConversionLookup)(ast.Expression,*Failure){
+func FoldConversions(expr ast.Expression, lookup Lookup, materialize func(ast.Expression) ast.Expression, conversion ConversionLookup) (ast.Expression, *Failure) {
 	return FoldReferences(expr, lookup, materialize, conversion, nil)
 }
 
 func FoldReferences(expr ast.Expression, lookup Lookup, materialize func(ast.Expression) ast.Expression, conversion ConversionLookup, member MemberLookup) (ast.Expression, *Failure) {
-	if f := ValidateReferences(expr, lookup, conversion, member); f != nil { return nil, f }
+	if f := ValidateReferences(expr, lookup, conversion, member); f != nil {
+		return nil, f
+	}
 	folder := folder{lookup: lookup, materialize: materialize, conversion: conversion, member: member}
 	value, failure := folder.expression(expr, 0)
 	if failure != nil {
@@ -30,10 +32,10 @@ func FoldReferences(expr ast.Expression, lookup Lookup, materialize func(ast.Exp
 }
 
 type folder struct {
-	lookup Lookup
-	conversion ConversionLookup
-	member MemberLookup
-	materialize func(ast.Expression) ast.Expression
+	lookup       Lookup
+	conversion   ConversionLookup
+	member       MemberLookup
+	materialize  func(ast.Expression) ast.Expression
 	nodes, bytes int
 }
 
@@ -42,16 +44,16 @@ func (f *folder) expression(expr ast.Expression, depth int) (object.Object, *Fai
 	if f.nodes > maxNodes || depth > maxDepth {
 		return nil, fail(expr, "constant expression exceeds evaluation limit")
 	}
-	if f.materialize!=nil {
-		if literal:=f.materialize(expr);literal!=nil {
-			expr=literal
+	if f.materialize != nil {
+		if literal := f.materialize(expr); literal != nil {
+			expr = literal
 		}
 	}
 	switch n := expr.(type) {
 	case *ast.IntegerLiteral:
 		return &object.Integer{Value: n.Value}, nil
 	case *ast.FixedLiteral:
-		return checkedValue(n,evaluator.FixedLiteralValue(n))
+		return checkedValue(n, evaluator.FixedLiteralValue(n))
 	case *ast.FloatLiteral:
 		if math.IsNaN(n.Value) || math.IsInf(n.Value, 0) {
 			return nil, fail(n, "non-finite float value")
@@ -83,10 +85,16 @@ func (f *folder) expression(expr ast.Expression, depth int) (object.Object, *Fai
 		return result, nil
 	case *ast.FieldExpression:
 		var value ast.Expression
-		if f.member != nil { value = f.member(n) }
-		if value == nil { return nil, fail(n, "associated constant reference is unavailable") }
+		if f.member != nil {
+			value = f.member(n)
+		}
+		if value == nil {
+			return nil, fail(n, "associated constant reference is unavailable")
+		}
 		result, failure := f.expression(value, depth+1)
-		if failure != nil { return nil, fail(n, "%s", failure.Message) }
+		if failure != nil {
+			return nil, fail(n, "%s", failure.Message)
+		}
 		return result, nil
 	case *ast.PrefixExpression:
 		right, failure := f.expression(n.Right, depth+1)
@@ -104,7 +112,7 @@ func (f *folder) expression(expr ast.Expression, depth int) (object.Object, *Fai
 func (f *folder) composite(expr ast.Expression, depth int) (object.Object, *Failure) {
 	switch n := expr.(type) {
 	case *ast.CallExpression:
-		return f.scalarConversion(n,depth)
+		return f.scalarConversion(n, depth)
 	case *ast.ArrayLiteral:
 		values, failure := f.sequence(n, n.Elements, depth)
 		if failure != nil {
@@ -128,7 +136,7 @@ func (f *folder) composite(expr ast.Expression, depth int) (object.Object, *Fail
 		}
 		return matrix, nil
 	case *ast.IfExpression:
-		return f.conditional(n,depth)
+		return f.conditional(n, depth)
 	case *ast.MacroExpansion:
 		return f.expression(singleExpression(n.Body), depth+1)
 	default:
@@ -211,23 +219,27 @@ func checkedValue(node ast.Node, value object.Object) (object.Object, *Failure) 
 	return value, nil
 }
 
-func(f *folder)scalarConversion(n *ast.CallExpression,depth int)(object.Object,*Failure){
-	target:=conversionTarget(n,f.conversion)
-	if !types.ConversionTarget(target)||len(n.Arguments)!=1{
-		return nil,fail(n,"unsupported constant scalar conversion")
+func (f *folder) scalarConversion(n *ast.CallExpression, depth int) (object.Object, *Failure) {
+	target := conversionTarget(n, f.conversion)
+	if !types.ConversionTarget(target) || len(n.Arguments) != 1 {
+		return nil, fail(n, "unsupported constant scalar conversion")
 	}
-	value,failure:=f.expression(n.Arguments[0],depth+1)
-	if failure!=nil{return nil,failure}
+	value, failure := f.expression(n.Arguments[0], depth+1)
+	if failure != nil {
+		return nil, failure
+	}
 	// Limit source conversions to the nominal boundary. Do not add a
 	// general compile-time parsing/formatting API or execute any callable.
-	if !nominalConversion(value,target){return nil,fail(n,"only defined scalar conversions are allowed in a constant expression")}
-	return checkedValue(n,builtin.ConvertScalar(target,value))
+	if !nominalConversion(value, target) {
+		return nil, fail(n, "only defined scalar conversions are allowed in a constant expression")
+	}
+	return checkedValue(n, builtin.ConvertScalar(target, value))
 }
-func nominalConversion(value object.Object,target *types.Type)bool{
-	return target.Kind()==types.Defined||object.ScalarDescriptor(value).Kind()==types.Defined
+func nominalConversion(value object.Object, target *types.Type) bool {
+	return target.Kind() == types.Defined || object.ScalarDescriptor(value).Kind() == types.Defined
 }
 
-func(f *folder)conditional(n *ast.IfExpression,depth int)(object.Object,*Failure){
+func (f *folder) conditional(n *ast.IfExpression, depth int) (object.Object, *Failure) {
 	condition, failure := f.expression(n.Condition, depth+1)
 	if failure != nil {
 		return nil, failure

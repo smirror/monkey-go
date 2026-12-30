@@ -1,8 +1,8 @@
 package engine
 
 import (
-	"testing"
 	"slices"
+	"testing"
 
 	"monkey-go/src/fileio"
 	"monkey-go/src/types"
@@ -27,9 +27,9 @@ func TestZeroSessionHasNoSnapshots(t *testing.T) {
 func TestModuleSnapshotReconciliation(t *testing.T) {
 	s := NewTypeSessionWithModules(ModuleOptions{Source: snapshotSources{
 		"base.mk":  `{"x":40}`,
-		"outer.mk": `let base=import("base.mk");{"x":base.x+2}`,
+		"outer.mk": `import base as base;{"x":base.x+2}`,
 	}})
-	result := s.Analyze("entry.mk", `let m=import("outer.mk");m.x`)
+	result := s.Analyze("entry.mk", `import outer as m;m.x`)
 	if len(result.Diagnostics) != 0 {
 		t.Fatal(result.Diagnostics)
 	}

@@ -4,15 +4,18 @@ import (
 	"monkey-go/src/ast"
 	"monkey-go/src/builtin"
 	"monkey-go/src/literalfit"
-	"monkey-go/src/types"
 	"monkey-go/src/object"
+	"monkey-go/src/types"
 )
 
 func evalStatement(node ast.Statement, env *object.Environment) object.Object {
 	switch node := node.(type) {
 	case *ast.BlockStatement:
-		return evalBlockStatement(node, env)
+		return evalBlockStatement(node, env, valueBlock)
 	case *ast.ExpressionStatement:
+		if node.Deferred {
+			return newError("defer outside function")
+		}
 		return eval(node.Expression, env)
 	case *ast.LetStatement:
 		return evalLetStatement(node, env)
@@ -54,13 +57,15 @@ func evalExpression(node ast.Expression, env *object.Environment) object.Object 
 	case *ast.Identifier:
 		return evalIdentifier(node, env)
 	case *ast.CallExpression:
-		return evalCallExpression(node, env)
+		return evalCallExpression(callSite{CallExpression: node}, env)
 	case *ast.DynamicExpression:
-		return evalDynamicExpression(node,env)
+		return evalDynamicExpression(node, env)
 	case *ast.SpecializedExpression:
-		value:=eval(node.Value,env)
-		if isEvaluationExit(value){return value}
-		return specializeCallable(value,node.Signature,node.Owner)
+		value := eval(node.Value, env)
+		if isEvaluationExit(value) {
+			return value
+		}
+		return specializeCallable(value, node.Signature, node.Owner)
 	case *ast.MacroExpansion:
 		return evalMacroExpansion(node, env)
 	case *ast.IndexExpression:
@@ -103,7 +108,7 @@ func evalCompositeExpression(node ast.Expression, env *object.Environment) objec
 		if err := unsupportedFunctionAnnotation(node); err != nil {
 			return err
 		}
-		return &object.Function{Parameters: node.Parameters, Env: env.CaptureFunction(node.LocalCaptures), Body: node.Body, Signature:node.CheckedSignature}
+		return &object.Function{Parameters: node.Parameters, Env: env.CaptureFunction(node.LocalCaptures), Body: node.Body, Signature: node.CheckedSignature}
 	case *ast.MacroLiteral:
 		return newError("macro literals are only supported in top-level declarations")
 	default:
@@ -145,9 +150,11 @@ func evalReturnStatement(node *ast.ReturnStatement, env *object.Environment) obj
 
 func evalPrefixExpressionNode(node *ast.PrefixExpression, env *object.Environment) object.Object {
 	if literalfit.WideLiteral(node) {
-		value,err:=literalfit.MaterializeWide(node,types.I64)
-		if err!=nil {return newError("%s",err.Error())}
-		return eval(value,env)
+		value, err := literalfit.MaterializeWide(node, types.I64)
+		if err != nil {
+			return newError("%s", err.Error())
+		}
+		return eval(value, env)
 	}
 	right := eval(node.Right, env)
 	if isEvaluationExit(right) {
@@ -157,7 +164,9 @@ func evalPrefixExpressionNode(node *ast.PrefixExpression, env *object.Environmen
 }
 
 func evalLetStatement(node *ast.LetStatement, env *object.Environment) object.Object {
-	if node.AssociatedType!=nil&&node.ResolvedBinding==0{return newError("associated declarations require static checking")}
+	if node.AssociatedType != nil && node.ResolvedBinding == 0 {
+		return newError("associated declarations require static checking")
+	}
 	if node.Constant {
 		return newError("const declarations require static checking")
 	}
@@ -165,14 +174,14 @@ func evalLetStatement(node *ast.LetStatement, env *object.Environment) object.Ob
 		return unsupportedAnnotation(node.Name.Annotation)
 	}
 	if literal, ok := node.Value.(*ast.FunctionLiteral); ok {
-		return registerAssociated(node,declareFunction(node,literal,env),env)
+		return registerAssociated(node, declareFunction(node, literal, env), env)
 	}
 	value := eval(node.Value, env)
 	if isEvaluationExit(value) {
 		return value
 	}
 	env.DeclareResolvedSymbol(node.Name.Symbol(), value, node.Mutable, node.ResolvedBinding)
-	return registerAssociated(node,value,env)
+	return registerAssociated(node, value, env)
 }
 
 // Direct named function declarations bind themselves before capturing the
@@ -181,21 +190,27 @@ func declareFunction(node *ast.LetStatement, literal *ast.FunctionLiteral, env *
 	if err := unsupportedFunctionAnnotation(literal); err != nil {
 		return err
 	}
-	fn := &object.Function{Parameters: literal.Parameters, Body: literal.Body, Signature:literal.CheckedSignature}
+	fn := &object.Function{Parameters: literal.Parameters, Body: literal.Body, Signature: literal.CheckedSignature}
 	env.DeclareResolvedSymbol(node.Name.Symbol(), fn, node.Mutable, node.ResolvedBinding)
 	fn.Env = env.CaptureFunction(literal.LocalCaptures)
 	return fn
 }
 
-func evalCallExpression(node *ast.CallExpression, env *object.Environment) object.Object {
-	if node.TensorZerosTarget!=nil{return evalTensorZeros(node,env)}
-	if node.TensorNarrowTarget!=nil{return evalTensorNarrow(node,env)}
-	if node.NumericParseTarget!=nil{return evalNumericParse(node.NumericParseTarget,node.Arguments,env)}
-	if node.ConversionTarget!=nil {
-		return evalFixedConversion(node,env)
+func evalCallExpression(node callSite, env *object.Environment) object.Object {
+	if node.TensorZerosTarget != nil {
+		return evalTensorZeros(node, env)
 	}
-	if node.BuiltinTarget!="" {
-		return evalBuiltinConstructor(node.BuiltinTarget,node.Arguments,env)
+	if node.TensorNarrowTarget != nil {
+		return evalTensorNarrow(node, env)
+	}
+	if node.NumericParseTarget != nil {
+		return node.evalNumericParse(node.NumericParseTarget, env)
+	}
+	if node.ConversionTarget != nil {
+		return evalFixedConversion(node, node.ConversionTarget, env)
+	}
+	if node.BuiltinTarget != "" {
+		return node.evalBuiltinConstructor(node.BuiltinTarget, env)
 	}
 	if name, ok := node.Function.(*ast.Identifier); ok {
 		if value, handled := evalTypeNameCall(name, node, env); handled {
@@ -209,12 +224,14 @@ func evalCallExpression(node *ast.CallExpression, env *object.Environment) objec
 	return evalResolvedCall(node, function, env)
 }
 
-func evalResolvedCall(node *ast.CallExpression, function object.Object, env *object.Environment) object.Object {
+func evalResolvedCall(node callSite, function object.Object, env *object.Environment) object.Object {
 	if isEvaluationExit(function) {
 		return function
 	}
-	function=specializeCallable(function,node.CheckedSignature,nil)
-	if isEvaluationExit(function){return function}
+	function = specializeCallable(function, node.CheckedSignature, nil)
+	if isEvaluationExit(function) {
+		return function
+	}
 	fn, entered := function.(*object.Function)
 	var parameters []*ast.Identifier
 	if entered {
@@ -224,11 +241,7 @@ func evalResolvedCall(node *ast.CallExpression, function object.Object, env *obj
 	if len(args) == 1 && isEvaluationExit(args[0]) {
 		return args[0]
 	}
-	value := applyFunction(function, args)
-	if traceFunctionCall(function, len(args)) {
-		return withCallFrame(value, node)
-	}
-	return value
+	return node.invoke(function, args)
 }
 
 func traceFunctionCall(function object.Object, argc int) bool {
@@ -264,7 +277,9 @@ func evalIndexExpressionNode(node *ast.IndexExpression, env *object.Environment)
 	if matrix, ok := left.(*object.Matrix); ok {
 		return evalMatrixSubscript(matrix, node.Indices(), env)
 	}
-	if tensor,ok:=left.(*object.Tensor);ok{return evalTensorSubscript(tensor,node.Indices(),env)}
+	if tensor, ok := left.(*object.Tensor); ok {
+		return evalTensorSubscript(tensor, node.Indices(), env)
+	}
 	if len(node.AdditionalIndices) == 0 {
 		index := eval(node.Index, env)
 		if isEvaluationExit(index) {
@@ -280,7 +295,9 @@ func evalSubscriptCoordinates(value object.Object, coordinates []ast.Expression,
 		if matrix, ok := value.(*object.Matrix); ok {
 			return evalMatrixSubscript(matrix, coordinates[i:], env)
 		}
-		if tensor,ok:=value.(*object.Tensor);ok{return evalTensorSubscript(tensor,coordinates[i:],env)}
+		if tensor, ok := value.(*object.Tensor); ok {
+			return evalTensorSubscript(tensor, coordinates[i:], env)
+		}
 		index := eval(coordinate, env)
 		if isEvaluationExit(index) {
 			return index

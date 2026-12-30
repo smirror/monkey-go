@@ -20,28 +20,28 @@ func putModule(t *testing.T, dir, name, source string) string {
 }
 
 func TestStandardLibraryWithoutFileGrants(t *testing.T) {
-	const source=`let s=import("std:seq");print(s.fold(range(4).iter(),0,fn(a,n){a+n}));print(read_file("seq.mk"))`
-	main := putModule(t,t.TempDir(),"main.mk",source)
-	checkFileCommand(t, []string{"check","--types",main}, "")
-	for _, flag := range []string{"--types","--engine=vm"} {
-		checkFileCommand(t, []string{"run",flag,main}, "6\nErr(permission_denied)\n")
-		input:=`let opt=import("std:option")
+	const source = `import std.seq as s;print(s.fold(range(4).iter(),0,fn(a,n){a+n}));print(read_file("seq.mk"))`
+	main := putModule(t, t.TempDir(), "main.mk", source)
+	checkFileCommand(t, []string{"check", "--types", main}, "")
+	for _, flag := range []string{"--types", "--engine=vm"} {
+		checkFileCommand(t, []string{"run", flag, main}, "6\nErr(permission_denied)\n")
+		input := `import std.option as opt
 opt.andThen(some(21),fn(x){some(x*2)})
-opt==import("std:option")
+import std.option as other;opt==other
 exit
 `
-		out, reports := assertTypedCommand(t, []string{"repl",flag}, input, ExitOK)
-		if reports!="" || !strings.Contains(out,">> Some(42)\n>> true\n") {
-			t.Fatalf("%s: %s %s",flag,out,reports)
+		out, reports := assertTypedCommand(t, []string{"repl", flag}, input, ExitOK)
+		if reports != "" || !strings.Contains(out, ">> Some(42)\n>> true\n") {
+			t.Fatalf("%s: %s %s", flag, out, reports)
 		}
 	}
-	checkModuleFailure(t, []string{"run",main}, "standard modules require static checking")
+	checkModuleFailure(t, []string{"run", main}, "standard modules require static checking")
 }
 
 func TestStandardDataFormatsWithoutFileGrants(t *testing.T) {
-	const source = `let csv=import("std:csv")
-let json=import("std:json")
-let bytes=import("std:bytes")
+	const source = `import std.csv as csv
+import std.json as json
+import std.bytes as bytes
 fn digest(text:String)->Result<String,String> {
     let rows=csv.decode(text)?
     let data=rows.map(fn(row){json.Value.List(row.map(fn(cell){json.Value.Text(cell)}))})
@@ -60,8 +60,8 @@ print(read_file("main.mk"))`
 func TestRunModuleProject(t *testing.T) {
 	dir := t.TempDir()
 	putModule(t, dir, "common.mk", "let n = 40; {\"n\": n}")
-	putModule(t, dir, "app/lib.mk", "let m = import(\"../common.mk\"); {\"add\": fn(x) { m[\"n\"] + x }}")
-	main := putModule(t, dir, "app/main.mk", "print(import(\"lib.mk\")[\"add\"](2)); print(read_file(\"common.mk\"))")
+	putModule(t, dir, "app/lib.mk", "import \"../common.mk\" as m; {\"add\": fn(x) { m[\"n\"] + x }}")
+	main := putModule(t, dir, "app/main.mk", "import lib as m; print(m[\"add\"](2)); print(read_file(\"common.mk\"))")
 	checkFileCommand(t, []string{"run", "--module-root", dir, main}, "42\nErr(permission_denied)\n")
 	checkModuleFailure(t, []string{"run", main}, "module loading is disabled")
 }
@@ -69,7 +69,7 @@ func TestRunModuleProject(t *testing.T) {
 func TestModuleAndDataGrantsAreIndependent(t *testing.T) {
 	dir := t.TempDir()
 	putModule(t, dir, "lib.mk", "{\"v\": 42}")
-	main := putModule(t, dir, "main.mk", "print(import(\"lib.mk\")[\"v\"]); print(read_file(\"lib.mk\").isOk())")
+	main := putModule(t, dir, "main.mk", "import lib as m; print(m[\"v\"]); print(read_file(\"lib.mk\").isOk())")
 	checkModuleFailure(t, []string{"run", "--fs-root", dir, main}, "module loading is disabled")
 	checkFileCommand(t, []string{"run", "--module-root", dir, "--fs-root", dir, main}, "42\ntrue\n")
 }
@@ -97,14 +97,14 @@ func TestModuleRootRejectsOutsideSymlink(t *testing.T) {
 	if err := os.Symlink(outside, filepath.Join(dir, "escape.mk")); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
-	main := putModule(t, dir, "main.mk", "import(\"escape.mk\")")
+	main := putModule(t, dir, "main.mk", "import escape as m;")
 	checkModuleFailure(t, []string{"run", "--module-root", dir, main}, "cannot import escape.mk:")
 }
 
 func TestREPLModuleRootAndCache(t *testing.T) {
 	dir := t.TempDir()
 	putModule(t, dir, "lib.mk", "print(\"initialized\"); {\"n\": 42}")
-	code, out, errOut := invoke([]string{"repl", "--module-root", dir}, "let m = import(\"lib.mk\")\nimport(\"./lib.mk\") == m\nm[\"n\"]\nexit\n")
+	code, out, errOut := invoke([]string{"repl", "--module-root", dir}, "import lib as m\nimport \"./lib.mk\" as other; other == m\nm[\"n\"]\nexit\n")
 	if code != ExitOK || errOut != "" {
 		t.Fatalf("REPL failed: %d, %q", code, errOut)
 	}

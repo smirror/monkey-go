@@ -6,8 +6,8 @@ import (
 	"monkey-go/src/builtin"
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/object"
-	"monkey-go/src/types"
 	"monkey-go/src/token"
+	"monkey-go/src/types"
 	"slices"
 )
 
@@ -49,14 +49,21 @@ func evalNode(node ast.Node, env *object.Environment) object.Object {
 }
 
 func applyFunction(fn object.Object, args []object.Object) object.Object {
+	return applyCallable(fn, args, false)
+}
+
+func applyCallable(fn object.Object, args []object.Object, deferBody bool) object.Object {
 	switch fn := fn.(type) {
 
 	case *object.Function:
-		if fn.Signature.Kind()==types.Quantified {return newError("generic callable requires a checked concrete specialization")}
+		if fn.Signature.Kind() == types.Quantified {
+			return newError("generic callable requires a checked concrete specialization")
+		}
 		if len(args) != len(fn.Parameters) {
 			return newError("wrong number of arguments. got=%d, want=%d", len(args), len(fn.Parameters))
 		}
 		extendedEnv := extendFunctionEnv(fn, args)
+		extendedEnv.InDeferBody = deferBody
 		evaluated := Eval(fn.Body, extendedEnv)
 		return unwrapReturnValue(evaluated)
 
@@ -101,32 +108,60 @@ func nativeBoolToBooleanObject(input bool) object.Object {
 }
 
 func evalProgram(program *ast.Program, env *object.Environment) object.Object {
-	return unwrapReturnValue(evalStatements(program.Statements, env))
+	return unwrapReturnValue(evalStatements(program.Statements, env, programScope))
 }
 
-func evalBlockStatement(block *ast.BlockStatement, env *object.Environment) object.Object {
-	result := evalStatements(block.Statements, env)
+type statementScope uint8
+
+const (
+	programScope statementScope = iota
+	valueBlock
+	effectBlock
+)
+
+func evalBlockStatement(block *ast.BlockStatement, env *object.Environment, scope statementScope) object.Object {
+	result := evalStatements(block.Statements, env, scope)
 	if result == nil {
 		return UNIT
 	}
 	return result
 }
 
-func evalStatements(nodes []ast.Statement, env *object.Environment) object.Object {
+func evalStatements(nodes []ast.Statement, env *object.Environment, scope statementScope) object.Object {
+	var pending deferredCalls
 	var result object.Object
-	for i := 0; i < len(nodes); i++ {
-		if n, ok := nodes[i].(*ast.LetStatement); ok && n.FunctionGroupSize > 0 {
-			end := i + n.FunctionGroupSize
-			result = declareFunctionGroup(nodes[i:end], env)
-			i = end - 1
-		} else {
-			result = eval(nodes[i], env)
-		}
+	for len(nodes) > 0 {
+		result, nodes = evalNextStatement(nodes, env, scope, &pending)
 		if isEvaluationExit(result) {
-			return result
+			break
 		}
 	}
-	return result
+	return pending.unwind(result)
+}
+
+func evalNextStatement(nodes []ast.Statement, env *object.Environment, scope statementScope, pending *deferredCalls) (object.Object, []ast.Statement) {
+	if size := functionGroupSize(nodes[0]); size > 0 {
+		return declareFunctionGroup(nodes[:size], env), nodes[size:]
+	}
+	stmt, rest := nodes[0], nodes[1:]
+	expr, ok := stmt.(*ast.ExpressionStatement)
+	deferred := ok && expr.Deferred
+	if deferred && scope != programScope {
+		return pending.register(expr, env), rest
+	}
+	result := eval(stmt, env)
+	discarded := len(rest) > 0 || scope == effectBlock
+	if env.InDeferBody && discarded {
+		result = checkDeferDiscard(stmt, result)
+	}
+	return result, rest
+}
+
+func functionGroupSize(stmt ast.Statement) int {
+	if declaration, ok := stmt.(*ast.LetStatement); ok {
+		return declaration.FunctionGroupSize
+	}
+	return 0
 }
 
 // Only checked runs of immutable function literals reach here. Install all
@@ -147,9 +182,11 @@ func declareFunctionGroup(nodes []ast.Statement, env *object.Environment) object
 }
 
 func evalPrefixExpression(operator string, right object.Object) object.Object {
-	if value,ok:=right.(object.DefinedValue);ok {
-		if operator!="-" && operator!="~" {return newError("unknown operator: %s%s",operator,value.DefinedType().DefinedName())}
-		return wrapDefinedResult(value,evalPrefixExpression(operator,value.BaseValue()))
+	if value, ok := right.(object.DefinedValue); ok {
+		if operator != "-" && operator != "~" {
+			return newError("unknown operator: %s%s", operator, value.DefinedType().DefinedName())
+		}
+		return wrapDefinedResult(value, evalPrefixExpression(operator, value.BaseValue()))
 	}
 	switch operator {
 	case "~":
@@ -185,15 +222,21 @@ func evalInfixExpression(operator string, left, right object.Object) object.Obje
 	if leftInt && rightInt && !token.IsBitwise(operator) {
 		return ApplyIntegerBinary(operator, lhs.Value, rhs.Value)
 	}
-	if l,ok:=left.(object.DefinedValue);ok {
-		r,ok:=right.(object.DefinedValue)
-		if !ok || l.DefinedType().ID()!=r.DefinedType().ID(){return newError("defined scalar operands require the same type")}
-		return wrapDefinedResult(l,evalInfixExpression(operator,l.BaseValue(),r.BaseValue()))
+	if l, ok := left.(object.DefinedValue); ok {
+		r, ok := right.(object.DefinedValue)
+		if !ok || l.DefinedType().ID() != r.DefinedType().ID() {
+			return newError("defined scalar operands require the same type")
+		}
+		return wrapDefinedResult(l, evalInfixExpression(operator, l.BaseValue(), r.BaseValue()))
 	}
-	if _,ok:=right.(object.DefinedValue);ok{return newError("defined scalar operands require the same type")}
-	if token.IsBitwise(operator) {return bitwise(operator,left,right)}
+	if _, ok := right.(object.DefinedValue); ok {
+		return newError("defined scalar operands require the same type")
+	}
+	if token.IsBitwise(operator) {
+		return bitwise(operator, left, right)
+	}
 	if fixedOperand(left) || fixedOperand(right) {
-		return evalFixedBinary(operator,left,right)
+		return evalFixedBinary(operator, left, right)
 	}
 	if usesFloatArithmetic(left, right) {
 		return evalFloatInfixExpression(operator, left, right)
@@ -272,7 +315,7 @@ func evalIfExpression(ie *ast.IfExpression, env *object.Environment) object.Obje
 // preserving all control-flow exits (return, break, continue, diagnostics).
 func evalIfWithoutElse(body *ast.BlockStatement, condition object.Object, env *object.Environment) object.Object {
 	if isTruthy(condition) {
-		result := eval(body, env)
+		result := evalBlockStatement(body, env, effectBlock)
 		if isEvaluationExit(result) {
 			return result
 		}
@@ -399,10 +442,15 @@ func evalIdentifier(
 	node *ast.Identifier,
 	env *object.Environment,
 ) object.Object {
+	if node.ModuleImport {
+		return lookupBuiltin("import", env)
+	}
 	if val, ok := env.GetSymbol(node.Symbol()); ok {
 		return forceBinding(val)
 	}
-
+	if node.Value == "import" {
+		return newError(ast.ImportMigration)
+	}
 	return lookupBuiltin(node.Value, env)
 }
 

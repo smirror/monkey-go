@@ -10,21 +10,25 @@ import (
 func (c *checker) subscript(node *ast.IndexExpression, ret *returns) *types.Type {
 	collection := c.expression(node.Left, nil, ret)
 	c.needShape(collection)
-	if collection==nil {return nil}
-	return c.subscriptCollection(node,collection,ret)
+	if collection == nil {
+		return nil
+	}
+	return c.subscriptCollection(node, collection, ret)
 }
 
-func (c *checker) subscriptCollection(node *ast.IndexExpression,collection *types.Type,ret *returns) *types.Type {
+func (c *checker) subscriptCollection(node *ast.IndexExpression, collection *types.Type, ret *returns) *types.Type {
 	if collection.Kind() == types.Matrix {
 		return c.matrixRead(collection, node.Indices(), false, node, ret)
 	}
-	if collection.Kind()==types.Tensor{return c.tensorRead(collection,node.Indices(),ret)}
+	if collection.Kind() == types.Tensor {
+		return c.tensorRead(collection, node.Indices(), ret)
+	}
 	if collection.Kind() == types.Never {
 		c.checkUnreachable(node.Indices(), nil, ret)
 		return collection
 	}
 	if len(node.AdditionalIndices) == 0 {
-		index := c.expression(node.Index, c.hashKeyHint(collection,node.Index), ret)
+		index := c.expression(node.Index, c.hashKeyHint(collection, node.Index), ret)
 		return c.positionalIndexType(collection, index, indexSite{syntax: node.Index, span: node.Span()})
 	}
 	indices := node.Indices()
@@ -32,8 +36,10 @@ func (c *checker) subscriptCollection(node *ast.IndexExpression,collection *type
 		if collection.Kind() == types.Matrix {
 			return c.matrixRead(collection, indices[i:], i != 0, node, ret)
 		}
-		if collection.Kind()==types.Tensor{return c.tensorRead(collection,indices[i:],ret)}
-		index := c.subscriptCoordinateExpected(coordinate, i != 0, c.hashKeyHint(collection,coordinate), ret)
+		if collection.Kind() == types.Tensor {
+			return c.tensorRead(collection, indices[i:], ret)
+		}
+		index := c.subscriptCoordinateExpected(coordinate, i != 0, c.hashKeyHint(collection, coordinate), ret)
 		if index.Kind() == types.Never {
 			c.checkUnreachable(indices[i+1:], nil, ret)
 			if i == 0 {
@@ -62,7 +68,7 @@ func (c *checker) subscriptCollection(node *ast.IndexExpression,collection *type
 // Later coordinates may not run if an earlier lookup is absent. Merge
 // normal flows so facts established only on the evaluated path do not leak.
 func (c *checker) subscriptCoordinate(node ast.Expression, optional bool, ret *returns) *types.Type {
-	return c.subscriptCoordinateExpected(node,optional,nil,ret)
+	return c.subscriptCoordinateExpected(node, optional, nil, ret)
 }
 
 func (c *checker) subscriptCoordinateExpected(node ast.Expression, optional bool, expected *types.Type, ret *returns) *types.Type {
@@ -77,7 +83,7 @@ func (c *checker) subscriptCoordinateExpected(node ast.Expression, optional bool
 	return value
 }
 
-func (c *checker) hashKeyHint(collection *types.Type,expr ast.Expression) *types.Type {
-	key:=typeArgument(c.solver.Resolve(collection),types.HashMap,0)
-	return numericOperandHint(expr,key)
+func (c *checker) hashKeyHint(collection *types.Type, expr ast.Expression) *types.Type {
+	key := typeArgument(c.solver.Resolve(collection), types.HashMap, 0)
+	return numericOperandHint(expr, key)
 }

@@ -46,7 +46,7 @@ type Session struct {
 	macroEnv     *object.Environment
 	typedState   *typecheck.State
 	typedFailure error
-	modules *moduleLoader
+	modules      *moduleLoader
 }
 
 // Result contains either a language value (nil for empty input) or diagnostics.
@@ -67,9 +67,11 @@ func NewSession(options Options) *Session {
 	}
 	loader := newModuleLoader(options.Modules, runtime)
 	loader.host = options.CallI64
-	if options.Typed {loader.checked=newModuleGraph(options.Modules)}
+	if options.Typed {
+		loader.checked = newModuleGraph(options.Modules)
+	}
 	session := &Session{
-		modules: loader,
+		modules:  loader,
 		env:      loader.environment(modulePath(options.Modules.Entry)),
 		macroEnv: object.NewEnvironment(),
 	}
@@ -92,7 +94,7 @@ func (s *Session) Execute(filename, source string) Result {
 	}
 	value := evaluator.Eval(program, s.env)
 	if err, ok := value.(*object.Error); ok {
-		return Result{Diagnostics: []diagnostic.Diagnostic{err.Diagnostic()}}
+		return Result{Diagnostics: err.Diagnostics()}
 	}
 	return Result{Value: value}
 }

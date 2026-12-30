@@ -17,7 +17,7 @@ func (c *compiler) statements(nodes []ast.Statement) {
 		}
 		if first, ok := node.(*ast.LetStatement); ok {
 			if count := c.checked.Analysis.FunctionGroups[first]; count != 0 {
-				c.functionGroup(nodes[i:i+count])
+				c.functionGroup(nodes[i : i+count])
 				i += count - 1
 				continue
 			}
@@ -57,7 +57,7 @@ func (c *compiler) storeFunction(node *ast.LetStatement, fn *ast.FunctionLiteral
 func (c *compiler) statement(node ast.Statement) {
 	switch n := node.(type) {
 	case *ast.ExpressionStatement:
-		c.expression(n.Expression)
+		c.expressionStatement(n)
 	case *ast.LetStatement:
 		c.declaration(n)
 	case *ast.DestructureStatement:
@@ -67,14 +67,9 @@ func (c *compiler) statement(node ast.Statement) {
 	case *ast.ImplStatement:
 		c.implDeclaration(n)
 	case *ast.TypeStatement, *ast.StructStatement, *ast.InterfaceStatement, *ast.EnumStatement:
-		c.constant(bytecode.Literal{Kind:types.Unit},n.Span())
+		c.constant(bytecode.Literal{Kind: types.Unit}, n.Span())
 	case *ast.ReturnStatement:
-		if n.ReturnValue == nil {
-			c.constant(bytecode.Literal{Kind: types.Unit}, n.Span())
-		} else {
-			c.expression(n.ReturnValue)
-		}
-		c.emit(bytecode.Return, 0, n.Span())
+		c.returnStatement(n)
 	case *ast.BlockStatement:
 		c.block(n)
 	case *ast.WhileStatement:
@@ -82,12 +77,21 @@ func (c *compiler) statement(node ast.Statement) {
 	case *ast.ForInStatement:
 		c.forLoop(n)
 	case *ast.BreakStatement:
-		c.loopTransfer(n,false)
+		c.loopTransfer(n, false)
 	case *ast.ContinueStatement:
-		c.loopTransfer(n,true)
+		c.loopTransfer(n, true)
 	default:
 		c.fail(node, "unsupported compiled statement %T", node)
 	}
+}
+
+func (c *compiler) returnStatement(n *ast.ReturnStatement) {
+	if n.ReturnValue == nil {
+		c.constant(bytecode.Literal{Kind: types.Unit}, n.Span())
+	} else {
+		c.expression(n.ReturnValue)
+	}
+	c.emit(bytecode.Return, 0, n.Span())
 }
 
 func (c *compiler) block(node *ast.BlockStatement) {
@@ -95,12 +99,24 @@ func (c *compiler) block(node *ast.BlockStatement) {
 		c.constant(bytecode.Literal{Kind: types.Unit}, node.Span())
 		return
 	}
+	for _, stmt := range node.Statements {
+		if expr, ok := stmt.(*ast.ExpressionStatement); ok && expr.Deferred {
+			c.emit(bytecode.OpDeferEnter, 0, node.Span())
+			c.deferDepth++
+			c.statements(node.Statements)
+			c.deferDepth--
+			c.emit(bytecode.OpDeferLeave, 0, node.Span())
+			return
+		}
+	}
 	c.statements(node.Statements)
 }
 
 func (c *compiler) declaration(node *ast.LetStatement) {
-	slot,ok:=c.allocateSlot(node.Name)
-	if !ok{return}
+	slot, ok := c.allocateSlot(node.Name)
+	if !ok {
+		return
+	}
 	value := node.Value
 	if node.Constant {
 		var ok bool
@@ -110,8 +126,8 @@ func (c *compiler) declaration(node *ast.LetStatement) {
 			return
 		}
 	}
-	if fn,ok:=value.(*ast.FunctionLiteral);ok{
-		c.emit(bytecode.Reserve,slot,node.Span())
+	if fn, ok := value.(*ast.FunctionLiteral); ok {
+		c.emit(bytecode.Reserve, slot, node.Span())
 		c.storeFunction(node, fn, slot)
 		return
 	}

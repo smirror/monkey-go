@@ -1,8 +1,8 @@
 package evaluator
 
 import (
-"monkey-go/src/ast"
-"slices"
+	"monkey-go/src/ast"
+	"slices"
 )
 
 type macroScope map[ast.Symbol]bool
@@ -187,8 +187,8 @@ func (w macroSyntaxWalker) matchExpression(node *ast.MatchExpression) *ast.Match
 		local := w.child(arm.Pattern.Binders()...)
 		copyNode.Arms[i] = ast.MatchArm{
 			Pattern: w.matchPattern(arm.Pattern),
-			Guard: local.expression(arm.Guard),
-			Body: local.block(arm.Body),
+			Guard:   local.expression(arm.Guard),
+			Body:    local.block(arm.Body),
 		}
 	}
 	return &copyNode
@@ -207,11 +207,10 @@ func (w macroSyntaxWalker) matchPattern(pattern *ast.Pattern) *ast.Pattern {
 	}
 	copyNode.Elements = w.tuplePatterns(pattern.Elements)
 	copyNode.EnumType = cloneTypeSyntax(pattern.EnumType)
-	copyNode.StructType=cloneTypeSyntax(pattern.StructType)
-	copyNode.FieldNames=slices.Clone(pattern.FieldNames)
+	copyNode.StructType = cloneTypeSyntax(pattern.StructType)
+	copyNode.FieldNames = slices.Clone(pattern.FieldNames)
 	return &copyNode
 }
-
 
 func (w macroSyntaxWalker) tuplePatterns(elements []*ast.Pattern) []*ast.Pattern {
 	if elements == nil {

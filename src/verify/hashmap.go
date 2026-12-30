@@ -7,96 +7,138 @@ import (
 	"strconv"
 )
 
-func (e *encoder) mapOptionType(t *types.Type)*types.Type{
-	opt,_:=types.Apply(types.Option,t.Arguments()[1])
+func (e *encoder) mapOptionType(t *types.Type) *types.Type {
+	opt, _ := types.Apply(types.Option, t.Arguments()[1])
 	return opt
 }
 
-func (e *encoder) mapOption(t *types.Type)layout{
+func (e *encoder) mapOption(t *types.Type) layout {
 	return e.layouts[e.mapOptionType(t).ID()]
 }
 
-func (e *encoder) registerMap(t *types.Type)error{
-	args:=t.Arguments()
-	key:=types.ScalarBase(args[0])
-	if !types.Concrete(t) { return fmt.Errorf("open HashMap type") }
+func (e *encoder) registerMap(t *types.Type) error {
+	args := t.Arguments()
+	key := types.ScalarBase(args[0])
+	if !types.Concrete(t) {
+		return fmt.Errorf("open HashMap type")
+	}
 	switch key.Kind() {
 	case types.Integer, types.Boolean, types.String:
 	default:
 		return fmt.Errorf("HashMap requires a closed integer, String or Bool key type")
 	}
-	if err:=e.register(args[0]);err!=nil{return err}
-	opt:=e.mapOptionType(t)
-	if err:=e.register(opt);err!=nil{return err}
-	if e.layouts==nil{e.layouts=make(map[types.ID]layout)}
-	e.layouts[t.ID()]=layout{name:app("Array",e.sort(args[0]),e.sort(opt))}
+	if err := e.register(args[0]); err != nil {
+		return err
+	}
+	opt := e.mapOptionType(t)
+	if err := e.register(opt); err != nil {
+		return err
+	}
+	if e.layouts == nil {
+		e.layouts = make(map[types.ID]layout)
+	}
+	if e.pending[e.registering[t.ID()]].recursive {
+		e.registerStorage(t, [][]*types.Type{{opt, opt}})
+		return nil
+	}
+	e.layouts[t.ID()] = layout{name: app("Array", e.sort(args[0]), e.sort(opt))}
 	return nil
 }
 
 // Never emit define-fun terms containing the bound variable: the returned
 // body stays inside its own quantifier, including nested map/array domains.
-func (e *encoder) quantifyMapKey(t *types.Type,body func(string)(string,error))(string,error){
+func (e *encoder) quantifyMapKey(t *types.Type, body func(string) (string, error)) (string, error) {
 	e.next++
-	key:="mk"+strconv.Itoa(e.next)
-	check,err:=body(key);if err!=nil{return "",err}
-	return "(forall (("+key+" "+e.sort(t.Arguments()[0])+")) "+check+")",nil
+	key := "mk" + strconv.Itoa(e.next)
+	check, err := body(key)
+	if err != nil {
+		return "", err
+	}
+	return "(forall ((" + key + " " + e.sort(t.Arguments()[0]) + ")) " + check + ")", nil
 }
 
-func (e *encoder) validMap(t *types.Type,value string)(string,error){
-	key:=types.ScalarBase(t.Arguments()[0])
-	opt:=e.mapOptionType(t)
-	l:=e.mapOption(t)
-	return e.quantifyMapKey(t,func(k string)(string,error){
-		entry:=app("select",value,k)
-		valid,err:=e.valid(opt,entry);if err!=nil{return "",err}
-		if key.Kind()!=types.Integer{return valid,nil}
-		return app("ite",inRange(k,key),valid,l.test(0,entry)),nil
+func (e *encoder) validMap(t *types.Type, value string) (string, error) {
+	key := types.ScalarBase(t.Arguments()[0])
+	opt := e.mapOptionType(t)
+	l := e.mapOption(t)
+	return e.quantifyMapKey(t, func(k string) (string, error) {
+		entry := app("select", value, k)
+		valid, err := e.valid(opt, entry)
+		if err != nil {
+			return "", err
+		}
+		if key.Kind() != types.Integer {
+			return valid, nil
+		}
+		return app("ite", inRange(k, key), valid, l.test(0, entry)), nil
 	})
 }
 
-func (e *encoder) equalMap(t *types.Type,a,b string)(string,error){
-	if !semanticEqualityRequired(t){return app("=",a,b),nil}
-	return e.quantifyMapKey(t,func(k string)(string,error){
-		return e.equalValue(e.mapOptionType(t),app("select",a,k),app("select",b,k))
+func (e *encoder) equalMap(t *types.Type, a, b string) (string, error) {
+	if !semanticEqualityRequired(t) {
+		return app("=", a, b), nil
+	}
+	return e.quantifyMapKey(t, func(k string) (string, error) {
+		return e.equalValue(e.mapOptionType(t), app("select", a, k), app("select", b, k))
 	})
 }
 
 // Each store overwrites the previous entry for an equal key.
-func (e *encoder) mapLiteral(n *ast.HashMapLiteral,t *types.Type,env bindings)(term,error){
-	if t.Kind()!=types.HashMap{return term{},unsupported(n,"HashMap literal type")}
-	args:=t.Arguments()
-	l:=e.mapOption(t)
-	out:=app("(as const "+e.sort(t)+")",l.ctor(0))
-	var safety []string
-	for _,pair:=range n.Pairs{
-		key,err:=e.expression(pair.Key,env);if err!=nil{return term{},err}
-		if !types.Equal(key.typ,args[0]){return term{},unsupported(pair.Key,"HashMap key type mismatch")}
-		value,err:=e.expression(pair.Value,env);if err!=nil{return term{},err}
-		value,err=e.widen(n,value,args[1]);if err!=nil{return term{},err}
-		safety=append(safety,key.safe,value.safe)
-		out=e.define(e.sort(t),app("store",out,key.value,l.construct(1,[]string{value.value})))
+func (e *encoder) mapLiteral(n *ast.HashMapLiteral, t *types.Type, env bindings) (term, error) {
+	if t.Kind() != types.HashMap {
+		return term{}, unsupported(n, "HashMap literal type")
 	}
-	return e.result(t,out,all(safety...)),nil
+	args := t.Arguments()
+	l := e.mapOption(t)
+	out := app("(as const "+e.sort(t)+")", l.ctor(0))
+	var safety []string
+	for _, pair := range n.Pairs {
+		key, err := e.expression(pair.Key, env)
+		if err != nil {
+			return term{}, err
+		}
+		if !types.Equal(key.typ, args[0]) {
+			return term{}, unsupported(pair.Key, "HashMap key type mismatch")
+		}
+		value, err := e.expression(pair.Value, env)
+		if err != nil {
+			return term{}, err
+		}
+		value, err = e.widen(n, value, args[1])
+		if err != nil {
+			return term{}, err
+		}
+		safety = append(safety, key.safe, value.safe)
+		out = e.define(e.sort(t), app("store", out, key.value, l.construct(1, []string{value.value})))
+	}
+	return e.result(t, out, all(safety...)), nil
 }
 
-func (e *encoder) mapLookup(n ast.Node,receiver term,coords []term,t *types.Type,explicit bool)(term,error){
-	args:=receiver.typ.Arguments()
-	if len(coords)!=1||!types.Equal(coords[0].typ,args[0]){return term{},unsupported(n,"HashMap requires one key of its declared type")}
-	opt:=e.mapOptionType(receiver.typ)
-	l:=e.mapOption(receiver.typ)
-	entry:=e.define(e.sort(opt),app("select",receiver.value,coords[0].value))
-	safe:=all(receiver.safe,coords[0].safe)
-	if explicit{
-		if !types.Equal(t,opt){return term{},unsupported(n,"HashMap get result type")}
-		return e.result(t,entry,safe),nil
+func (e *encoder) mapLookup(n ast.Node, receiver term, coords []term, t *types.Type, explicit bool) (term, error) {
+	args := receiver.typ.Arguments()
+	if len(coords) != 1 || !types.Equal(coords[0].typ, args[0]) {
+		return term{}, unsupported(n, "HashMap requires one key of its declared type")
 	}
-	return e.lookupValue(n,t,args[1],l.test(1,entry),l.field(1,0,entry),safe,false)
+	opt := e.mapOptionType(receiver.typ)
+	l := e.mapOption(receiver.typ)
+	entry := e.define(e.sort(opt), app("select", receiver.value, coords[0].value))
+	safe := all(receiver.safe, coords[0].safe)
+	if explicit {
+		if !types.Equal(t, opt) {
+			return term{}, unsupported(n, "HashMap get result type")
+		}
+		return e.result(t, entry, safe), nil
+	}
+	return e.lookupValue(n, t, args[1], l.test(1, entry), l.field(1, 0, entry), safe, false)
 }
 
 func (e *encoder) mapMethod(n *ast.CallExpression, receiver term, args []term, t *types.Type) (term, error) {
 	name := e.callField(n).Name.Literal
 	if name == "get" {
 		return e.mapLookup(n, receiver, args, t, true)
+	}
+	if len(args) == 0 {
+		return e.mapProjection(n, receiver, t)
 	}
 	if len(args) != 1 {
 		return term{}, unsupported(n, "unsupported collection method "+name)
@@ -105,6 +147,11 @@ func (e *encoder) mapMethod(n *ast.CallExpression, receiver term, args []term, t
 	if name == "merge" && types.Equal(arg.typ, receiver.typ) {
 		return e.mergeMaps(receiver, arg)
 	}
+	return e.keyMethod(n, receiver, arg, t)
+}
+
+func (e *encoder) keyMethod(n *ast.CallExpression, receiver, arg term, t *types.Type) (term, error) {
+	name := e.callField(n).Name.Literal
 	safe := all(receiver.safe, arg.safe)
 	if !types.Equal(arg.typ, receiver.typ.Arguments()[0]) {
 		return term{}, unsupported(n, "HashMap key type mismatch")

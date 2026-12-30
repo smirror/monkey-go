@@ -1,11 +1,11 @@
-export fn andThen<T, U>(value: Option<T>, next: fn(T) -> Option<U>) -> Option<U> {
+export fn andThen<T, U>(value: T?, next: fn(T) -> U?) -> U? {
     next(value?)
 }
 
-export fn map<T, U>(value: Option<T>, convert: fn(T) -> U) -> Option<U> {
+export fn map<T, U>(value: T?, convert: fn(T) -> U) -> U? {
     some(convert(value?))
 }
 
-export fn orElse<T>(value: Option<T>, fallback: fn() -> Option<T>) -> Option<T> {
+export fn orElse<T>(value: T?, fallback: fn() -> T?) -> T? {
     if value.isSome() { value } else { fallback() }
 }

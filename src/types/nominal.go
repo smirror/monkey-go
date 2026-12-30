@@ -6,23 +6,25 @@ import (
 )
 
 // Nominal describes a generic declaration, immutable after publication.
-	// Recursive applications defer layout substitution until a field or
-	// variant is inspected, so type identity never unfolds a recursive graph.
+// Recursive applications defer layout substitution until a field or
+// variant is inspected, so type identity never unfolds a recursive graph.
 // An application is invariant in every argument, including unused (phantom)
 // arguments. Field and variant types are substituted simultaneously.
 type Nominal struct {
-	id ID
-	kind Kind
-	name string
+	id         ID
+	kind       Kind
+	name       string
 	parameters []*Type
-	fields []Field
-	variants []Variant
-	ready bool // true only after all private declaration layouts are defined
+	fields     []Field
+	variants   []Variant
+	ready      bool // true only after all private declaration layouts are defined
 }
 
 func NewGenericStruct(name string, params []*Type, fields []Field) (*Nominal, error) {
 	bound, err := nominalParameters(name, params)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	seen := make(map[string]bool, len(fields))
 	for _, field := range fields {
 		if field.Name == "" || seen[field.Name] {
@@ -34,13 +36,17 @@ func NewGenericStruct(name string, params []*Type, fields []Field) (*Nominal, er
 		seen[field.Name] = true
 	}
 	return &Nominal{id: ID(fmt.Sprintf("struct#%d:%s", nextStruct.Add(1), name)),
-		kind: Struct, name: name, parameters: slices.Clone(params), fields: slices.Clone(fields),ready:true}, nil
+		kind: Struct, name: name, parameters: slices.Clone(params), fields: slices.Clone(fields), ready: true}, nil
 }
 
 func NewGenericEnum(name string, params []*Type, variants []Variant) (*Nominal, error) {
 	bound, err := nominalParameters(name, params)
-	if err != nil { return nil, err }
-	if len(variants) == 0 { return nil, fmt.Errorf("enum requires at least one variant") }
+	if err != nil {
+		return nil, err
+	}
+	if len(variants) == 0 {
+		return nil, fmt.Errorf("enum requires at least one variant")
+	}
 	seen := make(map[string]bool, len(variants))
 	for _, variant := range variants {
 		if variant.Name == "" || seen[variant.Name] {
@@ -54,7 +60,7 @@ func NewGenericEnum(name string, params []*Type, variants []Variant) (*Nominal, 
 		seen[variant.Name] = true
 	}
 	return &Nominal{id: ID(fmt.Sprintf("enum#%d:%s", nextEnum.Add(1), name)),
-		kind: Enum, name: name, parameters: slices.Clone(params), variants: cloneVariants(variants),ready:true}, nil
+		kind: Enum, name: name, parameters: slices.Clone(params), variants: cloneVariants(variants), ready: true}, nil
 }
 
 func nominalParameters(name string, params []*Type) (map[ID]bool, error) {
@@ -75,7 +81,7 @@ func (n *Nominal) Arity() int { return len(n.parameters) }
 
 // Parameters returns the immutable declaration binders in source order.
 func (n *Nominal) Parameters() []*Type { return slices.Clone(n.parameters) }
-func (n *Nominal) Kind() Kind { return n.kind }
+func (n *Nominal) Kind() Kind          { return n.kind }
 
 // Matches compares declaration identity, not names or instantiated fields.
 func (n *Nominal) Matches(t *Type) bool {
@@ -93,15 +99,17 @@ func (n *Nominal) Apply(args ...*Type) (*Type, error) {
 
 // Avoid rebuilding fields/payloads on unchanged substitutions or solver passes.
 func (t *Type) reapplyNominal(args []*Type) *Type {
-	if slices.EqualFunc(t.args, args, Equal) { return t }
+	if slices.EqualFunc(t.args, args, Equal) {
+		return t
+	}
 	return t.nominal.instantiate(args)
 }
 
 // Reconstruct only from already validated arity and arguments. Substitution
 // and solver resolution share this path so a family retains its identity.
 func (n *Nominal) instantiate(args []*Type) *Type {
-	return &Type{kind:n.kind,id:ID(string(n.id)+"<"+typeList(args)+">"),
-		nominal:n,structName:n.name,args:slices.Clone(args)}
+	return &Type{kind: n.kind, id: ID(string(n.id) + "<" + typeList(args) + ">"),
+		nominal: n, structName: n.name, args: slices.Clone(args)}
 }
 
 // A generic application is a finite identity plus a lazily substituted
@@ -109,19 +117,27 @@ func (n *Nominal) instantiate(args []*Type) *Type {
 // layouts. Recursive and mutually recursive applications therefore never
 // recurse merely to obtain a type ID, unify, or specialize a signature.
 // Once protects publication of the logically immutable cached layout.
-func(t *Type) materializeLayout(){
-	n:=t.nominal
-	if n==nil||!n.ready{return}
-	t.layoutOnce.Do(func(){
-		replacements:=make(map[ID]*Type,len(n.parameters))
-		for i,p:=range n.parameters{replacements[p.ID()]=t.args[i]}
-		if n.kind==Struct{
-			t.fields=make([]Field,len(n.fields))
-			for i,f:=range n.fields{t.fields[i]=Field{Name:f.Name,Type:Substitute(f.Type,replacements)}}
-		}else{
-			t.variants=cloneVariants(n.variants)
-			for i:=range t.variants{
-				for j,p:=range t.variants[i].Payload{t.variants[i].Payload[j]=Substitute(p,replacements)}
+func (t *Type) materializeLayout() {
+	n := t.nominal
+	if n == nil || !n.ready {
+		return
+	}
+	t.layoutOnce.Do(func() {
+		replacements := make(map[ID]*Type, len(n.parameters))
+		for i, p := range n.parameters {
+			replacements[p.ID()] = t.args[i]
+		}
+		if n.kind == Struct {
+			t.fields = make([]Field, len(n.fields))
+			for i, f := range n.fields {
+				t.fields[i] = Field{Name: f.Name, Type: Substitute(f.Type, replacements)}
+			}
+		} else {
+			t.variants = cloneVariants(n.variants)
+			for i := range t.variants {
+				for j, p := range t.variants[i].Payload {
+					t.variants[i].Payload[j] = Substitute(p, replacements)
+				}
 			}
 		}
 	})
@@ -129,10 +145,16 @@ func(t *Type) materializeLayout(){
 
 // NominalIdentity returns the declaration identity, not an application ID.
 func (t *Type) NominalIdentity() ID {
-	if t.Kind()==Defined {return t.ID()}
-	if t.Kind()!=Struct && t.Kind()!=Enum {return ""}
-	if t.nominal!=nil {return t.nominal.id}
+	if t.Kind() == Defined {
+		return t.ID()
+	}
+	if t.Kind() != Struct && t.Kind() != Enum {
+		return ""
+	}
+	if t.nominal != nil {
+		return t.nominal.id
+	}
 	return t.ID()
 }
 
-func (n *Nominal) ID() ID {return n.id}
+func (n *Nominal) ID() ID { return n.id }

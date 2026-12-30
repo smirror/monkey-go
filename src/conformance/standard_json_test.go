@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-const jsonModule = `let j=import("std:json");`
+const jsonModule = `import std.json as j;`
 
 func TestStandardJSONRoundTrip(t *testing.T) {
 	const round = jsonModule + `fn round(text:String)->Result<String,String>{j.encode(j.decode(text)?)};
@@ -48,11 +48,11 @@ func TestStandardJSONDepth(t *testing.T) {
 
 func TestStandardJSONModuleIdentity(t *testing.T) {
 	run := checkedPair(t, Case{Name: t.Name(), Entry: "main.mk", Modules: map[string]string{
-		"lib.mk": `let json=import("std:json");fn value()->json.Value{json.Value.Number("42")};{"value":value}`,
+		"lib.mk": `import std.json as json;fn value()->json.Value{json.Value.Number("42")};{"value":value}`,
 	}})
 	for _, src := range []string{
-		jsonModule + `let lib=import("lib.mk");let n:j.Value=lib.value();j.encode(n)`,
-		`let encode=import("std:json").encode;encode(n)`,
+		jsonModule + `import lib as lib;let n:j.Value=lib.value();j.encode(n)`,
+		`from std.json import encode;encode(n)`,
 		`match j.decode("42"){Ok(j.Value.Number(digits))=>ok(digits),_=>err("unknown")}`,
 	} {
 		got := run(Step{File: "main.mk", Source: src})

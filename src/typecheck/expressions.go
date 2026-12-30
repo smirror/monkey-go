@@ -19,10 +19,13 @@ func (c *checker) expression(node ast.Expression, expected *types.Type, ret *ret
 	if actual != nil && c.exitHints.known[node] {
 		actual = types.NeverType
 	}
-	typ := c.specializeForContext(actual, wanted,node.Span())
-	if actual.Kind()==types.Quantified && typ.Kind()==types.Function {c.result.polymorphicSources[node]=actual;c.result.specializedValues[node]=typ}
-	typ=c.coerceDynamic(node,typ,wanted)
-	typ=c.coerceSequence(node,typ,wanted)
+	typ := c.specializeForContext(actual, wanted, node.Span())
+	if actual.Kind() == types.Quantified && typ.Kind() == types.Function {
+		c.result.polymorphicSources[node] = actual
+		c.result.specializedValues[node] = typ
+	}
+	typ = c.coerceDynamic(node, typ, wanted)
+	typ = c.coerceSequence(node, typ, wanted)
 	if expected != nil && c.checkExpressionResult(node, before) {
 		c.require(typ, expected, node.Span())
 	}
@@ -65,11 +68,13 @@ func checksBranchTails(node ast.Expression) bool {
 }
 
 func (c *checker) infer(node ast.Expression, expected *types.Type, ret *returns) *types.Type {
-	if fitsDefinedLiteral(node,expected) {
-		base:=expected.DefinedBase()
-		actual:=c.infer(node,base,ret)
-		if !types.Equal(actual,base){
-			if actual!=nil {c.errorAt(node.Span(),"scalar literal cannot fit %s",Display(expected))}
+	if fitsDefinedLiteral(node, expected) {
+		base := expected.DefinedBase()
+		actual := c.infer(node, base, ret)
+		if !types.Equal(actual, base) {
+			if actual != nil {
+				c.errorAt(node.Span(), "scalar literal cannot fit %s", Display(expected))
+			}
 			return nil
 		}
 		return expected
@@ -80,7 +85,7 @@ func (c *checker) infer(node ast.Expression, expected *types.Type, ret *returns)
 	case *ast.IntegerLiteral:
 		return c.integerLiteral(n, expected)
 	case *ast.WideIntegerLiteral:
-		return c.wideLiteral(n,expected)
+		return c.wideLiteral(n, expected)
 	case *ast.FloatLiteral:
 		return c.floatLiteral(n, expected)
 	case *ast.Boolean:
@@ -90,7 +95,9 @@ func (c *checker) infer(node ast.Expression, expected *types.Type, ret *returns)
 	case *ast.UnitLiteral:
 		return types.UnitType
 	case *ast.Identifier:
-		if fn,handled:=c.conversionValue(n,expected);handled{return fn}
+		if fn, handled := c.conversionValue(n, expected); handled {
+			return fn
+		}
 		return c.read(n)
 	case *ast.InfixExpression:
 		return c.infix(n, expected, ret)
@@ -156,16 +163,16 @@ func (c *checker) callableOrMacro(node ast.Expression, expected *types.Type, ret
 
 func (c *checker) prefix(node *ast.PrefixExpression, expected *types.Type, ret *returns) *types.Type {
 	if literalfit.WideLiteral(node) {
-		return c.wideLiteral(node,expected)
+		return c.wideLiteral(node, expected)
 	}
-	if typ,handled:=c.fixedLiteral(node,expected);handled {
+	if typ, handled := c.fixedLiteral(node, expected); handled {
 		return typ
 	}
 	right := c.expression(node.Right, prefixHint(node, expected), ret)
 	if right.Kind() == types.Never || right == nil {
 		return right
 	}
-	if node.Operator == "!" && right.Kind()!=types.Defined {
+	if node.Operator == "!" && right.Kind() != types.Defined {
 		return types.Bool
 	}
 	return c.valueUnary(node, right)

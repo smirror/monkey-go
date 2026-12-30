@@ -22,7 +22,7 @@ func TestRecursiveReturnDetachedExpressions(t *testing.T) {
 		{"lazy-nested", `fn take(lazy x:i64){0};`, `take(if true{f()==1}else{0});f()`},
 		{"skipped-logical", "", `false && (1+(f()==1)==0);f()`},
 		{"closure", "", `let inner=fn()->i64{f()==1};f()`},
-		{"annotated-destructure", "", `let (x,b):Tuple<i64,Bool>=(42,true);f()`},
+		{"annotated-destructure", "", `let (x,b):(i64,Bool)=(42,true);f()`},
 		{"matrix-coordinate", "", `let m=[1,2;3,4];m[0,1];f()`},
 		{"detached-slice", "", `f()[0:1]`},
 	} {

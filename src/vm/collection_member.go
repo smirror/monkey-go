@@ -31,15 +31,15 @@ func (m *machine) collectionMember(operand uint32) *object.Error {
 
 var callbackMembers = map[string]func(builtin.ResolveCallback, ...object.Object) object.Object{
 	"Iterator.unfold": builtin.Unfold,
-	"mapErr": builtin.MapErr,
-	"fold": builtin.Fold,
-	"find": builtin.Find,
-	"any": builtin.Any,
-	"all": builtin.All,
-	"use": builtin.StreamUse,
-	"sort": builtin.Sort,
-	"andThen": builtin.AndThen,
-	"orElse": builtin.OrElse,
+	"mapErr":          builtin.MapErr,
+	"fold":            builtin.Fold,
+	"find":            builtin.Find,
+	"any":             builtin.Any,
+	"all":             builtin.All,
+	"use":             builtin.StreamUse,
+	"sort":            builtin.Sort,
+	"andThen":         builtin.AndThen,
+	"orElse":          builtin.OrElse,
 }
 
 func (m *machine) collectionResult(name string, args []object.Object) object.Object {
@@ -67,16 +67,24 @@ func collectionValue(name string, args []object.Object) object.Object {
 	return fn.Fn(args...)
 }
 
-func (m *machine) transformIterator(name string,plan *object.IteratorPlan,fn object.Object)object.Object{
-	call,failure:=m.resolveCallback(fn,1)
-	if failure!=nil {return failure}
-	return plan.Transform(func(value object.Object)(object.Object,bool){
-		result:=call(value)
-		if _,failed:=result.(*object.Error);failed {return result,true}
-		if name=="map" {return result,true}
-		flag,ok:=result.(*object.Boolean)
-		if !ok {return invalid("filter callback must return Bool"),true}
-		return value,flag.Value
+func (m *machine) transformIterator(name string, plan *object.IteratorPlan, fn object.Object) object.Object {
+	call, failure := m.resolveCallback(fn, 1)
+	if failure != nil {
+		return failure
+	}
+	return plan.Transform(func(value object.Object) (object.Object, bool) {
+		result := call(value)
+		if _, failed := result.(*object.Error); failed {
+			return result, true
+		}
+		if name == "map" {
+			return result, true
+		}
+		flag, ok := result.(*object.Boolean)
+		if !ok {
+			return invalid("filter callback must return Bool"), true
+		}
+		return value, flag.Value
 	})
 }
 
@@ -84,11 +92,15 @@ func matrixSliceValue(args []object.Object) object.Object {
 	var bounds [4]int64
 	for i, arg := range args[1:] {
 		n, ok := arg.(*object.Integer)
-		if !ok { return invalid("slice endpoint must be i64") }
+		if !ok {
+			return invalid("slice endpoint must be i64")
+		}
 		bounds[i] = n.Value
 	}
 	matrix, ok := args[0].(*object.Matrix)
-	if !ok { return invalid("two-axis slice requires Matrix") }
+	if !ok {
+		return invalid("two-axis slice requires Matrix")
+	}
 	return matrix.Window(bounds[0], bounds[1], bounds[2], bounds[3])
 }
 

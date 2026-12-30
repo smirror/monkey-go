@@ -1,7 +1,8 @@
 # Language consistency: decisions and evidence for [#609](https://github.com/smirror/monkey-go/issues/609)
 
-Snapshot: `664cfcb` on `main`, issue body updated 2026-12-27 01:34 UTC,
-no comments. Links to proposals below are **not** claims of integration.
+Integration status is relative to `main` at `f3510c6e`. The historical
+measurements below use their original baselines. A merge into
+`refactor/named-type-syntax` does not put a change on `main`.
 The final section of #609 asks for current dependencies, not completion of
 every project on the roadmap. This is a review record, not a second grammar.
 
@@ -9,8 +10,8 @@ every project on the roadmap. This is a review record, not a second grammar.
 
 - **1A, merged [#610](https://github.com/smirror/monkey-go/pull/610).**
   [Language specification](../reference/language-spec.md): type arguments,
-  Tensor ranks and function binders use `<...>`. Use `Array<T>` and
-  `Matrix<T>` in types; keep brackets for value literals and indexing. The contextual-word table covers `export`,
+  Tensor ranks and function binders use `<...>`; `[T]`, `[T;]` and value
+  indexing retain brackets. The contextual-word table covers `export`,
   `requires`, `ensures`, `quote` and `unquote`. `std:` selects embedded
   modules only; relative `.mk` imports require a module root, not a file I/O
   grant. See [typed modules](../reference/typed-modules.md) and
@@ -64,19 +65,20 @@ callback errors and short-circuit counts against the `std:` forms: for
 example `any(x == 2)` on `0..9` examines only three elements. No intermediate
 array or second traversal is needed.
 
-### 2.3. Members — existing [#611](https://github.com/smirror/monkey-go/pull/611)
+### 2.3. Members — explicit receivers in blocks are not on `main`
 
-`method Box<i64>.get(self)` names a single receiver. #611 groups methods
-under the same explicit receiver rules, keeps bare `impl Box` for shared
-associated bindings and reserves `: Reader` for conformance. Callables in
-an `impl` start with their name; a folded declaration needs `const`. Per #584,
+Use `method Box<i64>.get(self)` for a single receiver and `impl Box` for
+family-wide members. [#611](https://github.com/smirror/monkey-go/pull/611)
+adds explicit receivers to inherent blocks on the separate branch only.
+Inside `impl`, start a callable with its name, not `fn`; a folded declaration
+needs `const`. Per #584,
 `get(self: Pt)` still means `Pt.get(p)` with a warning. Rename the argument
 and uses to preserve callers; remove its annotation only to switch to `p.get()`.
 Do not implement a second dispatch mechanism here.
 
 ### 2.4. Generic calls and dynamic constraints
 
-- **Proposed [#612](https://github.com/smirror/monkey-go/pull/612).** Keep
+- **Merged [#612](https://github.com/smirror/monkey-go/pull/612).** Keep
   `id <i64>(42)` a comparison with an adjacency hint on failed lookup.
   Declarations and type positions have no competing comparison. Format both
   forms without changing the parse. A complete adjacent call suffix on a
@@ -111,13 +113,14 @@ negative-step bounds (notably omitted stop vs explicit `-1`), zero-step
 failure, per-axis shape and materialization policy. #589 explicitly excluded
 steps; do not silently pick semantics from a different language.
 
-### 2.6. Strings — proposed [#613](https://github.com/smirror/monkey-go/pull/613)
+### 2.6. Strings — merged [#652](https://github.com/smirror/monkey-go/pull/652)
 
 The previously unused backtick delimiter leaves identifiers untouched and
 keeps regex backslashes and JSON quotes literal. The next backtick ends the
 text. In quotes, `\xHH` emits one byte, `\u{...}` one valid scalar; invalid
 scalars fail lexing. Interpolation consumes only source braces, not decoded
-ones. See #613's lexer, formatter, standard-module and checked-pair tests.
+ones. #652 brought the lexer, formatter, standard-module and checked-pair
+changes from [#613](https://github.com/smirror/monkey-go/pull/613) to `main`.
 
 ### 2.7. Types, execution and contracts
 
@@ -134,8 +137,9 @@ ones. See #613's lexer, formatter, standard-module and checked-pair tests.
   [#376](https://github.com/smirror/monkey-go/issues/376) is closed, not an
   authorization to switch defaults. Keep explicit checked flags until the
   release owner schedules the breaking release and announces the unchecked path.
-- **Proposed [#614](https://github.com/smirror/monkey-go/pull/614).** Inline
-  contracts observe Array/Tuple length directly. No user-method dispatch,
+- **[#614](https://github.com/smirror/monkey-go/pull/614) is not on `main`.**
+  Only the separate branch permits direct Array/Tuple length observations
+  in inline contracts. No user-method dispatch,
   String decoding or map cardinality assumption. Arbitrary calls require
   a transitive purity/termination policy and verifier support; use separately
   selected predicates with supported bodies today. Z3 checked positive and
@@ -160,19 +164,18 @@ ones. See #613's lexer, formatter, standard-module and checked-pair tests.
   expression parameters. Do not introduce `$name`.
 - **[#525](https://github.com/smirror/monkey-go/issues/525):** #582 → #581 →
   #583 integrated at `76238df`. [Combined benchmarks and closure assessment](runtime-integration.md).
-  Recommend closure after review, not an automatic close.
+  The issue is closed.
 
-Remaining trackers are open at the snapshot. The table follows
+The table distinguishes delivered work from follow-up PRs for
 [#600](https://github.com/smirror/monkey-go/issues/600) and
-[#188](https://github.com/smirror/monkey-go/issues/188); independent means
-no ordering prerequisite in #609, not that the feature has shipped.
+[#188](https://github.com/smirror/monkey-go/issues/188). Closing a tracker
+does not establish that its implementation is on `main`.
 
 | Priority | Tracker and next boundary |
 |---|---|
-| P0 | [#591](https://github.com/smirror/monkey-go/issues/591) named holes: remote `feat/591-typed-holes` at `69a1eb8`, not on main. Review shared expected types, scope, locations, postfix `?`, fmt, execution/proof refusal. Then [#592](https://github.com/smirror/monkey-go/issues/592) isolated candidate enumeration and editor replacement, then [#593](https://github.com/smirror/monkey-go/issues/593) contract/Z3 filtering, counterexamples and explicit unknown/inconsistent cases. |
-| P0 independent | [#602](https://github.com/smirror/monkey-go/issues/602) construction/update boundaries and [#603](https://github.com/smirror/monkey-go/issues/603) typed HIR reuse across checking, execution and proof. |
-| P1 | [#594](https://github.com/smirror/monkey-go/issues/594) refinements reuse #593. [#595](https://github.com/smirror/monkey-go/issues/595) static dimensions and [#596](https://github.com/smirror/monkey-go/issues/596) totality can start independently. |
-| P1 | [#604](https://github.com/smirror/monkey-go/issues/604) typed reflection and derive; [#605](https://github.com/smirror/monkey-go/issues/605) measure immutable byte views before deciding adoption. |
-| P2 | [#597](https://github.com/smirror/monkey-go/issues/597) affine consumption before [#599](https://github.com/smirror/monkey-go/issues/599) linear all-path checks. [#606](https://github.com/smirror/monkey-go/issues/606) compare memoization with by-name/Iterator semantics. [#607](https://github.com/smirror/monkey-go/issues/607) Monkey code generation follows #604. |
-| P3 | [#598](https://github.com/smirror/monkey-go/issues/598) isolated dependent-type experiment after #595 and #596; adoption is separate. |
+| P0 | Named holes (#591 → #616), [candidate enumeration and editor replacement](../reference/hole-candidates.md) (#592 → #617) and [contract filtering](../reference/contract-search.md) (#593 → #623) are on `main`. |
+| P0 independent | [Validated inputs](../reference/typed-modules.md#validated-inputs) (#602 → #618) and [checked call normalization](checked-calls.md) (#603 → #624) are on `main`. The latter does not replace the whole AST. |
+| P1 | Refinements (#594 → #633) build on #593. Static dimensions (#595 → #625), totality (#596 → #619), reflection and derive (#604 → #620) and the byte-window study (#605 → #621) are separate follow-ups. |
+| P2 | #626 covers affine moves (#597) and linear exits (#599). The [memoization study](lazy-value.md) (#606 → #622) retained closures rather than adding `Lazy<T>`. The Monkey code generation experiment (#607) accompanies #604. |
+| P3 | The dependent-type experiment (#598 → #634) is separate from adoption. |
 | Cross-cutting | Default migration above. Track nested propagation, nonlocal control flow and invariant proofs in #188. [Bounded unfolding](../reference/verification.md) is not induction; unsupported paths must not count as proofs. |

@@ -1,4 +1,4 @@
-let host = import("std:host")
+import std.host as host
 let mut seen = 0
 
 fn identity(n: i64) { n }

@@ -11,37 +11,57 @@ func (c *checker) statements(nodes []ast.Statement, ret *returns) *types.Type {
 
 func (c *checker) statementsExpected(nodes []ast.Statement, expected *types.Type, ret *returns) *types.Type {
 	result := types.UnitType
-	for i:=0;i<len(nodes);{
+	for i := 0; i < len(nodes); {
 		var current *types.Type
 		first, _ := nodes[i].(*ast.LetStatement)
 		if count := c.result.Analysis.FunctionGroups[first]; count != 0 {
 			current = c.functionGroup(nodes[i:i+count], ret)
 			i += count
-		} else if end,decls:=ast.NominalForwardGroup(nodes,i);end>i{
-			if !c.prepareForwardImports(nodes[i:end]){return nil}
-			if c.nominalGroup(decls)==nil{return nil}
-			for j:=i;j<end;j++{
-				if ast.NominalGroupDeclaration(nodes[j]){current=types.UnitType}else{current=c.statementExpected(nodes[j],lastExpected(j,len(nodes),expected),ret)}
-				if result.Kind()!=types.Never{result=current}
+		} else if end, decls := ast.NominalForwardGroup(nodes, i); end > i {
+			if !c.prepareForwardImports(nodes[i:end]) || c.nominalGroup(decls) == nil {
+				return nil
 			}
-			i=end
-			continue
-		}else{
-			// Check unreachable code, but don't include its returns in the join.
-			before := len(ret.values)
-			context := lastExpected(i, len(nodes), expected)
-			if result.Kind() == types.Never {
-				context = nil // an unreachable tail is not a result of this block
-			}
-			current = c.statementExpected(nodes[i], context, ret)
-			if result.Kind() == types.Never {
-				ret.values = ret.values[:before]
-			}
+			current = c.forwardStatements(nodes[i:end], lastExpected(end-1, len(nodes), expected), ret)
+			i = end
+		} else {
+			current = c.sequenceStatement(nodes[i:], result, expected, ret)
 			i++
 		}
-		if result.Kind()!=types.Never{result=current}
+		if result.Kind() != types.Never {
+			result = current
+		}
 	}
 	return result
+}
+
+func (c *checker) forwardStatements(nodes []ast.Statement, expected *types.Type, ret *returns) *types.Type {
+	result := types.UnitType
+	for i, node := range nodes {
+		current := types.UnitType
+		if !ast.NominalGroupDeclaration(node) {
+			current = c.statementExpected(node, lastExpected(i, len(nodes), expected), ret)
+		}
+		if result.Kind() != types.Never {
+			result = current
+		}
+	}
+	return result
+}
+
+func (c *checker) sequenceStatement(remaining []ast.Statement, previous, expected *types.Type, ret *returns) *types.Type {
+	// Check unreachable code, but don't include its returns in the join.
+	before := len(ret.values)
+	if previous.Kind() == types.Never {
+		expected = nil // an unreachable tail is not a result of this block
+	}
+	current := c.statementExpected(remaining[0], lastExpected(0, len(remaining), expected), ret)
+	if ret.deferBody && len(remaining) > 1 {
+		c.discardInDefer(remaining[0])
+	}
+	if previous.Kind() == types.Never {
+		ret.values = ret.values[:before]
+	}
+	return current
 }
 
 func lastExpected(index, count int, expected *types.Type) *types.Type {
@@ -80,24 +100,46 @@ func (c *checker) statementExpected(node ast.Statement, expected *types.Type, re
 	var typ *types.Type
 	switch n := node.(type) {
 	case *ast.ExpressionStatement:
-		typ = c.expression(n.Expression, expected, ret)
+		typ = c.expressionStatement(n, expected, ret)
 	case *ast.LetStatement:
-		if n.AssociatedType!=nil{typ=c.associatedDeclaration(n,ret)}else{typ=c.let(n,ret)}
+		typ = c.letStatement(n, ret)
 	case *ast.DestructureStatement:
 		typ = c.destructure(n, ret)
 	case *ast.ReturnStatement:
-		value := c.expression(n.ReturnValue, ret.expected, ret)
-		if n.ReturnValue == nil && ret.expected != nil {
-			c.require(value, ret.expected, n.Span())
-		}
-		ret.values = append(ret.values, value)
-		typ = types.NeverType
+		typ = c.returnStatement(n, ret)
 	case *ast.BlockStatement:
 		return c.block(n, ret)
 	default:
 		typ = c.declarationOrControl(n, ret)
 	}
 	return c.note(node, typ)
+}
+
+func (c *checker) expressionStatement(n *ast.ExpressionStatement, expected *types.Type, ret *returns) *types.Type {
+	if !n.Deferred {
+		return c.expression(n.Expression, expected, ret)
+	}
+	typ := c.deferredCall(n.Expression.(*ast.CallExpression), ret)
+	if expected != nil {
+		c.require(typ, expected, n.Span())
+	}
+	return typ
+}
+
+func (c *checker) returnStatement(n *ast.ReturnStatement, ret *returns) *types.Type {
+	value := c.expression(n.ReturnValue, ret.expected, ret)
+	if n.ReturnValue == nil && ret.expected != nil {
+		c.require(value, ret.expected, n.Span())
+	}
+	ret.values = append(ret.values, value)
+	return types.NeverType
+}
+
+func (c *checker) letStatement(n *ast.LetStatement, ret *returns) *types.Type {
+	if n.AssociatedType != nil {
+		return c.associatedDeclaration(n, ret)
+	}
+	return c.let(n, ret)
 }
 
 func (c *checker) let(node *ast.LetStatement, ret *returns) *types.Type {
@@ -116,11 +158,13 @@ func (c *checker) let(node *ast.LetStatement, ret *returns) *types.Type {
 	if expected != nil {
 		actual = expected
 	} else if node.Mutable && actual.Kind() == types.Quantified {
-		actual = c.instantiate(actual,node.Value.Span())
+		actual = c.instantiate(actual, node.Value.Span())
 		c.note(node.Value, actual)
 	}
 	c.bind(node.Name, actual)
-	if c.result.Analysis.RootModuleImports[node] && actual.IsModuleNamespace() {c.activateModule(actual,node)}
+	if c.result.Analysis.RootModuleImports[node] && actual.IsModuleNamespace() {
+		c.activateModule(actual, node)
+	}
 	return actual
 }
 
@@ -139,6 +183,7 @@ func (c *checker) control(node ast.Statement, ret *returns) *types.Type {
 }
 
 func (c *checker) whileLoop(n *ast.WhileStatement, ret *returns) *types.Type {
+	c.discardTailInDefer(n.Body, ret)
 	c.flow = c.withoutMutableFacts(c.flow)
 	var condition *types.Type
 	if n.Pattern == nil {
@@ -170,10 +215,11 @@ func (c *checker) whilePattern(n *ast.WhileStatement, subject *types.Type, ret *
 }
 
 func (c *checker) forLoop(node *ast.ForInStatement, ret *returns) *types.Type {
+	c.discardTailInDefer(node.Body, ret)
 	iterable := c.expression(node.Iterable, nil, ret)
 	var element *types.Type
 	switch iterable.Kind() {
-	case types.Array,types.Iterator:
+	case types.Array, types.Iterator:
 		element = iterable.Arguments()[0]
 	case types.Range:
 		element = types.I64
@@ -197,7 +243,6 @@ func (c *checker) forLoop(node *ast.ForInStatement, ret *returns) *types.Type {
 	}
 	return types.UnitType
 }
-
 
 func (c *checker) declarationOrControl(node ast.Statement, ret *returns) *types.Type {
 	switch n := node.(type) {

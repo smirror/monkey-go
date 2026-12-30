@@ -3,8 +3,26 @@ package semantic_test
 import (
 	"monkey-go/src/ast"
 	"monkey-go/src/semantic"
+	"strings"
 	"testing"
 )
+
+func TestSpacedCallDiagnostic(t *testing.T) {
+	for _, tc := range []struct {
+		expr string
+		hint bool
+	}{
+		{"id <i64>(42)", true}, {"id < i64 > (42)", true},
+		{"id < missing > 42", false}, {"id > missing", false},
+		{"id<missing > 42", false}, {"id < 0 > (42)", false},
+	} {
+		a := analyze(t, "fn id<T>(x:T)->T{x};"+tc.expr, nil)
+		got := len(a.Diagnostics) != 0 && strings.Contains(a.Diagnostics[0].Message, "space before '<'")
+		if got != tc.hint {
+			t.Errorf("%s: %v", tc.expr, a.Diagnostics)
+		}
+	}
+}
 
 func TestResolveExplicitTypeApplication(t *testing.T) {
 	result := accepted(t, "let f = fn<T>(lazy x: T) -> T { x }; f<i64>(1)", nil)
@@ -50,7 +68,7 @@ func TestResolveTypeOnlyBracketWithoutValueFallback(t *testing.T) {
 	}
 }
 
-func TestMemberSubscriptsKeepValueCapturesSeparate(t *testing.T) {
+func TestMemberShorthandKeepsValueCapturesSeparate(t *testing.T) {
 	for _, arg := range []string{"[i]", "[i;]", "(i,i?)", "{i:[i]}", "i[i]", "i.T"} {
 		t.Run(arg, func(t *testing.T) {
 			result := accepted(t, "let mut i=0; let box=0; let f=fn(){box.values["+arg+"]()}", nil)

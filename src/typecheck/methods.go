@@ -8,10 +8,12 @@ import (
 )
 
 func (c *checker) memberCall(node *ast.CallExpression, field *ast.FieldExpression, expected *types.Type, ret *returns) *types.Type {
-	if qualifier,chosen:=c.typeMemberQualifier(field);chosen {
-		if qualifier==nil{return nil}
-		c.result.CallModes[node]=make([]semantic.ArgumentMode,len(node.Arguments))
-		return c.typeMemberCall(node,field,qualifier,expected,ret)
+	if qualifier, chosen := c.typeMemberQualifier(field); chosen {
+		if qualifier == nil {
+			return nil
+		}
+		c.result.CallModes[node] = make([]semantic.ArgumentMode, len(node.Arguments))
+		return c.typeMemberCall(node, field, qualifier, expected, ret)
 	}
 	op, intrinsic := methods.Operation(field.Name.Literal)
 	var hint *types.Type
@@ -29,15 +31,17 @@ func (c *checker) memberCall(node *ast.CallExpression, field *ast.FieldExpressio
 	if contract := c.methodContract(receiver); contract != nil {
 		return c.constrainedMethodCall(node, field, receiver, contract, ret)
 	}
-	if id,method:=c.lookupMethod(receiver,field.Name.Literal);id!=0||method.Signature!=nil{
-		if id!=0{return c.userMethodCall(node,field,receiver,id,nil,ret)}
-		return c.importedMethodCall(node,field,receiver,method,nil,ret)
+	if id, method := c.lookupMethod(receiver, field.Name.Literal); id != 0 || method.Signature != nil {
+		if id != 0 {
+			return c.userMethodCall(node, field, receiver, id, nil, ret)
+		}
+		return c.importedMethodCall(node, field, receiver, method, nil, ret)
 	}
 	if receiver.Kind() == types.Struct {
 		return c.recordMemberCall(node, field, receiver, ret)
 	}
 	if receiver.Kind() == types.Enum {
-		c.errorAt(field.Name.Span,"unknown method %s on %s",field.Name.Literal,Display(receiver))
+		c.errorAt(field.Name.Span, "unknown method %s on %s", field.Name.Literal, Display(receiver))
 		return nil
 	}
 	if !intrinsic {
@@ -60,9 +64,9 @@ func methodReceiverHint(op string, expected *types.Type) *types.Type {
 }
 
 func (c *checker) recordMemberCall(node *ast.CallExpression, field *ast.FieldExpression, receiver *types.Type, ret *returns) *types.Type {
-	if receiver.IsModuleNamespace(){
-		if entry,ok:=receiver.ExportedType(field.Name.Literal);ok{
-			return c.moduleTypeConversion(node,field,entry,ret)
+	if receiver.IsModuleNamespace() {
+		if entry, ok := receiver.ExportedType(field.Name.Literal); ok {
+			return c.moduleTypeConversion(node, field, entry, ret)
 		}
 	}
 	_, fn, present := receiver.FieldIndex(field.Name.Literal)
@@ -91,6 +95,10 @@ func (c *checker) contractCall(node *ast.CallExpression, expected *types.Type, r
 }
 
 func (c *checker) intrinsicMethodCall(node *ast.CallExpression, field *ast.FieldExpression, op string, receiver, expected *types.Type, ret *returns) *types.Type {
+	// Record the operation selected by receiver typing, not merely a matching name.
+	site := c.result.Analysis.Calls[node]
+	site.Intrinsic = op
+	c.result.Analysis.Calls[node] = site
 	// Reuse the existing builtin typing rules with the receiver in slot 0.
 	// This synthetic call is never evaluated or added to the checked AST;
 	// real call metadata has exactly the source-level argument count.
@@ -117,7 +125,9 @@ func (c *checker) intrinsicMethodCall(node *ast.CallExpression, field *ast.Field
 		params[i].Type = c.solver.Resolve(call.args[i+1])
 	}
 	c.note(field, functionType(params, result))
-	if methods.TypedSequence(op){c.result.callSignatures[node]=functionType(append([]types.Parameter{{Type:receiver}},params...),result)}
+	if methods.TypedSequence(op) {
+		c.result.callSignatures[node] = functionType(append([]types.Parameter{{Type: receiver}}, params...), result)
+	}
 	c.result.CallModes[node] = make([]semantic.ArgumentMode, len(params))
 	return result
 }

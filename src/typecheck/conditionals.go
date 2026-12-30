@@ -10,6 +10,7 @@ func (c *checker) conditional(node *ast.IfExpression, expected *types.Type, ret 
 	truth := c.refineCondition(node.Condition, true, c.flow)
 	falsity := c.refineCondition(node.Condition, false, c.flow)
 	if node.Alternative == nil {
+		c.discardTailInDefer(node.Consequence, ret)
 		left, after := c.inFlow(truth, func() *types.Type {
 			return c.block(node.Consequence, ret)
 		})

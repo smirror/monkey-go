@@ -15,6 +15,13 @@ unsupported operations in unchecked mode.
 | `run --types`, `repl --types` | Checked interpreter |
 | `run --engine=vm`, `repl --engine=vm` | Experimental checked bytecode VM |
 
+[Deferred cleanup](language-spec.md#deferred-cleanup) runs in both interpreter
+modes and in the VM. In checked code, a cleanup must type-check as Unit
+before execution. The unchecked interpreter checks the result when it runs
+the cleanup; it does not enable typed-only features. A failed cleanup can
+therefore occur after other effects. The verifier and native backends do
+not model deferred cleanup; they must not silently omit it.
+
 ## Default change
 
 Static checking will become the default in the first separately announced
@@ -39,8 +46,8 @@ running them. A successful syntax-only `check` is not a migration test.
 | `enum E{A}; match E.A{E.A=>42}` | Type declaration requires checking | `42` |
 | `const n=42; n` | Constant requires checking | `42` |
 | `fn f()->Option<i64>{some(some(42)?)}; f()` | Annotation rejected first; `?` itself also requires checking | `Some(42)`; use a known Option or Result return type |
-| `let m=import("std:math"); m.sqrt(9.0)` | Embedded modules require checking | `Ok(3.0)` |
-| `let m=import("lib.mk"); m.n` with an exported `n=42` | Namespace is a HashMap; use `m["n"]` | `42`; string indexing rejected, use `.n` |
+| `import std.math as m; m.sqrt(9.0)` | Embedded modules require checking | `Ok(3.0)` |
+| `import lib as m; m.n` with an exported `n=42` | Namespace is a HashMap; use `m["n"]` | `42`; string indexing rejected, use `.n` |
 
 The file example requires a module root, not a data-file grant. Run
 `go test ./src/conformance -run 'ExecutionModeMigration|UncheckedMigration'`
@@ -70,7 +77,7 @@ bytecode limits before running the submission.
 
 | Migration signal | How to preserve the intended behavior |
 | --- | --- |
-| Empty array or map with no element context | Supply a type, for example `let xs: Array<i64> = []` or `let h: HashMap<String, i64> = {}`. |
+| Empty array or map with no element context | Supply a type, for example `let xs: [i64] = []` or `let h: {String: i64} = {}`. |
 | An operation or call receives a value that may be `None` | Match the missing case, or use `xs.get(i).unwrapOr(0)` if zero is an appropriate fallback. The fallback expression runs eagerly. |
 | A binding changes type | Declare the intended alternatives, as in `let mut x: i64 \| String = 1`, and narrow them with `match` before type-specific operations. |
 | A condition uses truthiness | State a Boolean test such as `xs.len() > 0` or `result.isOk()`. |
@@ -167,7 +174,7 @@ next := func(name string, n int64) (int64, bool) {
     return n + 1, true
 }
 session := vmrepl.NewSession(vm.Options{CallI64: next})
-result := session.Execute("host.mk", `import("std:host").callI64("next",41)`)
+result := session.Execute("host.mk", `import std.host as host; host.callI64("next",41)`)
 if len(result.Diagnostics) == 0 {
     fmt.Println(result.Value.Inspect()) // Ok(42)
 }

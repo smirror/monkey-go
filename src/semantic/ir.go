@@ -37,16 +37,16 @@ const (
 )
 
 type Binding struct {
-	ID        BindingID
-	Symbol    ast.Symbol
-	Span      token.Span
-	Kind      BindingKind
-	Frame     FrameID
-	Scope     ScopeID
-	Slot      int
-	Mutable   bool
-	ByName    bool
-	Recursive bool
+	ID         BindingID
+	Symbol     ast.Symbol
+	Span       token.Span
+	Kind       BindingKind
+	Frame      FrameID
+	Scope      ScopeID
+	Slot       int
+	Mutable    bool
+	ByName     bool
+	Recursive  bool
 	MethodName string // private method closure, empty for ordinary bindings
 }
 
@@ -125,51 +125,47 @@ type Argument struct {
 	Frame FrameID // zero for eager; candidate for unresolved callable modes
 }
 
-type Call struct {
-	Arguments []Argument
-}
-
 // Analysis retains the exact expanded AST and side tables. Zero IDs mean
 // unresolved/absent, never a valid slot. Types and BindingTypes are filled
 // by the subsequent checker, not guessed during name resolution.
 type Analysis struct {
-	Program          *ast.Program
-	Bindings         map[BindingID]Binding
-	Declarations     map[*ast.Identifier]BindingID
-	References       map[*ast.Identifier]Reference
-	HoleScopes       map[*ast.HoleExpression]map[string]BindingID // definite source bindings visible at each hole
-	Frames           map[FrameID]*Frame
-	Scopes           map[ScopeID]Scope
-	Functions        map[*ast.FunctionLiteral]FrameID
-	FunctionGroups   map[*ast.LetStatement]int // first declaration -> contiguous run needing forward cells
-	Loops            map[ast.Statement]Loop
-	Controls         map[ast.Statement]LoopID
-	Calls            map[*ast.CallExpression]Call
-	CandidateBoundaryErrors map[FrameID]bool // argument frames that need a definite evaluation mode
-	MemberBrackets map[*ast.IndexExpression]bool // explicit member type arguments
-	TypeApplications map[*ast.IndexExpression]bool // chosen type application, not value index
-	TypeCalls map[*ast.CallExpression]bool // checked type-name conversion, not a value call
-	RootModuleImports map[*ast.LetStatement]bool // direct immutable top-level imports activate public method signatures
-	ImportedMethodCalls map[*ast.CallExpression]types.ModuleMethod // exact external checked signature
-	TypeExports map[*ast.Identifier]bool // type-only entries in a synthetic module export tuple
-	TypeQualifiers map[*ast.TypeExpression]BindingID // lexical namespace of qualified type syntax
-	TypeMembers map[*ast.FieldExpression]bool // qualifier is a type name, not a runtime receiver
-	MethodCalls map[*ast.CallExpression]BindingID // selected by the type checker
-	ConstraintCalls map[*ast.CallExpression]*types.Interface // checked generic receiver calls
-	ConstraintWitnesses []ConstraintWitness // statically discharged type argument obligations
-	Types            map[ast.Node]*types.Type
-	BindingTypes     map[BindingID]*types.Type
-	Diagnostics      []diagnostic.Diagnostic
-	Next             *State // non-nil only after successful resolution
+	Program                 *ast.Program
+	Bindings                map[BindingID]Binding
+	Declarations            map[*ast.Identifier]BindingID
+	References              map[*ast.Identifier]Reference
+	HoleScopes              map[*ast.HoleExpression]map[string]BindingID // definite source bindings visible at each hole
+	Frames                  map[FrameID]*Frame
+	Scopes                  map[ScopeID]Scope
+	Functions               map[*ast.FunctionLiteral]FrameID
+	FunctionGroups          map[*ast.LetStatement]int // first declaration -> contiguous run needing forward cells
+	Loops                   map[ast.Statement]Loop
+	Controls                map[ast.Statement]LoopID
+	Calls                   map[*ast.CallExpression]Call
+	CandidateBoundaryErrors map[FrameID]bool                           // argument frames that need a definite evaluation mode
+	MemberBrackets          map[*ast.IndexExpression]bool              // explicit member type arguments
+	TypeApplications        map[*ast.IndexExpression]bool              // chosen type application, not value index
+	TypeCalls               map[*ast.CallExpression]bool               // checked type-name conversion, not a value call
+	RootModuleImports       map[*ast.LetStatement]bool                 // direct immutable top-level imports activate public method signatures
+	ImportedMethodCalls     map[*ast.CallExpression]types.ModuleMethod // exact external checked signature
+	TypeExports             map[*ast.Identifier]bool                   // type-only entries in a synthetic module export tuple
+	TypeQualifiers          map[*ast.TypeExpression]BindingID          // lexical namespace of qualified type syntax
+	TypeMembers             map[*ast.FieldExpression]bool              // qualifier is a type name, not a runtime receiver
+	MethodCalls             map[*ast.CallExpression]BindingID          // selected by the type checker
+	ConstraintCalls         map[*ast.CallExpression]*types.Interface   // checked generic receiver calls
+	ConstraintWitnesses     []ConstraintWitness                        // statically discharged type argument obligations
+	Types                   map[ast.Node]*types.Type
+	BindingTypes            map[BindingID]*types.Type
+	Diagnostics             []diagnostic.Diagnostic
+	Next                    *State // non-nil only after successful resolution
 }
 
 // ConstraintWitness records a checked instantiation. A rigid argument
 // delegates to its enclosing contract; a concrete argument has exact
 // implementation binding IDs for every required method.
 type ConstraintWitness struct {
-	Span token.Span
-	Argument *types.Type
-	Contract *types.Interface
-	Methods map[string]BindingID
+	Span            token.Span
+	Argument        *types.Type
+	Contract        *types.Interface
+	Methods         map[string]BindingID
 	ImportedMethods map[string]types.ModuleMethod // not local lexical IDs
 }

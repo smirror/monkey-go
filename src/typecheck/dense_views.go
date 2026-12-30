@@ -26,22 +26,24 @@ func (c *checker) denseViewBuiltin(call *builtinInvocation) *types.Type {
 }
 
 func (c *checker) denseTransformBuiltin(call *builtinInvocation) *types.Type {
-	receiver:=c.builtinArg(call,0,nil)
-	switch receiver.Kind(){
-	case types.Array,types.Matrix,types.Tensor:
-	case types.Never:return receiver
+	receiver := c.builtinArg(call, 0, nil)
+	switch receiver.Kind() {
+	case types.Array, types.Matrix, types.Tensor:
+	case types.Never:
+		return receiver
 	default:
-		c.errorAt(call.node.Span(),"%s requires Array, Matrix or Tensor",call.name)
+		c.errorAt(call.node.Span(), "%s requires Array, Matrix or Tensor", call.name)
 		return nil
 	}
-	switch call.name{
+	switch call.name {
 	case "slice_axis":
-		for i:=1;i<len(call.args);i++{
-			if c.builtinArg(call,i,types.I64).Kind()==types.Never{return types.NeverType}
+		for i := 1; i < len(call.args); i++ {
+			if c.builtinArg(call, i, types.I64).Kind() == types.Never {
+				return types.NeverType
+			}
 		}
 		return receiver
 	default:
-		return c.shapeTransformResult(call,receiver)
+		return c.shapeTransformResult(call, receiver)
 	}
 }
-

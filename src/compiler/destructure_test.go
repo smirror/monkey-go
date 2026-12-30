@@ -17,12 +17,12 @@ func TestVMDestructureDeclarations(t *testing.T) {
 		`let (_,_)=(1,true)`,
 		`let a=20; let (a,b)=(a,22); a+b`,
 		`let mut n=0; fn pair(){n+=1;(20,22)}; let (a,b)=pair(); (a+b,n)`,
-		`fn sum(p:Tuple<i64,i64>)->i64{let (a,b)=p; a+b}; sum((20,22))`,
+		`fn sum(p:(i64,i64))->i64{let (a,b)=p; a+b}; sum((20,22))`,
 		`let (f,n)=(fn(x:i64)->i64{x+1},41); f(n)`,
 		`let mut (a,b)=(20,22); let f=fn(){a+b}; a+=1; f()`,
 		`let (a,b)=if true {(20,22)}else{(0,0)}; a+b`,
 	} {
-		t.Run(source,func(t *testing.T){assertDestructureParity(t,source)})
+		t.Run(source, func(t *testing.T) { assertDestructureParity(t, source) })
 	}
 }
 
@@ -33,25 +33,25 @@ func TestVMDestructureLoops(t *testing.T) {
 		`let mut f=fn(){0}; let mut g=fn(){0}; for (a,b) in [(1,2),(3,4)]{if a==1{f=fn(){a+b}}else{g=fn(){a+b}}}; (f(),g())`,
 		`let mut calls=0; fn items(){calls+=1;[(1,2),(3,4)]};let mut total=0; outer:for (a,b) in items(){for i in [0]{if a==1{continue outer};total+=a+b;break outer}}; (total,calls)`,
 		`let a=42; for (a,b) in [(1,2)]{a+b}; a`,
-		`let items:Array<Tuple<i64,i64>>=[]; let mut total=0; for (a,b) in items{total+=a+b}; total`,
-		`fn sum(items:Array<Tuple<i64,i64>>)->i64{let mut total=0;for (a,b) in items{total+=a+b};total};sum([(20,22)])`,
+		`let items:Array<(i64,i64)>=[]; let mut total=0; for (a,b) in items{total+=a+b}; total`,
+		`fn sum(items:Array<(i64,i64)>)->i64{let mut total=0;for (a,b) in items{total+=a+b};total};sum([(20,22)])`,
 	} {
-		t.Run(source,func(t *testing.T){assertDestructureParity(t,source)})
+		t.Run(source, func(t *testing.T) { assertDestructureParity(t, source) })
 	}
 }
 
 func assertDestructureParity(t *testing.T, source string) {
 	t.Helper()
-	p, reports := compiler.Compile(engine.AnalyzeTypes("pattern.mk",source))
-	if len(reports)!=0 {
+	p, reports := compiler.Compile(engine.AnalyzeTypes("pattern.mk", source))
+	if len(reports) != 0 {
 		t.Fatal(reports)
 	}
-	got:=vm.Run(p)
-	want:=engine.NewSession(engine.Options{Typed:true}).Execute("pattern.mk",source)
-	if len(got.Diagnostics)!=0 || len(want.Diagnostics)!=0 {
-		t.Fatal(got.Diagnostics,want.Diagnostics)
+	got := vm.Run(p)
+	want := engine.NewSession(engine.Options{Typed: true}).Execute("pattern.mk", source)
+	if len(got.Diagnostics) != 0 || len(want.Diagnostics) != 0 {
+		t.Fatal(got.Diagnostics, want.Diagnostics)
 	}
-	assertSameValue(t,got.Value,want.Value)
+	assertSameValue(t, got.Value, want.Value)
 }
 
 func TestVMRejectsInvalidDestructureSource(t *testing.T) {
@@ -63,8 +63,8 @@ func TestVMRejectsInvalidDestructureSource(t *testing.T) {
 		`for (a,b) in [(1,2)]{a=3}`,
 		`for (a,b) in [(1,2)]{};a`,
 	} {
-		t.Run(source,func(t *testing.T){
-			if p,reports:=compiler.Compile(engine.AnalyzeTypes("pattern.mk",source));p!=nil || len(reports)==0 {
+		t.Run(source, func(t *testing.T) {
+			if p, reports := compiler.Compile(engine.AnalyzeTypes("pattern.mk", source)); p != nil || len(reports) == 0 {
 				t.Fatal("invalid or unsupported pattern compiled")
 			}
 		})

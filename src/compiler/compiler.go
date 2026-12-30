@@ -16,31 +16,33 @@ import (
 const DiagnosticKind diagnostic.Kind = "compile"
 
 type compiler struct {
-	checked *typecheck.Result
-	unpacked ast.Expression
-	unpackedType *types.Type
-	instructions []bytecode.Instruction
-	program bytecode.Program
-	slots map[semantic.BindingID]uint32
-	loops map[semantic.LoopID]*compiledLoop
-	nextLoop uint32
-	frame semantic.FrameID
-	queued []queuedFunction
-	queuedStart int
-	witnesses []semantic.ConstraintWitness
-	moduleID types.ID
-	modules map[types.ID]*compiledModule
-	moduleWitnesses []moduleWitness
-	entrySlots map[semantic.BindingID]uint32
-	entryMethods map[semantic.BindingID]uint32
-	entryTemplates map[semantic.BindingID]genericTemplate
-	substitution map[types.ID]*types.Type
+	checked          *typecheck.Result
+	unpacked         ast.Expression
+	unpackedType     *types.Type
+	instructions     []bytecode.Instruction
+	program          bytecode.Program
+	slots            map[semantic.BindingID]uint32
+	loops            map[semantic.LoopID]*compiledLoop
+	nextLoop         uint32
+	deferDepth       int
+	deferredCall     *ast.CallExpression
+	frame            semantic.FrameID
+	queued           []queuedFunction
+	queuedStart      int
+	witnesses        []semantic.ConstraintWitness
+	moduleID         types.ID
+	modules          map[types.ID]*compiledModule
+	moduleWitnesses  []moduleWitness
+	entrySlots       map[semantic.BindingID]uint32
+	entryMethods     map[semantic.BindingID]uint32
+	entryTemplates   map[semantic.BindingID]genericTemplate
+	substitution     map[types.ID]*types.Type
 	genericTemplates map[semantic.BindingID]genericTemplate
-	methodSlots map[semantic.BindingID]uint32
-	instances map[genericInstance]uint32
-	available []genericTemplate
-	demands []genericDemand
-	failure *diagnostic.Diagnostic
+	methodSlots      map[semantic.BindingID]uint32
+	instances        map[genericInstance]uint32
+	available        []genericTemplate
+	demands          []genericDemand
+	failure          *diagnostic.Diagnostic
 }
 
 func Compile(checked *typecheck.Result) (*bytecode.Program, []diagnostic.Diagnostic) {
@@ -56,7 +58,7 @@ func Compile(checked *typecheck.Result) (*bytecode.Program, []diagnostic.Diagnos
 	return c.compileSubmission()
 }
 
-func(c *compiler) compileSubmission()(*bytecode.Program,[]diagnostic.Diagnostic){
+func (c *compiler) compileSubmission() (*bytecode.Program, []diagnostic.Diagnostic) {
 	c.statements(c.checked.Analysis.Program.Statements)
 	c.compileQueued()
 	c.emit(bytecode.Halt, 0, c.checked.Analysis.Program.Span())

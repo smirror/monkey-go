@@ -8,10 +8,16 @@ import (
 
 // Record fields retain their own values and calling conventions. Intrinsics
 // are only resolved on non-record receivers, never through the environment.
-func evalMemberCall(node *ast.CallExpression, field *ast.FieldExpression, env *object.Environment) object.Object {
-	if field.AssociatedOwner!=""{return evalResolvedCall(node,evalAssociated(field,env),env)}
-	if target:=uncheckedNumericParse(field,env);target!=nil{return evalNumericParse(target,node.Arguments,env)}
-	if tag:=uncheckedConstructor(field,env);tag!="" {return evalBuiltinConstructor(tag,node.Arguments,env)}
+func evalMemberCall(node callSite, field *ast.FieldExpression, env *object.Environment) object.Object {
+	if field.AssociatedOwner != "" {
+		return evalResolvedCall(node, evalAssociated(field, env), env)
+	}
+	if target := uncheckedNumericParse(field, env); target != nil {
+		return node.evalNumericParse(target, env)
+	}
+	if tag := uncheckedConstructor(field, env); tag != "" {
+		return node.evalBuiltinConstructor(tag, env)
+	}
 	receiver := eval(field.Left, env)
 	if isEvaluationExit(receiver) {
 		return receiver
@@ -20,7 +26,7 @@ func evalMemberCall(node *ast.CallExpression, field *ast.FieldExpression, env *o
 		return evalUserMethod(node, receiver, env)
 	}
 	if node.ConstrainedMethod {
-		return evalConstrainedMethod(node,field,receiver,env)
+		return evalConstrainedMethod(node, field, receiver, env)
 	}
 	if record, ok := receiver.(*object.Record); ok {
 		function, present := record.Get(field.Name.Literal)
@@ -33,11 +39,13 @@ func evalMemberCall(node *ast.CallExpression, field *ast.FieldExpression, env *o
 	if !ok {
 		return withErrorSpan(newError("unknown method %s on %s", field.Name.Literal, receiver.Type()), field.Span())
 	}
-	return evalIntrinsicMember(node,op,receiver,env)
+	return evalIntrinsicMember(node, op, receiver, env)
 }
 
-func evalIntrinsicMember(node *ast.CallExpression,op string,receiver object.Object,env *object.Environment)object.Object{
-	if methods.TypedSequence(op){return evalSequenceMember(node,op,receiver,env)}
+func evalIntrinsicMember(node callSite, op string, receiver object.Object, env *object.Environment) object.Object {
+	if methods.TypedSequence(op) {
+		return evalSequenceMember(node, op, receiver, env)
+	}
 	function, ok := builtins[op]
 	if !ok {
 		return newError("unimplemented method %s", op)
@@ -46,5 +54,5 @@ func evalIntrinsicMember(node *ast.CallExpression,op string,receiver object.Obje
 	if len(args) == 1 && isEvaluationExit(args[0]) {
 		return args[0]
 	}
-	return function.Fn(args...)
+	return node.intrinsic(func() object.Object { return function.Fn(args...) })
 }

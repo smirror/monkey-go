@@ -113,6 +113,15 @@ if an operation cannot be lowered or a bytecode limit is exceeded. The CLI
 defaults to the interpreter. Select checked execution with `run --engine=vm`
 or `repl --engine=vm`.
 
+Only function blocks with direct `defer` statements emit `OpDeferEnter`
+and `OpDeferLeave`. `OpDefer` prefixes one `CallValue`, `Print` or
+`CollectionMember` after operand evaluation. Registration consumes those
+operands and produces Unit. Leaving a scope runs its registrations in
+reverse order without replacing the block result. Loop transfers leave
+all exited scopes before `LoopReset`; frame exits unwind remaining scopes.
+Validation rejects jumps into a prefixed invocation, missing scopes and
+control-flow joins with inconsistent active scopes.
+
 Propagate implements postfix `?` within a checked function. Some and Ok
 replace the top operand with their payload. None and Err return the tag
 unchanged and discard the current function's other operands and loops.

@@ -112,6 +112,8 @@ type Error struct {
 	Message string
 	Span    token.Span
 	Stack   []diagnostic.Frame
+	// Additional reports are failures encountered while unwinding this error.
+	Additional []diagnostic.Diagnostic
 }
 
 func (e *Error) Type() ObjectType { return ERROR_OBJ }
@@ -124,13 +126,33 @@ func (e *Error) Diagnostic() diagnostic.Diagnostic {
 	}
 }
 
+// CombineDeferredErrors keeps the first failure primary. A cleanup can itself
+// unwind other cleanups, so keep all of its reports in execution order.
+func CombineDeferredErrors(primary, secondary *Error) *Error {
+	if primary == nil {
+		return secondary
+	}
+	if secondary == nil {
+		return primary
+	}
+	out := *primary
+	out.Additional = append(out.Additional, secondary.Diagnostic())
+	out.Additional = append(out.Additional, secondary.Additional...)
+	return &out
+}
+
+// Diagnostics returns the fault followed by all subsequent cleanup failures.
+func (e *Error) Diagnostics() []diagnostic.Diagnostic {
+	return append([]diagnostic.Diagnostic{e.Diagnostic()}, e.Additional...)
+}
+
 type Function struct {
-	Parameters []*ast.Identifier
-	Body       *ast.BlockStatement
-	Env        *Environment
-	Signature *types.Type
+	Parameters      []*ast.Identifier
+	Body            *ast.BlockStatement
+	Env             *Environment
+	Signature       *types.Type
 	Specializations map[types.ID]*Function // per closure, immutable specialized bodies
-	GenericOrigin *Function // identity of the originating closure
+	GenericOrigin   *Function              // identity of the originating closure
 }
 
 func (f *Function) Type() ObjectType { return FUNCTION_OBJ }
@@ -180,8 +202,8 @@ type Array struct {
 	Elements []Object
 	// storage is non-nil only for explicit experimental arrays.
 	storage arrayStorage
-	mode ArrayStorageMode
-	edits uint8 // saturating count along an adaptive value's update lineage
+	mode    ArrayStorageMode
+	edits   uint8 // saturating count along an adaptive value's update lineage
 }
 
 func (ao *Array) Type() ObjectType { return ARRAY_OBJ }
@@ -202,12 +224,12 @@ func (ao *Array) Inspect() string {
 }
 
 type HashKey struct {
-	Type  ObjectType
-	Value uint64
+	Type     ObjectType
+	Value    uint64
 	WideHigh uint64 // high magnitude word outside the signed i64 range
-	WideTag uint8 // 0: legacy key, 1: positive wide integer, 2: negative wide integer
-	Nominal string // independent defined scalar identity; empty for primitive keys
-	Text string // exact string identity, not just its FNV digest
+	WideTag  uint8  // 0: legacy key, 1: positive wide integer, 2: negative wide integer
+	Nominal  string // independent defined scalar identity; empty for primitive keys
+	Text     string // exact string identity, not just its FNV digest
 }
 
 type Hashable interface {

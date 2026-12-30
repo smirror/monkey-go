@@ -17,7 +17,7 @@ func (e *encoder) textLiteral(n *ast.StringLiteral, typ *types.Type) (term, erro
 	}
 	e.budget -= len(n.Value)
 	if len(n.Value) == 0 {
-		return term{"(as seq.empty " + textSort + ")", "true", typ}, nil
+		return e.rememberText(term{"(as seq.empty " + textSort + ")", "true", typ}, ""), nil
 	}
 	var out strings.Builder
 	if len(n.Value) > 1 {
@@ -29,7 +29,7 @@ func (e *encoder) textLiteral(n *ast.StringLiteral, typ *types.Type) (term, erro
 	if len(n.Value) > 1 {
 		out.WriteByte(')')
 	}
-	return term{out.String(), "true", typ}, nil
+	return e.rememberText(term{out.String(), "true", typ}, n.Value), nil
 }
 
 // A callable, range or iterator input exposes only reference identity.
@@ -51,6 +51,15 @@ func identityOnly(t *types.Type) bool {
 	}
 }
 
+// Tokens encode callable identity or, for open packages, value equality.
+// An internal dynamic layout instead needs checked variants for dispatch.
+func (e *encoder) tokenInput(t *types.Type) bool {
+	if t.Kind() == types.Dynamic {
+		return e.declaringInputs
+	}
+	return identityOnly(t) && types.Concrete(t)
+}
+
 func (e *encoder) registerAtomic(t *types.Type) bool {
 	var sort string
 	switch {
@@ -61,7 +70,7 @@ func (e *encoder) registerAtomic(t *types.Type) bool {
 		return true
 	case t.Kind() == types.String:
 		sort = textSort
-	case identityOnly(t) && types.Concrete(t):
+	case e.tokenInput(t):
 		sort = "Int"
 	default:
 		return false

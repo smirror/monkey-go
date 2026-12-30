@@ -10,30 +10,41 @@ import (
 )
 
 func (c *compiler) expression(node ast.Expression) {
-	if c.packDynamic(node){return}
-	if c.widenSequence(node){return}
-	c.expressionValue(node)
-	switch node.(type){
-	case *ast.Identifier,*ast.FieldExpression,*ast.FunctionLiteral:
+	if c.packDynamic(node) {
 		return
 	}
-	if poly:=c.checked.PolymorphicSource(node);poly!=nil{
-		c.resolveGeneric(types.Substitute(poly,c.substitution),c.nodeType(node),node)
+	if c.widenSequence(node) {
+		return
+	}
+	c.expressionValue(node)
+	switch node.(type) {
+	case *ast.Identifier, *ast.FieldExpression, *ast.FunctionLiteral:
+		return
+	}
+	if poly := c.checked.PolymorphicSource(node); poly != nil {
+		c.resolveGeneric(types.Substitute(poly, c.substitution), c.nodeType(node), node)
 	}
 }
 
 func (c *compiler) expressionValue(node ast.Expression) {
-	typ:=c.nodeType(node)
+	typ := c.nodeType(node)
 	if typ.Kind() == types.Defined && c.definedLiteral(node, typ) {
 		return
 	}
-	if fixed,ok:=node.(*ast.FixedLiteral);ok{c.fixedLiteral(fixed);return}
-	if types.FixedNumeric(typ)&&literalfit.NumericLiteral(node){
-		if fixed,ok:=literalfit.Materialize(node,typ).(*ast.FixedLiteral);ok{c.fixedLiteral(fixed);return}
-		c.fail(node,"could not materialize checked fixed numeric literal");return
+	if fixed, ok := node.(*ast.FixedLiteral); ok {
+		c.fixedLiteral(fixed)
+		return
+	}
+	if types.FixedNumeric(typ) && literalfit.NumericLiteral(node) {
+		if fixed, ok := literalfit.Materialize(node, typ).(*ast.FixedLiteral); ok {
+			c.fixedLiteral(fixed)
+			return
+		}
+		c.fail(node, "could not materialize checked fixed numeric literal")
+		return
 	}
 	if literalfit.WideLiteral(node) {
-		if lowered:=literalfit.Materialize(node,c.nodeType(node));lowered!=nil {
+		if lowered := literalfit.Materialize(node, c.nodeType(node)); lowered != nil {
 			c.expression(lowered)
 			return
 		}
@@ -44,7 +55,7 @@ func (c *compiler) expressionValue(node ast.Expression) {
 	}
 	switch n := node.(type) {
 	case *ast.Identifier:
-		c.loadIdentifier(n,typ)
+		c.loadIdentifier(n, typ)
 	case *ast.InfixExpression:
 		c.infix(n)
 	case *ast.PrefixExpression:
@@ -54,23 +65,36 @@ func (c *compiler) expressionValue(node ast.Expression) {
 	case *ast.FunctionLiteral:
 		c.functionValue(n)
 	case *ast.CallExpression:
-		// The checker still visits unreachable arguments for diagnostics.
-		// Only the non-returning callee/receiver can execute, and there is
-		// no callable signature to lower for the outer operation.
-		if typ.Kind() == types.Never {
-			if field, ok := n.Function.(*ast.FieldExpression); ok && c.nodeType(field.Left).Kind() == types.Never {
-				c.expression(field.Left)
-				return
-			}
-			if c.nodeType(n.Function).Kind() == types.Never {
-				c.expression(n.Function)
-				return
-			}
-		}
-		if !c.conversionCall(n){c.callValue(n)}
+		c.callExpression(n, typ)
 	default:
 		c.collection(node)
 	}
+}
+
+// A non-returning callee or receiver prevents argument evaluation and
+// deferred registration. The outer call has no signature to lower.
+func (c *compiler) callExpression(n *ast.CallExpression, typ *types.Type) {
+	if typ.Kind() == types.Never && c.emitExitingCallee(n) {
+		return
+	}
+	if !c.conversionCall(n) {
+		c.callValue(n)
+	}
+}
+
+func (c *compiler) emitExitingCallee(n *ast.CallExpression) bool {
+	target := n.Function
+	if field, ok := target.(*ast.FieldExpression); ok && c.nodeType(field.Left).Kind() == types.Never {
+		target = field.Left
+	}
+	if c.nodeType(target).Kind() != types.Never {
+		return false
+	}
+	if c.deferredCall == n {
+		c.deferredCall = nil
+	}
+	c.expression(target)
+	return true
 }
 
 func (c *compiler) literal(node ast.Expression) (bytecode.Literal, bool) {
@@ -160,13 +184,18 @@ func (c *compiler) assignment(node *ast.InfixExpression) {
 	if !ok {
 		return
 	}
-	if node.Operator!="="{
-		operand,valid:=bytecode.BinaryOperand(token.CompoundOperator(node.Operator))
-		if _,checked:=c.checked.Operations[node];!valid||!checked{c.fail(node,"missing checked compound operator");return}
+	if node.Operator != "=" {
+		operand, valid := bytecode.BinaryOperand(token.CompoundOperator(node.Operator))
+		if _, checked := c.checked.Operations[node]; !valid || !checked {
+			c.fail(node, "missing checked compound operator")
+			return
+		}
 		c.expression(name)
 		c.expression(node.Right)
-		c.emit(bytecode.Binary,operand,node.Token.Span)
-	}else{c.expression(node.Right)}
+		c.emit(bytecode.Binary, operand, node.Token.Span)
+	} else {
+		c.expression(node.Right)
+	}
 	c.emit(bytecode.Store, slot, node.Token.Span)
 }
 
@@ -221,28 +250,31 @@ func (c *compiler) tupleLiteral(node *ast.TupleLiteral) {
 	c.sequenceLiteral(node.Elements, bytecode.Tuple, node.Span())
 }
 
-func(c *compiler) indexExpression(n *ast.IndexExpression){
-	if c.checked.Analysis.TypeApplications[n]{
+func (c *compiler) indexExpression(n *ast.IndexExpression) {
+	if c.checked.Analysis.TypeApplications[n] {
 		c.explicitSpecialization(n)
 		return
 	}
-	if len(n.AdditionalIndices)!=0||c.nodeType(n.Left).Kind()==types.Tensor{
+	if len(n.AdditionalIndices) != 0 || c.nodeType(n.Left).Kind() == types.Tensor {
 		c.readCoordinates(n)
 		return
 	}
 	c.expression(n.Left)
 	c.expression(n.Index)
-	c.emit(bytecode.Index,0,n.Span())
+	c.emit(bytecode.Index, 0, n.Span())
 }
 
-func(c *compiler) explicitSpecialization(n *ast.IndexExpression){
-	switch target:=n.Left.(type){
+func (c *compiler) explicitSpecialization(n *ast.IndexExpression) {
+	switch target := n.Left.(type) {
 	case *ast.Identifier:
-		c.loadIdentifier(target,c.nodeType(n))
+		c.loadIdentifier(target, c.nodeType(n))
 	case *ast.FieldExpression:
-		c.fieldWithType(target,c.nodeType(n))
+		c.fieldWithType(target, c.nodeType(n))
+	case *ast.CallExpression, *ast.IndexExpression:
+		// expression emits ResolveGeneric for the checked polymorphic source.
+		c.expression(target)
 	default:
-		c.fail(n,"compiled explicit specialization requires a named function")
+		c.fail(n, "unsupported explicit specialization target")
 	}
 }
 

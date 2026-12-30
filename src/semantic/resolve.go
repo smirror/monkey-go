@@ -10,15 +10,18 @@ import (
 )
 
 type resolver struct {
-	result *Analysis
-	state  *State
+	result    *Analysis
+	state     *State
 	callModes map[*ast.CallExpression][]ArgumentMode // checked member signatures from a prior analysis pass
 }
 
 type context struct {
-	contract bool // only parameters and the postcondition result are in scope
-	scope    *scope
-	loops    []activeLoop
+	spacedTypeArgument *ast.Identifier // diagnostic only; never changes lookup
+	origin             *MacroOrigin
+	function           *ast.FunctionLiteral // lexical function, including across argument frames
+	contract           bool                 // only parameters and the postcondition result are in scope
+	scope              *scope
+	loops              []activeLoop
 }
 
 type activeLoop struct {
@@ -66,16 +69,16 @@ func newAnalysis(program *ast.Program, state *State) *Analysis {
 		Loops:     make(map[ast.Statement]Loop), Controls: make(map[ast.Statement]LoopID),
 		Calls: make(map[*ast.CallExpression]Call), TypeApplications: make(map[*ast.IndexExpression]bool),
 		CandidateBoundaryErrors: make(map[FrameID]bool),
-		MemberBrackets: make(map[*ast.IndexExpression]bool),
-		TypeCalls: make(map[*ast.CallExpression]bool),
-		RootModuleImports: make(map[*ast.LetStatement]bool),
-		ImportedMethodCalls: make(map[*ast.CallExpression]types.ModuleMethod),
-		TypeExports: make(map[*ast.Identifier]bool),
-		TypeQualifiers: make(map[*ast.TypeExpression]BindingID),
-		TypeMembers: make(map[*ast.FieldExpression]bool),
-		MethodCalls: make(map[*ast.CallExpression]BindingID),
-		ConstraintCalls: make(map[*ast.CallExpression]*types.Interface),
-		Types: make(map[ast.Node]*types.Type), BindingTypes: make(map[BindingID]*types.Type),
+		MemberBrackets:          make(map[*ast.IndexExpression]bool),
+		TypeCalls:               make(map[*ast.CallExpression]bool),
+		RootModuleImports:       make(map[*ast.LetStatement]bool),
+		ImportedMethodCalls:     make(map[*ast.CallExpression]types.ModuleMethod),
+		TypeExports:             make(map[*ast.Identifier]bool),
+		TypeQualifiers:          make(map[*ast.TypeExpression]BindingID),
+		TypeMembers:             make(map[*ast.FieldExpression]bool),
+		MethodCalls:             make(map[*ast.CallExpression]BindingID),
+		ConstraintCalls:         make(map[*ast.CallExpression]*types.Interface),
+		Types:                   make(map[ast.Node]*types.Type), BindingTypes: make(map[BindingID]*types.Type),
 	}
 }
 
@@ -122,7 +125,7 @@ func (r *resolver) enterFrame(parent context, kind FrameKind, scopeKind ScopeKin
 	r.state.ids.frame++
 	id := r.state.ids.frame
 	r.result.Frames[id] = &Frame{ID: id, Parent: parent.scope.info.Frame, Kind: kind, Captures: make(map[BindingID]Capture)}
-	return context{scope: r.child(parent.scope, scopeKind, id)}
+	return context{scope: r.child(parent.scope, scopeKind, id), origin: parent.origin, function: parent.function}
 }
 
 func (r *resolver) statements(nodes []ast.Statement, ctx context) {
@@ -145,7 +148,7 @@ func (r *resolver) block(block *ast.BlockStatement, ctx context) {
 func (r *resolver) statement(node ast.Statement, ctx context) {
 	switch node := node.(type) {
 	case *ast.ExpressionStatement:
-		r.expression(node.Expression, ctx)
+		r.expressionStatement(node, ctx)
 	case *ast.LetStatement:
 		r.let(node, ctx)
 	case *ast.DestructureStatement:
@@ -161,6 +164,18 @@ func (r *resolver) statement(node ast.Statement, ctx context) {
 	default:
 		r.controlStatement(node, ctx)
 	}
+}
+
+func (r *resolver) expressionStatement(node *ast.ExpressionStatement, ctx context) {
+	if node.Deferred {
+		if ctx.function == nil || ctx.contract {
+			r.errorAt(node.Span(), "defer requires a function body")
+		}
+		if _, ok := node.Expression.(*ast.CallExpression); !ok {
+			r.errorAt(node.Span(), "defer requires a call or block")
+		}
+	}
+	r.expression(node.Expression, ctx)
 }
 
 func (r *resolver) controlStatement(node ast.Statement, ctx context) {
@@ -181,7 +196,9 @@ func (r *resolver) controlStatement(node ast.Statement, ctx context) {
 }
 
 func (r *resolver) returnStatement(node *ast.ReturnStatement, ctx context) {
-	if r.markCandidateBoundary(ctx.scope.info.Frame) {
+	if ctx.function != nil && ctx.function.DeferBody {
+		r.errorAt(node.Span(), "return is not allowed in a defer block")
+	} else if r.markCandidateBoundary(ctx.scope.info.Frame) {
 		r.errorAt(node.Span(), "return in argument requires a resolved evaluation mode")
 	}
 	r.expression(node.ReturnValue, ctx)

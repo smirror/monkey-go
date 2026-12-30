@@ -189,6 +189,9 @@ Historical references: [initial CI measurements](baselines/2026-12-07.md),
 [interpreter, VM, storage and integer experiments](baselines/2026-12-15.md),
 and [closure lifetime and checked sessions](baselines/2026-12-16.md).
 
+[Explicit, memoized fields](../../docs/design/lazy-value.md) compares eager decoding,
+closures and iterators for full and partial reads on both engines.
+
 [VM call traces on failure](baselines/vm-call-traces.md) compares function calls,
 captures, conditional calls and an inline control on main and the performance branch.
 

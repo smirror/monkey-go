@@ -34,13 +34,21 @@ func (r *resolver) declare(d declaration, ctx context) BindingID {
 }
 
 func (r *resolver) let(node *ast.LetStatement, ctx context) {
-	if node.AssociatedType!=nil {
-		root:=false
-		for _,stmt:=range r.result.Program.Statements{if stmt==node{root=true;break}}
-		if !root{r.errorAt(node.Span(),"associated declaration must be at the top level");return}
-		r.typeSyntax(node.AssociatedType,ctx)
+	if node.AssociatedType != nil {
+		root := false
+		for _, stmt := range r.result.Program.Statements {
+			if stmt == node {
+				root = true
+				break
+			}
+		}
+		if !root {
+			r.errorAt(node.Span(), "associated declaration must be at the top level")
+			return
+		}
+		r.typeSyntax(node.AssociatedType, ctx)
 	}
-	r.typeSyntax(node.Name.Annotation,ctx)
+	r.typeSyntax(node.Name.Annotation, ctx)
 	d := declaration{name: node.Name, kind: LocalBinding, mutable: node.Mutable && !node.Constant}
 	if node.Constant {
 		if _, macro := node.Value.(*ast.MacroLiteral); macro {
@@ -75,6 +83,9 @@ func (r *resolver) recordSignature(id BindingID, sig signature) {
 }
 
 func (r *resolver) lookup(name *ast.Identifier, ctx context) BindingID {
+	if name.ModuleImport {
+		return r.state.builtins["import"]
+	}
 	id, found := ctx.scope.resolve(name.Symbol())
 	if found {
 		if id == 0 {
@@ -82,8 +93,16 @@ func (r *resolver) lookup(name *ast.Identifier, ctx context) BindingID {
 		}
 		return id
 	}
+	if name.Value == "import" {
+		r.errorAt(name.Span(), ast.ImportMigration)
+		return 0
+	}
 	if id = r.state.builtins[name.Value]; id != 0 {
 		return id
+	}
+	if name == ctx.spacedTypeArgument {
+		r.errorAt(name.Span(), "identifier not found: %s; for a generic call remove the space before '<' (a space starts a comparison)", name.Value)
+		return 0
 	}
 	r.errorAt(name.Span(), "identifier not found: %s", name.Value)
 	return 0
@@ -129,8 +148,8 @@ func (r *resolver) access(b Binding, frame FrameID) Access {
 func (r *resolver) capture(b Binding, frame FrameID) {
 	for frame != b.Frame && frame != 0 {
 		f := r.result.Frames[frame]
-		capture:=Capture{Binding:b.ID,ByCell:b.Mutable || b.Recursive || b.ByName}
-		f.Captures[b.ID]=capture
+		capture := Capture{Binding: b.ID, ByCell: b.Mutable || b.Recursive || b.ByName}
+		f.Captures[b.ID] = capture
 		frame = f.Parent
 	}
 }

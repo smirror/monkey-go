@@ -15,6 +15,7 @@ type Environment struct {
 	macroContext *ast.SyntaxContext
 	arrayStorage ArrayStorageMode
 	shared       bool
+	InDeferBody  bool                   // inherited by blocks, reset at function boundaries
 	methods      *nominalMethodRegistry // shared session registry for checked nominal calls
 }
 
@@ -33,7 +34,7 @@ type bindingCell struct {
 func NewEnclosedEnvironment(outer *Environment) *Environment {
 	return &Environment{
 		outer: outer, builtins: outer.builtins,
-		methods: outer.methods, arrayStorage: outer.arrayStorage,
+		methods: outer.methods, arrayStorage: outer.arrayStorage, InDeferBody: outer.InDeferBody,
 	}
 }
 
@@ -252,10 +253,10 @@ func (e *Environment) ExecutedRootBindings() map[ast.Symbol]uint64 {
 
 // SetExperimentalArrayStorage configures a root before executing code.
 // Existing child environments and array values retain their original policy.
-func (e *Environment) SetExperimentalArrayStorage(mode ArrayStorageMode) { e.arrayStorage=mode }
+func (e *Environment) SetExperimentalArrayStorage(mode ArrayStorageMode) { e.arrayStorage = mode }
 
 // NewArray adopts freshly evaluated elements in compatibility mode. The
 // experimental modes snapshot primitive values or immutable element slots.
 func (e *Environment) NewArray(elements []Object) *Array {
-	return newArrayWithStorage(elements,e.arrayStorage)
+	return newArrayWithStorage(elements, e.arrayStorage)
 }

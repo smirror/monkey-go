@@ -8,7 +8,7 @@ import (
 )
 
 func (c *checker) explicitCall(node *ast.CallExpression, index *ast.IndexExpression, ret *returns) *types.Type {
-	fn := c.explicitSignature(index)
+	fn := c.explicitSignature(index, ret)
 	if fn == nil {
 		return nil
 	}
@@ -16,31 +16,42 @@ func (c *checker) explicitCall(node *ast.CallExpression, index *ast.IndexExpress
 	return c.callFunction(node, fn, ret)
 }
 
-func (c *checker) explicitSignature(index *ast.IndexExpression) *types.Type {
-	name, ok := index.Left.(*ast.Identifier)
-	if !ok {
-		c.errorAt(index.Span(), "explicit type arguments require a named generic function")
+func (c *checker) explicitSignature(index *ast.IndexExpression, ret *returns) *types.Type {
+	if name, ok := index.Left.(*ast.Identifier); ok {
+		id := c.result.Analysis.References[name].Binding
+		s, recursive := c.explicitScheme(id)
+		return c.specializeScheme(index, s, recursive)
+	}
+	// Evaluate the callee's type once, before argument checking. Do not
+	// implicitly unwrap a potentially missing array or map element.
+	poly := c.solver.Resolve(c.expression(index.Left, nil, ret))
+	if poly == nil || poly.Kind() == types.Never {
+		return poly
+	}
+	if poly.Kind() != types.Quantified {
+		c.errorAt(index.Span(), "explicit type arguments require a generic callable, got %s%s", Display(poly), callHint(poly))
 		return nil
 	}
-	id := c.result.Analysis.References[name].Binding
-	s, recursive := c.explicitScheme(id)
-	return c.specializeScheme(index,s,recursive)
+	c.result.polymorphicSources[index.Left] = poly
+	return c.specializeScheme(index, schemeFromQuantified(poly), false)
 }
 
 // Member and bare-name calls share the same quantified binder rules.
-func (c *checker) specializeScheme(index *ast.IndexExpression,s scheme,recursive bool) *types.Type {
+func (c *checker) specializeScheme(index *ast.IndexExpression, s scheme, recursive bool) *types.Type {
 	if !s.explicit {
 		c.errorAt(index.Span(), "explicit type arguments require declared generic parameters")
 		return nil
 	}
 	// All explicit binders are named and have one source declaration order.
 	replacements := make(map[types.ID]*types.Type, len(s.vars))
-	if !c.bindTypeArguments(index, s.vars, replacements, "type arguments") { return nil }
+	if !c.bindTypeArguments(index, s.vars, replacements, "type arguments") {
+		return nil
+	}
 	if recursive && !preservesInstantiation(replacements) {
 		c.errorAt(index.Span(), "recursive calls must preserve the current type arguments")
 		return nil
 	}
-	c.addConstraintObligations(types.FreeVariables(s.typ),replacements,index.Span())
+	c.addConstraintObligations(types.FreeVariables(s.typ), replacements, index.Span())
 	fn := substitute(c.solver.Resolve(s.typ), replacements)
 	c.note(index.Left, fn)
 	return fn
