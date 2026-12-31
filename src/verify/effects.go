@@ -47,10 +47,32 @@ func (effects EffectContract) validate(fn function, opts Options) error {
 	if fn.node.Contract != nil || opts.MaxRecursionDepth != 0 {
 		return unsupported(fn.node, "effect contracts exclude inline clauses and recursion")
 	}
-	if needsReturnControl(fn.node.Body) || hasPropagation(fn.node.Body) {
+	if hasEffectExit(fn.node.Body) {
 		return unsupported(fn.node, "effect contracts exclude early returns and propagation")
 	}
 	return nil
+}
+
+// A return can bypass an observation. Only the outermost final value return
+// is allowed; its expression must still be checked for nested exits and ?.
+func hasEffectExit(body *ast.BlockStatement) bool {
+	var tail *ast.ReturnStatement
+	if n := len(body.Statements); n > 0 {
+		tail, _ = body.Statements[n-1].(*ast.ReturnStatement)
+	}
+	found := false
+	ast.Rewrite(body, func(node ast.Node) (ast.Node, bool) {
+		switch n := node.(type) {
+		case *ast.FunctionLiteral, *ast.MacroLiteral:
+			return node, false // separate return boundary
+		case *ast.ReturnStatement:
+			found = found || n != tail || n.ReturnValue == nil
+		case *ast.PropagateExpression:
+			found = true
+		}
+		return node, !found
+	})
+	return found
 }
 
 func (e *encoder) effectQuery(fn function, opts Options, scope effectScope) (Query, error) {
@@ -219,7 +241,7 @@ func (e *encoder) isEffectBuiltin(fn ast.Expression, name string) bool {
 func (e *encoder) splitEffectPrint(tail *ast.BlockStatement) (*effectPrint, error) {
 	for i, stmt := range tail.Statements {
 		expr, ok := stmt.(*ast.ExpressionStatement)
-		if !ok {
+		if !ok || expr.Deferred {
 			continue
 		}
 		call := e.effectBuiltin(expr.Expression, "print", 1)
@@ -268,20 +290,23 @@ func (e *encoder) effectBody(fn function, scope effectScope, args []term) (term,
 			return term{}, nil, err
 		}
 	}
-	last, err := e.effectTail(&scope.tail, env)
+	// The tail owns the return boundary. An empty tail after print yields Unit.
+	previous := e.controlResult
+	e.controlResult = fn.typ.Arguments()[0]
+	defer func() { e.controlResult = previous }()
+	body, err := e.structuredFunction(&scope.tail, e.controlResult, env)
 	if err != nil {
 		return term{}, nil, err
 	}
 	if scope.print != nil {
-		last.safe = all(printed.safe, last.safe)
+		body.safe = all(printed.safe, body.safe)
 	}
-	body, err := e.widen(fn.node, last, fn.typ.Arguments()[0])
-	return body, scope.observations(env, printed), err
+	return body, scope.observations(env, printed), nil
 }
 
 // Snapshot the argument at the write, not at function exit.
 func (e *encoder) throughPrint(site *effectPrint, env bindings) (term, error) {
-	before, err := e.block(&site.prefix, env, false, true)
+	before, err := e.controlBlock(&site.prefix, env)
 	if err != nil {
 		return term{}, err
 	}
@@ -292,14 +317,6 @@ func (e *encoder) throughPrint(site *effectPrint, env bindings) (term, error) {
 	if !effectScalar(value.typ) && value.typ.Kind() != types.String {
 		return term{}, unsupported(site.call, "print contract requires an integer, Bool or String")
 	}
-	value.safe = all(before.safe, value.safe)
+	value.safe = all(before.value.safe, normalSignal(before.signal), value.safe)
 	return value, nil
-}
-
-// Only a final print can leave an empty tail, with Unit as the result.
-func (e *encoder) effectTail(block *ast.BlockStatement, env bindings) (term, error) {
-	if len(block.Statements) == 0 {
-		return controlUnit("true"), nil
-	}
-	return e.block(block, env, true, true)
 }
