@@ -44,7 +44,10 @@ def validated_ids(ids, units, exhaustive):
 def impact_status(edit, state, rejected):
     if rejected:
         return "rejected"
-    if state == "before" or (edit == "public" and state == "restored"):
+    if state == "before":
+        return "cold"
+    # A rejected public edit leaves no graph for restoration.
+    if (edit, state) == ("public", "restored"):
         return "cold"
     return "compared"
 
