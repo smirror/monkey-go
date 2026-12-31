@@ -88,3 +88,6 @@ No user code runs while building module signatures.
 See [performance measurement](../conformance/PERFORMANCE.md) for the
 correctness-checked phase and session benchmarks. Production execution has
 no timing hooks or benchmarking dependencies.
+
+For opt-in build-time generation from checked module exports, see
+[checked source generation](../derive/README.md).
