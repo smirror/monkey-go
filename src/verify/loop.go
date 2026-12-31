@@ -20,7 +20,8 @@ func (e *encoder) mergeLoopState(env, next bindings, run string) {
 			continue
 		}
 		if old.value != updated.value {
-			env[id] = term{e.define(e.sort(old.typ), app("ite", run, updated.value, old.value)), old.safe, old.typ}
+			out := term{e.define(e.sort(old.typ), app("ite", run, updated.value, old.value)), old.safe, old.typ}
+			env[id] = e.joinMapKeys(out, updated, old)
 		}
 	}
 }

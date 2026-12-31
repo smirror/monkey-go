@@ -177,7 +177,8 @@ func (e *encoder) controlIf(n *ast.IfExpression, t *types.Type, env bindings) (t
 	}
 	inheritDeclarations(env, left.local, cond.value)
 	inheritDeclarations(env, right.local, otherwise)
-	return e.result(t, app("ite", cond.value, a, b), "true"), nil
+	out := e.result(t, app("ite", cond.value, a, b), "true")
+	return e.joinMapKeys(out, term{a, "true", t}, term{b, "true", t}), nil
 }
 
 func (e *encoder) effectIf(n *ast.IfExpression, t *types.Type, env bindings, take string) (term, error) {

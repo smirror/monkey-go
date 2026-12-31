@@ -1,7 +1,6 @@
 package verify_test
 
 import (
-	"monkey-go/src/engine"
 	"monkey-go/src/verify"
 	"strings"
 	"testing"
@@ -9,6 +8,10 @@ import (
 
 func TestRecursiveStorageInputs(t *testing.T) {
 	for _, source := range []string{
+		`struct Tree{children:HashMap<Bool,Tree>|HashMap<String,Tree>};fn f(x:Tree){x==x}`,
+		`struct Tree{children:Matrix<Tree>|Matrix<i64>};fn f(x:Tree){x==x}`,
+		`struct Tree{children:Tensor<Tree>|Tensor<i64>};fn f(x:Tree){x==x}`,
+		`struct Tree{children:Array<Tree>|Array<i64>};fn f(x:Tree){x==x}`,
 		`struct Tree{children:Matrix<Tree>}; fn f(t:Tree){t==t}`,
 		`struct Tree{children:Tensor<Tree>}; fn f(t:Tree){t==t}`,
 		`struct Tree{children:HashMap<String,Tree>}; fn f(t:Tree){t==t}`,
@@ -37,6 +40,18 @@ var recursiveStorageCases = []struct {
 	name, source, replay string
 	want                 verify.Status
 }{
+	{"union symbolic child", `struct Tree{children:Array<Tree>|Array<i64>};fn f(x:Tree){
+		Tree{children:[x]}==Tree{children:[1]}
+	}`, `f(Tree{children:[1]})`, verify.Failed},
+	{"union last byte in range", `struct Tree{children:Array<Tree>|Array<u8>};fn f(x:Tree){
+		let y:Array<u8>=[0,255];x!=Tree{children:y}
+	}`, `let y:Array<u8>=[0,255];f(Tree{children:y})`, verify.Failed},
+	{"union last byte overflow", `struct Tree{children:Array<Tree>|Array<u8>};fn f(x:Tree){
+		x.children!=[0,256]
+	}`, `let y:Array<u8>=[0,255];f(Tree{children:y})`, verify.Verified},
+	{"union symbolic key", `struct Tree{children:HashMap<Bool,Option<Tree>>|HashMap<Bool,Option<i64>>};fn f(k:Bool){
+		let x:HashMap<Bool,Option<Tree>>={k:none()};let y:HashMap<Bool,Option<i64>>={k:none()};Tree{children:x}==Tree{children:y}
+	}`, `f(false) && f(true)`, verify.Verified},
 	{"cross-width hit", ints + `fn f(){
 		let leaf=Tree{n:0,children:{}};let a=Tree{n:1,children:{255:leaf}};
 		let b:HashMap<u8,Tree>={255:leaf};a.children==b && b==a.children
@@ -126,23 +141,6 @@ func TestRecursiveViewInputs(t *testing.T) {
 	q := build(t, texts+`fn f(x:Tree){x.children.keys()}`, verify.Options{Function: "f"})
 	if !strings.Contains(q.Script(), "define-fun-rec view") {
 		t.Fatal("missing complete list projection")
-	}
-}
-
-func TestRecursiveStorageBoundary(t *testing.T) {
-	for _, tc := range []struct{ source, diagnostic string }{
-		{`struct Tree{children:HashMap<Bool,Tree>|HashMap<String,Tree>};fn f(x:Tree){x==x}`, "cross-type equality"},
-		{`struct Tree{children:Matrix<Tree>|Matrix<i64>};fn f(x:Tree){x==x}`, "cross-type equality"},
-		{`struct Tree{children:Tensor<Tree>|Tensor<i64>};fn f(x:Tree){x==x}`, "cross-type equality"},
-	} {
-		checked := engine.AnalyzeTypes("recursive.mk", tc.source)
-		if len(checked.Diagnostics) != 0 {
-			t.Fatal(checked.Diagnostics)
-		}
-		_, err := verify.Build(checked, verify.Options{Function: "f"})
-		if err == nil || !strings.Contains(err.Error(), tc.diagnostic) {
-			t.Errorf("%s: expected %q, got %v", tc.source, tc.diagnostic, err)
-		}
 	}
 }
 

@@ -35,12 +35,62 @@ func (e *encoder) mapProjection(n *ast.CallExpression, r term, t *types.Type) (t
 		if types.ScalarBase(r.typ.Arguments()[0]).Kind() == types.Boolean {
 			return e.boolMapProjection(name, r, t), nil
 		}
+		keys, err := e.orderedMapKeys(r)
+		if err != nil {
+			return term{}, unsupported(n, "unsupported collection method "+name+": "+err.Error())
+		}
+		return e.projectMap(name, r, t, keys), nil
+	default:
+		return term{}, unsupported(n, "unsupported collection method "+name)
 	}
-	return term{}, unsupported(n, "unsupported collection method "+name)
 }
 
-// Enumerate the entire checked key domain in canonical order. An entry
-// containing Option.None contributes a slot just like any other payload.
+// Equal candidates are adjacent. Read the final entry once per distinct key,
+// checking the outer Option tag even when the payload itself can be None.
+func (e *encoder) projectMap(name string, r term, t *types.Type, keys []string) term {
+	l := e.mapOption(r.typ)
+	var parts []string
+	for i, key := range keys {
+		entry := app("select", r.value, key)
+		present := l.test(1, entry)
+		if i > 0 {
+			present = all(present, app("distinct", keys[i-1], key))
+		}
+		if name == "len" {
+			parts = append(parts, app("ite", present, "1", "0"))
+			continue
+		}
+		item := e.mapItem(name, t, key, l.field(1, 0, entry))
+		parts = append(parts, app("ite", present, app("seq.unit", item), app("as seq.empty", e.sort(t))))
+	}
+	if name == "len" {
+		return e.result(t, sumMapSlots(parts), r.safe)
+	}
+	return e.result(t, sequenceUnits(e.sort(t), parts), r.safe)
+}
+
+func sumMapSlots(parts []string) string {
+	switch len(parts) {
+	case 0:
+		return "0"
+	case 1:
+		return parts[0]
+	default:
+		return app("+", parts...)
+	}
+}
+
+func (e *encoder) mapItem(name string, t *types.Type, key, value string) string {
+	switch name {
+	case "keys":
+		return key
+	case "entries":
+		pair := e.layouts[t.Arguments()[0].ID()]
+		return pair.construct(0, []string{key, value})
+	default:
+		return value
+	}
+}
 func (e *encoder) boolMapProjection(name string, r term, t *types.Type) term {
 	l := e.mapOption(r.typ)
 	var parts []string

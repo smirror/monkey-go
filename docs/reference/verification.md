@@ -531,8 +531,9 @@ literal expressions are pure.
 For Bool keys (including a single defined Bool type), `len()`, `keys()`,
 `values()` and `entries()` inspect both possible keys, false before true.
 An absent slot is omitted; a present `None` still contributes one entry.
-These four methods remain unsupported for integer and String keys. Map
-iteration and union key types remain unsupported. Queries using quantifiers
+For integer and String keys, these four methods require a complete set
+of possible keys, as described in [ordered map views](verification-map-views.md).
+Map iteration and union key types remain unsupported. Queries using quantifiers
 can time out; unknown is never a successful proof.
 
 ## Closed unions
@@ -701,9 +702,27 @@ out at 10 seconds on this symbolic input. Neither result is a proof.
 Cross-width map equality compares membership and payloads at **every**
 mathematical integer key, using list lookup or SMT selection as appropriate.
 For example, `HashMap<i64, Tree>` and `HashMap<u8, Tree>` can agree at 255, but a present
-key 256 in the former has no counterpart in the latter. A recursive union
-requiring comparison of incompatible internal storage (such as a Bool pair
-and an ordered map, or two different dense element layouts) is rejected.
+key 256 in the former has no counterpart in the latter.
+
+A recursive union's tag selects a layout, not a runtime identity. For
+`struct Tree { children: Array<Tree> | Array<i64> }`, the two empty arrays compare
+equal, but a `Tree` element never equals an integer. The verifier compares
+list and sequence heads recursively and requires both tails to end together.
+Matrix and Tensor comparisons also require the same shape, even at zero
+volume: a `0 × 3` matrix differs from a `3 × 0` matrix.
+
+For `HashMap<Bool, Tree> | HashMap<String, Tree>`, the key identities are disjoint, so
+only two empty maps agree across alternatives. With compatible keys the
+verifier compares both Bool slots, or walks the complete ordered list,
+checking each lookup and removing its key from the other map. The remainder
+must be empty. Membership and stored payload are separate: a stored `None`
+is not a missing key. These checks use no collection or recursion bound.
+
+Solver versions can differ on symbolic comparisons. For
+`struct Tree { children: Array<Tree> | Array<u8> }`, the claim
+`fn f(x:Tree){x.children!=[0,255]}` is false: try
+`let y:Array<u8>=[0,255]; f(Tree{children:y})`. Z3 5.5.0 found a counterexample;
+Z3 4.13.3 timed out at 10 seconds. Both proved `x.children!=[0,256]`.
 
 For these recursive integer and String maps, `keys()`, `values()`,
 `entries()` and `len()` traverse the complete list. The empty constructor
