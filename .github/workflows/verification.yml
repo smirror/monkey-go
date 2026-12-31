@@ -50,11 +50,23 @@ jobs:
           go-version-file: go.mod
       - name: Install LLVM and Z3
         run: sudo apt-get update && sudo apt-get install -y llvm z3
-      - name: Compare ORC and linked executables with interpreter and VM
+      - name: Check ORC and the five execution paths against scalar expectations
         env:
           MONKEY_REQUIRE_LLI: '1'
           MONKEY_TEST_AOT: '1'
-        run: go test ./src/jit -count=1
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/execution-contract"
+          mkdir -p "$out"
+          { go version; lli --version; llc --version; opt --version; cc --version; } > "$out/versions.txt"
+          go test ./src/jit -count=1 -v -artifacts -outputdir "$out" | tee "$out/run.log"
+          # A missing, skipped or filtered TestAOT must not make this job green.
+          grep -F 'AOT contract complete:' "$out/run.log"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: execution-contract
+          path: ${{ runner.temp }}/execution-contract
       - name: Compare checked expressions with generated LLVM and replay counterexamples
         env:
           MONKEY_TEST_TRANSLATION: '1'
