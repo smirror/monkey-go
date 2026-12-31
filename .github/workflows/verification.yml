@@ -8,12 +8,9 @@ on:
       - 'go.mod'
       - 'go.sum'
       - '.github/workflows/verification.yml'
+  # Required checks must also run for documentation-only pull requests.
   pull_request:
-    paths:
-      - 'src/**'
-      - 'go.mod'
-      - 'go.sum'
-      - '.github/workflows/verification.yml'
+    types: [opened, synchronize, reopened, ready_for_review, edited]
   workflow_dispatch:
 
 permissions:
@@ -34,12 +31,12 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - name: Install optional SMT solver
+      - name: Install required SMT solver
         run: sudo apt-get update && sudo apt-get install -y z3
-      - name: Verify checked integer semantics
+      - name: Verify checked integer semantics and synthesis
         env:
           MONKEY_REQUIRE_Z3: '1'
-        run: go test ./src/verify ./src/cli ./src/parser -count=1
+        run: go test ./src/verify ./src/cli ./src/parser ./src/synthesis -count=1 -v
 
   orc:
     runs-on: ubuntu-26.04
