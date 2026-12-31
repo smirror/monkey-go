@@ -318,6 +318,9 @@ func (e *encoder) collectionMethod(n *ast.CallExpression, field *ast.FieldExpres
 	if err != nil {
 		return term{}, err
 	}
+	if field.Name.Literal == "format" {
+		return e.scalarFormat(n, receiver, args[0])
+	}
 	// All eager arguments have contributed their guarded effects. A Never
 	// coordinate cannot reach the lookup, or be used as an SMT index.
 	if field.Name.Literal == "get" && slices.ContainsFunc(args, neverArgument) {
