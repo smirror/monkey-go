@@ -32,7 +32,7 @@ func TestTupleBytecodeParity(t *testing.T) {
 				t.Fatal(reports)
 			}
 			got := vm.Run(program)
-			want := engine.NewSession(engine.Options{Typed:true}).Execute("tuple.mk", source)
+			want := engine.NewSession(engine.Options{Typed: true}).Execute("tuple.mk", source)
 			if len(got.Diagnostics) != 0 || len(want.Diagnostics) != 0 {
 				t.Fatal(got.Diagnostics, want.Diagnostics)
 			}
@@ -48,7 +48,7 @@ func TestTupleBytecodeErrorParity(t *testing.T) {
 		t.Fatal(reports)
 	}
 	got := vm.Run(program)
-	want := engine.NewSession(engine.Options{Typed:true}).Execute("tuple.mk", source)
+	want := engine.NewSession(engine.Options{Typed: true}).Execute("tuple.mk", source)
 	if len(got.Diagnostics) != 1 || len(want.Diagnostics) != 1 {
 		t.Fatal(got.Diagnostics, want.Diagnostics)
 	}

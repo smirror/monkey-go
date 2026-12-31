@@ -28,9 +28,9 @@ func TestTypeMemberAndValueMemberUseSameSyntax(t *testing.T) {
 }
 
 func TestAmbiguousDotQualifierRejected(t *testing.T) {
-	assertDiagnostic(t,"enum E{A}; let E=42; E.A","ambiguous member qualifier E")
-	assertDiagnostic(t,"enum E{A}; let mut E=42; E.A=1","ambiguous member qualifier E")
-	assertDiagnostic(t,"enum E{A}; E.A=1","cannot assign to type member E.A")
-	assertDiagnostic(t,"let String=[1]; String.len()","ambiguous member qualifier String")
-	assertDiagnostic(t,"enum E{A}; if(true){let E=[1];}; E.A","ambiguous member qualifier E")
+	assertDiagnostic(t, "enum E{A}; let E=42; E.A", "ambiguous member qualifier E")
+	assertDiagnostic(t, "enum E{A}; let mut E=42; E.A=1", "ambiguous member qualifier E")
+	assertDiagnostic(t, "enum E{A}; E.A=1", "cannot assign to type member E.A")
+	assertDiagnostic(t, "let String=[1]; String.len()", "ambiguous member qualifier String")
+	assertDiagnostic(t, "enum E{A}; if(true){let E=[1];}; E.A", "ambiguous member qualifier E")
 }

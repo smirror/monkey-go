@@ -7,8 +7,8 @@ import (
 
 func TestPositionalIndexBounds(t *testing.T) {
 	for _, tc := range []struct {
-		index int64
-		want int
+		index   int64
+		want    int
 		present bool
 	}{
 		{0, 0, true}, {1, 42, true}, {-1, 42, true}, {-2, 0, true},
