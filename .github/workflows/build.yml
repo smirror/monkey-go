@@ -3,10 +3,14 @@ name: Go-Build
 on:
   push:
     branches: [ "main" ]
-    paths-ignore:
+    paths-ignore: &ignored
       - 'README.md'
       - '.gitignore'
       - '.gitattributes'
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+    paths-ignore: *ignored
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -18,9 +22,15 @@ concurrency:
 jobs:
   os-build:
     strategy:
+      fail-fast: false
       matrix:
-        go-os: [ windows-latest, macos-latest ]
-    runs-on: ${{ matrix.go-os }}
+        include:
+          - go-os: windows-latest
+            runner: windows-latest
+          # Keep the check name, but avoid the capacity-constrained arm64 pool.
+          - go-os: macos-latest
+            runner: macos-26-intel
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     name: Build ${{ matrix.go-os }}
     steps:
@@ -35,3 +45,8 @@ jobs:
 
       - name: Build
         run: go build -v ./...
+      - name: Test language conformance on the host platform
+        run: go test ./src/conformance
+      - name: Cross-build for Apple Silicon
+        if: runner.os == 'macOS'
+        run: GOARCH=arm64 CGO_ENABLED=0 go build ./...
