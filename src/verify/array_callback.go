@@ -16,15 +16,24 @@ type arrayCallback struct {
 	conversion bool
 }
 
+func isTransformMethod(name string) bool {
+	return name == "map" || name == "filter"
+}
+
 func (e *encoder) transformCallback(n *ast.CallExpression, r term, env bindings) (term, error) {
 	filter := e.callField(n).Name.Literal == "filter"
-	if r.typ.Kind() != types.Array || (!filter && e.localCallback(n.Arguments[0], env) != nil) {
-		if filter {
+	if filter {
+		if r.typ.Kind() != types.Array {
 			return term{}, unsupported(n, "filter requires Array")
 		}
+	} else if r.typ.Kind() != types.Array || e.localCallback(n.Arguments[0], env) != nil {
 		return e.tensorMap(n, r, e.nodeType(n), env)
 	}
 	cb := arrayCallback{node: n, result: e.nodeType(n), filter: filter}
+	return e.applyArrayCallback(cb, r, env)
+}
+
+func (e *encoder) applyArrayCallback(cb arrayCallback, r term, env bindings) (term, error) {
 	apply, err := e.resolveCallback(&cb, env)
 	if err != nil {
 		return term{}, err
@@ -154,11 +163,13 @@ func (e *proofUnit) conversionCallback(expr ast.Expression) bool {
 // than capturing values. Keep the syntax by resolved ID, never as a term
 // that could escape, be compared by identity or be called indirectly.
 func (e *encoder) localArrayCallback(decl *ast.LetStatement, block *ast.BlockStatement) bool {
-	if decl.Constant || decl.Mutable || block.Statements[len(block.Statements)-1] == decl {
+	if decl.Constant || decl.Mutable {
 		return false
 	}
-	_, literal := decl.Value.(*ast.FunctionLiteral)
-	if !literal && !e.conversionCallback(decl.Value) {
+	if block.Statements[len(block.Statements)-1] == decl {
+		return false
+	}
+	if !e.isCallbackValue(decl.Value) {
 		return false
 	}
 	id := e.analysis.Declarations[decl.Name]
@@ -174,12 +185,17 @@ func (e *encoder) localArrayCallback(decl *ast.LetStatement, block *ast.BlockSta
 	return e.callbacks[id] != nil
 }
 
+func (e *encoder) isCallbackValue(expr ast.Expression) bool {
+	_, literal := expr.(*ast.FunctionLiteral)
+	return literal || e.conversionCallback(expr)
+}
+
 func (e *encoder) arrayCallbackID(call *ast.CallExpression) semantic.BindingID {
 	field := e.callField(call)
 	if field == nil || len(call.Arguments) != 1 {
 		return 0
 	}
-	if field.Name.Literal != "map" && field.Name.Literal != "filter" {
+	if !isTransformMethod(field.Name.Literal) {
 		return 0
 	}
 	id, _ := call.Arguments[0].(*ast.Identifier)

@@ -314,7 +314,7 @@ func (e *encoder) collectionMethod(n *ast.CallExpression, field *ast.FieldExpres
 	if err != nil {
 		return term{}, err
 	}
-	if field.Name.Literal == "map" || field.Name.Literal == "filter" {
+	if isTransformMethod(field.Name.Literal) {
 		return e.transformCallback(n, receiver, env)
 	}
 	args, err := e.callArguments(n, env)
