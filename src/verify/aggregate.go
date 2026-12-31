@@ -60,7 +60,8 @@ func (e *encoder) register(t *types.Type) error {
 		return nil
 	}
 	if i, pending := e.registering[t.ID()]; pending {
-		return e.joinLayouts(i)
+		e.joinLayouts(i)
+		return nil
 	}
 	if _, ok := e.layouts[t.ID()]; ok {
 		return nil
@@ -215,6 +216,10 @@ func (e *encoder) valid(t *types.Type, value string) (string, error) {
 	if err := e.charge(); err != nil {
 		return "", err
 	}
+	l := e.layouts[t.ID()]
+	if l.recursive {
+		return app("ok"+l.name, value), nil
+	}
 	switch t.Kind() {
 	case types.Defined:
 		return e.valid(t.DefinedBase(), value)
@@ -230,10 +235,6 @@ func (e *encoder) valid(t *types.Type, value string) (string, error) {
 		return "false", nil
 	case types.Tensor, types.Matrix:
 		return e.validDense(t, value)
-	}
-	l := e.layouts[t.ID()]
-	if l.recursive {
-		return app("ok"+l.name, value), nil
 	}
 	if t.Kind() == types.HashMap {
 		return e.validMap(t, value)
@@ -282,14 +283,14 @@ func (e *encoder) equalComposite(t *types.Type, a, b string) (string, error) {
 	if identityOnly(t) || e.openDynamic(t) {
 		return app("=", a, b), nil
 	}
-	if t.Kind() == types.Union {
-		return e.equalAcross(t, a, t, b)
-	}
 	l := e.layouts[t.ID()]
 	if l.recursive {
 		// Equality of identical SMT terms is sufficient for all valid values.
 		// The recursive branch also equates e.g. -0.0 and 0.0.
 		return app("or", app("=", a, b), app("eq"+l.name, a, b)), nil
+	}
+	if t.Kind() == types.Union {
+		return e.equalUnionCases(t, a, t, b)
 	}
 	if t.Kind() == types.HashMap {
 		return e.equalMap(t, a, b)

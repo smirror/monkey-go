@@ -7,41 +7,56 @@ import (
 )
 
 type tensorAddress struct {
-	data, offset, present, safe string
+	data, shape, offset, present, safe string
+	exits                              bool // a Never coordinate leaves no path that can reach an item
 }
 
-func (p tensorAddress) item() string { return app("seq.nth", p.data, p.offset) }
+func denseSubscript(t *types.Type) bool { return t.Kind() == types.Tensor || t.Kind() == types.Matrix }
+func (p tensorAddress) item() string    { return app("seq.nth", p.data, p.offset) }
 
-func (e *encoder) tensorCoordinates(indices []ast.Expression, env bindings) ([]term, error) {
-	values := make([]term, len(indices))
-	for i, index := range indices {
-		v, err := e.expression(index, env)
-		if err != nil {
-			return nil, err
-		}
-		if !types.Equal(v.typ, types.I64) {
-			return nil, unsupported(index, "tensor coordinates must be i64")
-		}
-		values[i] = v
-	}
-	return values, nil
-}
-
-// Direct subscripts evaluate coordinates only while the previous prefix
-// is in bounds. Explicit get evaluates all arguments, even on a rank miss.
-func (e *encoder) tensorAddress(r term, coords []term, eager bool) tensorAddress {
+func (e *encoder) startAddress(r term, count int) tensorAddress {
 	m := e.sequenceLayout(r)
-	p := tensorAddress{m.data, "0", app("=", m.rank, strconv.Itoa(len(coords))), r.safe}
-	for i, c := range coords {
-		dim := app("seq.nth", m.shape, strconv.Itoa(i))
-		index, inside := position(dim, c.value)
-		safe := c.safe
-		if !eager {
-			safe = app("=>", p.present, c.safe)
+	return tensorAddress{data: m.data, shape: m.shape, offset: "0", present: app("=", m.rank, strconv.Itoa(count)), safe: r.safe}
+}
+
+func (e *encoder) advanceAddress(p *tensorAddress, i int, c term) {
+	dim := app("seq.nth", p.shape, strconv.Itoa(i))
+	index, inside := position(dim, c.value)
+	p.offset = e.define("Int", app("+", app("*", p.offset, dim), index))
+	p.present = e.define("Bool", all(p.present, inside))
+	p.safe = e.define("Bool", all(p.safe, c.safe))
+}
+
+// Rank mismatch can suppress even the first coordinate. Each subsequent
+// coordinate runs only while the whole previous prefix is in bounds.
+func (e *encoder) directAddress(r term, indices []ast.Expression, env bindings) (tensorAddress, error) {
+	if r.typ.Kind() == types.Matrix && len(indices) != 2 {
+		return tensorAddress{}, unsupported(indices[0], "matrix coordinate count")
+	}
+	p := e.startAddress(r, len(indices))
+	for i, node := range indices {
+		c, err := e.guardedExpression(node, env, p.present)
+		if err != nil {
+			return tensorAddress{}, err
 		}
-		p.safe = e.define("Bool", all(p.safe, safe))
-		p.offset = e.define("Int", app("+", app("*", p.offset, dim), index))
-		p.present = e.define("Bool", all(p.present, inside))
+		if c.typ.Kind() == types.Never {
+			p.exits = true
+			p.present = "false"
+			continue
+		}
+		if !types.Equal(c.typ, types.I64) {
+			return tensorAddress{}, unsupported(node, "tensor coordinates must be i64")
+		}
+		e.advanceAddress(&p, i, c)
+	}
+	return p, nil
+}
+
+// Explicit .get arguments are eager, even on a rank or prefix miss.
+func (e *encoder) eagerAddress(r term, coords []term) tensorAddress {
+	p := e.startAddress(r, len(coords))
+	for i, c := range coords {
+		e.advanceAddress(&p, i, c)
 	}
 	return p
 }
@@ -52,12 +67,4 @@ func (e *encoder) tensorVectorGet(n ast.Node, r, vector term, t *types.Type) (te
 	arity := app("=", m.rank, app("seq.len", vector.value))
 	offset := e.define("Int", app("ite", arity, app("coordinate", m.shape, vector.value, m.rank), "(- 1)"))
 	return e.lookupValue(n, t, r.typ.Arguments()[0], app(">=", offset, "0"), app("seq.nth", m.data, offset), all(r.safe, vector.safe), true)
-}
-
-// A dynamic rank mismatch can suppress even the first coordinate.
-func (e *encoder) guardedSubscript(x *ast.IndexExpression) bool {
-	if e.analysis.TypeApplications[x] {
-		return false
-	}
-	return len(x.Indices()) != 1 || e.nodeType(x.Left).Kind() == types.Tensor
 }

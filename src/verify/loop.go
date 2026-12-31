@@ -4,65 +4,10 @@ import (
 	"maps"
 	"monkey-go/src/ast"
 	"monkey-go/src/semantic"
-	"monkey-go/src/token"
 	"monkey-go/src/types"
 	"slices"
 	"strconv"
 )
-
-func (e *encoder) statementExpression(node ast.Expression, env bindings, allowState bool) (term, error) {
-	n, ok := node.(*ast.InfixExpression)
-	if !ok {
-		return e.statementValue(node, env, allowState)
-	}
-	if !token.IsAssignment(n.Operator) {
-		return e.statementValue(node, env, allowState)
-	}
-	arithmetic := token.CompoundOperator(n.Operator)
-	if !allowState || !e.localState() {
-		return term{}, unsupported(n, "assignment requires explicit local-state verification")
-	}
-	path := ast.AssignmentPathOf(n.Left)
-	if path.Root == nil {
-		return term{}, unsupported(n, "unsupported assignment path")
-	}
-	ref := e.analysis.References[path.Root]
-	root, present := env[ref.Binding]
-	binding := e.analysis.Bindings[ref.Binding]
-	if !present || !binding.Mutable || (ref.Use != semantic.Write && ref.Use != semantic.ReadWrite) {
-		return term{}, unsupported(n, "assignment requires a mutable local value")
-	}
-	old, slots, err := e.captureValuePath(path, root, env, n.Operator == "=")
-	if err != nil {
-		return term{}, err
-	}
-	value, err := e.expression(n.Right, env)
-	if err != nil {
-		return term{}, err
-	}
-	value, err = e.widen(n, value, old.typ)
-	if err != nil {
-		return term{}, err
-	}
-	if !types.Equal(e.nodeType(n), old.typ) {
-		return term{}, unsupported(n, "assignment result type mismatch")
-	}
-	if arithmetic != "" {
-		base := types.ScalarBase(old.typ)
-		if base.Kind() != types.Integer {
-			return term{}, unsupported(n, "compound assignment requires integer operands")
-		}
-		value = e.arithmetic(arithmetic, base, old, value)
-		value.typ = old.typ
-	}
-	safe := all(old.safe, value.safe)
-	replacement := value
-	for i := len(slots) - 1; i >= 0; i-- {
-		replacement = slots[i].replace(e, replacement)
-	}
-	env[ref.Binding] = term{replacement.value, "true", root.typ}
-	return e.result(value.typ, value.value, safe), nil
-}
 
 // Merge only cells that existed before the body. New iteration locals are
 // discarded, exactly as with the interpreter's fresh enclosed environment.
@@ -70,8 +15,12 @@ func (e *encoder) statementExpression(node ast.Expression, env bindings, allowSt
 func (e *encoder) mergeLoopState(env, next bindings, run string) {
 	for _, id := range slices.Sorted(maps.Keys(env)) {
 		old, updated := env[id], next[id]
+		if run == "true" {
+			env[id] = updated
+			continue
+		}
 		if old.value != updated.value {
-			out := term{e.define(e.sort(old.typ), app("ite", run, updated.value, old.value)), "true", old.typ}
+			out := term{e.define(e.sort(old.typ), app("ite", run, updated.value, old.value)), old.safe, old.typ}
 			env[id] = e.joinMapKeys(out, updated, old)
 		}
 	}
@@ -85,134 +34,272 @@ func (e *encoder) loopTick(node ast.Node) error {
 	return nil
 }
 
-func (e *encoder) whileLoop(n *ast.WhileStatement, env bindings) (term, error) {
-	return e.plainLoop(e.whileControl(n, env))
-}
-
-func (e *encoder) whileCondition(n *ast.WhileStatement, env, body bindings) (term, error) {
-	subject, err := e.expression(n.Condition, env)
+// The condition runs outside the loop's own control scope, including on
+// the final cutoff check. Its local effects precede both exit and fallthrough.
+func (e *encoder) whileCondition(n *ast.WhileStatement, next bindings) (controlOutcome, error) {
+	cond, err := e.controlExpression(n.Condition, next)
 	if err != nil {
-		return term{}, err
+		return controlOutcome{}, err
 	}
+	subject := cond.value
 	if n.Pattern != nil {
-		test, err := e.pattern(n.Pattern, subject.typ, subject.value, body)
-		return term{test, subject.safe, types.Bool}, err
+		test, err := e.pattern(n.Pattern, subject.typ, subject.value, next)
+		cond.value = term{test, subject.safe, types.Bool}
+		return cond, err
 	}
-	if !types.Equal(subject.typ, types.Bool) {
-		return term{}, unsupported(n, "while requires Bool")
+	if !controlBool(subject.typ) {
+		return controlOutcome{}, unsupported(n, "while requires Bool")
 	}
-	return subject, nil
+	return cond, nil
 }
 
 func (e *encoder) whileControl(n *ast.WhileStatement, env bindings) (controlOutcome, error) {
-	target := e.enterLoop(n.Label)
-	defer e.leaveLoop()
+	if e.maxLoopIterations == 0 {
+		return controlOutcome{}, unsupported(n, "while requires explicit loop verification")
+	}
 	out := normalControl(controlUnit("true"))
-	active, safe := "true", "true"
+	active := "true"
 	for i := 0; i <= e.maxLoopIterations; i++ {
 		if err := e.loopTick(n); err != nil {
 			return controlOutcome{}, err
 		}
 		next := maps.Clone(env)
-		cond, err := e.whileCondition(n, env, next)
+		cond, err := e.whileCondition(n, next)
 		if err != nil {
 			return controlOutcome{}, err
 		}
-		safe = e.define("Bool", app("and", safe, app("=>", active, cond.safe)))
-		run := e.define("Bool", app("and", active, cond.value))
+		check := e.step(&out, active, cond)
+		e.mergeLoopState(env, next, check)
+		run := e.define("Bool", all(active, normalSignal(out.signal), cond.value.value))
 		if i == e.maxLoopIterations {
-			safe = e.define("Bool", app("and", safe, app("not", run)))
+			out.value.safe = e.define("Bool", all(out.value.safe, app("not", run)))
 			break
 		}
-		body, err := e.scopedControlBlock(n.Body, next)
+		target := e.enterLoop(n.Label)
+		body, err := e.controlBlock(n.Body, next)
+		e.leaveLoop()
 		if err != nil {
 			return controlOutcome{}, err
 		}
-		safe = e.define("Bool", app("and", safe, app("=>", run, body.value.safe)))
+		out.value.safe = e.define("Bool", all(out.value.safe, app("=>", run, body.value.safe)))
 		e.mergeLoopState(env, next, run)
 		active = e.loopTransition(target, run, body, &out)
 	}
-	out.value = controlUnit(safe)
 	return out, nil
 }
 
-func (e *encoder) forLoop(n *ast.ForInStatement, env bindings) (term, error) {
-	return e.plainLoop(e.forControl(n, env))
-}
 func (e *encoder) forControl(n *ast.ForInStatement, env bindings) (controlOutcome, error) {
-	if n.PatternMutable || (n.Variable != nil && n.Variable.Mutable) {
-		return controlOutcome{}, unsupported(n, "mutable iteration variables")
+	if e.maxLoopIterations == 0 {
+		return controlOutcome{}, unsupported(n, "for requires explicit loop verification")
 	}
-	if n.Pattern != nil && e.nodeType(n.Iterable).Kind() != types.Array {
-		return controlOutcome{}, unsupported(n, "destructuring verification requires Array iteration")
+	if n.PatternMutable {
+		return controlOutcome{}, unsupported(n, "mutable iteration pattern")
 	}
-	target := e.enterLoop(n.Label)
+	if n.Variable != nil && n.Variable.Mutable {
+		return controlOutcome{}, unsupported(n, "mutable iteration variable")
+	}
+	switch e.nodeType(n.Iterable).Kind() {
+	case types.Array:
+		return e.arrayForControl(n, env)
+	case types.Never:
+		return e.exitingFor(n, env)
+	case types.Range:
+		return e.rangeControl(n, env)
+	}
+	return controlOutcome{}, unsupported(n, "only Array and builtin range iteration are supported")
+}
+
+// An exiting iterable never installs an iteration binding or enters the
+// loop. Still validate the body in isolation so unsupported code fails closed.
+func (e *encoder) exitingFor(n *ast.ForInStatement, env bindings) (controlOutcome, error) {
+	out, err := e.controlExpression(n.Iterable, env)
+	if err != nil {
+		return controlOutcome{}, err
+	}
+	local := maps.Clone(env)
+	if n.Variable != nil {
+		local[e.analysis.Declarations[n.Variable]] = out.value
+	}
+	e.enterLoop(n.Label)
 	defer e.leaveLoop()
-	if e.nodeType(n.Iterable).Kind() == types.Array {
-		return e.arrayForControl(n, env, target)
-	}
-	out := normalControl(controlUnit("true"))
-	call, ok := n.Iterable.(*ast.CallExpression)
+	_, err = e.controlBlock(n.Body, local)
+	return out, err
+}
+
+func (e *encoder) rangeCall(n ast.Expression) (*ast.CallExpression, error) {
+	call, ok := n.(*ast.CallExpression)
 	if !ok {
-		return controlOutcome{}, unsupported(n, "only builtin range iteration is supported")
+		return nil, unsupported(n, "only builtin range iteration is supported")
 	}
 	name, ok := call.Function.(*ast.Identifier)
-	if !ok || name.Value != "range" || e.analysis.References[name].Access != semantic.BuiltinAccess {
-		return controlOutcome{}, unsupported(n, "only resolved builtin range iteration is supported")
+	if !ok || name.Value != "range" {
+		return nil, unsupported(n, "only builtin range iteration is supported")
+	}
+	if e.analysis.References[name].Access != semantic.BuiltinAccess {
+		return nil, unsupported(n, "unresolved range")
 	}
 	if len(call.Arguments) < 1 || len(call.Arguments) > 3 {
-		return controlOutcome{}, unsupported(n, "range arity")
+		return nil, unsupported(n, "range arity")
+	}
+	return call, nil
+}
+
+func (e *encoder) rangeArg(arg ast.Expression, env bindings, out *controlOutcome) (string, error) {
+	next := maps.Clone(env)
+	part, err := e.controlExpression(arg, next)
+	if err != nil {
+		return "", err
+	}
+	run := e.step(out, "true", part)
+	e.mergeStatement(env, next, run)
+	if part.value.typ.Kind() == types.Never {
+		return "0", nil
+	}
+	if !types.Equal(part.value.typ, types.I64) {
+		return "", unsupported(arg, "range arguments must be i64")
+	}
+	return part.value.value, nil
+}
+
+type integerRange struct{ start, stop, step, positive string }
+
+func (e *encoder) rangeHeader(node ast.Expression, env bindings, out *controlOutcome) (integerRange, error) {
+	call, err := e.rangeCall(node)
+	if err != nil {
+		return integerRange{}, err
+	}
+	var args []string
+	for _, arg := range call.Arguments {
+		value, err := e.rangeArg(arg, env, out)
+		if err != nil {
+			return integerRange{}, err
+		}
+		args = append(args, value)
+	}
+	r := integerRange{start: "0", stop: args[0], step: "1"}
+	if len(args) >= 2 {
+		r.start, r.stop = args[0], args[1]
+	}
+	if len(args) == 3 {
+		r.step = args[2]
+	}
+	r.positive = e.define("Bool", app(">", r.step, "0"))
+	out.value.safe = e.define("Bool", all(out.value.safe, app("=>", normalSignal(out.signal), app("distinct", r.step, "0"))))
+	return r, nil
+}
+
+// Range is not an SMT value. Execute any macro prefix before capturing the
+// trailing builtin's arguments, still outside the new loop's control scope.
+func (e *encoder) rangeSource(node ast.Expression, env bindings, out *controlOutcome) (integerRange, error) {
+	macro, ok := node.(*ast.MacroExpansion)
+	if !ok {
+		return e.rangeHeader(node, env, out)
+	}
+	if err := e.charge(); err != nil {
+		return integerRange{}, err
+	}
+	prefix := *macro.Body
+	last := len(prefix.Statements) - 1
+	if last < 0 {
+		return integerRange{}, unsupported(node, "empty range macro")
+	}
+	tail, ok := prefix.Statements[last].(*ast.ExpressionStatement)
+	if !ok {
+		return integerRange{}, unsupported(node, "expected a trailing range expression")
+	}
+	prefix.Statements = prefix.Statements[:last]
+	local := maps.Clone(env)
+	part, err := e.controlBlock(&prefix, local)
+	if err != nil {
+		return integerRange{}, err
+	}
+	run := e.step(out, "true", part)
+	r, err := e.rangeSource(tail.Expression, local, out)
+	e.mergeLoopState(env, local, run)
+	e.exportMacro(macro, env, local)
+	return r, err
+}
+
+// Mathematical progression emits the same elements as stop-on-overflow:
+// the first number beyond i64 cannot satisfy the exclusive stop comparison.
+func (e *encoder) rangeControl(n *ast.ForInStatement, env bindings) (controlOutcome, error) {
+	if n.Pattern != nil {
+		return controlOutcome{}, unsupported(n, "destructuring verification requires Array iteration")
 	}
 	id := e.analysis.Declarations[n.Variable]
 	if id == 0 || !types.Equal(e.bindingType(id), types.I64) {
 		return controlOutcome{}, unsupported(n, "range iteration binding must be i64")
 	}
-	var args []term
-	safe := "true"
-	for _, arg := range call.Arguments {
-		t, err := e.expression(arg, env)
-		if err != nil {
-			return controlOutcome{}, err
-		}
-		if !types.Equal(t.typ, types.I64) {
-			return controlOutcome{}, unsupported(arg, "range arguments must be i64")
-		}
-		args = append(args, t)
-		safe = e.define("Bool", app("and", safe, t.safe))
+	out := normalControl(controlUnit("true"))
+	r, err := e.rangeSource(n.Iterable, env, &out)
+	if err != nil {
+		return controlOutcome{}, err
 	}
-	start, stop, step := "0", args[0].value, "1"
-	if len(args) >= 2 {
-		start, stop = args[0].value, args[1].value
+	iteration := func(i string, next bindings) (string, string, error) {
+		current := e.define("Int", app("+", r.start, app("*", i, r.step)))
+		next[id] = term{current, "true", types.I64}
+		inside := app("ite", r.positive, app("<", current, r.stop), app(">", current, r.stop))
+		return all(app("distinct", r.step, "0"), inside), inRange(current, types.I64), nil
 	}
-	if len(args) == 3 {
-		step = args[2].value
-	}
-	safe = e.define("Bool", app("and", safe, app("distinct", step, "0")))
-	positive := e.define("Bool", app(">", step, "0"))
-	active := "true"
-	// The interpreter stops on an overflowing range advance. Mathematical
-	// progression has the same emitted elements: the next number beyond
-	// i64 cannot satisfy the exclusive in-range stop comparison.
+	return e.unrollFor(n, env, out, iteration)
+}
+
+// The header has already run, before this loop becomes a control target.
+// Each iteration supplies the continuation test and binding obligations.
+type iterationBinding func(string, bindings) (string, string, error)
+
+func (e *encoder) unrollFor(n *ast.ForInStatement, env bindings, out controlOutcome, bind iterationBinding) (controlOutcome, error) {
+	target := e.enterLoop(n.Label)
+	defer e.leaveLoop()
+	active := normalSignal(out.signal)
 	for i := 0; i <= e.maxLoopIterations; i++ {
 		if err := e.loopTick(n); err != nil {
 			return controlOutcome{}, err
 		}
-		current := e.define("Int", app("+", start, app("*", strconv.Itoa(i), step)))
-		run := e.define("Bool", all(active, app("distinct", step, "0"), app("ite", positive, app("<", current, stop), app(">", current, stop))))
-		if i == e.maxLoopIterations {
-			safe = e.define("Bool", app("and", safe, app("not", run)))
-			break
-		}
 		next := maps.Clone(env)
-		next[id] = term{current, "true", types.I64}
-		body, err := e.scopedControlBlock(n.Body, next)
+		more, valid, err := bind(strconv.Itoa(i), next)
 		if err != nil {
 			return controlOutcome{}, err
 		}
-		safe = e.define("Bool", app("and", safe, app("=>", run, app("and", inRange(current, types.I64), body.value.safe))))
+		run := e.define("Bool", all(active, more))
+		if i == e.maxLoopIterations {
+			out.value.safe = e.define("Bool", all(out.value.safe, app("not", run)))
+			break
+		}
+		body, err := e.controlBlock(n.Body, next)
+		if err != nil {
+			return controlOutcome{}, err
+		}
+		out.value.safe = e.define("Bool", all(out.value.safe, app("=>", run, all(valid, body.value.safe))))
 		e.mergeLoopState(env, next, run)
 		active = e.loopTransition(target, run, body, &out)
 	}
-	out.value = controlUnit(safe)
 	return out, nil
+}
+
+func (e *encoder) arrayForControl(n *ast.ForInStatement, env bindings) (controlOutcome, error) {
+	out, err := e.controlExpression(n.Iterable, env)
+	if err != nil {
+		return controlOutcome{}, err
+	}
+	// Snapshot once, even if the source is rebound while iterating.
+	array := out.value
+	out.value = controlUnit(array.safe)
+	element := array.typ.Arguments()[0]
+	id := e.analysis.Declarations[n.Variable]
+	valid := id != 0 && types.Equal(e.bindingType(id), element)
+	if n.Pattern == nil && !valid {
+		return controlOutcome{}, unsupported(n, "array iteration binding type")
+	}
+	iteration := func(index string, next bindings) (string, string, error) {
+		more := app("<", index, app("seq.len", array.value))
+		item := app("seq.nth", array.value, index)
+		if n.Pattern != nil {
+			condition, err := e.pattern(n.Pattern, element, item, next)
+			return more, condition, err
+		}
+		next[id] = term{item, "true", element}
+		return more, "true", nil
+	}
+	return e.unrollFor(n, env, out, iteration)
 }

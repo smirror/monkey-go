@@ -9,11 +9,6 @@ import (
 )
 
 func (e *encoder) slice(n *ast.SliceExpression, t *types.Type, env bindings) (term, error) {
-	// A miss skips the endpoints. The strict propagation model cannot
-	// unconditionally add their obligations to the enclosing continuation.
-	if n.Indexed() && e.propagation != nil {
-		return term{}, unsupported(n, "propagation in an indexed slice")
-	}
 	r, err := e.expression(n.Left, env)
 	if err != nil {
 		return term{}, err
@@ -24,18 +19,18 @@ func (e *encoder) slice(n *ast.SliceExpression, t *types.Type, env bindings) (te
 	if n.Indexed() {
 		return e.indexedSlice(n, r, env)
 	}
-	return e.presentSlice(n, r, env)
+	return e.presentSlice(n, r, env, "true")
 }
 
 func (e *encoder) indexedSlice(n *ast.SliceExpression, r term, env bindings) (term, error) {
 	if r.typ.Kind() == types.None {
 		// A literal tuple miss is statically absent. Diagnose unsupported
 		// expressions as usual, but do not require the dead endpoints to be safe.
-		_, err := e.sliceBounds(n, env)
+		_, err := e.sliceBounds(n, env, "false")
 		return r, err
 	}
 	if r.typ.Kind() != types.Union {
-		return e.presentSlice(n, r, env)
+		return e.presentSlice(n, r, env, "true")
 	}
 	cases := e.unionCases(r.typ, r.value)
 	if len(cases) != 2 {
@@ -48,7 +43,7 @@ func (e *encoder) indexedSlice(n *ast.SliceExpression, r term, env bindings) (te
 	if miss.typ.Kind() != types.None {
 		return term{}, unsupported(n, "indexed slice requires a missing alternative")
 	}
-	part, err := e.presentSlice(n, term{hit.value, "true", hit.typ}, env)
+	part, err := e.presentSlice(n, term{hit.value, "true", hit.typ}, env, hit.guard)
 	if err != nil {
 		return term{}, err
 	}
@@ -59,14 +54,33 @@ func (e *encoder) indexedSlice(n *ast.SliceExpression, r term, env bindings) (te
 	return e.guardedLookup(r.safe, hit.guard, value, term{r.value, "true", r.typ}), nil
 }
 
-func (e *encoder) sliceBounds(n *ast.SliceExpression, env bindings) ([]term, error) {
+// Keep the indexed-slice propagation diagnostic local to the bounds;
+// the receiver itself is always evaluated before the lookup guard.
+func sliceBoundPropagates(expr ast.Expression) bool {
+	found := false
+	ast.Rewrite(expr, func(n ast.Node) (ast.Node, bool) {
+		switch n.(type) {
+		case *ast.FunctionLiteral, *ast.MacroLiteral:
+			return n, false
+		case *ast.PropagateExpression:
+			found = true
+		}
+		return n, !found
+	})
+	return found
+}
+
+func (e *encoder) sliceBounds(n *ast.SliceExpression, env bindings, guard string) ([]term, error) {
 	bounds := n.Bounds()
 	values := make([]term, len(bounds))
 	for i, expr := range bounds {
 		if expr == nil {
 			continue
 		}
-		v, err := e.expression(expr, env)
+		if n.Indexed() && sliceBoundPropagates(expr) {
+			return nil, unsupported(n, "propagation in an indexed slice")
+		}
+		v, err := e.guardedExpression(expr, env, guard)
 		if err != nil {
 			return nil, err
 		}
@@ -78,8 +92,8 @@ func (e *encoder) sliceBounds(n *ast.SliceExpression, env bindings) ([]term, err
 	return values, nil
 }
 
-func (e *encoder) presentSlice(n *ast.SliceExpression, r term, env bindings) (term, error) {
-	bounds, err := e.sliceBounds(n, env)
+func (e *encoder) presentSlice(n *ast.SliceExpression, r term, env bindings, guard string) (term, error) {
+	bounds, err := e.sliceBounds(n, env, guard)
 	if err != nil {
 		return term{}, err
 	}
