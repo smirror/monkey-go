@@ -310,6 +310,9 @@ func (e *encoder) collectionMethod(n *ast.CallExpression, field *ast.FieldExpres
 	if field.Name.Literal == "iter" || e.nodeType(field.Left).Kind() == types.Iterator {
 		return e.iteratorMethod(n, field, env)
 	}
+	if field.Name.Literal == "sort" && e.nodeType(field.Left).Kind() == types.Array {
+		return e.arrayOrder(n, field.Left, env)
+	}
 	receiver, err := e.expression(field.Left, env)
 	if err != nil {
 		return term{}, err
