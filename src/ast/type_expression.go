@@ -16,8 +16,8 @@ const (
 	GroupedType
 	DynamicType
 	ConstraintIntersection // conjunction of named generic or dynamic bounds
-	NaturalParameter // const N binder, not a runtime binding
-	NaturalLiteral   // integer in a generic argument or field shape
+	NaturalParameter       // const N binder, not a runtime binding
+	NaturalLiteral         // integer in a generic argument or field shape
 )
 
 type TypeParameter struct {

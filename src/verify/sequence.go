@@ -162,6 +162,7 @@ func (e *encoder) sequenceLiteral(n ast.Node, array *types.Type, items []ast.Exp
 	}
 	element := array.Arguments()[0]
 	var units, safety []string
+	var elements []term
 	for _, expr := range items {
 		value, err := e.expression(expr, env)
 		if err != nil {
@@ -171,10 +172,12 @@ func (e *encoder) sequenceLiteral(n ast.Node, array *types.Type, items []ast.Exp
 		if err != nil {
 			return term{}, err
 		}
+		elements = append(elements, term{value.value, "true", element})
 		units = append(units, app("seq.unit", value.value))
 		safety = append(safety, value.safe)
 	}
 	out := e.result(array, sequenceUnits(e.sort(array), units), all(safety...))
+	e.arrayItems[out.value] = elements
 	return e.shaped(out, []int{len(items)}), nil
 }
 
@@ -307,12 +310,15 @@ func (e *encoder) collectionMethod(n *ast.CallExpression, field *ast.FieldExpres
 	if field.Name.Literal == "iter" || e.nodeType(field.Left).Kind() == types.Iterator {
 		return e.iteratorMethod(n, field, env)
 	}
+	if field.Name.Literal == "sort" && e.nodeType(field.Left).Kind() == types.Array {
+		return e.arrayOrder(n, field.Left, env)
+	}
 	receiver, err := e.expression(field.Left, env)
 	if err != nil {
 		return term{}, err
 	}
-	if field.Name.Literal == "map" {
-		return e.tensorMap(n, receiver, t, env)
+	if isTransformMethod(field.Name.Literal) {
+		return e.transformCallback(n, receiver, env)
 	}
 	args, err := e.callArguments(n, env)
 	if err != nil {

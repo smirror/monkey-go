@@ -148,7 +148,9 @@ func (e methodExpansion) genericTarget(target *ast.FieldExpression, fn *ast.Func
 	for i, v := range vars {
 		tok := token.Token{Type: token.IDENT, Literal: v.VariableName(), Span: target.Span()}
 		param := &ast.TypeExpression{SourceLocation: target.SourceLocation, Token: tok, Form: ast.NamedType}
-		if v.IsNatural() { param.Form = ast.NaturalParameter }
+		if v.IsNatural() {
+			param.Form = ast.NaturalParameter
+		}
 		e.bounds[param] = methodBound{target, len(vars) - i}
 		fn.TypeParameters = append(fn.TypeParameters, param)
 		arg := *param
