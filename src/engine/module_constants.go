@@ -12,7 +12,11 @@ type associatedConstantKey struct {
 }
 
 func (g *moduleGraph) dependencies(importer modulePath) typecheck.ModuleDependencies {
-	return typecheck.ModuleDependencies{Import: g.importer(importer), AssociatedConstant: g.associatedConstant}
+	resolve := g.importer(importer)
+	if g.edit != nil {
+		resolve = g.edit.recordImports(importer, resolve)
+	}
+	return typecheck.ModuleDependencies{Import: resolve, AssociatedConstant: g.associatedConstant}
 }
 
 func (g *moduleGraph) associatedConstant(owner types.ID, name string) ast.Expression {

@@ -1,5 +1,16 @@
 package engine
 
+import (
+	"monkey-go/src/token"
+	"monkey-go/src/typecheck"
+)
+
+// AnalyzeObserved is Analyze with exclusive load/parse/check transitions.
+// A nested import resumes the parent's check. The entry is already loaded.
+func (s *TypeSession) AnalyzeObserved(filename, source string, emit func(phase, name string)) *typecheck.Result {
+	return s.analyzeTraced(token.Source{Name: filename, Text: source}, emit)
+}
+
 type analysisTrace struct {
 	entry string
 	emit  func(phase, name string)

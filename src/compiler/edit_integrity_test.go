@@ -1,0 +1,41 @@
+package compiler
+
+import (
+	"monkey-go/src/bytecode"
+	"monkey-go/src/types"
+	"testing"
+)
+
+func TestEditCacheIntegrity(t *testing.T) {
+	layout, err := types.NewModuleNamespace("m.mk", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	units := []ModuleSource{{Layout: layout, Checked: testCompiler(t, `42;()`).checked}}
+	checked := testCompiler(t, "1").checked
+	var cache EditCache
+	check := func(want int) *bytecode.Program {
+		t.Helper()
+		p, n, reports := cache.Compile(checked, units)
+		if n != want || len(reports) != 0 || p.Constants[0].Integer != 42 {
+			t.Fatalf("hits=%d want %d, diagnostics=%v", n, want, reports)
+		}
+		return p
+	}
+	p := check(0)
+	p.Code[0] = 255
+	p.Constants[0].Integer = 0
+	p.Spans = nil
+	check(1)
+	for _, damage := range []func(*editCheckpoint){
+		func(e *editCheckpoint) { e.program.Version++ },
+		func(e *editCheckpoint) { e.program.Code[0] = 255 },
+		func(e *editCheckpoint) { e.program.Code[1]++ },
+		func(e *editCheckpoint) { e.program.Code = nil },
+		func(e *editCheckpoint) { e.program.Constants = nil },
+		func(e *editCheckpoint) { e.marks[0].unit = nil },
+	} {
+		damage(cache.saved)
+		check(0)
+	}
+}

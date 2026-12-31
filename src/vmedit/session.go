@@ -1,0 +1,138 @@
+// Package vmedit rebuilds and runs snapshots, never appending REPL state.
+package vmedit
+
+import (
+	"hash/crc32"
+	"monkey-go/src/bytecode"
+	"monkey-go/src/compiler"
+	"monkey-go/src/diagnostic"
+	"monkey-go/src/engine"
+	"monkey-go/src/token"
+	"monkey-go/src/typecheck"
+	"monkey-go/src/vm"
+	"slices"
+)
+
+type EditRequest = engine.EditRequest
+
+// EditSession retains at most one successful revision. Use its zero value
+// and serialize Run calls. Dropping the session releases the caches.
+type EditSession struct {
+	checker  engine.EditChecker
+	code     compiler.EditCache
+	program  *bytecode.Program
+	checksum uint32
+}
+
+// EditResult exposes the language's printed value, not a mutable VM object.
+type EditResult struct {
+	Type, Value string
+	Diagnostics []diagnostic.Diagnostic
+	Stats       EditStats
+}
+
+// Compiled and ReusedCode count initializer regions and the entry. Partial
+// hits still lower queued function bodies. Bytes count retained source text
+// and encoded instructions, not the total live heap.
+type EditStats struct {
+	engine.EditWork
+	Compiled, ReusedCode         []string
+	CompiledBodies, ReusedBodies int
+	SourceBytes, CodeBytes       int
+}
+
+// Run stages both caches. Even a runtime failure leaves the last successful
+// revision usable. Every invocation creates fresh globals and initializers.
+func (s *EditSession) Run(req EditRequest) EditResult {
+	next := *s
+	analysis := next.checker.Check(req)
+	stats := EditStats{EditWork: analysis.Work}
+	result := next.execute(req.Entry, analysis, &stats)
+	if len(result.Diagnostics) == 0 {
+		*s = next
+	}
+	stats.SourceBytes = s.checker.SourceBytes()
+	if s.program != nil {
+		stats.CodeBytes = len(s.program.Code) + s.code.RetainedBytes()
+	}
+	result.Stats = stats
+	return result
+}
+
+func (s *EditSession) execute(entry string, a engine.EditAnalysis, stats *EditStats) EditResult {
+	if len(a.Diagnostics) != 0 {
+		return editFailure(a.Diagnostics)
+	}
+	order := make([]string, 0, len(a.Modules)+1)
+	for _, m := range a.Modules {
+		order = append(order, m.Layout.ModulePath())
+	}
+	order = append(order, entry)
+	if a.Identical && s.intact() {
+		stats.ReusedCode = order
+		stats.ReusedBodies = len(s.program.Functions)
+	} else if reports := s.compile(a, order, stats); len(reports) != 0 {
+		return editFailure(reports)
+	}
+	result := vm.Run(s.program)
+	if len(result.Diagnostics) != 0 {
+		return editFailure(result.Diagnostics)
+	}
+	if !a.Cacheable {
+		*s = EditSession{}
+	}
+	return observedValue(a.Root, result)
+}
+
+func observedValue(root *typecheck.Result, result vm.Result) EditResult {
+	out := EditResult{Type: typecheck.Display(root.Type)}
+	// Empty submissions halt without pushing a value.
+	if result.Value != nil {
+		out.Value = result.Value.Inspect()
+	}
+	return out
+}
+
+func (s *EditSession) intact() bool {
+	return s.program != nil && s.program.Version == bytecode.Version && crc32.ChecksumIEEE(s.program.Code) == s.checksum && s.program.Validate() == nil
+}
+
+func (s *EditSession) compile(a engine.EditAnalysis, order []string, stats *EditStats) []diagnostic.Diagnostic {
+	if a.Work.Fallback != "" || a.Identical {
+		s.code.Reset()
+	}
+	if a.Identical {
+		stats.Fallback = "damaged bytecode"
+	}
+	program, hits, reports := s.code.Compile(a.Root, a.Modules)
+	if len(reports) != 0 {
+		return reports
+	}
+	stats.CompiledBodies = len(program.Functions)
+	stats.Compiled = order[hits:]
+	stats.ReusedCode = order[:hits:hits]
+	s.program = program
+	s.checksum = crc32.ChecksumIEEE(program.Code)
+	return nil
+}
+
+func editFailure(reports []diagnostic.Diagnostic) EditResult {
+	out := slices.Clone(reports)
+	for i := range out {
+		d := &out[i]
+		d.Span = copySpan(d.Span)
+		d.Stack = slices.Clone(d.Stack)
+		for j := range d.Stack {
+			d.Stack[j].Span = copySpan(d.Stack[j].Span)
+		}
+	}
+	return EditResult{Diagnostics: out}
+}
+
+func copySpan(s token.Span) token.Span {
+	if s.Source != nil {
+		copy := *s.Source
+		s.Source = &copy
+	}
+	return s
+}

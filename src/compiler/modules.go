@@ -84,10 +84,14 @@ func (c *compiler) compileModule(source ModuleSource) {
 	c.modules[c.moduleID] = unit
 	c.slots, c.methodSlots, c.genericTemplates = unit.slots, unit.methods, unit.templates
 	c.loops, c.nextLoop = nil, 0
-	for _, w := range source.Checked.Analysis.ConstraintWitnesses {
-		c.moduleWitnesses = append(c.moduleWitnesses, moduleWitness{unit: c.moduleID, witness: w})
-	}
+	c.addModuleWitnesses(source)
 	c.emitModuleBody(unit)
+}
+
+func (c *compiler) addModuleWitnesses(source ModuleSource) {
+	for _, w := range source.Checked.Analysis.ConstraintWitnesses {
+		c.moduleWitnesses = append(c.moduleWitnesses, moduleWitness{unit: source.Layout.ID(), witness: w})
+	}
 }
 
 func (c *compiler) emitModuleBody(unit *compiledModule) {
