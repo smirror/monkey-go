@@ -32,6 +32,7 @@ type moduleGraph struct {
 	plans   map[modulePath]*checkedModule
 	order   []modulePath
 	loading map[modulePath]bool
+	trace   *analysisTrace
 }
 
 func newModuleGraph(options ModuleOptions) *moduleGraph {
@@ -63,6 +64,7 @@ func (g *moduleGraph) importer(importer modulePath) typecheck.ImportResolver {
 		g.loading[resolved] = true
 		defer delete(g.loading, resolved)
 		plan, reports := g.check(resolved)
+		g.resumeCheck(importer)
 		if len(reports) != 0 {
 			return nil, importReports(reports, site)
 		}
@@ -91,10 +93,12 @@ func importReports(reports []diagnostic.Diagnostic, site token.Span) []diagnosti
 }
 
 func (g *moduleGraph) check(name modulePath) (*checkedModule, []diagnostic.Diagnostic) {
+	g.trace.phase("load", string(name))
 	source, failure := g.options.checkedSource(name)
 	if failure != "" {
 		return nil, moduleReports(token.Span{}, "cannot import %s: %s", name, failure)
 	}
+	g.trace.phase("parse", string(name))
 	if err := validateModuleSource(source); err != nil {
 		return nil, moduleReports(token.Span{}, "%s", err.Message)
 	}
@@ -106,6 +110,7 @@ func (g *moduleGraph) check(name modulePath) (*checkedModule, []diagnostic.Diagn
 	if len(reports) != 0 {
 		return nil, reports
 	}
+	g.trace.phase("check", string(name))
 	checked := typecheck.CheckModuleWithDependencies(program, moduleTypeState(name), g.dependencies(name))
 	rejectUnreportedHoles(checked, holes)
 	if len(checked.Diagnostics) != 0 {
