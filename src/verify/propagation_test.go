@@ -73,11 +73,11 @@ func TestPropagationContracts(t *testing.T) {
 
 func TestRejectUnsupportedPropagationContexts(t *testing.T) {
 	for _, source := range []string{
-		"fn f(x:Option<i64>,c:Bool)->Option<i64>{if c {some(x?)}else{some(0)}}",
-		"fn f(x:Option<Bool>)->Option<Bool>{some(false && x?)}",
-		"fn f(x:Option<i64>)->Option<i64>{for i in range(2){x?}; some(1)}",
-		"fn f(x:Option<i64>)->Option<i64>{let mut a=1; a=x?; some(a)}",
-		"fn f(t:Tensor<i64>,x:Option<i64>)->Option<Bool>{some(t[x?]==none())}",
+		"fn f(x:Option<i64>)->Option<i64>{if false{print(x?)}; some(1)}",
+		"fn f()->Option<i64>{for i in none()?{print(1)};some(1)}",
+		"macro emit(v){print(v)};fn f(x:Option<i64>)->Option<i64>{emit(x?); some(1)}",
+		"let mut a=[1]; fn f(x:Option<i64>)->Option<i64>{a[x?]=2; some(1)}",
+		"fn f(x:Option<i64>)->Option<Bool>{some([[1]][2,if true{print(1);x?}else{0}]==none())}",
 	} {
 		checked := engine.AnalyzeTypes("propagation.mk", source)
 		if len(checked.Diagnostics) != 0 {
