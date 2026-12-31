@@ -2,6 +2,7 @@
 package vmedit
 
 import (
+	"hash/maphash"
 	"monkey-go/src/bytecode"
 	"monkey-go/src/compiler"
 	"monkey-go/src/diagnostic"
@@ -64,7 +65,7 @@ func (s *EditSession) execute(entry string, a engine.EditAnalysis, stats *EditSt
 		return editFailure(a.Diagnostics)
 	}
 	order := compileOrder(entry, a.Modules)
-	if a.Identical && s.intact() {
+	if a.Identical && s.intact(a) {
 		stats.ReusedCode = order
 		stats.ReusedBodies = len(s.program.Functions)
 	} else if reports := s.compile(a, order, stats); len(reports) != 0 {
@@ -97,8 +98,22 @@ func observedValue(root *typecheck.Result, result vm.Result) EditResult {
 	return out
 }
 
-func (s *EditSession) intact() bool {
-	return s.program != nil && s.program.Version == bytecode.Version && editguard.Program(s.program) == s.checksum && s.program.Validate() == nil
+var pairingSeed = maphash.MakeSeed()
+
+// An intact executable must also belong to the current checked project.
+// A body-only edit can retain the root and every namespace identity, so
+// bind the image to all checked module results, not just module layouts.
+func (s *EditSession) fingerprint(a engine.EditAnalysis) uint64 {
+	var h maphash.Hash
+	h.SetSeed(pairingSeed)
+	maphash.WriteComparable(&h, a.Root)
+	editguard.Values(&h, a.Modules)
+	maphash.WriteComparable(&h, editguard.Program(s.program))
+	return h.Sum64()
+}
+
+func (s *EditSession) intact(a engine.EditAnalysis) bool {
+	return s.program != nil && s.program.Version == bytecode.Version && s.fingerprint(a) == s.checksum && s.program.Validate() == nil
 }
 
 func (s *EditSession) compile(a engine.EditAnalysis, order []string, stats *EditStats) []diagnostic.Diagnostic {
@@ -116,7 +131,7 @@ func (s *EditSession) compile(a engine.EditAnalysis, order []string, stats *Edit
 	stats.Compiled = order[hits:]
 	stats.ReusedCode = order[:hits:hits]
 	s.program = program
-	s.checksum = editguard.Program(program)
+	s.checksum = s.fingerprint(a)
 	return nil
 }
 

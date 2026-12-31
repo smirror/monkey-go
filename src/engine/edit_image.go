@@ -33,6 +33,7 @@ func currentEditKey(req EditRequest) editKey {
 
 type editImage struct {
 	key                    editKey
+	checksum               uint64
 	units                  map[modulePath]*editUnit
 	order                  []string
 	root                   *typecheck.Result
@@ -70,24 +71,6 @@ func (i *editImage) unchanged(files map[string]string) bool {
 	return true
 }
 
-// Detect accidental changes to the retained manifest. Compiler-owned ASTs
-// and layouts are immutable. Never use this checksum to certify a hit.
-func (p *editPass) seal() {
-	for path, u := range p.next.units {
-		if p.previous(path) != u {
-			u.checksum = u.digest()
-		}
-	}
-}
-
-func (u *editUnit) digest() uint32 {
-	sum := crc32.ChecksumIEEE([]byte(u.text))
-	for _, dep := range u.imports {
-		sum = crc32.Update(sum, crc32.IEEETable, []byte(dep.literal))
-	}
-	return sum
-}
-
 func (i *editImage) intact() bool {
 	if i.root == nil || i.root.Analysis == nil {
 		return false
@@ -100,12 +83,12 @@ func (i *editImage) intact() bool {
 			return false
 		}
 	}
-	return true
+	return i.fingerprint() == i.checksum
 }
 
 func (i *editImage) validUnit(index int, path modulePath) bool {
 	u := i.units[path]
-	if u == nil || u.checksum != u.digest() {
+	if u == nil {
 		return false
 	}
 	for _, dep := range u.imports {

@@ -17,10 +17,9 @@ type editImport struct {
 }
 
 type editUnit struct {
-	text     string
-	checksum uint32
-	imports  []editImport
-	plan     *checkedModule // nil for the entry
+	text    string
+	imports []editImport
+	plan    *checkedModule // nil for the entry
 }
 
 // A pass never seeds the new graph with old plans. In particular, removing an

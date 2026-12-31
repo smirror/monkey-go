@@ -101,7 +101,7 @@ func (s *EditChecker) build(p *editPass, text string) EditAnalysis {
 	image.order = append(image.order, p.graph.options.Entry)
 	s.last = nil
 	if !image.uncacheable {
-		p.seal()
+		image.checksum = image.fingerprint()
 		s.last = image
 	}
 	return image.analysis(*p.stats, len(p.stats.Parsed) == 0)
