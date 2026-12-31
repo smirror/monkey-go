@@ -17,6 +17,7 @@ Use the following topic references for more detailed examples and rules.
 - [Typed modules](./typed-modules.md)
 - [Fixed-width numeric values](./fixed-numeric.md)
 - [Constants](./constants.md)
+- [Dependent lengths (isolated experiment)](./dependent-types.md)
 
 ## Data and value semantics
 
