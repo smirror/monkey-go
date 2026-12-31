@@ -57,9 +57,9 @@ func (m *machine) updateField(index uint32) *object.Error {
 		return invalid("invalid update field")
 	}
 	return m.appendUpdate(args[0], old, func(value object.Object) object.Object {
-		updated, ok := record.With(name, value)
-		if !ok {
-			return invalid("invalid record update value")
+		updated, failure := record.WithChecked(name, value)
+		if failure != nil {
+			return failure
 		}
 		return updated
 	})

@@ -44,14 +44,15 @@ func (c *checker) specializeScheme(index *ast.IndexExpression, s scheme, recursi
 	}
 	// All explicit binders are named and have one source declaration order.
 	replacements := make(map[types.ID]*types.Type, len(s.vars))
-	if !c.bindTypeArguments(index, s.vars, replacements, "type arguments") {
+	free := types.FreeVariables(s.typ)
+	if !c.bindTypeArguments(index, s.vars, free, replacements, "type arguments") {
 		return nil
 	}
 	if recursive && !preservesInstantiation(replacements) {
 		c.errorAt(index.Span(), "recursive calls must preserve the current type arguments")
 		return nil
 	}
-	c.addConstraintObligations(types.FreeVariables(s.typ), replacements, index.Span())
+	c.addConstraintObligations(free, replacements, index.Span())
 	fn := substitute(c.solver.Resolve(s.typ), replacements)
 	c.note(index.Left, fn)
 	return fn
@@ -73,13 +74,13 @@ func methodLocals(poly *types.Type, receiverArgs map[types.ID]*types.Type) []*ty
 	})
 }
 
-func (c *checker) bindTypeArguments(index *ast.IndexExpression, variables []types.ID, replacements map[types.ID]*types.Type, kind string) bool {
+func (c *checker) bindTypeArguments(index *ast.IndexExpression, variables []types.ID, free, replacements map[types.ID]*types.Type, kind string) bool {
 	if len(index.TypeArguments) != len(variables) || len(variables) == 0 {
 		c.errorAt(index.Span(), "wrong number of %s: got %d, want %d", kind, len(index.TypeArguments), len(variables))
 		return false
 	}
 	for i, arg := range index.TypeArguments {
-		typ := c.annotation(arg)
+		typ := c.genericArgument(arg, free[variables[i]].IsNatural())
 		if typ == nil {
 			return false
 		}

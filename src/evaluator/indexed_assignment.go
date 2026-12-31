@@ -30,7 +30,9 @@ func evalPathAssignment(node *ast.InfixExpression, path ast.AssignmentPath, env 
 	if !validUpdateValue(value) {
 		return newError("indexed update requires a non-null value")
 	}
-	target.install(value)
+	if failure := target.install(value); failure != nil {
+		return failure
+	}
 	return value
 }
 
@@ -112,9 +114,13 @@ func captureUpdateSlot(parent object.Object, step ast.Expression, insert bool, e
 	return slot, nil
 }
 
-func (t pathTarget) install(value object.Object) {
+func (t pathTarget) install(value object.Object) *object.Error {
 	for i := len(t.slots) - 1; i >= 0; i-- {
 		value = t.slots[i].replace(value)
+		if failure, ok := value.(*object.Error); ok {
+			return failure
+		}
 	}
 	t.binding.Set(value)
+	return nil
 }

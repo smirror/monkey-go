@@ -59,3 +59,21 @@ func TestRejectBrokenUpdatePaths(t *testing.T) {
 		}
 	}
 }
+
+func TestNaturalShapeFailureAtRecordInstructions(t *testing.T) {
+	const decl = `struct Vec<const N>{data:Array<i64> shape(N)};`
+	for _, source := range []string{
+		`Vec<0>{data:[1]}`,
+		`let mut v=Vec<0>{data:[]}; v.data=[1]`,
+		`let mut vs=[Vec<0>{data:[]}]; vs[0].data=[1]`,
+	} {
+		p, reports := compiler.Compile(engine.AnalyzeTypes("shape.mk", decl+source))
+		if len(reports) != 0 {
+			t.Fatal(reports)
+		}
+		got := Run(p)
+		if len(got.Diagnostics) != 1 || got.Diagnostics[0].Message != "shape mismatch for Vec.data: got [1], want [0]" {
+			t.Fatal(source, got.Diagnostics)
+		}
+	}
+}

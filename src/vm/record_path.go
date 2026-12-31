@@ -71,9 +71,9 @@ func (m *machine) rebuildRecordPath(snapshot *recordPathSnapshot, value object.O
 	steps := m.program.RecordPaths[snapshot.index].Steps
 	for i := len(steps) - 1; i >= 0; i-- {
 		plan := m.program.Records[steps[i]]
-		updated, ok := snapshot.parents[i].With(plan.Fields[0], value)
-		if !ok {
-			return nil, invalid("invalid record update value")
+		updated, failure := snapshot.parents[i].WithChecked(plan.Fields[0], value)
+		if failure != nil {
+			return nil, failure
 		}
 		value = updated
 	}

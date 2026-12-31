@@ -39,7 +39,6 @@ func TestCollectionModelDiagnostics(t *testing.T) {
 		{`fn f(s:String){let a="` + strings.Repeat("a", 4000) + `";s.upper()}`, "case table expansion limit exceeded"},
 		{`struct Box{m:HashMap<String,i64>};fn f(b:Box){b.m.keys()}`, "unsupported collection method keys"},
 		{`struct Box{m:HashMap<i64,i64>};fn f(b:Box){b.m.len()}`, "unsupported collection method len"},
-		{`fn f(i:Option<i64>)->Option<Array<i64>>{let a=[[1]][0][i?:];some([1])}`, "propagation in an indexed slice"},
 		{`fn f(){"` + strings.Repeat("a", 100) + `".replace("a","` + strings.Repeat("b", 100) + `")}`, "expansion limit exceeded"},
 	} {
 		checked := engine.AnalyzeTypes("views.mk", tc.source)

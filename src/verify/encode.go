@@ -342,6 +342,9 @@ func (e *encoder) namedCall(n *ast.CallExpression, typ *types.Type, env bindings
 	}
 	id := call.Binding
 	binding := e.analysis.Bindings[id]
+	if binding.Kind == semantic.BuiltinBinding && binding.Symbol.Name == "range" {
+		return e.iteratorRange(n, env)
+	}
 	if binding.Kind == semantic.BuiltinBinding && tagName(binding.Symbol.Name) {
 		return e.tag(n, binding.Symbol.Name, n.Arguments, typ, env)
 	}
