@@ -29,7 +29,7 @@ func (s valueSlot) replace(e *encoder, v term) term {
 		return term{e.define(e.sort(p.typ), l.construct(0, fields)), "true", p.typ}
 	case types.HashMap:
 		opt := e.mapOption(p.typ)
-		value := app("store", p.value, s.position, opt.construct(1, []string{v.value}))
+		value := e.layouts[p.typ.ID()].mapWrite(p.value, s.position, opt.construct(1, []string{v.value}))
 		return term{e.define(e.sort(p.typ), value), "true", p.typ}
 	case types.Array, types.Tensor, types.Matrix:
 		m := e.sequenceLayout(p)
@@ -89,7 +89,7 @@ func (e *encoder) captureValuePath(path ast.AssignmentPath, root term, env bindi
 						return term{}, nil, unsupported(n, "HashMap key type mismatch")
 					}
 					opt := e.mapOption(current.typ)
-					entry := e.define(e.sort(e.mapOptionType(current.typ)), app("select", current.value, key.value))
+					entry := e.define(e.sort(e.mapOptionType(current.typ)), e.layouts[current.typ.ID()].mapRead(current.value, key.value))
 					present := opt.test(1, entry)
 					if insert && stepIndex == len(path.Steps)-1 && i == len(indices)-1 {
 						present = "true"

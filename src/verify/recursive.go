@@ -14,17 +14,13 @@ type pendingLayout struct {
 	recursive bool
 }
 
-func (e *encoder) joinLayouts(index int) error {
+func (e *encoder) joinLayouts(index int) {
 	root := e.pending[index].root
 	for i := root; i < len(e.pending); i++ {
 		member := &e.pending[i]
-		if !supportsRecursion(member.typ) {
-			return fmt.Errorf("recursive nominal layouts through collection storage are unsupported: %s", member.typ)
-		}
 		member.root = root
 		member.recursive = true
 	}
-	return nil
 }
 
 func (e *encoder) beginLayout(t *types.Type) int {
@@ -84,12 +80,9 @@ func (e *encoder) declareGroup(group []pendingLayout) error {
 	var signatures, definitions []string
 	for _, m := range group {
 		l := e.layouts[m.typ.ID()]
-		valid, err := e.validFields(l, "x")
+		valid, err := e.validStorage(m.typ, l)
 		if err != nil {
 			return err
-		}
-		if m.typ.Kind() == types.Array {
-			valid = all(inRange(app("seq.len", app("unpack"+l.name, "x")), types.I64), valid)
 		}
 		equal, err := e.equalFields(l, "x", "y")
 		if err != nil {

@@ -107,7 +107,7 @@ func (e *encoder) validMatrix(t *types.Type, value string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return all(inRange(rows, types.I64), inRange(cols, types.I64), app(">=", rows, "0"), app(">=", cols, "0"), app("=", app("*", rows, cols), app("seq.len", data)), valid), nil
+	return all(inRange(rows, types.I64), inRange(cols, types.I64), app(">=", rows, "0"), app(">=", cols, "0"), app("=", app("*", rows, cols), e.dataLength(l.variants[0][2], data)), valid), nil
 }
 
 func semanticEqualityRequired(t *types.Type) bool {
