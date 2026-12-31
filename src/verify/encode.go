@@ -2,6 +2,7 @@ package verify
 
 import (
 	"fmt"
+	"maps"
 	"monkey-go/src/ast"
 	"monkey-go/src/literalfit"
 	"monkey-go/src/semantic"
@@ -20,6 +21,10 @@ func unsupported(node ast.Node, message string) error {
 }
 
 func (e *encoder) apply(fn function, args []term) (term, error) {
+	return e.applyWithBindings(fn, args, nil)
+}
+
+func (e *encoder) applyWithBindings(fn function, args []term, captures bindings) (term, error) {
 	// A callee owns its return boundary, even during a propagating argument expression.
 	previousFlow := e.flow
 	e.flow = nil
@@ -36,7 +41,7 @@ func (e *encoder) apply(fn function, args []term) (term, error) {
 	if depth > 0 && e.maxRecursionDepth == 0 {
 		return e.inductiveCall(fn, args)
 	}
-	return e.applyBody(fn, args, depth)
+	return e.applyBody(fn, args, depth, captures)
 }
 
 func (e *encoder) bindArguments(fn function, args []term) (bindings, string, error) {
@@ -63,11 +68,12 @@ func (e *encoder) bindArguments(fn function, args []term) (bindings, string, err
 
 // Keep the argument terms available at the result boundary. Bindings alone
 // omit the safety conditions carried by the original arguments.
-func (e *encoder) applyBody(fn function, args []term, depth int) (term, error) {
+func (e *encoder) applyBody(fn function, args []term, depth int, captures bindings) (term, error) {
 	env, safe, err := e.bindArguments(fn, args)
 	if err != nil {
 		return term{}, err
 	}
+	maps.Copy(env, captures)
 	// A reachable cutoff is an unsatisfied safety obligation, never a
 	// successful proof obtained by assuming recursion away.
 	if depth > 0 && depth >= e.maxRecursionDepth {

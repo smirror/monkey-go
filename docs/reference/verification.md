@@ -183,8 +183,9 @@ uses the existing rounded i64-to-f64 promotion. Other mixed-width arithmetic
 remain unsupported without explicit conversion. Numeric and boolean inputs can
 be explicitly converted to supported integers and floats; integer conversion
 truncates toward zero and checks the target range, float conversion uses
-IEEE round-to-nearest ties-to-even and rejects non-finite results. Symbolic string parsing is outside this subset. See [concrete generic calls](#concrete-generic-calls)
-for numeric `parse` on literal inputs.
+IEEE round-to-nearest ties-to-even and rejects non-finite results. Direct
+conversions do not model symbolic string parsing. See [concrete generic
+calls](#concrete-generic-calls) for numeric `parse` on literal inputs.
 SMT queries involving floats can be more expensive; unknown and timeout
 remain non-proofs.
 
@@ -404,8 +405,9 @@ sequences uses element-wise fp.eq (signed zero); other arrays use exact
 sequence equality.
 
 `reverse()` preserves length and copies the element at `length - 1 - i`
-into each in-bounds slot `i`, even for symbolic lengths. Array `filter`
-and `sort` are not modeled.
+into each in-bounds slot `i`, even for symbolic lengths.
+[Array `map` and `filter`](verification-array-transform.md) also support
+symbolic lengths with checked callbacks. Array `sort` is not modeled.
 
 Bracket slices on Array and String and two-axis Matrix slices accept
 omitted and symbolic i64 endpoints. Each axis clips independently to
@@ -655,7 +657,9 @@ fn sameLength(s:String) { s.upper().lower().len() == s.len() }
 fn simpleCase(s:String) { s != "ßK" || s.lower() == "ßk" }
 ```
 
-Symbolic numeric parsing and formatting remain unsupported.
+For integer parsing and formatting in Array conversion callbacks, see
+[Array transforms](verification-array-transform.md#callbacks). Direct symbolic
+numeric parsing and formatting remain unsupported.
 
 The decoder exposes a one-byte base case so Z3 4.13.3 can produce a
 counterexample to `s.len() == 0` without unfolding a symbolic sequence.

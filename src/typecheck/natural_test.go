@@ -11,12 +11,12 @@ func TestNaturalArgumentKindsAndInference(t *testing.T) {
 	checkType(t, decl+`let x:Vec<i64,2>=Vec{data:[1,2]}; same(x,Vec<i64,0x2>{data:[3,4]})`, `Vec<i64,2>`)
 	for source, want := range map[string]string{
 		`same(Vec<i64,2>{data:[1,2]},Vec<i64,3>{data:[1,2,3]})`: "cannot assign",
-		`Vec<2,2>{data:[]}`:                     "natural literal 2 is not a type",
-		`Vec<i64,9223372036854775808>{data:[]}`: "expected a nonnegative",
-		`fn f<const N>(v:Vec<N,1>){v}`:          "natural parameter N is not a type",
-		`fn f<T>(v:Vec<T,T>){v}`:                "expected a nonnegative",
-		`fn f<T>(v:T<i64>){v}`:                  "takes no type arguments",
-		`fn f<const N>(v:Vec<i64,N<i64>>){v}`:   "expected a nonnegative",
+		`Vec<2,2>{data:[]}`:                          "natural literal 2 is not a type",
+		`Vec<i64,9223372036854775808>{data:[]}`:      "expected a nonnegative",
+		`fn f<const N>(v:Vec<N,1>){v}`:               "natural parameter N is not a type",
+		`fn f<T>(v:Vec<T,T>){v}`:                     "expected a nonnegative",
+		`fn f<T>(v:T<i64>){v}`:                       "takes no type arguments",
+		`fn f<const N>(v:Vec<i64,N<i64>>){v}`:        "expected a nonnegative",
 		`struct Bad{x:Array<i64> shape(1)}`:          "shape requires a struct with natural parameters",
 		`struct Bad<const N>{x:Array<i64> shape(M)}`: "expected a nonnegative",
 	} {

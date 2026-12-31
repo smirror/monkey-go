@@ -86,6 +86,9 @@ func (e *encoder) controlBlock(n *ast.BlockStatement, env bindings) (controlOutc
 		if err := e.charge(); err != nil {
 			return controlOutcome{}, err
 		}
+		if decl, ok := stmt.(*ast.LetStatement); ok && e.localArrayCallback(decl, n) {
+			continue
+		}
 		next := env
 		if out.signal != "0" {
 			next = maps.Clone(env)

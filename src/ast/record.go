@@ -7,8 +7,8 @@ import (
 )
 
 type StructField struct {
-	Name token.Token
-	Type *TypeExpression
+	Name  token.Token
+	Type  *TypeExpression
 	Shape []*TypeExpression // nil for an unannotated field
 }
 
