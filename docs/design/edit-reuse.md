@@ -52,10 +52,17 @@ and executions never replace it.
    stacks or closures are cached.
 
 These are private in-process artifacts, not a disk or untrusted input format.
-Version, shape, reference and checksum guards reject damaged manifests or
-encoded instructions. They do not protect arbitrary mutation of compiler-owned
-ASTs and metadata, which must remain immutable. Unknowns and invalid keys are
-misses, not permission to run stale code. `Stats.Misses` and `Stats.Fallback`
+In addition to version, shape and manifest checks, `internal/editguard` now
+fingerprints the entire bytecode image, including constants (exact float bits),
+spans, nested plans, templates, captures and address tables. Prefixes also
+check slot maps, table boundaries and the lowering queue before restoring.
+This detects accidental changes that still pass structural validation, such
+as `40` becoming `99` in the initializer of an unchanged module. Both full
+and prefix regression tests require a miss, equality with a fresh VM result,
+and a subsequent healthy hit. Shared compiler-owned AST, type and source
+objects are referenced by identity and must stay immutable. These checks are
+not authentication. Unknowns and invalid keys are misses, not permission to
+run stale code. `Stats.Misses` and `Stats.Fallback`
 explain check misses and cold starts.
 
 ## Reproduce
@@ -177,3 +184,34 @@ shared, and 499.2 vs 599.9 for deletion. Initial p95 changed direction (1,216.3
 vs 809.9 µs). Sequence RSS medians were 16.19 vs 16.00 MiB, but maxima were
 16.78 vs **28.17 MiB**. No outliers were excluded. Neither cold latency nor
 peak memory is a demonstrated improvement.
+
+### Repeat with complete image and prefix integrity checks
+
+At `b56023a51c78a6a45ee4d80a373cc7f0e20bcae6` the same 51-iteration protocol
+matched all 1,530 original work counts and payload sizes. The table below
+includes the new integrity checks. Times are p50 / p95 in µs; use the first
+table for the unchanged per-step work and byte counts.
+
+| Step | Full µs | Incremental µs |
+|---|---:|---:|
+| initial | 372.5 / 571.1 | 368.8 / 703.5 |
+| none | 320.8 / 610.8 | 19.2 / 27.6 |
+| comment | 259.1 / 560.8 | 88.6 / 226.5 |
+| undo-comment | 321.3 / 524.4 | 81.9 / 193.5 |
+| leaf | 362.4 / 595.9 | 92.8 / 177.4 |
+| undo-leaf | 331.1 / 520.4 | 84.0 / 208.1 |
+| shared | 299.5 / 577.9 | 104.3 / 229.2 |
+| undo-shared | 293.2 / 578.8 | 125.2 / 260.2 |
+| public | 348.8 / 577.9 | 332.4 / 653.4 |
+| shifted | 370.5 / 527.5 | 330.2 / 567.5 |
+| fixed | 313.0 / 527.7 | 23.3 / 37.2 |
+| add | 345.0 / 574.5 | 123.2 / 267.1 |
+| change | 422.2 / 652.1 | 112.9 / 232.7 |
+| delete | 435.5 / 615.5 | 504.5 / 839.7 |
+| restore | 368.4 / 593.9 | 152.5 / 242.7 |
+
+Median / maximum peak RSS (MiB) was 14.58 / 14.75 full vs 14.50 / 14.58
+incremental for first builds, 16.66 / 17.64 vs 16.06 / 16.44 for sequences.
+Live bytes per incremental session were 216,921 initially and 240,206 after
+addition, versus 30 and 117 B of baseline noise. The one-shot build took
+0.53 ms within a 4.40 ms median process time. The persistence decision stands.
