@@ -9,6 +9,7 @@ import (
 	"monkey-go/src/bytecode"
 	"monkey-go/src/compiler"
 	"monkey-go/src/object"
+	"monkey-go/src/token"
 	"monkey-go/src/typecheck"
 	"os"
 	"os/exec"
@@ -85,6 +86,18 @@ func runNative(ctx context.Context, cmd *exec.Cmd, program *bytecode.Program) (o
 	return decodeResult(strings.TrimSpace(string(out)))
 }
 
+type nativeFault struct {
+	name     string
+	position token.Position
+	cause    error
+}
+
+func (f *nativeFault) Error() string {
+	return fmt.Sprintf("%s:%d:%d: %s", f.name, f.position.Line, f.position.Column, f.cause)
+}
+
+func (f *nativeFault) Unwrap() error { return f.cause }
+
 func sourceFault(program *bytecode.Program, out string, fault error) error {
 	pc, err := strconv.Atoi(strings.TrimSpace(out))
 	if err != nil {
@@ -97,7 +110,7 @@ func sourceFault(program *bytecode.Program, out string, fault error) error {
 	if span.Source == nil {
 		return fault
 	}
-	return fmt.Errorf("%s:%d:%d: %w", span.Source.Name, span.Start.Line, span.Start.Column, fault)
+	return &nativeFault{name: span.Source.Name, position: span.Start, cause: fault}
 }
 
 func decodeResult(out string) (object.Object, error) {

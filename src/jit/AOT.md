@@ -57,16 +57,64 @@ division by zero 102 and remainder by zero 103. On such a fault stdout
 contains the bytecode instruction index. Only a host with the original
 program and its source map can recover the operator location.
 
-## Verification and cost
+## Execution contract (#658)
+
+[The fixtures](cases_test.go) specify the expected scalar type and value
+or the first arithmetic fault and its one-based operator line and column.
+They are not snapshots of any engine. The original 26 successful programs
+and 9 faults are joined by two expressions whose operands fail differently
+and a multiline remainder fault. Short-circuit cases must not evaluate the
+faulting operand. The native fault PC is resolved through the source map
+from the same bytecode program that was lowered.
 
 ```sh
-MONKEY_TEST_AOT=1 MONKEY_REQUIRE_LLI=1 go test ./src/jit -count=1
+# No LLVM installation required for the comparator and both Go engines.
+go test -count=1 -run 'Execution|Observation|OutputOrder|UnsupportedLowering' ./src/jit
+
+# With llc, opt, cc and lli on PATH, from the repository root:
+out=$(mktemp -d)
+MONKEY_TEST_AOT=1 MONKEY_REQUIRE_LLI=1 go test -count=1 -v -artifacts -outputdir "$out" ./src/jit
 ```
 
-The optional suite builds and runs 26 scalar examples and 9 fault cases
-using the same comparisons as ORC, including the interpreter and VM.
-The verification workflow requires both paths and links the standalone
-example. The following measurements are local, on Apple M4 Pro, Go 1.27.5,
+`TestAOT` checks each fixture on five paths:
+
+1. Typed interpreter.
+2. VM executing the compiled bytecode.
+3. `llc -O0` on the original `program.ll`.
+4. `llc -O2` on that same file.
+5. `opt -passes='default<O2>' -S` on that file, then `llc -O2` on `optimized.ll`.
+
+The original IR is generated once per case. Comparing 3 with 4 varies
+code generation, and 4 with 5 varies IR optimization. The first reported
+interval is a starting point for diagnosis, not proof of which component
+is faulty. Even unanimous answers must match the independent expectation.
+Only a complete run of all 38 cases on all five paths (190 observations)
+prints the CI success marker. Unsupported cases, missing tools and timeouts
+cannot satisfy the contract. ORC runs separately and is not a sixth vote.
+
+### Reproducing a mismatch
+
+On failure, inspect `execution-contract` in the Verification workflow or
+look under `"$out"` for the failed subtest's `report.json`. It contains the
+source, expected and observed results, first differing interval, tool versions,
+argument vectors and the PC-to-source map. Run `Replay` at the same revision
+from the repository root with the same tools on PATH. To isolate a compiler
+stage, run the corresponding `Commands` in the artifact directory with the
+saved `jit.mk` and IR files. Skip the `opt` step to link the saved optimized
+IR directly. An exit code of 102 with stdout `2`, for example, means division
+by zero at `SourceMap["2"]`, not source line 2. IR files are available only
+for stages that produced them. Inspect the inputs before running any native
+code. Remove the local output directory when finished.
+
+This is a finite regression check, not a proof for all programs or an audit
+of a shipped binary. Native stdout carries the result protocol, not Monkey
+`print` effects. `TestOutputOrder` checks user output and skipped effects
+only on the interpreter and VM. Floating-point transformations, external
+I/O and unsupported language features are outside the scalar comparison.
+
+## Cost
+
+The following measurements are local, on Apple M4 Pro, Go 1.27.5,
 GOMAXPROCS=1, GOGC=100 and GOMEMLIMIT=off.
 
 Each cell is a median in milliseconds. Build times include running the
