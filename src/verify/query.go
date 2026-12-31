@@ -70,7 +70,7 @@ type encoder struct {
 	pending                     []pendingLayout
 	predicates                  *groupPredicates
 	substitution                map[types.ID]*types.Type
-	propagation                 *propagationFlow
+	flow                        *controlOutcome
 	controlResult               *types.Type
 	loopTargets                 []loopTarget
 }

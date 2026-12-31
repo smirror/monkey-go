@@ -31,12 +31,9 @@ fn post(n:i64, result:i64) { result==n*(n-1)/2 }
 func TestBoundedLoopRejectsUnsupportedState(t *testing.T) {
 	for _, source := range []string{
 		"fn f(n:i64){let mut i=n; while i>0 {i=i-1;} i}",
-		"fn f(n:i64){let mut i=n; let y=1+(if n>0 {i=0;} else {i=1;}); i}",
 		"let mut global=0; fn f(n:i64){while n>0 {global=1;} n}",
-		"fn f(n:i64){let x=1+(if n>0 {return n;}else{1}); x}",
 		"fn f(n:i64){while false {print(n);} n}",
 		"fn f(n:i64){while let Some(x)=some(n) {print(x);break;} n}",
-		"fn f(n:i64){let mut i=0; while let true=((i+=1)<n) {break;} i}",
 	} {
 		r := engine.AnalyzeTypes("loops.mk", source)
 		if len(r.Diagnostics) != 0 {

@@ -19,7 +19,7 @@ func (e *encoder) slice(n *ast.SliceExpression, t *types.Type, env bindings) (te
 	if n.Indexed() {
 		return e.indexedSlice(n, r, env)
 	}
-	return e.presentSlice(n, r, env)
+	return e.presentSlice(n, r, env, "true")
 }
 
 // A Never endpoint prevents normal completion on a hit. A conditional
@@ -33,7 +33,7 @@ func (e *encoder) exitingSlice(n *ast.SliceExpression, r term, env bindings, t *
 			return e.indexedSlice(n, r, env)
 		}
 	} else if t.Kind() == types.Never && r.typ.Kind() != types.None {
-		_, err := e.presentSlice(n, r, env)
+		_, err := e.presentSlice(n, r, env, "true")
 		return term{"true", "false", t}, err
 	}
 	return term{}, unsupported(n, "unexpected slice exit type")
@@ -56,7 +56,7 @@ func (e *encoder) indexedSlice(n *ast.SliceExpression, r term, env bindings) (te
 		return r, err
 	}
 	if r.typ.Kind() != types.Union {
-		return e.presentSlice(n, r, env)
+		return e.presentSlice(n, r, env, "true")
 	}
 	return e.conditionalSlice(n, r, env)
 }
@@ -73,7 +73,7 @@ func (e *encoder) conditionalSlice(n *ast.SliceExpression, r term, env bindings)
 	if miss.typ.Kind() != types.None {
 		return term{}, unsupported(n, "indexed slice requires a missing alternative")
 	}
-	part, err := e.sliceOnHit(n, term{hit.value, "true", hit.typ}, env, hit.guard)
+	part, err := e.presentSlice(n, term{hit.value, "true", hit.typ}, env, hit.guard)
 	if err != nil {
 		return term{}, err
 	}
@@ -90,27 +90,14 @@ func (e *encoder) conditionalSlice(n *ast.SliceExpression, r term, env bindings)
 
 // Only a hit evaluates an endpoint. A miss rejoins the continuation
 // unchanged, whereas a failed ? on a hit must skip every later endpoint.
-func (e *encoder) guardedSliceEndpoint(expr ast.Expression, env bindings, take string) (term, error) {
-	flow := e.propagation
-	if flow == nil || take == "true" {
-		return e.expression(expr, env)
-	}
-	before := flow.active
-	flow.active = e.define("Bool", all(before, take))
-	v, err := e.expression(expr, env)
-	miss := all(before, app("not", take))
-	flow.active = e.define("Bool", app("or", miss, flow.active))
-	return v, err
-}
-
-func (e *encoder) sliceBounds(n *ast.SliceExpression, env bindings, take string) ([]term, error) {
+func (e *encoder) sliceBounds(n *ast.SliceExpression, env bindings, guard string) ([]term, error) {
 	bounds := n.Bounds()
 	values := make([]term, len(bounds))
 	for i, expr := range bounds {
 		if expr == nil {
 			continue
 		}
-		v, err := e.guardedSliceEndpoint(expr, env, take)
+		v, err := e.guardedExpression(expr, env, guard)
 		if err != nil {
 			return nil, err
 		}
@@ -126,12 +113,8 @@ func (e *encoder) sliceBounds(n *ast.SliceExpression, env bindings, take string)
 	return values, nil
 }
 
-func (e *encoder) presentSlice(n *ast.SliceExpression, r term, env bindings) (term, error) {
-	return e.sliceOnHit(n, r, env, "true")
-}
-
-func (e *encoder) sliceOnHit(n *ast.SliceExpression, r term, env bindings, take string) (term, error) {
-	bounds, err := e.sliceBounds(n, env, take)
+func (e *encoder) presentSlice(n *ast.SliceExpression, r term, env bindings, guard string) (term, error) {
+	bounds, err := e.sliceBounds(n, env, guard)
 	if err != nil {
 		return term{}, err
 	}
