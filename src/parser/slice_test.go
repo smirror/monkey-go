@@ -9,7 +9,7 @@ import (
 
 func TestSliceSyntaxAndSpan(t *testing.T) {
 	for _, tc := range []struct {
-		source string
+		source      string
 		start, stop bool
 	}{
 		{"a[1:3]", true, true},
@@ -34,9 +34,11 @@ func TestSliceSyntaxAndSpan(t *testing.T) {
 	for _, source := range []string{"m[:,:]", "m[lo:hi,1:2]", "m[1:, :n]"} {
 		program := parseLocatedProgram(t, source)
 		node := program.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.SliceExpression)
-		checkSpanText(t,node.Span(),source)
-		if node.Columns == nil { t.Fatal("missing column range") }
-		checkSliceCopy(t,node)
+		checkSpanText(t, node.Span(), source)
+		if node.Columns == nil {
+			t.Fatal("missing column range")
+		}
+		checkSliceCopy(t, node)
 	}
 }
 

@@ -25,7 +25,7 @@ func TestConstDeclarations(t *testing.T) {
 		})
 	}
 	program := parseLocatedProgram(t, "let a=1; const b=2; b")
-	if program.Statements[0].(*ast.LetStatement).Constant || !program.Statements[1].(*ast.LetStatement).Constant || len(program.Statements)!=3 {
+	if program.Statements[0].(*ast.LetStatement).Constant || !program.Statements[1].(*ast.LetStatement).Constant || len(program.Statements) != 3 {
 		t.Fatal("const changed neighboring statements")
 	}
 }

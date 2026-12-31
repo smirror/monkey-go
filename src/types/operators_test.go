@@ -64,7 +64,7 @@ func TestUnsupportedOperators(t *testing.T) {
 
 func TestExplicitConversions(t *testing.T) {
 	f16, _ := Numeric(Float, 16, false)
-	if !ExplicitConversion(Text, I64) || !ExplicitConversion(Bool, F64) || !ExplicitConversion(I64,F32) || !ExplicitConversion(U32,I64) {
+	if !ExplicitConversion(Text, I64) || !ExplicitConversion(Bool, F64) || !ExplicitConversion(I64, F32) || !ExplicitConversion(U32, I64) {
 		t.Fatal("scalar conversion rejected")
 	}
 	if ExplicitConversion(UnitType, Text) || ExplicitConversion(I64, f16) {

@@ -46,8 +46,8 @@ func (s *Solver) unify(left, right *Type) error {
 	if s.canBind(right) {
 		return s.bind(right, left)
 	}
-	if left.Kind()==Quantified && right.Kind()==Quantified {
-		return s.unifyQuantified(left,right)
+	if left.Kind() == Quantified && right.Kind() == Quantified {
+		return s.unifyQuantified(left, right)
 	}
 	if !sameShape(left, right) {
 		return s.unmatched(left, right)
@@ -111,8 +111,8 @@ func (s *Solver) unifyParameters(left, right []Parameter) error {
 	return nil
 }
 
-func (s *Solver) canBind(t *Type)bool{
-	return t.Kind()==Variable && !s.IsRigid(t.ID())
+func (s *Solver) canBind(t *Type) bool {
+	return t.Kind() == Variable && !s.IsRigid(t.ID())
 }
 
 func (s *Solver) bind(variable, value *Type) error {
@@ -185,7 +185,7 @@ func (s *Solver) resolveParameters(params []Parameter) []Parameter {
 // NewRigidVariable declares a universally quantified type in a generic
 // body. Inference may bind a fresh variable to it, but cannot specialize it.
 func (s *Solver) NewRigidVariable(name string) *Type {
-	return s.NewConstrainedRigidVariable(name,nil)
+	return s.NewConstrainedRigidVariable(name, nil)
 }
 
 func (s *Solver) NewConstrainedRigidVariable(name string, constraint *Interface) *Type {
@@ -202,7 +202,6 @@ func (s *Solver) NewConstrainedRigidVariable(name string, constraint *Interface)
 func (s *Solver) IsRigid(id ID) bool {
 	return s.rigid[id]
 }
-
 
 // Bound variables are not affected by substitutions outside their quantifier.
 func (s *Solver) resolveQuantified(t *Type) *Type {

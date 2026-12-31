@@ -12,11 +12,11 @@ func (c *checker) tuple(node *ast.TupleLiteral, expected *types.Type, ret *retur
 	values := make([]*types.Type, len(node.Elements))
 	exits := false
 	for i, element := range node.Elements {
-		if name,ok:=element.(*ast.Identifier);node.ModuleExports && ok && c.result.Analysis.TypeExports[name] {
-			if _,ok:=c.exportedType(name.Value);!ok {
-				c.errorAt(name.Span(),"only declared types and interface contracts can be exported as types")
+		if name, ok := element.(*ast.Identifier); node.ModuleExports && ok && c.result.Analysis.TypeExports[name] {
+			if _, ok := c.exportedType(name.Value); !ok {
+				c.errorAt(name.Span(), "only declared types and interface contracts can be exported as types")
 			}
-			values[i]=c.note(name,types.UnitType) // analysis-only placeholder; erased before execution
+			values[i] = c.note(name, types.UnitType) // analysis-only placeholder; erased before execution
 			continue
 		}
 		actual := c.expression(element, contextualParameterType(hints, i), ret)
@@ -58,8 +58,8 @@ func contextualParameterType(hints []*types.Type, i int) *types.Type {
 // A fixed tuple length makes literal positions precise. Computed indices
 // retain the ordinary value-or-None contract and get wraps the payload.
 type indexSite struct {
-	syntax ast.Expression
-	span token.Span
+	syntax   ast.Expression
+	span     token.Span
 	optional bool
 }
 

@@ -8,6 +8,6 @@ func TestHashLiteralSourceOrder(t *testing.T) {
 		"{\"b\":1,\"a\":2,\"b\":3}[\"b\"]==3",
 		"let h={if(true){let x=1;x}else{0}:x+1,2:x+2}; h[1]==2 && h[2]==3",
 	} {
-		t.Run(source,func(t *testing.T){testBooleanObject(t,evalOperatorInput(t,source),true)})
+		t.Run(source, func(t *testing.T) { testBooleanObject(t, evalOperatorInput(t, source), true) })
 	}
 }

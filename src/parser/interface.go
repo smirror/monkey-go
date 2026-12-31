@@ -6,22 +6,34 @@ import (
 )
 
 func (p *Parser) interfaceDeclarationStart() bool {
-	return p.curTokenIs(token.IDENT) && p.curToken.Literal=="interface" && p.peekTokenIs(token.IDENT)
+	return p.curTokenIs(token.IDENT) && p.curToken.Literal == "interface" && p.peekTokenIs(token.IDENT)
 }
 
 // Compositions use the same comma separators as method requirements.
 func (p *Parser) parseInterfaceDeclaration() ast.Statement {
-	node:=&ast.InterfaceStatement{Token:p.curToken}
+	node := &ast.InterfaceStatement{Token: p.curToken}
 	p.nextToken()
-	node.Name=p.curToken
-	if !p.expectPeek(token.LBRACE) {return nil}
-	for !p.peekTokenIs(token.RBRACE) {
-		if !p.parseInterfaceMember(node) {return nil}
-		if p.peekTokenIs(token.RBRACE) {break}
-		if !p.parseInterfaceSeparator(len(node.Embedded) != 0) {return nil}
+	node.Name = p.curToken
+	if !p.expectPeek(token.LBRACE) {
+		return nil
 	}
-	if !p.expectPeek(token.RBRACE) {return nil}
-	if p.peekTokenIs(token.SEMICOLON) {p.nextToken()}
+	for !p.peekTokenIs(token.RBRACE) {
+		if !p.parseInterfaceMember(node) {
+			return nil
+		}
+		if p.peekTokenIs(token.RBRACE) {
+			break
+		}
+		if !p.parseInterfaceSeparator(len(node.Embedded) != 0) {
+			return nil
+		}
+	}
+	if !p.expectPeek(token.RBRACE) {
+		return nil
+	}
+	if p.peekTokenIs(token.SEMICOLON) {
+		p.nextToken()
+	}
 	return node
 }
 
@@ -72,18 +84,22 @@ func (p *Parser) parseInterfaceMember(node *ast.InterfaceStatement) bool {
 
 // Canonical requirements use the same parameter syntax as method bodies,
 // with an explicit receiver and a return type but no implementation.
-func (p *Parser) parseInterfaceMethod() (ast.InterfaceMethod,bool) {
+func (p *Parser) parseInterfaceMethod() (ast.InterfaceMethod, bool) {
 	name := p.curToken
-	signature := &ast.TypeExpression{Token:name,Form:ast.FunctionType}
+	signature := &ast.TypeExpression{Token: name, Form: ast.FunctionType}
 	if !p.expectPeek(token.LPAREN) || !p.parseRequirementParameters(signature) {
-		return ast.InterfaceMethod{},false
+		return ast.InterfaceMethod{}, false
 	}
-	if !p.expectPeek(token.ARROW) { return ast.InterfaceMethod{},false }
+	if !p.expectPeek(token.ARROW) {
+		return ast.InterfaceMethod{}, false
+	}
 	p.nextToken()
-	signature.Result=p.parseType()
-	if signature.Result==nil { return ast.InterfaceMethod{},false }
-	p.locate(signature,name.Span)
-	return ast.InterfaceMethod{Name:name,Signature:signature},true
+	signature.Result = p.parseType()
+	if signature.Result == nil {
+		return ast.InterfaceMethod{}, false
+	}
+	p.locate(signature, name.Span)
+	return ast.InterfaceMethod{Name: name, Signature: signature}, true
 }
 
 func (p *Parser) parseRequirementParameters(signature *ast.TypeExpression) bool {
@@ -91,14 +107,14 @@ func (p *Parser) parseRequirementParameters(signature *ast.TypeExpression) bool 
 	if !p.curTokenIs(token.RPAREN) || !p.validRequirementReceiver(params) {
 		return false
 	}
-	seen := map[string]bool{"self":true}
+	seen := map[string]bool{"self": true}
 	for _, param := range params[1:] {
-		if param.Annotation==nil || seen[param.Value] {
-			p.addError("interface method requires unique, explicitly typed parameters",param.Token)
+		if param.Annotation == nil || seen[param.Value] {
+			p.addError("interface method requires unique, explicitly typed parameters", param.Token)
 			return false
 		}
-		seen[param.Value]=true
-		signature.Parameters=append(signature.Parameters,ast.TypeParameter{Type:param.Annotation,ByName:param.ByName})
+		seen[param.Value] = true
+		signature.Parameters = append(signature.Parameters, ast.TypeParameter{Type: param.Annotation, ByName: param.ByName})
 	}
 	return true
 }

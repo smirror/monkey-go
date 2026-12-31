@@ -22,7 +22,7 @@ func TestVMDestructureDeclarations(t *testing.T) {
 		`let mut (a,b)=(20,22); let f=fn(){a+b}; a+=1; f()`,
 		`let (a,b)=if true {(20,22)}else{(0,0)}; a+b`,
 	} {
-		t.Run(source,func(t *testing.T){assertDestructureParity(t,source)})
+		t.Run(source, func(t *testing.T) { assertDestructureParity(t, source) })
 	}
 }
 
@@ -36,22 +36,22 @@ func TestVMDestructureLoops(t *testing.T) {
 		`let items:Array<(i64,i64)>=[]; let mut total=0; for (a,b) in items{total+=a+b}; total`,
 		`fn sum(items:Array<(i64,i64)>)->i64{let mut total=0;for (a,b) in items{total+=a+b};total};sum([(20,22)])`,
 	} {
-		t.Run(source,func(t *testing.T){assertDestructureParity(t,source)})
+		t.Run(source, func(t *testing.T) { assertDestructureParity(t, source) })
 	}
 }
 
 func assertDestructureParity(t *testing.T, source string) {
 	t.Helper()
-	p, reports := compiler.Compile(engine.AnalyzeTypes("pattern.mk",source))
-	if len(reports)!=0 {
+	p, reports := compiler.Compile(engine.AnalyzeTypes("pattern.mk", source))
+	if len(reports) != 0 {
 		t.Fatal(reports)
 	}
-	got:=vm.Run(p)
-	want:=engine.NewSession(engine.Options{Typed:true}).Execute("pattern.mk",source)
-	if len(got.Diagnostics)!=0 || len(want.Diagnostics)!=0 {
-		t.Fatal(got.Diagnostics,want.Diagnostics)
+	got := vm.Run(p)
+	want := engine.NewSession(engine.Options{Typed: true}).Execute("pattern.mk", source)
+	if len(got.Diagnostics) != 0 || len(want.Diagnostics) != 0 {
+		t.Fatal(got.Diagnostics, want.Diagnostics)
 	}
-	assertSameValue(t,got.Value,want.Value)
+	assertSameValue(t, got.Value, want.Value)
 }
 
 func TestVMRejectsInvalidDestructureSource(t *testing.T) {
@@ -63,8 +63,8 @@ func TestVMRejectsInvalidDestructureSource(t *testing.T) {
 		`for (a,b) in [(1,2)]{a=3}`,
 		`for (a,b) in [(1,2)]{};a`,
 	} {
-		t.Run(source,func(t *testing.T){
-			if p,reports:=compiler.Compile(engine.AnalyzeTypes("pattern.mk",source));p!=nil || len(reports)==0 {
+		t.Run(source, func(t *testing.T) {
+			if p, reports := compiler.Compile(engine.AnalyzeTypes("pattern.mk", source)); p != nil || len(reports) == 0 {
 				t.Fatal("invalid or unsupported pattern compiled")
 			}
 		})
