@@ -56,6 +56,9 @@ func TestEditPerformance(t *testing.T) {
 	defer runtime.GOMAXPROCS(previous)
 	steps := editSequence()
 	if mode := os.Getenv("MONKEY_REUSE_RSS"); mode != "" {
+		if os.Getenv("MONKEY_REUSE_FIRST") == "1" {
+			steps = steps[:1]
+		}
 		editRSS(t, steps, mode, n)
 		return
 	}
