@@ -21,6 +21,7 @@ on:
       - 'docs/reference/language-spec.md'
       - '.github/workflows/lean.yml'
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
     paths: *model
   workflow_dispatch:
 

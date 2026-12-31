@@ -34,12 +34,11 @@ func TestDestructureCopyAndRendering(t *testing.T) {
 	}
 }
 
-
 func TestDestructurePatternAdmissibility(t *testing.T) {
 	for _, tc := range []struct {
-		name string
+		name    string
 		pattern *ast.Pattern
-		want bool
+		want    bool
 	}{
 		{"binder", &ast.Pattern{Kind: ast.BindingPattern}, true},
 		{"wildcard", &ast.Pattern{Kind: ast.WildcardPattern}, true},

@@ -16,7 +16,7 @@ func (c *checker) infix(node *ast.InfixExpression, expected *types.Type, ret *re
 	case token.IsLogical(node.Operator):
 		return c.logicalOperands(node, ret)
 	default:
-		left,right := c.binaryOperands(node,ret)
+		left, right := c.binaryOperands(node, ret)
 		return c.binary(node, node.Operator, left, right)
 	}
 }
@@ -184,37 +184,41 @@ func flowAfterLogical(mode rightMode, evaluated flowBranch, skipped flowFacts) f
 	}
 }
 
-func (c *checker) binaryOperands(node *ast.InfixExpression,ret *returns) (*types.Type,*types.Type) {
+func (c *checker) binaryOperands(node *ast.InfixExpression, ret *returns) (*types.Type, *types.Type) {
 	switch node.Operator {
-	case "+","-","*","/","%":
+	case "+", "-", "*", "/", "%":
 		if scalarLiteral(node.Left) && !scalarLiteral(node.Right) {
 			// Only a pure literal is checked second. Runtime evaluation
 			// order is unchanged; the right operand is never checked twice.
-			right:=c.expression(node.Right,nil,ret)
-			left:=c.expression(node.Left,numericOperandHint(node.Left,right),ret)
-			return left,right
+			right := c.expression(node.Right, nil, ret)
+			left := c.expression(node.Left, numericOperandHint(node.Left, right), ret)
+			return left, right
 		}
-		left:=c.expression(node.Left,nil,ret)
-		right:=c.expression(node.Right,numericOperandHint(node.Right,left),ret)
-		return left,right
-	case "==","!=","<","<=",">",">=":
+		left := c.expression(node.Left, nil, ret)
+		right := c.expression(node.Right, numericOperandHint(node.Right, left), ret)
+		return left, right
+	case "==", "!=", "<", "<=", ">", ">=":
 		// Wide literal comparison uses the exact represented integer,
 		// never contextual narrowing or float rounding.
 		if scalarLiteral(node.Left) && !scalarLiteral(node.Right) {
-			right:=c.expression(node.Right,nil,ret)
-			left:=c.expression(node.Left,comparisonLiteralHint(node.Left,right),ret)
-			return left,right
+			right := c.expression(node.Right, nil, ret)
+			left := c.expression(node.Left, comparisonLiteralHint(node.Left, right), ret)
+			return left, right
 		}
-		left:=c.expression(node.Left,nil,ret)
-		right:=c.expression(node.Right,comparisonLiteralHint(node.Right,left),ret)
-		return left,right
+		left := c.expression(node.Left, nil, ret)
+		right := c.expression(node.Right, comparisonLiteralHint(node.Right, left), ret)
+		return left, right
 	default:
-		return c.expression(node.Left,nil,ret),c.expression(node.Right,nil,ret)
+		return c.expression(node.Left, nil, ret), c.expression(node.Right, nil, ret)
 	}
 }
 
-func comparisonLiteralHint(expr ast.Expression,other *types.Type) *types.Type {
-	if fitsDefinedLiteral(expr,other){return other}
-	if types.RuntimeNumeric(other) {return wideLiteralHint(expr)}
+func comparisonLiteralHint(expr ast.Expression, other *types.Type) *types.Type {
+	if fitsDefinedLiteral(expr, other) {
+		return other
+	}
+	if types.RuntimeNumeric(other) {
+		return wideLiteralHint(expr)
+	}
 	return nil
 }

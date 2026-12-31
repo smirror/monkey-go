@@ -272,7 +272,8 @@ Pattern coverage expands recursive enum domains only when a finite nested
 pattern inspects them. Bindings and wildcards cover the entire remaining
 domain without infinite expansion. The VM retains the checked nominal
 layout. [SMT verification](verification.md#recursive-nominal-layout-boundary)
-supports direct and mutual recursion through product and sum types.
+supports direct and mutual recursion through products, sums and supported
+collection layouts.
 
 ## Generic nominal types
 
