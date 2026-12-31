@@ -17,7 +17,7 @@ func testCompiler(t *testing.T, source string) *compiler {
 	}
 	return &compiler{
 		checked: checked,
-		slots: make(map[semantic.BindingID]uint32),
+		slots:   make(map[semantic.BindingID]uint32),
 		program: bytecode.Program{Version: bytecode.Version},
 	}
 }
@@ -124,7 +124,7 @@ func TestCallArgumentRejectsFunctionFrame(t *testing.T) {
 
 func TestCompileStopsAfterFailure(t *testing.T) {
 	c := testCompiler(t, "fn<T>(x:T)->T{x}; 1")
-	c.checked.Analysis.Frames=nil
+	c.checked.Analysis.Frames = nil
 	c.statements(c.checked.Analysis.Program.Statements)
 	assertLoweringFailure(t, c, "invalid compiled generic template")
 	if len(c.instructions) != 0 {
@@ -169,19 +169,29 @@ func TestMatrixLiteralShape(t *testing.T) {
 func TestIndexedAssignmentLowering(t *testing.T) {
 	c := testCompiler(t, "let mut a=[1]; a[0]=2")
 	c.statements(c.checked.Analysis.Program.Statements)
-	if c.failure!=nil{t.Fatal(c.failure)}
-	if c.instructions[len(c.instructions)-1].Op!=bytecode.UpdateCommit{t.Fatal("missing path commit")}
+	if c.failure != nil {
+		t.Fatal(c.failure)
+	}
+	if c.instructions[len(c.instructions)-1].Op != bytecode.UpdateCommit {
+		t.Fatal("missing path commit")
+	}
 }
 
 func TestIndexedMatrixSliceGuardsAllBounds(t *testing.T) {
 	c := testCompiler(t, `let a=[[1;2]];a[0][0:2,0:1]`)
 	c.statements(c.checked.Analysis.Program.Statements)
-	if c.failure!=nil { t.Fatal(c.failure) }
+	if c.failure != nil {
+		t.Fatal(c.failure)
+	}
 	last := c.instructions[len(c.instructions)-1]
-	member,ok := bytecode.CollectionMemberSpec(last.Arg)
-	if !ok || member.Name!="matrixSlice" { t.Fatal(last) }
-	for _,inst := range c.instructions {
-		if inst.Op==bytecode.SliceGuard && int(inst.Arg)==len(c.instructions) { return }
+	member, ok := bytecode.CollectionMemberSpec(last.Arg)
+	if !ok || member.Name != "matrixSlice" {
+		t.Fatal(last)
+	}
+	for _, inst := range c.instructions {
+		if inst.Op == bytecode.SliceGuard && int(inst.Arg) == len(c.instructions) {
+			return
+		}
 	}
 	t.Fatal("missing forward slice guard")
 }
@@ -189,10 +199,14 @@ func TestIndexedMatrixSliceGuardsAllBounds(t *testing.T) {
 func TestValueSliceUsesClippedBounds(t *testing.T) {
 	c := testCompiler(t, "[1,2][:1]")
 	c.statements(c.checked.Analysis.Program.Statements)
-	if c.failure!=nil{t.Fatal(c.failure)}
-	last:=c.instructions[len(c.instructions)-1]
-	member,ok:=bytecode.CollectionMemberSpec(last.Arg)
-	if last.Op!=bytecode.CollectionMember || !ok || member.Name!="slice" || member.Arity!=3 {t.Fatal(last)}
+	if c.failure != nil {
+		t.Fatal(c.failure)
+	}
+	last := c.instructions[len(c.instructions)-1]
+	member, ok := bytecode.CollectionMemberSpec(last.Arg)
+	if last.Op != bytecode.CollectionMember || !ok || member.Name != "slice" || member.Arity != 3 {
+		t.Fatal(last)
+	}
 }
 
 func TestInvalidStructPatternLayout(t *testing.T) {
@@ -203,18 +217,18 @@ func TestInvalidStructPatternLayout(t *testing.T) {
 }
 
 func TestRecordAssignmentPathLimit(t *testing.T) {
-	c:=testCompiler(t,"struct P{x:i64}; let mut p=P{x:1}; p.x=2")
+	c := testCompiler(t, "struct P{x:i64}; let mut p=P{x:1}; p.x=2")
 	c.statements(c.checked.Analysis.Program.Statements[:2])
-	c.program.RecordPaths=make([]bytecode.RecordPath,bytecode.MaxSlots)
+	c.program.RecordPaths = make([]bytecode.RecordPath, bytecode.MaxSlots)
 	c.statement(c.checked.Analysis.Program.Statements[2])
-	assertLoweringFailure(t,c,"record path limit")
+	assertLoweringFailure(t, c, "record path limit")
 }
 
-func TestRecordAssignmentMissingOperator(t *testing.T){
-	c:=testCompiler(t,"struct P{x:i64}; let mut p=P{x:1}; p.x+=2")
+func TestRecordAssignmentMissingOperator(t *testing.T) {
+	c := testCompiler(t, "struct P{x:i64}; let mut p=P{x:1}; p.x+=2")
 	c.statements(c.checked.Analysis.Program.Statements[:2])
-	node:=c.checked.Analysis.Program.Statements[2].(*ast.ExpressionStatement).Expression.(*ast.InfixExpression)
-	delete(c.checked.Operations,node)
+	node := c.checked.Analysis.Program.Statements[2].(*ast.ExpressionStatement).Expression.(*ast.InfixExpression)
+	delete(c.checked.Operations, node)
 	c.assignment(node)
-	assertLoweringFailure(t,c,"missing checked compound operator")
+	assertLoweringFailure(t, c, "missing checked compound operator")
 }

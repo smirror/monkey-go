@@ -12,11 +12,17 @@ var valueBuiltinNames = func() []string {
 	return names
 }()
 
-func BuiltinOperand(name string)(uint32,bool){
-	for i,value:=range valueBuiltinNames{if value==name{return uint32(i),true}}
-	return 0,false
+func BuiltinOperand(name string) (uint32, bool) {
+	for i, value := range valueBuiltinNames {
+		if value == name {
+			return uint32(i), true
+		}
+	}
+	return 0, false
 }
-func BuiltinName(operand uint32)(string,bool){
-	if operand>=uint32(len(valueBuiltinNames)){return "",false}
-	return valueBuiltinNames[operand],true
+func BuiltinName(operand uint32) (string, bool) {
+	if operand >= uint32(len(valueBuiltinNames)) {
+		return "", false
+	}
+	return valueBuiltinNames[operand], true
 }

@@ -7,7 +7,11 @@ import (
 )
 
 func TestDestructureSyntax(t *testing.T) {
-	for _, tc := range []struct{ source string; mutable bool; names int }{
+	for _, tc := range []struct {
+		source  string
+		mutable bool
+		names   int
+	}{
 		{"let (x,y) = (1,2);", false, 2},
 		{"let mut ((x,),_,()) = ((1,),2,());", true, 1},
 		{"let (x,): Tuple<i64> = (1,);", false, 1},
@@ -41,7 +45,6 @@ func TestDestructureRejectsRefutableOrMalformedSyntax(t *testing.T) {
 		})
 	}
 }
-
 
 func TestContextualMutRetainsNamedLetGrammar(t *testing.T) {
 	p := parseLocatedProgram(t, "let mut = 42; let mut x = 1; let mut (y,) = (2,);")

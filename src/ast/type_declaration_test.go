@@ -20,7 +20,6 @@ func TestTypeRenderingAndCopy(t *testing.T) {
 	}
 }
 
-
 func TestTypeStatementTokenAndEmptyTypeCopy(t *testing.T) {
 	stmt := &ast.TypeStatement{}
 	copied := ast.Modify(stmt, func(node ast.Node) ast.Node { return node }).(*ast.TypeStatement)

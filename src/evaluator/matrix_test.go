@@ -23,7 +23,7 @@ func TestMatrixUncheckedEvaluation(t *testing.T) {
 		{"[1;2].get(0)", "None"},
 	} {
 		t.Run(tc.source, func(t *testing.T) {
-			if got := evalOperatorInput(t,tc.source).Inspect(); got != tc.want {
+			if got := evalOperatorInput(t, tc.source).Inspect(); got != tc.want {
 				t.Fatalf("got %s, want %s", got, tc.want)
 			}
 		})
@@ -35,11 +35,11 @@ func TestMatrixUncheckedEvaluation(t *testing.T) {
 		{"let mut a=[1;2]; a[0,9]=42", "matrix update index out of range"},
 		{"let mut a=[1;2]; a[0]=42", "matrix subscript requires exactly two coordinates"},
 		{"let a=[1;2]; a[0,0]=42", "cannot assign to immutable binding: a"},
-		
+
 		{"[1;2].get(0,true)", "sequence coordinates must be INTEGER or an array of integers"},
 		{`"abc".shape()`, "shape requires Array, Matrix or Tensor"},
 		{"[1,2].toMatrix()", "toMatrix requires an array of arrays"},
 	} {
-		t.Run(tc.source,func(t *testing.T){checkOperatorError(t,tc.source,tc.want)})
+		t.Run(tc.source, func(t *testing.T) { checkOperatorError(t, tc.source, tc.want) })
 	}
 }

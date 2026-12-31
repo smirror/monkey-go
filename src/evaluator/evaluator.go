@@ -6,8 +6,8 @@ import (
 	"monkey-go/src/builtin"
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/object"
-	"monkey-go/src/types"
 	"monkey-go/src/token"
+	"monkey-go/src/types"
 	"slices"
 )
 
@@ -56,7 +56,9 @@ func applyCallable(fn object.Object, args []object.Object, deferBody bool) objec
 	switch fn := fn.(type) {
 
 	case *object.Function:
-		if fn.Signature.Kind()==types.Quantified {return newError("generic callable requires a checked concrete specialization")}
+		if fn.Signature.Kind() == types.Quantified {
+			return newError("generic callable requires a checked concrete specialization")
+		}
 		if len(args) != len(fn.Parameters) {
 			return newError("wrong number of arguments. got=%d, want=%d", len(args), len(fn.Parameters))
 		}
@@ -180,9 +182,11 @@ func declareFunctionGroup(nodes []ast.Statement, env *object.Environment) object
 }
 
 func evalPrefixExpression(operator string, right object.Object) object.Object {
-	if value,ok:=right.(object.DefinedValue);ok {
-		if operator!="-" && operator!="~" {return newError("unknown operator: %s%s",operator,value.DefinedType().DefinedName())}
-		return wrapDefinedResult(value,evalPrefixExpression(operator,value.BaseValue()))
+	if value, ok := right.(object.DefinedValue); ok {
+		if operator != "-" && operator != "~" {
+			return newError("unknown operator: %s%s", operator, value.DefinedType().DefinedName())
+		}
+		return wrapDefinedResult(value, evalPrefixExpression(operator, value.BaseValue()))
 	}
 	switch operator {
 	case "~":
@@ -218,15 +222,21 @@ func evalInfixExpression(operator string, left, right object.Object) object.Obje
 	if leftInt && rightInt && !token.IsBitwise(operator) {
 		return ApplyIntegerBinary(operator, lhs.Value, rhs.Value)
 	}
-	if l,ok:=left.(object.DefinedValue);ok {
-		r,ok:=right.(object.DefinedValue)
-		if !ok || l.DefinedType().ID()!=r.DefinedType().ID(){return newError("defined scalar operands require the same type")}
-		return wrapDefinedResult(l,evalInfixExpression(operator,l.BaseValue(),r.BaseValue()))
+	if l, ok := left.(object.DefinedValue); ok {
+		r, ok := right.(object.DefinedValue)
+		if !ok || l.DefinedType().ID() != r.DefinedType().ID() {
+			return newError("defined scalar operands require the same type")
+		}
+		return wrapDefinedResult(l, evalInfixExpression(operator, l.BaseValue(), r.BaseValue()))
 	}
-	if _,ok:=right.(object.DefinedValue);ok{return newError("defined scalar operands require the same type")}
-	if token.IsBitwise(operator) {return bitwise(operator,left,right)}
+	if _, ok := right.(object.DefinedValue); ok {
+		return newError("defined scalar operands require the same type")
+	}
+	if token.IsBitwise(operator) {
+		return bitwise(operator, left, right)
+	}
 	if fixedOperand(left) || fixedOperand(right) {
-		return evalFixedBinary(operator,left,right)
+		return evalFixedBinary(operator, left, right)
 	}
 	if usesFloatArithmetic(left, right) {
 		return evalFloatInfixExpression(operator, left, right)

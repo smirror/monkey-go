@@ -21,7 +21,10 @@ func TestTupleStructuralEquality(t *testing.T) {
 	same := &Tuple{Elements: []Object{&Float{Value: 1}}}
 	different := &Tuple{Elements: []Object{&Integer{Value: 2}}}
 	array := &Array{Elements: one.Elements}
-	for _, tc := range []struct{ right Object; equal bool }{
+	for _, tc := range []struct {
+		right Object
+		equal bool
+	}{
 		{same, true}, {different, false}, {array, false},
 		{&Tuple{Elements: []Object{one, same}}, false},
 	} {
