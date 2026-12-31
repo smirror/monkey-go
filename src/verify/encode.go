@@ -376,7 +376,8 @@ func (e *encoder) conditional(n *ast.IfExpression, typ *types.Type, env bindings
 		e.mergeLoopState(env, right, app("not", cond.value))
 		e.mergeLoopState(env, left, cond.value)
 	}
-	return e.result(typ, app("ite", cond.value, a.value, b.value), all(cond.safe, app("ite", cond.value, a.safe, b.safe))), nil
+	out := e.result(typ, app("ite", cond.value, a.value, b.value), all(cond.safe, app("ite", cond.value, a.safe, b.safe)))
+	return e.joinMapKeys(out, a, b), nil
 }
 
 func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings) (term, error) {
