@@ -167,3 +167,13 @@ There is no portable snapshot format here. No persisted-cache comparison was
 warranted for this workload; reconsider if larger projects show a substantial
 repeatable cold-build cost relative to process startup. These are test-process
 measurements, not CLI startup numbers.
+
+### Repeat after simplifying cache guards
+
+Repeating the same protocol at `a813f3e3132a8b5bc579e6b83cd834262fafbb51`
+matched all 1,530 work counts and payloads, with the same parity checks. Full
+vs incremental medians (µs) were 392.2 vs 91.5 for leaf, 392.8 vs 108.5 for
+shared, and 499.2 vs 599.9 for deletion. Initial p95 changed direction (1,216.3
+vs 809.9 µs). Sequence RSS medians were 16.19 vs 16.00 MiB, but maxima were
+16.78 vs **28.17 MiB**. No outliers were excluded. Neither cold latency nor
+peak memory is a demonstrated improvement.
