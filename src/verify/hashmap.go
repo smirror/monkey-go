@@ -92,7 +92,7 @@ func (e *encoder) mapLiteral(n *ast.HashMapLiteral, t *types.Type, env bindings)
 	l := e.mapOption(t)
 	storage := e.layouts[t.ID()]
 	out := storage.mapEmpty(l)
-	var safety []string
+	var safety, keys []string
 	for _, pair := range n.Pairs {
 		key, err := e.expression(pair.Key, env)
 		if err != nil {
@@ -110,9 +110,10 @@ func (e *encoder) mapLiteral(n *ast.HashMapLiteral, t *types.Type, env bindings)
 			return term{}, err
 		}
 		safety = append(safety, key.safe, value.safe)
+		keys = append(keys, key.value)
 		out = e.define(e.sort(t), storage.mapWrite(out, key.value, l.construct(1, []string{value.value})))
 	}
-	return e.result(t, out, all(safety...)), nil
+	return e.withMapKeys(e.result(t, out, all(safety...)), keys), nil
 }
 
 func (e *encoder) mapLookup(n ast.Node, receiver term, coords []term, t *types.Type, explicit bool) (term, error) {
@@ -162,7 +163,8 @@ func (e *encoder) keyMethod(n *ast.CallExpression, receiver, arg term, t *types.
 	case "contains":
 		return e.result(t, l.test(1, e.layouts[receiver.typ.ID()].mapRead(receiver.value, arg.value)), safe), nil
 	case "remove":
-		return e.result(t, e.layouts[receiver.typ.ID()].mapWrite(receiver.value, arg.value, l.ctor(0)), safe), nil
+		out := e.result(t, e.layouts[receiver.typ.ID()].mapWrite(receiver.value, arg.value, l.ctor(0)), safe)
+		return e.inheritMapKeys(out, receiver), nil
 	}
 	return term{}, unsupported(n, "unsupported collection method "+name)
 }
@@ -173,12 +175,13 @@ func (e *encoder) mergeMaps(left, right term) (term, error) {
 	if l := e.layouts[left.typ.ID()]; l.recursive {
 		return e.result(left.typ, app("merge"+l.name, left.value, right.value), all(left.safe, right.safe)), nil
 	}
+	if support := e.mapSupports[right.value]; support != nil {
+		return e.mergeFiniteRight(left, right, support.keys)
+	}
 	e.next++
 	name := "merged" + strconv.Itoa(e.next)
 	rule, err := e.quantifyMapKey(left.typ, func(key string) (string, error) {
-		r := app("select", right.value, key)
-		entry := app("ite", e.mapOption(left.typ).test(1, r), r, app("select", left.value, key))
-		return app("=", app("select", name, key), entry), nil
+		return app("=", app("select", name, key), e.mergedEntry(left, right, key)), nil
 	})
 	if err != nil {
 		return term{}, err
