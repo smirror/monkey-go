@@ -34,7 +34,10 @@ func scalarObservation(value object.Object) observation {
 }
 
 func faultObservation(kind, name string, pos token.Position) observation {
-	if name != "jit.mk" || pos.Line < 1 || pos.Column < 1 {
+	if name != "jit.mk" {
+		return observation{Problem: fmt.Sprintf("unexpected %s source: %q", kind, name)}
+	}
+	if pos.Line < 1 || pos.Column < 1 {
 		return observation{Problem: fmt.Sprintf("invalid %s location: %s:%d:%d", kind, name, pos.Line, pos.Column)}
 	}
 	return observation{Kind: kind, Line: pos.Line, Column: pos.Column}
@@ -47,25 +50,34 @@ func engineObservation(value object.Object, reports []diagnostic.Diagnostic) obs
 	if len(reports) == 0 {
 		return scalarObservation(value)
 	}
-	if value != nil || len(reports) != 1 || reports[0].Kind != diagnostic.Runtime {
+	if value != nil || len(reports) != 1 {
 		return observation{Problem: fmt.Sprintf("unexpected diagnostics with %T: %v", value, reports)}
 	}
-	d := reports[0]
-	if d.Span.Source == nil {
-		return observation{Problem: "missing runtime fault source: " + d.Message}
+	return diagnosticObservation(reports[0])
+}
+
+func diagnosticObservation(d diagnostic.Diagnostic) observation {
+	if d.Kind != diagnostic.Runtime || d.Span.Source == nil {
+		return observation{Problem: fmt.Sprintf("expected a located runtime fault: %v", d)}
 	}
-	var kind string
-	switch {
-	case d.Message == "division by zero":
-		kind = "division-by-zero"
-	case d.Message == "modulo by zero":
-		kind = "modulo-by-zero"
-	case i64Overflow.MatchString(d.Message):
-		kind = "overflow"
-	default:
+	kind := arithmeticKind(d.Message)
+	if kind == "" {
 		return observation{Problem: "unexpected runtime diagnostic: " + d.Message}
 	}
 	return faultObservation(kind, d.Span.Source.Name, d.Span.Start)
+}
+
+func arithmeticKind(message string) string {
+	switch message {
+	case "division by zero":
+		return "division-by-zero"
+	case "modulo by zero":
+		return "modulo-by-zero"
+	}
+	if i64Overflow.MatchString(message) {
+		return "overflow"
+	}
+	return ""
 }
 
 func nativeObservation(value object.Object, err error) observation {
@@ -76,15 +88,12 @@ func nativeObservation(value object.Object, err error) observation {
 	if value != nil || !errors.As(err, &f) {
 		return observation{Problem: fmt.Sprintf("unexpected native result with %T: %v", value, err)}
 	}
-	var kind string
-	switch f.cause {
-	case ErrOverflow:
-		kind = "overflow"
-	case ErrDivisionByZero:
-		kind = "division-by-zero"
-	case ErrModuloByZero:
-		kind = "modulo-by-zero"
-	default:
+	kind := map[error]string{
+		ErrOverflow:       "overflow",
+		ErrDivisionByZero: "division-by-zero",
+		ErrModuloByZero:   "modulo-by-zero",
+	}[f.cause]
+	if kind == "" {
 		return observation{Problem: "unexpected native fault: " + f.Error()}
 	}
 	return faultObservation(kind, f.name, f.position)

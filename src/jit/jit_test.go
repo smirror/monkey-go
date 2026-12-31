@@ -3,7 +3,6 @@ package jit
 import (
 	"context"
 	"errors"
-	"monkey-go/src/compiler"
 	"monkey-go/src/engine"
 	"os"
 	"os/exec"
@@ -76,23 +75,19 @@ func checkORCCases(t *testing.T, faults bool) {
 			continue
 		}
 		t.Run(tc.ID, func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-			defer cancel()
-			checked := engine.AnalyzeTypes("jit.mk", tc.Source)
-			program, reports := compiler.Compile(checked)
-			if len(reports) != 0 {
-				t.Fatal(reports)
-			}
-			native, err := Run(ctx, lli, checked)
-			if got := nativeObservation(native, err); got != tc.Want {
-				t.Errorf("ORC: got %+v, want %+v", got, tc.Want)
-			}
-			for i, got := range observeManaged(tc.Source, program, "") {
-				if got != tc.Want {
-					t.Errorf("%s: got %+v, want %+v", routes[i], got, tc.Want)
-				}
-			}
+			checkManaged(t, tc, "")
+			checkORC(t, lli, tc)
 		})
+	}
+}
+
+func checkORC(t *testing.T, lli string, tc scalarCase) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	got := nativeObservation(Run(ctx, lli, engine.AnalyzeTypes("jit.mk", tc.Source)))
+	if got != tc.Want {
+		t.Errorf("ORC: got %+v, want %+v", got, tc.Want)
 	}
 }
 

@@ -40,17 +40,21 @@ func firstMismatch(want observation, got observations) string {
 		if o == want {
 			continue
 		}
-		if i > 0 {
-			return routes[i-1] + " -> " + routes[i]
+		if i == 0 {
+			return baselineMismatch(got)
 		}
-		for _, other := range got[1:] {
-			if other != o {
-				return "expectation -> interpreter"
-			}
-		}
-		return "expectation -> all paths (shared mismatch)"
+		return routes[i-1] + " -> " + routes[i]
 	}
 	return ""
+}
+
+func baselineMismatch(got observations) string {
+	for _, other := range got[1:] {
+		if other != got[0] {
+			return "expectation -> interpreter"
+		}
+	}
+	return "expectation -> all paths (shared mismatch)"
 }
 
 func TestExecutionComparator(t *testing.T) {
@@ -96,8 +100,11 @@ func TestExecutionComparator(t *testing.T) {
 func TestExecutionContract(t *testing.T) {
 	seen := map[string]bool{}
 	for _, tc := range contractCases {
-		if seen[tc.ID] || tc.ID == "" || tc.Want.missing() {
-			t.Fatalf("duplicate or incomplete case: %+v", tc)
+		if seen[tc.ID] {
+			t.Fatalf("duplicate case ID: %s", tc.ID)
+		}
+		if tc.ID == "" || tc.Want.missing() {
+			t.Fatalf("incomplete case: %+v", tc)
 		}
 		seen[tc.ID] = true
 		t.Run(tc.ID, func(t *testing.T) {

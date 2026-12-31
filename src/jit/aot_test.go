@@ -22,7 +22,7 @@ func TestAOT(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	var totals [len(routes)]routeCount
+	var totals routeTotals
 	for _, tc := range contractCases {
 		t.Run(tc.ID, func(t *testing.T) {
 			run := executeContract(t, tc)
@@ -35,6 +35,12 @@ func TestAOT(t *testing.T) {
 			}
 		})
 	}
+	totals.report(t)
+}
+
+type routeTotals [len(routes)]routeCount
+
+func (totals routeTotals) report(t *testing.T) {
 	complete := !t.Failed() && len(contractCases) >= 38
 	t.Logf("cases=%d", len(contractCases))
 	for i, c := range totals {
@@ -91,8 +97,8 @@ func TestUnsupportedLowering(t *testing.T) {
 	// Shift is valid in the two Go engines but outside the native subset.
 	tc := scalarCase{"shift", "1 << 2", observation{Kind: "i64", Value: "4"}}
 	run := executeContract(t, tc)
-	if run.got[0] != tc.Want || run.got[1] != tc.Want || firstMismatch(tc.Want, run.got) != "llc-O0: no valid observation" {
-		t.Fatalf("unexpected observations: %+v", run.got)
+	if diff := firstMismatch(tc.Want, run.got); diff != "llc-O0: no valid observation" {
+		t.Fatalf("unexpected first mismatch %q: %+v", diff, run.got)
 	}
 	for _, o := range run.got[2:] {
 		if o.Problem == "" {
