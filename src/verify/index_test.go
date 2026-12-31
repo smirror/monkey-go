@@ -20,6 +20,7 @@ func TestDynamicTupleAndNestedLookupZ3(t *testing.T) {
 		{"nested array matrix", "fn f(){let a=[[1,2;3,4],[5,6;7,8]]; a[-1,0,-1]==6 && a[2,0,0]==none()}", "f()", "true", 0, verify.Verified},
 		{"missing array skips division", "fn f(){let a=[[1]]; a[2,1/0]==none()}", "f()", "true", 0, verify.Verified},
 		{"present array evaluates division", "fn f(){let a=[[1]]; a[0,1/0]==none()}", "f()", "", 0, verify.Failed},
+		{"middle miss skips final coordinate", "fn f(){let a=[[[7]]]; a[0,0,0]==7 && a[0,2,1/0]==none()}", "f()", "true", 0, verify.Verified},
 		{"missing map skips division", "fn f(){let a={1:[1]}; a[2,1/0]==none()}", "f()", "true", 0, verify.Verified},
 		{"missing matrix row skips column", "fn f(){let a=[[1,2;]]; a[0,1,1/0]==none()}", "f()", "true", 0, verify.Verified},
 		{"nested tuple constant", "fn f(){let a=([1],true); a[0,0]==1 && a[3,1/0]==none()}", "f()", "true", 0, verify.Verified},
