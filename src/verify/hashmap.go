@@ -38,7 +38,7 @@ func (e *encoder) registerMap(t *types.Type) error {
 		e.layouts = make(map[types.ID]layout)
 	}
 	if e.pending[e.registering[t.ID()]].recursive {
-		e.registerStorage(t, [][]*types.Type{{opt, opt}})
+		e.registerMapStorage(t, opt)
 		return nil
 	}
 	e.layouts[t.ID()] = layout{name: app("Array", e.sort(args[0]), e.sort(opt))}
@@ -90,7 +90,8 @@ func (e *encoder) mapLiteral(n *ast.HashMapLiteral, t *types.Type, env bindings)
 	}
 	args := t.Arguments()
 	l := e.mapOption(t)
-	out := app("(as const "+e.sort(t)+")", l.ctor(0))
+	storage := e.layouts[t.ID()]
+	out := storage.mapEmpty(l)
 	var safety, keys []string
 	for _, pair := range n.Pairs {
 		key, err := e.expression(pair.Key, env)
@@ -110,7 +111,7 @@ func (e *encoder) mapLiteral(n *ast.HashMapLiteral, t *types.Type, env bindings)
 		}
 		safety = append(safety, key.safe, value.safe)
 		keys = append(keys, key.value)
-		out = e.define(e.sort(t), app("store", out, key.value, l.construct(1, []string{value.value})))
+		out = e.define(e.sort(t), storage.mapWrite(out, key.value, l.construct(1, []string{value.value})))
 	}
 	return e.withMapKeys(e.result(t, out, all(safety...)), keys), nil
 }
@@ -122,7 +123,7 @@ func (e *encoder) mapLookup(n ast.Node, receiver term, coords []term, t *types.T
 	}
 	opt := e.mapOptionType(receiver.typ)
 	l := e.mapOption(receiver.typ)
-	entry := e.define(e.sort(opt), app("select", receiver.value, coords[0].value))
+	entry := e.define(e.sort(opt), e.layouts[receiver.typ.ID()].mapRead(receiver.value, coords[0].value))
 	safe := all(receiver.safe, coords[0].safe)
 	if explicit {
 		if !types.Equal(t, opt) {
@@ -160,9 +161,9 @@ func (e *encoder) keyMethod(n *ast.CallExpression, receiver, arg term, t *types.
 	l := e.mapOption(receiver.typ)
 	switch name {
 	case "contains":
-		return e.result(t, l.test(1, app("select", receiver.value, arg.value)), safe), nil
+		return e.result(t, l.test(1, e.layouts[receiver.typ.ID()].mapRead(receiver.value, arg.value)), safe), nil
 	case "remove":
-		out := e.result(t, app("store", receiver.value, arg.value, l.ctor(0)), safe)
+		out := e.result(t, e.layouts[receiver.typ.ID()].mapWrite(receiver.value, arg.value, l.ctor(0)), safe)
 		return e.inheritMapKeys(out, receiver), nil
 	}
 	return term{}, unsupported(n, "unsupported collection method "+name)
@@ -171,6 +172,9 @@ func (e *encoder) keyMethod(n *ast.CallExpression, receiver, arg term, t *types.
 // Constrain a fresh array pointwise. Z3 4.13 can return unknown when
 // comparing lambda arrays, even for a Bool key and a simple counterexample.
 func (e *encoder) mergeMaps(left, right term) (term, error) {
+	if l := e.layouts[left.typ.ID()]; l.recursive {
+		return e.result(left.typ, app("merge"+l.name, left.value, right.value), all(left.safe, right.safe)), nil
+	}
 	if support := e.mapSupports[right.value]; support != nil {
 		return e.mergeFiniteRight(left, right, support.keys)
 	}

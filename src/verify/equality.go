@@ -70,24 +70,23 @@ func (e *encoder) equalAcross(a *types.Type, av string, b *types.Type, bv string
 			equal = append(equal, part)
 		}
 		return all(equal...), nil
-	case types.Array, types.HashMap:
+	case types.HashMap:
+		return e.equalMapsAcross(a, av, b, bv)
+	case types.Array:
 		if e.layouts[a.ID()].recursive || e.layouts[b.ID()].recursive {
 			return "", fmt.Errorf("cross-type equality within recursive collection storage is unsupported")
-		}
-		if a.Kind() == types.HashMap {
-			return e.equalMapsAcross(a, av, b, bv)
 		}
 		return e.equalArraysAcross(a, av, b, bv)
 	case types.Tensor:
 		left, right := e.sequenceLayout(term{av, "true", a}), e.sequenceLayout(term{bv, "true", b})
-		eq, err := e.equalArraysAcross(left.dataType, left.data, right.dataType, right.data)
+		eq, err := e.equalAcross(left.dataType, left.data, right.dataType, right.data)
 		if err != nil {
 			return "", err
 		}
 		return all(app("=", left.shape, right.shape), eq), nil
 	case types.Matrix:
 		al, bl := e.layouts[a.ID()], e.layouts[b.ID()]
-		equal, err := e.equalArraysAcross(al.variants[0][2], al.field(0, 2, av), bl.variants[0][2], bl.field(0, 2, bv))
+		equal, err := e.equalAcross(al.variants[0][2], al.field(0, 2, av), bl.variants[0][2], bl.field(0, 2, bv))
 		if err != nil {
 			return "", err
 		}
@@ -124,22 +123,32 @@ func (e *encoder) equalArraysAcross(a *types.Type, av string, b *types.Type, bv 
 	return all(app("=", app("seq.len", av), app("seq.len", bv)), inside), nil
 }
 
+func (e *encoder) recursiveBoolPair(t *types.Type) bool {
+	return e.layouts[t.ID()].recursive && boolMap(t)
+}
+
 func (e *encoder) equalMapsAcross(a *types.Type, av string, b *types.Type, bv string) (string, error) {
+	// Before the storage codecs are exposed, Bool maps are pairs,
+	// not SMT arrays or ordered entry lists.
+	if e.recursiveBoolPair(a) || e.recursiveBoolPair(b) {
+		return "", fmt.Errorf("cross-type equality within recursive Bool storage is unsupported")
+	}
+	leftMap, rightMap := e.layouts[a.ID()], e.layouts[b.ID()]
 	ak, bk := a.Arguments()[0], b.Arguments()[0]
 	sharedIdentity := types.Equal(ak, bk) || (ak.Kind() != types.Defined && bk.Kind() != types.Defined && e.sort(ak) == e.sort(bk))
 	if sharedIdentity {
 		// Integer keys of different widths share the same exact numeric
 		// key identity, and out-of-domain keys are canonical absence.
 		return e.quantifyMapKey(a, func(k string) (string, error) {
-			return e.equalAcross(e.mapOptionType(a), app("select", av, k), e.mapOptionType(b), app("select", bv, k))
+			return e.equalAcross(e.mapOptionType(a), leftMap.mapRead(av, k), e.mapOptionType(b), rightMap.mapRead(bv, k))
 		})
 	}
 	// Bool and integer keys have disjoint runtime hash identities.
-	left, err := e.quantifyMapKey(a, func(k string) (string, error) { return e.mapOption(a).test(0, app("select", av, k)), nil })
+	left, err := e.quantifyMapKey(a, func(k string) (string, error) { return e.mapOption(a).test(0, leftMap.mapRead(av, k)), nil })
 	if err != nil {
 		return "", err
 	}
-	right, err := e.quantifyMapKey(b, func(k string) (string, error) { return e.mapOption(b).test(0, app("select", bv, k)), nil })
+	right, err := e.quantifyMapKey(b, func(k string) (string, error) { return e.mapOption(b).test(0, rightMap.mapRead(bv, k)), nil })
 	if err != nil {
 		return "", err
 	}

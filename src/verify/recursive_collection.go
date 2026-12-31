@@ -6,22 +6,11 @@ import (
 	"slices"
 )
 
-func supportsRecursion(t *types.Type) bool {
-	switch t.Kind() {
-	case types.Matrix, types.Tensor:
-		return false
-	case types.HashMap:
-		return types.ScalarBase(t.Arguments()[0]).Kind() == types.Boolean
-	default:
-		return true
-	}
-}
-
 // A Seq field referencing its enclosing datatype need not be accepted as
 // well-founded by Z3. During declaration use ordinary datatypes throughout
 // the cycle: Nil | Cons(element, tail) for arrays, and a pair of optional
-// entries for Bool maps. The group predicates then check every element,
-// including semantic (not bitwise) equality.
+// entries for Bool maps. Other maps stay as finite lists of entries.
+// Group predicates check every element, including semantic equality.
 func (e *encoder) registerStorage(t *types.Type, variants [][]*types.Type) {
 	e.layouts[t.ID()] = layout{name: fmt.Sprintf("storage%d", len(e.layouts)), variants: variants}
 }
@@ -63,7 +52,7 @@ func (e *encoder) declareCodec(t *types.Type, codecs map[types.ID]collectionCode
 	if !l.recursive {
 		return collectionCodec{sort: e.sort(t)}
 	}
-	if t.Kind() != types.Array && t.Kind() != types.HashMap {
+	if t.Kind() != types.Array && !boolMap(t) {
 		return collectionCodec{sort: e.sort(t)}
 	}
 	c := collectionCodec{storage: l.name}
@@ -125,4 +114,29 @@ func (l layout) packFields(v int, values []string) []string {
 		out[f] = l.codec(v, f).pack(value)
 	}
 	return out
+}
+
+// Validate physical children in the same mutually recursive group. Dense
+// layouts keep their ordinary shape fields; only the data array is packed.
+func (e *encoder) validStorage(t *types.Type, l layout) (string, error) {
+	switch t.Kind() {
+	case types.Matrix, types.Tensor:
+		return e.validDense(t, "x")
+	case types.HashMap:
+		if !boolMap(t) {
+			return e.validMapStorage(t, l)
+		}
+	case types.Array:
+		valid, err := e.validFields(l, "x")
+		return all(inRange(e.dataLength(t, "x"), types.I64), valid), err
+	}
+	return e.validFields(l, "x")
+}
+
+// Measure packed data with the same decoder used for ordinary field reads.
+func (e *encoder) dataLength(t *types.Type, value string) string {
+	if l := e.layouts[t.ID()]; l.recursive {
+		value = app("unpack"+l.name, value)
+	}
+	return app("seq.len", value)
 }

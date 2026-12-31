@@ -29,6 +29,12 @@ func (e *encoder) mapProjection(n *ast.CallExpression, r term, t *types.Type) (t
 	name := e.callField(n).Name.Literal
 	switch name {
 	case "keys", "values", "entries", "len":
+		if e.layouts[r.typ.ID()].recursive {
+			return e.recursiveMapProjection(name, r, t), nil
+		}
+		if types.ScalarBase(r.typ.Arguments()[0]).Kind() == types.Boolean {
+			return e.boolMapProjection(name, r, t), nil
+		}
 		keys, err := e.orderedMapKeys(r)
 		if err != nil {
 			return term{}, unsupported(n, "unsupported collection method "+name+": "+err.Error())
@@ -84,4 +90,29 @@ func (e *encoder) mapItem(name string, t *types.Type, key, value string) string 
 	default:
 		return value
 	}
+}
+func (e *encoder) boolMapProjection(name string, r term, t *types.Type) term {
+	l := e.mapOption(r.typ)
+	var parts []string
+	for _, key := range []string{"false", "true"} {
+		entry := app("select", r.value, key)
+		present := l.test(1, entry)
+		if name == "len" {
+			parts = append(parts, app("ite", present, "1", "0"))
+			continue
+		}
+		item := l.field(1, 0, entry)
+		switch name {
+		case "keys":
+			item = key
+		case "entries":
+			pair := e.layouts[t.Arguments()[0].ID()]
+			item = pair.construct(0, []string{key, item})
+		}
+		parts = append(parts, app("ite", present, app("seq.unit", item), app("as seq.empty", e.sort(t))))
+	}
+	if name == "len" {
+		return e.result(t, app("+", parts...), r.safe)
+	}
+	return e.result(t, app("seq.++", parts...), r.safe)
 }
