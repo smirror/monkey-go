@@ -165,14 +165,11 @@ def successful_rows(groups, mode):
 
 
 def phase_rows(groups):
-    for mode in MODES:
-        rows = successful_rows(groups, mode)
-        phases = SUCCESS if mode == "off" else ("track",)
-        for phase in phases:
-            yield phase_row(mode, phase, rows)
-    rejected = list(groups["public", "edited", "off"].values())
-    for phase in BASE:
-        yield phase_row("off (rejected)", phase, rejected)
+    for rejected, mode in product((False, True), MODES):
+        label = f"{mode} (rejected)" if rejected else mode
+        rows = list(groups["public", "edited", mode].values()) if rejected else successful_rows(groups, mode)
+        for phase in expected_targets(rejected, mode):
+            yield phase_row(label, phase, rows)
 
 
 def report(lines):

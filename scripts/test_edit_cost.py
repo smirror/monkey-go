@@ -67,6 +67,18 @@ class EditCostTests(unittest.TestCase):
         self.assertIn("| module | track | 12 | 1.0 | 4.0 | 1 |", text)
         self.assertIn("2 iterations", summarize(self.rows[:90]))
 
+    def test_phase_coverage_by_mode(self):
+        for row in self.rows:
+            row["NS"]["load"] = MODES.index(row["Mode"]) + 1
+        lines = summarize(self.rows).splitlines()
+        for number, mode in enumerate(MODES, 1):
+            self.assertIn(f"| {mode} | load | 12 | {number}.0 | 0.0 | 5 |", lines)
+            self.assertIn(f"| {mode} (rejected) | load | 3 | {number} | 0 | 5 |", lines)
+            self.assertIn(f"| {mode} | compile | 12 | 1.0 | 0.0 | 5 |", lines)
+            self.assertIn(f"| {mode} | startup | 12 | 1.0 | 0.0 | 1 |", lines)
+            rejected = [line.split("|")[2].strip() for line in lines if line.startswith(f"| {mode} (rejected) |")]
+            self.assertEqual(rejected, ["setup", "load", "parse", "check"])
+
     def test_incomplete(self):
         for rows in ([], self.rows[:45], self.rows[:-1], self.rows + self.rows[:1],
                      self.rows[45:], [r for r in self.rows if r["Edit"] != "leaf"]):

@@ -148,26 +148,33 @@ the repeat, not a mixture of the two revisions.
 
 ### Actual work per build
 
-The first six rows pool the 120 successful edited states without tracking.
-Each tracking row pools the corresponding 120 builds in that mode. The
-rejection rows cover the 30 public edits without tracking. **Zero units were
-skipped** in any mode. Setup and startup each have one target; tracking
-processes one graph of 5 modules or 13 declaration/initializer nodes.
+Each cell reports **targets per build / median µs / median allocated bytes**.
+Successful rows pool the four accepted edits (120 builds per mode). Rejected
+rows cover the public type edit separately (30 builds per mode). **Zero units
+were skipped** in any mode. The tracking target is one graph of 5 modules or
+13 declaration/initializer nodes; the dash means tracking was disabled.
 
-| Phase | Targets | µs p50 | Bytes p50 |
+| Successful phase | Off | Module | Definition |
 |---|---:|---:|---:|
-| setup | 1 | 0.6 | 800 |
-| load | 5 | 0.3 | 0 |
-| parse | 5 | 71.4 | 108144 |
-| check | 5 | 242.3 | 414688 |
-| compile | 5 | 37.8 | 51240 |
-| startup | 1 | 7.9 | 3832 |
-| module tracking | 1 | 18.0 | 4744 |
-| definition tracking | 1 | 42.5 | 38888 |
-| rejected: setup | 1 | 0.5 | 800 |
-| rejected: load | 5 | 0.4 | 0 |
-| rejected: parse | 5 | 67.8 | 127536 |
-| rejected: check | 5 | 229.2 | 436904 |
+| setup | 1 / 0.6 / 800 | 1 / 0.5 / 800 | 1 / 0.5 / 800 |
+| load | 5 / 0.3 / 0 | 5 / 0.3 / 0 | 5 / 0.3 / 0 |
+| parse | 5 / 71.4 / 108144 | 5 / 62.2 / 108144 | 5 / 64.6 / 108144 |
+| check | 5 / 242.3 / 414688 | 5 / 301.0 / 414688 | 5 / 261.3 / 414688 |
+| compile | 5 / 37.8 / 51240 | 5 / 40.4 / 51240 | 5 / 40.7 / 51240 |
+| startup | 1 / 7.9 / 3832 | 1 / 8.1 / 3832 | 1 / 7.8 / 3832 |
+| track | — | 1 / 18.0 / 4744 | 1 / 42.5 / 38888 |
+
+| Rejected phase | Off | Module | Definition |
+|---|---:|---:|---:|
+| setup | 1 / 0.5 / 800 | 1 / 0.4 / 800 | 1 / 0.6 / 800 |
+| load | 5 / 0.4 / 0 | 5 / 0.4 / 0 | 5 / 0.4 / 0 |
+| parse | 5 / 67.8 / 127536 | 5 / 68.9 / 127536 | 5 / 80.4 / 127536 |
+| check | 5 / 229.2 / 436904 | 5 / 219.2 / 436904 | 5 / 301.4 / 436904 |
+
+Tracking runs after VM execution, so differences in earlier phase times cannot
+be attributed directly to tracking. Even on rejection, where no mode builds a
+graph, check medians span 219–301 µs. This variability is why the decision
+uses the isolated tracking phase and affected units, not total time alone.
 
 ### Predicted impact, not measured savings
 
