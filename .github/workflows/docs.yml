@@ -2,6 +2,7 @@ name: Documentation
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
     paths:
       - 'docs/**'
       - 'blume.config.ts'
