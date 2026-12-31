@@ -29,9 +29,9 @@ func Values(args ...object.Object) object.Object {
 	})
 }
 
-func Entries(args ...object.Object)object.Object{
-	return hashProjection("entries",args,func(pair object.HashPair)object.Object{
-		return &object.Tuple{Elements:[]object.Object{pair.Key,pair.Value}}
+func Entries(args ...object.Object) object.Object {
+	return hashProjection("entries", args, func(pair object.HashPair) object.Object {
+		return &object.Tuple{Elements: []object.Object{pair.Key, pair.Value}}
 	})
 }
 
@@ -62,14 +62,16 @@ func compareHashKeys(hash *object.HashMap, left, right object.HashKey) int {
 	if order := cmp.Compare(left.Type, right.Type); order != 0 {
 		return order
 	}
-	if order:=cmp.Compare(left.Nominal,right.Nominal);order!=0{return order}
+	if order := cmp.Compare(left.Nominal, right.Nominal); order != 0 {
+		return order
+	}
 	switch left.Type {
 	case object.INTEGER_OBJ:
-		l:=object.PrimitiveScalarValue(hash.Pairs[left].Key)
-		r:=object.PrimitiveScalarValue(hash.Pairs[right].Key)
+		l := object.PrimitiveScalarValue(hash.Pairs[left].Key)
+		r := object.PrimitiveScalarValue(hash.Pairs[right].Key)
 		// HashKey.Value is only the low word for a wide integer.
 		// Compare the original values to order all signed/unsigned widths.
-		return object.CompareNumbers(l,r)
+		return object.CompareNumbers(l, r)
 	case object.STRING_OBJ:
 		return cmp.Compare(left.Text, right.Text)
 	default:

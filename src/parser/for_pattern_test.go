@@ -40,6 +40,8 @@ func TestForProductPatternRejections(t *testing.T) {
 	} {
 		p := New(lexer.New(source))
 		p.ParseProgram()
-		if len(p.Diagnostics()) == 0 { t.Fatalf("accepted %s", source) }
+		if len(p.Diagnostics()) == 0 {
+			t.Fatalf("accepted %s", source)
+		}
 	}
 }

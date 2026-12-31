@@ -10,7 +10,9 @@ func (c *checker) enumDeclaration(node *ast.EnumStatement) *types.Type {
 	if !c.typeNameAvailable(node.Name) {
 		return nil
 	}
-	if len(node.TypeParameters) != 0 { return c.genericEnumDeclaration(node) }
+	if len(node.TypeParameters) != 0 {
+		return c.genericEnumDeclaration(node)
+	}
 	variants := make([]types.Variant, len(node.Variants))
 	for i, variant := range node.Variants {
 		variants[i] = types.Variant{Name: variant.Name.Literal, Payload: c.annotationArguments(variant.Payload)}
@@ -21,7 +23,7 @@ func (c *checker) enumDeclaration(node *ast.EnumStatement) *types.Type {
 		return nil
 	}
 	c.declaredTypes[node.Name.Literal] = layout
-	c.ownedNominals[layout.NominalIdentity()]=true
+	c.ownedNominals[layout.NominalIdentity()] = true
 	return types.UnitType
 }
 
@@ -48,7 +50,7 @@ func (c *checker) checkedVariant(layout *types.Type, span token.Span, variant to
 
 // Source member syntax is resolved before typing. The field denotes a
 // nominal variant, not a first-class callable or a runtime receiver.
-func (c *checker) enumMemberForType(field *ast.FieldExpression,qualifier *ast.TypeExpression,elements []ast.Expression,expected *types.Type,ret *returns) *types.Type {
+func (c *checker) enumMemberForType(field *ast.FieldExpression, qualifier *ast.TypeExpression, elements []ast.Expression, expected *types.Type, ret *returns) *types.Type {
 	layout, payload := c.checkedVariant(c.constructionLayout(qualifier, expected), qualifier.Span(), field.Name, len(elements))
 	if layout == nil {
 		return nil
@@ -68,21 +70,29 @@ func (c *checker) enumMemberForType(field *ast.FieldExpression,qualifier *ast.Ty
 
 // Qualified module type members are recognized from checked namespace
 // identity, not capitalization or a fallback after a value error.
-func (c *checker) moduleEnumQualifier(field *ast.FieldExpression) (*ast.TypeExpression,bool) {
-	owner,qualifier:=ast.ModuleTypeQualifier(field)
-	if qualifier==nil {return nil,false}
-	id:=c.result.Analysis.References[owner].Binding
-	namespace:=c.solver.Resolve(c.bindings[id])
-	if !namespace.IsModuleNamespace() {return nil,false}
-	if _,ok:=namespace.ExportedType(qualifier.Token.Literal);!ok {return nil,false}
-	if index,ok:=field.Left.(*ast.IndexExpression);ok {
-		if !c.result.Analysis.MemberBrackets[index] {return nil,false}
+func (c *checker) moduleEnumQualifier(field *ast.FieldExpression) (*ast.TypeExpression, bool) {
+	owner, qualifier := ast.ModuleTypeQualifier(field)
+	if qualifier == nil {
+		return nil, false
 	}
-	if b:=c.result.Analysis.Bindings[id];b.Mutable || b.ByName {
-		c.errorAt(owner.Span(),"type qualifier must be an immutable eager module binding")
-		return nil,true
+	id := c.result.Analysis.References[owner].Binding
+	namespace := c.solver.Resolve(c.bindings[id])
+	if !namespace.IsModuleNamespace() {
+		return nil, false
 	}
-	c.result.Analysis.TypeQualifiers[qualifier]=id
-	c.result.Analysis.TypeMembers[field]=true
-	return qualifier,true
+	if _, ok := namespace.ExportedType(qualifier.Token.Literal); !ok {
+		return nil, false
+	}
+	if index, ok := field.Left.(*ast.IndexExpression); ok {
+		if !c.result.Analysis.MemberBrackets[index] {
+			return nil, false
+		}
+	}
+	if b := c.result.Analysis.Bindings[id]; b.Mutable || b.ByName {
+		c.errorAt(owner.Span(), "type qualifier must be an immutable eager module binding")
+		return nil, true
+	}
+	c.result.Analysis.TypeQualifiers[qualifier] = id
+	c.result.Analysis.TypeMembers[field] = true
+	return qualifier, true
 }

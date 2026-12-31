@@ -81,37 +81,41 @@ func (t *Type) ModulePath() string {
 
 // NewModuleNamespace uses a closed record layout for heterogeneous exports.
 // The name is diagnostic metadata; identity is per checked module snapshot.
-func NewModuleNamespace(path string, fields []Field) (*Type,error) {
-	return NewModuleNamespaceWithTypes(path,fields,nil)
+func NewModuleNamespace(path string, fields []Field) (*Type, error) {
+	return NewModuleNamespaceWithTypes(path, fields, nil)
 }
 
 // ExportedType identifies a closed descriptor, nominal family or interface contract.
 // It is never stored as a runtime object or an executable namespace field.
 type ExportedType struct {
-	Closed *Type
-	Generic *Nominal
+	Closed   *Type
+	Generic  *Nominal
 	Contract *Interface // public constraint, never a value type
-	Owned bool // nominal declaration belongs to this source unit
+	Owned    bool       // nominal declaration belongs to this source unit
 }
 
-func NewModuleNamespaceWithTypes(path string,fields []Field, exported map[string]ExportedType) (*Type,error) {
-	return NewModuleNamespaceWithMembers(path,fields,exported,ModuleMembers{})
+func NewModuleNamespaceWithTypes(path string, fields []Field, exported map[string]ExportedType) (*Type, error) {
+	return NewModuleNamespaceWithMembers(path, fields, exported, ModuleMembers{})
 }
 
-func NewModuleNamespaceWithMembers(path string,fields []Field,exported map[string]ExportedType,members ModuleMembers) (*Type,error) {
-	layout,err:=NewStruct(modulePrefix+path,fields)
-	if err!=nil {return nil,err}
-	for name,entry:=range exported {
-		_,_,value:=layout.FieldIndex(name)
+func NewModuleNamespaceWithMembers(path string, fields []Field, exported map[string]ExportedType, members ModuleMembers) (*Type, error) {
+	layout, err := NewStruct(modulePrefix+path, fields)
+	if err != nil {
+		return nil, err
+	}
+	for name, entry := range exported {
+		_, _, value := layout.FieldIndex(name)
 		if name == "" || value || !entry.valid() {
 			return nil, fmt.Errorf("invalid or duplicate exported type %s", name)
 		}
 	}
-	layout.moduleNamespace=true
-	layout.moduleTypes=maps.Clone(exported)
-	if err:=layout.validateModuleMembers(members);err!=nil {return nil,err}
-	layout.moduleMembers=members.clone()
-	return layout,nil
+	layout.moduleNamespace = true
+	layout.moduleTypes = maps.Clone(exported)
+	if err := layout.validateModuleMembers(members); err != nil {
+		return nil, err
+	}
+	layout.moduleMembers = members.clone()
+	return layout, nil
 }
 
 func (entry ExportedType) valid() bool {
@@ -126,18 +130,26 @@ func (entry ExportedType) valid() bool {
 
 func (entry ExportedType) descriptorCount() int {
 	count := 0
-	if entry.Closed != nil { count++ }
-	if entry.Generic != nil { count++ }
-	if entry.Contract != nil { count++ }
+	if entry.Closed != nil {
+		count++
+	}
+	if entry.Generic != nil {
+		count++
+	}
+	if entry.Contract != nil {
+		count++
+	}
 	return count
 }
 
-func (t *Type) ExportedType(name string) (ExportedType,bool) {
-	if !t.IsModuleNamespace() {return ExportedType{},false}
-	entry,ok:=t.moduleTypes[name]
-	return entry,ok
+func (t *Type) ExportedType(name string) (ExportedType, bool) {
+	if !t.IsModuleNamespace() {
+		return ExportedType{}, false
+	}
+	entry, ok := t.moduleTypes[name]
+	return entry, ok
 }
 
 func (t *Type) IsModuleNamespace() bool {
-	return t.Kind()==Struct && t.moduleNamespace
+	return t.Kind() == Struct && t.moduleNamespace
 }

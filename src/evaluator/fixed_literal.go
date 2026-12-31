@@ -8,8 +8,8 @@ import (
 
 // FixedLiteralValue materializes the already checked value without parsing.
 func FixedLiteralValue(node *ast.FixedLiteral) object.Object {
-	if types.Equal(node.Descriptor,types.F32) {
+	if types.Equal(node.Descriptor, types.F32) {
 		return checkedFloat32(node.Float)
 	}
-	return checkedFixedInteger(node.Descriptor,node.Integer)
+	return checkedFixedInteger(node.Descriptor, node.Integer)
 }

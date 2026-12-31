@@ -22,13 +22,13 @@ func (c *checker) bindDestructure(pattern *ast.Pattern, typ *types.Type, special
 	switch pattern.Kind {
 	case ast.BindingPattern:
 		if specialize && typ.Kind() == types.Quantified {
-			typ = c.instantiate(typ,pattern.Span())
+			typ = c.instantiate(typ, pattern.Span())
 		}
 		c.bind(pattern.Name, typ)
 	case ast.TuplePattern:
 		c.bindTupleFields(pattern, typ, specialize)
 	case ast.StructPattern:
-		c.bindStructFields(pattern,typ,specialize)
+		c.bindStructFields(pattern, typ, specialize)
 	case ast.LiteralPattern:
 		c.require(typ, types.UnitType, pattern.Span())
 		c.note(pattern.Literal, types.UnitType)

@@ -29,8 +29,8 @@ type counters struct {
 }
 
 type signature struct {
-	known bool
-	modes []ArgumentMode
+	known  bool
+	modes  []ArgumentMode
 	result *signature // immutable callable result annotation, if present
 }
 
@@ -38,14 +38,14 @@ type signature struct {
 // It is separate from runtime state; an engine must choose when to commit
 // Next (including reconciliation after partial runtime failure).
 type State struct {
-	names      map[ast.Symbol]BindingID
-	builtins   map[string]BindingID // immutable after NewState
-	bindings   map[BindingID]Binding
-	signatures map[BindingID]signature
-	typeShapes map[string]annotationShape
+	names            map[ast.Symbol]BindingID
+	builtins         map[string]BindingID // immutable after NewState
+	bindings         map[BindingID]Binding
+	signatures       map[BindingID]signature
+	typeShapes       map[string]annotationShape
 	interfaceMethods map[string]bool
-	ids        counters
-	rootSlots  int
+	ids              counters
+	rootSlots        int
 }
 
 func NewState(options Options) *State {
@@ -53,13 +53,13 @@ func NewState(options Options) *State {
 	slices.Sort(names)
 	names = slices.Compact(names)
 	s := &State{
-		names:      make(map[ast.Symbol]BindingID),
-		builtins:   make(map[string]BindingID, len(names)),
-		bindings:   make(map[BindingID]Binding, len(names)+len(options.Externals)),
-		signatures: make(map[BindingID]signature, len(names)),
-		typeShapes: make(map[string]annotationShape),
-		interfaceMethods:make(map[string]bool),
-		ids:        counters{frame: rootFrameID, scope: rootScopeID},
+		names:            make(map[ast.Symbol]BindingID),
+		builtins:         make(map[string]BindingID, len(names)),
+		bindings:         make(map[BindingID]Binding, len(names)+len(options.Externals)),
+		signatures:       make(map[BindingID]signature, len(names)),
+		typeShapes:       make(map[string]annotationShape),
+		interfaceMethods: make(map[string]bool),
+		ids:              counters{frame: rootFrameID, scope: rootScopeID},
 	}
 	for _, name := range names {
 		s.addBuiltin(name)
@@ -99,7 +99,7 @@ func (s *State) copy() *State {
 	out.names = maps.Clone(s.names)
 	out.signatures = maps.Clone(s.signatures)
 	out.typeShapes = maps.Clone(s.typeShapes)
-	out.interfaceMethods=maps.Clone(s.interfaceMethods)
+	out.interfaceMethods = maps.Clone(s.interfaceMethods)
 	return &out
 }
 
