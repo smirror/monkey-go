@@ -28,7 +28,7 @@ func TestConstantTypes(t *testing.T) {
 		{"const a=2; let f=fn()->i64{const b=a+1; b}; f()", "i64"},
 		{"let twice=macro(x){x+x}; const a=twice(21); a", "i64"},
 	} {
-		t.Run(tc.source,func(t *testing.T){checkType(t,tc.source,tc.want)})
+		t.Run(tc.source, func(t *testing.T) { checkType(t, tc.source, tc.want) })
 	}
 }
 
@@ -60,31 +60,35 @@ func TestConstantRejections(t *testing.T) {
 		{"const a=[]", "cannot infer const type"},
 		{"let f=fn(x:i64)->i64{const a=x;a}; f(1)", "previously declared constants"},
 	} {
-		t.Run(tc.source,func(t *testing.T){reject(t,tc.source,tc.want)})
+		t.Run(tc.source, func(t *testing.T) { reject(t, tc.source, tc.want) })
 	}
 }
 
 func TestConstantExpansionLimits(t *testing.T) {
 	var source strings.Builder
 	source.WriteString("const a0=[1];")
-	for i:=1;i<=16;i++ {
-		fmt.Fprintf(&source,"const a%d=[a%d,a%d];",i,i-1,i-1)
+	for i := 1; i <= 16; i++ {
+		fmt.Fprintf(&source, "const a%d=[a%d,a%d];", i, i-1, i-1)
 	}
-	reject(t,source.String(),"evaluation limit")
-	reject(t,"const huge=\""+strings.Repeat("x",65537)+"\";","constant string exceeds evaluation limit")
+	reject(t, source.String(), "evaluation limit")
+	reject(t, "const huge=\""+strings.Repeat("x", 65537)+"\";", "constant string exceeds evaluation limit")
 }
 
 func TestFoldedConstantIsCopiedForEachConsumer(t *testing.T) {
 	s := engine.NewTypeSession()
-	r := s.Analyze("constant.mk","const a=[1+2,4];")
-	if r.Next==nil { t.Fatal(r.Diagnostics) }
-	node:=r.Analysis.Program.Statements[0].(*ast.LetStatement)
-	first,ok:=r.ConstantInitializer(node)
-	if !ok { t.Fatal("missing folded value") }
-	array:=first.(*ast.ArrayLiteral)
-	array.Elements[0].(*ast.IntegerLiteral).Value=99
-	second,ok:=r.ConstantInitializer(node)
-	if !ok || second.(*ast.ArrayLiteral).Elements[0].(*ast.IntegerLiteral).Value!=3 {
+	r := s.Analyze("constant.mk", "const a=[1+2,4];")
+	if r.Next == nil {
+		t.Fatal(r.Diagnostics)
+	}
+	node := r.Analysis.Program.Statements[0].(*ast.LetStatement)
+	first, ok := r.ConstantInitializer(node)
+	if !ok {
+		t.Fatal("missing folded value")
+	}
+	array := first.(*ast.ArrayLiteral)
+	array.Elements[0].(*ast.IntegerLiteral).Value = 99
+	second, ok := r.ConstantInitializer(node)
+	if !ok || second.(*ast.ArrayLiteral).Elements[0].(*ast.IntegerLiteral).Value != 3 {
 		t.Fatal("folded constant storage leaked to caller")
 	}
 }

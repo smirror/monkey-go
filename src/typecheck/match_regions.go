@@ -9,12 +9,12 @@ import (
 // by WildcardPattern; only a binder/wildcard can cover that entire region.
 // Nested tags partition their payload recursively.
 type matchRegion struct {
-	tag   ast.PatternKind
-	typ   *types.Type
-	child *matchRegion
-	variant string // nominal enum tag
-	fields [][]matchRegion // product of independent positional regions
-	exact string // a finite scalar value, empty for an open domain
+	tag      ast.PatternKind
+	typ      *types.Type
+	child    *matchRegion
+	variant  string          // nominal enum tag
+	fields   [][]matchRegion // product of independent positional regions
+	exact    string          // a finite scalar value, empty for an open domain
 	excluded map[string]bool
 	deferred bool // a recursive domain, expanded only when a nested pattern inspects it
 }
@@ -36,7 +36,7 @@ func (b regionBuilder) regions(typ *types.Type) []matchRegion {
 	// The type checker has already validated recursive inhabitance.
 	// A binder consumes this whole domain; a structured pattern expands
 	// it only as far as needed, so finite source patterns always terminate.
-	b[typ.ID()]=[]matchRegion{{tag:ast.WildcardPattern,typ:typ,deferred:true}}
+	b[typ.ID()] = []matchRegion{{tag: ast.WildcardPattern, typ: typ, deferred: true}}
 	regions := b.build(typ)
 	b[typ.ID()] = regions
 	return regions
@@ -112,8 +112,8 @@ func splitMatchRegions(regions []matchRegion, pattern *ast.Pattern) (matched, re
 
 func splitMatchRegion(region matchRegion, pattern *ast.Pattern) (matched, remaining []matchRegion) {
 	single := []matchRegion{region}
-	if region.deferred&&pattern.Kind!=ast.WildcardPattern&&pattern.Kind!=ast.BindingPattern{
-		return splitMatchRegions(matchRegions(region.typ),pattern)
+	if region.deferred && pattern.Kind != ast.WildcardPattern && pattern.Kind != ast.BindingPattern {
+		return splitMatchRegions(matchRegions(region.typ), pattern)
 	}
 	switch pattern.Kind {
 	case ast.WildcardPattern, ast.BindingPattern:
@@ -125,7 +125,7 @@ func splitMatchRegion(region matchRegion, pattern *ast.Pattern) (matched, remain
 	case ast.EnumPattern:
 		return splitEnumRegion(region, pattern)
 	case ast.StructPattern:
-		return splitStructRegion(region,pattern)
+		return splitStructRegion(region, pattern)
 	}
 	if region.tag != pattern.Kind {
 		return nil, single

@@ -24,17 +24,17 @@ const (
 // Pattern is a distinct syntax tree, never an evaluated expression.
 type Pattern struct {
 	SourceLocation
-	Token   token.Token
-	Kind    PatternKind
-	Name    *Identifier
-	Payload *Pattern
-	Literal Expression // parser-validated scalar literal only
-	Elements []*Pattern // positional tuple or enum payload patterns
-	EnumType *TypeExpression
-	Variant token.Token
-	EnumLayout *types.Type // resolved on checked executable copy only
-	StructType *TypeExpression
-	FieldNames []token.Token // parallel to Elements
+	Token        token.Token
+	Kind         PatternKind
+	Name         *Identifier
+	Payload      *Pattern
+	Literal      Expression // parser-validated scalar literal only
+	Elements     []*Pattern // positional tuple or enum payload patterns
+	EnumType     *TypeExpression
+	Variant      token.Token
+	EnumLayout   *types.Type // resolved on checked executable copy only
+	StructType   *TypeExpression
+	FieldNames   []token.Token // parallel to Elements
 	StructLayout *types.Type
 }
 
@@ -57,11 +57,15 @@ func (p *Pattern) String() string {
 		}
 		return variantString(p.EnumType.String(), p.Variant.Literal, items)
 	case SomePattern, OkPattern, ErrPattern:
-		name:=p.Token.Literal
-		if p.EnumType!=nil {name=p.EnumType.String()+"."+name}
+		name := p.Token.Literal
+		if p.EnumType != nil {
+			name = p.EnumType.String() + "." + name
+		}
 		return name + "(" + p.Payload.String() + ")"
 	case NonePattern:
-		if p.EnumType!=nil {return p.EnumType.String()+"."+p.Token.Literal}
+		if p.EnumType != nil {
+			return p.EnumType.String() + "." + p.Token.Literal
+		}
 		return p.Token.Literal
 	default:
 		return p.Token.Literal
@@ -81,7 +85,7 @@ func (p *Pattern) Binders() []*Identifier {
 
 type MatchArm struct {
 	Pattern *Pattern
-	Guard Expression // optional Bool after a successful pattern
+	Guard   Expression // optional Bool after a successful pattern
 	Body    *BlockStatement
 }
 
@@ -98,14 +102,18 @@ func (m *MatchExpression) String() string {
 	arms := make([]string, len(m.Arms))
 	for i, arm := range m.Arms {
 		prefix := arm.Pattern.String()
-		if arm.Guard != nil { prefix += " if " + arm.Guard.String() }
+		if arm.Guard != nil {
+			prefix += " if " + arm.Guard.String()
+		}
 		arms[i] = prefix + " => {" + arm.Body.String() + "}"
 	}
 	return "match " + m.Subject.String() + " {" + strings.Join(arms, ", ") + "}"
 }
 
-func structPatternString(p *Pattern)string{
-	items:=make([]string,len(p.Elements))
-	for i,element:=range p.Elements{items[i]=p.FieldNames[i].Literal+": "+element.String()}
-	return p.StructType.String()+" {"+strings.Join(items,", ")+"}"
+func structPatternString(p *Pattern) string {
+	items := make([]string, len(p.Elements))
+	for i, element := range p.Elements {
+		items[i] = p.FieldNames[i].Literal + ": " + element.String()
+	}
+	return p.StructType.String() + " {" + strings.Join(items, ", ") + "}"
 }

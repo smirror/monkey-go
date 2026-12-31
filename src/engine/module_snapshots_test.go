@@ -1,8 +1,8 @@
 package engine
 
 import (
-	"testing"
 	"slices"
+	"testing"
 
 	"monkey-go/src/fileio"
 	"monkey-go/src/types"

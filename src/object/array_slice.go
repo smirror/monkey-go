@@ -26,7 +26,7 @@ func (a *Array) Slice(start, stop int64) *Array {
 }
 
 type arraySliceStorage struct {
-	base arrayStorage
+	base           arrayStorage
 	offset, length int
 }
 
@@ -52,12 +52,12 @@ func (s *arraySliceStorage) Copy() []Object {
 }
 
 func copyStorageRange(storage arrayStorage, offset, length int) []Object {
-	if bulk,ok:=storage.(interface{copyRange(int,int)[]Object});ok{
-		return bulk.copyRange(offset,length)
+	if bulk, ok := storage.(interface{ copyRange(int, int) []Object }); ok {
+		return bulk.copyRange(offset, length)
 	}
 	values := make([]Object, length)
 	for i := range values {
-		values[i], _ = storage.At(int64(offset+i))
+		values[i], _ = storage.At(int64(offset + i))
 	}
 	return values
 }
@@ -84,5 +84,5 @@ func (s *arraySliceStorage) Push(value Object) (arrayStorage, bool) {
 	if !ok {
 		return nil, false
 	}
-	return &arraySliceStorage{base: base, offset: s.offset, length: s.length+1}, true
+	return &arraySliceStorage{base: base, offset: s.offset, length: s.length + 1}, true
 }

@@ -158,11 +158,13 @@ func (c *checker) let(node *ast.LetStatement, ret *returns) *types.Type {
 	if expected != nil {
 		actual = expected
 	} else if node.Mutable && actual.Kind() == types.Quantified {
-		actual = c.instantiate(actual,node.Value.Span())
+		actual = c.instantiate(actual, node.Value.Span())
 		c.note(node.Value, actual)
 	}
 	c.bind(node.Name, actual)
-	if c.result.Analysis.RootModuleImports[node] && actual.IsModuleNamespace() {c.activateModule(actual,node)}
+	if c.result.Analysis.RootModuleImports[node] && actual.IsModuleNamespace() {
+		c.activateModule(actual, node)
+	}
 	return actual
 }
 
@@ -217,7 +219,7 @@ func (c *checker) forLoop(node *ast.ForInStatement, ret *returns) *types.Type {
 	iterable := c.expression(node.Iterable, nil, ret)
 	var element *types.Type
 	switch iterable.Kind() {
-	case types.Array,types.Iterator:
+	case types.Array, types.Iterator:
 		element = iterable.Arguments()[0]
 	case types.Range:
 		element = types.I64
@@ -241,7 +243,6 @@ func (c *checker) forLoop(node *ast.ForInStatement, ret *returns) *types.Type {
 	}
 	return types.UnitType
 }
-
 
 func (c *checker) declarationOrControl(node ast.Statement, ret *returns) *types.Type {
 	switch n := node.(type) {

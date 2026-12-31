@@ -90,9 +90,13 @@ func (c *indexCursor) absent() object.Object {
 
 // Leave the missing lookup on the stack and skip all endpoint code.
 func (m *machine) guardSlice(target uint32) *object.Error {
-	if len(m.stack) == 0 { return invalid("missing slice receiver") }
+	if len(m.stack) == 0 {
+		return invalid("missing slice receiver")
+	}
 	if value, ok := m.stack[len(m.stack)-1].(*object.Option); ok {
-		if _, present := value.Get(); !present { m.pc = int(target) }
+		if _, present := value.Get(); !present {
+			m.pc = int(target)
+		}
 	}
 	return nil
 }

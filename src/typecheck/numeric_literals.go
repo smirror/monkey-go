@@ -41,44 +41,48 @@ func prefixHint(node *ast.PrefixExpression, expected *types.Type) *types.Type {
 	return nil
 }
 
-func (c *checker) fixedLiteral(node ast.Expression, expected *types.Type) (*types.Type,bool) {
-	value,err:=literalfit.Fixed(node,expected)
-	if err!=nil {
-		c.errorAt(node.Span(),"%s",err.Error())
-		return nil,true
+func (c *checker) fixedLiteral(node ast.Expression, expected *types.Type) (*types.Type, bool) {
+	value, err := literalfit.Fixed(node, expected)
+	if err != nil {
+		c.errorAt(node.Span(), "%s", err.Error())
+		return nil, true
 	}
-	if value==nil {
-		return nil,false
+	if value == nil {
+		return nil, false
 	}
-	if prefix,ok:=node.(*ast.PrefixExpression);ok {
+	if prefix, ok := node.(*ast.PrefixExpression); ok {
 		// A signed literal is checked as a whole. In particular the
 		// positive magnitude of the i32 minimum need not fit i32.
-		c.expression(prefix.Right,nil,nil)
+		c.expression(prefix.Right, nil, nil)
 	}
-	return expected,true
+	return expected, true
 }
 
 func (c *checker) floatLiteral(node *ast.FloatLiteral, expected *types.Type) *types.Type {
-	if typ,handled:=c.fixedLiteral(node,expected);handled {
+	if typ, handled := c.fixedLiteral(node, expected); handled {
 		return typ
 	}
 	return types.F64
 }
 
 func numericOperandHint(expr ast.Expression, other *types.Type) *types.Type {
-	if fitsDefinedLiteral(expr,other){return other}
+	if fitsDefinedLiteral(expr, other) {
+		return other
+	}
 	if types.FixedNumeric(other) && literalfit.NumericLiteral(expr) {
 		return other
 	}
 	return nil
 }
 
-func (c *checker) wideLiteral(node ast.Expression,expected *types.Type) *types.Type {
-	target:=expected
-	if !types.RuntimeNumeric(target) {target=types.I64}
-	_,err:=literalfit.MaterializeWide(node,target)
-	if err!=nil {
-		c.errorAt(node.Span(),"%s",err.Error())
+func (c *checker) wideLiteral(node ast.Expression, expected *types.Type) *types.Type {
+	target := expected
+	if !types.RuntimeNumeric(target) {
+		target = types.I64
+	}
+	_, err := literalfit.MaterializeWide(node, target)
+	if err != nil {
+		c.errorAt(node.Span(), "%s", err.Error())
 		return nil
 	}
 	return target
@@ -87,11 +91,17 @@ func (c *checker) wideLiteral(node ast.Expression,expected *types.Type) *types.T
 // Explicit conversions and literal patterns can use a wide integer
 // literal's exact value without changing the ordinary i64 default.
 func wideLiteralHint(node ast.Expression) *types.Type {
-	if !literalfit.WideLiteral(node) {return nil}
-	value,ok:=literalfit.IntegerValue(node)
-	if !ok {return nil}
-	for _,typ:=range []*types.Type{types.I64,types.I128,types.U128} {
-		if types.IntegerFitsBig(typ,value) {return typ}
+	if !literalfit.WideLiteral(node) {
+		return nil
+	}
+	value, ok := literalfit.IntegerValue(node)
+	if !ok {
+		return nil
+	}
+	for _, typ := range []*types.Type{types.I64, types.I128, types.U128} {
+		if types.IntegerFitsBig(typ, value) {
+			return typ
+		}
 	}
 	return nil
 }

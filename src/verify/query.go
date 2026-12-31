@@ -11,12 +11,12 @@ import (
 )
 
 type Options struct {
-	Function string
-	Requires string // optional predicate with the same parameter types
-	Ensures  string // optional predicate with parameters followed by the result
-	Prove    bool   // require a Bool result to be true
-	MaxRecursionDepth int // zero rejects recursion; positive bounds active frames per function
-	MaxLoopIterations int // zero rejects loops; positive bounds iterations per invocation
+	Function          string
+	Requires          string // optional predicate with the same parameter types
+	Ensures           string // optional predicate with parameters followed by the result
+	Prove             bool   // require a Bool result to be true
+	MaxRecursionDepth int    // zero rejects recursion; positive bounds active frames per function
+	MaxLoopIterations int    // zero rejects loops; positive bounds iterations per invocation
 }
 
 type Input struct {
@@ -44,69 +44,75 @@ type function struct {
 
 type encoder struct {
 	*proofUnit
-	units []*proofUnit
-	witnesses []checkedWitness
-	declaringInputs bool
-	unpacked ast.Expression
-	payloadType *types.Type
-	active map[*ast.FunctionLiteral]int
-	refinements map[*ast.FunctionLiteral][]*boundaryRule
-	maxRecursionDepth int
-	maxLoopIterations int
-	induction *inductionProof
-	inductiveLoop bool
-	out strings.Builder
-	next, budget int
-	usesFloat, usesBits bool
-	tensorFunctions bool
+	units                       []*proofUnit
+	witnesses                   []checkedWitness
+	declaringInputs             bool
+	unpacked                    ast.Expression
+	payloadType                 *types.Type
+	active                      map[*ast.FunctionLiteral]int
+	refinements                 map[*ast.FunctionLiteral][]*boundaryRule
+	maxRecursionDepth           int
+	maxLoopIterations           int
+	induction                   *inductionProof
+	inductiveLoop               bool
+	out                         strings.Builder
+	next, budget                int
+	usesFloat, usesBits         bool
+	tensorFunctions             bool
 	textFunctions, trimFunction bool
-	caseSources map[string]string
-	knownText map[string]string
-	knownShapes map[string][]int
-	mapSupports map[string]*mapSupport
-	mapOrderDeclared bool
-	layouts map[types.ID]layout
-	registering map[types.ID]int
-	pending []pendingLayout
-	substitution map[types.ID]*types.Type
-	propagation *propagationFlow
-	controlResult *types.Type
-	loopTargets []loopTarget
+	caseSources                 map[string]string
+	knownText                   map[string]string
+	knownShapes                 map[string][]int
+	mapSupports                 map[string]*mapSupport
+	mapOrderDeclared            bool
+	layouts                     map[types.ID]layout
+	registering                 map[types.ID]int
+	pending                     []pendingLayout
+	substitution                map[types.ID]*types.Type
+	propagation                 *propagationFlow
+	controlResult               *types.Type
+	loopTargets                 []loopTarget
 }
 
 // Build checks only the named function and its supported callees, assuming
 // their declarations have been reached. Every call and arithmetic operation
 // is modeled, including failures in intermediate expressions.
 func Build(checked *typecheck.Result, options Options) (Query, error) {
-	return BuildWithModules(checked,options,nil)
+	return BuildWithModules(checked, options, nil)
 }
 
 // BuildWithModules expands checked dependency bodies under the same
 // assumption that declarations and module initialization have completed.
 func BuildWithModules(checked *typecheck.Result, options Options, snapshots []typecheck.ModuleSnapshot) (Query, error) {
-	e, err := newEncoder(checked,options,snapshots)
-	if err != nil { return Query{},err }
+	e, err := newEncoder(checked, options, snapshots)
+	if err != nil {
+		return Query{}, err
+	}
 	return e.build(options)
 }
 
-func newEncoder(checked *typecheck.Result, options Options, snapshots []typecheck.ModuleSnapshot) (*encoder,error) {
-	if !acceptedUnit(checked){
+func newEncoder(checked *typecheck.Result, options Options, snapshots []typecheck.ModuleSnapshot) (*encoder, error) {
+	if !acceptedUnit(checked) {
 		return nil, fmt.Errorf("verification requires successful static analysis")
 	}
-	if err:=options.validate();err!=nil{return nil,err}
+	if err := options.validate(); err != nil {
+		return nil, err
+	}
 	e := encoder{
-		proofUnit:newProofUnit(checked),
+		proofUnit:   newProofUnit(checked),
 		knownShapes: make(map[string][]int),
 		mapSupports: make(map[string]*mapSupport),
-		active: make(map[*ast.FunctionLiteral]int), budget: 4096,
+		active:      make(map[*ast.FunctionLiteral]int), budget: 4096,
 		maxRecursionDepth: options.MaxRecursionDepth,
 		maxLoopIterations: options.MaxLoopIterations,
 	}
-	if err:=e.linkModules(snapshots);err!=nil{return nil,err}
-	return &e,nil
+	if err := e.linkModules(snapshots); err != nil {
+		return nil, err
+	}
+	return &e, nil
 }
 
-func(options Options)validate()error{
+func (options Options) validate() error {
 	if options.Function == "" {
 		return fmt.Errorf("a verification function is required")
 	}
@@ -119,17 +125,27 @@ func(options Options)validate()error{
 	return nil
 }
 
-func(e *encoder)build(options Options)(Query,error){
+func (e *encoder) build(options Options) (Query, error) {
 	target, err := e.lookup(options.Function)
-	if err != nil { return Query{}, err }
+	if err != nil {
+		return Query{}, err
+	}
 	args, inputs, err := e.declareInputs(target)
-	if err != nil { return Query{}, err }
+	if err != nil {
+		return Query{}, err
+	}
 	pre, err := e.precondition(target, options, args)
-	if err != nil { return Query{}, err }
+	if err != nil {
+		return Query{}, err
+	}
 	body, err := e.apply(target, args)
-	if err != nil { return Query{}, err }
+	if err != nil {
+		return Query{}, err
+	}
 	post, err := e.postcondition(target, options, args, body)
-	if err != nil { return Query{}, err }
+	if err != nil {
+		return Query{}, err
+	}
 	bad := app("or", app("not", pre.safe), app("and", pre.value,
 		app("not", app("and", body.safe, post.safe, post.value))))
 	return e.query(bad, inputs), nil
@@ -146,20 +162,31 @@ func (e *encoder) logic() string {
 }
 
 func (e *proofUnit) collectFunctions() {
-	add:=func(binding *ast.Identifier,fn *ast.FunctionLiteral){
-		id:=e.analysis.Declarations[binding]
-		if id!=0{e.functions[id]=function{e,fn,e.analysis.BindingTypes[id]}}
+	add := func(binding *ast.Identifier, fn *ast.FunctionLiteral) {
+		id := e.analysis.Declarations[binding]
+		if id != 0 {
+			e.functions[id] = function{e, fn, e.analysis.BindingTypes[id]}
+		}
 	}
-	for _,stmt:=range e.analysis.Program.Statements{
-		switch decl:=stmt.(type){
+	for _, stmt := range e.analysis.Program.Statements {
+		switch decl := stmt.(type) {
 		case *ast.LetStatement:
-			if decl.Constant{e.constants[e.analysis.Declarations[decl.Name]]=decl;continue}
-			if decl.Mutable{continue}
-			if fn,ok:=decl.Value.(*ast.FunctionLiteral);ok{add(decl.Name,fn)}
+			if decl.Constant {
+				e.constants[e.analysis.Declarations[decl.Name]] = decl
+				continue
+			}
+			if decl.Mutable {
+				continue
+			}
+			if fn, ok := decl.Value.(*ast.FunctionLiteral); ok {
+				add(decl.Name, fn)
+			}
 		case *ast.MethodStatement:
-			add(decl.Binding,decl.Function)
+			add(decl.Binding, decl.Function)
 		case *ast.ImplStatement:
-			for _,method:=range decl.Methods{add(method.Binding,method.Function)}
+			for _, method := range decl.Methods {
+				add(method.Binding, method.Function)
+			}
 		}
 	}
 }
@@ -179,13 +206,19 @@ func scalar(t *types.Type) bool {
 }
 
 func sortOf(t *types.Type) string {
-	if definedScalar(t) { t=types.ScalarBase(t) }
+	if definedScalar(t) {
+		t = types.ScalarBase(t)
+	}
 	switch t.Kind() {
-	case types.Boolean: return "Bool"
+	case types.Boolean:
+		return "Bool"
 	case types.Float:
-		if types.Equal(t,types.F32) {return "(_ FloatingPoint 8 24)"}
+		if types.Equal(t, types.F32) {
+			return "(_ FloatingPoint 8 24)"
+		}
 		return "(_ FloatingPoint 11 53)"
-	default: return "Int"
+	default:
+		return "Int"
 	}
 }
 
@@ -194,27 +227,39 @@ func (e *encoder) signature(fn function) error {
 		len(fn.typ.Parameters()) != len(fn.node.Parameters) {
 		return fmt.Errorf("only monomorphic functions are supported")
 	}
-	if err := e.register(fn.typ.Arguments()[0]); err != nil { return err }
+	if err := e.register(fn.typ.Arguments()[0]); err != nil {
+		return err
+	}
 	for i, param := range fn.typ.Parameters() {
 		if param.ByName || fn.node.Parameters[i].Mutable {
 			return fmt.Errorf("only immutable eager parameters are supported")
 		}
-		if err := e.register(param.Type); err != nil { return err }
+		if err := e.register(param.Type); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
 func (e *encoder) declareInputs(fn function) ([]term, []Input, error) {
-	if err:=e.registerInputs(fn);err!=nil{return nil,nil,err}
-	if err := e.signature(fn); err != nil { return nil, nil, err }
+	if err := e.registerInputs(fn); err != nil {
+		return nil, nil, err
+	}
+	if err := e.signature(fn); err != nil {
+		return nil, nil, err
+	}
 	var args []term
 	var inputs []Input
 	for i, param := range fn.typ.Parameters() {
 		symbol := fmt.Sprintf("p%d", i)
 		fmt.Fprintf(&e.out, "(declare-const %s %s)\n", symbol, e.sort(param.Type))
 		valid, err := e.valid(param.Type, symbol)
-		if err != nil { return nil, nil, err }
-		if valid != "true" { fmt.Fprintf(&e.out, "(assert %s)\n", valid) }
+		if err != nil {
+			return nil, nil, err
+		}
+		if valid != "true" {
+			fmt.Fprintf(&e.out, "(assert %s)\n", valid)
+		}
 		args = append(args, e.mapInput(term{symbol, "true", param.Type}))
 		inputs = append(inputs, Input{fn.node.Parameters[i].Value, symbol})
 	}
@@ -223,8 +268,12 @@ func (e *encoder) declareInputs(fn function) ([]term, []Input, error) {
 
 func (e *encoder) precondition(target function, options Options, args []term) (term, error) {
 	fn, err := e.condition(target, options, false)
-	if err != nil { return term{}, err }
-	if fn.node == nil { return term{"true", "true", types.Bool}, nil }
+	if err != nil {
+		return term{}, err
+	}
+	if fn.node == nil {
+		return term{"true", "true", types.Bool}, nil
+	}
 	return e.predicate(fn, args)
 }
 
@@ -237,11 +286,17 @@ func (e *encoder) postcondition(target function, options Options, args []term, b
 		result.value = body.value
 	}
 	fn, err := e.condition(target, options, true)
-	if err != nil { return term{}, err }
-	if fn.node == nil { return result, nil }
+	if err != nil {
+		return term{}, err
+	}
+	if fn.node == nil {
+		return result, nil
+	}
 	postArgs := append(append([]term(nil), args...), body)
 	post, err := e.predicate(fn, postArgs)
-	if err != nil { return term{}, err }
+	if err != nil {
+		return term{}, err
+	}
 	return term{app("and", result.value, post.value), post.safe, types.Bool}, nil
 }
 
@@ -265,7 +320,9 @@ func (e *encoder) define(sort, value string) string {
 }
 
 func (e *encoder) result(typ *types.Type, value, safe string) term {
-	if typ.Kind()==types.Float {e.usesFloat=true}
+	if typ.Kind() == types.Float {
+		e.usesFloat = true
+	}
 	out := term{e.define(e.sort(typ), value), e.define("Bool", safe), typ}
 	// An exact alias (including a function result) preserves map support.
 	if support := e.mapSupports[value]; support != nil {
