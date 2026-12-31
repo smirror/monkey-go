@@ -137,65 +137,76 @@ func (e *encoder) index(n *ast.IndexExpression, t *types.Type, env bindings) (te
 	if err != nil {
 		return term{}, err
 	}
-	return e.readCoordinates(n, r, n.Indices(), t, env)
+	read := indexRead{node: n, indices: n.Indices(), result: t}
+	return e.readCoordinates(read, r, env)
 }
 
-func (e *encoder) readCoordinates(n ast.Node, r term, indices []ast.Expression, t *types.Type, env bindings) (term, error) {
-	if len(indices) == 0 {
-		return term{}, unsupported(n, "missing subscript coordinate")
+// A nested read consumes coordinates but keeps the original diagnostic site.
+type indexRead struct {
+	node    *ast.IndexExpression
+	indices []ast.Expression
+	result  *types.Type
+}
+
+func (e *encoder) readCoordinates(read indexRead, r term, env bindings) (term, error) {
+	if len(read.indices) == 0 {
+		return term{}, unsupported(read.node, "missing subscript coordinate")
 	}
 	if err := e.charge(); err != nil {
 		return term{}, err
 	}
 	if denseSubscript(r.typ) {
-		return e.readDense(n, r, indices, t, env)
+		return e.readDense(read, r, env)
 	}
 	if r.typ.Kind() == types.Never {
-		return e.noItem(n, indices, t, env)
+		return e.noItem(read, env)
 	}
-	index, err := e.expression(indices[0], env)
+	index, err := e.expression(read.indices[0], env)
 	if err != nil {
 		return term{}, err
 	}
 	if index.typ.Kind() == types.Never {
-		return e.noItem(n, indices[1:], t, env)
+		read.indices = read.indices[1:]
+		return e.noItem(read, env)
 	}
-	if len(indices) == 1 {
-		return e.positionalRead(n, r, indices[0], index, t, false)
+	if len(read.indices) == 1 {
+		site := lookupSite{node: read.node, result: read.result}
+		return e.positionalRead(site, r, read.indices[0], index)
 	}
-	return e.readNested(n, r, indices, index, t, env)
+	return e.readNested(read, r, index, env)
 }
 
 // A Never coordinate either exits or is skipped after a miss. Check the
 // remaining annotated syntax, but never use a dummy coordinate as an index.
-func (e *encoder) noItem(n ast.Node, remaining []ast.Expression, t *types.Type, env bindings) (term, error) {
-	for _, node := range remaining {
+func (e *encoder) noItem(read indexRead, env bindings) (term, error) {
+	for _, node := range read.indices {
 		if _, err := e.guardedExpression(node, env, "false"); err != nil {
 			return term{}, err
 		}
 	}
-	if t.Kind() == types.Never {
-		return term{"true", "false", t}, nil
+	if read.result.Kind() == types.Never {
+		return term{"true", "false", read.result}, nil
 	}
-	return e.absentRead(n, t)
+	return e.absentRead(read.node, read.result)
 }
 
-func (e *encoder) readDense(n ast.Node, r term, indices []ast.Expression, t *types.Type, env bindings) (term, error) {
-	p, err := e.directAddress(r, indices, env)
+func (e *encoder) readDense(read indexRead, r term, env bindings) (term, error) {
+	p, err := e.directAddress(r, read.indices, env)
 	if err != nil {
 		return term{}, err
 	}
 	if p.exits {
-		return e.noItem(n, nil, t, env)
+		read.indices = nil // directAddress already checked every coordinate.
+		return e.noItem(read, env)
 	}
-	return e.lookupValue(n, t, r.typ.Arguments()[0], p.present, p.item(), p.safe, false)
+	return e.lookupValue(read.node, read.result, r.typ.Arguments()[0], p.present, p.item(), p.safe, false)
 }
 
-func (e *encoder) positionalRead(n ast.Node, r term, syntax ast.Expression, index term, t *types.Type, explicit bool) (term, error) {
+func (e *encoder) positionalRead(site lookupSite, r term, syntax ast.Expression, index term) (term, error) {
 	if r.typ.Kind() == types.Tuple {
-		return e.tupleLookup(lookupSite{n, t, explicit}, r, syntax, index)
+		return e.tupleLookup(site, r, syntax, index)
 	}
-	return e.collectionLookup(lookupSite{n, t, explicit}, r, []term{index})
+	return e.collectionLookup(site, r, []term{index})
 }
 
 func intermediatePayload(n ast.Node, t *types.Type, syntax ast.Expression) (*types.Type, error) {
@@ -216,8 +227,8 @@ func intermediatePayload(n ast.Node, t *types.Type, syntax ast.Expression) (*typ
 // Use an explicit Option for the intermediate lookup, so a stored None is
 // distinct from a miss. The whole suffix, including its side effects and
 // exits, is conditional on the lookup succeeding.
-func (e *encoder) readNested(n ast.Node, r term, indices []ast.Expression, index term, t *types.Type, env bindings) (term, error) {
-	payload, err := intermediatePayload(n, r.typ, indices[0])
+func (e *encoder) readNested(read indexRead, r term, index term, env bindings) (term, error) {
+	payload, err := intermediatePayload(read.node, r.typ, read.indices[0])
 	if err != nil {
 		return term{}, err
 	}
@@ -228,12 +239,13 @@ func (e *encoder) readNested(n ast.Node, r term, indices []ast.Expression, index
 	if err = e.register(opt); err != nil {
 		return term{}, err
 	}
-	found, err := e.positionalRead(n, r, indices[0], index, opt, true)
+	site := lookupSite{node: read.node, result: opt, explicit: true}
+	found, err := e.positionalRead(site, r, read.indices[0], index)
 	if err != nil {
 		return term{}, err
 	}
 	e.requireNormal(found.safe)
-	absent, err := e.absentRead(n, t)
+	absent, err := e.absentRead(read.node, read.result)
 	if err != nil {
 		return term{}, err
 	}
@@ -241,15 +253,16 @@ func (e *encoder) readNested(n ast.Node, r term, indices []ast.Expression, index
 		// Later syntax after a statically absent Tuple slot has no annotations.
 		return absent, nil
 	}
-	return e.readSuffix(n, found, indices[1:], absent, env)
+	suffix := indexRead{node: read.node, indices: read.indices[1:], result: absent.typ}
+	return e.readSuffix(suffix, found, absent, env)
 }
 
-func (e *encoder) readSuffix(n ast.Node, found term, indices []ast.Expression, absent term, env bindings) (term, error) {
+func (e *encoder) readSuffix(suffix indexRead, found, absent term, env bindings) (term, error) {
 	l := e.layouts[found.typ.ID()]
 	present := l.test(1, found.value)
 	item := term{l.field(1, 0, found.value), "true", found.typ.Arguments()[0]}
 	scope := env.branch()
-	rest, err := e.capture(func() (term, error) { return e.readCoordinates(n, item, indices, absent.typ, scope.local) })
+	rest, err := e.capture(func() (term, error) { return e.readCoordinates(suffix, item, scope.local) })
 	if err != nil {
 		return term{}, err
 	}
