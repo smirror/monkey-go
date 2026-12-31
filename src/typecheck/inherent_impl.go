@@ -24,7 +24,7 @@ func normalizeInherentImpls(program *ast.Program, previous *State) (*ast.Program
 	if !found {
 		return program, nil
 	}
-	owners := make(map[string][]string)
+	owners := make(map[string][]ownerParameter)
 	if previous != nil {
 		for name, typ := range previous.declaredTypes {
 			if previous.ownedNominals[typ.NominalIdentity()] &&
@@ -36,9 +36,9 @@ func normalizeInherentImpls(program *ast.Program, previous *State) (*ast.Program
 		for name, family := range previous.genericTypes {
 			if previous.ownedNominals[family.ID()] {
 				params := family.Parameters()
-				names := make([]string, len(params))
+				names := make([]ownerParameter, len(params))
 				for i, p := range params {
-					names[i] = p.VariableName()
+					names[i] = ownerParameter{p.VariableName(), p.IsNatural()}
 				}
 				owners[name] = names
 			}
@@ -83,7 +83,7 @@ func normalizeInherentImpls(program *ast.Program, previous *State) (*ast.Program
 					decl := *m
 					if !m.Constant {
 						fn := *m.Value.(*ast.FunctionLiteral)
-						fn.TypeParameters = append(implicitOwnerParameters(n.Receiver.Token, names), fn.TypeParameters...)
+						fn.TypeParameters = append(implicitOwnerParameters(n.Receiver.Token, names, true), fn.TypeParameters...)
 						decl.Value = &fn
 					}
 					out.Statements = append(out.Statements, &decl)
@@ -104,20 +104,28 @@ func normalizeInherentImpls(program *ast.Program, previous *State) (*ast.Program
 	return &out, reports
 }
 
-func sourceParameterNames(params []*ast.TypeExpression) []string {
-	names := make([]string, len(params))
+type ownerParameter struct {
+	name    string
+	natural bool
+}
+
+func sourceParameterNames(params []*ast.TypeExpression) []ownerParameter {
+	names := make([]ownerParameter, len(params))
 	for i, p := range params {
-		names[i] = p.Token.Literal
+		names[i] = ownerParameter{p.Token.Literal, p.Form == ast.NaturalParameter}
 	}
 	return names
 }
 
-func implicitOwnerParameters(owner token.Token, names []string) []*ast.TypeExpression {
+func implicitOwnerParameters(owner token.Token, names []ownerParameter, binders bool) []*ast.TypeExpression {
 	var params []*ast.TypeExpression
-	for _, name := range names {
+	for _, paramName := range names {
 		tok := owner
-		tok.Literal = name
+		tok.Literal = paramName.name
 		param := &ast.TypeExpression{Token: tok, Form: ast.NamedType}
+		if binders && paramName.natural {
+			param.Form = ast.NaturalParameter
+		}
 		ast.SetSpan(param, owner.Span)
 		params = append(params, param)
 	}
@@ -130,11 +138,11 @@ func implicitImplOwner(n *ast.ImplStatement) bool {
 		len(n.ReceiverParameters) == 0
 }
 
-func inheritMethodOwner(m *ast.MethodStatement, names []string) *ast.MethodStatement {
+func inheritMethodOwner(m *ast.MethodStatement, names []ownerParameter) *ast.MethodStatement {
 	method := *m
 	receiver := *m.Receiver
-	method.ReceiverParameters = implicitOwnerParameters(receiver.Token, names)
-	receiver.Arguments = implicitOwnerParameters(receiver.Token, names)
+	method.ReceiverParameters = implicitOwnerParameters(receiver.Token, names, true)
+	receiver.Arguments = implicitOwnerParameters(receiver.Token, names, false)
 	method.Receiver = &receiver
 	binding := *m.Binding
 	binding.Value = "$method$" + receiver.String() + "." + m.Name.Literal
@@ -143,12 +151,12 @@ func inheritMethodOwner(m *ast.MethodStatement, names []string) *ast.MethodState
 	return &method
 }
 
-func inheritContractOwner(n *ast.ImplStatement, names []string) *ast.ImplStatement {
+func inheritContractOwner(n *ast.ImplStatement, names []ownerParameter) *ast.ImplStatement {
 	out := *n
 	receiver := *n.Receiver
-	receiver.Arguments = implicitOwnerParameters(receiver.Token, names)
+	receiver.Arguments = implicitOwnerParameters(receiver.Token, names, false)
 	out.Receiver = &receiver
-	out.ReceiverParameters = implicitOwnerParameters(receiver.Token, names)
+	out.ReceiverParameters = implicitOwnerParameters(receiver.Token, names, true)
 	binding := *n.Binding
 	binding.Value = "$impl$" + receiver.String() + ":" + n.Contract.String()
 	binding.Token.Literal = binding.Value

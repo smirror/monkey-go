@@ -17,7 +17,7 @@ func InstantiateWithBindings(t *Type) (*Type, map[ID]*Type) {
 	}
 	replacements := make(map[ID]*Type, len(t.bound))
 	for _, variable := range t.bound {
-		fresh := FreshVariable()
+		fresh := FreshArgument(variable)
 		fresh.constraint = variable.constraint
 		replacements[variable.ID()] = fresh
 	}
@@ -88,7 +88,7 @@ func avoidCapture(body *Type, bound []*Type, replacements map[ID]*Type) *Type {
 	renamed := make(map[ID]*Type)
 	for i, variable := range bound {
 		if captured[variable.ID()] {
-			fresh := FreshVariable()
+			fresh := FreshArgument(variable)
 			fresh.variableName = variable.variableName
 			fresh.constraint = variable.constraint
 			renamed[variable.ID()] = fresh

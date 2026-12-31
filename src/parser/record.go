@@ -21,10 +21,7 @@ func (p *Parser) parseStructDeclaration() ast.Statement {
 	if !p.expectPeek(token.LBRACE) {
 		return nil
 	}
-	fields, ok := parseNamedFields(p, func(name token.Token) (ast.StructField, bool) {
-		typ := p.parseType()
-		return ast.StructField{Name: name, Type: typ}, typ != nil
-	})
+	fields, ok := parseNamedFields(p, p.parseStructField)
 	if !ok {
 		return nil
 	}
@@ -33,6 +30,42 @@ func (p *Parser) parseStructDeclaration() ast.Statement {
 		p.nextToken()
 	}
 	return node
+}
+
+func (p *Parser) parseStructField(name token.Token) (ast.StructField, bool) {
+	field := ast.StructField{Name: name, Type: p.parseType()}
+	if field.Type == nil {
+		return field, false
+	}
+	if !p.peekTokenIs(token.IDENT) || p.peekToken.Literal != "shape" {
+		return field, true
+	}
+	p.nextToken()
+	ok := p.parseFieldShape(&field)
+	return field, ok
+}
+
+func (p *Parser) parseFieldShape(field *ast.StructField) bool {
+	if !p.expectPeek(token.LPAREN) {
+		return false
+	}
+	field.Shape = []*ast.TypeExpression{}
+	for !p.peekTokenIs(token.RPAREN) {
+		p.nextToken()
+		if !p.curTokenIs(token.INT) && !p.curTokenIs(token.IDENT) {
+			p.addError("expected natural literal or parameter in shape", p.curToken)
+			return false
+		}
+		axis := p.parseGenericArgument()
+		if axis == nil {
+			return false
+		}
+		field.Shape = append(field.Shape, axis)
+		if !p.moreListItems(token.RPAREN) {
+			break
+		}
+	}
+	return p.expectPeek(token.RPAREN)
 }
 
 func (p *Parser) parseRecordFields(node *ast.RecordLiteral) ast.Expression {

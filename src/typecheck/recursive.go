@@ -109,7 +109,11 @@ func (c *checker) defineNominalReservation(r *nominalReservations, stmt ast.Stat
 
 func (c *checker) nominalFields(n *ast.StructStatement) []types.Field {
 	fields := make([]types.Field, len(n.Fields))
+	natural := hasNaturalParameter(n.TypeParameters)
 	for i, f := range n.Fields {
+		if f.Shape != nil && !natural {
+			c.errorAt(f.Name.Span, "shape requires a struct with natural parameters")
+		}
 		fields[i] = types.Field{Name: f.Name.Literal, Type: c.annotation(f.Type)}
 	}
 	return fields

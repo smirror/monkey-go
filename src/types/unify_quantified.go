@@ -15,10 +15,11 @@ func (s *Solver) unifyQuantified(left, right *Type) error {
 	inner := make(map[ID]bool)
 	for i, x := range left.bound {
 		y := right.bound[i]
-		if !sameBound(x.constraint, y.constraint) {
+		if x.IsNatural() != y.IsNatural() || !sameBound(x.constraint, y.constraint) {
 			return mismatch(left, right)
 		}
 		v := s.NewConstrainedRigidVariable(x.VariableName(), x.constraint)
+		v.naturalVariable = x.naturalVariable
 		a[x.ID()], b[y.ID()] = v, v
 		inner[v.ID()] = true
 	}
