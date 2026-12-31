@@ -33,7 +33,10 @@ func TestEditCheckerKey(t *testing.T) {
 			checkedEdit(t, &c, req)
 			damage(c.last)
 			a := checkedEdit(t, &c, req)
-			if a.Work.Fallback == "" || len(a.Work.Checked) != 5 || a.Identical {
+			if a.Work.Fallback == "" {
+				t.Fatal("missing invalidation reason")
+			}
+			if len(a.Work.Checked) != 5 || a.Identical {
 				t.Fatal(a.Work)
 			}
 		})

@@ -63,11 +63,7 @@ func (s *EditSession) execute(entry string, a engine.EditAnalysis, stats *EditSt
 	if len(a.Diagnostics) != 0 {
 		return editFailure(a.Diagnostics)
 	}
-	order := make([]string, 0, len(a.Modules)+1)
-	for _, m := range a.Modules {
-		order = append(order, m.Layout.ModulePath())
-	}
-	order = append(order, entry)
+	order := compileOrder(entry, a.Modules)
 	if a.Identical && s.intact() {
 		stats.ReusedCode = order
 		stats.ReusedBodies = len(s.program.Functions)
@@ -82,6 +78,14 @@ func (s *EditSession) execute(entry string, a engine.EditAnalysis, stats *EditSt
 		*s = EditSession{}
 	}
 	return observedValue(a.Root, result)
+}
+
+func compileOrder(entry string, modules []engine.CheckedModuleSnapshot) []string {
+	order := make([]string, 0, len(modules)+1)
+	for _, m := range modules {
+		order = append(order, m.Layout.ModulePath())
+	}
+	return append(order, entry)
 }
 
 func observedValue(root *typecheck.Result, result vm.Result) EditResult {

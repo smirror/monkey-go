@@ -111,7 +111,10 @@ func TestEditRuntimePosition(t *testing.T) {
 	files["leaf.mk"] = `fn scale(x:i64)->i64 { x / (x-x) }; {"scale":scale}`
 	for line := 1; line <= 2; line++ {
 		r := compareEdit(t, &s, files)
-		if len(r.Diagnostics) == 0 || r.Diagnostics[0].Span.Start.Line != line || prior != s.program {
+		if prior != s.program {
+			t.Fatal("runtime error replaced the last successful program")
+		}
+		if len(r.Diagnostics) == 0 || r.Diagnostics[0].Span.Start.Line != line {
 			t.Fatal(r)
 		}
 		files["leaf.mk"] = "// moved\n" + files["leaf.mk"]
@@ -136,7 +139,10 @@ func TestEditImageInvalidation(t *testing.T) {
 		t.Fatal("bad version accepted")
 	}
 	r = s.Run(EditRequest{Entry: "main.mk", Files: files, Configuration: "different"})
-	if len(r.Stats.Checked) != 5 || len(r.Stats.Compiled) != 5 || r.Value != "32" {
+	if r.Value != "32" {
+		t.Fatal(r)
+	}
+	if len(r.Stats.Checked) != 5 || len(r.Stats.Compiled) != 5 {
 		t.Fatal(r)
 	}
 }

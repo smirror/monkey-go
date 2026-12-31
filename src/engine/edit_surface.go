@@ -14,20 +14,26 @@ func sameEditSurface(old, next *checkedModule) bool {
 		return false
 	}
 	return old.layout.ModulePath() == next.layout.ModulePath() &&
-		slices.EqualFunc(old.layout.Fields(), next.layout.Fields(), func(a, b types.Field) bool {
-			return a.Name == b.Name && types.Equal(a.Type, b.Type)
-		})
+		slices.EqualFunc(old.layout.Fields(), next.layout.Fields(), sameEditField)
+}
+
+func sameEditField(a, b types.Field) bool {
+	return a.Name == b.Name && types.Equal(a.Type, b.Type)
+}
+
+func editAnalysis(plan *checkedModule) *semantic.Analysis {
+	if plan == nil || plan.checked == nil {
+		return nil
+	}
+	return plan.checked.Analysis
 }
 
 func editSurfaceEligible(plan *checkedModule) bool {
-	if plan == nil || plan.checked == nil || plan.checked.Analysis == nil {
+	a := editAnalysis(plan)
+	if a == nil || len(plan.checked.Imports) != len(a.RootModuleImports) {
 		return false
 	}
-	a := plan.checked.Analysis
-	if !editValueNamespace(plan) || len(plan.checked.Imports) != len(a.RootModuleImports) {
-		return false
-	}
-	return editModuleBody(a, plan.layout.Fields())
+	return editValueNamespace(plan) && editModuleBody(a, plan.layout.Fields())
 }
 
 func editModuleBody(a *semantic.Analysis, fields []types.Field) bool {
@@ -42,21 +48,24 @@ func editModuleBody(a *semantic.Analysis, fields []types.Field) bool {
 
 // Type exports and members are not represented by namespace fields.
 func editValueNamespace(plan *checkedModule) bool {
-	members := plan.layout.PublicModuleMembers()
 	return validModulePath(plan.layout.ModulePath()) &&
-		len(members.Methods) == 0 && len(members.Impls) == 0 && len(members.Associated) == 0 &&
+		!hasEditMembers(plan.layout.PublicModuleMembers()) &&
 		len(plan.constants) == 0 && len(plan.checked.Analysis.TypeExports) == 0
+}
+
+func hasEditMembers(m types.ModuleMembers) bool {
+	return len(m.Methods) != 0 || len(m.Impls) != 0 || len(m.Associated) != 0
 }
 
 func editDeclarations(a *semantic.Analysis, stmts []ast.Statement) map[string]semantic.BindingID {
 	locals := make(map[string]semantic.BindingID)
 	for _, stmt := range stmts {
 		decl, ok := stmt.(*ast.LetStatement)
-		if !ok || decl.Name == nil || locals[decl.Name.Value] != 0 {
+		if !ok || !plainEditDeclaration(decl) {
 			return nil
 		}
 		id := a.Declarations[decl.Name]
-		if id == 0 || !editDeclaration(a, decl, id) {
+		if locals[decl.Name.Value] != 0 || !editBinding(a, decl, id) {
 			return nil
 		}
 		locals[decl.Name.Value] = id
@@ -64,28 +73,33 @@ func editDeclarations(a *semantic.Analysis, stmts []ast.Statement) map[string]se
 	return locals
 }
 
-func editDeclaration(a *semantic.Analysis, decl *ast.LetStatement, id semantic.BindingID) bool {
-	if decl.Mutable || decl.Constant || decl.AssociatedType != nil {
+func plainEditDeclaration(decl *ast.LetStatement) bool {
+	return decl.Name != nil && !decl.Mutable && !decl.Constant && decl.AssociatedType == nil
+}
+
+func editBinding(a *semantic.Analysis, decl *ast.LetStatement, id semantic.BindingID) bool {
+	if id == 0 {
 		return false
 	}
 	t := a.BindingTypes[id]
 	if a.RootModuleImports[decl] {
 		return t.IsModuleNamespace()
 	}
-	fn, ok := decl.Value.(*ast.FunctionLiteral)
-	return ok && len(fn.TypeParameters) == 0 && editFunction(t)
+	return monomorphicEditFunction(decl.Value) && editFunction(t)
+}
+
+func monomorphicEditFunction(expr ast.Expression) bool {
+	fn, ok := expr.(*ast.FunctionLiteral)
+	return ok && len(fn.TypeParameters) == 0
 }
 
 func editFunction(t *types.Type) bool {
-	if t.Kind() != types.Function {
-		return false
-	}
-	for _, p := range t.Parameters() {
-		if p.ByName || !editScalar(p.Type) {
-			return false
-		}
-	}
-	return editScalar(t.Arguments()[0])
+	return t.Kind() == types.Function && !slices.ContainsFunc(t.Parameters(), unsupportedEditParameter) &&
+		editScalar(t.Arguments()[0])
+}
+
+func unsupportedEditParameter(p types.Parameter) bool {
+	return p.ByName || !editScalar(p.Type)
 }
 
 func editScalar(t *types.Type) bool {
@@ -96,13 +110,21 @@ func editScalar(t *types.Type) bool {
 	return false
 }
 
-func editExports(a *semantic.Analysis, stmt ast.Statement, locals map[string]semantic.BindingID, fields []types.Field) bool {
+func editExportTuple(stmt ast.Statement) *ast.TupleLiteral {
 	expr, ok := stmt.(*ast.ExpressionStatement)
 	if !ok {
-		return false
+		return nil
 	}
 	tuple, ok := expr.Expression.(*ast.TupleLiteral)
-	if !ok || !tuple.ModuleExports || len(tuple.Elements) != len(fields) {
+	if !ok || !tuple.ModuleExports {
+		return nil
+	}
+	return tuple
+}
+
+func editExports(a *semantic.Analysis, stmt ast.Statement, locals map[string]semantic.BindingID, fields []types.Field) bool {
+	tuple := editExportTuple(stmt)
+	if tuple == nil || len(tuple.Elements) != len(fields) {
 		return false
 	}
 	for i, field := range fields {
@@ -116,5 +138,9 @@ func editExports(a *semantic.Analysis, stmt ast.Statement, locals map[string]sem
 func editExport(a *semantic.Analysis, expr ast.Expression, local semantic.BindingID, field types.Field) bool {
 	id, ok := expr.(*ast.Identifier)
 	return ok && local != 0 && id.Value == field.Name && a.References[id].Binding == local &&
-		field.Type.Kind() == types.Function && types.Equal(a.BindingTypes[local], field.Type)
+		editExportType(a.BindingTypes[local], field.Type)
+}
+
+func editExportType(local, exported *types.Type) bool {
+	return exported.Kind() == types.Function && types.Equal(local, exported)
 }

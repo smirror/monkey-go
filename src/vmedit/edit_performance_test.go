@@ -73,9 +73,14 @@ func measureEditSeries(t *testing.T, series []perfStep, n int) {
 		}
 		slices.Reverse(modes)
 	}
+	logEditTimes(t, series, modes)
+}
+
+func logEditTimes(t *testing.T, series []perfStep, modes []string) {
 	for _, step := range series {
 		for _, mode := range modes {
 			ns := step.times[mode]
+			n := len(ns)
 			slices.Sort(ns)
 			t.Logf("%s/%s p50=%dns p95=%dns", mode, step.name, ns[(n-1)/2], ns[(95*n-1)/100])
 		}

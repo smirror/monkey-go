@@ -26,7 +26,10 @@ func TestEditParseFailure(t *testing.T) {
 	files := map[string]string{"main.mk": `import lib as l; l.f()`, "lib.mk": `fn (`}
 	r := compareEdit(t, &s, files)
 	_, full := runReferenceEdit(t, files)
-	if len(r.Diagnostics) == 0 || len(r.Stats.Checked) != 1 || full.Checked != 1 {
+	if len(r.Diagnostics) == 0 {
+		t.Fatal("malformed import was accepted")
+	}
+	if len(r.Stats.Checked) != 1 || full.Checked != 1 {
 		t.Fatal(r.Stats, full)
 	}
 }

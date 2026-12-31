@@ -67,8 +67,12 @@ func TestEditSurfaceUnsupported(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			plan := editSurfacePlan(t, source)
-			if plan == nil || editSurfaceEligible(plan) || sameEditSurface(plan, plan) {
-				t.Fatal("expected an ineligible checked plan")
+			if plan == nil {
+				t.Fatal("missing checked plan")
+			}
+			requireIneligibleSurface(t, plan)
+			if sameEditSurface(plan, plan) {
+				t.Error("matched an unsupported plan")
 			}
 		})
 	}
@@ -77,8 +81,16 @@ func TestEditSurfaceUnsupported(t *testing.T) {
 func TestEditSurfaceNil(t *testing.T) {
 	plan := editSurfacePlan(t, `fn f()->i64 {1}; {"f":f}`)
 	for _, missing := range []*checkedModule{nil, {}} {
-		if editSurfaceEligible(missing) || sameEditSurface(missing, plan) || sameEditSurface(plan, missing) {
-			t.Error("accepted incomplete plan")
+		requireIneligibleSurface(t, missing)
+		if sameEditSurface(missing, plan) || sameEditSurface(plan, missing) {
+			t.Error("matched an incomplete plan")
 		}
+	}
+}
+
+func requireIneligibleSurface(t *testing.T, invalid *checkedModule) {
+	t.Helper()
+	if editSurfaceEligible(invalid) {
+		t.Error("unexpectedly eligible plan")
 	}
 }

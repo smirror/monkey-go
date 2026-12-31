@@ -65,12 +65,12 @@ func (s *EditChecker) Check(req EditRequest) EditAnalysis {
 	options := ModuleOptions{Entry: req.Entry, Source: editFiles(req.Files)}
 	key := currentEditKey(req)
 	old := s.candidate(key, &stats)
-	if old != nil && old.exactOnly && old.unchanged(req.Files) {
-		stats.Loaded = slices.Clone(old.order)
-		stats.ReusedChecks = slices.Clone(old.order)
-		return old.analysis(stats, true)
-	}
 	if old != nil && old.exactOnly {
+		if old.unchanged(req.Files) {
+			stats.Loaded = slices.Clone(old.order)
+			stats.ReusedChecks = slices.Clone(old.order)
+			return old.analysis(stats, true)
+		}
 		old = nil
 		stats.Fallback = "non-scalar dependencies"
 	}
@@ -88,7 +88,7 @@ func newEditPass(options ModuleOptions, old *editImage, key editKey, stats *Edit
 
 func (s *EditChecker) build(p *editPass, text string) EditAnalysis {
 	p.phase("load", p.graph.options.Entry)
-	root := p.analyze(text)
+	root := p.analyze(token.Source{Name: p.graph.options.Entry, Text: text})
 	if len(root.Diagnostics) != 0 {
 		return EditAnalysis{Diagnostics: root.Diagnostics, Work: *p.stats}
 	}

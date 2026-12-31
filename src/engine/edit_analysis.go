@@ -138,13 +138,12 @@ func (p *editPass) module(path modulePath, text string) (*checkedModule, []diagn
 	return plan, nil
 }
 
-func (p *editPass) analyze(text string) *typecheck.Result {
-	name := p.graph.options.Entry
-	path := modulePath(name)
-	if _, hit := p.lookup(path, text); hit {
+func (p *editPass) analyze(source token.Source) *typecheck.Result {
+	path := modulePath(source.Name)
+	if _, hit := p.lookup(path, source.Text); hit {
 		return p.old.root
 	}
 	deps := p.graph.dependencies(path)
-	root, _ := analyzeSubmissionTraced(token.Source{Name: name, Text: text}, newTypeState(), object.NewEnvironment(), deps, p.graph.trace)
+	root, _ := analyzeSubmissionTraced(source, newTypeState(), object.NewEnvironment(), deps, p.graph.trace)
 	return root
 }

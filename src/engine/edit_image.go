@@ -120,7 +120,10 @@ func (i *editImage) validUnit(index int, path modulePath) bool {
 }
 
 func (u *editUnit) matches(m CheckedModuleSnapshot, path modulePath) bool {
-	if u.plan == nil || m.Checked == nil || m.Layout == nil {
+	if u.plan == nil {
+		return false
+	}
+	if m.Checked == nil || m.Layout == nil {
 		return false
 	}
 	return m.Layout.ModulePath() == string(path) && u.plan.layout == m.Layout && u.plan.checked == m.Checked

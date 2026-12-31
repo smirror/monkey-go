@@ -42,7 +42,7 @@ func (s *EditCache) Compile(checked *typecheck.Result, sources []ModuleSource) (
 	if c.failure != nil {
 		return nil, reused, []diagnostic.Diagnostic{*c.failure}
 	}
-	if reused > 0 && reused == len(marks) && reused == len(s.saved.marks) {
+	if s.saved.unchanged(reused, len(marks)) {
 		p, reports := c.compileSubmission()
 		return p, reused, reports
 	}
@@ -55,6 +55,10 @@ func (s *EditCache) Compile(checked *typecheck.Result, sources []ModuleSource) (
 	return p, reused, reports
 }
 
+func (e *editCheckpoint) unchanged(reused, total int) bool {
+	return reused > 0 && reused == total && reused == len(e.marks)
+}
+
 // Entry witnesses are consulted before module witnesses. Generic linking can
 // backpatch earlier templates, so stop before the first affected module.
 func (c *compiler) extendPrefix(marks []editMark, sources []ModuleSource) []editMark {
@@ -63,17 +67,24 @@ func (c *compiler) extendPrefix(marks []editMark, sources []ModuleSource) []edit
 		return nil
 	}
 	for i, source := range sources {
-		c.compileModules(sources[i : i+1])
-		if c.failure != nil {
-			break
-		}
-		if len(c.program.Modules) == len(marks) || !c.canCheckpoint() {
-			c.compileModules(sources[i+1:])
+		if !c.compilePrefixModule(sources[i:], len(marks)) {
 			break
 		}
 		marks = append(marks, editMark{unit: c.modules[source.Layout.ID()], tables: tableLengths(c.program)})
 	}
 	return marks
+}
+
+func (c *compiler) compilePrefixModule(remaining []ModuleSource, marked int) bool {
+	c.compileModules(remaining[:1])
+	if c.failure != nil {
+		return false
+	}
+	if len(c.program.Modules) == marked || !c.canCheckpoint() {
+		c.compileModules(remaining[1:])
+		return false
+	}
+	return true
 }
 
 func (c *compiler) canCheckpoint() bool {
@@ -153,7 +164,10 @@ func (e *editCheckpoint) validPlan(i int, source ModuleSource) bool {
 }
 
 func (e *editCheckpoint) restore(c *compiler, sources []ModuleSource) []editMark {
-	if e == nil || len(c.witnesses) != 0 || !e.intact() {
+	if e == nil || len(c.witnesses) != 0 {
+		return nil
+	}
+	if !e.intact() {
 		return nil
 	}
 	n := e.matched(sources)

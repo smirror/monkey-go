@@ -32,9 +32,14 @@ func editAnalysis(t *testing.T, base *engine.TypeSession, source string) (*typec
 	return checked, session.CheckedModules()
 }
 
-func checkEdit(t *testing.T, cache *compiler.EditCache, checked *typecheck.Result, sources []compiler.ModuleSource, hits int) *bytecode.Program {
+type editFixture struct {
+	files checkedSources
+	cache compiler.EditCache
+}
+
+func (f *editFixture) checkEdit(t *testing.T, checked *typecheck.Result, sources []compiler.ModuleSource, hits int) *bytecode.Program {
 	t.Helper()
-	p, n, reports := cache.Compile(checked, sources)
+	p, n, reports := f.cache.Compile(checked, sources)
 	if len(reports) != 0 || n != hits {
 		t.Fatalf("hits=%d want %d, diagnostics=%v", n, hits, reports)
 	}
@@ -45,12 +50,12 @@ func checkEdit(t *testing.T, cache *compiler.EditCache, checked *typecheck.Resul
 	return p
 }
 
-func (files checkedSources) compare(t *testing.T, cache *compiler.EditCache, base *engine.TypeSession, source string, hits int) *bytecode.Program {
+func (f *editFixture) compare(t *testing.T, base *engine.TypeSession, source string, hits int) *bytecode.Program {
 	t.Helper()
 	checked, units := editAnalysis(t, base, source)
-	p := checkEdit(t, cache, checked, units, hits)
+	p := f.checkEdit(t, checked, units, hits)
 	got := vm.Run(p)
-	want := engine.NewSession(engine.Options{Typed: true, Modules: engine.ModuleOptions{Source: files}}).Execute("entry.mk", source)
+	want := engine.NewSession(engine.Options{Typed: true, Modules: engine.ModuleOptions{Source: f.files}}).Execute("entry.mk", source)
 	if len(got.Diagnostics) != 0 || len(want.Diagnostics) != 0 {
 		t.Fatal(got.Diagnostics, want.Diagnostics)
 	}
@@ -67,24 +72,24 @@ func TestEditCachePrefix(t *testing.T) {
 	pinEditModule(t, base, "base.mk")
 	old := base.Fork()
 	pinEditModule(t, old, "outer.mk")
-	var cache compiler.EditCache
-	first := files.compare(t, &cache, old, `import outer as m;"old entry";m.x+1`, 0)
+	f := editFixture{files: files}
+	first := f.compare(t, old, `import outer as m;"old entry";m.x+1`, 0)
 	size := int(first.Modules[1].End) * bytecode.InstructionWidth
-	if cache.RetainedBytes() != size {
-		t.Fatal(cache.RetainedBytes(), size)
+	if f.cache.RetainedBytes() != size {
+		t.Fatal(f.cache.RetainedBytes(), size)
 	}
-	files.compare(t, &cache, old, "\nimport outer as m;m.x+3", 2)
+	f.compare(t, old, "\nimport outer as m;m.x+3", 2)
 	files["outer.mk"] = `import base as b;fn get()->i64{b.add(2)};{"get":get}`
-	files.compare(t, &cache, base, `import outer as m;m.get()`, 1)
-	files.compare(t, &cache, base, `import base as m;m.add(7)`, 1)
+	f.compare(t, base, `import outer as m;m.get()`, 1)
+	f.compare(t, base, `import base as m;m.add(7)`, 1)
 	if got := vm.Run(first); len(got.Diagnostics) != 0 || got.Value.Inspect() != "42" {
 		t.Fatal(got)
 	}
-	cache.Reset()
-	if cache.RetainedBytes() != 0 {
+	f.cache.Reset()
+	if f.cache.RetainedBytes() != 0 {
 		t.Fatal("retained code after reset")
 	}
-	files.compare(t, &cache, base, `import base as m;m.add(2)`, 0)
+	f.compare(t, base, `import base as m;m.add(2)`, 0)
 }
 
 func TestEditCacheIdentity(t *testing.T) {
@@ -92,34 +97,43 @@ func TestEditCacheIdentity(t *testing.T) {
 	const source = `import m as m;m.n`
 	checked, units := editAnalysis(t, files.session(), source)
 	otherChecked, other := editAnalysis(t, files.session(), source)
-	var cache compiler.EditCache
-	checkEdit(t, &cache, checked, units, 0)
+	f := editFixture{files: files}
+	f.checkEdit(t, checked, units, 0)
 	changed := []compiler.ModuleSource{{Layout: units[0].Layout, Checked: other[0].Checked}}
-	checkEdit(t, &cache, checked, changed, 0)
-	checkEdit(t, &cache, otherChecked, other, 0)
+	f.checkEdit(t, checked, changed, 0)
+	f.checkEdit(t, otherChecked, other, 0)
 }
 
 func TestEditCacheFailedBuild(t *testing.T) {
 	files := checkedSources{"m.mk": `{"n":42}`}
 	checked, units := editAnalysis(t, files.session(), `import m as m;m.n`)
-	var cache compiler.EditCache
-	checkEdit(t, &cache, checked, units, 0)
-	before := cache
+	f := editFixture{files: files}
+	f.checkEdit(t, checked, units, 0)
+	before := f.cache
+	rejectOversizedEntry(t, &f.cache, units)
+	rejectMissingSnapshots(t, &f.cache, checked)
+	if f.cache != before {
+		t.Fatal("failure replaced checkpoint")
+	}
+	f.checkEdit(t, checked, units, 1)
+	f.checkEdit(t, engine.AnalyzeTypes("entry.mk", "42"), nil, 0)
+	if f.cache.RetainedBytes() != 0 {
+		t.Fatal("retained removed modules")
+	}
+}
+
+func rejectOversizedEntry(t *testing.T, cache *compiler.EditCache, units []compiler.ModuleSource) {
+	t.Helper()
 	bad := engine.AnalyzeTypes("entry.mk", "["+strings.Repeat("1,", bytecode.MaxStack)+"1;]")
 	if bad.Next == nil || len(bad.Diagnostics) != 0 {
 		t.Fatal(bad.Diagnostics)
 	}
-	if p, n, d := cache.Compile(bad, units); p != nil || n != 1 || len(d) == 0 {
+	p, n, d := cache.Compile(bad, units)
+	if n != 1 {
+		t.Fatalf("hits=%d want 1", n)
+	}
+	if p != nil || len(d) == 0 {
 		t.Fatal(n, d)
-	}
-	rejectMissingSnapshots(t, &cache, checked)
-	if cache != before {
-		t.Fatal("failure replaced checkpoint")
-	}
-	checkEdit(t, &cache, checked, units, 1)
-	checkEdit(t, &cache, engine.AnalyzeTypes("entry.mk", "42"), nil, 0)
-	if cache.RetainedBytes() != 0 {
-		t.Fatal("retained removed modules")
 	}
 }
 
@@ -137,19 +151,19 @@ func TestEditCacheGenericBoundary(t *testing.T) {
 	files := checkedSources{"base.mk": `{"n":42}`, "poly.mk": `import base as b;fn id<T>(x:T)->T{x};{"id":id,"n":b.n}`}
 	base := files.session()
 	pinEditModule(t, base, "poly.mk")
-	var cache compiler.EditCache
-	files.compare(t, &cache, base, `import poly as m;m.id(m.n)`, 0)
-	files.compare(t, &cache, base, `import poly as m;m.id(true)`, 1)
+	f := editFixture{files: files}
+	f.compare(t, base, `import poly as m;m.id(m.n)`, 0)
+	f.compare(t, base, `import poly as m;m.id(true)`, 1)
 }
 
 func TestEditCacheEntryWitnesses(t *testing.T) {
 	files := checkedSources{"reader.mk": `interface Reader{read(self)->i64};struct P{x:i64};impl P:Reader{read(self){self.x}};{"P":P,"Reader":Reader}`}
 	base := files.session()
 	pinEditModule(t, base, "reader.mk")
-	var cache compiler.EditCache
+	f := editFixture{files: files}
 	const direct = `import reader as lib;let p=lib.P{x:42};p.read()`
-	files.compare(t, &cache, base, direct, 0)
-	files.compare(t, &cache, base, direct, 1)
-	files.compare(t, &cache, base, `import reader as lib;fn get<T:lib.Reader>(x:T)->i64{x.read()};get(lib.P{x:42})`, 0)
-	files.compare(t, &cache, base, direct, 0)
+	f.compare(t, base, direct, 0)
+	f.compare(t, base, direct, 1)
+	f.compare(t, base, `import reader as lib;fn get<T:lib.Reader>(x:T)->i64{x.read()};get(lib.P{x:42})`, 0)
+	f.compare(t, base, direct, 0)
 }
