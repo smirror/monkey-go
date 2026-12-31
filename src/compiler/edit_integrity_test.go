@@ -42,6 +42,9 @@ func TestEditCacheIntegrity(t *testing.T) {
 		func(e *editCheckpoint) { e.program.Code = nil },
 		func(e *editCheckpoint) { e.program.Constants = nil },
 		func(e *editCheckpoint) { e.marks[0].unit = nil },
+		func(e *editCheckpoint) { e.program.Spans[0].Start.Column++ },
+		func(e *editCheckpoint) { e.marks[0].unit.slots[123] = 1 },
+		func(e *editCheckpoint) { e.marks[0].tables.constants-- },
 	} {
 		damage(cache.saved)
 		check(0)

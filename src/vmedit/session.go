@@ -2,11 +2,11 @@
 package vmedit
 
 import (
-	"hash/crc32"
 	"monkey-go/src/bytecode"
 	"monkey-go/src/compiler"
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/engine"
+	"monkey-go/src/internal/editguard"
 	"monkey-go/src/token"
 	"monkey-go/src/typecheck"
 	"monkey-go/src/vm"
@@ -21,7 +21,7 @@ type EditSession struct {
 	checker  engine.EditChecker
 	code     compiler.EditCache
 	program  *bytecode.Program
-	checksum uint32
+	checksum uint64
 }
 
 // EditResult exposes the language's printed value, not a mutable VM object.
@@ -98,7 +98,7 @@ func observedValue(root *typecheck.Result, result vm.Result) EditResult {
 }
 
 func (s *EditSession) intact() bool {
-	return s.program != nil && s.program.Version == bytecode.Version && crc32.ChecksumIEEE(s.program.Code) == s.checksum && s.program.Validate() == nil
+	return s.program != nil && s.program.Version == bytecode.Version && editguard.Program(s.program) == s.checksum && s.program.Validate() == nil
 }
 
 func (s *EditSession) compile(a engine.EditAnalysis, order []string, stats *EditStats) []diagnostic.Diagnostic {
@@ -116,7 +116,7 @@ func (s *EditSession) compile(a engine.EditAnalysis, order []string, stats *Edit
 	stats.Compiled = order[hits:]
 	stats.ReusedCode = order[:hits:hits]
 	s.program = program
-	s.checksum = crc32.ChecksumIEEE(program.Code)
+	s.checksum = editguard.Program(program)
 	return nil
 }
 

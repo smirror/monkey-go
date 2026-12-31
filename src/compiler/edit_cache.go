@@ -1,7 +1,6 @@
 package compiler
 
 import (
-	"hash/crc32"
 	"maps"
 	"monkey-go/src/bytecode"
 	"monkey-go/src/diagnostic"
@@ -95,7 +94,7 @@ type editCheckpoint struct {
 	program  bytecode.Program
 	queued   []queuedFunction
 	marks    []editMark
-	checksum uint32
+	checksum uint64
 }
 
 type editMark struct {
@@ -129,18 +128,17 @@ func (e *editCheckpoint) seal(code []byte) {
 		return
 	}
 	e.program.Code = slices.Clone(code[:len(e.program.Spans)*bytecode.InstructionWidth])
-	e.checksum = crc32.ChecksumIEEE(e.program.Code)
+	e.checksum = e.fingerprint()
 }
 
 // This is private in-process state, not a deserialization boundary. Check the
-// version, shape and accidental changes to encoded instructions (even valid
-// operand changes). Compiler-owned semantic metadata and immutable snapshots
-// are trusted. Only the complete image, including the new entry, can Validate.
+// version, shape, executable tables and compiler metadata before restoring.
+// Only the complete image, including the new entry, can Validate.
 func (e *editCheckpoint) intact() bool {
 	p := &e.program
 	return p.Version == bytecode.Version && len(e.marks) > 0 && len(e.marks) == len(p.Modules) &&
 		len(e.queued) == len(p.Functions) && len(p.Code) > 0 && len(p.Code) == len(p.Spans)*bytecode.InstructionWidth &&
-		crc32.ChecksumIEEE(p.Code) == e.checksum
+		e.fingerprint() == e.checksum
 }
 
 func (e *editCheckpoint) matched(sources []ModuleSource) int {
