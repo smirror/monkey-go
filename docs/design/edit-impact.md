@@ -5,6 +5,25 @@ skipped. Each state gets a new checked frontend, module graph, compiler and VM.
 REPL append costs do not answer what happens when an earlier definition changes.
 Neither the CLI nor the language has a new mode or a new dependency.
 
+## Decision for #666
+
+Start with **module-level reuse of checked results** within one process. Keep
+bytecode eligibility separate. This is a choice of first experiment, not a
+measured cache speedup. On this project, checking dominated the median phase
+cost (246 µs vs 56 µs preparation and 36 µs compilation). After either body
+edit, the module graph already identifies four of five modules as candidates to
+avoid rechecking. The finer graph spares work *within* the edited module, but
+its median tracking cost was 38.2 µs and 38,864 allocated bytes, versus
+16.8 µs and 4,744 bytes for modules. Total times overlap: compare the isolated
+tracking phase rather than claiming a win from any single wall-time pair.
+
+The next step is to compare each reuse attempt with a clean rebuild. Require
+current locations even for trivia edits, fresh initialization, and a cold
+fallback for rejected or ambiguous input. Revisit definition-level reuse for
+large, frequently edited modules when the additional work it can avoid exceeds
+its indexing, validation and storage costs. This fixture cannot establish that
+crossover or predict filesystem, long-running VM or cold-process performance.
+
 ## Reproduce
 
 From the repository root with Go and Python 3, in a shell with `pipefail`:
@@ -90,3 +109,71 @@ process-wide `TotalAlloc`, **not peak RSS**. They omit meter bookkeeping between
 phases and may include background work. They are collected in separate passes
 so `ReadMemStats` does not time the pauses it induces. Failed type checks never
 reach code generation, execution or tracking. Missing phases are not zeroes.
+
+## Recorded run
+
+Commit `2e5fa8616831d9b53ab7b8d37a22eca3d3ace8dc`, macOS 27.3.1 arm64,
+Apple M4 Pro, 64 GiB, Go 1.27.5, Python 3.15.3. After one unreported warm-up
+pair per mode, 30 iterations × 5 edits × 3 states × 3 modes produced 1,350
+paired observations (2,700 fresh builds). The command above emits exact ns
+and byte summaries; times here are µs rounded to one decimal. Median is the
+middle pair's mean and p95 uses nearest rank. No outliers were removed.
+
+### Edited states: full rebuild including tracking
+
+| Edit | Tracking | Before p50 | Edited p50 | Edited p95 | Restored p50 | Edited bytes p50 |
+|---|---|---:|---:|---:|---:|---:|
+| none | off | 432.9 | 303.6 | 625.8 | 417.7 | 578704 |
+| none | module | 336.0 | 394.1 | 611.8 | 499.6 | 582984 |
+| none | definition | 366.3 | 406.9 | 698.0 | 381.9 | 616736 |
+| comment | off | 298.8 | 406.3 | 592.0 | 344.6 | 578704 |
+| comment | module | 475.4 | 413.0 | 598.0 | 396.5 | 582984 |
+| comment | definition | 494.3 | 365.1 | 694.2 | 459.0 | 616736 |
+| leaf | off | 422.9 | 385.3 | 632.0 | 477.2 | 578704 |
+| leaf | module | 296.0 | 455.4 | 617.4 | 374.2 | 583912 |
+| leaf | definition | 492.3 | 487.2 | 724.2 | 376.2 | 618400 |
+| shared | off | 382.4 | 443.0 | 639.9 | 380.8 | 578704 |
+| shared | module | 406.1 | 436.8 | 706.7 | 458.0 | 584008 |
+| shared | definition | 385.2 | 500.1 | 811.5 | 349.2 | 618528 |
+| public | off | 443.8 | 381.1 | 573.4 | 344.3 | 565240 |
+| public | module | 447.8 | 301.2 | 545.2 | 453.7 | 565240 |
+| public | definition | 448.7 | 333.9 | 836.7 | 409.3 | 565240 |
+
+### Actual work per build
+
+The first six rows pool the 120 successful edited states without tracking.
+Each tracking row pools the corresponding 120 builds in that mode. The
+rejection rows cover the 30 public edits without tracking. **Zero units were
+skipped** in any mode. Setup and startup each have one target; tracking
+processes one graph of 5 modules or 13 declaration/initializer nodes.
+
+| Phase | Targets | µs p50 | Bytes p50 |
+|---|---:|---:|---:|
+| setup | 1 | 0.5 | 800 |
+| load | 5 | 0.3 | 0 |
+| parse | 5 | 55.8 | 108144 |
+| check | 5 | 246.3 | 414688 |
+| compile | 5 | 35.8 | 51240 |
+| startup | 1 | 6.9 | 3832 |
+| module tracking | 1 | 16.8 | 4744 |
+| definition tracking | 1 | 38.2 | 38864 |
+| rejected: setup | 1 | 0.5 | 800 |
+| rejected: load | 5 | 0.3 | 0 |
+| rejected: parse | 5 | 77.6 | 127536 |
+| rejected: check | 5 | 289.1 | 436904 |
+
+### Predicted impact, not measured savings
+
+| Edit | Module checks avoidable | Finer checks avoidable | Modules affected at run time | Finer nodes affected at run time |
+|---|---:|---:|---:|---:|
+| none / comment | 5/5 | 13/13 | 0/5 | 0/13 |
+| leaf body | 4/5 | 12/13 | 3/5 | 6/13 |
+| shared body | 4/5 | 12/13 | 4/5 | 8/13 |
+| public type | no reuse | no reuse | rejected | rejected |
+
+These are different units, not equal-cost percentages. `leaf.scale` affects
+`left.value` and `main.total` but not `right.value`. `shared.bump` affects both
+branches and the entry. Each of these functions also affects its module's
+`$init`. Both private `stable` functions are unaffected. With an invalid public
+edit we make no claim about the minimal set: full checking reports the error
+and restoration rebuilds all units.
