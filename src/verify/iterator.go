@@ -135,10 +135,14 @@ func (e *encoder) iteratorCallback(c iteratorCall, args ...term) (term, error) {
 		env[e.analysis.Declarations[param]] = term{arg.value, "true", arg.typ}
 		safe = all(safe, arg.safe)
 	}
-	v, err := e.block(fn.node.Body, env, true, false)
+	// A callback owns its return boundary, but keeps its captured bindings.
+	flow, result, targets := e.flow, e.controlResult, e.loopTargets
+	e.flow, e.controlResult, e.loopTargets = nil, fn.typ.Arguments()[0], nil
+	defer func() { e.flow, e.controlResult, e.loopTargets = flow, result, targets }()
+	v, err := e.structuredFunction(fn.node.Body, e.controlResult, env)
 	if err != nil {
 		return term{}, err
 	}
 	v.safe = all(safe, v.safe)
-	return e.widen(fn.node, v, fn.typ.Arguments()[0])
+	return v, nil
 }

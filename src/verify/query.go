@@ -64,11 +64,14 @@ type encoder struct {
 	knownText                   map[string]string
 	knownShapes                 map[string][]int
 	iteratorPlans               map[string]iteratorPlan
+	mapSupports                 map[string]*mapSupport
+	mapOrderDeclared            bool
 	layouts                     map[types.ID]layout
 	registering                 map[types.ID]int
 	pending                     []pendingLayout
+	predicates                  *groupPredicates
 	substitution                map[types.ID]*types.Type
-	propagation                 *propagationFlow
+	flow                        *controlOutcome
 	controlResult               *types.Type
 	loopTargets                 []loopTarget
 }
@@ -100,6 +103,7 @@ func newEncoder(checked *typecheck.Result, options Options, snapshots []typechec
 	e := encoder{
 		proofUnit:   newProofUnit(checked),
 		knownShapes: make(map[string][]int),
+		mapSupports: make(map[string]*mapSupport),
 		active:      make(map[*ast.FunctionLiteral]int), budget: 4096,
 		maxRecursionDepth: options.MaxRecursionDepth,
 		maxLoopIterations: options.MaxLoopIterations,
@@ -324,5 +328,10 @@ func (e *encoder) result(typ *types.Type, value, safe string) term {
 	if typ.Kind() == types.Float {
 		e.usesFloat = true
 	}
-	return term{e.define(e.sort(typ), value), e.define("Bool", safe), typ}
+	out := term{e.define(e.sort(typ), value), e.define("Bool", safe), typ}
+	// An exact alias (including a function result) preserves map support.
+	if support := e.mapSupports[value]; support != nil {
+		e.mapSupports[out.value] = support
+	}
+	return out
 }

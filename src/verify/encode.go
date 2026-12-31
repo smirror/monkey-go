@@ -2,7 +2,6 @@ package verify
 
 import (
 	"fmt"
-	"maps"
 	"monkey-go/src/ast"
 	"monkey-go/src/literalfit"
 	"monkey-go/src/semantic"
@@ -22,9 +21,9 @@ func unsupported(node ast.Node, message string) error {
 
 func (e *encoder) apply(fn function, args []term) (term, error) {
 	// A callee owns its return boundary, even during a propagating argument expression.
-	previousFlow := e.propagation
-	e.propagation = nil
-	defer func() { e.propagation = previousFlow }()
+	previousFlow := e.flow
+	e.flow = nil
+	defer func() { e.flow = previousFlow }()
 	// Control targets and returned values cannot cross a call boundary.
 	previousResult, previousTargets := e.controlResult, e.loopTargets
 	e.controlResult = nil
@@ -84,92 +83,52 @@ func (e *encoder) applyBody(fn function, args []term, depth int) (term, error) {
 		}
 	}()
 	e.controlResult = fn.typ.Arguments()[0]
-	body, err := e.functionBlock(fn.node.Body, fn.typ.Arguments()[0], env)
+	body, err := e.structuredFunction(fn.node.Body, e.controlResult, env)
 	if err != nil {
 		return term{}, err
 	}
-	body, err = e.widen(fn.node, body, fn.typ.Arguments()[0])
-	if err != nil {
-		return term{}, err
-	}
+
 	result := e.result(body.typ, body.value, app("and", safe, body.safe))
 	return e.checkBoundaries(fn, args, result)
 }
 
-// Plain blocks carry ordinary values only. Structured statement-level
-// exits are encoded by controlBlock; nested expression contexts remain
-// conservative about control transfer and caller state.
-func (e *encoder) block(block *ast.BlockStatement, env bindings, tailReturn, allowState bool) (term, error) {
-	if block == nil {
-		return term{}, fmt.Errorf("verification requires a value-producing block")
-	}
-	if len(block.Statements) == 0 {
-		if allowState && !tailReturn {
-			return term{"true", "true", types.UnitType}, nil
+func (e *encoder) valueStatement(stmt ast.Statement, env bindings) (term, error) {
+	switch n := stmt.(type) {
+	case *ast.ExpressionStatement:
+		if n.Deferred {
+			return term{}, unsupported(n, "defer statements")
 		}
-		return term{}, unsupported(block, "empty block")
+		return e.expression(n.Expression, env)
+	case *ast.LetStatement:
+		return e.bindLocal(n, env)
+	case *ast.DestructureStatement:
+		return e.immutableDestructure(n, env)
+	default:
+		return term{}, unsupported(stmt, fmt.Sprintf("statement %T", stmt))
 	}
-	safe := "true"
-	var result term
-	for i, stmt := range block.Statements {
-		var err error
-		switch n := stmt.(type) {
-		case *ast.ExpressionStatement:
-			if n.Deferred {
-				return term{}, unsupported(n, "defer statements")
-			}
-			result, err = e.statementExpression(n.Expression, env, allowState)
-		case *ast.LetStatement:
-			if n.Constant || (n.Mutable && (!allowState || !e.localState())) {
-				return term{}, unsupported(n, "mutable locals require explicit loop verification in a stateful block; const is unsupported")
-			}
-			id := e.analysis.Declarations[n.Name]
-			if id == 0 {
-				return term{}, unsupported(n, "missing local binding")
-			}
-			target := e.bindingType(id)
-			result, err = e.statementValue(n.Value, env, allowState)
-			if err == nil {
-				result, err = e.widen(n, result, target)
-				if err != nil {
-					return term{}, err
-				}
-				env[id] = term{result.value, "true", result.typ}
-			}
-		case *ast.DestructureStatement:
-			result, err = e.immutableDestructure(n, env)
-		case *ast.WhileStatement:
-			if !allowState || e.maxLoopIterations == 0 {
-				return term{}, unsupported(n, "while requires explicit loop verification in a stateful block")
-			}
-			result, err = e.whileLoop(n, env)
-		case *ast.ForInStatement:
-			if !allowState || e.maxLoopIterations == 0 {
-				return term{}, unsupported(n, "for requires explicit loop verification in a stateful block")
-			}
-			result, err = e.forLoop(n, env)
-		case *ast.ReturnStatement:
-			if !tailReturn || i != len(block.Statements)-1 || n.ReturnValue == nil {
-				return term{}, unsupported(n, "only a final value return is supported")
-			}
-			result, err = e.statementValue(n.ReturnValue, env, allowState)
-		default:
-			return term{}, unsupported(stmt, fmt.Sprintf("statement %T", stmt))
-		}
-		if err != nil {
-			return term{}, err
-		}
-		safe = e.define("Bool", app("and", safe, result.safe))
-	}
-	return term{result.value, safe, result.typ}, nil
 }
 
-func (e *encoder) expression(node ast.Expression, env bindings) (term, error) {
-	value, err := e.packedExpression(node, env)
-	if err == nil && e.propagation != nil {
-		e.propagation.require(e, value.safe)
+func (e *encoder) bindLocal(n *ast.LetStatement, env bindings) (term, error) {
+	if n.Constant {
+		return term{}, unsupported(n, "local const")
 	}
-	return value, err
+	if n.Mutable && !e.localState() {
+		return term{}, unsupported(n, "mutable locals require explicit loop verification")
+	}
+	id := e.analysis.Declarations[n.Name]
+	if id == 0 {
+		return term{}, unsupported(n, "missing local binding")
+	}
+	value, err := e.expression(n.Value, env)
+	if err != nil {
+		return term{}, err
+	}
+	value, err = e.widen(n, value, e.bindingType(id))
+	if err != nil {
+		return term{}, err
+	}
+	env[id] = term{value.value, "true", value.typ}
+	return value, nil
 }
 
 func checkedLiteral(node ast.Expression, typ *types.Type) (term, bool, error) {
@@ -225,8 +184,6 @@ func (e *encoder) expressionValue(node ast.Expression, env bindings) (term, erro
 		return literal, err
 	}
 	switch n := node.(type) {
-	case *ast.PropagateExpression:
-		return e.propagate(n, typ, env)
 	case *ast.StringLiteral:
 		return e.textLiteral(n, typ)
 	case *ast.Identifier:
@@ -235,12 +192,21 @@ func (e *encoder) expressionValue(node ast.Expression, env bindings) (term, erro
 		return e.prefix(n, typ, env)
 	case *ast.InfixExpression:
 		return e.binary(n, typ, env)
+	default:
+		return e.compoundExpression(node, typ, env)
+	}
+}
+
+func (e *encoder) compoundExpression(node ast.Expression, typ *types.Type, env bindings) (term, error) {
+	switch n := node.(type) {
+	case *ast.PropagateExpression:
+		return e.propagate(n, typ, env)
 	case *ast.IfExpression:
-		return e.conditional(n, typ, env, false)
+		return e.controlIf(n, typ, env)
 	case *ast.CallExpression:
 		return e.call(n, typ, env)
 	case *ast.MatchExpression:
-		return e.match(n, typ, env)
+		return e.controlMatch(n, typ, env)
 	case *ast.FunctionLiteral:
 		return term{}, unsupported(n, "first-class closures and bound method values")
 	case *ast.MacroExpansion:
@@ -250,17 +216,27 @@ func (e *encoder) expressionValue(node ast.Expression, env bindings) (term, erro
 	}
 }
 
-// Use the checked body as an expression block. Do not give it a return
-// boundary or let it grant stateful operations to the surrounding expression.
+// The expanded body has no independent exit boundary. Private declarations
+// stay local; caller-originated declarations have distinct resolved IDs.
 func (e *encoder) macroValue(n *ast.MacroExpansion, typ *types.Type, env bindings) (term, error) {
-	if len(n.Body.Statements) == 0 {
-		return term{"true", "true", types.UnitType}, nil
-	}
-	value, err := e.block(n.Body, maps.Clone(env), false, false)
+	scope := env.branch()
+	value, err := e.controlArm(n.Body, typ, scope, "true")
 	if err != nil {
 		return term{}, err
 	}
-	return e.widen(n, value, typ)
+	e.exportMacro(n, env, scope.local)
+	return term{value, "true", typ}, nil
+}
+
+func (e *encoder) exportMacro(n *ast.MacroExpansion, env, local bindings) {
+	for id, v := range local {
+		if _, exists := env[id]; exists {
+			continue
+		}
+		if e.analysis.Bindings[id].Symbol.Context != n.Context {
+			env[id] = v
+		}
+	}
 }
 
 func (e *encoder) compositeExpression(node ast.Expression, typ *types.Type, env bindings) (term, error) {
@@ -301,118 +277,76 @@ func (e *encoder) prefix(n *ast.PrefixExpression, typ *types.Type, env bindings)
 	if !types.Equal(x.typ, typ) {
 		return term{}, unsupported(n, "prefix operand type")
 	}
+	if typ.Kind() == types.Never {
+		return x, nil
+	}
 	base := types.ScalarBase(typ)
-	switch {
-	case n.Operator == "!" && types.Equal(typ, types.Bool):
-		return e.result(typ, app("not", x.value), x.safe), nil
-	case n.Operator == "~" && base.Kind() == types.Integer:
-		out := e.bitwise("~", base, x, term{safe: "true"})
-		out.typ = typ
-		return out, nil
-	case n.Operator == "-" && base.Kind() == types.Float:
-		return e.result(typ, app("fp.neg", x.value), x.safe), nil
-	case n.Operator == "-" && base.Kind() == types.Integer && base.Signed():
-		v := e.define("Int", app("-", x.value))
-		return e.result(typ, v, all(x.safe, inRange(v, base))), nil
-	default:
-		return term{}, unsupported(n, "prefix operation")
+	switch n.Operator {
+	case "!":
+		if types.Equal(typ, types.Bool) {
+			return e.result(typ, app("not", x.value), x.safe), nil
+		}
+	case "~":
+		return e.complement(n, base, x)
+	case "-":
+		return e.negate(n, base, x)
 	}
+	return term{}, unsupported(n, "prefix operation")
 }
 
-// Only a statement-level conditional may update surrounding local values.
-func (e *encoder) statementValue(n ast.Expression, env bindings, allowState bool) (term, error) {
-	if e.propagation == nil && allowState && e.localState() {
-		if x, ok := n.(*ast.IfExpression); ok {
-			if err := e.charge(); err != nil {
-				return term{}, err
-			}
-			typ := e.nodeType(n)
-			if err := e.register(typ); err != nil {
-				return term{}, unsupported(n, err.Error())
-			}
-			return e.conditional(x, typ, env, true)
-		}
+func (e *encoder) complement(n ast.Node, base *types.Type, x term) (term, error) {
+	if base.Kind() != types.Integer {
+		return term{}, unsupported(n, "bitwise complement requires integer")
 	}
-	return e.expression(n, env)
+	out := e.bitwise("~", base, x, term{safe: "true"})
+	out.typ = x.typ
+	return out, nil
 }
 
-func (e *encoder) conditional(n *ast.IfExpression, typ *types.Type, env bindings, allowState bool) (term, error) {
-	cond, err := e.expression(n.Condition, env)
-	if err != nil {
-		return term{}, err
+func (e *encoder) negate(n ast.Node, base *types.Type, x term) (term, error) {
+	if base.Kind() == types.Float {
+		return e.result(x.typ, app("fp.neg", x.value), x.safe), nil
 	}
-	if !types.Equal(cond.typ, types.Bool) {
-		return term{}, unsupported(n, "if requires Bool")
+	if base.Kind() != types.Integer || !base.Signed() {
+		return term{}, unsupported(n, "prefix negation")
 	}
-	left, right := maps.Clone(env), maps.Clone(env)
-	a, err := e.block(n.Consequence, left, false, allowState)
-	if err != nil {
-		return term{}, err
-	}
-	b := term{"true", "true", types.UnitType}
-	if n.Alternative != nil {
-		b, err = e.block(n.Alternative, right, false, allowState)
-		if err != nil {
-			return term{}, err
-		}
-		a, err = e.widen(n, a, typ)
-		if err != nil {
-			return term{}, err
-		}
-		b, err = e.widen(n, b, typ)
-		if err != nil {
-			return term{}, err
-		}
-	} else {
-		if !types.Equal(typ, types.UnitType) {
-			return term{}, unsupported(n, "if without else must yield Unit")
-		}
-		a = term{"true", a.safe, types.UnitType}
-	}
-	if allowState {
-		// Both branches start from the same state. Select the false branch
-		// first, then override with true-branch values. No new branch-local
-		// binding is visible after the join.
-		e.mergeLoopState(env, right, app("not", cond.value))
-		e.mergeLoopState(env, left, cond.value)
-	}
-	return e.result(typ, app("ite", cond.value, a.value, b.value), all(cond.safe, app("ite", cond.value, a.safe, b.safe))), nil
+	v := e.define("Int", app("-", x.value))
+	return e.result(x.typ, v, all(x.safe, inRange(v, base))), nil
 }
 
 func (e *encoder) call(n *ast.CallExpression, typ *types.Type, env bindings) (term, error) {
 	if e.checked.ConversionTarget(n) != nil {
-		return e.conversionCall(n, typ, env)
+		return e.conversion(n, typ, env)
 	}
 	if op, target := e.checked.TensorConstructor(n); target != nil {
 		return e.tensorConstructor(n, op, env)
 	}
-	call := e.analysis.Calls[n]
-	if field := call.Field(); field != nil {
+	if field := e.callField(n); field != nil {
 		return e.fieldCall(n, field, env)
 	}
-	if call.Kind != semantic.BindingCall {
-		return term{}, unsupported(n, "only direct calls to checked top-level functions are supported")
-	}
-	return e.namedCall(n, call.Binding, env)
+	return e.namedCall(n, typ, env)
 }
 
-func (e *encoder) conversionCall(n *ast.CallExpression, typ *types.Type, env bindings) (term, error) {
-	fromDefined := len(n.Arguments) == 1 && e.nodeType(n.Arguments[0]).Kind() == types.Defined
-	if typ.Kind() == types.Defined || fromDefined {
+func (e *encoder) conversion(n *ast.CallExpression, typ *types.Type, env bindings) (term, error) {
+	nominalSource := len(n.Arguments) == 1 && e.nodeType(n.Arguments[0]).Kind() == types.Defined
+	if typ.Kind() == types.Defined || nominalSource {
 		return e.definedConversion(n, typ, env)
 	}
 	return e.numericConversion(n, typ, env)
 }
 
-func (e *encoder) namedCall(n *ast.CallExpression, id semantic.BindingID, env bindings) (term, error) {
+func (e *encoder) namedCall(n *ast.CallExpression, typ *types.Type, env bindings) (term, error) {
+	call := e.analysis.Calls[n]
+	if call.Kind != semantic.BindingCall {
+		return term{}, unsupported(n, "only direct calls to checked top-level functions are supported")
+	}
+	id := call.Binding
 	binding := e.analysis.Bindings[id]
-	if binding.Kind == semantic.BuiltinBinding {
-		switch binding.Symbol.Name {
-		case "range":
-			return e.iteratorRange(n, env)
-		case "none", "some", "ok", "err":
-			return e.tag(n, binding.Symbol.Name, n.Arguments, e.nodeType(n), env)
-		}
+	if binding.Kind == semantic.BuiltinBinding && binding.Symbol.Name == "range" {
+		return e.iteratorRange(n, env)
+	}
+	if binding.Kind == semantic.BuiltinBinding && tagName(binding.Symbol.Name) {
+		return e.tag(n, binding.Symbol.Name, n.Arguments, typ, env)
 	}
 	if cb, local := env[id]; local && cb.typ.Kind() == types.Function {
 		return e.callbackCall(n, cb.typ, env)
@@ -420,24 +354,40 @@ func (e *encoder) namedCall(n *ast.CallExpression, id semantic.BindingID, env bi
 	return e.directCall(n, e.functions[id], env)
 }
 
+func tagName(name string) bool {
+	switch name {
+	case "none", "some", "ok", "err":
+		return true
+	}
+	return false
+}
+
 func (e *encoder) directCall(n *ast.CallExpression, fn function, env bindings) (term, error) {
 	if fn.node == nil {
 		return term{}, unsupported(n, "builtin, dynamic or local function call")
 	}
 	typ := e.nodeType(n)
-	var args []term
-	for _, arg := range n.Arguments {
-		t, err := e.expression(arg, env)
-		if err != nil {
-			return term{}, err
-		}
-		args = append(args, t)
+	args, err := e.callArguments(n, env)
+	if err != nil {
+		return term{}, err
 	}
 	out, err := e.applySpecialized(n, fn, args)
 	if err == nil && !types.Equal(out.typ, typ) {
 		return term{}, unsupported(n, "call result type mismatch")
 	}
 	return out, err
+}
+
+func (e *encoder) callArguments(n *ast.CallExpression, env bindings) ([]term, error) {
+	var args []term
+	for _, arg := range n.Arguments {
+		t, err := e.expression(arg, env)
+		if err != nil {
+			return nil, err
+		}
+		args = append(args, t)
+	}
+	return args, nil
 }
 
 // The cutoff value is immaterial on safe paths. It must still be well-sorted.

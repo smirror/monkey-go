@@ -137,49 +137,68 @@ func (e *encoder) index(n *ast.IndexExpression, t *types.Type, env bindings) (te
 	if err != nil {
 		return term{}, err
 	}
-	return e.readCoordinates(indexPath{n, n.Indices(), t, env}, r)
+	return e.readCoordinates(n, r, n.Indices(), t, env)
 }
 
-type indexPath struct {
-	node    ast.Node
-	indices []ast.Expression
-	result  *types.Type
-	env     bindings
-}
-
-func (e *encoder) readCoordinates(path indexPath, r term) (term, error) {
-	if len(path.indices) == 0 {
-		return term{}, unsupported(path.node, "missing subscript coordinate")
+func (e *encoder) readCoordinates(n ast.Node, r term, indices []ast.Expression, t *types.Type, env bindings) (term, error) {
+	if len(indices) == 0 {
+		return term{}, unsupported(n, "missing subscript coordinate")
 	}
 	if err := e.charge(); err != nil {
 		return term{}, err
 	}
-	site := lookupSite{path.node, path.result, false}
-	if r.typ.Kind() == types.Tensor || r.typ.Kind() == types.Matrix {
-		coords, err := e.tensorCoordinates(path.indices, path.env)
-		if err != nil {
-			return term{}, err
-		}
-		return e.collectionLookup(site, r, coords)
+	if denseSubscript(r.typ) {
+		return e.readDense(n, r, indices, t, env)
 	}
-	index, err := e.expression(path.indices[0], path.env)
+	if r.typ.Kind() == types.Never {
+		return e.noItem(n, indices, t, env)
+	}
+	index, err := e.expression(indices[0], env)
 	if err != nil {
 		return term{}, err
 	}
-	if len(path.indices) == 1 {
-		return e.readSlot(site, r, path.indices[0], index)
+	if index.typ.Kind() == types.Never {
+		return e.noItem(n, indices[1:], t, env)
 	}
-	return e.intermediateSlot(path, r, index)
+	if len(indices) == 1 {
+		return e.positionalRead(n, r, indices[0], index, t, false)
+	}
+	return e.readNested(n, r, indices, index, t, env)
 }
 
-func (e *encoder) readSlot(site lookupSite, r term, syntax ast.Expression, index term) (term, error) {
+// A Never coordinate either exits or is skipped after a miss. Check the
+// remaining annotated syntax, but never use a dummy coordinate as an index.
+func (e *encoder) noItem(n ast.Node, remaining []ast.Expression, t *types.Type, env bindings) (term, error) {
+	for _, node := range remaining {
+		if _, err := e.guardedExpression(node, env, "false"); err != nil {
+			return term{}, err
+		}
+	}
+	if t.Kind() == types.Never {
+		return term{"true", "false", t}, nil
+	}
+	return e.absentRead(n, t)
+}
+
+func (e *encoder) readDense(n ast.Node, r term, indices []ast.Expression, t *types.Type, env bindings) (term, error) {
+	p, err := e.directAddress(r, indices, env)
+	if err != nil {
+		return term{}, err
+	}
+	if p.exits {
+		return e.noItem(n, nil, t, env)
+	}
+	return e.lookupValue(n, t, r.typ.Arguments()[0], p.present, p.item(), p.safe, false)
+}
+
+func (e *encoder) positionalRead(n ast.Node, r term, syntax ast.Expression, index term, t *types.Type, explicit bool) (term, error) {
 	if r.typ.Kind() == types.Tuple {
-		return e.tupleLookup(site, r, syntax, index)
+		return e.tupleLookup(lookupSite{n, t, explicit}, r, syntax, index)
 	}
-	return e.collectionLookup(site, r, []term{index})
+	return e.collectionLookup(lookupSite{n, t, explicit}, r, []term{index})
 }
 
-func (path indexPath) payload(t *types.Type) (*types.Type, error) {
+func intermediatePayload(n ast.Node, t *types.Type, syntax ast.Expression) (*types.Type, error) {
 	switch t.Kind() {
 	case types.String:
 		return types.Text, nil
@@ -188,16 +207,17 @@ func (path indexPath) payload(t *types.Type) (*types.Type, error) {
 	case types.HashMap:
 		return t.Arguments()[1], nil
 	case types.Tuple:
-		return tuplePayload(t, path.indices[0])
+		return tuplePayload(t, syntax)
 	default:
-		return nil, unsupported(path.node, "unsupported intermediate subscript receiver")
+		return nil, unsupported(n, "unsupported intermediate subscript receiver")
 	}
 }
 
-// Keep the outer Option distinct from a stored None. Guard later
-// coordinates, including their safety obligations, by every earlier hit.
-func (e *encoder) intermediateSlot(path indexPath, r, index term) (term, error) {
-	payload, err := path.payload(r.typ)
+// Use an explicit Option for the intermediate lookup, so a stored None is
+// distinct from a miss. The whole suffix, including its side effects and
+// exits, is conditional on the lookup succeeding.
+func (e *encoder) readNested(n ast.Node, r term, indices []ast.Expression, index term, t *types.Type, env bindings) (term, error) {
+	payload, err := intermediatePayload(n, r.typ, indices[0])
 	if err != nil {
 		return term{}, err
 	}
@@ -208,25 +228,34 @@ func (e *encoder) intermediateSlot(path indexPath, r, index term) (term, error) 
 	if err = e.register(opt); err != nil {
 		return term{}, err
 	}
-	found, err := e.readSlot(lookupSite{path.node, opt, true}, r, path.indices[0], index)
+	found, err := e.positionalRead(n, r, indices[0], index, opt, true)
 	if err != nil {
 		return term{}, err
 	}
-	absent, err := e.absentRead(path.node, path.result)
+	e.requireNormal(found.safe)
+	absent, err := e.absentRead(n, t)
 	if err != nil {
 		return term{}, err
 	}
 	if payload.Kind() == types.Never {
-		// No later coordinates are annotated after a statically absent tuple slot.
-		return e.result(path.result, absent.value, all(found.safe, absent.safe)), nil
+		// Later syntax after a statically absent Tuple slot has no annotations.
+		return absent, nil
 	}
-	l := e.layouts[opt.ID()]
-	path.indices = path.indices[1:]
-	rest, err := e.readCoordinates(path, term{l.field(1, 0, found.value), "true", payload})
+	return e.readSuffix(n, found, indices[1:], absent, env)
+}
+
+func (e *encoder) readSuffix(n ast.Node, found term, indices []ast.Expression, absent term, env bindings) (term, error) {
+	l := e.layouts[found.typ.ID()]
+	present := l.test(1, found.value)
+	item := term{l.field(1, 0, found.value), "true", found.typ.Arguments()[0]}
+	scope := env.branch()
+	rest, err := e.capture(func() (term, error) { return e.readCoordinates(n, item, indices, absent.typ, scope.local) })
 	if err != nil {
 		return term{}, err
 	}
-	return e.guardedLookup(found.safe, l.test(1, found.value), rest, absent), nil
+	run := e.joinBranch(scope, present, rest)
+	inheritDeclarations(env, scope.local, run)
+	return e.result(absent.typ, app("ite", present, rest.value.value, absent.value), app("=>", app("not", present), absent.safe)), nil
 }
 
 func (e *encoder) guardedLookup(safe, present string, hit, miss term) term {
