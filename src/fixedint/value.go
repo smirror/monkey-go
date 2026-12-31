@@ -11,7 +11,7 @@ import (
 // Value is immutable and comparable; zero is always nonnegative.
 // A magnitude occupies exactly two machine-independent uint64 limbs.
 type Value struct {
-	hi, lo uint64
+	hi, lo   uint64
 	negative bool
 }
 
@@ -43,8 +43,8 @@ func (v Value) Big() *big.Int {
 }
 
 func (v Value) Words() (uint64, uint64, bool) { return v.hi, v.lo, v.negative }
-func (v Value) String() string { return v.Big().String() }
-func (v Value) IsZero() bool { return v.hi|v.lo == 0 }
+func (v Value) String() string                { return v.Big().String() }
+func (v Value) IsZero() bool                  { return v.hi|v.lo == 0 }
 
 func (v Value) Neg() Value {
 	if !v.IsZero() {
@@ -95,7 +95,7 @@ func (v Value) Cmp(b Value) int {
 		}
 		return 1
 	}
-	order := cmpMag(v,b)
+	order := cmpMag(v, b)
 	if v.negative {
 		return -order
 	}
@@ -131,9 +131,9 @@ func (v Value) cmpAbsFloat64(f float64) int {
 		}
 		return order
 	}
-	hi := uint64(math.Ldexp(f,-64))
-	lo := uint64(f-math.Ldexp(float64(hi),64))
-	return cmpMag(v, Value{hi: hi,lo: lo})
+	hi := uint64(math.Ldexp(f, -64))
+	lo := uint64(f - math.Ldexp(float64(hi), 64))
+	return cmpMag(v, Value{hi: hi, lo: lo})
 }
 
 func canonical(v Value) Value {
@@ -143,8 +143,8 @@ func canonical(v Value) Value {
 	return v
 }
 
-func subMag(a,b Value) Value {
-	lo,borrow := bits.Sub64(a.lo,b.lo,0)
-	hi,_ := bits.Sub64(a.hi,b.hi,borrow)
-	return canonical(Value{hi:hi,lo:lo,negative:a.negative})
+func subMag(a, b Value) Value {
+	lo, borrow := bits.Sub64(a.lo, b.lo, 0)
+	hi, _ := bits.Sub64(a.hi, b.hi, borrow)
+	return canonical(Value{hi: hi, lo: lo, negative: a.negative})
 }

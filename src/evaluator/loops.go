@@ -50,7 +50,9 @@ func evalForInStatement(stmt *ast.ForInStatement, outer *object.Environment) obj
 		if !more {
 			return UNIT
 		}
-		if isEvaluationExit(element){return element}
+		if isEvaluationExit(element) {
+			return element
+		}
 		env := scope.Next(outer, stmt.Variable, element)
 		if stmt.Pattern != nil {
 			bound := bindDestructuredValue(stmt.Pattern, element, env, stmt.PatternMutable, stmt.ResolvedBindings)

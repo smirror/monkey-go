@@ -62,7 +62,7 @@ func (c *checker) checkExplicitGeneric(fn *ast.FunctionLiteral, binder *ast.Iden
 		return nil
 	}
 	c.installGeneric(binder, poly, remember)
-	c.result.functionTemplates[fn]=poly
+	c.result.functionTemplates[fn] = poly
 	return c.note(fn, poly)
 }
 
@@ -171,7 +171,7 @@ func (c *checker) declareTypeParameters(parameters []*ast.TypeExpression) []*typ
 			continue
 		}
 		seen[name] = true
-		typ := c.solver.NewConstrainedRigidVariable(name,constraint)
+		typ := c.solver.NewConstrainedRigidVariable(name, constraint)
 		c.typeNames[name] = typ
 		c.activeRigids[typ.ID()] = true
 		c.generalized[typ.ID()] = true
@@ -239,7 +239,6 @@ func (c *checker) checkRigidScope(typ *types.Type, span token.Span) {
 	}
 }
 
-
 func cloneOrMake[K comparable, V any](source map[K]V) map[K]V {
 	if source == nil {
 		return make(map[K]V)
@@ -252,5 +251,5 @@ func reservedTypeName(name string) bool {
 }
 
 func (c *checker) reservedParameterName(name string) bool {
-	return reservedTypeName(name) || c.declaredTypes[name] != nil || c.genericTypes[name] != nil || c.interfaces[name]!=nil
+	return reservedTypeName(name) || c.declaredTypes[name] != nil || c.genericTypes[name] != nil || c.interfaces[name] != nil
 }

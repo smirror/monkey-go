@@ -29,12 +29,12 @@ func TestDynamicDispatchProof(t *testing.T) {
 
 func TestDynamicIntersectionProof(t *testing.T) {
 	const extra = `interface W{write(self)->i64}; impl P:W{write(self){self.x}};`
-	for source,want:=range map[string]verify.Status{
-		`fn f(x:i64){let r:dyn (R+W)=P{x:x};r.read()==r.write()}`:verify.Verified,
-		`fn f(){let q:dyn R=Q{x:2};let r:dyn (R+W)=P{x:42};r.write()==q.read()}`:verify.Failed,
+	for source, want := range map[string]verify.Status{
+		`fn f(x:i64){let r:dyn (R+W)=P{x:x};r.read()==r.write()}`:                verify.Verified,
+		`fn f(){let q:dyn R=Q{x:2};let r:dyn (R+W)=P{x:42};r.write()==q.read()}`: verify.Failed,
 	} {
-		q:=build(t,dispatchPrelude+extra+source,verify.Options{Function:"f",Prove:true})
-		checkQuery(t,q,want)
+		q := build(t, dispatchPrelude+extra+source, verify.Options{Function: "f", Prove: true})
+		checkQuery(t, q, want)
 	}
 }
 

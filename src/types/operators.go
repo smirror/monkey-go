@@ -23,8 +23,8 @@ func Binary(operator string, left, right *Type) (Operation, error) {
 	if !runtimeOperand(left) || !runtimeOperand(right) {
 		return Operation{}, fmt.Errorf("unresolved or unsupported operand type")
 	}
-	if left.Kind()==Defined || right.Kind()==Defined {
-		return definedBinary(operator,left,right)
+	if left.Kind() == Defined || right.Kind() == Defined {
+		return definedBinary(operator, left, right)
 	}
 	switch operator {
 	case "==", "!=":
@@ -83,12 +83,12 @@ func numericBinary(operator string, left, right *Type) (Operation, error) {
 	case "<", "<=", ">", ">=":
 		return Operation{Bool, ExactNumericComparison}, nil
 	case "%", "&", "|", "^", "<<", ">>":
-		if left.Kind() == Integer && Equal(left,right) {
+		if left.Kind() == Integer && Equal(left, right) {
 			return Operation{left, Direct}, nil
 		}
 	case "+", "-", "*", "/":
-		if Equal(left,right) {
-			return Operation{left,Direct},nil
+		if Equal(left, right) {
+			return Operation{left, Direct}, nil
 		}
 		// Retain the established default-width mixed arithmetic rule.
 		// Every other mixed width requires an explicit conversion.
@@ -117,13 +117,15 @@ func unsupportedOperator(operator string, left, right *Type) (Operation, error) 
 }
 
 func Unary(operator string, operand *Type) (Operation, error) {
-	if operand.Kind()==Defined {
-		if operator=="-"||operator=="~" {
-			op,err:=Unary(operator,operand.DefinedBase())
-			if err==nil {op.Result=operand}
-			return op,err
+	if operand.Kind() == Defined {
+		if operator == "-" || operator == "~" {
+			op, err := Unary(operator, operand.DefinedBase())
+			if err == nil {
+				op.Result = operand
+			}
+			return op, err
 		}
-		return Operation{},fmt.Errorf("operator %s is not defined for %s",operator,operand)
+		return Operation{}, fmt.Errorf("operator %s is not defined for %s", operator, operand)
 	}
 	if runtimeOperand(operand) {
 		switch operator {
@@ -150,13 +152,15 @@ func ScalarConversionTarget(t *Type) bool {
 // ConversionTarget also admits a closed base as the destination of an
 // explicit unwrapping. ExplicitConversion still rejects base-to-base
 // aggregate casts, even when the descriptors are equal.
-func ConversionTarget(t *Type)bool{
-	return ScalarConversionTarget(t)||supportedDefinedBase(t)
+func ConversionTarget(t *Type) bool {
+	return ScalarConversionTarget(t) || supportedDefinedBase(t)
 }
 
-func primitiveScalarTarget(t *Type)bool{
-	if RuntimeNumeric(t){return true}
-	return Equal(t,Text)||Equal(t,Bool)
+func primitiveScalarTarget(t *Type) bool {
+	if RuntimeNumeric(t) {
+		return true
+	}
+	return Equal(t, Text) || Equal(t, Bool)
 }
 
 // ExplicitConversion describes the existing int/float/string conversions.
@@ -166,19 +170,25 @@ func ExplicitConversion(from, to *Type) bool {
 	if !runtimeOperand(from) {
 		return false
 	}
-	if from.Kind()==Defined || to.Kind()==Defined {
-		return definedConversion(from,to)
+	if from.Kind() == Defined || to.Kind() == Defined {
+		return definedConversion(from, to)
 	}
 	// Bool is an explicit identity/unwrapping target, not a truthiness conversion.
-	if Equal(to,Bool){return Equal(from,Bool)}
+	if Equal(to, Bool) {
+		return Equal(from, Bool)
+	}
 	if !RuntimeNumeric(to) && !Equal(to, Text) {
 		return false
 	}
 	return RuntimeNumeric(from) || Equal(from, Text) || Equal(from, Bool)
 }
 
-func definedConversion(from,to *Type)bool{
-	if Equal(from,to){return true}
-	if Equal(from.DefinedBase(),to){return true}
-	return to.Kind()==Defined && Assignable(from,to.DefinedBase())
+func definedConversion(from, to *Type) bool {
+	if Equal(from, to) {
+		return true
+	}
+	if Equal(from.DefinedBase(), to) {
+		return true
+	}
+	return to.Kind() == Defined && Assignable(from, to.DefinedBase())
 }

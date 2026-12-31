@@ -65,4 +65,3 @@ func TestQuantifyRejectsInvalidBinderLists(t *testing.T) {
 		t.Fatal("non-callable quantifier accepted")
 	}
 }
-

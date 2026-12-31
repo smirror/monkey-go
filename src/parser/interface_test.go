@@ -7,21 +7,21 @@ import (
 )
 
 func TestInterfaceAndBoundSyntax(t *testing.T) {
-	source:="interface Reader { read(self) -> i64, scale(self, p1: i64) -> i64 };"
-	program:=parseLocatedProgram(t,source+" let read=fn<T: Reader>(x:T)->i64{x.read()};")
-	d:=program.Statements[0].(*ast.InterfaceStatement)
-	if d.Name.Literal!="Reader" || len(d.Methods)!=2 || d.Methods[0].Signature.String()!="fn() -> i64" || d.Methods[1].Signature.String()!="fn(i64) -> i64" {
+	source := "interface Reader { read(self) -> i64, scale(self, p1: i64) -> i64 };"
+	program := parseLocatedProgram(t, source+" let read=fn<T: Reader>(x:T)->i64{x.read()};")
+	d := program.Statements[0].(*ast.InterfaceStatement)
+	if d.Name.Literal != "Reader" || len(d.Methods) != 2 || d.Methods[0].Signature.String() != "fn() -> i64" || d.Methods[1].Signature.String() != "fn(i64) -> i64" {
 		t.Fatal("interface signature not preserved")
 	}
-	checkSpanText(t,d.Span(),source)
-	fn:=program.Statements[1].(*ast.LetStatement).Value.(*ast.FunctionLiteral)
-	bound:=fn.TypeParameters[0]
-	if bound.String()!="T: Reader" || bound.Constraint.Token.Literal!="Reader" {
+	checkSpanText(t, d.Span(), source)
+	fn := program.Statements[1].(*ast.LetStatement).Value.(*ast.FunctionLiteral)
+	bound := fn.TypeParameters[0]
+	if bound.String() != "T: Reader" || bound.Constraint.Token.Literal != "Reader" {
 		t.Fatal("constraint not preserved")
 	}
-	checkSpanText(t,bound.Span(),"T: Reader")
-	program=parseLocatedProgram(t,"let f: fn<T: Reader>(T)->i64 = none()")
-	if got:=program.Statements[0].(*ast.LetStatement).Name.Annotation.String();got!="fn<T: Reader>(T) -> i64" {
+	checkSpanText(t, bound.Span(), "T: Reader")
+	program = parseLocatedProgram(t, "let f: fn<T: Reader>(T)->i64 = none()")
+	if got := program.Statements[0].(*ast.LetStatement).Name.Annotation.String(); got != "fn<T: Reader>(T) -> i64" {
 		t.Fatal(got)
 	}
 }
@@ -50,7 +50,7 @@ func TestInterfaceCompositionSyntax(t *testing.T) {
 }
 
 func TestMalformedInterfaceSyntax(t *testing.T) {
-	for _,source:=range []string{
+	for _, source := range []string{
 		"interface I { A B }",
 		"interface I { A + B }",
 		"interface I { A; B }",
@@ -70,8 +70,11 @@ func TestMalformedInterfaceSyntax(t *testing.T) {
 		"interface I { a(self)->i64,",
 		"fn<T:>() {}",
 	} {
-		p:=New(lexer.New(source));p.ParseProgram()
-		if len(p.Diagnostics())==0 {t.Fatalf("accepted %q",source)}
+		p := New(lexer.New(source))
+		p.ParseProgram()
+		if len(p.Diagnostics()) == 0 {
+			t.Fatalf("accepted %q", source)
+		}
 	}
 }
 
