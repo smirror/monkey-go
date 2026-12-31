@@ -11,18 +11,18 @@ type ResolveCallback func(object.Object, int) (Callback, *object.Error)
 type elementTransform func(original, result object.Object) (object.Object, bool, *object.Error)
 
 func Map(resolve ResolveCallback, args ...object.Object) object.Object {
-	if len(args)==2 {
-		switch receiver:=args[0].(type){
+	if len(args) == 2 {
+		switch receiver := args[0].(type) {
 		case *object.Option:
 			return mapOption(resolve, receiver, args[1])
 		case *object.Result:
 			return mapResultValue("map", resolve, receiver, args[1])
 		case *Stream:
-			return receiver.transform(resolve,args[1],mapResult)
+			return receiver.transform(resolve, args[1], mapResult)
 		case *object.Tensor:
-			return mapTensorCallback(resolve,receiver,args[1])
+			return mapTensorCallback(resolve, receiver, args[1])
 		case *object.Matrix:
-			return mapMatrixCallback(resolve,receiver,args[1])
+			return mapMatrixCallback(resolve, receiver, args[1])
 		}
 	}
 	return withArrayCallback("map", resolve, args, mapResult)
@@ -31,26 +31,34 @@ func Map(resolve ResolveCallback, args ...object.Object) object.Object {
 // Preserve the existing Array map callback contract and row-major order
 // without constructing intermediate row arrays or rechecking rectangularity
 // from nested arrays. NewMatrix owns its input and retains element identity.
-func mapMatrix(matrix *object.Matrix,call Callback)object.Object{
-	rows,columns:=matrix.Shape()
-	elements:=make([]object.Object,0,rows*columns)
-	for r:=0;r<rows;r++{
-		for c:=0;c<columns;c++{
-			value,ok:=matrix.At(int64(r),int64(c))
-			if !ok{return runtimeError("invalid matrix shape")}
-			result:=call(value)
-			if err:=mappedValueError(result);err!=nil{return err}
-			elements=append(elements,result)
+func mapMatrix(matrix *object.Matrix, call Callback) object.Object {
+	rows, columns := matrix.Shape()
+	elements := make([]object.Object, 0, rows*columns)
+	for r := 0; r < rows; r++ {
+		for c := 0; c < columns; c++ {
+			value, ok := matrix.At(int64(r), int64(c))
+			if !ok {
+				return runtimeError("invalid matrix shape")
+			}
+			result := call(value)
+			if err := mappedValueError(result); err != nil {
+				return err
+			}
+			elements = append(elements, result)
 		}
 	}
-	out,ok:=object.NewMatrix(rows,columns,elements)
-	if !ok{return runtimeError("invalid mapped matrix")}
+	out, ok := object.NewMatrix(rows, columns, elements)
+	if !ok {
+		return runtimeError("invalid mapped matrix")
+	}
 	return out
 }
 
 func Filter(resolve ResolveCallback, args ...object.Object) object.Object {
-	if len(args)==2 {
-		if s,ok:=args[0].(*Stream);ok{return s.transform(resolve,args[1],filterResult)}
+	if len(args) == 2 {
+		if s, ok := args[0].(*Stream); ok {
+			return s.transform(resolve, args[1], filterResult)
+		}
 	}
 	return withArrayCallback("filter", resolve, args, filterResult)
 }
@@ -115,13 +123,17 @@ func predicateResult(name string, result object.Object) (bool, *object.Error) {
 	}
 }
 
-func mapMatrixCallback(resolve ResolveCallback,m *object.Matrix,callback object.Object)object.Object{
-	call,err:=resolve(callback,1)
-	if err!=nil{return err}
-	return mapMatrix(m,call)
+func mapMatrixCallback(resolve ResolveCallback, m *object.Matrix, callback object.Object) object.Object {
+	call, err := resolve(callback, 1)
+	if err != nil {
+		return err
+	}
+	return mapMatrix(m, call)
 }
-func mapTensorCallback(resolve ResolveCallback,t *object.Tensor,callback object.Object)object.Object{
-	call,err:=resolve(callback,1)
-	if err!=nil{return err}
-	return mapTensor(t,call)
+func mapTensorCallback(resolve ResolveCallback, t *object.Tensor, callback object.Object) object.Object {
+	call, err := resolve(callback, 1)
+	if err != nil {
+		return err
+	}
+	return mapTensor(t, call)
 }

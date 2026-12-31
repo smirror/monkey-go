@@ -24,12 +24,16 @@ func (c *valueComparison) equal(left, right Object) (bool, error) {
 	if left == nil || right == nil {
 		return false, errors.New("invalid host value in equality")
 	}
-	if l,ok:=left.(DefinedValue);ok {
-		r,ok:=right.(DefinedValue)
-		if !ok || !sameDefinedType(l,r){return false,nil}
-		return c.equal(l.BaseValue(),r.BaseValue())
+	if l, ok := left.(DefinedValue); ok {
+		r, ok := right.(DefinedValue)
+		if !ok || !sameDefinedType(l, r) {
+			return false, nil
+		}
+		return c.equal(l.BaseValue(), r.BaseValue())
 	}
-	if _,ok:=right.(DefinedValue);ok{return false,nil}
+	if _, ok := right.(DefinedValue); ok {
+		return false, nil
+	}
 	if numeric(left) && numeric(right) {
 		return numericEquality(left, right)
 	}
@@ -57,9 +61,9 @@ func nonfinite(value Object) bool {
 func (c *valueComparison) sameType(left, right Object) (bool, error) {
 	switch l := left.(type) {
 	case *Function:
-		return genericOrigin(l)==genericOrigin(right.(*Function)),nil
-	case interface{CallableIdentity() Object}:
-		return identityEquality(l.CallableIdentity(),right.(interface{CallableIdentity() Object}).CallableIdentity())
+		return genericOrigin(l) == genericOrigin(right.(*Function)), nil
+	case interface{ CallableIdentity() Object }:
+		return identityEquality(l.CallableIdentity(), right.(interface{ CallableIdentity() Object }).CallableIdentity())
 	case *DynamicValue:
 		return c.dynamicEquality(l, right.(*DynamicValue))
 	case *Boolean:
@@ -105,7 +109,7 @@ func (c *valueComparison) composite(left, right Object) (bool, error) {
 	case *Matrix:
 		return c.matrices(l, right.(*Matrix))
 	case *Tensor:
-		return c.dense(l.storage,right.(*Tensor).storage)
+		return c.dense(l.storage, right.(*Tensor).storage)
 	case *HashMap:
 		return c.hashes(l, right.(*HashMap))
 	case *Option:
@@ -128,15 +132,24 @@ func (c *valueComparison) visited(left, right Object) bool {
 }
 
 func (c *valueComparison) arrays(left, right *Array) (bool, error) {
-	if left.Len() != right.Len() { return false, nil }
+	if left.Len() != right.Len() {
+		return false, nil
+	}
 	for i := 0; i < left.Len(); i++ {
 		a, _ := left.At(int64(i))
 		b, _ := right.At(int64(i))
-		if equal, err := c.equal(a, b); !equal || err != nil { return equal, err }
+		if equal, err := c.equal(a, b); !equal || err != nil {
+			return equal, err
+		}
 	}
 	return true, nil
 }
 
-func sameDefinedType(a,b DefinedValue)bool{return a.DefinedType().ID()==b.DefinedType().ID()}
+func sameDefinedType(a, b DefinedValue) bool { return a.DefinedType().ID() == b.DefinedType().ID() }
 
-func genericOrigin(f *Function)*Function{if f.GenericOrigin!=nil{return f.GenericOrigin};return f}
+func genericOrigin(f *Function) *Function {
+	if f.GenericOrigin != nil {
+		return f.GenericOrigin
+	}
+	return f
+}

@@ -22,7 +22,6 @@ func matchTuple(pattern *ast.Pattern, value object.Object, env *object.Environme
 	return true, nil
 }
 
-
 func matchArmValue(pattern *ast.Pattern, value object.Object, env *object.Environment) (bool, object.Object) {
 	if duplicate := pattern.DuplicateBinder(); duplicate != nil {
 		return false, newError("duplicate pattern binding: %s", duplicate.Value)

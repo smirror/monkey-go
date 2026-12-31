@@ -55,10 +55,10 @@ func TestIntrinsicMethodRejections(t *testing.T) {
 }
 
 func TestRemovedSequenceConversions(t *testing.T) {
-	for _,typed:=range []bool{false,true}{
-		s:=NewSession(Options{Typed:typed})
-		typedFailureWant(t,s,"[1;2].toNestedArray()","unknown method toNestedArray")
-		typedFailureWant(t,s,"[1;2].toTensor()","unknown method toTensor")
-		executeTypedWant(t,s,"[1;2].toArray().toMatrix()","Ok([1; 2])")
+	for _, typed := range []bool{false, true} {
+		s := NewSession(Options{Typed: typed})
+		typedFailureWant(t, s, "[1;2].toNestedArray()", "unknown method toNestedArray")
+		typedFailureWant(t, s, "[1;2].toTensor()", "unknown method toTensor")
+		executeTypedWant(t, s, "[1;2].toArray().toMatrix()", "Ok([1; 2])")
 	}
 }

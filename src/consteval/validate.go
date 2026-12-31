@@ -10,10 +10,10 @@ import (
 )
 
 const (
-	maxNodes = 4096
-	maxDepth = 128
+	maxNodes       = 4096
+	maxDepth       = 128
 	maxStringBytes = 64 * 1024
-	maxTotalBytes = 1024 * 1024
+	maxTotalBytes  = 1024 * 1024
 )
 
 type Lookup func(*ast.Identifier) ast.Expression
@@ -27,7 +27,7 @@ type MemberLookup func(*ast.FieldExpression) ast.Expression
 type ConversionLookup func(*ast.CallExpression) *types.Type
 
 type Failure struct {
-	Span token.Span
+	Span    token.Span
 	Message string
 }
 
@@ -43,10 +43,10 @@ func fail(node ast.Node, format string, args ...any) *Failure {
 // conceal a runtime dependency or an effectful expression. Fold separately
 // applies the ordinary lazy evaluation of logical and conditional operators.
 func Validate(expr ast.Expression, lookup Lookup) *Failure {
-	return ValidateConversions(expr,lookup,nil)
+	return ValidateConversions(expr, lookup, nil)
 }
 
-func ValidateConversions(expr ast.Expression,lookup Lookup,conversion ConversionLookup)*Failure{
+func ValidateConversions(expr ast.Expression, lookup Lookup, conversion ConversionLookup) *Failure {
 	return ValidateReferences(expr, lookup, conversion, nil)
 }
 
@@ -64,10 +64,10 @@ func ValidateCandidates(expr ast.Expression, lookup Lookup, candidate func(*ast.
 }
 
 type validator struct {
-	lookup Lookup
+	lookup    Lookup
 	candidate func(*ast.CallExpression) bool
-	member MemberLookup
-	nodes int
+	member    MemberLookup
+	nodes     int
 }
 
 func (v *validator) expression(expr ast.Expression, depth int) *Failure {
@@ -79,10 +79,12 @@ func (v *validator) expression(expr ast.Expression, depth int) *Failure {
 	case *ast.IntegerLiteral, *ast.WideIntegerLiteral, *ast.FloatLiteral, *ast.FixedLiteral, *ast.Boolean, *ast.StringLiteral, *ast.UnitLiteral:
 		return nil
 	case *ast.Identifier:
-		return v.reference(n,depth)
+		return v.reference(n, depth)
 	case *ast.FieldExpression:
 		var value ast.Expression
-		if v.member != nil { value = v.member(n) }
+		if v.member != nil {
+			value = v.member(n)
+		}
 		if value == nil {
 			return fail(n, "constant expression may reference only previously declared associated constants")
 		}
@@ -91,7 +93,7 @@ func (v *validator) expression(expr ast.Expression, depth int) *Failure {
 		}
 		return nil
 	case *ast.CallExpression:
-		return v.conversionExpression(n,depth)
+		return v.conversionExpression(n, depth)
 	case *ast.PrefixExpression:
 		switch n.Operator {
 		case "-", "!", "~":
@@ -166,7 +168,7 @@ func allowedInfix(operator string) bool {
 	}
 }
 
-func(v *validator)reference(n *ast.Identifier,depth int)*Failure{
+func (v *validator) reference(n *ast.Identifier, depth int) *Failure {
 	var value ast.Expression
 	if v.lookup != nil {
 		value = v.lookup(n)
@@ -184,16 +186,20 @@ func(v *validator)reference(n *ast.Identifier,depth int)*Failure{
 
 // Source calls must be authorized by the checker. A target stored on
 // a synthetic folded AST is never populated by the source parser.
-func conversionTarget(node *ast.CallExpression,lookup ConversionLookup)*types.Type{
-	if node.ConversionTarget!=nil{return node.ConversionTarget}
-	if lookup!=nil{return lookup(node)}
+func conversionTarget(node *ast.CallExpression, lookup ConversionLookup) *types.Type {
+	if node.ConversionTarget != nil {
+		return node.ConversionTarget
+	}
+	if lookup != nil {
+		return lookup(node)
+	}
 	return nil
 }
 
-func(v *validator)conversionExpression(n *ast.CallExpression,depth int)*Failure{
+func (v *validator) conversionExpression(n *ast.CallExpression, depth int) *Failure {
 	allowed := v.candidate != nil && v.candidate(n)
-	if len(n.Arguments)!=1 || !allowed {
-		return fail(n,"expression %T is not allowed in a constant expression",n)
+	if len(n.Arguments) != 1 || !allowed {
+		return fail(n, "expression %T is not allowed in a constant expression", n)
 	}
-	return v.expression(n.Arguments[0],depth+1)
+	return v.expression(n.Arguments[0], depth+1)
 }

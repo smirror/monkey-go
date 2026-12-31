@@ -7,7 +7,10 @@ import (
 )
 
 func TestTupleLiteralGrammar(t *testing.T) {
-	for _, tc := range []struct{source, want string; count int}{
+	for _, tc := range []struct {
+		source, want string
+		count        int
+	}{
 		{"(1,)", "(1,)", 1},
 		{"(1, true)", "(1, true)", 2},
 		{"(1, true,)", "(1, true)", 2},
@@ -43,7 +46,6 @@ func TestMalformedTupleLiteral(t *testing.T) {
 		})
 	}
 }
-
 
 func assertTupleSyntax(t *testing.T, value *ast.TupleLiteral, count int, want string) {
 	t.Helper()

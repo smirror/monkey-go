@@ -3,8 +3,8 @@ package vm
 import (
 	"monkey-go/src/builtin"
 	"monkey-go/src/bytecode"
-	"monkey-go/src/evaluator"
 	"monkey-go/src/diagnostic"
+	"monkey-go/src/evaluator"
 	"monkey-go/src/object"
 	"monkey-go/src/token"
 	"monkey-go/src/types"
@@ -25,34 +25,43 @@ func (m *machine) step(inst bytecode.Instruction, span token.Span) *object.Error
 	case bytecode.MakeClosure:
 		return m.makeClosure(inst.Arg)
 	case bytecode.BuiltinValue:
-		name,ok:=bytecode.BuiltinName(inst.Arg)
-		if !ok{return invalid("unknown compiled builtin")}
-		fn,ok:=evaluator.LookupValueBuiltin(name)
-		if !ok{return invalid("compiled builtin unavailable")}
+		name, ok := bytecode.BuiltinName(inst.Arg)
+		if !ok {
+			return invalid("unknown compiled builtin")
+		}
+		fn, ok := evaluator.LookupValueBuiltin(name)
+		if !ok {
+			return invalid("compiled builtin unavailable")
+		}
 		return m.push(fn)
 	case bytecode.Print:
 		return m.printValues(inst.Arg)
 	case bytecode.Arguments:
 		return m.push(m.arguments.Fn())
-	case bytecode.BindOwner,bytecode.ResolveGeneric,bytecode.MakeTemplate,bytecode.Specialize:
+	case bytecode.BindOwner, bytecode.ResolveGeneric, bytecode.MakeTemplate, bytecode.Specialize:
 		return m.genericStep(inst)
 	case bytecode.CallValue:
 		return m.callValue(inst.Arg)
 	case bytecode.Reserve:
-		m.globals[inst.Arg]=&bindingCell{}
+		m.globals[inst.Arg] = &bindingCell{}
 		return nil
 	case bytecode.Bind:
-		if len(m.stack)==0{return invalid("stack underflow: bind requires a value")}
-		m.globals[inst.Arg]=m.stack[len(m.stack)-1]
+		if len(m.stack) == 0 {
+			return invalid("stack underflow: bind requires a value")
+		}
+		m.globals[inst.Arg] = m.stack[len(m.stack)-1]
 		return nil
 	case bytecode.Convert:
-		values,err:=m.take(1);if err!=nil{return err}
-		return m.push(builtin.ConvertScalar(m.program.TypeTargets[inst.Arg],values[0]))
+		values, err := m.take(1)
+		if err != nil {
+			return err
+		}
+		return m.push(builtin.ConvertScalar(m.program.TypeTargets[inst.Arg], values[0]))
 	case bytecode.Load:
 		return m.load(inst.Arg)
 	case bytecode.Store:
 		return m.store(inst.Arg)
-	case bytecode.Jump,bytecode.JumpBack:
+	case bytecode.Jump, bytecode.JumpBack:
 		m.pc = int(inst.Arg)
 		return nil
 	case bytecode.JumpFalse, bytecode.JumpTrue:
@@ -75,12 +84,18 @@ func (m *machine) printValues(count uint32) *object.Error {
 
 func (m *machine) load(slot uint32) *object.Error {
 	value := m.globals[slot]
-	if cell,ok:=value.(*bindingCell);ok{value=cell.value}
+	if cell, ok := value.(*bindingCell); ok {
+		value = cell.value
+	}
 	if value == nil {
 		return invalid("uninitialized global slot")
 	}
-	if thunk,ok:=value.(*deferredClosure);ok{return m.enterClosure(thunk.closure,nil,false)}
-	if ready,ok:=value.(*evaluatedArgument);ok{return m.push(ready.value)}
+	if thunk, ok := value.(*deferredClosure); ok {
+		return m.enterClosure(thunk.closure, nil, false)
+	}
+	if ready, ok := value.(*evaluatedArgument); ok {
+		return m.push(ready.value)
+	}
 	return m.push(value)
 }
 
@@ -88,8 +103,12 @@ func (m *machine) store(slot uint32) *object.Error {
 	if len(m.stack) == 0 {
 		return invalid("stack underflow: store requires a value")
 	}
-	value:=m.stack[len(m.stack)-1]
-	if cell,ok:=m.globals[slot].(*bindingCell);ok{cell.value=value}else{m.globals[slot]=value}
+	value := m.stack[len(m.stack)-1]
+	if cell, ok := m.globals[slot].(*bindingCell); ok {
+		cell.value = value
+	} else {
+		m.globals[slot] = value
+	}
 	return nil
 }
 
@@ -115,15 +134,18 @@ func (m *machine) operation(inst bytecode.Instruction, span token.Span) *object.
 	case bytecode.Negate, bytecode.Not, bytecode.Complement:
 		return m.unary(inst.Op, span)
 	case bytecode.LoopEnter:
-		return m.enterLoop(inst.Arg,nil)
+		return m.enterLoop(inst.Arg, nil)
 	case bytecode.ForEnter:
 		return m.enterFor(inst.Arg)
 	case bytecode.ForNext:
 		return m.nextFor(inst.Arg)
-	case bytecode.LoopReset,bytecode.LoopLeave:
-		return m.resetLoop(inst.Arg,inst.Op==bytecode.LoopLeave)
+	case bytecode.LoopReset, bytecode.LoopLeave:
+		return m.resetLoop(inst.Arg, inst.Op == bytecode.LoopLeave)
 	case bytecode.Range:
-		values,failure:=m.take(inst.Arg);if failure!=nil{return failure}
+		values, failure := m.take(inst.Arg)
+		if failure != nil {
+			return failure
+		}
 		return m.push(builtin.Range(values...))
 	default:
 		return m.collectionOperation(inst)
@@ -151,12 +173,16 @@ func (m *machine) collectionOperation(inst bytecode.Instruction) *object.Error {
 	}
 }
 
-func (m *machine) recordUpdateOperation(inst bytecode.Instruction)*object.Error{
-	switch inst.Op{
-	case bytecode.RecordCapture:return m.captureRecordPath(inst.Arg)
-	case bytecode.RecordCommit:return m.commitRecordPath(inst.Arg)
-	case bytecode.RecordNew,bytecode.RecordField:return m.recordOperation(inst)
-	default:return m.mixedUpdateOperation(inst)
+func (m *machine) recordUpdateOperation(inst bytecode.Instruction) *object.Error {
+	switch inst.Op {
+	case bytecode.RecordCapture:
+		return m.captureRecordPath(inst.Arg)
+	case bytecode.RecordCommit:
+		return m.commitRecordPath(inst.Arg)
+	case bytecode.RecordNew, bytecode.RecordField:
+		return m.recordOperation(inst)
+	default:
+		return m.mixedUpdateOperation(inst)
 	}
 }
 
@@ -257,19 +283,29 @@ func (m *machine) sequence(inst bytecode.Instruction) *object.Error {
 	return m.push(&object.Array{Elements: elements})
 }
 
-func (m *machine) nominalOperation(inst bytecode.Instruction)*object.Error{
+func (m *machine) nominalOperation(inst bytecode.Instruction) *object.Error {
 	if inst.Op == bytecode.NumericParser {
 		return m.push(builtin.NumericParser(m.program.TypeTargets[inst.Arg]))
 	}
-	if inst.Op==bytecode.LoadRootMethod{return m.loadRootMethod(inst.Arg)}
-	if inst.Op==bytecode.InputStream{return m.push(builtin.InputStream(m.stdin)())}
-	if inst.Op==bytecode.Input{return m.readInput(inst.Arg)}
+	if inst.Op == bytecode.LoadRootMethod {
+		return m.loadRootMethod(inst.Arg)
+	}
+	if inst.Op == bytecode.InputStream {
+		return m.push(builtin.InputStream(m.stdin)())
+	}
+	if inst.Op == bytecode.Input {
+		return m.readInput(inst.Arg)
+	}
 	return m.hostOrModuleOperation(inst)
 }
 
-func(m *machine) readInput(count uint32)*object.Error{
-	args,failure:=m.take(count)
-	if failure!=nil{return failure}
-	if m.input==nil{return invalid("missing VM input adapter")}
+func (m *machine) readInput(count uint32) *object.Error {
+	args, failure := m.take(count)
+	if failure != nil {
+		return failure
+	}
+	if m.input == nil {
+		return invalid("missing VM input adapter")
+	}
 	return m.push(m.input(args...))
 }

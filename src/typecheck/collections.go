@@ -72,6 +72,6 @@ func (c *checker) indexType(collection, index *types.Type, span token.Span, opti
 	return c.join(value, types.NoneType)
 }
 
-func invalidHashLiteralKey(t *types.Type)bool{
-	return t.Kind()!=types.Invalid && t.Kind()!=types.Never && !hashable(t)
+func invalidHashLiteralKey(t *types.Type) bool {
+	return t.Kind() != types.Invalid && t.Kind() != types.Never && !hashable(t)
 }

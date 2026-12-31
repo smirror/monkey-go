@@ -29,16 +29,16 @@ type TypeParameter struct {
 // and an explicit result. The parser does not resolve type names or arity.
 type TypeExpression struct {
 	SourceLocation
-	Token      token.Token
-	Qualifier token.Token // optional module namespace in a named type
-	Form       TypeForm
-	Shorthand  bool // normalized constructor syntax; parser ambiguity metadata only
-	TensorRank string // canonical nonnegative rank literal; empty for dynamic rank
-	Arguments  []*TypeExpression
-	Parameters []TypeParameter
+	Token          token.Token
+	Qualifier      token.Token // optional module namespace in a named type
+	Form           TypeForm
+	Shorthand      bool   // normalized constructor syntax; parser ambiguity metadata only
+	TensorRank     string // canonical nonnegative rank literal; empty for dynamic rank
+	Arguments      []*TypeExpression
+	Parameters     []TypeParameter
 	TypeParameters []*TypeExpression // quantified callable binders
-	Result     *TypeExpression
-	Constraint *TypeExpression // generic parameter bound or dynamic contract
+	Result         *TypeExpression
+	Constraint     *TypeExpression // generic parameter bound or dynamic contract
 }
 
 func (t *TypeExpression) TokenLiteral() string { return t.Token.Literal }
@@ -48,13 +48,15 @@ func (t *TypeExpression) String() string {
 	case UnionType:
 		return typeStrings(t.Arguments, " | ")
 	case ConstraintIntersection:
-		return typeStrings(t.Arguments," + ")
+		return typeStrings(t.Arguments, " + ")
 	case FunctionType:
 		return t.functionString()
 	case GroupedType:
 		return "(" + typeStrings(t.Arguments, ", ") + ")"
 	case DynamicType:
-		if t.Constraint.Form == ConstraintIntersection { return "dyn (" + t.Constraint.String() + ")" }
+		if t.Constraint.Form == ConstraintIntersection {
+			return "dyn (" + t.Constraint.String() + ")"
+		}
 		return "dyn " + t.Constraint.String()
 	default:
 		return t.namedString()
@@ -63,16 +65,20 @@ func (t *TypeExpression) String() string {
 
 func (t *TypeExpression) namedString() string {
 	name := t.Token.Literal
-	if t.Qualifier.Literal != "" { name = t.Qualifier.Literal + "." + name }
+	if t.Qualifier.Literal != "" {
+		name = t.Qualifier.Literal + "." + name
+	}
 	if len(t.Arguments) == 0 {
-		return name + annotationString(": ",t.Constraint)
+		return name + annotationString(": ", t.Constraint)
 	}
 	return name + "<" + t.namedArguments() + ">"
 }
 
 func (t *TypeExpression) namedArguments() string {
 	args := typeStrings(t.Arguments, ", ")
-	if t.TensorRank != "" { return args + ", " + t.TensorRank }
+	if t.TensorRank != "" {
+		return args + ", " + t.TensorRank
+	}
 	return args
 }
 

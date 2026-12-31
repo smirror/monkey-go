@@ -6,19 +6,25 @@ import (
 	"testing"
 )
 
-func TestPostfixPropagationPrecedence(t *testing.T){
-	p:=parseLocatedProgram(t,"get(xs,i)? + 1")
-	infix:=p.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.InfixExpression)
-	propagation:=infix.Left.(*ast.PropagateExpression)
-	if _,ok:=propagation.Operand.(*ast.CallExpression);!ok{t.Fatal("call was not operand")}
-	checkSpanText(t,propagation.Span(),"get(xs,i)?")
-	if propagation.TokenLiteral()!="?"{t.Fatal("missing question token")}
+func TestPostfixPropagationPrecedence(t *testing.T) {
+	p := parseLocatedProgram(t, "get(xs,i)? + 1")
+	infix := p.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.InfixExpression)
+	propagation := infix.Left.(*ast.PropagateExpression)
+	if _, ok := propagation.Operand.(*ast.CallExpression); !ok {
+		t.Fatal("call was not operand")
+	}
+	checkSpanText(t, propagation.Span(), "get(xs,i)?")
+	if propagation.TokenLiteral() != "?" {
+		t.Fatal("missing question token")
+	}
 }
 
-func TestNestedPostfixPropagation(t *testing.T){
-	p:=parseLocatedProgram(t,"x??")
-	outer:=p.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.PropagateExpression)
-	if _,ok:=outer.Operand.(*ast.PropagateExpression);!ok{t.Fatal("nested postfix lost")}
+func TestNestedPostfixPropagation(t *testing.T) {
+	p := parseLocatedProgram(t, "x??")
+	outer := p.Statements[0].(*ast.ExpressionStatement).Expression.(*ast.PropagateExpression)
+	if _, ok := outer.Operand.(*ast.PropagateExpression); !ok {
+		t.Fatal("nested postfix lost")
+	}
 }
 
 func TestHoleExpressionAndPostfixPropagation(t *testing.T) {

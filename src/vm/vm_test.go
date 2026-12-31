@@ -37,7 +37,9 @@ func TestMatrixInstruction(t *testing.T) {
 	halt := bytecode.Instruction{Op: bytecode.Halt}
 	p := programForTest(t, bytecode.Instruction{Op: bytecode.Constant}, code, halt)
 	result := Run(p)
-	if len(result.Diagnostics) != 0 || result.Value.Inspect() != "[1;]" { t.Fatal(result) }
+	if len(result.Diagnostics) != 0 || result.Value.Inspect() != "[1;]" {
+		t.Fatal(result)
+	}
 	assertVMFailure(t, programForTest(t, code, halt), "stack underflow")
 }
 
