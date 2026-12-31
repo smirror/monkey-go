@@ -278,7 +278,7 @@ func (e *encoder) collectionLookup(site lookupSite, r term, coords []term) (term
 	case types.String, types.Array:
 		return e.linearLookup(site, r, coords)
 	case types.Tensor, types.Matrix:
-		p := e.tensorAddress(r, coords, site.explicit)
+		p := e.eagerAddress(r, coords)
 		return e.lookupValue(site.node, site.result, r.typ.Arguments()[0], p.present, p.item(), p.safe, site.explicit)
 	default:
 		return term{}, unsupported(site.node, "unsupported collection lookup")
@@ -307,19 +307,26 @@ func (e *encoder) collectionMethod(n *ast.CallExpression, field *ast.FieldExpres
 	if field.Name.Literal == "sort" && e.nodeType(field.Left).Kind() == types.Array {
 		return e.arrayOrder(n, field.Left, env)
 	}
-	if field.Name.Literal == "map" {
-		receiver, err := e.expression(field.Left, env)
-		if err != nil {
-			return term{}, err
-		}
-		return e.tensorMap(n, receiver, t, env)
-	}
-	values, err := e.methodArguments(n, env)
+	receiver, err := e.expression(field.Left, env)
 	if err != nil {
 		return term{}, err
 	}
-	return e.collectionCall(n, values[0], values[1:], t)
+	if field.Name.Literal == "map" {
+		return e.tensorMap(n, receiver, t, env)
+	}
+	args, err := e.callArguments(n, env)
+	if err != nil {
+		return term{}, err
+	}
+	// All eager arguments have contributed their guarded effects. A Never
+	// coordinate cannot reach the lookup, or be used as an SMT index.
+	if field.Name.Literal == "get" && slices.ContainsFunc(args, neverArgument) {
+		return term{e.placeholder(t), "false", t}, nil
+	}
+	return e.collectionCall(n, receiver, args, t)
 }
+
+func neverArgument(arg term) bool { return arg.typ.Kind() == types.Never }
 
 func (e *encoder) collectionCall(n *ast.CallExpression, r term, args []term, t *types.Type) (term, error) {
 	switch r.typ.Kind() {

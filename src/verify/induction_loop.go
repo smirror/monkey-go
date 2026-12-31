@@ -62,7 +62,7 @@ func (l *loopProof) proveLoop(prefix *ast.BlockStatement, loop *ast.WhileStateme
 		return "", err
 	}
 	l.inductiveLoop = true
-	init, err := l.block(prefix, entry, false, true)
+	init, err := l.controlBlock(prefix, entry)
 	if err != nil {
 		return "", err
 	}
@@ -74,7 +74,7 @@ func (l *loopProof) proveLoop(prefix *ast.BlockStatement, loop *ast.WhileStateme
 	if err != nil {
 		return "", err
 	}
-	return all(safe, init.safe, base.safe, base.value, step), nil
+	return all(safe, init.value.safe, base.safe, base.value, step), nil
 }
 
 func (l *loopProof) state(env bindings) []term {
@@ -100,7 +100,7 @@ func (l *loopProof) arbitraryHead(head bindings, loop *ast.WhileStatement, suffi
 	if err != nil {
 		return "", err
 	}
-	guard, err := l.whileCondition(loop, head, nil)
+	guard, err := l.whileCondition(loop, head)
 	if err != nil {
 		return "", err
 	}
@@ -112,15 +112,14 @@ func (l *loopProof) arbitraryHead(head bindings, loop *ast.WhileStatement, suffi
 	if err != nil {
 		return "", err
 	}
-	return app("=>", all(inv.safe, inv.value), all(natural(rank), guard.safe, app("ite", guard.value, step, exit))), nil
+	return app("=>", all(inv.safe, inv.value), all(natural(rank), guard.value.safe, app("ite", guard.value.value, step, exit))), nil
 }
 
 func (l *loopProof) exit(suffix *ast.BlockStatement, head bindings) (string, error) {
-	result, err := l.block(suffix, head, true, true)
-	if err != nil {
-		return "", err
-	}
-	result, err = l.widen(suffix, result, l.target.typ.Arguments()[0])
+	previous := l.controlResult
+	l.controlResult = l.target.typ.Arguments()[0]
+	defer func() { l.controlResult = previous }()
+	result, err := l.structuredFunction(suffix, l.controlResult, head)
 	if err != nil {
 		return "", err
 	}
@@ -132,7 +131,7 @@ func (l *loopProof) exit(suffix *ast.BlockStatement, head bindings) (string, err
 }
 
 func (l *loopProof) preserve(body *ast.BlockStatement, next bindings, rank term) (string, error) {
-	step, err := l.block(body, next, false, true)
+	step, err := l.controlBlock(body, next)
 	if err != nil {
 		return "", err
 	}
@@ -145,5 +144,5 @@ func (l *loopProof) preserve(body *ast.BlockStatement, next bindings, rank term)
 	if err != nil {
 		return "", err
 	}
-	return all(step.safe, inv.safe, inv.value, decreases(rank, after)), nil
+	return all(step.value.safe, inv.safe, inv.value, decreases(rank, after)), nil
 }
