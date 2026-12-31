@@ -66,6 +66,7 @@ type encoder struct {
 	arrayItems                  map[string][]term
 	callbackScope               *callbackScope
 	arrayDecimal                bool
+	iteratorPlans               map[string]iteratorPlan
 	mapSupports                 map[string]*mapSupport
 	mapOrderDeclared            bool
 	layouts                     map[types.ID]layout
@@ -146,6 +147,9 @@ func (e *encoder) build(options Options) (Query, error) {
 	body, err := e.apply(target, args)
 	if err != nil {
 		return Query{}, err
+	}
+	if body.typ.Kind() == types.Iterator && len(e.iteratorPlans) != 0 {
+		return Query{}, unsupported(target.node, "consume the constructed Iterator inside the verification target")
 	}
 	post, err := e.postcondition(target, options, args, body)
 	if err != nil {

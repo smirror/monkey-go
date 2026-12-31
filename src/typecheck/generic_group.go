@@ -44,7 +44,7 @@ func (c *checker) defineGenericReservation(group *types.GenericNominalGroup, stm
 	var err error
 	switch n := stmt.(type) {
 	case *ast.StructStatement:
-		err = group.DefineStruct(r.decl, c.nominalFields(n))
+		err = c.defineGenericStruct(group, r.decl, n)
 	case *ast.EnumStatement:
 		err = group.DefineEnum(r.decl, c.nominalVariants(n))
 	}

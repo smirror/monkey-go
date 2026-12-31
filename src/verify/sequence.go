@@ -307,6 +307,9 @@ func (e *encoder) linearLookup(site lookupSite, r term, coords []term) (term, er
 }
 
 func (e *encoder) collectionMethod(n *ast.CallExpression, field *ast.FieldExpression, t *types.Type, env bindings) (term, error) {
+	if field.Name.Literal == "iter" || e.nodeType(field.Left).Kind() == types.Iterator {
+		return e.iteratorMethod(n, field, env)
+	}
 	receiver, err := e.expression(field.Left, env)
 	if err != nil {
 		return term{}, err
@@ -317,6 +320,9 @@ func (e *encoder) collectionMethod(n *ast.CallExpression, field *ast.FieldExpres
 	args, err := e.callArguments(n, env)
 	if err != nil {
 		return term{}, err
+	}
+	if field.Name.Literal == "format" {
+		return e.scalarFormat(n, receiver, args[0])
 	}
 	// All eager arguments have contributed their guarded effects. A Never
 	// coordinate cannot reach the lookup, or be used as an SMT index.

@@ -160,6 +160,7 @@ both versions.
 | Dynamic calls and numeric tags | `vm_dynamic_128` and `array_u8_build_scan_128` | Check parameter types and evaluation modes as well as the resulting numeric type. |
 | String splitting and builtin lookup | `strings_200`, `data_rows_300` and `BenchmarkPipelineCollectionCosts` | The row parser combines splitting, safe lookup and conversion. Compare individual operations before attributing its cost. |
 | Immutable array growth | `BenchmarkRuntimeArrayStorage/large_append_4096/boxed/interp_execute` | Repeated `push` copies the prefix. Compare with `range(n).iter().collect()` only when no intermediate snapshot is observable. |
+| Byte ranges | [BenchmarkByteWindowParse, Keep and Storage](baselines/byte-windows.md) | Compare header decoding on both engines and live heap after retaining one small field per input. |
 | Filled tensors | `BenchmarkRuntimeArrayStorageDenseBroadcast` and `BenchmarkPipelineFilledReshape` | Measure construction and first write separately. A zero-stride view shares a scalar until a write materializes the logical elements. |
 
 `BenchmarkPipelineCollectionCosts` runs prepared programs on both engines.

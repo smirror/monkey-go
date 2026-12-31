@@ -14,12 +14,38 @@ func (e *encoder) slice(n *ast.SliceExpression, t *types.Type, env bindings) (te
 		return term{}, err
 	}
 	if !types.Equal(r.typ, t) {
-		return term{}, unsupported(n, "slice receiver type")
+		return e.exitingSlice(n, r, env, t)
 	}
 	if n.Indexed() {
 		return e.indexedSlice(n, r, env)
 	}
 	return e.presentSlice(n, r, env, "true")
+}
+
+// A Never endpoint prevents normal completion on a hit. A conditional
+// lookup can still miss and return None without evaluating the endpoints.
+func (e *encoder) exitingSlice(n *ast.SliceExpression, r term, env bindings, t *types.Type) (term, error) {
+	if !e.exitingBound(n) {
+		return term{}, unsupported(n, "slice receiver type")
+	}
+	if r.typ.Kind() == types.Union {
+		if n.Indexed() && t.Kind() == types.None {
+			return e.indexedSlice(n, r, env)
+		}
+	} else if t.Kind() == types.Never && r.typ.Kind() != types.None {
+		_, err := e.presentSlice(n, r, env, "true")
+		return term{"true", "false", t}, err
+	}
+	return term{}, unsupported(n, "unexpected slice exit type")
+}
+
+func (e *encoder) exitingBound(n *ast.SliceExpression) bool {
+	for _, bound := range n.Bounds() {
+		if bound != nil && e.nodeType(bound).Kind() == types.Never {
+			return true
+		}
+	}
+	return false
 }
 
 func (e *encoder) indexedSlice(n *ast.SliceExpression, r term, env bindings) (term, error) {
@@ -32,6 +58,10 @@ func (e *encoder) indexedSlice(n *ast.SliceExpression, r term, env bindings) (te
 	if r.typ.Kind() != types.Union {
 		return e.presentSlice(n, r, env, "true")
 	}
+	return e.conditionalSlice(n, r, env)
+}
+
+func (e *encoder) conditionalSlice(n *ast.SliceExpression, r term, env bindings) (term, error) {
 	cases := e.unionCases(r.typ, r.value)
 	if len(cases) != 2 {
 		return term{}, unsupported(n, "indexed slice requires one payload type")
@@ -47,6 +77,10 @@ func (e *encoder) indexedSlice(n *ast.SliceExpression, r term, env bindings) (te
 	if err != nil {
 		return term{}, err
 	}
+	if e.nodeType(n).Kind() == types.None {
+		// The continuation records faults and exits before fallthrough.
+		return term{miss.value, all(r.safe, miss.guard), miss.typ}, nil
+	}
 	value, err := e.widen(n, part, r.typ)
 	if err != nil {
 		return term{}, err
@@ -54,22 +88,8 @@ func (e *encoder) indexedSlice(n *ast.SliceExpression, r term, env bindings) (te
 	return e.guardedLookup(r.safe, hit.guard, value, term{r.value, "true", r.typ}), nil
 }
 
-// Keep the indexed-slice propagation diagnostic local to the bounds;
-// the receiver itself is always evaluated before the lookup guard.
-func sliceBoundPropagates(expr ast.Expression) bool {
-	found := false
-	ast.Rewrite(expr, func(n ast.Node) (ast.Node, bool) {
-		switch n.(type) {
-		case *ast.FunctionLiteral, *ast.MacroLiteral:
-			return n, false
-		case *ast.PropagateExpression:
-			found = true
-		}
-		return n, !found
-	})
-	return found
-}
-
+// Only a hit evaluates an endpoint. A miss rejoins the continuation
+// unchanged, whereas a failed ? on a hit must skip every later endpoint.
 func (e *encoder) sliceBounds(n *ast.SliceExpression, env bindings, guard string) ([]term, error) {
 	bounds := n.Bounds()
 	values := make([]term, len(bounds))
@@ -77,12 +97,13 @@ func (e *encoder) sliceBounds(n *ast.SliceExpression, env bindings, guard string
 		if expr == nil {
 			continue
 		}
-		if n.Indexed() && sliceBoundPropagates(expr) {
-			return nil, unsupported(n, "propagation in an indexed slice")
-		}
 		v, err := e.guardedExpression(expr, env, guard)
 		if err != nil {
 			return nil, err
+		}
+		if v.typ.Kind() == types.Never {
+			// No live path consumes this endpoint.
+			v = term{"0", v.safe, types.I64}
 		}
 		if !types.Equal(v.typ, types.I64) {
 			return nil, unsupported(expr, "slice endpoint must be i64")

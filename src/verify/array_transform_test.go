@@ -37,6 +37,7 @@ var transformCases = []struct{ name, source, run, want string }{
 	{"unsigned input", `fn f(a:Array<String>){a!=["4"] || a.map(int).first()==some(4)}`, `f(["4"])`, "true"},
 	{"bool formatting", `fn f(){[true,false].map(string)==["true","false"]}`, `f()`, "true"},
 	{"string identity", `fn f(){["hi"].map(string)==["hi"]}`, `f()`, "true"},
+	{"array to iterator", `fn f(){[2].map(fn(x){x+1}).iter().filter(fn(x){x>2}).collect()==[3]}`, `f()`, "true"},
 	{"filter order", `fn f(){[3,1,3,2,1].filter(fn(x:i64)->Bool{x>1})==[3,3,2]}`, `f()`, "true"},
 	{"wrong order", `fn f(){[3,1,2].filter(fn(x){x>1})==[2,3]}`, `f()`, "false"},
 	{"paths", `fn f(){let a=["src/main.mk","main.mk","src/main.go"];a.filter(fn(s){s.startsWith("src/") && s.endsWith(".mk") && s.contains("main")})==["src/main.mk"]}`, `f()`, "true"},
@@ -122,7 +123,7 @@ var unsupportedTransforms = []struct{ source, reason string }{
 	{`fn f(a:Array<f64>){a.map(string)}`, "floating-point formatting"},
 	{`fn f(a:Array<Array<i64>>){a.map(fn(xs){xs.map(fn(x){x})})}`, "nested symbolic"},
 	{`fn f(a:Array<Array<i64>>){a.map(fn(xs){xs.reverse()})}`, "element-dependent"},
-	{`fn f(a:Iterator<i64>){a.filter(fn(x){x>0})}`, "filter requires Array"},
+	{`fn f(a:Iterator<i64>){a.filter(fn(x){x>0})}`, "expected a locally constructed Iterator or range"},
 	{`fn f(a:Array<i64>){a.map(fn(x){[1].map(fn(y){print(y);x})})}`, "builtin"},
 }
 

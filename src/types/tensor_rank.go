@@ -13,7 +13,7 @@ const MaxSourceTensorRank = 64
 // parameter of Tensor, not a general type argument or a type variable.
 // Rank 1 and 2 retain the existing canonical Array and Matrix kinds.
 func FixedTensor(element *Type, rank int) (*Type, error) {
-	if rank < 0 || element.Kind() == Invalid {
+	if rank < 0 || invalidValueType(element) {
 		return nil, fmt.Errorf("invalid fixed Tensor rank or element")
 	}
 	switch rank {

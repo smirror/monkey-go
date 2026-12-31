@@ -33,6 +33,9 @@ func (e *encoder) fieldCall(n *ast.CallExpression, field *ast.FieldExpression, e
 }
 
 func (e *encoder) constructorCall(n *ast.CallExpression, field *ast.FieldExpression, t *types.Type, env bindings) (term, error) {
+	if ast.BuiltinConstructor(field) == "Iterator.unfold" {
+		return e.iteratorUnfold(n, env)
+	}
 	if tag := ast.TaggedConstructor(field); tag != "" {
 		return e.tag(n, tag, n.Arguments, t, env)
 	}
