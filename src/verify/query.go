@@ -261,7 +261,7 @@ func (e *encoder) declareInputs(fn function) ([]term, []Input, error) {
 		if valid != "true" {
 			fmt.Fprintf(&e.out, "(assert %s)\n", valid)
 		}
-		args = append(args, term{symbol, "true", param.Type})
+		args = append(args, e.mapInput(term{symbol, "true", param.Type}))
 		inputs = append(inputs, Input{fn.node.Parameters[i].Value, symbol})
 	}
 	return args, inputs, nil

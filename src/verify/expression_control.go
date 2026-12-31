@@ -202,7 +202,7 @@ func (e *encoder) controlMatch(n *ast.MatchExpression, t *types.Type, env bindin
 		return term{}, err
 	}
 	remaining, value := "true", e.placeholder(t)
-	for _, arm := range n.Arms {
+	for i, arm := range n.Arms {
 		scope := env.branch()
 		take, err := e.matchSelection(arm, subject, remaining, scope)
 		if err != nil {
@@ -212,7 +212,14 @@ func (e *encoder) controlMatch(n *ast.MatchExpression, t *types.Type, env bindin
 		if err != nil {
 			return term{}, err
 		}
+		// A missed match is still unsafe. Use a finite first arm as the
+		// fallback rather than constraining an arbitrary placeholder.
+		if i == 0 && e.mapSupports[body] != nil {
+			value = body
+		}
+		prev := term{value, "true", t}
 		value = e.define(e.sort(t), app("ite", take, body, value))
+		e.joinMapKeys(term{value, "true", t}, term{body, "true", t}, prev)
 		remaining = e.define("Bool", all(remaining, app("not", take)))
 	}
 	return term{value, app("not", remaining), t}, nil

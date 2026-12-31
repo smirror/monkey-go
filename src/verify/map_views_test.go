@@ -100,10 +100,12 @@ func TestMapViewsRejectIncompleteSupport(t *testing.T) {
 		pairs = append(pairs, fmt.Sprintf("%d:0", i))
 	}
 	for _, tc := range []struct{ source, diagnostic string }{
-		{`fn f(m:HashMap<String,i64>){m.remove("a").merge({"b":1}).entries()}`, "no known finite"},
-		{`fn f(m:HashMap<i64,i64>){{1:2}.merge(m).keys()}`, "no known finite"},
-		{`fn f(m:HashMap<i64,i64>,b:Bool){let n=if b{m}else{{1:2}};n.len()}`, "no known finite"},
-		{`fn f(m:HashMap<u8,i64>,i:u8){let mut n=m;n[i]=2;n.values()}`, "no known finite"},
+		{`struct Box{m:HashMap<String,i64>};fn f(b:Box){b.m.remove("a").merge({"b":1}).entries()}`, "no known finite"},
+		{`struct Box{m:HashMap<i64,i64>};fn f(b:Box,n:HashMap<i64,i64>){n.merge(b.m).keys()}`, "no known finite"},
+		{`struct Box{m:HashMap<i64,i64>};fn f(b:Box,n:HashMap<i64,i64>){b.m.merge(n).keys()}`, "no known finite"},
+		{`struct Box{m:HashMap<i64,i64>};fn f(b:Box,n:HashMap<i64,i64>,c:Bool){let m=if c{n}else{b.m};m.len()}`, "no known finite"},
+		{`struct Box{m:HashMap<u8,i64>};fn f(b:Box,i:u8){let mut n=b.m;n[i]=2;n.values()}`, "no known finite"},
+		{`fn f(a:Option<HashMap<String,i64>>){match a{Option.Some(m)=>m.len(),Option.None=>0}}`, "no known finite"},
 		{`fn f(){{` + strings.Join(pairs, ",") + `}.keys()}`, "expansion limit exceeded"},
 	} {
 		checked := engine.AnalyzeTypes("views.mk", tc.source)

@@ -64,7 +64,7 @@ func (e *encoder) sortMapKeys(key *types.Type, keys []string) error {
 func (e *encoder) orderedPair(key *types.Type, a, b string) (string, string) {
 	ordered := app("<=", a, b)
 	if key.Kind() == types.String {
-		ordered = e.mapBytesOrdered(a, b)
+		ordered = e.define("Bool", any(app("=", a, b), e.mapBytesOrdered(a, b)))
 	}
 	sort := e.sort(key)
 	return e.define(sort, app("ite", ordered, a, b)), e.define(sort, app("ite", ordered, b, a))
@@ -83,5 +83,5 @@ func (e *encoder) mapBytesOrdered(a, b string) string {
 `)
 		e.mapOrderDeclared = true
 	}
-	return e.define("Bool", any(app("=", a, b), app("mapByteLE", a, b, "0")))
+	return app("mapByteLE", a, b, "0")
 }

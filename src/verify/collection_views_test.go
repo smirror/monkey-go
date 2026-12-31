@@ -37,8 +37,8 @@ func TestCollectionViews(t *testing.T) {
 func TestCollectionModelDiagnostics(t *testing.T) {
 	for _, tc := range []struct{ source, diagnostic string }{
 		{`fn f(s:String){let a="` + strings.Repeat("a", 4000) + `";s.upper()}`, "case table expansion limit exceeded"},
-		{`fn f(m:HashMap<String,i64>){m.keys()}`, "unsupported collection method keys"},
-		{`fn f(m:HashMap<i64,i64>){m.len()}`, "unsupported collection method len"},
+		{`struct Box{m:HashMap<String,i64>};fn f(b:Box){b.m.keys()}`, "unsupported collection method keys"},
+		{`struct Box{m:HashMap<i64,i64>};fn f(b:Box){b.m.len()}`, "unsupported collection method len"},
 		{`fn f(){"` + strings.Repeat("a", 100) + `".replace("a","` + strings.Repeat("b", 100) + `")}`, "expansion limit exceeded"},
 	} {
 		checked := engine.AnalyzeTypes("views.mk", tc.source)

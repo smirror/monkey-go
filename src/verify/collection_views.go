@@ -35,6 +35,9 @@ func (e *encoder) mapProjection(n *ast.CallExpression, r term, t *types.Type) (t
 		if types.ScalarBase(r.typ.Arguments()[0]).Kind() == types.Boolean {
 			return e.boolMapProjection(name, r, t), nil
 		}
+		if support := e.mapSupports[r.value]; support != nil && support.views != nil {
+			return e.symbolicMapProjection(name, r, t, support.views), nil
+		}
 		keys, err := e.orderedMapKeys(r)
 		if err != nil {
 			return term{}, unsupported(n, "unsupported collection method "+name+": "+err.Error())

@@ -175,7 +175,7 @@ func (e *encoder) mergeMaps(left, right term) (term, error) {
 	if l := e.layouts[left.typ.ID()]; l.recursive {
 		return e.result(left.typ, app("merge"+l.name, left.value, right.value), all(left.safe, right.safe)), nil
 	}
-	if support := e.mapSupports[right.value]; support != nil {
+	if support := e.mapSupports[right.value]; support != nil && support.views == nil {
 		return e.mergeFiniteRight(left, right, support.keys)
 	}
 	e.next++
@@ -187,5 +187,6 @@ func (e *encoder) mergeMaps(left, right term) (term, error) {
 		return term{}, err
 	}
 	fmt.Fprintf(&e.out, "(declare-const %s %s)\n(assert %s)\n", name, e.sort(left.typ), rule)
-	return e.result(left.typ, name, all(left.safe, right.safe)), nil
+	out := e.result(left.typ, name, all(left.safe, right.safe))
+	return e.joinMapKeys(out, left, right), nil
 }
