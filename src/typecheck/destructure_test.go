@@ -37,7 +37,6 @@ func TestDestructureStaticRejections(t *testing.T) {
 	}
 }
 
-
 func TestDestructureInvalidInitializer(t *testing.T) {
 	reject(t, "let (x,y)=1+true;", "operator + is not defined")
 }

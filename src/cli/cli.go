@@ -2,8 +2,8 @@
 package cli
 
 import (
-	"fmt"
 	"flag"
+	"fmt"
 	"io"
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/engine"
@@ -70,10 +70,10 @@ func showHelp(args []string, streams Streams) int {
 	return ExitOK
 }
 
-type replExecution struct{
+type replExecution struct {
 	modules engine.ModuleOptions
-	typed bool
-	vm bool
+	typed   bool
+	vm      bool
 }
 
 func startREPL(streams Streams, mode replExecution) int {
@@ -93,7 +93,7 @@ func username(current *user.User) string {
 }
 
 func finishREPL(streams Streams, name string, mode replExecution) int {
-	if !runREPLBackend(streams,mode) {
+	if !runREPLBackend(streams, mode) {
 		return ExitFailure
 	}
 	if _, err := fmt.Fprintf(streams.Out, "Goodbye %s!\nSee you again!\n", name); err != nil {
@@ -113,22 +113,30 @@ type fileExecution struct {
 }
 
 func runCheck(args []string, streams Streams) int {
-	flags:=flag.NewFlagSet("check",flag.ContinueOnError)
+	flags := flag.NewFlagSet("check", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
-	typed:=flags.Bool("types",false,"check types")
-	inspect:=flags.Bool("modules",false,"report checked imports and public signatures")
-	path:=flags.String("module-root","","grant module source loading")
-	if err:=flags.Parse(args);err!=nil {return usageError(streams.Err,err.Error())}
-	if flags.NArg()!=1 {
-		if flags.NArg()==0 {return usageError(streams.Err,"missing source file")}
-		return usageError(streams.Err,"check takes exactly one source file")
+	typed := flags.Bool("types", false, "check types")
+	inspect := flags.Bool("modules", false, "report checked imports and public signatures")
+	path := flags.String("module-root", "", "grant module source loading")
+	if err := flags.Parse(args); err != nil {
+		return usageError(streams.Err, err.Error())
 	}
-	checkTypes:=*typed || *inspect
-	if *path!="" && !checkTypes {return usageError(streams.Err,"check --module-root requires --types or --modules")}
-	modules,root,err:=moduleGrant(*path,flags.Arg(0))
-	if err!=nil {return ioFailure(streams.Err,err)}
+	if flags.NArg() != 1 {
+		if flags.NArg() == 0 {
+			return usageError(streams.Err, "missing source file")
+		}
+		return usageError(streams.Err, "check takes exactly one source file")
+	}
+	checkTypes := *typed || *inspect
+	if *path != "" && !checkTypes {
+		return usageError(streams.Err, "check --module-root requires --types or --modules")
+	}
+	modules, root, err := moduleGrant(*path, flags.Arg(0))
+	if err != nil {
+		return ioFailure(streams.Err, err)
+	}
 	defer closeRoot(root)
-	return executeFile(flags.Args(),streams,fileExecution{checkOnly:true,checkTypes:checkTypes,inspect:*inspect,modules:modules})
+	return executeFile(flags.Args(), streams, fileExecution{checkOnly: true, checkTypes: checkTypes, inspect: *inspect, modules: modules})
 }
 
 func executeFile(args []string, streams Streams, mode fileExecution) int {
@@ -184,7 +192,9 @@ func ioFailure(out io.Writer, err error) int {
 	return ExitFailure
 }
 
-func runREPLBackend(streams Streams,mode replExecution)bool{
-	if mode.vm{return repl.RunWithVMModules(streams.In,streams.Out,streams.Err,mode.modules)}
-	return repl.RunWithOptions(streams.In,streams.Out,streams.Err,engine.Options{Modules:mode.modules,Typed:mode.typed})
+func runREPLBackend(streams Streams, mode replExecution) bool {
+	if mode.vm {
+		return repl.RunWithVMModules(streams.In, streams.Out, streams.Err, mode.modules)
+	}
+	return repl.RunWithOptions(streams.In, streams.Out, streams.Err, engine.Options{Modules: mode.modules, Typed: mode.typed})
 }

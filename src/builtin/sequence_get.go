@@ -10,9 +10,13 @@ func sequenceGet(args []object.Object, rank int, at func([]int64) (object.Object
 	if !ok {
 		return runtimeError("sequence coordinates must be INTEGER or an array of integers")
 	}
-	if len(coords) != rank { return &object.Option{} }
+	if len(coords) != rank {
+		return &object.Option{}
+	}
 	value, present := at(coords)
-	if !present { return &object.Option{} }
+	if !present {
+		return &object.Option{}
+	}
 	return presentElement(value)
 }
 
@@ -25,7 +29,9 @@ func sequenceCoordinates(args []object.Object) ([]int64, bool) {
 	coords := make([]int64, len(args))
 	for i, arg := range args {
 		value, ok := arg.(*object.Integer)
-		if !ok { return nil, false }
+		if !ok {
+			return nil, false
+		}
 		coords[i] = value.Value
 	}
 	return coords, true

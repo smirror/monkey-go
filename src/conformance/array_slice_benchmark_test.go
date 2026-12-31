@@ -23,7 +23,7 @@ func BenchmarkRuntimeArrayStorageSlice(b *testing.B) {
 
 func benchmarkSliceRanges(b *testing.B, mode string, base *object.Array) {
 	for _, tc := range []struct {
-		name string
+		name   string
 		lo, hi int64
 	}{
 		{"wide_3072", 512, 3584},

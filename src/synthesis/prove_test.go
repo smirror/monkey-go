@@ -2,6 +2,7 @@ package synthesis
 
 import (
 	"context"
+	"os"
 	"os/exec"
 	"strings"
 	"testing"
@@ -24,6 +25,9 @@ func proveOne(t *testing.T, src, term string, budget time.Duration) Trial {
 }
 func TestTrialSemantics(t *testing.T) {
 	if _, err := exec.LookPath("z3"); err != nil {
+		if os.Getenv("MONKEY_REQUIRE_Z3") == "1" {
+			t.Fatal(err)
+		}
 		t.Skip("requires z3")
 	}
 	for _, tc := range []struct {

@@ -519,8 +519,9 @@ are rejected even when unreachable, rather than assumed safe.
 ## HashMap values
 
 HashMap with a single fixed-width integer, Bool or String key type and supported
-payload type is modeled by an SMT array of explicit Option entries. An
-absent entry differs from a present None payload. All out-of-domain
+payload type normally uses an SMT array of explicit Option entries.
+[Recursive storage](#recursive-nominal-layout-boundary) uses finite datatypes
+for cycles. An absent entry differs from a present None payload. All out-of-domain
 integer keys are constrained to absence, and every present payload obeys
 its recursively checked type constraints. The same-width keys follow
 interpreter hash identity, not a positional index. Symbolic maps use their
@@ -688,14 +689,65 @@ of SMT datatypes per cycle, including closed generic instances. Recursive
 predicates check the validity and equality of field values at every depth.
 The equality encoding preserves IEEE signed-zero equality.
 
-Cycles may pass through Array and Bool-keyed HashMap storage, including
-`struct Tree { children: Array<Tree> }`. Within the datatype group an
-Array is a finite list, and a Bool map is a pair of optional entries.
-Constructors and field reads convert between these representations and
-the usual SMT sequences and maps. No maximum tree depth or child count
-is assumed beyond the ordinary i64 length bound. Cycles through Matrix,
-Tensor or maps with non-Bool keys are rejected, as are recursive groups
-requiring cross-type comparison of different collection storage layouts.
+Cycles may pass through Array, Matrix, Tensor and supported HashMap
+storage. For example, `fn f(t:Tree){t==t}` verifies with any one of
+`Matrix<Tree>`, `Tensor<Tree>`, `HashMap<String, Tree>` or `HashMap<i64, Tree>` as the type of
+`children` in `struct Tree { children: ... }`.
+
+* Within a cycle, an Array is a finite list and a Bool map is a pair of
+  optional entries. Constructors and field reads convert between these
+  representations and the ordinary SMT sequences and maps. Matrix and
+  Tensor reuse the list for row-major data. The usual dimension, rank,
+  volume and i64 length checks apply at every depth, including zero axes
+  and the one-element rank-zero case.
+* An integer or String map in a cycle stays a finite list of present
+  entries. An arbitrary SMT array over String keys need not have finite
+  support, so it cannot serve as the source of a total packing function.
+  Each list has strictly increasing keys (numeric or bytewise), with
+  integer bounds checked throughout. This gives every finite map a unique
+  key order without sampling keys or bounding depth. Writes replace equal
+  keys, removal drops the entry, and merge writes the right map's entries
+  into the left. Equality compares the ordered keys and **semantic**
+  payloads, not insertion order or float bit patterns.
+
+Representability does not guarantee that Z3 can settle a query. For
+`struct Tree { children: HashMap<String, Tree> }`, the claim
+`fn f(x:Tree){x.children.get("猿")==none()}` is false: try
+`f(Tree{children:{"猿":Tree{children:{}}}})`. Z3 4.13.3 and 5.5.0 timed
+out at 10 seconds on this symbolic input. Neither result is a proof.
+
+Cross-width map equality compares membership and payloads at **every**
+mathematical integer key, using list lookup or SMT selection as appropriate.
+For example, `HashMap<i64, Tree>` and `HashMap<u8, Tree>` can agree at 255, but a present
+key 256 in the former has no counterpart in the latter.
+
+A recursive union's tag selects a layout, not a runtime identity. For
+`struct Tree { children: Array<Tree> | Array<i64> }`, the two empty arrays compare
+equal, but a `Tree` element never equals an integer. The verifier compares
+list and sequence heads recursively and requires both tails to end together.
+Matrix and Tensor comparisons also require the same shape, even at zero
+volume: a `0 × 3` matrix differs from a `3 × 0` matrix.
+
+For `HashMap<Bool, Tree> | HashMap<String, Tree>`, the key identities are disjoint, so
+only two empty maps agree across alternatives. With compatible keys the
+verifier compares both Bool slots, or walks the complete ordered list,
+checking each lookup and removing its key from the other map. The remainder
+must be empty. Membership and stored payload are separate: a stored `None`
+is not a missing key. These checks use no collection or recursion bound.
+
+Solver versions can differ on symbolic comparisons. For
+`struct Tree { children: Array<Tree> | Array<u8> }`, the claim
+`fn f(x:Tree){x.children!=[0,255]}` is false: try
+`let y:Array<u8>=[0,255]; f(Tree{children:y})`. Z3 5.5.0 found a counterexample;
+Z3 4.13.3 timed out at 10 seconds. Both proved `x.children!=[0,256]`.
+
+For these recursive integer and String maps, `keys()`, `values()`,
+`entries()` and `len()` traverse the complete list. The empty constructor
+contributes no items. Each node contributes exactly one key and its stored
+payload, including a stored `None`, before all larger keys. The validity
+rule uses [runtime key order](hashmap-order.md), so replacement changes the
+payload but not rank or multiplicity. This does not require an upper bound
+on the number of entries or on nesting depth.
 
 This models finite values, not termination of functions traversing them.
 Function recursion still requires an explicit bound. A reachable cutoff

@@ -81,8 +81,10 @@ func (c *checker) constantInitializerType(node *ast.LetStatement, ret *returns) 
 	return actual
 }
 
-func(c *checker)resolvedConstant(node *ast.LetStatement,actual *types.Type)bool{
-	if node.AssociatedType!=nil{return c.inferredGenericSignatureIsClosed(actual)}
+func (c *checker) resolvedConstant(node *ast.LetStatement, actual *types.Type) bool {
+	if node.AssociatedType != nil {
+		return c.inferredGenericSignatureIsClosed(actual)
+	}
 	return types.Concrete(actual)
 }
 
@@ -105,7 +107,7 @@ func (l interpreterLowering) constantDeclaration(node *ast.LetStatement) *ast.Le
 	name.Annotation = nil
 	out.Name = &name
 	out.ResolvedBinding = uint64(l.result.Analysis.Declarations[node.Name])
-	out.AssociatedOwner=l.result.associatedOwners[node]
+	out.AssociatedOwner = l.result.associatedOwners[node]
 	if value, ok := l.result.ConstantInitializer(node); ok {
 		out.Constant = false
 		out.Token.Type = token.LET
@@ -115,11 +117,12 @@ func (l interpreterLowering) constantDeclaration(node *ast.LetStatement) *ast.Le
 	return &out
 }
 
-
-func(c *checker)materializeConstant(expr ast.Expression)ast.Expression{
-	t:=c.solver.Resolve(c.nodes[expr])
-	if fitsDefinedLiteral(expr,t){return lowerDefinedLiteral(expr,t)}
-	return literalfit.Materialize(expr,t)
+func (c *checker) materializeConstant(expr ast.Expression) ast.Expression {
+	t := c.solver.Resolve(c.nodes[expr])
+	if fitsDefinedLiteral(expr, t) {
+		return lowerDefinedLiteral(expr, t)
+	}
+	return literalfit.Materialize(expr, t)
 }
 
 func (c *checker) constantCast(n *ast.CallExpression) bool {
@@ -135,8 +138,8 @@ func (c *checker) constantCast(n *ast.CallExpression) bool {
 // Only resolved type calls and their prelude equivalents are candidates.
 // Folding still requires an actual defined-type boundary, not formatting
 // or a general call to a function with the same name.
-func(c *checker)constantConversionCandidate(n *ast.CallExpression)*types.Type{
-	if name,ok:=n.Function.(*ast.Identifier);ok&&c.result.Analysis.TypeCalls[n]{
+func (c *checker) constantConversionCandidate(n *ast.CallExpression) *types.Type {
+	if name, ok := n.Function.(*ast.Identifier); ok && c.result.Analysis.TypeCalls[n] {
 		return c.conversionTypeNamed(name.Value)
 	}
 	if target := conversionTarget(c.builtinName(n.Function)); target != nil {
@@ -145,65 +148,90 @@ func(c *checker)constantConversionCandidate(n *ast.CallExpression)*types.Type{
 	return c.moduleConstantConversionCandidate(n)
 }
 
-func(c *checker)moduleConstantConversionCandidate(n *ast.CallExpression)*types.Type{
-	field,ok:=n.Function.(*ast.FieldExpression)
-	if !ok{return nil}
-	name,ok:=field.Left.(*ast.Identifier)
-	if !ok{return nil}
-	id:=c.result.Analysis.References[name].Binding
-	binding:=c.result.Analysis.Bindings[id]
-	if binding.Mutable||binding.ByName{return nil}
-	namespace:=c.solver.Resolve(c.bindings[id])
-	entry,ok:=namespace.ExportedType(field.Name.Literal)
-	if !ok{return nil}
+func (c *checker) moduleConstantConversionCandidate(n *ast.CallExpression) *types.Type {
+	field, ok := n.Function.(*ast.FieldExpression)
+	if !ok {
+		return nil
+	}
+	name, ok := field.Left.(*ast.Identifier)
+	if !ok {
+		return nil
+	}
+	id := c.result.Analysis.References[name].Binding
+	binding := c.result.Analysis.Bindings[id]
+	if binding.Mutable || binding.ByName {
+		return nil
+	}
+	namespace := c.solver.Resolve(c.bindings[id])
+	entry, ok := namespace.ExportedType(field.Name.Literal)
+	if !ok {
+		return nil
+	}
 	return entry.Closed
 }
 
-func(c *checker)checkedConstantConversion(n *ast.CallExpression)*types.Type{
-	if len(n.Arguments) != 1 { return nil }
+func (c *checker) checkedConstantConversion(n *ast.CallExpression) *types.Type {
+	if len(n.Arguments) != 1 {
+		return nil
+	}
 	target := conversionTarget(c.builtinName(n.Function))
 	if c.result.Analysis.TypeCalls[n] {
 		target = c.solver.Resolve(c.nodes[n.Function])
 	}
-	if target == nil { return nil }
-	input:=c.solver.Resolve(c.nodes[n.Arguments[0]])
-	if target.Kind()!=types.Defined&&input.Kind()!=types.Defined{return nil}
+	if target == nil {
+		return nil
+	}
+	input := c.solver.Resolve(c.nodes[n.Arguments[0]])
+	if target.Kind() != types.Defined && input.Kind() != types.Defined {
+		return nil
+	}
 	return target
 }
-
 
 // Authorize static constant candidates before typing, then use the exact
 // checked resolution during folding. No runtime receiver is evaluated.
 func (c *checker) constantMemberCandidate(field *ast.FieldExpression) ast.Expression {
-	if owner,qualifier:=ast.ModuleTypeQualifier(field);qualifier!=nil {
-		return c.qualifiedConstantCandidate(owner,qualifier,field.Name.Literal)
+	if owner, qualifier := ast.ModuleTypeQualifier(field); qualifier != nil {
+		return c.qualifiedConstantCandidate(owner, qualifier, field.Name.Literal)
 	}
-	if !c.result.Analysis.TypeMembers[field] {return nil}
-	qualifier:=ast.TypeQualifier(field)
-	if qualifier==nil {return nil}
-	owner:=c.localConstantOwner(qualifier.Token.Literal)
-	if owner=="" {return nil}
-	if value:=c.constants[c.associated[methodKey{owner,field.Name.Literal}]];value!=nil {
+	if !c.result.Analysis.TypeMembers[field] {
+		return nil
+	}
+	qualifier := ast.TypeQualifier(field)
+	if qualifier == nil {
+		return nil
+	}
+	owner := c.localConstantOwner(qualifier.Token.Literal)
+	if owner == "" {
+		return nil
+	}
+	if value := c.constants[c.associated[methodKey{owner, field.Name.Literal}]]; value != nil {
 		return value
 	}
-	for _,namespace:=range c.moduleImports {
-		if value:=c.publicConstant(namespace,owner,field.Name.Literal);value!=nil {return value}
+	for _, namespace := range c.moduleImports {
+		if value := c.publicConstant(namespace, owner, field.Name.Literal); value != nil {
+			return value
+		}
 	}
 	return nil
 }
 
 func (c *checker) checkedConstantMember(field *ast.FieldExpression) ast.Expression {
-	if id:=c.result.associatedValues[field];id!=0 {
+	if id := c.result.associatedValues[field]; id != 0 {
 		return c.constants[id]
 	}
-	if owner:=c.result.importedAssociated[field];owner!="" && c.importedConstant!=nil {
-		return c.importedConstant(owner,field.Name.Literal)
+	if owner := c.result.importedAssociated[field]; owner != "" && c.importedConstant != nil {
+		return c.importedConstant(owner, field.Name.Literal)
 	}
 	return nil
 }
 
 func (c *checker) localConstantOwner(name string) types.ID {
-	if family:=c.genericTypes[name];family!=nil {return family.ID()}
-	if layout:=c.declaredTypes[name];layout!=nil {return layout.NominalIdentity()}
+	if family := c.genericTypes[name]; family != nil {
+		return family.ID()
+	}
+	if layout := c.declaredTypes[name]; layout != nil {
+		return layout.NominalIdentity()
+	}
 	return ""
 }

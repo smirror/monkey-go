@@ -76,7 +76,6 @@ func TestQuantifierProtectsBoundVariablesFromSolver(t *testing.T) {
 	}
 }
 
-
 func TestQuantifierSubstitutionAcrossCompositeTypes(t *testing.T) {
 	v, outer := FreshVariable(), FreshVariable()
 	option, _ := Apply(Option, outer)
@@ -104,4 +103,3 @@ func TestQuantifierSubstitutionAcrossCompositeTypes(t *testing.T) {
 		t.Fatal("monomorphic instantiation changed type")
 	}
 }
-

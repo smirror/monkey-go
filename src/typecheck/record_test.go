@@ -2,44 +2,44 @@ package typecheck_test
 
 import "testing"
 
-func TestNominalRecordTypes(t *testing.T){
-	for _,tc:=range []struct{source,want string}{
-		{"struct P{x:i64}; P{x:1}","P"},
-		{"struct P{x:f64}; let p=P{x:42}; p.x","f64"},
-		{"struct User{id:i64,name:String}; let u:User=User{name:\"x\",id:42}; u.id","i64"},
-		{"struct P{x:i64}; let p:P=P{x:42}; p.x","i64"},
-		{"struct P{x:i64}; struct Q{p:P}; let q=Q{p:P{x:42}}; q.p.x","i64"},
-		{"struct Empty{}; Empty{}","Empty"},
-		{"struct P{x:i64}; let f=fn(p:P)->i64{p.x}; f(P{x:42})","i64"},
-		{"struct P{x:i64}; struct Q{x:i64}; P{x:1}==Q{x:1}","Bool"},
-		{"struct P{xs:Array<i64>}; let p=P{xs:[]}; p.xs","Array<i64>"},
-		{"struct P{x:i64}; let f=fn()->i64{P{x:if (true){return 42;} else {0}}; 0}; f()","i64"},
-	}{
-		t.Run(tc.source,func(t *testing.T){checkType(t,tc.source,tc.want)})
+func TestNominalRecordTypes(t *testing.T) {
+	for _, tc := range []struct{ source, want string }{
+		{"struct P{x:i64}; P{x:1}", "P"},
+		{"struct P{x:f64}; let p=P{x:42}; p.x", "f64"},
+		{"struct User{id:i64,name:String}; let u:User=User{name:\"x\",id:42}; u.id", "i64"},
+		{"struct P{x:i64}; let p:P=P{x:42}; p.x", "i64"},
+		{"struct P{x:i64}; struct Q{p:P}; let q=Q{p:P{x:42}}; q.p.x", "i64"},
+		{"struct Empty{}; Empty{}", "Empty"},
+		{"struct P{x:i64}; let f=fn(p:P)->i64{p.x}; f(P{x:42})", "i64"},
+		{"struct P{x:i64}; struct Q{x:i64}; P{x:1}==Q{x:1}", "Bool"},
+		{"struct P{xs:Array<i64>}; let p=P{xs:[]}; p.xs", "Array<i64>"},
+		{"struct P{x:i64}; let f=fn()->i64{P{x:if (true){return 42;} else {0}}; 0}; f()", "i64"},
+	} {
+		t.Run(tc.source, func(t *testing.T) { checkType(t, tc.source, tc.want) })
 	}
 }
 
-func TestNominalRecordRejections(t *testing.T){
-	for _,tc:=range []struct{source,want string}{
-		{"struct P{x:i64}; struct P{x:i64}","duplicate or reserved type name"},
-		{"struct P{x:i64,x:Bool}","duplicate or empty struct field"},
-		{"struct P{x:Missing}","unknown or unsupported type"},
-		{"struct P{x:P}","cannot construct a finite value"},
-		{"struct P{x:i64}; P{}","missing field x"},
-		{"struct P{x:i64}; P{x:1,y:2}","unknown field y"},
-		{"struct P{x:i64}; P{x:1,x:2}","duplicate initializer"},
-		{"struct P{x:i64}; P{x:true}","cannot assign Bool to i64"},
-		{"struct P{x:i64}; P{x:1}.y","unknown field y"},
-		{"1.x","unknown field x"},
-		{"i64{}","record construction requires a declared struct"},
-		{"Missing{}","unknown or unsupported type"},
-		{"struct P{x:i64}; struct Q{x:i64}; let q:Q=P{x:1};","cannot assign P to Q"},
-		{"struct P{x:i64}; let mut p=P{x:1}; p.x=true","cannot assign Bool to i64"},
-		{"if (true){struct P{x:i64}}","type declarations must be direct top-level statements"},
-		{"struct P{x:i64}; {P{x:1}:42}","must be hashable"},
-		{"(1+true).x","operator + is not defined"},
-	}{
-		t.Run(tc.source,func(t *testing.T){reject(t,tc.source,tc.want)})
+func TestNominalRecordRejections(t *testing.T) {
+	for _, tc := range []struct{ source, want string }{
+		{"struct P{x:i64}; struct P{x:i64}", "duplicate or reserved type name"},
+		{"struct P{x:i64,x:Bool}", "duplicate or empty struct field"},
+		{"struct P{x:Missing}", "unknown or unsupported type"},
+		{"struct P{x:P}", "cannot construct a finite value"},
+		{"struct P{x:i64}; P{}", "missing field x"},
+		{"struct P{x:i64}; P{x:1,y:2}", "unknown field y"},
+		{"struct P{x:i64}; P{x:1,x:2}", "duplicate initializer"},
+		{"struct P{x:i64}; P{x:true}", "cannot assign Bool to i64"},
+		{"struct P{x:i64}; P{x:1}.y", "unknown field y"},
+		{"1.x", "unknown field x"},
+		{"i64{}", "record construction requires a declared struct"},
+		{"Missing{}", "unknown or unsupported type"},
+		{"struct P{x:i64}; struct Q{x:i64}; let q:Q=P{x:1};", "cannot assign P to Q"},
+		{"struct P{x:i64}; let mut p=P{x:1}; p.x=true", "cannot assign Bool to i64"},
+		{"if (true){struct P{x:i64}}", "type declarations must be direct top-level statements"},
+		{"struct P{x:i64}; {P{x:1}:42}", "must be hashable"},
+		{"(1+true).x", "operator + is not defined"},
+	} {
+		t.Run(tc.source, func(t *testing.T) { reject(t, tc.source, tc.want) })
 	}
 }
 

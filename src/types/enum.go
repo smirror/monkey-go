@@ -7,7 +7,7 @@ import (
 )
 
 type Variant struct {
-	Name string
+	Name    string
 	Payload []*Type
 }
 
@@ -19,13 +19,17 @@ func NewEnum(name string, variants []Variant) (*Type, error) {
 	if name == "" {
 		return nil, fmt.Errorf("enum requires a name and at least one variant")
 	}
-	if err:=validateVariants(variants);err!=nil{return nil,err}
+	if err := validateVariants(variants); err != nil {
+		return nil, err
+	}
 	id := ID(fmt.Sprintf("enum#%d:%s", nextEnum.Add(1), name))
 	return &Type{kind: Enum, id: id, structName: name, variants: cloneVariants(variants)}, nil
 }
 
-func validateVariants(variants []Variant)error{
-	if len(variants)==0{return fmt.Errorf("enum requires a name and at least one variant")}
+func validateVariants(variants []Variant) error {
+	if len(variants) == 0 {
+		return fmt.Errorf("enum requires a name and at least one variant")
+	}
 	seen := make(map[string]bool)
 	for _, variant := range variants {
 		if variant.Name == "" || seen[variant.Name] {

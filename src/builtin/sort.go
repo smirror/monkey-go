@@ -72,7 +72,7 @@ func numericComparator(values *object.Array) (lessFunc, *object.Error) {
 }
 
 func sortableNumber(value object.Object) *object.Error {
-	if object.NumberDescriptor(value)==nil {
+	if object.NumberDescriptor(value) == nil {
 		return runtimeError("sort requires all strings or all numbers without a comparator")
 	}
 	if !object.FiniteNumber(value) {
