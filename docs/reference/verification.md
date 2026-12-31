@@ -541,8 +541,9 @@ literal expressions are pure.
 For Bool keys (including a single defined Bool type), `len()`, `keys()`,
 `values()` and `entries()` inspect both possible keys, false before true.
 An absent slot is omitted; a present `None` still contributes one entry.
-These four methods remain unsupported for integer and String keys. Map
-iteration and union key types remain unsupported. Queries using quantifiers
+For integer and String keys, these four methods require a complete set
+of possible keys, as described in [ordered map views](verification-map-views.md).
+Map iteration and union key types remain unsupported. Queries using quantifiers
 can time out; unknown is never a successful proof.
 
 ## Closed unions
