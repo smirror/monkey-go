@@ -53,16 +53,16 @@ func (p *Program) String() string {
 
 type LetStatement struct {
 	SourceLocation
-	Token           token.Token // token.LET token
-	Name            *Identifier
-	Value           Expression
-	Mutable         bool
-	Constant        bool // const requires a folded initializer before execution
-	ResolvedBinding uint64
+	Token             token.Token // token.LET token
+	Name              *Identifier
+	Value             Expression
+	Mutable           bool
+	Constant          bool // const requires a folded initializer before execution
+	ResolvedBinding   uint64
 	FunctionGroupSize int // checked lowering only, set on the first declaration
-	AssociatedType *TypeExpression
-	AssociatedName token.Token
-	AssociatedOwner types.ID // checked nominal declaration identity
+	AssociatedType    *TypeExpression
+	AssociatedName    token.Token
+	AssociatedOwner   types.ID // checked nominal declaration identity
 }
 
 func (ls *LetStatement) statementNode()       {}
@@ -163,7 +163,7 @@ type Identifier struct {
 	Token               token.Token // token/IDENT
 	Value               string
 	Context             *SyntaxContext
-	ModuleImport        bool // Synthetic loader reference, never a user-level call.
+	ModuleImport        bool            // Synthetic loader reference, never a user-level call.
 	ByName              bool            // Only set on function parameters declared with lazy.
 	Mutable             bool            // Only set on explicitly mutable parameters or loop binders.
 	IdentifierParameter bool            // Only set on macro parameters declared with : ident.
@@ -308,14 +308,14 @@ func (ie *IfExpression) String() string {
 
 type ForInStatement struct {
 	SourceLocation
-	Token    token.Token // for
-	Label    LoopLabel
-	Variable *Identifier // ordinary binding; nil for a product pattern
-	Pattern *Pattern
-	PatternMutable bool
+	Token            token.Token // for
+	Label            LoopLabel
+	Variable         *Identifier // ordinary binding; nil for a product pattern
+	Pattern          *Pattern
+	PatternMutable   bool
 	ResolvedBindings map[Symbol]uint64 // checked product binder identities
-	Iterable Expression
-	Body     *BlockStatement
+	Iterable         Expression
+	Body             *BlockStatement
 }
 
 func (fs *ForInStatement) statementNode()       {}
@@ -324,7 +324,9 @@ func (fs *ForInStatement) String() string {
 	var out bytes.Buffer
 	out.WriteString(fs.Label.prefix() + "for ")
 	if fs.Pattern != nil {
-		if fs.PatternMutable { out.WriteString("mut ") }
+		if fs.PatternMutable {
+			out.WriteString("mut ")
+		}
 		out.WriteString(fs.Pattern.String())
 	} else if fs.Variable != nil {
 		out.WriteString(fs.Variable.ParameterString())
@@ -389,19 +391,20 @@ func (bs *BlockStatement) String() string {
 
 type FunctionLiteral struct {
 	SourceLocation
-	Token          token.Token       // 'fn' token
-	TypeParameters []*TypeExpression // declared names, separate from value parameters
-	Parameters     []*Identifier
-	ReturnType     *TypeExpression
-	Contract       *Contract
-	Body           *BlockStatement
-	DeferBody      bool // Synthetic closure for defer { ... }.
+	Token            token.Token       // 'fn' token
+	TypeParameters   []*TypeExpression // declared names, separate from value parameters
+	Parameters       []*Identifier
+	ReturnType       *TypeExpression
+	Contract         *Contract
+	Body             *BlockStatement
+	DeferBody        bool        // Synthetic closure for defer { ... }.
 	CheckedSignature *types.Type // lowered callable template; nil in unchecked syntax
-	LocalCaptures []Symbol // immutable selection on a checked function; nil keeps dynamic lookup
+	LocalCaptures    []Symbol    // immutable selection on a checked function; nil keeps dynamic lookup
 }
 
 func (fl *FunctionLiteral) expressionNode()      {}
 func (fl *FunctionLiteral) TokenLiteral() string { return fl.Token.Literal }
+
 // FunctionDisplay is the runtime representation shared by both engines.
 
 func FunctionDisplay(parameters []*Identifier, body *BlockStatement) string {
@@ -481,18 +484,18 @@ func (me *MacroExpansion) String() string {
 
 type CallExpression struct {
 	SourceLocation
-	Token     token.Token // '(' token
-	Function  Expression  // Identifier or FunctionLiteral
-	Arguments []Expression
-	ResolvedMethod string // private closure symbol, set by checked lowering only
-	ConstrainedMethod bool // checked constrained/imported method, resolved by nominal receiver identity
-	ConversionTarget *types.Type // checked static scalar conversion, no runtime receiver
+	Token              token.Token // '(' token
+	Function           Expression  // Identifier or FunctionLiteral
+	Arguments          []Expression
+	ResolvedMethod     string      // private closure symbol, set by checked lowering only
+	ConstrainedMethod  bool        // checked constrained/imported method, resolved by nominal receiver identity
+	ConversionTarget   *types.Type // checked static scalar conversion, no runtime receiver
 	NumericParseTarget *types.Type // checked Type.parse call, no runtime receiver
-	TensorZerosTarget *types.Type // checked numeric Tensor.zeros<T>, no runtime receiver
-	TensorRankResult *types.Type // inferred constructor result
+	TensorZerosTarget  *types.Type // checked numeric Tensor.zeros<T>, no runtime receiver
+	TensorRankResult   *types.Type // inferred constructor result
 	TensorNarrowTarget *types.Type // checked explicit Tensor rank conversion
-	BuiltinTarget string // checked builtin constructor, independent of lexical value bindings
-	CheckedSignature *types.Type // checked callable instance, including receiver for methods
+	BuiltinTarget      string      // checked builtin constructor, independent of lexical value bindings
+	CheckedSignature   *types.Type // checked callable instance, including receiver for methods
 }
 
 func (ce *CallExpression) expressionNode()      {}
@@ -548,8 +551,8 @@ func (al *ArrayLiteral) String() string {
 
 type IndexExpression struct {
 	SourceLocation
-	Token         token.Token // The [ token
-	Left          Expression
+	Token             token.Token // The [ token
+	Left              Expression
 	Index             Expression        // first coordinate; nil for type-only call syntax
 	AdditionalIndices []Expression      // remaining coordinates in the same lookup path
 	TypeArguments     []*TypeExpression // explicit arguments, mutually exclusive with Index
@@ -586,7 +589,7 @@ func (ie *IndexExpression) Indices() []Expression {
 	return append(indices, ie.AdditionalIndices...)
 }
 
-type HashLiteralPair struct { Key, Value Expression }
+type HashLiteralPair struct{ Key, Value Expression }
 
 // Pairs preserves source order, including repeated key expressions.
 type HashMapLiteral struct {

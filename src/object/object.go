@@ -147,12 +147,12 @@ func (e *Error) Diagnostics() []diagnostic.Diagnostic {
 }
 
 type Function struct {
-	Parameters []*ast.Identifier
-	Body       *ast.BlockStatement
-	Env        *Environment
-	Signature *types.Type
+	Parameters      []*ast.Identifier
+	Body            *ast.BlockStatement
+	Env             *Environment
+	Signature       *types.Type
 	Specializations map[types.ID]*Function // per closure, immutable specialized bodies
-	GenericOrigin *Function // identity of the originating closure
+	GenericOrigin   *Function              // identity of the originating closure
 }
 
 func (f *Function) Type() ObjectType { return FUNCTION_OBJ }
@@ -202,8 +202,8 @@ type Array struct {
 	Elements []Object
 	// storage is non-nil only for explicit experimental arrays.
 	storage arrayStorage
-	mode ArrayStorageMode
-	edits uint8 // saturating count along an adaptive value's update lineage
+	mode    ArrayStorageMode
+	edits   uint8 // saturating count along an adaptive value's update lineage
 }
 
 func (ao *Array) Type() ObjectType { return ARRAY_OBJ }
@@ -224,12 +224,12 @@ func (ao *Array) Inspect() string {
 }
 
 type HashKey struct {
-	Type  ObjectType
-	Value uint64
+	Type     ObjectType
+	Value    uint64
 	WideHigh uint64 // high magnitude word outside the signed i64 range
-	WideTag uint8 // 0: legacy key, 1: positive wide integer, 2: negative wide integer
-	Nominal string // independent defined scalar identity; empty for primitive keys
-	Text string // exact string identity, not just its FNV digest
+	WideTag  uint8  // 0: legacy key, 1: positive wide integer, 2: negative wide integer
+	Nominal  string // independent defined scalar identity; empty for primitive keys
+	Text     string // exact string identity, not just its FNV digest
 }
 
 type Hashable interface {

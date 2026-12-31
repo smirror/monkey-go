@@ -6,11 +6,11 @@ func TestCommonSequenceShape(t *testing.T) {
 	for _, typed := range []bool{false, true} {
 		s := NewSession(Options{Typed: typed})
 		if typed {
-			executeTypedWant(t,s,`let empty:Array<i64>=[]; empty.shape()`,"[0]")
+			executeTypedWant(t, s, `let empty:Array<i64>=[]; empty.shape()`, "[0]")
 		} else {
-			executeTypedWant(t,s,`[].shape()`,"[0]")
+			executeTypedWant(t, s, `[].shape()`, "[0]")
 		}
-		executeTypedWant(t,s,`[[1],[2,3]].shape()`,"[2]")
+		executeTypedWant(t, s, `[[1],[2,3]].shape()`, "[2]")
 		executeTypedWant(t, s, `let m=[1,2;3,4]; let mut dims=m.shape(); dims[0]=99; (dims,m.shape())`, "([99, 2], [2, 2])")
 		executeTypedWant(t, s, `(m.sliceAxis(0,0,0).shape(),m.sliceAxis(1,0,0).shape())`, "([0, 2], [2, 0])")
 		executeTypedWant(t, s, `let dims=[0].rest(); match [42;].reshape(dims){Ok(scalar)=>scalar.shape(),Err(_)=>[-1]}`, "[]")

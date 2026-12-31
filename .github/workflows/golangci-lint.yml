@@ -10,11 +10,9 @@ on:
       - 'README.md'
       - '.gitignore'
       - '.gitattributes'
+  workflow_dispatch:
   pull_request:
-    paths-ignore:
-      - 'README.md'
-      - '.gitignore'
-      - '.gitattributes'
+    types: [opened, synchronize, reopened, ready_for_review, edited]
 
 permissions:
   contents: read

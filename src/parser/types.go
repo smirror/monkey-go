@@ -65,8 +65,8 @@ func (p *Parser) parseMemberTypeAtom() *ast.TypeExpression {
 	qualified := false
 	if p.curTokenIs(token.IDENT) && p.peekTokenIs(token.DOT) {
 		before := p.checkpoint()
-		candidate:=p.parseTypeAtomQualified(true)
-		qualified=candidate!=nil && p.peekTokenIs(token.DOT) && len(p.errors)==len(before.parser.errors)
+		candidate := p.parseTypeAtomQualified(true)
+		qualified = candidate != nil && p.peekTokenIs(token.DOT) && len(p.errors) == len(before.parser.errors)
 		p.restore(before)
 	}
 	return p.parseTypeAtomQualified(qualified)
@@ -75,7 +75,9 @@ func (p *Parser) parseMemberTypeAtom() *ast.TypeExpression {
 func (p *Parser) parseTypeAtomQualified(qualified bool) *ast.TypeExpression {
 	start := p.curToken.Span
 	result := p.parseTypePrimaryQualified(qualified)
-	if result == nil { return nil }
+	if result == nil {
+		return nil
+	}
 	for p.peekTokenIs(token.QUESTION) {
 		p.nextToken()
 		result = shorthandType(p.curToken, "Option", result)
@@ -93,7 +95,9 @@ func (p *Parser) parseTypePrimaryQualified(qualified bool) *ast.TypeExpression {
 	case token.IDENT:
 		if p.dynamicTypeStart() {
 			result = p.parseDynamicType()
-		} else { result = p.parseNamedType(qualified) }
+		} else {
+			result = p.parseNamedType(qualified)
+		}
 	case token.LPAREN:
 		result = p.parseGroupedType()
 	case token.LBRACKET:
@@ -117,7 +121,9 @@ func (p *Parser) parseNamedType(qualified bool) *ast.TypeExpression {
 	if qualified && p.peekTokenIs(token.DOT) {
 		named.Qualifier = p.curToken
 		p.nextToken()
-		if !p.expectPeek(token.IDENT) { return nil }
+		if !p.expectPeek(token.IDENT) {
+			return nil
+		}
 		named.Token = p.curToken
 	}
 	if p.peekTokenIs(token.LBRACKET) {
@@ -160,22 +166,32 @@ func (p *Parser) parseGroupedType() *ast.TypeExpression {
 	}
 	p.nextToken()
 	member := p.parseType()
-	if member == nil { return nil }
+	if member == nil {
+		return nil
+	}
 	if !p.peekTokenIs(token.COMMA) {
-		if !p.expectPeek(token.RPAREN) { return nil }
+		if !p.expectPeek(token.RPAREN) {
+			return nil
+		}
 		group.Arguments = []*ast.TypeExpression{member}
 		return group
 	}
 	tuple := shorthandType(group.Token, "Tuple", member)
 	for p.peekTokenIs(token.COMMA) {
 		p.nextToken()
-		if p.peekTokenIs(token.RPAREN) { break }
+		if p.peekTokenIs(token.RPAREN) {
+			break
+		}
 		p.nextToken()
 		element := p.parseType()
-		if element == nil { return nil }
+		if element == nil {
+			return nil
+		}
 		tuple.Arguments = append(tuple.Arguments, element)
 	}
-	if !p.expectPeek(token.RPAREN) { return nil }
+	if !p.expectPeek(token.RPAREN) {
+		return nil
+	}
 	return tuple
 }
 
@@ -211,7 +227,9 @@ func (p *Parser) parseTypeParameters(fn *ast.TypeExpression) bool {
 			p.nextToken()
 		}
 		typ := p.parseCallableParameterType()
-		if typ == nil { return false }
+		if typ == nil {
+			return false
+		}
 		fn.Parameters = append(fn.Parameters, ast.TypeParameter{Type: typ, ByName: byName})
 		if !p.moreListItems(token.RPAREN) {
 			return true
@@ -231,19 +249,20 @@ func (p *Parser) isLazyTypeParameter() bool {
 	}
 }
 
-
 // Constraints are named interface declarations, optionally qualified by an
 // imported module. They do not admit arbitrary type expressions.
 func (p *Parser) parseConstraintName() *ast.TypeExpression {
-	start:=p.curToken.Span
-	typ:=&ast.TypeExpression{Token:p.curToken,Form:ast.NamedType}
+	start := p.curToken.Span
+	typ := &ast.TypeExpression{Token: p.curToken, Form: ast.NamedType}
 	if p.peekTokenIs(token.DOT) {
-		typ.Qualifier=p.curToken
+		typ.Qualifier = p.curToken
 		p.nextToken()
-		if !p.expectPeek(token.IDENT) {return nil}
-		typ.Token=p.curToken
+		if !p.expectPeek(token.IDENT) {
+			return nil
+		}
+		typ.Token = p.curToken
 	}
-	p.locate(typ,start)
+	p.locate(typ, start)
 	return typ
 }
 
@@ -268,14 +287,16 @@ func (p *Parser) parseFixedSequenceRank(named *ast.TypeExpression) *ast.TypeExpr
 	if p.peekTokenIs(token.COMMA) {
 		p.nextToken()
 	}
-	if !p.closeAngle() { return nil }
+	if !p.closeAngle() {
+		return nil
+	}
 	switch rank {
 	case 1:
 		return shorthandType(named.Token, "Array", named.Arguments[0])
 	case 2:
 		return shorthandType(named.Token, "Matrix", named.Arguments[0])
 	default:
-		named.TensorRank = strconv.FormatUint(rank,10)
+		named.TensorRank = strconv.FormatUint(rank, 10)
 		return named
 	}
 }

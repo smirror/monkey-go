@@ -41,13 +41,13 @@ func moduleProof(t *testing.T, body string, want verify.Status) {
 
 func TestVerifyModuleMembers(t *testing.T) {
 	for source, want := range map[string]verify.Status{
-		`fn f(x:i64){lib.id<i64>(x)==x && other.id(x)==66 && lib.base+2==42 && N==5}`:      verify.Verified,
-		`fn f(p:lib.Pair<i64,i64>){p.pick()==p.a && p.get()==42}`:                          verify.Verified,
-		`fn f(p:lib.Pair<Bool,Bool>){lib.use(p)==42 && use(p)==42}`:                        verify.Verified,
-		`fn f(p:lib.Pair<i64,Bool>){use(p)==42}`:                                           verify.Failed,
+		`fn f(x:i64){lib.id<i64>(x)==x && other.id(x)==66 && lib.base+2==42 && N==5}`:                                 verify.Verified,
+		`fn f(p:lib.Pair<i64,i64>){p.pick()==p.a && p.get()==42}`:                                                     verify.Verified,
+		`fn f(p:lib.Pair<Bool,Bool>){lib.use(p)==42 && use(p)==42}`:                                                   verify.Verified,
+		`fn f(p:lib.Pair<i64,Bool>){use(p)==42}`:                                                                      verify.Failed,
 		`fn f(p:lib.Pair<i64,i64>){re.via(p)==42 && lib.Pair<i64,i64>.size()==0 && lib.Pair<i64,i64>.Empty.len()==0}`: verify.Verified,
-		`fn f(x:i64){lib.Pair<Bool,String>.choose<i64>(x)==x}`:                             verify.Verified,
-		`fn f(x:i64){lib.id(x)+1>x}`:                                                       verify.Failed,
+		`fn f(x:i64){lib.Pair<Bool,String>.choose<i64>(x)==x}`:                                                        verify.Verified,
+		`fn f(x:i64){lib.id(x)+1>x}`:                                                                                  verify.Failed,
 	} {
 		t.Run(source, func(t *testing.T) { moduleProof(t, source, want) })
 	}

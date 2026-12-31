@@ -25,7 +25,6 @@ func ungroupAnnotation(node *ast.TypeExpression) *ast.TypeExpression {
 	return node
 }
 
-
 // Carry only callable shape information actually supplied by an annotation.
 // Do not guess a result signature for arbitrary expressions or builtin calls.
 func (r *resolver) signatureWithResult(modes []ArgumentMode, result *ast.TypeExpression) signature {

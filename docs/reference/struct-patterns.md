@@ -16,7 +16,7 @@ only irrefutable patterns; runtime installation is atomic. Match guards
 do not cover unmatched regions. The SMT subset supports named fields of closed supported nominal layouts,
 including nested patterns, union alternatives and immutable destructuring.
 The verifier supports [recursive nominal layouts](verification.md#recursive-nominal-layout-boundary)
-through products and sums. Cycles through collections, mutable destructuring
+through products, sums and supported collections. Mutable destructuring
 and effects or control transfers in guards remain outside that subset.
 
 An irrefutable struct binding may also be used in for-in:

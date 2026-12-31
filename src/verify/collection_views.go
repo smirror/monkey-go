@@ -27,9 +27,12 @@ func (e *encoder) reverseArray(r term) (term, error) {
 
 func (e *encoder) mapProjection(n *ast.CallExpression, r term, t *types.Type) (term, error) {
 	name := e.callField(n).Name.Literal
-	if types.ScalarBase(r.typ.Arguments()[0]).Kind() == types.Boolean {
-		switch name {
-		case "keys", "values", "entries", "len":
+	switch name {
+	case "keys", "values", "entries", "len":
+		if e.layouts[r.typ.ID()].recursive {
+			return e.recursiveMapProjection(name, r, t), nil
+		}
+		if types.ScalarBase(r.typ.Arguments()[0]).Kind() == types.Boolean {
 			return e.boolMapProjection(name, r, t), nil
 		}
 	}
