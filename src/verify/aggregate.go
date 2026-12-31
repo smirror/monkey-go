@@ -125,7 +125,11 @@ func (e *encoder) registerStruct(t *types.Type) error {
 		return fmt.Errorf("module namespace values are unsupported")
 	}
 	var payload []*types.Type
-	for _, field := range t.Fields() {
+	for i, field := range t.Fields() {
+		// SMT constructors and updates do not model runtime shape checks.
+		if t.FieldShape(i) != nil {
+			return fmt.Errorf("record shape constraints are unsupported")
+		}
 		payload = append(payload, field.Type)
 	}
 	return e.registerFields(t, [][]*types.Type{payload})

@@ -15,6 +15,7 @@ type Nominal struct {
 	kind       Kind
 	name       string
 	parameters []*Type
+	shapes     map[int][]shapeAxis // optional field shape constraints
 	fields     []Field
 	variants   []Variant
 	ready      bool // true only after all private declaration layouts are defined
@@ -30,7 +31,7 @@ func NewGenericStruct(name string, params []*Type, fields []Field) (*Nominal, er
 		if field.Name == "" || seen[field.Name] {
 			return nil, fmt.Errorf("duplicate or empty struct field %s", field.Name)
 		}
-		if !availableQuantified(field.Type, bound) {
+		if !validNominalPayload(field.Type, bound) {
 			return nil, fmt.Errorf("field %s must use supported types and declared parameters", field.Name)
 		}
 		seen[field.Name] = true
@@ -53,7 +54,7 @@ func NewGenericEnum(name string, params []*Type, variants []Variant) (*Nominal, 
 			return nil, fmt.Errorf("duplicate or empty enum variant %s", variant.Name)
 		}
 		for _, payload := range variant.Payload {
-			if !availableQuantified(payload, bound) {
+			if !validNominalPayload(payload, bound) {
 				return nil, fmt.Errorf("variant %s must use supported types and declared parameters", variant.Name)
 			}
 		}
@@ -61,6 +62,10 @@ func NewGenericEnum(name string, params []*Type, variants []Variant) (*Nominal, 
 	}
 	return &Nominal{id: ID(fmt.Sprintf("enum#%d:%s", nextEnum.Add(1), name)),
 		kind: Enum, name: name, parameters: slices.Clone(params), variants: cloneVariants(variants), ready: true}, nil
+}
+
+func validNominalPayload(t *Type, bound map[ID]bool) bool {
+	return !t.IsNatural() && availableQuantified(t, bound)
 }
 
 func nominalParameters(name string, params []*Type) (map[ID]bool, error) {
@@ -89,8 +94,13 @@ func (n *Nominal) Matches(t *Type) bool {
 }
 
 func (n *Nominal) Apply(args ...*Type) (*Type, error) {
-	if len(args) != len(n.parameters) || !validTypes(args) {
+	if len(args) != len(n.parameters) {
 		return nil, fmt.Errorf("invalid type arguments for %s: expected %d", n.name, len(n.parameters))
+	}
+	for i, param := range n.parameters {
+		if args[i].Kind() == Invalid || param.IsNatural() != args[i].IsNatural() {
+			return nil, fmt.Errorf("wrong argument kind for %s parameter %s", n.name, param.VariableName())
+		}
 	}
 	// Variables are permitted in annotations/inference. Concrete runtime
 	// applications must be closed at their use sites.
@@ -102,7 +112,8 @@ func (t *Type) reapplyNominal(args []*Type) *Type {
 	if slices.EqualFunc(t.args, args, Equal) {
 		return t
 	}
-	return t.nominal.instantiate(args)
+	result, _ := t.nominal.Apply(args...)
+	return result
 }
 
 // Reconstruct only from already validated arity and arguments. Substitution

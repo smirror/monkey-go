@@ -15,7 +15,10 @@ func captureFieldSlot(parent object.Object, name string) (updateSlot, object.Obj
 		return updateSlot{}, newError("invalid stored value in update path")
 	}
 	return updateSlot{old: old, replace: func(value object.Object) object.Object {
-		updated, _ := record.With(name, value)
+		updated, failure := record.WithChecked(name, value)
+		if failure != nil {
+			return failure
+		}
 		return updated
 	}}, nil
 }

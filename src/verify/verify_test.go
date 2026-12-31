@@ -76,6 +76,7 @@ func TestRejectUnsupportedVerification(t *testing.T) {
 		source  string
 		options verify.Options
 	}{
+		{"struct Vec<const N>{data:Array<i64> shape(N)};fn f(){Vec<2>{data:[1]}}", verify.Options{Function: "f"}},
 		{"fn f(x:String){i64(x)}", verify.Options{Function: "f"}},
 		{"let mut n=1; fn f(x:i64){n+x}", verify.Options{Function: "f"}},
 		{"fn f(x:i64){let mut n=x; n+=1; n}", verify.Options{Function: "f"}},

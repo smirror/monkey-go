@@ -44,7 +44,7 @@ func (p *Parser) tryTypeArgumentCall(left ast.Expression, named bool) *ast.Index
 
 func (p *Parser) canStartTypeArgument() bool {
 	switch p.peekToken.Type {
-	case token.IDENT, token.FUNCTION, token.LPAREN, token.LBRACKET, token.LBRACE:
+	case token.INT, token.IDENT, token.FUNCTION, token.LPAREN, token.LBRACKET, token.LBRACE:
 		return true
 	default:
 		return false
@@ -55,11 +55,23 @@ func (p *Parser) validBracketCall(allowQualifier bool) bool {
 	return p.peekTokenIs(token.LPAREN) || (allowQualifier && p.peekTokenIs(token.DOT))
 }
 
+// Literals are arguments, not standalone types. Tensor ranks still use
+// parseFixedSequenceRank, with their own normalization and range limit.
+func (p *Parser) parseGenericArgument() *ast.TypeExpression {
+	if !p.curTokenIs(token.INT) {
+		return p.parseType()
+	}
+	p.integerText() // enforce the same radix spelling as value literals
+	arg := &ast.TypeExpression{Token: p.curToken, Form: ast.NaturalLiteral}
+	p.locate(arg, arg.Token.Span)
+	return arg
+}
+
 func (p *Parser) parseTypeArgumentList(named bool) []*ast.TypeExpression {
 	var args []*ast.TypeExpression
 	for {
 		p.nextToken()
-		typ := p.parseType()
+		typ := p.parseGenericArgument()
 		if typ == nil {
 			return nil
 		}

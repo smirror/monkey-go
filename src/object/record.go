@@ -1,6 +1,8 @@
 package object
 
 import (
+	"fmt"
+	"monkey-go/src/diagnostic"
 	"monkey-go/src/types"
 	"slices"
 	"strings"
@@ -14,15 +16,35 @@ type Record struct {
 }
 
 func NewRecord(layout *types.Type, values []Object) (*Record, bool) {
-	if layout.Kind() != types.Struct || !types.Concrete(layout) || len(layout.Fields()) != len(values) {
-		return nil, false
+	record, failure := NewCheckedRecord(layout, values)
+	return record, failure == nil
+}
+
+func validRecordLayout(layout *types.Type, count int) bool {
+	if layout.Kind() != types.Struct || !types.Concrete(layout) {
+		return false
 	}
-	for _, value := range values {
-		if value == nil || value.Type() == NULL_OBJ {
-			return nil, false
+	return len(layout.Fields()) == count
+}
+
+func validRecordField(value Object) bool {
+	return value != nil && value.Type() != NULL_OBJ
+}
+
+// NewCheckedRecord also reports runtime shape failures to both engines.
+func NewCheckedRecord(layout *types.Type, values []Object) (*Record, *Error) {
+	if !validRecordLayout(layout, len(values)) {
+		return nil, &Error{Kind: diagnostic.Runtime, Message: "invalid checked record layout"}
+	}
+	for i, value := range values {
+		if !validRecordField(value) {
+			return nil, &Error{Kind: diagnostic.Runtime, Message: "invalid checked record layout"}
+		}
+		if failure := checkFieldShape(layout, i, value); failure != nil {
+			return nil, failure
 		}
 	}
-	return &Record{layout: layout, values: slices.Clone(values)}, true
+	return &Record{layout: layout, values: slices.Clone(values)}, nil
 }
 
 func (r *Record) Type() ObjectType { return RECORD_OBJ }
@@ -38,16 +60,48 @@ func (r *Record) Get(name string) (Object, bool) {
 // With replaces one field in a new record, preserving the nominal layout.
 // The payload type is checked by the source type checker, as for NewRecord.
 func (r *Record) With(name string, value Object) (*Record, bool) {
-	if r.layout.IsModuleNamespace() {
-		return nil, false
-	}
+	record, failure := r.WithChecked(name, value)
+	return record, failure == nil
+}
+
+// WithChecked enforces the same invariant when rebuilding an update path.
+func (r *Record) WithChecked(name string, value Object) (*Record, *Error) {
 	index, _, ok := r.layout.FieldIndex(name)
-	if !ok || value == nil || value.Type() == NULL_OBJ || value.Type() == ERROR_OBJ {
-		return nil, false
+	if !ok || r.layout.IsModuleNamespace() {
+		return nil, &Error{Kind: diagnostic.Runtime, Message: "invalid record update value"}
+	}
+	if !validRecordField(value) || value.Type() == ERROR_OBJ {
+		return nil, &Error{Kind: diagnostic.Runtime, Message: "invalid record update value"}
+	}
+	if failure := checkFieldShape(r.layout, index, value); failure != nil {
+		return nil, failure
 	}
 	values := slices.Clone(r.values)
 	values[index] = value
-	return &Record{layout: r.layout, values: values}, true
+	return &Record{layout: r.layout, values: values}, nil
+}
+
+func checkFieldShape(layout *types.Type, index int, value Object) *Error {
+	want := layout.FieldShape(index)
+	if want == nil {
+		return nil
+	}
+	var got []int
+	switch v := value.(type) {
+	case *Array:
+		got = []int{v.Len()}
+	case *Matrix:
+		r, c := v.Shape()
+		got = []int{r, c}
+	case *Tensor:
+		got = v.Shape()
+	default:
+		return &Error{Kind: diagnostic.Runtime, Message: "shape requires a dense sequence"}
+	}
+	if !slices.EqualFunc(got, want, func(a int, b int64) bool { return int64(a) == b }) {
+		return &Error{Kind: diagnostic.Runtime, Message: fmt.Sprintf("shape mismatch for %s.%s: got %v, want %v", layout.StructName(), layout.Fields()[index].Name, got, want)}
+	}
+	return nil
 }
 
 func (r *Record) Inspect() string {

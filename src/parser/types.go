@@ -140,7 +140,7 @@ func (p *Parser) parseNamedTypeArguments(named *ast.TypeExpression) *ast.TypeExp
 	p.openAngle()
 	for {
 		p.nextToken()
-		arg := p.parseType()
+		arg := p.parseGenericArgument()
 		if arg == nil {
 			return nil
 		}

@@ -40,12 +40,19 @@ func (s *Solver) unify(left, right *Type) error {
 	if Equal(left, right) {
 		return nil
 	}
+	if left.IsNatural() != right.IsNatural() {
+		return mismatch(left, right)
+	}
 	if s.canBind(left) {
 		return s.bind(left, right)
 	}
 	if s.canBind(right) {
 		return s.bind(right, left)
 	}
+	return s.unifyStructure(left, right)
+}
+
+func (s *Solver) unifyStructure(left, right *Type) error {
 	if left.Kind() == Quantified && right.Kind() == Quantified {
 		return s.unifyQuantified(left, right)
 	}
