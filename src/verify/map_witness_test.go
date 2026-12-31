@@ -58,12 +58,15 @@ func TestMapInputRuntimeWitness(t *testing.T) {
 		{`HashMap<i64,i64>`, `{2:3,-2:1,1:5}`, `m.entries()==[(-2,1),(1,5),(2,3)]`},
 	} {
 		t.Run(tc.input, func(t *testing.T) {
-			prefix := `fn f(m:` + tc.typ + `){m!=` + tc.input + ` || `
+			// State the concrete input as a precondition. Hiding the equality
+			// inside a short-circuit expression can make Z3 4.13.3 return
+			// unknown for the satisfiable String-key witness.
+			prefix := `fn given(m:` + tc.typ + `){m==` + tc.input + `};fn f(m:` + tc.typ + `){`
 			positive := prefix + tc.views + `}`
 			negative := prefix + `!(` + tc.views + `)}`
 			assertMapRuntime(t, positive, tc.input, "true")
 			assertMapRuntime(t, negative, tc.input, "false")
-			opts := verify.Options{Function: "f", Prove: true}
+			opts := verify.Options{Function: "f", Requires: "given", Prove: true}
 			proof, witness := build(t, positive, opts), build(t, negative, opts)
 			checkQuery(t, witness, verify.Failed)
 			checkQuery(t, proof, verify.Verified)
