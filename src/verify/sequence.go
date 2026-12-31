@@ -91,6 +91,9 @@ func (e *encoder) quantifiedIndex(sequence string, body func(string) (string, er
 }
 
 func (e *encoder) validSequence(t *types.Type, value string) (string, error) {
+	if e.predicates != nil {
+		return e.validSequenceStorage(t, value)
+	}
 	inside, err := e.quantifiedIndex(value, func(index string) (string, error) {
 		return e.valid(t.Arguments()[0], app("seq.nth", value, index))
 	})

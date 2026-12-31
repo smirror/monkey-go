@@ -140,3 +140,20 @@ func (e *encoder) dataLength(t *types.Type, value string) string {
 	}
 	return app("seq.len", value)
 }
+
+// Non-recursive alternatives in a recursive union still use SMT sequences.
+// A quantified element check inside define-funs-rec can stall even on an
+// empty witness in Z3 4.13. Instead consume one element per recursive call.
+func (e *encoder) validSequenceStorage(t *types.Type, value string) (string, error) {
+	length := inRange(app("seq.len", value), types.I64)
+	step := e.arrayStep(t, "x")
+	valid, err := e.valid(step.item, step.head)
+	if err != nil || valid == "true" {
+		return length, err
+	}
+	e.next++
+	name := fmt.Sprintf("items%d", e.next)
+	body := app("ite", step.empty, "true", all(valid, app(name, step.tail)))
+	e.predicates.add(fmt.Sprintf("(%s ((x %s)) Bool)", name, e.sort(t)), body)
+	return all(length, app(name, value)), nil
+}
