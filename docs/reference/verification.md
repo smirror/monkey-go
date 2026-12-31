@@ -196,7 +196,7 @@ top-level immutable monomorphic function using `--function`. The selected
 function and its direct calls must use immutable eager supported
 parameters and results. Supported operations include integer
 arithmetic and comparisons, boolean logic, short-circuit operators, if/else
-expressions, immutable local bindings and statement-level returns. Integer
+expressions, immutable local bindings and [nested returns](verification-control.md). Integer
 widths and overflow checks match the typed interpreter; signed division
 truncates toward zero and remainder follows the dividend's sign.
 Integer bit operations convert to N-bit vectors and restore the signed or
@@ -217,7 +217,8 @@ result; it is not an independently checked proof certificate.
 ### Expanded macros
 
 Verification uses the checked body of an [expanded macro](language-spec.md#explicit-expression-splices).
-Both template forms support value expressions and immutable local bindings.
+Both template forms support local bindings, caller-visible declarations and
+[control transfers](verification-control.md) in the expanded code.
 The same arithmetic safety obligations apply to every executed statement,
 even if the macro discards its value. An unused argument does not appear in
 the expanded code.
@@ -231,8 +232,8 @@ fn same(x: i64) { twice(x) == x + x }
 Save this as `double.mk`. Run
 `monkey verify --function same --prove --requires fits double.mk` to prove
 the equality where the result fits in i64. Omitting `--requires fits`
-exposes overflow. Effects, control transfers, and bindings exported from
-a macro for use by later code are outside this subset.
+exposes overflow. As in the caller, local mutation requires the explicit
+loop/state bound; nonlocal mutation and I/O remain unsupported.
 
 ## Induction and termination
 
@@ -329,26 +330,24 @@ ignored. Contract calls are subject to the same bound.
 ## Bounded loops and local state
 
 Use `--max-loop-iterations N` (1–32 per loop invocation) to enable
-`while` with a pure Bool condition, `while let` with a pure subject and
+`while` with a Bool condition, `while let` with a checked subject and
 a supported match pattern, and `for ... in range(...)` over the resolved
 builtin with one to three i64 arguments. A successful `while let` test
 at the cutoff fails the proof. A mismatch skips body obligations while
 retaining the subject's safety obligation. [Conditional binding](pattern-matching.md#conditional-binding)
-with `if let` inherits the expression match restrictions, including the
-restriction on state updates inside match arms. Range arguments are
+with `if let` inherits the expression match restrictions. Range arguments are
 computed once; signed steps and runtime zero-step errors are modeled.
-Local `let mut` value bindings and assignment statements (`=`,
-integer `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=`, `<<=`, `>>=`) are enabled in the function and loop bodies.
-Array, Matrix, Tensor and Struct paths rebuild their containers inside-out, retaining
+Local `let mut` bindings and assignment expressions are enabled in function
+and loop bodies, including operands and guards. Compound assignments apply
+the corresponding supported binary operation to the captured old value.
+Array, Matrix, Tensor, HashMap and Struct paths rebuild their containers inside-out, retaining
 copied values, with bounds and integer-overflow safety checks. Array iteration
 captures a snapshot of the iterable, with the same cutoff obligation as range.
 Only existing local value cells may be updated. Nested loops consume the
-same global expansion budget. Statement-level if branches can update existing local cells and merge
-their state under the condition. Nested expression branches, conditions and
-arguments cannot mutate caller state. Unlabeled break and continue are
-supported as statements, including inside statement-level if branches.
-Labeled break/continue and statement-level early return are supported as
-described below. Other iterables, captured state and external effects
+same global expansion budget. Supported
+[control expressions](verification-control.md) merge local writes under
+the path that executes them. Labeled and unlabeled `break` and `continue`
+are supported, as are early returns. Other iterables, captured state and external effects
 remain rejected.
 
 ```monkey
@@ -491,8 +490,8 @@ cannot be assumed safe from its signature.
 
 ## Local value effects
 
-Mutable local value updates in bounded loops and statement-level conditionals
-use the explicit loop/state option. Captured mutable state and external I/O
+Mutable local value updates in statements and expressions use the explicit
+loop/state option. Captured mutable state and external I/O
 remain unsupported. The former public `Ref` operations, their heap model
 and the dedicated verifier flag have been removed. See [shared state](ref-types.md).
 
@@ -502,19 +501,12 @@ Result uses distinct Ok and Err constructors, with uninhabited Never payloads ex
 
 ## Checked failure propagation
 
-Within a function with a known Option or Result return type, postfix ? in
-an immutable initializer, ordinary expression statement, or final value
-return can extract a success payload or return the enclosing failure tag.
-Strict expression trees (arithmetic, constructors, eager direct calls,
-record/tuple/array literals, single-coordinate reads) preserve evaluation
-order, including diagnostics before a failed operand and skipping the
-remaining computation after it. Calls have independent return boundaries.
-Later statements, including bounded loops,
-are guarded by the remaining normal path. Err/None are not runtime errors.
-This slice deliberately rejects propagation in a short-circuit/conditional/
-match/loop body, multi-coordinate read, assignment, mutable initializer,
-and other unsupported contexts. Such contexts
-are rejected even when unreachable, rather than assumed safe.
+Within a function with a known Option or Result return type, postfix `?`
+extracts a success payload or returns the failure tag and its payload.
+It can coexist with explicit returns, including in branches, short-circuit
+expressions and bounded loops. An earlier runtime fault still fails safety.
+See [nested control and propagation](verification-control.md) for examples,
+evaluation order and unsupported contexts.
 
 ## HashMap values
 
@@ -572,8 +564,8 @@ uses the same byte sequences as [defined values](#defined-values).
 
 A break exits its nearest loop, and continue skips the remaining body
 while retaining earlier local value updates. Nested loops consume
-their own signals. Branches with a control signal are translated as
-statement-level if; unsupported expression-level exits are rejected.
+their own signals. Branches can transfer control from within supported
+expressions.
 The encoder guards each later statement's effects and safety by the normal
 continuation. The next-iteration cutoff is checked only on paths that
 have not broken out, including paths that continued. This is still bounded
@@ -593,24 +585,16 @@ consumes its final two coordinates. A nested Tensor consumes its remaining
 coordinates according to runtime rank. Absent intermediate slots skip all
 later coordinates, including their runtime error obligations. A statically
 absent tuple position skips coordinates the checker has not annotated.
-Stored Option payloads are not implicitly unwrapped. Unsupported receiver
-types and propagation in multi-coordinate expressions remain rejected.
+Stored Option payloads are not implicitly unwrapped. [Transfers and writes](verification-control.md#reads-and-assignments)
+in a skipped coordinate do not run.
 
 ## Structured exits and early returns
 
-A function can return early from a statement or statement-level if, while,
-range or Array loop. An explicit return value (including a bare Unit
-return) is distinguished from normal fallthrough and recoverable failure.
-The function joins the returned value with the final normal value under
-its checked result descriptor. Each branch and iteration guards subsequent
-state, safety and cutoff obligations. Nested calls have independent return
-and loop targets. Local updates preceding an exit are preserved.
-
-This slice does not admit control transfer inside arbitrary nested
-expressions, effectful match arms or combinations of early return and
-postfix failure propagation. Existing strict-expression propagation and
-final value returns remain supported. No invariant or unbounded proof
-is implied.
+A function can return early from a statement or from a supported nested
+expression. The function joins explicit returns (including bare Unit),
+propagated failures and ordinary fallthrough under its checked result type.
+Calls have independent return and loop targets. See [nested control and
+propagation](verification-control.md) for the limits of this model.
 
 ### Defined values
 
@@ -756,7 +740,7 @@ This models finite values, not termination of functions traversing them.
 Function recursion still requires an explicit bound. A reachable cutoff
 fails verification, and a timeout or unknown result never proves a claim.
 
-Pure Bool match guards use ordered conditional selection: an unsuccessful pattern skips its guard; a false guard continues; a failing guard on a matched pattern fails safety rather than falling through. Named Struct selectors and immutable destructuring are available for supported layouts. Effectful guard state changes and control transfers outside the supported expression subset remain diagnostics.
+Bool match guards use ordered conditional selection: an unsuccessful pattern skips its guard; a false guard continues; a runtime fault in a selected guard fails safety. An exit from the guard does not select the next arm. Named Struct selectors and immutable destructuring are available for supported layouts. With the loop/state bound, a guard may update local values. A false guard retains those writes for subsequent arms.
 
 ### Checked methods and modules
 

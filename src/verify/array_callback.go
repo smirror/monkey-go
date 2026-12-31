@@ -154,7 +154,7 @@ func (e *proofUnit) conversionCallback(expr ast.Expression) bool {
 // than capturing values. Keep the syntax by resolved ID, never as a term
 // that could escape, be compared by identity or be called indirectly.
 func (e *encoder) localArrayCallback(decl *ast.LetStatement, block *ast.BlockStatement) bool {
-	if decl.Mutable || block.Statements[len(block.Statements)-1] == decl {
+	if decl.Constant || decl.Mutable || block.Statements[len(block.Statements)-1] == decl {
 		return false
 	}
 	_, literal := decl.Value.(*ast.FunctionLiteral)
@@ -162,6 +162,9 @@ func (e *encoder) localArrayCallback(decl *ast.LetStatement, block *ast.BlockSta
 		return false
 	}
 	id := e.analysis.Declarations[decl.Name]
+	if id == 0 {
+		return false
+	}
 	ast.Rewrite(block, func(node ast.Node) (ast.Node, bool) {
 		if call, ok := node.(*ast.CallExpression); ok && e.arrayCallbackID(call) == id {
 			e.callbacks[id] = decl.Value
