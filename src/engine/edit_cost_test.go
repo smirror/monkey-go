@@ -6,6 +6,7 @@ import (
 	"monkey-go/src/internal/editimpact"
 	"os"
 	"reflect"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -48,10 +49,10 @@ type editSample struct {
 }
 
 type editCandidates struct {
-	Units      int
-	Status     string
-	Check, Run []string
-	Reasons    map[string]string
+	Units                    int
+	Status                   string
+	Check, Run, MaySkipCheck []string
+	Reasons                  map[string]string
 }
 
 func measureSeries(t *testing.T, i int, edit, mode string) {
@@ -115,6 +116,7 @@ func describeImpact(before, after editimpact.Snapshot, diff editimpact.Impact) *
 	if before == nil {
 		r.Status = "cold"
 	}
+	r.MaySkipCheck = unaffectedChecks(after, diff.Check)
 	for _, id := range diff.Check {
 		r.Check = append(r.Check, editLabel(id))
 	}
@@ -125,6 +127,19 @@ func describeImpact(before, after editimpact.Snapshot, diff editimpact.Impact) *
 		r.Reasons[editLabel(id)] = msg
 	}
 	return r
+}
+
+// Format the complement outside the measured tracking phase. All of these
+// units were still checked in the current run.
+func unaffectedChecks(after editimpact.Snapshot, check []editimpact.ID) []string {
+	var labels []string
+	for id := range after {
+		if !slices.Contains(check, id) {
+			labels = append(labels, editLabel(id))
+		}
+	}
+	slices.Sort(labels)
+	return labels
 }
 
 func editLabel(id editimpact.ID) string {

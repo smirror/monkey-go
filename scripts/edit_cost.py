@@ -3,7 +3,7 @@
 
 import json
 import sys
-from itertools import product
+from itertools import chain, product
 from math import ceil
 from statistics import median
 
@@ -21,97 +21,113 @@ def natural(value):
     return type(value) is int and value >= 0
 
 
-def validate_ids(ids, units, cold):
-    if not isinstance(ids, list):
-        raise ValueError("invalid impact IDs")
-    if not all(isinstance(i, str) and i for i in ids):
-        raise ValueError("invalid impact name")
-    if len(set(ids)) != len(ids) or len(ids) > units:
-        raise ValueError("invalid impact count")
-    if cold and len(ids) != units:
-        raise ValueError("incomplete cold build")
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def impact_name(value):
+    return isinstance(value, str) and bool(value)
+
+
+def validated_ids(ids, units, exhaustive):
+    if ids is None:
+        ids = []
+    require(isinstance(ids, list), "invalid impact IDs")
+    require(all(map(impact_name, ids)), "invalid impact name")
+    names = set(ids)
+    require(len(names) == len(ids) <= units, "invalid impact count")
+    require(not exhaustive or len(ids) == units, "incomplete impact list")
+    return names
+
+
+def impact_status(edit, state, rejected):
+    if rejected:
+        return "rejected"
+    if state == "before" or (edit == "public" and state == "restored"):
+        return "cold"
+    return "compared"
 
 
 def validate_impact(impact, edit, state, rejected):
-    cold = state == "before" or (edit == "public" and state == "restored")
-    status = "rejected" if rejected else "cold" if cold else "compared"
+    status = impact_status(edit, state, rejected)
     units = impact["Units"]
-    if impact["Status"] != status:
-        raise ValueError("invalid impact status")
-    if not natural(units) or (units == 0) != rejected:
-        raise ValueError("invalid impact unit count")
-    for field in ("Check", "Run"):
-        ids = impact[field]
-        validate_ids([] if ids is None else ids, units, cold)
-    validate_reasons(impact, rejected)
+    require(impact["Status"] == status, "invalid impact status")
+    require(natural(units) and (units == 0) == rejected, "invalid impact unit count")
+    check = validated_ids(impact["Check"], units, status == "cold")
+    run = validated_ids(impact["Run"], units, status == "cold")
+    skipped = validated_ids(impact["MaySkipCheck"], units - len(check), True)
+    require(check.isdisjoint(skipped), "invalid impact partition")
+    validate_reasons(impact["Reasons"], rejected, check, run)
 
 
-def validate_reasons(impact, rejected):
-    reasons = impact["Reasons"]
+def validate_reasons(reasons, rejected, check, run):
     if rejected and reasons is None:
         return
-    if not isinstance(reasons, dict) or set(reasons) != set(impact["Run"] or []):
-        raise ValueError("invalid impact reasons")
-    if not set(impact["Check"] or []).issubset(reasons):
-        raise ValueError("missing impact reasons")
+    require(isinstance(reasons, dict) and reasons.keys() == run, "invalid impact reasons")
+    require(check.issubset(reasons), "missing impact reasons")
+
+
+def expected_targets(rejected, mode):
+    if rejected:
+        return BASE
+    return SUCCESS if mode == "off" else dict(SUCCESS, track=1)
 
 
 def validate(row, edit, state, mode):
     change = edit if state == "edited" else "none"
     rejected = change == "public"
-    if row["Result"] != RESULTS[change]:
-        raise ValueError(f"expected Result {RESULTS[change]}")
-    targets = BASE.copy() if rejected else SUCCESS.copy()
-    if mode != "off":
+    require(row["Result"] == RESULTS[change], f"expected Result {RESULTS[change]}")
+    if mode == "off":
+        require(row.get("Impact") is None, "unexpected impact with tracking off")
+    else:
         validate_impact(row["Impact"], edit, state, rejected)
-        if not rejected:
-            targets["track"] = 1
-    elif row.get("Impact") is not None:
-        raise ValueError("unexpected impact with tracking off")
-    validate_costs(row, targets)
+    validate_costs(row, expected_targets(rejected, mode))
 
 
 def validate_costs(row, targets):
-    if not natural(row["Iteration"]) or not natural(row["ElapsedNS"]):
-        raise ValueError("invalid Iteration or ElapsedNS")
-    if row["Targets"] != targets or not all(map(natural, row["Targets"].values())):
-        raise ValueError(f"expected Targets {targets}")
+    require(natural(row["Iteration"]) and natural(row["ElapsedNS"]), "invalid Iteration or ElapsedNS")
+    actual = row["Targets"]
+    require(actual == targets and all(map(natural, actual.values())), f"expected Targets {targets}")
     for field in ("NS", "Bytes"):
         costs = row[field]
-        if not isinstance(costs, dict) or costs.keys() != targets.keys():
-            raise ValueError(f"invalid {field} phases")
-        if not all(map(natural, costs.values())):
-            raise ValueError(f"invalid {field} phase costs")
+        require(isinstance(costs, dict) and costs.keys() == targets.keys(), f"invalid {field} phases")
+        require(all(map(natural, costs.values())), f"invalid {field} phase costs")
 
 
 def parse(lines):
     groups = {key: {} for key in product(RESULTS, STATES, MODES)}
     for number, line in enumerate(lines, 1):
-        if not line.startswith("EDIT "):
-            continue
-        try:
-            row = json.loads(line[5:])
-            key = row["Edit"], row["State"], row["Mode"]
-            add_row(groups[key], key, row)
-        except (KeyError, TypeError, ValueError) as error:
-            raise ValueError(f"EDIT line {number}: {error}") from error
+        if line.startswith("EDIT "):
+            parse_edit(groups, number, line[5:])
+    validate_iterations(groups)
+    return groups
+
+
+def parse_edit(groups, number, payload):
+    try:
+        row = json.loads(payload)
+        key = row["Edit"], row["State"], row["Mode"]
+        add_row(groups[key], key, row)
+    except (KeyError, TypeError, ValueError) as error:
+        raise ValueError(f"EDIT line {number}: {error}") from error
+
+
+def validate_iterations(groups):
     repeats = max(map(len, groups.values()))
-    if repeats < 2:
-        raise ValueError("need at least two iterations")
+    require(repeats >= 2, "need at least two iterations")
     expected = set(range(repeats))
     for key, group in groups.items():
-        if group.keys() != expected:
-            raise ValueError(f"missing or mismatched iterations for {key}")
-    return groups
+        require(group.keys() == expected, f"missing or mismatched iterations for {key}")
 
 
 def add_row(group, key, row):
     validate(row, *key)
     i = row["Iteration"]
-    if i in group:
-        raise ValueError(f"duplicate {key} iteration {i}")
-    if group and next(iter(group.values())).get("Impact") != row.get("Impact"):
-        raise ValueError(f"inconsistent impact for {key}")
+    require(i not in group, f"duplicate {key} iteration {i}")
+    if group:
+        first = next(iter(group.values()))
+        require(first.get("Impact") == row.get("Impact"), f"inconsistent impact for {key}")
     group[i] = row
 
 
@@ -121,20 +137,39 @@ def phase_row(label, phase, rows):
     return f"| {label} | {phase} | {len(rows)} | {ns} | {size} | {rows[0]['Targets'][phase]} |"
 
 
-def edit_row(groups, edit, mode):
-    before, edited, restored = (groups[edit, state, mode].values() for state in STATES)
-    first = median(r["ElapsedNS"] for r in before)
-    last = median(r["ElapsedNS"] for r in restored)
-    elapsed = sorted(r["ElapsedNS"] for r in edited)
-    size = median(sum(r["Bytes"].values()) for r in edited)
-    impact = groups[edit, "edited", mode][0].get("Impact")
-    counts = "— | —"
+def impact_counts(edit, impact):
     if edit == "public":
-        counts = "rejected | rejected"
-    elif impact:
-        counts = " | ".join(f"{len(impact[k] or [])}/{impact['Units']}" for k in ("Check", "Run"))
+        return "rejected | rejected"
+    if not impact:
+        return "— | —"
+    return " | ".join(f"{len(impact[k] or [])}/{impact['Units']}" for k in ("Check", "Run"))
+
+
+def edit_row(groups, edit, mode):
+    before, edited, restored = (groups[edit, state, mode] for state in STATES)
+    first = median(r["ElapsedNS"] for r in before.values())
+    last = median(r["ElapsedNS"] for r in restored.values())
+    elapsed = sorted(r["ElapsedNS"] for r in edited.values())
+    size = median(sum(r["Bytes"].values()) for r in edited.values())
+    counts = impact_counts(edit, edited[0].get("Impact"))
     p95 = elapsed[ceil(0.95 * len(elapsed)) - 1]
     return f"| {edit} | {mode} | {first} | {median(elapsed)} | {p95} | {last} | {size} | {counts} |"
+
+
+def successful_rows(groups, mode):
+    builds = (groups[edit, "edited", mode].values() for edit in RESULTS if edit != "public")
+    return list(chain.from_iterable(builds))
+
+
+def phase_rows(groups):
+    for mode in MODES:
+        rows = successful_rows(groups, mode)
+        phases = SUCCESS if mode == "off" else ("track",)
+        for phase in phases:
+            yield phase_row(mode, phase, rows)
+    rejected = list(groups["public", "edited", "off"].values())
+    for phase in BASE:
+        yield phase_row("off (rejected)", phase, rejected)
 
 
 def report(lines):
@@ -154,13 +189,7 @@ def report(lines):
         "| Mode | Phase | Samples | ns p50 | Bytes p50 | Targets/build |",
         "|---|---|---:|---:|---:|---:|",
     ])
-    for mode in MODES:
-        rows = [r for edit in RESULTS if edit != "public" for r in groups[edit, "edited", mode].values()]
-        for phase in SUCCESS if mode == "off" else ("track",):
-            output.append(phase_row(mode, phase, rows))
-    rejected = list(groups["public", "edited", "off"].values())
-    for phase in BASE:
-        output.append(phase_row("off (rejected)", phase, rejected))
+    output.extend(phase_rows(groups))
     return "\n".join(output)
 
 

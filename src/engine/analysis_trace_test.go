@@ -2,6 +2,7 @@ package engine
 
 import (
 	"maps"
+	"monkey-go/src/token"
 	"monkey-go/src/types"
 	"reflect"
 	"slices"
@@ -25,7 +26,7 @@ func TestAnalysisTrace(t *testing.T) {
 	trace := func(phase, name string) { events = append(events, phase+" "+name) }
 	const diamond = `import left as a; import right as b; a.n+b.n`
 	want := plain.Analyze("main.mk", diamond)
-	got := traced.analyzeTraced("main.mk", diamond, trace)
+	got := traced.analyzeTraced(token.Source{Name: "main.mk", Text: diamond}, trace)
 	if len(got.Diagnostics)+len(want.Diagnostics) != 0 || !types.Equal(got.Type, want.Type) {
 		t.Fatalf("diamond: %v vs %v", got, want)
 	}
@@ -42,10 +43,19 @@ func TestAnalysisTrace(t *testing.T) {
 	if !maps.Equal(reads, plainReads) || reads["shared.mk"] != 1 {
 		t.Fatalf("reads %v vs %v", reads, plainReads)
 	}
-	events = nil
+	checkTraceFailure(t, plain, traced, files)
+	if !slices.Equal(events, expected) {
+		t.Fatal("successful submission leaked its trace", events)
+	}
+}
+
+func checkTraceFailure(t *testing.T, plain, traced *TypeSession, files memoryModules) {
+	t.Helper()
+	var events []string
+	trace := func(phase, name string) { events = append(events, phase+" "+name) }
 	const bad = `import bad as c; c.n`
-	want = plain.Analyze("main.mk", bad)
-	got = traced.analyzeTraced("main.mk", bad, trace)
+	want := plain.Analyze("main.mk", bad)
+	got := traced.analyzeTraced(token.Source{Name: "main.mk", Text: bad}, trace)
 	if len(got.Diagnostics) == 0 || !reflect.DeepEqual(got.Diagnostics, want.Diagnostics) {
 		t.Fatalf("diagnostics: %v vs %v", got.Diagnostics, want.Diagnostics)
 	}

@@ -48,26 +48,35 @@ func Compare(before, after Snapshot) Impact {
 
 func (g consumers) index(snapshot Snapshot) bool {
 	for id, def := range snapshot {
-		if def.Unknown {
+		if def.Unknown || !g.link(snapshot, id, def.Uses) {
 			return true
-		}
-		for _, dep := range def.Uses {
-			if _, ok := snapshot[dep]; !ok {
-				return true
-			}
-			g[dep] = append(g[dep], id)
 		}
 	}
 	return false
 }
 
-func changes(before, after Snapshot, unknown bool) map[ID]string {
+func (g consumers) link(snapshot Snapshot, consumer ID, dependencies []ID) bool {
+	for _, dep := range dependencies {
+		if _, ok := snapshot[dep]; !ok {
+			return false
+		}
+		g[dep] = append(g[dep], consumer)
+	}
+	return true
+}
+
+func deletions(before, after Snapshot) map[ID]string {
 	reasons := map[ID]string{}
 	for id := range before {
 		if _, ok := after[id]; !ok {
 			reasons[id] = "deleted"
 		}
 	}
+	return reasons
+}
+
+func changes(before, after Snapshot, unknown bool) map[ID]string {
+	reasons := deletions(before, after)
 	for id, def := range after {
 		old, exists := before[id]
 		if reason := difference(old, def, exists, unknown); reason != "" {

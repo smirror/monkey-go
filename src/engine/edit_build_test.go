@@ -5,6 +5,7 @@ import (
 	"monkey-go/src/compiler"
 	"monkey-go/src/diagnostic"
 	"monkey-go/src/internal/editimpact"
+	"monkey-go/src/token"
 	"monkey-go/src/vm"
 	"testing"
 )
@@ -32,7 +33,7 @@ func rebuild(t *testing.T, files map[string]string, trace *editMeter) editBuild 
 	if trace != nil {
 		hook = trace.start
 	}
-	root := s.analyzeTraced(options.Entry, text, hook)
+	root := s.analyzeTraced(token.Source{Name: options.Entry, Text: text}, hook)
 	if len(root.Diagnostics) != 0 {
 		trace.stop()
 		return editBuild{result: editFailure(t, root.Diagnostics)}

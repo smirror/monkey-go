@@ -5,14 +5,31 @@ from itertools import product
 from edit_cost import MODES, RESULTS, STATES, report
 
 
+def sample_targets(rejected, mode):
+    targets = dict(setup=1, load=5, parse=5, check=5)
+    if rejected:
+        return targets
+    targets.update(compile=5, startup=1)
+    if mode != "off":
+        targets["track"] = 1
+    return targets
+
+
+def sample_impact(edit, state):
+    cold = state == "before" or edit == "public"
+    check = run = []
+    if cold:
+        check = run = ["a", "b"]
+    elif edit in ("leaf", "shared"):
+        check, run = ["a"], ["a", "b"]
+    return dict(Status="cold" if cold else "compared", Units=2, Check=check,
+                MaySkipCheck=sorted({"a", "b"}.difference(check)), Run=run, Reasons=dict.fromkeys(run, "changed"))
+
+
 def sample(i, edit, state, mode):
     change = edit if state == "edited" else "none"
     rejected = change == "public"
-    targets = dict(setup=1, load=5, parse=5, check=5)
-    if not rejected:
-        targets.update(compile=5, startup=1)
-        if mode != "off":
-            targets["track"] = 1
+    targets = sample_targets(rejected, mode)
     row = dict(Iteration=i, Edit=edit, State=state, Mode=mode, Result=RESULTS[change],
                Targets=targets, NS=dict.fromkeys(targets, 100 if rejected else i),
                Bytes=dict.fromkeys(targets, 0), ElapsedNS=100 * (STATES.index(state) + 1) + i,
@@ -23,17 +40,10 @@ def sample(i, edit, state, mode):
     if mode == "off":
         return row
     if rejected:
-        row["Impact"] = dict(Status="rejected", Units=0, Check=None, Run=None, Reasons=None)
+        row["Impact"] = dict(Status="rejected", Units=0, Check=None, MaySkipCheck=None, Run=None, Reasons=None)
         return row
     row["Bytes"]["track"] = 4 if mode == "module" else 8
-    cold = state == "before" or edit == "public"
-    check = run = None
-    if cold:
-        check = run = ["a", "b"]
-    elif edit in ("leaf", "shared"):
-        check, run = ["a"], ["a", "b"]
-    row["Impact"] = dict(Status="cold" if cold else "compared", Units=2, Check=check,
-                         Run=run, Reasons={k: "changed" for k in run or []})
+    row["Impact"] = sample_impact(edit, state)
     return row
 
 
@@ -80,6 +90,12 @@ class EditCostTests(unittest.TestCase):
         for change in (dict(Status="compared"), dict(Units=2), dict(Check=["a"]), dict(Run=["a"])):
             with self.subTest(change=change), self.assertRaisesRegex(ValueError, "invalid impact"):
                 summarize([dict(row, Impact=dict(row["Impact"], **change))] + others)
+
+    def test_overlap(self):
+        row = sample(0, "leaf", "edited", "module")
+        row["Impact"]["MaySkipCheck"] = ["a"]
+        with self.assertRaisesRegex(ValueError, "invalid impact partition"):
+            summarize([row])
 
     def test_inconsistent_impact(self):
         self.rows[1]["Impact"]["Reasons"]["a"] = "different"
