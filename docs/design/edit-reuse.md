@@ -65,6 +65,14 @@ not authentication. Unknowns and invalid keys are misses, not permission to
 run stale code. `Stats.Misses` and `Stats.Fallback`
 explain check misses and cold starts.
 
+A valid artifact can still belong to the wrong revision. The checker binds
+source text, resolved imports, entry result, module results and reuse policy
+in one manifest. A missing or swapped entry triggers a full check on both
+ordinary and exact-only paths. Independently, the VM checks that the image
+belongs to that root **and every checked module**. A leaf edit can preserve
+the root and namespace identities but still require different code.
+`TestEditIdentity` and `TestEditCachePairing` exercise these associations.
+
 ## Reproduce
 
 From the repository root, Go 1.27.5, macOS 27.3.1 arm64, Apple M4 Pro, 64 GiB.
@@ -187,31 +195,31 @@ peak memory is a demonstrated improvement.
 
 ### Repeat with complete image and prefix integrity checks
 
-At `b56023a51c78a6a45ee4d80a373cc7f0e20bcae6` the same 51-iteration protocol
+At `50d354ed3794e526521e4fb66239265ed1618fcb` the same 51-iteration protocol
 matched all 1,530 original work counts and payload sizes. The table below
 includes the new integrity checks. Times are p50 / p95 in µs; use the first
 table for the unchanged per-step work and byte counts.
 
 | Step | Full µs | Incremental µs |
 |---|---:|---:|
-| initial | 372.5 / 571.1 | 368.8 / 703.5 |
-| none | 320.8 / 610.8 | 19.2 / 27.6 |
-| comment | 259.1 / 560.8 | 88.6 / 226.5 |
-| undo-comment | 321.3 / 524.4 | 81.9 / 193.5 |
-| leaf | 362.4 / 595.9 | 92.8 / 177.4 |
-| undo-leaf | 331.1 / 520.4 | 84.0 / 208.1 |
-| shared | 299.5 / 577.9 | 104.3 / 229.2 |
-| undo-shared | 293.2 / 578.8 | 125.2 / 260.2 |
-| public | 348.8 / 577.9 | 332.4 / 653.4 |
-| shifted | 370.5 / 527.5 | 330.2 / 567.5 |
-| fixed | 313.0 / 527.7 | 23.3 / 37.2 |
-| add | 345.0 / 574.5 | 123.2 / 267.1 |
-| change | 422.2 / 652.1 | 112.9 / 232.7 |
-| delete | 435.5 / 615.5 | 504.5 / 839.7 |
-| restore | 368.4 / 593.9 | 152.5 / 242.7 |
+| initial | 360.0 / 577.3 | 367.5 / 678.8 |
+| none | 366.2 / 614.3 | 19.6 / 31.5 |
+| comment | 310.2 / 544.7 | 93.0 / 210.8 |
+| undo-comment | 314.3 / 579.7 | 80.1 / 203.6 |
+| leaf | 285.2 / 588.0 | 85.2 / 198.1 |
+| undo-leaf | 329.5 / 571.0 | 79.5 / 168.4 |
+| shared | 340.3 / 587.5 | 104.5 / 207.8 |
+| undo-shared | 364.0 / 561.8 | 116.2 / 261.0 |
+| public | 305.0 / 567.1 | 294.8 / 606.0 |
+| shifted | 298.3 / 530.6 | 351.0 / 576.3 |
+| fixed | 354.3 / 556.0 | 27.3 / 44.2 |
+| add | 405.8 / 624.0 | 160.2 / 269.5 |
+| change | 347.4 / 718.2 | 126.5 / 234.0 |
+| delete | 404.1 / 610.0 | 468.8 / 730.3 |
+| restore | 394.0 / 585.9 | 145.1 / 211.8 |
 
-Median / maximum peak RSS (MiB) was 14.58 / 14.75 full vs 14.50 / 14.58
-incremental for first builds, 16.66 / 17.64 vs 16.06 / 16.44 for sequences.
-Live bytes per incremental session were 216,921 initially and 240,206 after
-addition, versus 30 and 117 B of baseline noise. The one-shot build took
-0.53 ms within a 4.40 ms median process time. The persistence decision stands.
+Median / maximum peak RSS (MiB) was 14.53 / 14.81 full vs 14.55 / 14.66
+incremental for first builds, 16.31 / 16.58 vs 16.03 / 16.27 for sequences.
+Live bytes per incremental session were 216,832 initially and 240,139 after
+addition, versus 38 and 127 B of baseline noise. The one-shot build took
+0.56 ms within a 5.31 ms median process time. The persistence decision stands.
