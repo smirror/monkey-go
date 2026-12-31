@@ -10,11 +10,11 @@ Neither the CLI nor the language has a new mode or a new dependency.
 Start with **module-level reuse of checked results** within one process. Keep
 bytecode eligibility separate. This is a choice of first experiment, not a
 measured cache speedup. On this project, checking dominated the median phase
-cost (246 µs vs 56 µs preparation and 36 µs compilation). After either body
+cost (242 µs vs 71 µs preparation and 38 µs compilation). After either body
 edit, the module graph already identifies four of five modules as candidates to
 avoid rechecking. The finer graph spares work *within* the edited module, but
-its median tracking cost was 38.2 µs and 38,864 allocated bytes, versus
-16.8 µs and 4,744 bytes for modules. Total times overlap: compare the isolated
+its median tracking cost was 42.5 µs and 38,888 allocated bytes, versus
+18.0 µs and 4,744 bytes for modules. Total times overlap: compare the isolated
 tracking phase rather than claiming a win from any single wall-time pair.
 
 The next step is to compare each reuse attempt with a clean rebuild. Require
@@ -37,7 +37,8 @@ GOMAXPROCS=1 MONKEY_EDIT_SAMPLES=30 go test -count=1 -v ./src/engine -run '^Test
 To inspect individual decisions, keep the `go test -v` output and look for
 `EDIT ` lines. Each JSON row includes the edit, iteration, state, mode, typed
 result or located error, reached phases, actual targets and (when tracking)
-the IDs and reasons for predicted rechecking and execution impact. `cold`
+the IDs and reasons for predicted rechecking and execution impact.
+`MaySkipCheck` lists the remaining units explicitly. `cold`
 means no previous graph. `rejected` means no trustworthy new graph: do not
 infer savings from empty lists. The next accepted build starts cold.
 
@@ -112,32 +113,38 @@ reach code generation, execution or tracking. Missing phases are not zeroes.
 
 ## Recorded run
 
-Commit `2e5fa8616831d9b53ab7b8d37a22eca3d3ace8dc`, macOS 27.3.1 arm64,
+Commit `290ae5e88b56279c4fc8310c7037ced720246da3`, macOS 27.3.1 arm64,
 Apple M4 Pro, 64 GiB, Go 1.27.5, Python 3.15.3. After one unreported warm-up
 pair per mode, 30 iterations × 5 edits × 3 states × 3 modes produced 1,350
 paired observations (2,700 fresh builds). The command above emits exact ns
 and byte summaries; times here are µs rounded to one decimal. Median is the
 middle pair's mean and p95 uses nearest rank. No outliers were removed.
 
+An earlier run at `2e5fa8616831d9b53ab7b8d37a22eca3d3ace8dc` gave tracking
+medians of 16.8 µs / 4,744 B (module) and 38.2 µs / 38,864 B (definition).
+After simplifying trace inputs and graph traversal, all 1,350 results, phase
+counts, affected IDs and reasons matched that run. The tables below are from
+the repeat, not a mixture of the two revisions.
+
 ### Edited states: full rebuild including tracking
 
 | Edit | Tracking | Before p50 | Edited p50 | Edited p95 | Restored p50 | Edited bytes p50 |
 |---|---|---:|---:|---:|---:|---:|
-| none | off | 432.9 | 303.6 | 625.8 | 417.7 | 578704 |
-| none | module | 336.0 | 394.1 | 611.8 | 499.6 | 582984 |
-| none | definition | 366.3 | 406.9 | 698.0 | 381.9 | 616736 |
-| comment | off | 298.8 | 406.3 | 592.0 | 344.6 | 578704 |
-| comment | module | 475.4 | 413.0 | 598.0 | 396.5 | 582984 |
-| comment | definition | 494.3 | 365.1 | 694.2 | 459.0 | 616736 |
-| leaf | off | 422.9 | 385.3 | 632.0 | 477.2 | 578704 |
-| leaf | module | 296.0 | 455.4 | 617.4 | 374.2 | 583912 |
-| leaf | definition | 492.3 | 487.2 | 724.2 | 376.2 | 618400 |
-| shared | off | 382.4 | 443.0 | 639.9 | 380.8 | 578704 |
-| shared | module | 406.1 | 436.8 | 706.7 | 458.0 | 584008 |
-| shared | definition | 385.2 | 500.1 | 811.5 | 349.2 | 618528 |
-| public | off | 443.8 | 381.1 | 573.4 | 344.3 | 565240 |
-| public | module | 447.8 | 301.2 | 545.2 | 453.7 | 565240 |
-| public | definition | 448.7 | 333.9 | 836.7 | 409.3 | 565240 |
+| none | off | 460.1 | 319.5 | 709.9 | 464.7 | 578704 |
+| none | module | 421.8 | 496.0 | 729.1 | 438.4 | 582984 |
+| none | definition | 459.9 | 453.4 | 715.9 | 448.0 | 616736 |
+| comment | off | 351.4 | 518.3 | 724.8 | 370.5 | 578704 |
+| comment | module | 439.5 | 398.6 | 670.8 | 348.7 | 582984 |
+| comment | definition | 505.6 | 492.3 | 709.2 | 444.5 | 616736 |
+| leaf | off | 425.3 | 419.1 | 735.1 | 422.4 | 578704 |
+| leaf | module | 360.8 | 511.9 | 705.3 | 369.3 | 583912 |
+| leaf | definition | 559.8 | 491.1 | 697.1 | 516.5 | 618400 |
+| shared | off | 401.3 | 459.6 | 613.3 | 462.6 | 578704 |
+| shared | module | 437.6 | 429.0 | 660.5 | 473.8 | 584008 |
+| shared | definition | 415.5 | 522.9 | 781.3 | 402.5 | 618528 |
+| public | off | 475.5 | 302.6 | 589.3 | 470.0 | 565240 |
+| public | module | 490.8 | 290.5 | 643.1 | 406.1 | 565240 |
+| public | definition | 466.0 | 424.1 | 575.0 | 416.6 | 565240 |
 
 ### Actual work per build
 
@@ -149,18 +156,18 @@ processes one graph of 5 modules or 13 declaration/initializer nodes.
 
 | Phase | Targets | µs p50 | Bytes p50 |
 |---|---:|---:|---:|
-| setup | 1 | 0.5 | 800 |
+| setup | 1 | 0.6 | 800 |
 | load | 5 | 0.3 | 0 |
-| parse | 5 | 55.8 | 108144 |
-| check | 5 | 246.3 | 414688 |
-| compile | 5 | 35.8 | 51240 |
-| startup | 1 | 6.9 | 3832 |
-| module tracking | 1 | 16.8 | 4744 |
-| definition tracking | 1 | 38.2 | 38864 |
+| parse | 5 | 71.4 | 108144 |
+| check | 5 | 242.3 | 414688 |
+| compile | 5 | 37.8 | 51240 |
+| startup | 1 | 7.9 | 3832 |
+| module tracking | 1 | 18.0 | 4744 |
+| definition tracking | 1 | 42.5 | 38888 |
 | rejected: setup | 1 | 0.5 | 800 |
-| rejected: load | 5 | 0.3 | 0 |
-| rejected: parse | 5 | 77.6 | 127536 |
-| rejected: check | 5 | 289.1 | 436904 |
+| rejected: load | 5 | 0.4 | 0 |
+| rejected: parse | 5 | 67.8 | 127536 |
+| rejected: check | 5 | 229.2 | 436904 |
 
 ### Predicted impact, not measured savings
 
