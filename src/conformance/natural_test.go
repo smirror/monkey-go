@@ -63,7 +63,7 @@ func TestNaturalArgumentsRejectedBeforeExecution(t *testing.T) {
 func TestNaturalShapeChecks(t *testing.T) {
 	for source, message := range map[string]string{
 		`let m = [1,2,3;4,5,6]; Mat<2,3>{data:m.transpose()}`:                                                  "got [3 2], want [2 3]",
-		`struct Square<const N>{m:Matrix<i64> shape(N,N)}; Square<2>{m:[1,2,3;4,5,6]}`:                              "got [2 3], want [2 2]",
+		`struct Square<const N>{m:Matrix<i64> shape(N,N)}; Square<2>{m:[1,2,3;4,5,6]}`:                         "got [2 3], want [2 2]",
 		`Mat<0,3>{data:Tensor.zeros<i64>([0,4])}`:                                                              "got [0 4], want [0 3]",
 		`fn make<const R,const C>(m:Matrix<i64>)->Mat<R,C>{Mat{data:m}}; make<1,2>([1,2;]); make<2,1>([1,2;])`: "got [1 2], want [2 1]",
 		`let mut m = Mat<1,2>{data:[1,2;]}; m.data = [1;2]`:                                                    "got [2 1], want [1 2]",
