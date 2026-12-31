@@ -29,7 +29,7 @@ func (s valueSlot) replace(e *encoder, v term) term {
 		return term{e.define(e.sort(p.typ), l.construct(0, fields)), "true", p.typ}
 	case types.HashMap:
 		opt := e.mapOption(p.typ)
-		value := app("store", p.value, s.position, opt.construct(1, []string{v.value}))
+		value := e.layouts[p.typ.ID()].mapWrite(p.value, s.position, opt.construct(1, []string{v.value}))
 		return term{e.define(e.sort(p.typ), value), "true", p.typ}
 	case types.Array, types.Tensor, types.Matrix:
 		m := e.sequenceLayout(p)
@@ -223,7 +223,7 @@ func (e *encoder) captureEntry(target *updateTarget, n ast.Node, key term, inser
 		return unsupported(n, "HashMap key type mismatch")
 	}
 	opt := e.mapOption(p.typ)
-	entry := e.define(e.sort(e.mapOptionType(p.typ)), app("select", p.value, key.value))
+	entry := e.define(e.sort(e.mapOptionType(p.typ)), e.layouts[p.typ.ID()].mapRead(p.value, key.value))
 	// A missing intermediate key faults before a later coordinate can exit.
 	if !insert {
 		e.requireNormal(opt.test(1, entry))

@@ -53,7 +53,7 @@ func (e *encoder) validDense(t *types.Type, value string) (string, error) {
 		rank = strconv.Itoa(r)
 		rankOK = app("=", m.rank, rank)
 	}
-	return all(rankOK, app("=", app("volume", m.shape, rank), app("seq.len", m.data)), valid), nil
+	return all(rankOK, app("=", app("volume", m.shape, rank), e.dataLength(m.dataType, m.data)), valid), nil
 }
 
 func (e *encoder) widenTensor(n ast.Node, v term, t *types.Type) (term, error) {
@@ -105,6 +105,10 @@ func (e *encoder) packSequence(t *types.Type, shape, data string) string {
 // A finite prefix recurrence avoids mixing an unrelated universal
 // quantifier with the symbolic rank recurrence when constructing models.
 func (e *encoder) validTensorData(m sequenceMetadata) (string, error) {
+	if e.layouts[m.dataType.ID()].recursive {
+		// The group's array predicate already checks every element.
+		return e.valid(m.dataType, m.data)
+	}
 	length := app("seq.len", m.data)
 	valid, err := e.valid(m.dataType.Arguments()[0], app("seq.nth", "xs", app("-", "n", "1")))
 	if err != nil {

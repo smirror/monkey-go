@@ -15,8 +15,8 @@ jobs:
     steps:
       - checkout
       - run:
-          name: "Build"
-          command: "go build -v ./..."
+          name: "Vet"
+          command: "go vet ./..."
     parallelism: 1
 
 

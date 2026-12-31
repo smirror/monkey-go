@@ -60,7 +60,8 @@ func (e *encoder) register(t *types.Type) error {
 		return nil
 	}
 	if i, pending := e.registering[t.ID()]; pending {
-		return e.joinLayouts(i)
+		e.joinLayouts(i)
+		return nil
 	}
 	if _, ok := e.layouts[t.ID()]; ok {
 		return nil
@@ -215,6 +216,10 @@ func (e *encoder) valid(t *types.Type, value string) (string, error) {
 	if err := e.charge(); err != nil {
 		return "", err
 	}
+	l := e.layouts[t.ID()]
+	if l.recursive {
+		return app("ok"+l.name, value), nil
+	}
 	switch t.Kind() {
 	case types.Defined:
 		return e.valid(t.DefinedBase(), value)
@@ -230,10 +235,6 @@ func (e *encoder) valid(t *types.Type, value string) (string, error) {
 		return "false", nil
 	case types.Tensor, types.Matrix:
 		return e.validDense(t, value)
-	}
-	l := e.layouts[t.ID()]
-	if l.recursive {
-		return app("ok"+l.name, value), nil
 	}
 	if t.Kind() == types.HashMap {
 		return e.validMap(t, value)
