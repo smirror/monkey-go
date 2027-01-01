@@ -33,6 +33,7 @@ type moduleGraph struct {
 	order   []modulePath
 	loading map[modulePath]bool
 	trace   *analysisTrace
+	edit    *editPass // only for a fresh, transactional project build
 }
 
 func newModuleGraph(options ModuleOptions) *moduleGraph {
@@ -98,6 +99,13 @@ func (g *moduleGraph) check(name modulePath) (*checkedModule, []diagnostic.Diagn
 	if failure != "" {
 		return nil, moduleReports(token.Span{}, "cannot import %s: %s", name, failure)
 	}
+	if g.edit != nil {
+		return g.edit.module(name, source)
+	}
+	return g.checkSource(name, source)
+}
+
+func (g *moduleGraph) checkSource(name modulePath, source string) (*checkedModule, []diagnostic.Diagnostic) {
 	g.trace.phase("parse", string(name))
 	if err := validateModuleSource(source); err != nil {
 		return nil, moduleReports(token.Span{}, "%s", err.Message)
