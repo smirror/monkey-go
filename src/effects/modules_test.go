@@ -59,6 +59,24 @@ func TestModuleInitializationAndAliasedExport(t *testing.T) {
 	}
 }
 
+func TestModuleExportTuple(t *testing.T) {
+	const entry = `import lib as m;fn f(){m.run()}`
+	r, modules := checkProject(t, entry, sources{"lib.mk": `type Id u8;{"Id":Id,"run":fn(){print(1)}}`})
+	report, err := effects.Analyze(inferenceEntry, r, modules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(report[effects.ID{Module: inferenceEntry, Name: "f"}][effects.Stdout]) == 0 {
+		t.Fatal("type export displaced run")
+	}
+
+	_, onlyTypes := checkProject(t, `import lib as m;type Local m.Id`, sources{"lib.mk": `type Id u8;{"Id":Id}`})
+	modules[0].Checked = onlyTypes[0].Checked
+	if _, err := effects.Analyze(inferenceEntry, r, modules); err == nil || err.Error() != "effects: incomplete export tuple" {
+		t.Fatalf("mismatched snapshot: %v", err)
+	}
+}
+
 func TestCheckedStandardEffects(t *testing.T) {
 	r := analyzeProject(t, `import std.fs as fs;import std.host as h;
 	fn read(){fs.readBytes("data")};fn write(){fs.writeBytes("data",[1])};fn opaque(){h.callI64("x",42)}`, nil)

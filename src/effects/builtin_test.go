@@ -18,6 +18,8 @@ func TestBuiltinEffects(t *testing.T) {
 		{[]string{"args"}, []Kind{Arguments}},
 		{[]string{"next", "collect"}, []Kind{Stdin, StateWrite, Unknown}},
 		{[]string{"use", "close"}, []Kind{Stdin, StateWrite}},
+		{[]string{"fold", "find", "any", "all"}, []Kind{Unknown}},
+		{[]string{"map", "filter", "flatMap", "Iterator.unfold"}, nil},
 		{[]string{"int", "dense_div", "dense_matmul"}, []Kind{ArithmeticFailure}},
 		{[]string{"timeParseDate", "timeParseInstant", "timeFormatInstant", "mathLog", "bytesSHA256", "len", "push", "to_array", "map_err"}, nil},
 		{[]string{"hostCallI64"}, []Kind{Clock, Random, StateRead, StateWrite, Unknown}},

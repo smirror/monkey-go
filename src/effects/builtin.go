@@ -1,17 +1,18 @@
 package effects
 
-// Classify ambient sources by resolved operation, never the user's spelling.
-var builtinSources = map[string]Kind{
-	"args":        Arguments,
+// Classify single I/O effects by resolved operation, never the user's spelling.
+var builtinIO = map[string]Kind{
+	"args": Arguments, "print": Stdout,
 	"inputStream": Stdin, "input_stream": Stdin,
 	"readFile": FileRead, "read_file": FileRead, "fsReadBytes": FileRead,
+	"writeFile": FileWrite, "write_file": FileWrite, "fsWriteBytes": FileWrite,
 }
 
 // builtinEffects describes direct effects, not those of function arguments.
 // Pass only a resolved builtin binding name or internal intrinsic operation.
 func builtinEffects(name string) []Kind {
-	if source, ok := builtinSources[name]; ok {
-		return []Kind{source}
+	if effect, ok := builtinIO[name]; ok {
+		return []Kind{effect}
 	}
 	switch name {
 	case "hostCallI64":
@@ -19,10 +20,6 @@ func builtinEffects(name string) []Kind {
 		// callback may consult either or mutate external state. Its string
 		// selector is not an effects contract, so keep Unknown as well.
 		return []Kind{Clock, Random, StateRead, StateWrite, Unknown}
-	case "writeFile", "write_file", "fsWriteBytes":
-		return []Kind{FileWrite}
-	case "print":
-		return []Kind{Stdout}
 	case "input":
 		return []Kind{Stdin, Stdout} // optional prompt
 	case "close", "use":
@@ -33,6 +30,12 @@ func builtinEffects(name string) []Kind {
 		return []Kind{Stdin, StateWrite, Unknown}
 	case "fold", "find", "any", "all":
 		return []Kind{Unknown} // likewise for deferred iterator stages
+	}
+	return builtinValueEffects(name)
+}
+
+func builtinValueEffects(name string) []Kind {
+	switch name {
 	case "int", "float", "range", "dense_sum", "dense_matmul", "dense_add", "dense_sub", "dense_mul", "dense_div":
 		return []Kind{ArithmeticFailure}
 	case "type", "string", "format", "contains", "startsWith", "endsWith", "split", "replace", "trim", "upper", "lower",

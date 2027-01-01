@@ -12,6 +12,8 @@ func TestResolvedBoundaries(t *testing.T) {
 	}{
 		{"shadow prelude", `fn f(){let print=fn(x:i64){x};print(1)}`, ""},
 		{"alias", `fn noisy(){print(1)};fn f(){let show=noisy;show()}`, effects.Stdout},
+		{"explicit type", `fn log<T>(x:T){print(1);x};fn f(){log<i64>(1)}`, effects.Stdout},
+		{"runtime index", `fn f(){(fn(x:i64){x},0)[0](42)}`, effects.Unknown},
 		{"unused lazy", `fn ignore(lazy x:i64){42};fn noisy(){print(1);1};fn f(){ignore(noisy())}`, ""},
 		{"unused closure", `fn f(){fn inner(){print(42)};1}`, ""},
 		{"collection callback", `fn f(){[1,2].map(fn(x:i64){print(x);x})}`, effects.Stdout},
@@ -35,6 +37,24 @@ func TestResolvedBoundaries(t *testing.T) {
 				t.Fatalf("want %s, got %v", tc.want, s)
 			}
 		})
+	}
+}
+
+func TestAliasAcrossModules(t *testing.T) {
+	files := sources{
+		"lib.mk": `fn load(){read_file("data");1};{"fetch":load}`,
+		"mid.mk": `import lib as l;let fetch=l.fetch;{"run":fetch}`,
+	}
+	r := analyzeProject(t, `import mid as m;fn load(){1};fn f(){let g=m.run;g()}`, files)
+	caller := effects.ID{Module: inferenceEntry, Name: "f"}
+	callee := effects.ID{Module: "lib.mk", Name: "load"}
+	s := r[caller]
+	path := s[effects.FileRead]
+	if len(s) != 1 || len(path) != 2 {
+		t.Fatalf("expected only the indirect read: %v", s)
+	}
+	if path[0].Owner != caller || path[1].Owner != callee {
+		t.Fatalf("wrong binding or order: %v", path)
 	}
 }
 

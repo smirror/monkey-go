@@ -63,10 +63,17 @@ type function struct {
 }
 
 func accepted(r *typecheck.Result) bool {
-	if r == nil || r.Next == nil || len(r.Diagnostics) > 0 {
+	if r == nil || r.Next == nil {
 		return false
 	}
-	return r.Analysis != nil && r.Analysis.Program != nil && r.Analysis.Next != nil
+	return len(r.Diagnostics) == 0 && completeAnalysis(r.Analysis)
+}
+
+func completeAnalysis(a *semantic.Analysis) bool {
+	if a == nil {
+		return false
+	}
+	return a.Program != nil && a.Next != nil
 }
 
 func (p *project) index(path string, r *typecheck.Result, layout *types.Type) error {
@@ -87,6 +94,15 @@ func (p *project) index(path string, r *typecheck.Result, layout *types.Type) er
 	}
 	p.public[id] = u.init
 	p.units = append(p.units, u)
+	u.indexProgram()
+	if layout != nil {
+		p.namespaces[layout] = u
+		return u.linkExports(layout)
+	}
+	return nil
+}
+
+func (u *unit) indexProgram() {
 	for _, ref := range u.References {
 		if ref.Use != semantic.Write {
 			u.reads[ref.Binding] = true
@@ -95,11 +111,6 @@ func (p *project) index(path string, r *typecheck.Result, layout *types.Type) er
 	for _, s := range u.Program.Statements {
 		u.indexStatement(s)
 	}
-	if layout != nil {
-		p.namespaces[layout] = u
-		return u.linkExports(layout)
-	}
-	return nil
 }
 
 func (u *unit) indexStatement(s ast.Statement) {
@@ -146,20 +157,31 @@ func (u *unit) linkExports(layout *types.Type) error {
 	if len(fields) == 0 {
 		return nil
 	}
-	stmts := u.Program.Statements
+	tuple, err := exportTuple(u.Program.Statements)
+	if err != nil {
+		return err
+	}
+	return u.indexExports(tuple, fields)
+}
+
+func exportTuple(stmts []ast.Statement) (*ast.TupleLiteral, error) {
 	if len(stmts) == 0 {
-		return fmt.Errorf("effects: missing module exports")
+		return nil, fmt.Errorf("effects: missing module exports")
 	}
 	last, ok := stmts[len(stmts)-1].(*ast.ExpressionStatement)
 	if !ok {
-		return fmt.Errorf("effects: missing module export statement")
+		return nil, fmt.Errorf("effects: missing module export statement")
 	}
 	tuple, ok := last.Expression.(*ast.TupleLiteral)
 	if !ok || !tuple.ModuleExports {
-		return fmt.Errorf("effects: invalid export tuple")
+		return nil, fmt.Errorf("effects: invalid export tuple")
 	}
+	return tuple, nil
+}
+
+func (u *unit) indexExports(tuple *ast.TupleLiteral, fields []types.Field) error {
 	for _, x := range tuple.Elements {
-		if id, ok := x.(*ast.Identifier); ok && u.TypeExports[id] {
+		if u.isTypeExport(x) {
 			continue
 		}
 		if len(fields) == 0 || !types.Equal(fields[0].Type, u.Types[x]) {
@@ -172,4 +194,9 @@ func (u *unit) linkExports(layout *types.Type) error {
 		return fmt.Errorf("effects: incomplete export tuple")
 	}
 	return nil
+}
+
+func (u *unit) isTypeExport(x ast.Expression) bool {
+	id, ok := x.(*ast.Identifier)
+	return ok && u.TypeExports[id]
 }

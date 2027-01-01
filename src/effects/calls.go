@@ -79,30 +79,40 @@ func (u *unit) resolveValue(x ast.Expression) target {
 		case *ast.FunctionLiteral:
 			return target{fn: u.functions[a]}
 		case *ast.Identifier:
-			binding, ok := u.Bindings[u.References[a].Binding]
-			if !ok || binding.Mutable {
+			binding, ok := u.immutableBinding(a)
+			if !ok {
 				return target{}
 			}
 			if binding.Kind == semantic.BuiltinBinding {
 				return target{builtin: binding.Symbol.Name}
 			}
 			x = u.values[binding.ID]
-		case *ast.FieldExpression:
-			u = u.namespaces[u.Types[a.Left]]
-			if u == nil {
-				return target{}
-			}
-			x = u.exports[a.Name.Literal]
-		case *ast.IndexExpression:
-			if !u.TypeApplications[a] {
-				return target{}
-			}
-			x = a.Left
 		default:
-			return target{}
+			u, x = u.projectedCallee(x)
 		}
 	}
 	return target{}
+}
+
+func (u *unit) immutableBinding(id *ast.Identifier) (semantic.Binding, bool) {
+	binding, ok := u.Bindings[u.References[id].Binding]
+	return binding, ok && !binding.Mutable
+}
+
+// A module selection crosses into the unit that owns the exported syntax.
+// Type application stays in the same unit; a runtime index is not an alias.
+func (u *unit) projectedCallee(x ast.Expression) (*unit, ast.Expression) {
+	switch a := x.(type) {
+	case *ast.FieldExpression:
+		if module := u.namespaces[u.Types[a.Left]]; module != nil {
+			return module, module.exports[a.Name.Literal]
+		}
+	case *ast.IndexExpression:
+		if u.TypeApplications[a] {
+			return u, a.Left
+		}
+	}
+	return nil, nil
 }
 
 // A by-name argument can be skipped only if a known body never references
