@@ -23,10 +23,11 @@ func runTests(args []string, streams Streams, grants runFlags, files fileio.Acce
 		return usageError(streams.Err, "--fixed-input-digest requires --shadow")
 	}
 	status := runTestFiles(paths, streams, grants, files)
-	if grants.audit != nil {
-		if err := grants.audit.finish(); err != nil {
-			return ioFailure(streams.Err, err)
-		}
+	if grants.audit == nil {
+		return status
+	}
+	if err := grants.audit.finish(); err != nil {
+		return ioFailure(streams.Err, err)
 	}
 	return status
 }

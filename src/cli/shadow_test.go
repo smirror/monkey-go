@@ -14,10 +14,14 @@ import (
 	"time"
 )
 
-func shadowCheck(t *testing.T, dir, path string, status int, want string, flags ...string) string {
+type shadowCase struct {
+	dir, path string
+}
+
+func (c shadowCase) check(t *testing.T, status int, want string, flags ...string) string {
 	t.Helper()
-	args := append([]string{"test", "--shadow", dir}, flags...)
-	code, out, log := invoke(append(args, path), "")
+	args := append([]string{"test", "--shadow", c.dir}, flags...)
+	code, out, log := invoke(append(args, c.path), "")
 	if code != status || !strings.Contains(log, want) {
 		t.Fatalf("want status %d and %q: got %d\n%s%s", status, want, code, out, log)
 	}
@@ -38,6 +42,7 @@ fn test_input(){loaded()}`
 	putModule(t, root, "data", "A")
 	var elapsed time.Duration
 	var selected, total int
+	tc := shadowCase{dir, path}
 	run := func(label, backend string, n, count int, reason string) {
 		t.Helper()
 		data, err := os.ReadFile(filepath.Join(root, "data"))
@@ -46,7 +51,7 @@ fn test_input(){loaded()}`
 		}
 		start := time.Now()
 		want := fmt.Sprintf("candidates=%d full=%d reduction=%d misses=0", n, count, count-n)
-		log := shadowCheck(t, dir, path, ExitOK, want, "--module-root", root, "--fs-root", root,
+		log := tc.check(t, ExitOK, want, "--module-root", root, "--fs-root", root,
 			"--fixed-input-digest", fingerprint(string(data)), "--engine", backend)
 		elapsed += time.Since(start)
 		selected += n
@@ -75,11 +80,12 @@ func TestShadowMiss(t *testing.T) {
 	path := putModule(t, root, "private_test.mk", `fn test_private(){read_file("private")==ok("sensitive")}`)
 	putModule(t, root, "private", "sensitive")
 	flags := []string{"--fs-root", root, "--fixed-input-digest", "private-digest"}
-	shadowCheck(t, dir, path, ExitOK, "candidates=1", flags...)
+	tc := shadowCase{dir, path}
+	tc.check(t, ExitOK, "candidates=1", flags...)
 	checkRedacted(t, dir, baseline, root)
 	// Deliberately break the fixed-input assertion. The real invocation must fail.
 	putModule(t, root, "private", "changed")
-	shadowCheck(t, dir, path, ExitFailure, "candidates=0 full=1 reduction=1 misses=1", flags...)
+	tc.check(t, ExitFailure, "candidates=0 full=1 reduction=1 misses=1", flags...)
 	data := checkRedacted(t, dir, reproducer, root)
 	var miss shadowMiss
 	if err := json.Unmarshal(data, &miss); err != nil {
@@ -92,9 +98,9 @@ func TestShadowMiss(t *testing.T) {
 	if err := replay.save(baseline, miss.Before); err != nil {
 		t.Fatal(err)
 	}
-	shadowCheck(t, replay.dir, path, ExitFailure, "misses=1", flags...)
+	shadowCase{replay.dir, path}.check(t, ExitFailure, "misses=1", flags...)
 	putModule(t, root, "private", "sensitive")
-	shadowCheck(t, dir, path, ExitOK, "reuse disabled", flags...)
+	tc.check(t, ExitOK, "reuse disabled", flags...)
 }
 
 func checkRedacted(t *testing.T, dir, name, root string) []byte {
@@ -116,28 +122,30 @@ func TestShadowConservative(t *testing.T) {
 	write := func(src string) string { return putModule(t, root, "case_test.mk", src) }
 	path := write(`fn test_a(){false}
 fn test_b(){true}`)
-	shadowCheck(t, dir, path, ExitFailure, "candidates=2")
-	shadowCheck(t, dir, path, ExitFailure, "select test_a: no previous pass")
-	shadowCheck(t, dir, path, ExitFailure, "select test_b: forced", "--force-all")
+	tc := shadowCase{dir, path}
+	tc.check(t, ExitFailure, "candidates=2")
+	tc.check(t, ExitFailure, "select test_a: no previous pass")
+	tc.check(t, ExitFailure, "select test_b: forced", "--force-all")
 	if _, err := startShadow(runFlags{shadowOptions: shadowOptions{dir: dir}}, io.Discard); err != nil {
 		t.Fatal(err)
 	}
-	shadowCheck(t, dir, path, ExitFailure, "no completed baseline")
+	tc.check(t, ExitFailure, "no completed baseline")
 	write(`fn test_a(){read_file("data")==ok("ok")}`)
 	putModule(t, root, "data", "ok")
-	shadowCheck(t, dir, path, ExitOK, "profile changed", "--fs-root", root)
-	shadowCheck(t, dir, path, ExitOK, "uncontrolled file-read", "--fs-root", root)
+	tc.check(t, ExitOK, "profile changed", "--fs-root", root)
+	tc.check(t, ExitOK, "uncontrolled file-read", "--fs-root", root)
 	write(`let identity=macro(x){x};fn test_a(){identity(true)}`)
-	shadowCheck(t, dir, path, ExitOK, "profile changed")
-	shadowCheck(t, dir, path, ExitOK, "unknown or unresolved dependency")
+	tc.check(t, ExitOK, "profile changed")
+	tc.check(t, ExitOK, "unknown or unresolved dependency")
 }
 
 func TestShadowUnknownEffect(t *testing.T) {
 	dir, root := t.TempDir(), t.TempDir()
 	path := putModule(t, root, "case_test.mk", `fn test_dynamic(){(fn(x:i64){x},0)[0](42)==42}
 fn test_stable(){true}`)
-	shadowCheck(t, dir, path, ExitOK, "candidates=2")
-	log := shadowCheck(t, dir, path, ExitOK, "select test_dynamic: uncontrolled unknown")
+	tc := shadowCase{dir, path}
+	tc.check(t, ExitOK, "candidates=2")
+	log := tc.check(t, ExitOK, "select test_dynamic: uncontrolled unknown")
 	if !strings.Contains(log, "omit test_stable") {
 		t.Fatal(log)
 	}
@@ -148,14 +156,15 @@ func TestShadowInit(t *testing.T) {
 	const source = "fn seed(){%d}\nseed()\nfn test_a(){true}"
 	for i, want := range []string{"no completed baseline", "initializer: dependency implementation changed"} {
 		path := putModule(t, root, "case_test.mk", fmt.Sprintf(source, i))
-		shadowCheck(t, dir, path, ExitOK, want)
+		shadowCase{dir, path}.check(t, ExitOK, want)
 	}
 }
 
 func TestShadowProfileBoundaries(t *testing.T) {
 	dir, root := t.TempDir(), t.TempDir()
 	path := putModule(t, root, "case_test.mk", `fn test_a(){true}`)
-	shadowCheck(t, dir, path, ExitOK, "no completed baseline")
+	tc := shadowCase{dir, path}
+	tc.check(t, ExitOK, "no completed baseline")
 	for _, change := range []func(*testProfile){
 		func(p *testProfile) { p.Engine = "aot" }, func(p *testProfile) { p.Compiler = "other" },
 		func(p *testProfile) { p.Runtime = "other" }, func(p *testProfile) { p.CPU = "other" },
@@ -169,7 +178,7 @@ func TestShadowProfileBoundaries(t *testing.T) {
 		if err := r.save(baseline, r.before); err != nil {
 			t.Fatal(err)
 		}
-		shadowCheck(t, dir, path, ExitOK, "select test_a: profile changed")
+		tc.check(t, ExitOK, "select test_a: profile changed")
 	}
 }
 
@@ -178,9 +187,10 @@ func TestShadowFullRunner(t *testing.T) {
 	putModule(t, root, "a_test.mk", `fn test_same(){false}`)
 	putModule(t, root, "b_test.mk", `fn test_same(){true}`)
 	putModule(t, root, "c_test.mk", "// expect-error runtime division by zero\n1 / 0")
-	shadowCheck(t, dir, root, ExitFailure, "candidates=3 full=3")
-	shadowCheck(t, dir, root, ExitFailure, "candidates=2 full=3 reduction=1 misses=0")
-	shadowCheck(t, dir, "../engine/stdlib", ExitOK, "misses=0")
+	tc := shadowCase{dir, root}
+	tc.check(t, ExitFailure, "candidates=3 full=3")
+	tc.check(t, ExitFailure, "candidates=2 full=3 reduction=1 misses=0")
+	shadowCase{dir, "../engine/stdlib"}.check(t, ExitOK, "misses=0")
 }
 
 func TestShadowConcurrentMisses(t *testing.T) {
@@ -197,13 +207,14 @@ func TestShadowConcurrentMisses(t *testing.T) {
 			}
 			flags := []string{"--fs-root", root, "--fixed-input-digest", "unchanged"}
 			putModule(t, root, "data", "initial")
-			shadowCheck(t, dir, root, ExitOK, "candidates=2 full=2", flags...)
+			tc := shadowCase{dir, root}
+			tc.check(t, ExitOK, "candidates=2 full=2", flags...)
 			putModule(t, root, "data", "edited")
-			log := shadowCheck(t, dir, root, ExitFailure, "candidates=0 full=2 reduction=2 misses=2", flags...)
+			log := tc.check(t, ExitFailure, "candidates=0 full=2 reduction=2 misses=2", flags...)
 			if strings.Count(log, "shadow miss ") != 2 {
 				t.Fatal(log)
 			}
-			shadowCheck(t, dir, root, ExitFailure, "candidates=2 full=2 reduction=0 misses=0", flags...)
+			tc.check(t, ExitFailure, "candidates=2 full=2 reduction=0 misses=0", flags...)
 		})
 	}
 }
@@ -213,7 +224,7 @@ func TestShadowUnrelatedBaseline(t *testing.T) {
 	path := putModule(t, t.TempDir(), "a_test.mk", `fn test_a(){true}`)
 	const unrelated = `{"Schema":"other/v1","Suites":{},"data":"keep"}`
 	file := putModule(t, dir, baseline, unrelated)
-	shadowCheck(t, dir, path, ExitFailure, "not a Monkey shadow baseline")
+	shadowCase{dir, path}.check(t, ExitFailure, "not a Monkey shadow baseline")
 	assertSource(t, file, unrelated)
 	r := shadowRun{shadowOptions: shadowOptions{dir: dir}}
 	if err := r.save(baseline, shadowState{}); !errors.Is(err, os.ErrExist) {
