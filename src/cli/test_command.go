@@ -16,20 +16,23 @@ type suite struct {
 	path, source string
 	mode         fileExecution
 	streams      Streams
+	audit        *shadowRun
 }
 
-func testFile(path string, mode fileExecution, streams Streams) int {
+func testFile(path string, mode fileExecution, streams Streams, audit *shadowRun) int {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return ioFailure(streams.Err, err)
 	}
-	s := suite{path, string(data), mode, streams}
+	s := suite{path, string(data), mode, streams, audit}
 	line, _, _ := strings.Cut(s.source, "\n")
 	line, _, _ = strings.Cut(line, "\r")
 	if want, ok := strings.CutPrefix(strings.TrimSpace(line), "// expect-error"); ok {
+		audit.always("expect-error")
 		return s.expectError(strings.TrimSpace(want))
 	}
-	checked := engine.NewTypeSessionWithModules(mode.modules).Analyze(path, s.source)
+	session := engine.NewTypeSessionWithModules(mode.modules)
+	checked := session.Analyze(path, s.source)
 	if len(checked.Diagnostics) > 0 {
 		return s.report("setup", token.Span{}, checked.Diagnostics)
 	}
@@ -37,7 +40,7 @@ func testFile(path string, mode fileExecution, streams Streams) int {
 	if len(tests) == 0 {
 		return s.report("setup", token.Span{}, testFailure(token.Span{}, "no test_ functions found"))
 	}
-	return s.runChecked(tests, checked)
+	return s.runChecked(tests, checked, session)
 }
 
 func discoverTests(checked *typecheck.Result) []semantic.Binding {
@@ -54,7 +57,7 @@ func discoverTests(checked *typecheck.Result) []semantic.Binding {
 	return tests
 }
 
-func (s suite) runChecked(tests []semantic.Binding, checked *typecheck.Result) int {
+func (s suite) runChecked(tests []semantic.Binding, checked *typecheck.Result, session *engine.TypeSession) int {
 	seen := make(map[string]bool)
 	for _, b := range tests {
 		name := b.Symbol.Name
@@ -66,13 +69,20 @@ func (s suite) runChecked(tests []semantic.Binding, checked *typecheck.Result) i
 			return s.report(name, b.Span, testFailure(b.Span, "expected an immutable test_name of type fn() -> Bool or fn() -> Result<Unit, String>"))
 		}
 	}
+	if s.audit != nil {
+		s.plan(tests, checked, session.CheckedModules())
+	}
 	return s.run(tests)
 }
 
 func (s suite) run(tests []semantic.Binding) int {
 	status := ExitOK
 	for _, b := range tests {
-		if s.report(b.Symbol.Name, b.Span, s.execute(b)) != ExitOK {
+		result := s.report(b.Symbol.Name, b.Span, s.execute(b))
+		if s.audit != nil {
+			s.audit.observe(b.Symbol.Name, result == ExitOK)
+		}
+		if result != ExitOK {
 			status = ExitFailure
 		}
 	}

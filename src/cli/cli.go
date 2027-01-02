@@ -19,7 +19,7 @@ const (
 	ExitUsage   = 2
 )
 
-const usage = "Usage: monkey [repl [--engine=interp|vm] [--types] [--module-root DIR] | run [--engine=interp|vm] [--types] [--module-root DIR] [--fs-root DIR] [--fs-write] <file> [args...] | check [--types] [--modules] [--module-root DIR] <file> | verify --function NAME [options] <file> | synth --function NAME [options] <file> | fmt [--check|--diff|--write] <file>... | test [--engine=interp|vm] [--module-root DIR] [--fs-root DIR] [--fs-write] <file|dir>... | help]\n"
+const usage = "Usage: monkey [repl [--engine=interp|vm] [--types] [--module-root DIR] | run [--engine=interp|vm] [--types] [--module-root DIR] [--fs-root DIR] [--fs-write] <file> [args...] | check [--types] [--modules] [--module-root DIR] <file> | verify --function NAME [options] <file> | synth --function NAME [options] <file> | fmt [--check|--diff|--write] <file>... | test [--engine=interp|vm] [--module-root DIR] [--fs-root DIR] [--fs-write] [--shadow DIR] [--fixed-input-digest DIGEST] [--force-all] <file|dir>... | help]\n"
 
 // Streams separates the process boundary from the command implementation.
 // Callers supply non-nil readers and writers.
