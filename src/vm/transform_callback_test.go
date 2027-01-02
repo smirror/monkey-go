@@ -14,20 +14,25 @@ import (
 )
 
 func TestTransformRuntimeCallbacks(t *testing.T) {
+	for _, m := range methods.Transforms() {
+		checkTransformCallbacks(t, m)
+	}
+	t.Run("map/Err", func(t *testing.T) { checkInvalidTransform(t, "let r:Result<i64,Bool>=err(true);r", methods.Map, true) })
+}
+
+func checkTransformCallbacks(t *testing.T, m methods.Transform) {
+	t.Helper()
 	sources := map[types.Kind]string{
 		types.Array: "[1]", types.Matrix: "[1,2;3,4]", types.Tensor: "Tensor.zeros<i64>([1,1,1])",
 		types.Iterator: "[1].iter()", types.Stream: "inputStream()", types.Option: "some(1)",
 		types.None: "none()", types.Result: "let r:Result<i64,Bool>=ok(1);r",
 	}
-	for _, m := range methods.Transforms() {
-		for _, kind := range m.Receivers {
-			source := sources[kind]
-			t.Run(m.Name+"/"+source, func(t *testing.T) {
-				checkInvalidTransform(t, source, m.Name, kind == types.None)
-			})
-		}
+	for _, kind := range m.Receivers {
+		source := sources[kind]
+		t.Run(m.Name+"/"+source, func(t *testing.T) {
+			checkInvalidTransform(t, source, m.Name, kind == types.None)
+		})
 	}
-	t.Run("map/Err", func(t *testing.T) { checkInvalidTransform(t, "let r:Result<i64,Bool>=err(true);r", methods.Map, true) })
 }
 
 func checkInvalidTransform(t *testing.T, source, name string, inactive bool) {
@@ -49,9 +54,7 @@ func checkInvalidTransform(t *testing.T, source, name string, inactive bool) {
 	vm := machine{}
 	compiled := vm.collectionResult(name, []object.Object{r.Value, &object.Integer{Value: 1}})
 	if inactive {
-		if interpreted != r.Value || compiled != r.Value {
-			t.Fatalf("inactive map must return original receiver: %v, %v", interpreted, compiled)
-		}
+		checkInactiveMap(t, r.Value, interpreted, compiled)
 		return
 	}
 	checkCallbackRejection(t, interpreted, diagnostic.Runtime, "callback must be a function, got INTEGER")
@@ -61,7 +64,17 @@ func checkInvalidTransform(t *testing.T, source, name string, inactive bool) {
 func checkCallbackRejection(t *testing.T, got object.Object, kind diagnostic.Kind, message string) {
 	t.Helper()
 	failure, ok := got.(*object.Error)
-	if !ok || failure.Kind != kind || failure.Message != message {
+	if !ok {
+		t.Fatalf("want error %s: %s, got %T: %+v", kind, message, got, got)
+	}
+	if failure.Kind != kind || failure.Message != message {
 		t.Fatalf("want %s: %s, got %+v", kind, message, got)
+	}
+}
+
+func checkInactiveMap(t *testing.T, receiver, interpreted, compiled object.Object) {
+	t.Helper()
+	if interpreted != receiver || compiled != receiver {
+		t.Fatalf("inactive map must return original receiver: %v, %v", interpreted, compiled)
 	}
 }
