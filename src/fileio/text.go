@@ -13,7 +13,7 @@ type readRequest struct {
 	limit int64
 }
 
-type writeRequest[T string | []byte] struct {
+type writeRequest[T any] struct {
 	name string
 	data T
 }
@@ -97,7 +97,7 @@ func (a Access) writeText(req writeRequest[string]) (int, Failure) {
 	if a.virtual != nil {
 		return a.virtual.write(path, text)
 	}
-	return a.replace(path, strings.NewReader(text))
+	return a.replace(writeRequest[io.WriterTo]{path, strings.NewReader(text)})
 }
 
 // WriteBytes uses the same grant and replacement semantics as WriteText.
@@ -121,15 +121,15 @@ func (a Access) writeBytes(req writeRequest[[]byte]) (int, Failure) {
 	if a.virtual != nil {
 		return a.virtual.write(path, string(data))
 	}
-	return a.replace(path, bytes.NewReader(data))
+	return a.replace(writeRequest[io.WriterTo]{path, bytes.NewReader(data)})
 }
 
-func (a Access) replace(path string, source io.WriterTo) (int, Failure) {
-	file, failure := a.openRegular(path, os.O_WRONLY|os.O_CREATE)
+func (a Access) replace(req writeRequest[io.WriterTo]) (int, Failure) {
+	file, failure := a.openRegular(req.name, os.O_WRONLY|os.O_CREATE)
 	if failure != "" {
 		return 0, failure
 	}
-	return replaceAndClose(file, source)
+	return replaceAndClose(file, req.data)
 }
 
 func replaceAndClose(file *os.File, source io.WriterTo) (int, Failure) {
