@@ -32,21 +32,14 @@ func (s searchSettings) paths() []string {
 	return routes[:2]
 }
 
-func (s searchSettings) observe(t *testing.T, source string) ([]observation, error) {
+func (s searchSettings) observe(t *testing.T, tc scalarCase) ([]observation, error) {
+	source := tc.Source
 	checked := engine.AnalyzeTypes("jit.mk", source)
 	if len(checked.Diagnostics) != 0 || checked.Next == nil {
 		return nil, fmt.Errorf("rejected: %v", checked.Diagnostics)
 	}
-	if s.AOT && s.DiscardProduct {
-		return nil, fmt.Errorf("discard injection only supports managed paths")
-	}
 	if s.AOT {
-		run := executeContract(t, scalarCase{Source: source})
-		// Release native outputs per trial rather than retaining a whole search.
-		if err := os.RemoveAll(run.dir); err != nil {
-			return nil, err
-		}
-		return run.got[:], nil
+		return s.observeAOT(t, tc)
 	}
 	if s.DiscardProduct {
 		checked = engine.AnalyzeTypes("jit.mk", discardProduct(checked, source))
@@ -57,6 +50,18 @@ func (s searchSettings) observe(t *testing.T, source string) ([]observation, err
 	}
 	managed := observeManaged(source, program, "")
 	return managed[:], nil
+}
+
+func (s searchSettings) observeAOT(t *testing.T, tc scalarCase) ([]observation, error) {
+	if s.DiscardProduct {
+		return nil, fmt.Errorf("discard injection only supports managed paths")
+	}
+	run := executeContract(t, tc)
+	// Release native outputs per trial rather than retaining a whole search.
+	if err := os.RemoveAll(run.dir); err != nil {
+		return nil, err
+	}
+	return run.got[:], nil
 }
 
 // Keep the kind on each path and the complete partition of equal outcomes.
@@ -78,8 +83,8 @@ func disagreement(got []observation) (string, error) {
 	return signature, nil
 }
 
-func (s searchSettings) compare(t *testing.T, source string) (string, error) {
-	got, err := s.observe(t, source)
+func (s searchSettings) compare(t *testing.T, tc scalarCase) (string, error) {
+	got, err := s.observe(t, tc)
 	if err != nil {
 		return "", err
 	}
@@ -95,10 +100,10 @@ type searchFailure struct {
 	Versions                        map[string]string
 }
 
-func (s searchSettings) reduce(t *testing.T, source, signature string) string {
-	return reduceSource(source, func(candidate string) bool {
-		diff, err := s.compare(t, candidate)
-		return err == nil && diff == signature
+func (m searchFailure) reduce(t *testing.T) string {
+	return reduceSource(m.Original, func(candidate string) bool {
+		diff, err := m.Settings.compare(t, scalarCase{Source: candidate})
+		return err == nil && diff == m.Signature
 	})
 }
 
@@ -111,11 +116,11 @@ func (s searchSettings) versions(t *testing.T) map[string]string {
 	return toolVersions(ctx)
 }
 
-func (s searchSettings) save(t *testing.T, dir, source, reduced, signature string) {
-	m := searchFailure{Settings: s, Paths: s.paths(), Original: source, Signature: signature}
-	m.Versions = s.versions(t)
-	m.OriginalResults = s.confirm(t, source, signature)
-	m.ReducedResults = s.confirm(t, reduced, signature)
+func (m searchFailure) save(t *testing.T, dir, reduced string) {
+	m.Paths = m.Settings.paths()
+	m.Versions = m.Settings.versions(t)
+	m.OriginalResults = m.confirm(t, m.Original)
+	m.ReducedResults = m.confirm(t, reduced)
 	data, err := json.MarshalIndent(m, "", "  ")
 	if err != nil {
 		t.Fatal(err)
@@ -130,14 +135,17 @@ func (s searchSettings) save(t *testing.T, dir, source, reduced, signature strin
 	}
 }
 
-func (s searchSettings) confirm(t *testing.T, source, signature string) []observation {
-	got, err := s.observe(t, source)
+func (m searchFailure) confirm(t *testing.T, source string) []observation {
+	got, err := m.Settings.observe(t, scalarCase{Source: source})
 	if err != nil {
 		t.Fatal(err)
 	}
 	diff, err := disagreement(got)
-	if err != nil || diff == "" || diff != signature {
-		t.Fatalf("wanted %q, got %q: %v %+v", signature, diff, err, got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diff == "" || diff != m.Signature {
+		t.Fatalf("wanted %q, got %q: %+v", m.Signature, diff, got)
 	}
 	return got
 }
@@ -166,7 +174,7 @@ func replaySearch(t *testing.T, dir string) {
 
 // Shrinking may move a fault. Replaying the saved program must not.
 func (m searchFailure) reproduce(t *testing.T, source string) error {
-	got := m.Settings.confirm(t, source, m.Signature)
+	got := m.confirm(t, source)
 	if !slices.Equal(got, m.ReducedResults) {
 		return fmt.Errorf("replay changed: got %+v, recorded %+v", got, m.ReducedResults)
 	}
@@ -217,7 +225,7 @@ func TestTypedSearch(t *testing.T) {
 }
 
 func (s searchSettings) check(t *testing.T, source string) {
-	diff, err := s.compare(t, source)
+	diff, err := s.compare(t, scalarCase{Source: source})
 	if err != nil {
 		t.Fatalf("%s: %v", source, err)
 	}
@@ -228,7 +236,8 @@ func (s searchSettings) check(t *testing.T, source string) {
 	if dir == "" {
 		dir = t.ArtifactDir()
 	}
-	reduced := s.reduce(t, source, diff)
-	s.save(t, dir, source, reduced, diff)
+	failure := searchFailure{Settings: s, Original: source, Signature: diff}
+	reduced := failure.reduce(t)
+	failure.save(t, dir, reduced)
 	t.Fatalf("%s saved in %s (%d -> %d bytes)\noriginal: %sreduced: %s", diff, dir, len(source), len(reduced), source, reduced)
 }

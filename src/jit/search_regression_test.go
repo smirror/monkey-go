@@ -46,24 +46,29 @@ func TestTypedInjection(t *testing.T) {
 		conformance.ScalarCase{Body: "if x != 0 { ((9223372036854775807 + 1) * 0) + x } else { 42 }"}.Source(31415926),
 	}
 	const signature = "interpreter:overflow/0;vm:i64/1;"
+	var failure searchFailure
 	var reduced string
 	start := time.Now()
 	var before, after, detected int
 	for _, source := range witnesses {
-		diff, err := s.compare(t, source)
+		diff, err := s.compare(t, scalarCase{Source: source})
 		if err != nil || diff != signature {
 			t.Fatalf("missed %s: %s %v", source, diff, err)
 		}
 		detected++
-		reduced = s.reduce(t, source, diff)
+		failure = searchFailure{Settings: s, Original: source, Signature: diff}
+		reduced = failure.reduce(t)
 		t.Logf("bytes=%d->%d %s", len(source), len(reduced), reduced)
 		before += len(source)
 		after += len(reduced)
 	}
 	t.Logf("detected=%d/%d bytes=%d->%d elapsed=%s", detected, len(witnesses), before, after, time.Since(start))
 	dir := t.ArtifactDir()
-	s.save(t, dir, witnesses[2], reduced, signature)
-	if strings.Contains(reduced, "if ") || !strings.HasSuffix(reduced, "; f(0)\n") || strings.Contains(reduced, "+ x") {
+	failure.save(t, dir, reduced)
+	if strings.Contains(reduced, "if ") || strings.Contains(reduced, "+ x") {
+		t.Fatal(reduced)
+	}
+	if !strings.HasSuffix(reduced, "; f(0)\n") {
 		t.Fatal(reduced)
 	}
 	replaySearch(t, dir)
@@ -73,7 +78,8 @@ func TestTypedReplayRequiresExactObservations(t *testing.T) {
 	s := searchSettings{DiscardProduct: true}
 	const signature = "interpreter:overflow/0;vm:i64/1;"
 	source := conformance.ScalarCase{Body: "(x + 1) * 0"}.Source(math.MaxInt64)
-	m := searchFailure{Settings: s, Signature: signature, ReducedResults: s.confirm(t, source, signature)}
+	m := searchFailure{Settings: s, Signature: signature}
+	m.ReducedResults = m.confirm(t, source)
 	m.ReducedResults[1].Value = "42"
 	if m.reproduce(t, source) == nil {
 		t.Fatal("same outcome kinds, different VM value accepted")
@@ -94,7 +100,7 @@ func TestTypedUnavailable(t *testing.T) {
 		}
 	}
 	for _, source := range []string{"1 + true", "1 << 2"} {
-		if diff, err := (searchSettings{AOT: true}).compare(t, source); err == nil || diff != "" {
+		if diff, err := (searchSettings{AOT: true}).compare(t, scalarCase{Source: source}); err == nil || diff != "" {
 			t.Fatalf("accepted %s: %s", source, diff)
 		}
 	}

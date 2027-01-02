@@ -71,9 +71,12 @@ func reduceSource(source string, preserves func(string) bool) string {
 func discardProduct(checked *typecheck.Result, source string) string {
 	changed := false
 	ast.Rewrite(checked.Analysis.Program, func(n ast.Node) (ast.Node, bool) {
+		if changed {
+			return n, false
+		}
 		e, ok := n.(*ast.InfixExpression)
-		if changed || !ok || e.Operator != "*" {
-			return n, !changed
+		if !ok || e.Operator != "*" {
+			return n, true
 		}
 		zero, ok := e.Right.(*ast.IntegerLiteral)
 		if ok && zero.Value == 0 {
