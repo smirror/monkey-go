@@ -1,5 +1,7 @@
 package bytecode
 
+import "monkey-go/src/methods"
+
 type MemberSpec struct {
 	Name  string
 	Arity uint32 // receiver included
@@ -7,7 +9,8 @@ type MemberSpec struct {
 
 var collectionMembers = [...]MemberSpec{
 	{"iter", 1}, {"take", 2}, {"collect", 1}, {"entries", 1},
-	{"keys", 1}, {"values", 1}, {"len", 1}, {"get", 2}, {"map", 2}, {"filter", 2}, {"push", 2},
+	{"keys", 1}, {"values", 1}, {"len", 1}, {"get", 2},
+	{methods.Map, methods.TransformArity}, {methods.Filter, methods.TransformArity}, {"push", 2},
 	{"isSome", 1}, {"unwrapOr", 2}, {"isOk", 1}, {"errorValue", 1}, {"next", 1}, {"close", 1},
 	{"shape", 1}, {"rank", 1}, {"size", 1}, {"transpose", 1}, {"sliceAxis", 4},
 	{"flatten", 1}, {"toMatrix", 1}, {"toArray", 1},

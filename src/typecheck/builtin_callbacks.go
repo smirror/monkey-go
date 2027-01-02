@@ -2,6 +2,7 @@ package typecheck
 
 import (
 	"monkey-go/src/ast"
+	"monkey-go/src/methods"
 	"monkey-go/src/types"
 )
 
@@ -13,9 +14,9 @@ func (c *checker) callbackBuiltin(call *builtinInvocation) *types.Type {
 		return c.iteratorTerminal(call)
 	case "map_err":
 		return c.mapError(call)
-	case "map":
+	case methods.Map:
 		return c.mapCollection(call)
-	case "filter":
+	case methods.Filter:
 		return c.filterCollection(call)
 	case "use":
 		return c.useStream(call)
@@ -29,7 +30,7 @@ func (c *checker) callbackBuiltin(call *builtinInvocation) *types.Type {
 func (c *checker) mapCollection(call *builtinInvocation) *types.Type {
 	value := c.builtinArg(call, 0, nil)
 	kind := value.Kind()
-	if !supportsMapCollection(kind) {
+	if !transforms[call.name].Supports(kind) {
 		c.errorAt(call.node.Arguments[0].Span(), "map requires Array, Matrix, Tensor, Iterator, Stream, Option or Result")
 		return nil
 	}
@@ -241,13 +242,4 @@ func (c *checker) checkCallback(expr ast.Expression, fn *types.Type, input []*ty
 		c.require(result, wanted, span)
 	}
 	return c.solver.Resolve(result)
-}
-
-func supportsMapCollection(kind types.Kind) bool {
-	switch kind {
-	case types.Array, types.Matrix, types.Tensor, types.Iterator, types.Stream, types.Option, types.None, types.Result:
-		return true
-	default:
-		return false
-	}
 }

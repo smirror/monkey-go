@@ -83,14 +83,12 @@ func (c *checker) flatMapResult(call *builtinInvocation, element *types.Type) *t
 
 func (c *checker) filterCollection(call *builtinInvocation) *types.Type {
 	value := c.builtinArg(call, 0, nil)
-	switch value.Kind() {
-	case types.Array, types.Iterator, types.Stream:
+	if transforms[call.name].Supports(value.Kind()) {
 		c.callbackResult(call, []*types.Type{value.Arguments()[0]}, types.Bool)
 		return value
-	default:
-		c.errorAt(call.node.Span(), "filter requires Array, Iterator or Stream")
-		return nil
 	}
+	c.errorAt(call.node.Span(), "filter requires Array, Iterator or Stream")
+	return nil
 }
 
 func (c *checker) useStream(call *builtinInvocation) *types.Type {
