@@ -1,6 +1,13 @@
 package jit
 
+const offsetSum = `fn sum(start:i64,stop:i64)->i64{let mut n=0;for i in range(start,stop){n+=i};n};sum(1,100001)`
+
 var contractCases = []scalarCase{
+	{"offset-sum", offsetSum, observation{Kind: "i64", Value: "5000050000"}},
+	{"empty-offset", "for i in range(3,2){1/0}", observation{Kind: "Unit", Value: "()"}},
+	{"bound-offset", "let r=range(-2,1);let mut n=0;for i in r{n+=i};for j in r{n+=j};n", observation{Kind: "i64", Value: "-6"}},
+	{"nested-offset", "let mut n=0;for i in range(1,4){for j in range(i,4){n+=j}};n", observation{Kind: "i64", Value: "14"}},
+	{"offset-limit", "let mut n=0;for i in range(9223372036854775806,9223372036854775807){n+=i};n", observation{Kind: "i64", Value: "9223372036854775806"}},
 	{"binding", "let x=42;x", observation{Kind: "i64", Value: "42"}},
 	{"while-count", "let mut n=0; while n<5 {n+=1};n", observation{Kind: "i64", Value: "5"}},
 	{"early-return", "let mut x=0;while x<100 {x+=1; if x==42{return x;}};x", observation{Kind: "i64", Value: "42"}},

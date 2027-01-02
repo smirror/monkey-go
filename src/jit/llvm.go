@@ -81,6 +81,7 @@ func (e *emitter) region(r *region, name string, slots uint32) {
 	for i := range params {
 		e.line("  store i64 %%arg%d, ptr %%local%d", i, i)
 	}
+	e.rangeStarts(r)
 	for _, pc := range r.pcs {
 		if e.instructions[pc].Op == bytecode.ForEnter {
 			e.line("  %%index%d = alloca i64", pc)
@@ -110,7 +111,9 @@ func (e *instruction) emit() {
 	case bytecode.Constant:
 		e.store(n, literalText(e.program.Constants[inst.Arg]))
 		e.next()
-	case bytecode.Pop, bytecode.Reserve, bytecode.LoopEnter, bytecode.LoopLeave, bytecode.Range:
+	case bytecode.Range:
+		e.makeRange()
+	case bytecode.Pop, bytecode.Reserve, bytecode.LoopEnter, bytecode.LoopLeave:
 		e.next()
 	case bytecode.Negate:
 		arithmetic{e, n - 1, "ssub", "0", e.load(n-1, "rhs")}.checkedArithmetic()
@@ -210,9 +213,11 @@ func (e *instruction) local() {
 	switch inst.Op {
 	case bytecode.Bind, bytecode.Store:
 		e.line("  store i64 %s, ptr %%local%d", e.load(n-1, "binding"), inst.Arg)
+		e.bindStart(n - 1)
 	case bytecode.Load:
 		e.line("  %%read%d = load i64, ptr %%local%d", pc, inst.Arg)
 		e.store(n, fmt.Sprintf("%%read%d", pc))
+		e.loadStart(n)
 	case bytecode.MakeClosure:
 		e.store(n, fmt.Sprint(inst.Arg))
 	case bytecode.CallValue:
@@ -224,7 +229,8 @@ func (e *instruction) local() {
 		e.line("  %%call%d = call i64 @fn%d(%s)", pc, stack[base].function, strings.Join(args, ", "))
 		e.store(base, fmt.Sprintf("%%call%d", pc))
 	case bytecode.ForEnter:
-		e.line("  store i64 0, ptr %%index%d", pc)
+		e.line("  %%start%d = load i64, ptr %%sStart%d", pc, n-1)
+		e.line("  store i64 %%start%d, ptr %%index%d", pc, pc)
 		e.line("  store i64 %s, ptr %%stop%d", e.load(n-1, "limit"), pc)
 	case bytecode.ForNext:
 		e.line("  %%current%d = load i64, ptr %%index%d", pc, pc-1)

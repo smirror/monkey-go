@@ -88,9 +88,53 @@ The original IR is generated once per case. Comparing 3 with 4 varies
 code generation, and 4 with 5 varies IR optimization. The first reported
 interval is a starting point for diagnosis, not proof of which component
 is faulty. Even unanimous answers must match the independent expectation.
-Only a complete run of all 38 cases on all five paths (190 observations)
+Only a complete run of all 43 cases on all five paths (215 observations)
 prints the CI success marker. Unsupported cases, missing tools and timeouts
 cannot satisfy the contract. ORC runs separately and is not a sixth vote.
+
+### Checking final distribution images (#665)
+
+The five additional fixtures cover the 100,000-addition workload from
+#525 with a nonzero lower bound (`sum(1,100001)` = 5,000,050,000), an
+empty interval, a reused range starting below zero, nested bounds and a
+stop at MaxInt64. Previously all five compiled for the VM but failed native
+lowering. `range(start, stop)` now keeps both bounds as local i64s; each
+loop gets its own index. No new heap or host ABI. Explicit steps are still
+rejected with a source position, never silently redirected to the VM.
+
+```sh
+# Set MONKEY_CANDIDATE_DIR to a fresh evidence directory to keep the manifest.
+MONKEY_TEST_CANDIDATES=1 go test -count=1 -v ./src/jit -run '^TestDistribution'
+# Optional process measurements on macOS or Linux, not a CI threshold:
+MONKEY_MEASURE_AOT=1 go test -count=1 -v ./src/jit -run '^TestOffsetCosts$'
+```
+
+Each program is a closed executable, not a runner that accepts new source.
+For every fixture, build once per profile (O0 and opt-O2), link and run
+`llvm-strip -S`. Hash the final image before and after running that exact
+file. Compare with the independent expectation, typed interpreter and VM
+using the same bytecode for VM and native lowering. CI saves only the
+`distribution-evidence` log and JSON (source, PC map, commands, tool versions,
+observations, SHA-256), not the binaries. Missing evidence or a mismatch
+excludes the set; only a successful complete job with `Eligible: true` counts.
+The measurements below are separate builds, not validation of a later rebuild.
+
+On darwin/arm64 (Go 1.27.5, LLVM 23.1.8, Apple clang 21), alternating order,
+five fresh builds per profile, one first and eleven further launches per build.
+Build includes checking, compilation, lowering, linking and stripping. First
+means the first launch of each image, not a cleared OS cache. RSS is the
+first child's peak reported by the OS. Medians for the offset sum:
+
+| Profile | Build ms | First ms | Repeat ms | Bytes | Peak RSS bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| O0 | 58.732 | 24.103 | 2.401 | 33568 | 1589248 |
+| opt-O2 | 76.198 | 20.630 | 2.179 | 33568 | 1589248 |
+
+Using unrounded medians, extra build plus first-run cost was 13.993 ms.
+At 0.222 ms saved per subsequent launch the estimated crossover is **65
+launches**, including the first. This is sensitive to launch noise and is
+not a general speedup. Keep this off the public CLI: one small scalar
+workload does not justify native build cost or a mandatory LLVM dependency.
 
 ### Reproducing a mismatch
 
