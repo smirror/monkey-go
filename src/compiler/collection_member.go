@@ -5,6 +5,7 @@ import (
 
 	"monkey-go/src/ast"
 	"monkey-go/src/bytecode"
+	"monkey-go/src/methods"
 	"monkey-go/src/semantic"
 	"monkey-go/src/types"
 )
@@ -82,8 +83,6 @@ var collectionReceivers = map[string][]types.Kind{
 	"use":        {types.Stream},
 	"take":       {types.Iterator, types.Stream},
 	"collect":    {types.Iterator, types.Stream},
-	"map":        {types.Array, types.Matrix, types.Tensor, types.Iterator, types.Stream, types.Option, types.None, types.Result},
-	"filter":     {types.Array, types.Iterator, types.Stream},
 	"entries":    {types.HashMap},
 	"keys":       {types.HashMap},
 	"values":     {types.HashMap},
@@ -97,6 +96,14 @@ var collectionReceivers = map[string][]types.Kind{
 	"flatten":    {types.Array, types.Matrix, types.Tensor},
 	"toArray":    {types.Matrix},
 	"toMatrix":   {types.Array},
+}
+
+func init() {
+	for _, m := range methods.Transforms() {
+		if m.VM {
+			collectionReceivers[m.Name] = m.Receivers
+		}
+	}
 }
 
 func collectionReceiver(name string, receiver *types.Type) bool {

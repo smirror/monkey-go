@@ -4,6 +4,7 @@ import (
 	"monkey-go/src/builtin"
 	"monkey-go/src/bytecode"
 	"monkey-go/src/evaluator"
+	"monkey-go/src/methods"
 	"monkey-go/src/object"
 )
 
@@ -44,7 +45,7 @@ var callbackMembers = map[string]func(builtin.ResolveCallback, ...object.Object)
 
 func (m *machine) collectionResult(name string, args []object.Object) object.Object {
 	switch name {
-	case "map", "filter", "flatMap":
+	case methods.Map, methods.Filter, "flatMap":
 		return m.transformCollection(name, args)
 	}
 	if invoke := callbackMembers[name]; invoke != nil {
@@ -77,7 +78,7 @@ func (m *machine) transformIterator(name string, plan *object.IteratorPlan, fn o
 		if _, failed := result.(*object.Error); failed {
 			return result, true
 		}
-		if name == "map" {
+		if name == methods.Map {
 			return result, true
 		}
 		flag, ok := result.(*object.Boolean)
@@ -120,7 +121,7 @@ func (m *machine) transformCollection(name string, args []object.Object) object.
 	if plan, ok := args[0].(*object.IteratorPlan); ok {
 		return m.transformIterator(name, plan, args[1])
 	}
-	if name == "map" {
+	if name == methods.Map {
 		return builtin.Map(m.resolveCallback, args...)
 	}
 	return builtin.Filter(m.resolveCallback, args...)

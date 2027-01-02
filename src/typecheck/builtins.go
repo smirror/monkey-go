@@ -29,7 +29,16 @@ var builtinArities = map[string]builtinRule{
 	"iter": {1, 1}, "collect": {1, 1}, "take": {2, 2}, "Iterator.unfold": {2, 2},
 	"fold": {3, 3}, "find": {2, 2}, "any": {2, 2}, "all": {2, 2}, "map_err": {2, 2},
 	"enumerate": {1, 1}, "zip": {2, 2}, "flatMap": {2, 2},
-	"map": {2, 2}, "filter": {2, 2}, "sort": {1, 2}, "and_then": {2, 2}, "or_else": {2, 2},
+	"sort": {1, 2}, "and_then": {2, 2}, "or_else": {2, 2},
+}
+
+var transforms = make(map[string]methods.Transform)
+
+func init() {
+	for _, m := range methods.Transforms() {
+		builtinArities[m.Name] = builtinRule{m.Arity, m.Arity}
+		transforms[m.Name] = m
+	}
 }
 
 type builtinInvocation struct {
@@ -115,7 +124,7 @@ func (c *checker) checkNonNumericBuiltin(call *builtinInvocation) *types.Type {
 		return c.collectionBuiltin(call)
 	case "iter", "collect", "take", "close", "next", "enumerate", "zip", "flatMap":
 		return c.iteratorBuiltin(call)
-	case "map", "map_err", "filter", "sort", "and_then", "or_else", "fold", "find", "any", "all", "use":
+	case methods.Map, "map_err", methods.Filter, "sort", "and_then", "or_else", "fold", "find", "any", "all", "use":
 		return c.callbackBuiltin(call)
 	case "dense_rank", "dense_size", "slice_axis", "broadcast_to":
 		return c.denseViewBuiltin(call)

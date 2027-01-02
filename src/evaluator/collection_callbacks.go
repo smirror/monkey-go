@@ -2,6 +2,7 @@ package evaluator
 
 import (
 	"monkey-go/src/builtin"
+	"monkey-go/src/methods"
 	"monkey-go/src/object"
 )
 
@@ -14,13 +15,13 @@ func init() {
 	builtins["flatMap"] = &object.Builtin{Fn: func(args ...object.Object) object.Object {
 		return builtin.FlatMap(resolveCallback, args...)
 	}}
-	builtins["map"] = &object.Builtin{Fn: func(args ...object.Object) object.Object {
+	builtins[methods.Map] = &object.Builtin{Fn: func(args ...object.Object) object.Object {
 		if isLazyIteratorReceiver(args) {
 			return lazyIteratorCallback(false, args)
 		}
 		return builtin.Map(resolveCallback, args...)
 	}}
-	builtins["filter"] = &object.Builtin{Fn: func(args ...object.Object) object.Object {
+	builtins[methods.Filter] = &object.Builtin{Fn: func(args ...object.Object) object.Object {
 		if isLazyIteratorReceiver(args) {
 			return lazyIteratorCallback(true, args)
 		}
