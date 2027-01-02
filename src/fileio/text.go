@@ -8,15 +8,24 @@ import (
 	"unicode/utf8"
 )
 
+type readRequest struct {
+	name  string
+	limit int64
+}
+
+type writeRequest[T string | []byte] struct {
+	name string
+	data T
+}
+
 // ReadText reads UTF-8 text with exact newline bytes and a bounded size.
 func (a Access) ReadText(name string) (string, Failure) {
-	text, failure := a.readText(name)
+	text, failure := decodeText(a.read(readRequest{name, MaxTextBytes}))
 	a.record("read", name, text, failure)
 	return text, failure
 }
 
-func (a Access) readText(name string) (string, Failure) {
-	data, failure := a.read(name, MaxTextBytes)
+func decodeText(data []byte, failure Failure) (string, Failure) {
 	if failure != "" {
 		return "", failure
 	}
@@ -28,25 +37,29 @@ func (a Access) readText(name string) (string, Failure) {
 
 // ReadBytes returns an independent snapshot without text decoding.
 func (a Access) ReadBytes(name string) ([]byte, Failure) {
-	data, failure := a.read(name, MaxBinaryBytes)
+	data, failure := a.read(readRequest{name, MaxBinaryBytes})
 	if a.virtual != nil {
 		a.record("readBytes", name, string(data), failure)
 	}
 	return data, failure
 }
 
-func (a Access) read(name string, limit int64) ([]byte, Failure) {
-	path, failure := a.localPath(name, a.Read)
+func (a Access) read(req readRequest) ([]byte, Failure) {
+	path, failure := a.localPath(req.name, a.Read)
 	if failure != "" {
 		return nil, failure
 	}
 	if a.virtual != nil {
-		return a.virtual.read(path, limit)
+		return a.virtual.read(path, req.limit)
 	}
 	file, failure := a.openRegular(path, os.O_RDONLY)
 	if failure != "" {
 		return nil, failure
 	}
+	return readAndClose(file, req.limit)
+}
+
+func readAndClose(file *os.File, limit int64) ([]byte, Failure) {
 	data, err := io.ReadAll(io.LimitReader(file, limit+1))
 	closeErr := file.Close()
 	if err != nil {
@@ -64,16 +77,17 @@ func (a Access) read(name string, limit int64) ([]byte, Failure) {
 // WriteText creates or replaces a regular UTF-8 file. Parent directories
 // must exist. It returns bytes written on success, and is not atomic.
 func (a Access) WriteText(name, text string) (int, Failure) {
-	n, failure := a.writeText(name, text)
+	n, failure := a.writeText(writeRequest[string]{name, text})
 	a.record("write", name, text, failure)
 	return n, failure
 }
 
-func (a Access) writeText(name, text string) (int, Failure) {
-	path, failure := a.localPath(name, a.Write)
+func (a Access) writeText(req writeRequest[string]) (int, Failure) {
+	path, failure := a.localPath(req.name, a.Write)
 	if failure != "" {
 		return 0, failure
 	}
+	text := req.data
 	if len(text) > MaxTextBytes {
 		return 0, TooLarge
 	}
@@ -88,18 +102,19 @@ func (a Access) writeText(name, text string) (int, Failure) {
 
 // WriteBytes uses the same grant and replacement semantics as WriteText.
 func (a Access) WriteBytes(name string, data []byte) (int, Failure) {
-	n, failure := a.writeBytes(name, data)
+	n, failure := a.writeBytes(writeRequest[[]byte]{name, data})
 	if a.virtual != nil {
 		a.record("writeBytes", name, string(data), failure)
 	}
 	return n, failure
 }
 
-func (a Access) writeBytes(name string, data []byte) (int, Failure) {
-	path, failure := a.localPath(name, a.Write)
+func (a Access) writeBytes(req writeRequest[[]byte]) (int, Failure) {
+	path, failure := a.localPath(req.name, a.Write)
 	if failure != "" {
 		return 0, failure
 	}
+	data := req.data
 	if len(data) > MaxBinaryBytes {
 		return 0, TooLarge
 	}
@@ -114,6 +129,10 @@ func (a Access) replace(path string, source io.WriterTo) (int, Failure) {
 	if failure != "" {
 		return 0, failure
 	}
+	return replaceAndClose(file, source)
+}
+
+func replaceAndClose(file *os.File, source io.WriterTo) (int, Failure) {
 	var n int64
 	err := file.Truncate(0)
 	if err == nil {

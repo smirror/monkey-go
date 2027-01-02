@@ -31,6 +31,15 @@ func replay(t *testing.T, p Profile, source string) ReplayReport {
 	return r
 }
 
+func checkReplayDependencies(t *testing.T, deps effects.Summary, kinds ...effects.Kind) {
+	t.Helper()
+	for _, k := range kinds {
+		if len(deps[k]) == 0 {
+			t.Errorf("missing %s", k)
+		}
+	}
+}
+
 func TestReplayFailure(t *testing.T) {
 	p := NewProfile(FixedInputs{Files: map[string]string{"state": "ready"}, Read: true, Write: true})
 	want := Observation{
@@ -50,11 +59,7 @@ func TestReplayFailure(t *testing.T) {
 		if err := r.Compare(want); err != nil {
 			t.Fatal(err)
 		}
-		for _, k := range []effects.Kind{effects.FileRead, effects.FileWrite, effects.Stdout, effects.ArithmeticFailure} {
-			if len(r.Dependencies[k]) == 0 {
-				t.Errorf("missing %s", k)
-			}
-		}
+		checkReplayDependencies(t, r.Dependencies, effects.FileRead, effects.FileWrite, effects.Stdout, effects.ArithmeticFailure)
 		r.Interpreter.Files["state"] = "leak"
 		if r.VM.Files["state"] != "clean" {
 			t.Fatal("shared files")
@@ -81,9 +86,7 @@ func TestReplayFreshInputs(t *testing.T) {
 		if err := r.Compare(want); err != nil {
 			t.Fatal(err)
 		}
-		if len(r.Dependencies[effects.Clock]) == 0 || len(r.Dependencies[effects.Random]) == 0 {
-			t.Fatal(r.Dependencies)
-		}
+		checkReplayDependencies(t, r.Dependencies, effects.Clock, effects.Random)
 	}
 }
 
@@ -126,7 +129,10 @@ func TestReplayInputKey(t *testing.T) {
 	previous := replay(t, first, source)
 	next := replay(t, changed, source)
 	cache := map[string]Observation{previous.InputKey: previous.VM}
-	if _, reuse := cache[next.InputKey]; reuse || next.VM.Value.Inspect != "Ok(two)" || previous.VM.Value.Inspect != "Ok(one)" {
+	if _, reuse := cache[next.InputKey]; reuse {
+		t.Fatal("changed file reused cached observation")
+	}
+	if next.VM.Value.Inspect != "Ok(two)" || previous.VM.Value.Inspect != "Ok(one)" {
 		t.Fatal(previous, next)
 	}
 	in.Read = false

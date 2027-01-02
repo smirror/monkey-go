@@ -48,8 +48,9 @@ func (p Profile) Replay(file, source string) (ReplayReport, error) {
 		return r, err
 	}
 	r.Dependencies = report[effects.ID{Module: file, Name: effects.Init}]
-	r.Interpreter = p.run(checkedInterpreter, file, source)
-	r.VM = p.run(checkedVM, file, source)
+	step := Step{File: file, Source: source}
+	r.Interpreter = p.run(checkedInterpreter, step)
+	r.VM = p.run(checkedVM, step)
 	return r, nil
 }
 
@@ -104,11 +105,11 @@ type recorder struct {
 	fault int // one-based event position, zero until the first fault
 }
 
-func (p Profile) run(factory Factory, file, source string) Observation {
+func (p Profile) run(factory Factory, step Step) Observation {
 	r := new(recorder)
 	files := &fileio.Virtual{Files: maps.Clone(p.inputs.Files), Observe: r.file}
 	opts := r.options(p.inputs, files)
-	result := factory(opts).Execute(file, source)
+	result := factory(opts).Execute(step.File, step.Source)
 	r.Outcome = snapshot(result, r.out.String())
 	r.locateFailure()
 	r.Files = files.Files
