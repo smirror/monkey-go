@@ -77,51 +77,51 @@ func readAndClose(file *os.File, limit int64) ([]byte, Failure) {
 // WriteText creates or replaces a regular UTF-8 file. Parent directories
 // must exist. It returns bytes written on success, and is not atomic.
 func (a Access) WriteText(name, text string) (int, Failure) {
-	n, failure := a.writeText(writeRequest[string]{name, text})
+	n, failure := writeFile(a, writeRequest[string]{name, text}, textSource)
 	a.record("write", name, text, failure)
 	return n, failure
 }
 
-func (a Access) writeText(req writeRequest[string]) (int, Failure) {
-	path, failure := a.localPath(req.name, a.Write)
-	if failure != "" {
-		return 0, failure
-	}
-	text := req.data
+func textSource(text string) (io.WriterTo, Failure) {
 	if len(text) > MaxTextBytes {
-		return 0, TooLarge
+		return nil, TooLarge
 	}
 	if !utf8.ValidString(text) {
-		return 0, InvalidUTF8
+		return nil, InvalidUTF8
 	}
-	if a.virtual != nil {
-		return a.virtual.write(path, text)
-	}
-	return a.replace(writeRequest[io.WriterTo]{path, strings.NewReader(text)})
+	return strings.NewReader(text), ""
 }
 
 // WriteBytes uses the same grant and replacement semantics as WriteText.
 func (a Access) WriteBytes(name string, data []byte) (int, Failure) {
-	n, failure := a.writeBytes(writeRequest[[]byte]{name, data})
+	n, failure := writeFile(a, writeRequest[[]byte]{name, data}, binarySource)
 	if a.virtual != nil {
 		a.record("writeBytes", name, string(data), failure)
 	}
 	return n, failure
 }
 
-func (a Access) writeBytes(req writeRequest[[]byte]) (int, Failure) {
+func binarySource(data []byte) (io.WriterTo, Failure) {
+	if len(data) > MaxBinaryBytes {
+		return nil, TooLarge
+	}
+	return bytes.NewReader(data), ""
+}
+
+// Both backends must check the grant and path before inspecting the payload.
+func writeFile[T string | []byte](a Access, req writeRequest[T], prepare func(T) (io.WriterTo, Failure)) (int, Failure) {
 	path, failure := a.localPath(req.name, a.Write)
 	if failure != "" {
 		return 0, failure
 	}
-	data := req.data
-	if len(data) > MaxBinaryBytes {
-		return 0, TooLarge
+	source, failure := prepare(req.data)
+	if failure != "" {
+		return 0, failure
 	}
 	if a.virtual != nil {
-		return a.virtual.write(path, string(data))
+		return a.virtual.write(path, string(req.data))
 	}
-	return a.replace(writeRequest[io.WriterTo]{path, bytes.NewReader(data)})
+	return a.replace(writeRequest[io.WriterTo]{path, source})
 }
 
 func (a Access) replace(req writeRequest[io.WriterTo]) (int, Failure) {
