@@ -43,8 +43,11 @@ func analyze(program *bytecode.Program) (*checkedCode, error) {
 		return nil, err
 	}
 	count := len(program.Code) / bytecode.InstructionWidth
-	if count > maxInstructions || len(program.Templates)+len(program.Modules) != 0 {
-		return nil, fmt.Errorf("JIT subset: no templates or modules; at most %d instructions", maxInstructions)
+	if count > maxInstructions {
+		return nil, subsetError(program, maxInstructions, fmt.Errorf("at most %d instructions", maxInstructions))
+	}
+	if len(program.Templates)+len(program.Modules) != 0 {
+		return nil, subsetError(program, 0, fmt.Errorf("no templates or modules"))
 	}
 	c := &checkedCode{program: program, instructions: make([]bytecode.Instruction, count), inputs: make([]*state, count), root: region{end: count}, functions: make([]region, len(program.Functions))}
 	if err := c.decode(); err != nil {
@@ -64,11 +67,22 @@ func (c *checkedCode) decode() error {
 			return err
 		}
 		if err = checkInstruction(program, inst); err != nil {
-			return fmt.Errorf("JIT subset at %d: %w", pc, err)
+			return subsetError(program, pc, err)
 		}
 		c.instructions[pc] = inst
 	}
 	return nil
+}
+
+func subsetError(p *bytecode.Program, pc int, cause error) error {
+	err := fmt.Errorf("JIT subset at %d: %w", pc, cause)
+	if pc < len(p.Spans) {
+		s := p.Spans[pc]
+		if s.Source != nil {
+			return fmt.Errorf("%s:%d:%d: %w", s.Source.Name, s.Start.Line, s.Start.Column, err)
+		}
+	}
+	return err
 }
 
 func closureSupported(fn bytecode.Function) bool {
@@ -100,8 +114,8 @@ func checkInstruction(p *bytecode.Program, inst bytecode.Instruction) error {
 }
 
 func checkRangeArity(arity uint32) error {
-	if arity != 1 {
-		return fmt.Errorf("expected range(stop)")
+	if arity != 1 && arity != 2 {
+		return fmt.Errorf("expected range(stop) or range(start, stop)")
 	}
 	return nil
 }
@@ -123,7 +137,7 @@ func (c *checkedCode) walk(r *region, slots uint32) error {
 		}
 		r.pcs = append(r.pcs, pc)
 		if err := c.step(in, pc); err != nil {
-			return fmt.Errorf("JIT stack at %d: %w", pc, err)
+			return subsetError(c.program, pc, err)
 		}
 	}
 	return nil
@@ -330,10 +344,19 @@ func (s *state) operator(inst bytecode.Instruction) error {
 	case bytecode.Pop, bytecode.JumpFalse, bytecode.JumpTrue, bytecode.ForEnter:
 		s.stack = s.stack[:n-1]
 	case bytecode.Range:
-		s.stack[n-1] = scalar(types.Range)
+		return s.makeRange(inst.Arg)
 	case bytecode.Binary:
 		return s.binary(inst)
 	}
+	return nil
+}
+
+func (s *state) makeRange(arity uint32) error {
+	base := len(s.stack) - int(arity)
+	if base < 0 || s.stack[base].kind != types.Integer {
+		return fmt.Errorf("expected integer range start")
+	}
+	s.stack = append(s.stack[:base], scalar(types.Range))
 	return nil
 }
 

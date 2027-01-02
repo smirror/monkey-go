@@ -67,6 +67,21 @@ jobs:
         with:
           name: execution-contract
           path: ${{ runner.temp }}/execution-contract
+      - name: Verify the final stripped AOT images without rebuilding
+        env:
+          MONKEY_TEST_CANDIDATES: '1'
+          MONKEY_CANDIDATE_DIR: ${{ runner.temp }}/final-images
+        run: |
+          set -euo pipefail
+          go test -count=1 -v ./src/jit -run '^TestDistribution' | tee "$RUNNER_TEMP/final-images.log"
+          grep -F 'Distribution candidates complete:' "$RUNNER_TEMP/final-images.log"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: distribution-evidence
+          path: |
+            ${{ runner.temp }}/final-images/distribution.json
+            ${{ runner.temp }}/final-images.log
       - name: Compare checked expressions with generated LLVM and replay counterexamples
         env:
           MONKEY_TEST_TRANSLATION: '1'

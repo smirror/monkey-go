@@ -13,7 +13,7 @@ value, err := jit.Run(ctx, "", checked) // finds lli on PATH
 
 The bounded subset (2048 instructions) includes i64, Bool, Unit, arithmetic,
 comparisons, short circuit, branches, mutable locals, while, for-in over
-range(stop), early returns and eager capture-free scalar functions.
+range(stop), range(start, stop), early returns and eager capture-free scalar functions.
 Forward joins retain only definitely initialized locals. A back edge must
 preserve known locals and the exact operand stack. Each call resolves
 to one static function. LLVM receives i64 slots, no Monkey heap pointers,
