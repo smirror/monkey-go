@@ -112,6 +112,9 @@ func (m *machine) leaveDeferScope(failure *object.Error) *object.Error {
 		d.calls[j] = deferredCall{}
 		d.calls = d.calls[:j]
 		d.operands -= len(call.values)
+		if m.cleanup != nil {
+			m.cleanup(m.program.Spans[call.pc], failure != nil)
+		}
 		failure = object.CombineDeferredErrors(failure, m.invokeDeferred(call))
 	}
 	return failure

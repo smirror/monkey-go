@@ -3,9 +3,19 @@ package object
 import (
 	"maps"
 	"monkey-go/src/ast"
+	"monkey-go/src/token"
 )
 
+// RuntimeTrace observes argument reads, host selectors and cleanup sites. Failing
+// indicates a primary error is already unwinding before this cleanup starts.
+type RuntimeTrace struct {
+	Args         func()
+	HostSelector func(string)
+	Cleanup      func(site token.Span, failing bool)
+}
+
 type Environment struct {
+	Cleanup func(site token.Span, failing bool)
 	// Most loop and call scopes fit here. Captures copy slots but share cells.
 	local [2]*localBinding
 	store map[ast.Symbol]*bindingCell
@@ -33,7 +43,7 @@ type bindingCell struct {
 
 func NewEnclosedEnvironment(outer *Environment) *Environment {
 	return &Environment{
-		outer: outer, builtins: outer.builtins,
+		Cleanup: outer.Cleanup, outer: outer, builtins: outer.builtins,
 		methods: outer.methods, arrayStorage: outer.arrayStorage, InDeferBody: outer.InDeferBody,
 	}
 }

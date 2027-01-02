@@ -29,9 +29,14 @@ func ModuleFunctions(module string, files fileio.Access) iter.Seq[StandardFuncti
 
 // ModuleFunctionsWithHost binds session capabilities after checking.
 func ModuleFunctionsWithHost(module string, files fileio.Access, host I64Host) iter.Seq[StandardFunction] {
+	return ModuleFunctionsWithTrace(module, files, host, object.RuntimeTrace{})
+}
+
+// ModuleFunctionsWithTrace observes calls without modifying the host grant.
+func ModuleFunctionsWithTrace(module string, files fileio.Access, host I64Host, trace object.RuntimeTrace) iter.Seq[StandardFunction] {
 	if module == "std:host" {
 		return slices.Values([]StandardFunction{
-			primitive(module, "hostCallI64", CallI64(host), resultOf(types.I64), types.Text, types.I64),
+			primitive(module, "hostCallI64", host.Observed(trace.HostSelector), resultOf(types.I64), types.Text, types.I64),
 		})
 	}
 	if module == "std:fs" {

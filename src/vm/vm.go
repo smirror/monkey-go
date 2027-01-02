@@ -24,6 +24,7 @@ type Result struct {
 // Options defines per-session capabilities. A zero Files grant denies all file I/O.
 // A nil Stdout does not grant output. Run retains the no-output default.
 type Options struct {
+	Trace  object.RuntimeTrace
 	Stdout io.Writer
 	Args   []string
 	Stdin  *programio.Lines
@@ -33,12 +34,13 @@ type Options struct {
 }
 
 type machine struct {
+	cleanup        func(token.Span, bool)
 	stdout         io.Writer
 	arguments      *object.Builtin
 	input          object.BuiltinFunction
 	stdin          *programio.Lines
 	files          fileio.Access
-	host           builtin.I64Host
+	host           object.BuiltinFunction
 	program        *bytecode.Program
 	globals        []object.Object
 	stack          []object.Object
@@ -67,9 +69,10 @@ func RunWithOptions(program *bytecode.Program, options Options) Result {
 
 func newMachine(options Options) *machine {
 	return &machine{
-		stdout: options.Stdout, arguments: evaluator.ProgramArgsBuiltin(options.Args),
-		input: sessionInput(options), stdin: options.Stdin, files: options.Files,
-		host: options.CallI64,
+		cleanup: options.Trace.Cleanup, stdout: options.Stdout,
+		arguments: evaluator.ObservedArgsBuiltin(options.Args, options.Trace.Args),
+		input:     sessionInput(options), stdin: options.Stdin, files: options.Files,
+		host: options.CallI64.Observed(options.Trace.HostSelector),
 	}
 }
 

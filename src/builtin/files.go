@@ -80,8 +80,12 @@ func WriteBytes(access fileio.Access) object.BuiltinFunction {
 		if !ok {
 			return stringArgumentError("writeBytes", 1, args[0])
 		}
-		if access.Root == nil || !access.Write {
-			return fileResult(nil, fileio.Denied)
+		size := 0
+		if items, ok := args[1].(*object.Array); ok && items != nil {
+			size = items.Len()
+		}
+		if failure := access.CheckByteWrite(path.Value, size); failure != "" {
+			return fileResult(nil, failure)
 		}
 		return withBytes(func(data []byte) object.Object {
 			n, failure := access.WriteBytes(path.Value, data)

@@ -176,7 +176,7 @@ func (l *moduleLoader) evaluateChecked(name modulePath) object.Object {
 		return moduleError("typed import has no checked source snapshot: %s", name)
 	}
 	env := l.environment(name)
-	for fn := range builtin.ModuleFunctionsWithHost(string(name), l.runtime.Files, l.host) {
+	for fn := range builtin.ModuleFunctionsWithTrace(string(name), l.runtime.Files, l.host, l.runtime.Trace) {
 		env.Set(fn.Name, fn.Value)
 	}
 	finish := env.BeginNominalMethodTransaction()
