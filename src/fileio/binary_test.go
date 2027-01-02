@@ -103,7 +103,7 @@ func TestPartialFileReplacement(t *testing.T) {
 	dir, root := testRoot(t)
 	putFile(t, filepath.Join(dir, "data"), "old")
 	a := Access{Root: root, Read: true, Write: true}
-	if n, problem := a.replace("data", shortSource{}); n != 0 || problem != IOFailure {
+	if n, problem := a.replace(writeRequest[io.WriterTo]{"data", shortSource{}}); n != 0 || problem != IOFailure {
 		t.Fatal(n, problem)
 	}
 	checkFiles(t, a).read("data", "ab", "")

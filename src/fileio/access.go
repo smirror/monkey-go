@@ -10,12 +10,13 @@ import (
 	"strings"
 )
 
-// Access borrows a host-owned Root. Its owner must close the Root after all
-// sessions using it have finished. Read and Write are independent grants.
+// Access borrows a host-owned Root or a Virtual filesystem. Read and Write
+// are independent grants. The owner closes the Root after all sessions finish.
 type Access struct {
-	Root  *os.Root
-	Read  bool
-	Write bool
+	Root    *os.Root
+	virtual *Virtual
+	Read    bool
+	Write   bool
 }
 
 // Failure is a stable, non-sensitive failure code. Empty means success.
@@ -35,13 +36,20 @@ const (
 const MaxTextBytes = 16 * 1024 * 1024
 const MaxBinaryBytes = 1 << 20
 
-func (a Access) localPath(name string, granted bool) (string, Failure) {
-	if a.Root == nil || !granted {
+func (a Access) granted(enabled bool) bool {
+	return enabled && (a.Root != nil || a.virtual != nil)
+}
+
+func (a Access) localPath(name string, enabled bool) (string, Failure) {
+	if !a.granted(enabled) {
 		return "", Denied
 	}
 	// Accept only slash-separated relative paths, not an OS-specific path.
 	if !validRelativePath(name) {
 		return "", InvalidPath
+	}
+	if a.virtual != nil {
+		return name, ""
 	}
 	path, err := filepath.Localize(name)
 	if err != nil {

@@ -25,6 +25,7 @@ func NewRuntimeEnvironmentWithFiles(out io.Writer, args []string, access fileio.
 
 // RuntimeOptions contains the explicitly supplied session capabilities.
 type RuntimeOptions struct {
+	Trace                    object.RuntimeTrace
 	Out                      io.Writer
 	Args                     []string
 	Files                    fileio.Access
@@ -40,12 +41,13 @@ func NewRuntimeEnvironmentWithOptions(options RuntimeOptions) *object.Environmen
 				return writePrint(options.Out, values)
 			},
 		},
-		"args":   newArgsBuiltin(options.Args),
+		"args":   ObservedArgsBuiltin(options.Args, options.Trace.Args),
 		"input":  {Fn: builtin.Input(options.Stdin, options.Out)},
 		"import": {Fn: builtin.Import(options.Import), TraceCall: true},
 	}
 	builtin.RegisterIO(functions, options.Files, options.Stdin)
 	env := object.NewEnvironmentWithBuiltins(functions)
+	env.Cleanup = options.Trace.Cleanup
 	env.SetExperimentalArrayStorage(options.ExperimentalArrayStorage)
 	return env
 }
@@ -70,10 +72,18 @@ func writePrint(out io.Writer, values []object.Object) object.Object {
 }
 
 func newArgsBuiltin(args []string) *object.Builtin {
+	return ObservedArgsBuiltin(args, nil)
+}
+
+// ObservedArgsBuiltin reports each successful argument read.
+func ObservedArgsBuiltin(args []string, observe func()) *object.Builtin {
 	captured := slices.Clone(args)
 	return &object.Builtin{Fn: func(values ...object.Object) object.Object {
 		if len(values) != 0 {
 			return newError("wrong number of arguments to `args`. got=%d, want=0", len(values))
+		}
+		if observe != nil {
+			observe()
 		}
 		elements := make([]object.Object, len(captured))
 		for i, arg := range captured {

@@ -15,6 +15,8 @@ const MaxLineBytes = 1024 * 1024
 // sequentially. NewLines borrows its reader, NewOwnedLines takes ownership.
 type Lines struct {
 	scanner *bufio.Scanner
+	// Observe receives logical reads, including EOF, rather than scanner read-ahead.
+	Observe func(string, bool, error)
 	leased  bool
 	ctx     context.Context
 	close   func() error
@@ -32,6 +34,14 @@ func NewLines(in io.Reader) *Lines {
 // terminal reader/scanner error. An empty line is a present empty string.
 // ScanLines also removes a trailing CR from the last unterminated line.
 func (l *Lines) Next() (string, bool, error) {
+	line, present, err := l.next()
+	if l.Observe != nil {
+		l.Observe(line, present, err)
+	}
+	return line, present, err
+}
+
+func (l *Lines) next() (string, bool, error) {
 	if err := l.status(); err != nil {
 		return "", false, err
 	}

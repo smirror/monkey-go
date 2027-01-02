@@ -136,7 +136,7 @@ func evalStatements(nodes []ast.Statement, env *object.Environment, scope statem
 			break
 		}
 	}
-	return pending.unwind(result)
+	return pending.unwind(result, env)
 }
 
 func evalNextStatement(nodes []ast.Statement, env *object.Environment, scope statementScope, pending *deferredCalls) (object.Object, []ast.Statement) {

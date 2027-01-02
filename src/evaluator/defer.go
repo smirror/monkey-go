@@ -66,9 +66,13 @@ func (stack *deferredCalls) register(stmt *ast.ExpressionStatement, env *object.
 
 // A block owns its stack, even if a loop reuses the block's environment.
 // Preserve the already evaluated result or control signal unless cleanup fails.
-func (stack deferredCalls) unwind(result object.Object) object.Object {
+func (stack deferredCalls) unwind(result object.Object, env *object.Environment) object.Object {
 	for i := len(stack) - 1; i >= 0; i-- {
 		pending := stack[i]
+		if env.Cleanup != nil {
+			_, failing := result.(*object.Error)
+			env.Cleanup(pending.call.Span(), failing)
+		}
 		value := pending.run()
 		if _, ok := value.(*object.Unit); ok {
 			continue

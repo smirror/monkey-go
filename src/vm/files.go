@@ -9,7 +9,7 @@ import (
 func (m *machine) hostOrModuleOperation(inst bytecode.Instruction) *object.Error {
 	switch inst.Op {
 	case bytecode.HostCallI64:
-		return m.callSessionBuiltin(2, builtin.CallI64(m.host))
+		return m.callSessionBuiltin(2, m.host)
 	case bytecode.ReadFile:
 		return m.callSessionBuiltin(1, builtin.ReadFile(m.files))
 	case bytecode.WriteFile:

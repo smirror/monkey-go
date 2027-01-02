@@ -4,20 +4,7 @@ import (
 	"bytes"
 	"reflect"
 	"testing"
-
-	"monkey-go/src/engine"
-	"monkey-go/src/vm"
-	"monkey-go/src/vmrepl"
 )
-
-func checkedInterpreter(options engine.Options) Session {
-	options.Typed = true
-	return engine.NewSession(options)
-}
-
-func checkedVM(o engine.Options) Session {
-	return vmrepl.NewSessionWithModules(vm.Options{Stdout: o.Stdout, Stdin: o.Stdin, Args: o.Args, Files: o.Files, CallI64: o.CallI64}, o.Modules)
-}
 
 // Each side owns its own input cursor, output and session. Also compare the
 // complete diagnostic spans and retained source snapshots behind the fixture.

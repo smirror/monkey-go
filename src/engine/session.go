@@ -21,6 +21,7 @@ import (
 // Options supplies host capabilities. A nil Stdout discards program output.
 // Args excludes the source filename and is copied when a session is created.
 type Options struct {
+	Trace  object.RuntimeTrace
 	Stdout io.Writer
 	Args   []string
 	// Files is a host-owned, rooted filesystem grant. Zero denies access.
@@ -61,7 +62,7 @@ func NewSession(options Options) *Session {
 		options.Stdout = io.Discard
 	}
 	runtime := evaluator.RuntimeOptions{
-		Out: options.Stdout, Args: slices.Clone(options.Args),
+		Trace: options.Trace, Out: options.Stdout, Args: slices.Clone(options.Args),
 		Files: options.Files, Stdin: options.Stdin,
 		ExperimentalArrayStorage: options.ExperimentalArrayStorage,
 	}

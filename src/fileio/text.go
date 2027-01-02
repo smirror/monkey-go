@@ -8,9 +8,24 @@ import (
 	"unicode/utf8"
 )
 
+type readRequest struct {
+	name  string
+	limit int64
+}
+
+type writeRequest[T any] struct {
+	name string
+	data T
+}
+
 // ReadText reads UTF-8 text with exact newline bytes and a bounded size.
 func (a Access) ReadText(name string) (string, Failure) {
-	data, failure := a.read(name, MaxTextBytes)
+	text, failure := decodeText(a.read(readRequest{name, MaxTextBytes}))
+	a.record("read", name, text, failure)
+	return text, failure
+}
+
+func decodeText(data []byte, failure Failure) (string, Failure) {
 	if failure != "" {
 		return "", failure
 	}
@@ -22,18 +37,29 @@ func (a Access) ReadText(name string) (string, Failure) {
 
 // ReadBytes returns an independent snapshot without text decoding.
 func (a Access) ReadBytes(name string) ([]byte, Failure) {
-	return a.read(name, MaxBinaryBytes)
+	data, failure := a.read(readRequest{name, MaxBinaryBytes})
+	if a.virtual != nil {
+		a.record("readBytes", name, string(data), failure)
+	}
+	return data, failure
 }
 
-func (a Access) read(name string, limit int64) ([]byte, Failure) {
-	path, failure := a.localPath(name, a.Read)
+func (a Access) read(req readRequest) ([]byte, Failure) {
+	path, failure := a.localPath(req.name, a.Read)
 	if failure != "" {
 		return nil, failure
+	}
+	if a.virtual != nil {
+		return a.virtual.read(path, req.limit)
 	}
 	file, failure := a.openRegular(path, os.O_RDONLY)
 	if failure != "" {
 		return nil, failure
 	}
+	return readAndClose(file, req.limit)
+}
+
+func readAndClose(file *os.File, limit int64) ([]byte, Failure) {
 	data, err := io.ReadAll(io.LimitReader(file, limit+1))
 	closeErr := file.Close()
 	if err != nil {
@@ -51,36 +77,64 @@ func (a Access) read(name string, limit int64) ([]byte, Failure) {
 // WriteText creates or replaces a regular UTF-8 file. Parent directories
 // must exist. It returns bytes written on success, and is not atomic.
 func (a Access) WriteText(name, text string) (int, Failure) {
-	path, failure := a.localPath(name, a.Write)
-	if failure != "" {
-		return 0, failure
-	}
+	n, failure := writeFile(a, writeRequest[string]{name, text}, textSource)
+	a.record("write", name, text, failure)
+	return n, failure
+}
+
+func textSource(req writeRequest[string]) (io.WriterTo, Failure) {
+	text := req.data
 	if len(text) > MaxTextBytes {
-		return 0, TooLarge
+		return nil, TooLarge
 	}
 	if !utf8.ValidString(text) {
-		return 0, InvalidUTF8
+		return nil, InvalidUTF8
 	}
-	return a.replace(path, strings.NewReader(text))
+	return strings.NewReader(text), ""
 }
 
 // WriteBytes uses the same grant and replacement semantics as WriteText.
 func (a Access) WriteBytes(name string, data []byte) (int, Failure) {
-	path, failure := a.localPath(name, a.Write)
-	if failure != "" {
-		return 0, failure
+	n, failure := writeFile(a, writeRequest[[]byte]{name, data}, binarySource)
+	if a.virtual != nil {
+		a.record("writeBytes", name, string(data), failure)
 	}
-	if len(data) > MaxBinaryBytes {
-		return 0, TooLarge
-	}
-	return a.replace(path, bytes.NewReader(data))
+	return n, failure
 }
 
-func (a Access) replace(path string, source io.WriterTo) (int, Failure) {
-	file, failure := a.openRegular(path, os.O_WRONLY|os.O_CREATE)
+func binarySource(req writeRequest[[]byte]) (io.WriterTo, Failure) {
+	data := req.data
+	if len(data) > MaxBinaryBytes {
+		return nil, TooLarge
+	}
+	return bytes.NewReader(data), ""
+}
+
+// Both backends must check the grant and path before inspecting the payload.
+func writeFile[T string | []byte](a Access, req writeRequest[T], prepare func(writeRequest[T]) (io.WriterTo, Failure)) (int, Failure) {
+	path, failure := a.localPath(req.name, a.Write)
 	if failure != "" {
 		return 0, failure
 	}
+	source, failure := prepare(req)
+	if failure != "" {
+		return 0, failure
+	}
+	if a.virtual != nil {
+		return a.virtual.write(path, string(req.data))
+	}
+	return a.replace(writeRequest[io.WriterTo]{path, source})
+}
+
+func (a Access) replace(req writeRequest[io.WriterTo]) (int, Failure) {
+	file, failure := a.openRegular(req.name, os.O_WRONLY|os.O_CREATE)
+	if failure != "" {
+		return 0, failure
+	}
+	return replaceAndClose(file, req.data)
+}
+
+func replaceAndClose(file *os.File, source io.WriterTo) (int, Failure) {
 	var n int64
 	err := file.Truncate(0)
 	if err == nil {
