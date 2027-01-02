@@ -92,6 +92,9 @@ Only a complete run of all 38 cases on all five paths (190 observations)
 prints the CI success marker. Unsupported cases, missing tools and timeouts
 cannot satisfy the contract. ORC runs separately and is not a sixth vote.
 
+The [typed search](SEARCH.md) reuses these observations and optionally all
+five paths on generated expressions. It has a separate native-run switch.
+
 ### Reproducing a mismatch
 
 On failure, inspect `execution-contract` in the Verification workflow or
