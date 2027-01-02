@@ -88,14 +88,30 @@ func (p Project) ByModule() Snapshot {
 // Definitions gives inner bindings the lifetime of their enclosing top-level
 // declaration. The synthetic $init owns entry expressions and export assembly.
 func (p Project) Definitions() Snapshot {
+	return p.snapshot(false)
+}
+
+// TestDefinitions models execution, not rechecking. Each test runs setup,
+// but creating a closure (including a new test) does not execute its body.
+func (p Project) TestDefinitions() Snapshot {
+	return p.snapshot(true)
+}
+
+func (p Project) snapshot(test bool) Snapshot {
 	out := Snapshot{}
 	for _, u := range p.units() {
-		u.definitions(out, u.base(p.Files))
+		init := u.base(p.Files)
+		if test && init.Unknown {
+			// In particular, expansion has erased macro registration.
+			out[ID{u.path, "$init"}] = init
+			continue
+		}
+		u.definitions(out, init, test)
 	}
 	return out
 }
 
-func (u unit) definitions(out Snapshot, init Definition) {
+func (u unit) definitions(out Snapshot, init Definition, test bool) {
 	index := u.indexBindings()
 	var body strings.Builder
 	for _, stmt := range u.checked.Analysis.Program.Statements {
@@ -103,10 +119,17 @@ func (u unit) definitions(out Snapshot, init Definition) {
 		if ok && !u.checked.Analysis.RootModuleImports[decl] {
 			id, def := index.declaration(decl)
 			out[id] = def
+			if test && !evaluated(&init, id, def) {
+				continue
+			}
 			fmt.Fprintf(&body, "let:%q;", id.Name)
 			continue
 		}
-		index.initializer(&init, stmt)
+		// A validated namespace tuple only publishes bindings. Actual
+		// consumers already have precise edges to the exported definitions.
+		if !test || !isExportTuple(stmt) {
+			index.initializer(&init, stmt)
+		}
 		fmt.Fprintf(&body, "%q;", sourceOf(stmt))
 	}
 	init.Body = body.String()
@@ -119,4 +142,26 @@ func sourceOf(stmt ast.Statement) string {
 		return stmt.String()
 	}
 	return s.Source.Text[s.Start.Offset:s.End.Offset]
+}
+
+func isExportTuple(stmt ast.Statement) bool {
+	expr, ok := stmt.(*ast.ExpressionStatement)
+	if !ok {
+		return false
+	}
+	tuple, ok := expr.Expression.(*ast.TupleLiteral)
+	return ok && tuple.ModuleExports
+}
+
+func evaluated(init *Definition, id ID, def Definition) bool {
+	if def.Kind == "function" {
+		return false
+	}
+	// A callable value can be an alias. Its initializer summary does not
+	// describe invoking the resulting closure as a test.
+	if def.Kind == "value" {
+		init.Unknown = true
+	}
+	init.Uses = append(init.Uses, id)
+	return true
 }

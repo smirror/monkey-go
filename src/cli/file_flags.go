@@ -14,6 +14,8 @@ type runFlags struct {
 	write      bool
 	typed      bool
 	testing    bool
+	shadowOptions
+	audit *shadowRun
 }
 
 func runFile(command string, args []string, streams Streams) int {
@@ -26,6 +28,9 @@ func runFile(command string, args []string, streams Streams) int {
 	flags.StringVar(&grants.moduleRoot, "module-root", "", "grant module loading within this directory")
 	if grants.testing {
 		grants.typed = true
+		flags.StringVar(&grants.dir, "shadow", "", "audit test selection in a private directory")
+		flags.StringVar(&grants.inputs, "fixed-input-digest", "", "digest of all fixed file inputs")
+		flags.BoolVar(&grants.force, "force-all", false, "select every test")
 	} else {
 		flags.BoolVar(&grants.typed, "types", false, "check types before executing")
 	}
@@ -67,7 +72,7 @@ func runWithModules(args []string, streams Streams, grants runFlags, files filei
 	defer closeRoot(root)
 	mode := fileExecution{files: files, modules: modules, typed: grants.typed || grants.backend == "vm", vm: grants.backend == "vm"}
 	if grants.testing {
-		return testFile(args[0], mode, streams)
+		return testFile(args[0], mode, streams, grants.audit)
 	}
 	return executeFile(args, streams, mode)
 }

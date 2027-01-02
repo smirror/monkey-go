@@ -14,6 +14,25 @@ func runTests(args []string, streams Streams, grants runFlags, files fileio.Acce
 	if err != nil {
 		return ioFailure(streams.Err, err)
 	}
+	if grants.dir != "" {
+		grants.audit, err = startShadow(grants, streams.Err)
+		if err != nil {
+			return ioFailure(streams.Err, err)
+		}
+	} else if grants.inputs != "" {
+		return usageError(streams.Err, "--fixed-input-digest requires --shadow")
+	}
+	status := runTestFiles(paths, streams, grants, files)
+	if grants.audit == nil {
+		return status
+	}
+	if err := grants.audit.finish(); err != nil {
+		return ioFailure(streams.Err, err)
+	}
+	return status
+}
+
+func runTestFiles(paths []string, streams Streams, grants runFlags, files fileio.Access) int {
 	status := ExitOK
 	for _, path := range paths {
 		if runWithModules([]string{path}, streams, grants, files) != ExitOK {

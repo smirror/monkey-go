@@ -113,6 +113,30 @@ directory discovery nor loading the main source grants module or data access.
 The runner does not impose a timeout or isolate CPU and memory. Run trusted
 test files and keep the Go conformance suite for comparisons across engines.
 
+### Auditing test selection
+
+`./monkey test --shadow DIR [--force-all] [--fixed-input-digest DIGEST] tests`
+**still runs every test**, just like normal and release runs. Use a dedicated
+private directory outside the grants, one invocation at a time. Stderr lists
+proposals and reasons before each file runs. `reduction` counts hypothetical
+omissions; `full_wall` measures the full run including analysis, not a speedup.
+`--force-all` selects everything.
+
+Only unchanged passes are candidates for omission. The audit compares checked
+bodies, calls and initialization, not compiler cache hits. Macros, unresolved
+edges, uncontrolled effects and incomplete runs force conservative selection.
+File reads require a caller-supplied digest covering **all** fixed file inputs
+(including missing files); update it after edits. This asserts stability, not
+sandboxing or replay. Engine, executable/runtime, target, optimization and
+grants must match. No AOT result is inferred.
+
+A failure outside the proposal disables reuse in DIR. `miss-v1.json` records
+the first miss, hashed test and suite IDs, profiles, dependency fingerprints
+and outcomes, not source, paths, diagnostics or fixture values. To reproduce,
+restore the failing project and inputs locally, write the manifest's `Before`
+object as `shadow-v1.json` in a fresh DIR and repeat the same invocation with
+the original binary, grants and digest. Keep the original DIR for diagnosis.
+
 ## Editor support
 
 Run `go install ./cmd/monkey-lsp` from the repository. Configure your
