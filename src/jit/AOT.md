@@ -59,6 +59,9 @@ program and its source map can recover the operator location.
 
 ## Execution contract (#658)
 
+The [typed search](SEARCH.md) reuses these observations and optionally all
+five paths on generated expressions. It has a separate native-run switch.
+
 [The fixtures](cases_test.go) specify the expected scalar type and value
 or the first arithmetic fault and its one-based operator line and column.
 They are not snapshots of any engine. The original 26 successful programs
