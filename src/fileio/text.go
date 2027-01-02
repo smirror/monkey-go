@@ -82,7 +82,8 @@ func (a Access) WriteText(name, text string) (int, Failure) {
 	return n, failure
 }
 
-func textSource(text string) (io.WriterTo, Failure) {
+func textSource(req writeRequest[string]) (io.WriterTo, Failure) {
+	text := req.data
 	if len(text) > MaxTextBytes {
 		return nil, TooLarge
 	}
@@ -101,7 +102,8 @@ func (a Access) WriteBytes(name string, data []byte) (int, Failure) {
 	return n, failure
 }
 
-func binarySource(data []byte) (io.WriterTo, Failure) {
+func binarySource(req writeRequest[[]byte]) (io.WriterTo, Failure) {
+	data := req.data
 	if len(data) > MaxBinaryBytes {
 		return nil, TooLarge
 	}
@@ -109,12 +111,12 @@ func binarySource(data []byte) (io.WriterTo, Failure) {
 }
 
 // Both backends must check the grant and path before inspecting the payload.
-func writeFile[T string | []byte](a Access, req writeRequest[T], prepare func(T) (io.WriterTo, Failure)) (int, Failure) {
+func writeFile[T string | []byte](a Access, req writeRequest[T], prepare func(writeRequest[T]) (io.WriterTo, Failure)) (int, Failure) {
 	path, failure := a.localPath(req.name, a.Write)
 	if failure != "" {
 		return 0, failure
 	}
-	source, failure := prepare(req.data)
+	source, failure := prepare(req)
 	if failure != "" {
 		return 0, failure
 	}
